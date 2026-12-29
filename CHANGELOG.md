@@ -18,7 +18,13 @@ Verification is in progress. The [release tracker](https://github.com/BradGroux/
 
 The [7.0.0 release notes](docs/releases/v7.0.0.md) describe the standalone web workspace, new Mac client, private team connections and separate data from 6.4.
 
-## [6.4.0]
+## Earlier versions
+
+These entries describe the tagged versions. Their setup steps, API paths and support statements apply to those versions only. For 7.0, see the [current guides](docs/README.md) and [migration instructions](docs/MIGRATION.md).
+
+The archived 6.x release notes reproduce the published text. For links that point to `main`, use the [6.0.1 agent template](https://github.com/BradGroux/veritas-kanban/blob/v6.0.1/docs/AGENTS-TEMPLATE.md) and [6.x evidence packet](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/V6-RC-EVIDENCE-PACKET.md). The packet records a pending 6.2.0 upload. The [published 6.2.0 release](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.2.0) lists the final downloads.
+
+## [6.4.0] - 2026-12-12
 
 The [6.4.0 release notes](docs/releases/v6.4.0.md) explain upgrade and rollback, SQLite import checks and how to read partial cost totals.
 
@@ -31,7 +37,7 @@ The [6.4.0 release notes](docs/releases/v6.4.0.md) explain upgrade and rollback,
 - SQLite import validates format 2 and 3 bundles and the destination before replacement. Workspace bundles require an empty destination (#1810).
 - Session telemetry, board metrics and `vk usage` distinguish reported zero cost, known estimates and missing prices. Partial totals include only priced usage (#1788).
 - `vk notify:list` reads `content` and `delivered`, including untitled notifications. CLI and MCP notification checks accept zero counts from the compatibility no-op (#1829).
-- Container liveness probes use the IPv4 listener. Production Compose and self-host guidance verifies the chosen instance (#1822, #1776).
+- Container liveness probes use the IPv4 listener. Production Compose and self-host guidance verify the chosen instance (#1822, #1776).
 
 ### Documentation and verification
 
@@ -106,7 +112,7 @@ Veritas Kanban 6.3.0 completes the repository audit backlog and adds optional id
 
 ### Changed
 
-- Updated Electron, Mantine, the Codex SDK, and related runtime libraries from the dependency refresh in #1547.
+- Updated Electron, Mantine, the Codex SDK, and related runtime libraries in [the merged dependency update](https://github.com/BradGroux/veritas-kanban/pull/1581), which superseded #1547.
 
 ### Security
 
@@ -152,7 +158,7 @@ Veritas Kanban 6.1.7 corrects desktop and compact-window layout, popout interact
 
 ### Changed
 
-- Standardized page headings, action controls, Settings navigation, popout padding, and dialog sizing. Settings units now stay inside uniformly sized fields, and policy action labels remain readable (#1391-#1395, #1405, #1406, #1454).
+- Standardized page headings, action controls, Settings navigation, popout padding, and dialog sizing. Settings units now stay inside uniformly sized fields, and policy action labels remain readable (#1391–#1393, #1395, #1405, #1406, #1454).
 - Removed bottom Workbench docking. Board, Squad, and Task Chat share a consistent surface, while compact layouts collapse sidebars and adapt Chat without discarding drafts (#1390, #1397, #1422, #1466).
 - Made PDF work products download-only through the authorized artifact path. The app no longer attempts inline PDF rendering or automatically opens a downloaded file (#1448, #1449, #1458).
 - Require candidate-bound native and documentation-media evidence before release upload. Reviewed media can be published unchanged in a later documentation-only commit; application changes require a fresh build and capture (#1387, #1388, #1456, #1489).
@@ -374,12 +380,12 @@ storage, provider-runtime, CI, container, and supportability audit tracked in
   delegation, ceremony, error analyses, permissions, lifecycle configuration,
   scheduler, reflection, chat, task, telemetry, and managed-content persistence.
   File and SQLite implementations retain their existing compatibility,
-  containment, locking, and atomic-write contracts (#1163, #1190-#1220).
+  containment, locking, and atomic-write contracts (#1163, #1190–#1207, #1209–#1214, #1216, #1219, #1220).
 - Decomposed the provider control path into explicit launch compilation, Codex
   event interpretation, runtime resolution, completion, attempt mutation, and
   adapter-registry contracts. Executable providers remain explicit and unknown
   or mismatched profiles continue to fail closed without an OpenClaw fallback
-  (#1164, #1223-#1230).
+  (#1164, #1223–#1226, #1229, #1230).
 - Routed frontend JSON, blob, and stream operations through credential-aware API
   helpers, preserving cross-origin cookie authentication, base paths, and
   server error envelopes (#1165, #1218).
@@ -414,7 +420,7 @@ storage, provider-runtime, CI, container, and supportability audit tracked in
 
 - The public REST API remains `v1`. Package, CLI, MCP, desktop, provider-profile,
   and configuration contracts remain backward compatible with 6.1.1.
-- SQLite migrations remain at 30 through 33; upgrading from 6.1.1 does not run a
+- The latest SQLite migration remains 33. Upgrading from 6.1.1 does not run a
   new schema migration. Runtime path normalization may move legacy files into
   the configured canonical data directory. Keep a complete stopped-writer
   backup until the upgraded runtime is accepted.
@@ -457,6 +463,8 @@ tabs migration and completes a security-audited dependency maintenance pass.
 ## [6.1.0] - 2026-07-26
 
 ### Added
+
+- SQLite migrations 22–29 added phase history, admission, budgets, queues, goals, reflection jobs and output artifacts. Migrations 30–33 added knowledge collections, pages, proposals and findings.
 
 - Added complete workspace knowledge collections: immutable classified sources, cited and versioned derived pages, reviewed ingestion dry runs, atomic apply and reversal, cited keyword/QMD search, query promotion, and cited work-product export. Run launch evidence now restricts every agent read and mutation to the exact shared source and page resources in the persisted manifest, isolates QMD projections by manifest digest, and binds promoted or exported search evidence to the same run. Confidential and restricted previews withhold content and force redacted exports even when the collection otherwise allows full output. File and SQLite storage preserve the same workspace, digest, attribution, idempotency, contradiction, graph, and activity contracts (#867).
 - Added launch-scoped deterministic integrity linting for knowledge collections. Stable, digest-bound findings detect structural graph errors, invalid schemas and metadata, provenance gaps, changed source hashes, invalid citation locations, configurable freshness violations, orphan pages, missing canonical terms, and unanswered research questions without retaining source text in findings (#868).
@@ -621,6 +629,7 @@ tabs migration and completes a security-audited dependency maintenance pass.
 
 ### Fixed
 
+- Updated scoped QMD searches to pass one `-c` flag for each collection (#867, [PR #1128](https://github.com/BradGroux/veritas-kanban/pull/1128)).
 - Completed append-only admission snapshot writes before sync so a short
   `FileHandle.write()` cannot leave a truncated JSONL record that makes durable
   reservation state unreadable (#1139).
@@ -658,9 +667,6 @@ change while retaining full release gates.
 
 ### Fixed
 
-- Updated QMD query scoping to pass one documented `-c` flag per collection.
-  Current QMD versions silently ignore the former unknown `--collections`
-  argument, which could broaden a supposedly scoped search (#867).
 - Replaced the desktop-only bottom Chat surface with a bounded dock that opens on
   the right by default and can switch between Right and Bottom without remounting
   the active conversation. Both dimensions are clamped against the live viewport,
@@ -722,7 +728,7 @@ workflow stabilization backlog tracked in #924.
 
 Each release entry below names its tracking issue. The complete issue-to-pull
 request mapping, including multi-PR fixes and release engineering, is retained
-in the [v6 Release Candidate Evidence Packet](docs/V6-RC-EVIDENCE-PACKET.md#issue-and-pull-request-traceability).
+in the [v6 Release Candidate Evidence Packet](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/V6-RC-EVIDENCE-PACKET.md#issue-and-pull-request-traceability).
 
 ### Changed
 
@@ -853,8 +859,7 @@ in the [v6 Release Candidate Evidence Packet](docs/V6-RC-EVIDENCE-PACKET.md#issu
   posture, per-run allow/deny/approval decisions, bounded supervised stdio and
   Streamable HTTP invocation, causal replay-safe events, REST/CLI/MCP operator
   surfaces, and native run-scoped MCP injection for Codex app-server and
-  Claude Code. Credential-bound definitions remain fail-closed until the
-  provider launch credential broker lands (#857).
+  Claude Code. Credential-bound definitions require the mediated bridge described above (#857, #970).
 - Added `conversation-lifecycle/v1` with durable provider conversation, turn,
   item, parent, and fork identities; launch-manifest and worktree compatibility
   checks; context-window posture; causal lifecycle events; attributed REST,
@@ -891,10 +896,9 @@ in the [v6 Release Candidate Evidence Packet](docs/V6-RC-EVIDENCE-PACKET.md#issu
   one task-bound thread and turn, streams item/usage/completion events into the
   causal journal, supports cooperative `turn/interrupt`, and retries only
   bounded overload `-32001` responses. Inherited MCP, hooks, plugins, apps,
-  browser/computer tools, elicitation, remote control, and unsandboxed
-  `thread/shellCommand` remain structurally disabled; approval, lifecycle, and
-  reattachment controls fail closed until their provider-neutral brokers land
-  (#921).
+  browser/computer tools, remote control and unsandboxed
+  `thread/shellCommand` remain disabled. The approval broker, conversation
+  lifecycle and supervisor handle supported interactions (#921, #852, #856, #853).
 - Added a first-class Claude Code v2.1.218 task adapter with a reproducible
   no-shell bare-mode launch, static sandbox-derived permissions, explicit
   environment authentication with provider credentials scrubbed from tool
@@ -902,8 +906,7 @@ in the [v6 Release Candidate Evidence Packet](docs/V6-RC-EVIDENCE-PACKET.md#issu
   immutable task/run manifests, drain-safe stream-json ingestion, causal event
   mapping for partial text, thinking, tools, hooks, subagents, usage, cost, and
   results, separate session identity persistence, artifact discovery, and
-  fail-closed capability evidence for lifecycle and broker controls that have
-  not landed yet. Legacy provider-less Claude records migrate only when command
+  capability checks that block unsupported lifecycle and broker operations. Legacy provider-less Claude records migrate only when command
   identity matches, and the old permission-bypass default is removed (#916).
 - Added `run-event/v1`, a provider-neutral causal event journal for OpenClaw,
   Codex CLI, Codex SDK, Codex app-server, Claude Code, and Hermes. Provider
@@ -1202,7 +1205,7 @@ in the [v6 Release Candidate Evidence Packet](docs/V6-RC-EVIDENCE-PACKET.md#issu
   to `blocked` instead of `failed` via the new `HumanGateBlockError` typed
   exception; `approveGateStep` and `rejectGateStep` service methods replace the
   unimplemented route stubs that previously discarded state (#778).
-- `retry_step` cross-step rerouts are now bounded by a persisted
+- `retry_step` cross-step reroutes are now bounded by a persisted
   `retryRouteCount` field; the default cap is 10 and is configurable via
   `on_fail.max_reroutes`; exhaustion respects `on_exhausted` policy or fails
   deterministically (#780).
@@ -1548,22 +1551,16 @@ in the [v6 Release Candidate Evidence Packet](docs/V6-RC-EVIDENCE-PACKET.md#issu
 
 **Veritas Kanban 4.0 is the agent governance release.** This release adds a complete Agent Governance Layer — configurable policies, behavioral drift detection, decision audit trails, output evaluation, and user feedback analytics — alongside a fully customizable dashboard widget grid, a Prompt Template Registry with version control, and a real-time Global System Health Status Bar.
 
-All shadcn/ui components have been upgraded to v4 with Tailwind v4 integration. This release also adds MCP comment CRUD tools and project management tools, wires lifecycle hooks to the notification service, and ships seven new SOP guides plus updated API documentation.
+All shadcn/ui components have been upgraded to v4 with Tailwind v4 integration. This release also adds MCP tools for task comments and project management, wires lifecycle hooks to the notification service, and ships eleven new SOP guides plus updated API documentation.
 
 ### Added
 
 - **Agent Policy & Guard Engine (#178)** — Configurable tool/action policies with guard rules
-  - Define policies with `allow`/`deny`/`require-approval` guard rules per tool and action
-  - Policy evaluation engine with configurable precedence (deny-first or allow-first)
-  - REST API: `GET/POST /api/policies`, `GET/PUT/DELETE /api/policies/:id`, `POST /api/policies/:id/evaluate`
-  - Per-agent and per-project policy scoping
-  - Built-in audit log for every policy decision
+  - Apply policies by agent, project or action. The strongest matching response wins, from a warning to an approval requirement or a block.
+  - `GET/POST /api/policies`, `PUT/DELETE /api/policies/:id`, `POST /api/policies/evaluate`
 
-- **Decision Audit Trail with Assumption Tracking (#179)** — Log agent decisions with assumptions and outcomes
-  - Structured decision records: decision text, confidence score, supporting evidence, assumptions
-  - Outcome tracking: record what happened after a decision and whether assumptions held
-  - Full-text search and filtering by agent, task, confidence range
-  - REST API: `GET/POST /api/decisions`, `GET/PUT/DELETE /api/decisions/:id`, `POST /api/decisions/:id/outcome`
+- **Decision Audit Trail with Assumption Tracking (#179)** — Record context, actions, assumptions, confidence, risk, agent and task. Filter by agent, time, confidence or risk. Mark assumptions as validated or invalidated.
+  - `GET/POST /api/decisions`, `GET /api/decisions/:id`, `PATCH /api/decisions/:id/assumptions/:idx`
 
 - **Agent Output Evaluation & Scoring Framework (#180)** — Quality scoring for agent outputs
   - Scoring profiles with weighted criteria: `RegexMatch`, `KeywordContains`, `NumericRange`, `CustomExpression`
@@ -1573,27 +1570,26 @@ All shadcn/ui components have been upgraded to v4 with Tailwind v4 integration. 
 
 - **Behavioral Drift Detection & Alerting (#181)** — Detect and alert on agent behavior changes
   - Metric tracking with configurable baselines and alert thresholds
-  - Drift status lifecycle: `ok` → `warning` → `alert` → `resolved`
-  - Automatic timestamp of detection and resolution events
-  - REST API: `GET/POST /api/drift`, `GET/PUT/DELETE /api/drift/:id`, `POST /api/drift/:id/resolve`
+  - Alerts record the detection time, severity (`info`, `warning` or `critical`) and acknowledgment.
+  - `GET /api/drift/alerts`, `POST /api/drift/alerts/:id/acknowledge`, `GET /api/drift/baselines`, `POST /api/drift/baselines/reset`, `POST /api/drift/analyze`
 
 - **User Feedback Loop with Sentiment Analytics (#182)** — Collect and analyze user feedback on agent outputs
   - Feedback collection with sentiment (`positive`/`neutral`/`negative`) and category tagging
   - Aggregate analytics: sentiment breakdowns, trends over time, category distributions
-  - REST API: `GET/POST /api/feedback`, `GET/DELETE /api/feedback/:id`, `GET /api/feedback/analytics`
+  - REST API: `GET/POST /api/feedback`, `GET/PUT/DELETE /api/feedback/:id`, `GET /api/feedback/analytics`
 
 - **Draggable & Resizable Dashboard Widget Grid (#183)** — Customizable dashboard layouts
   - Drag-and-drop widget repositioning with smooth animations
   - Resizable widgets with snap-to-grid behavior
-  - Layout persistence via `settings.json`
+  - Layout saved in browser storage
   - Add/remove widgets from the widget library
 
 - **Prompt Template Registry with Version Control (#184)** — Manage and version prompt templates
   - Template CRUD with variable extraction (e.g., `{{agent_name}}`, `{{task_context}}`)
-  - Full version history with changelog entries; rollback to any version
+  - Version history with change notes
   - Usage tracking: model, tokens, rendered output (optional)
   - Preview rendering with sample variable injection
-  - REST API: `GET/POST /api/prompt-registry/templates`, `GET/PUT/DELETE /api/prompt-registry/templates/:id`, `GET /api/prompt-registry/templates/:id/versions`, `POST /api/prompt-registry/templates/:id/versions`, `GET /api/prompt-registry/templates/:id/versions/:versionId`, `POST /api/prompt-registry/templates/:id/preview`, `GET /api/prompt-registry/templates/:id/stats`, `POST /api/prompt-registry/templates/:id/usage`
+  - `GET/POST /api/prompt-registry`, `GET/PATCH/DELETE /api/prompt-registry/:id`, `GET /api/prompt-registry/:id/versions`, `POST /api/prompt-registry/:id/render-preview`, `GET /api/prompt-registry/:id/stats`, `GET /api/prompt-registry/:id/usage`, `POST /api/prompt-registry/:id/record-usage`
 
 - **Global System Health Status Bar (#185)** — Real-time system health monitoring
   - Five health levels: `stable` → `reviewing` → `drifting` → `elevated` → `alert`
@@ -1601,9 +1597,7 @@ All shadcn/ui components have been upgraded to v4 with Tailwind v4 integration. 
   - Persistent header bar with expand/collapse for detail panel
   - REST API: `GET /api/v1/system/health`
 
-- **MCP comment CRUD tools (PR #206)** — Full comment lifecycle from MCP
-  - New MCP tools: `add_comment`, `list_comments`, `get_comment`, `update_comment`, `delete_comment`
-  - Works with both task-level and sprint-level comments
+- **MCP task comments (PR #206)** — Add, list or delete task comments with `add_comment`, `list_comments` and `delete_comment`.
 
 - **MCP project management tools (PR #227)** — Full project lifecycle from MCP
   - New MCP tools: `list_projects`, `get_project`, `create_project`, `update_project`, `delete_project`, `get_project_stats`, `reorder_projects`
@@ -1651,7 +1645,7 @@ All shadcn/ui components have been upgraded to v4 with Tailwind v4 integration. 
   - Warning banner when delegation enabled but no agent selected
   - Section auto-disables when delegation toggle is off
   - Zod-validated `orchestratorAgent` field (string, max 50 chars)
-  - `POST /api/agent/delegation-violation` endpoint for violation reporting
+  - `POST /api/agent/status/delegation-violation` endpoint for violation reporting
   - Auto-posts violations to squad chat when squad chat enforcement is enabled
 
 - **Enforcement Gate Toast Notifications** — Enhanced error feedback for all enforcement gates
@@ -1686,7 +1680,7 @@ All shadcn/ui components have been upgraded to v4 with Tailwind v4 integration. 
   - `vk sprint close` — archive completed tasks in a sprint
   - `vk sprint suggestions` — show sprints ready to archive
   - `vk list -S <sprint>` / `vk create -S <sprint>` / `vk update -S <sprint>` — task sprint integration
-  - MCP tools: `list_sprints`, `create_sprint`, `update_sprint`, `delete_sprint`, `close_sprint`, `sprint_suggestions`
+  - MCP tools: `list_sprints`, `get_sprint`, `create_sprint`, `update_sprint`, `can_delete_sprint`, `delete_sprint`, `reorder_sprints`, `close_sprint`, `get_archive_suggestions`
   - Sprint field surfaced on `list_tasks`, `create_task`, `update_task` MCP tools
 
 - **#155 — Task↔Agent State Sync + Reconciliation** — Bi-directional sync engine keeping task state consistent with agent execution state; reconciliation pass resolves diverged records
@@ -1742,7 +1736,7 @@ All shadcn/ui components have been upgraded to v4 with Tailwind v4 integration. 
 - **#123 — Crash-Recovery Checkpointing**
   - Save/resume/clear API (`POST/GET/DELETE /api/tasks/:id/checkpoint`)
   - Auto-sanitization of secrets (20+ key patterns + regex value detection)
-  - 1MB size limit on checkpoint state with 24h expiry and automatic cleanup
+  - The reader checks for expiry after 24 hours. Serialized state is limited to 1,048,576 UTF-16 code units.
   - Resume counter tracks restart attempts
   - Sub-agent checkpoint context injection into prompts
   - Array sanitization (nested objects + primitive strings)
@@ -1778,6 +1772,7 @@ All features passed comprehensive security review:
 
 ### Fixed
 
+- Improved Lessons Learned contrast in dark mode, switched board previews to plain text and fixed the JWT rotation test’s mock initialization order.
 - **reviewGate enforcement** — Now only applies to code task types (code, bug, feature, automation, system) — research, content, and custom types no longer blocked
 - **Defensive settings access** — Prevents crash on missing config sections across all 8 settings tabs (General, Enforcement, Time Tracking, Agents, Projects, Sprints, Templates, Types)
 - **Settings toggle persistence** — Fixed deepMergeDefaults overwriting user changes; now uses proper patch merging to preserve toggle states
@@ -1809,9 +1804,6 @@ All features passed comprehensive security review:
 
 - Persist runtime auth/config state to the Docker volume by routing `.veritas-kanban` paths through `getRuntimeDir()` and migrating legacy files on startup (`security.json`, agent registry, lifecycle hooks, error analyses, agent permissions).
 - Added Docker migration guidance for recovering auth state after rebuilding containers.
-- Dark mode Lessons Learned display bug fixed (text was unreadable in dark mode)
-- Plain text card previews for task descriptions (markdown rendering disabled on board cards for performance)
-- JWT rotation test flakiness fixed (timing issue resolved)
 
 ## [3.1.0] - 2026-02-10
 
@@ -1841,32 +1833,25 @@ All features passed comprehensive security review:
 
 **Veritas Kanban 3.0 ships the workflow engine** — a deterministic multi-step agent orchestration system that transforms VK from an ad-hoc task board into a repeatable, observable, and reliable agent execution platform. Think GitHub Actions for AI agents.
 
-**14,079 lines of code shipped across 6 major phases:**
-
-- Phase 1: Core workflow engine (~7,091 lines)
-- Phase 2: Run state management (~1,409 lines)
-- Phase 3: Frontend + real-time updates (~3,069 lines)
-- Phase 4: Advanced orchestration (~2,255 lines)
-- Dashboard: Monitoring & health metrics (~2,050 lines)
-- Policies & Sessions: Tool policies + session isolation (~1,200 lines)
+The six areas covered the engine, run state, web interface, orchestration, dashboard and session policies.
 
 ### Added
 
 #### Core Workflow Engine (Phase 1 — #107)
 
 - **YAML workflow definitions** — Define multi-step agent pipelines as version-controlled YAML files
-- **Workflow CRUD API** — 9 REST endpoints for workflow management:
+- **Workflow API** — The [3.0 router](https://github.com/BradGroux/veritas-kanban/blob/v3.0.0/server/src/routes/workflows.ts) registered these paths under `/api/workflows`. It registered `GET /:id` before `GET /runs`, so a list request could match a workflow ID.
   - `GET /api/workflows` — List all workflows
   - `GET /api/workflows/:id` — Get workflow definition
   - `POST /api/workflows` — Create workflow
   - `PUT /api/workflows/:id` — Update workflow (auto-increment version)
   - `DELETE /api/workflows/:id` — Delete workflow
   - `POST /api/workflows/:id/runs` — Start a run
-  - `GET /api/workflow-runs` — List runs (filterable by workflow, task, status)
-  - `GET /api/workflow-runs/:id` — Get run details
-  - `POST /api/workflow-runs/:id/resume` — Resume blocked run
+  - `GET /api/workflows/runs` — List runs (filterable by workflow, task, status)
+  - `GET /api/workflows/runs/:id` — Get run details
+  - `POST /api/workflows/runs/:id/resume` — Resume blocked run
 - **Sequential step execution** — Execute workflow steps in order with retry routing
-- **Step types: agent** — Agent steps spawn OpenClaw sessions with prompts (Phase 1 placeholder)
+- **Step types: agent** — The executor simulated agent responses. It did not launch OpenClaw.
 - **Template rendering** — Basic `{{variable}}` and `{{nested.path}}` substitution in step inputs
 - **Acceptance criteria validation** — Simple substring matching for step completion checks
 - **Retry routing** — Three strategies: retry same step, retry different step (`retry_step`), escalate to human
@@ -1886,16 +1871,18 @@ All features passed comprehensive security review:
   - 5 default roles: `planner`, `developer`, `reviewer`, `tester`, `deployer`
   - Each role has allowed/denied tool lists
   - Custom role CRUD via `/api/tool-policies` endpoints
-  - Tool filter passed to OpenClaw sessions (ready for Phase 3 integration)
-- **Fresh session per step** (#111) — Each workflow step can spawn a fresh OpenClaw session:
+  - The simulated step reported its tool filter.
+- **Fresh session per step** (#111) — The step configuration described how an OpenClaw session would run:
   - Session modes: `fresh` (new session) or `reuse` (continue existing)
   - Context injection: `minimal`, `full`, or `custom` (specify which steps to include)
   - Cleanup modes: `delete` (terminate after step) or `keep` (leave running for debugging)
   - Configurable timeout per step
-- **Session tracking** — Session keys stored in `run.context._sessions` per agent
+- **Session tracking** — Storing session keys in `run.context._sessions` was still a proposal.
 - **Backward compatible** — Legacy `fresh_session: false` maps to `session: reuse`
 
 #### Frontend + Real-Time Updates (Phase 3 — #107 frontend)
+
+The [web client](https://github.com/BradGroux/veritas-kanban/tree/v3.0.0/web/src/components/workflows) called `/api/workflows/:id/run` and `/api/workflow-runs`. These differed from the registered routes above. The controls below describe the interface in that release.
 
 - **WorkflowsPage** — Browse and start workflow runs:
   - Grid view of all workflows with metadata (name, version, agents, steps)
@@ -1921,8 +1908,7 @@ All features passed comprehensive security review:
   - Dialog modal
 - **Navigation tab** — "Workflows" tab added to header with icon
 - **WebSocket integration** — Real-time updates via `workflow:status` events
-- **Polling fallback** — Aggressive polling (10-30s) when WebSocket disconnected, safety-net polling (120s) when connected
-- **~75% reduction in API calls** when WebSocket connected
+- **Polling fallback** — The workflow dashboard polls more often when the WebSocket disconnects.
 
 #### Advanced Orchestration (Phase 4 — #112, #113)
 
@@ -1938,15 +1924,15 @@ All features passed comprehensive security review:
 - **Gate steps** — Conditional blocking with approval workflow:
   - Boolean expressions: `{{test.status == "passed" and verify.decision == "approved"}}`
   - Supports `==`, `and`, `or` operators with variable access
-  - Blocking behavior: run status changes to `blocked` if condition fails
-  - Approval API: `POST /api/workflow-runs/:runId/steps/:stepId/approve` and `/reject`
-  - Escalation policies: `escalate_to: human` blocks, timeout support
+  - Failed conditions raised an error. Human escalation and durable decisions were corrected in 5.2.2 (#778).
+  - Approval API: `POST /api/workflows/runs/:runId/steps/:stepId/approve` and `/reject`
+  - The rejection handler returned a failed run without saving the change.
 - **Parallel steps** — Fan-out/fan-in execution:
   - Execute multiple sub-steps concurrently via `Promise.allSettled()`
   - Completion criteria: `all` (all must succeed), `any` (at least one), `N` (at least N sub-steps)
-  - `fail_fast` flag aborts remaining sub-steps on first failure
+  - The executor waited for all sub-steps to finish, even after a failure.
   - Aggregated JSON output with per-sub-step status, outputs, errors
-  - Max 50 concurrent sub-steps (soft limit)
+  - At most 50 parallel sub-steps
 - **Enhanced acceptance criteria** — Regex patterns and JSON path equality:
   - Regex: `/^STATUS:\s*done$/i`
   - JSON path: `output.decision == "approved"`
@@ -1976,22 +1962,19 @@ All features passed comprehensive security review:
   - Average duration
   - Run counts (total, completed, failed)
   - Visual health indicators (green/yellow/red based on success rate)
-- **Real-time updates** — WebSocket-driven with polling fallback (30s when disconnected, 120s when connected)
+- **Real-time updates** — With a WebSocket connection, the dashboard polls active runs every 30 seconds, recent runs every 60 seconds and statistics every 120 seconds. When disconnected, those intervals drop to 10, 20 and 30 seconds.
 - **Backend endpoints**:
-  - `GET /api/workflow-runs/active` — Currently running workflows
-  - `GET /api/workflow-runs/stats?period=7d` — Aggregated statistics (total workflows, active, completed, failed, avg duration, success rate, per-workflow breakdown)
+  - `GET /api/workflows/runs/active` — Currently running workflows
+  - `GET /api/workflows/runs/stats?period=7d` — Aggregated statistics (total workflows, active, completed, failed, avg duration, success rate, per-workflow breakdown)
 - **Navigation** — "Dashboard" button in WorkflowsPage header
 
 ### Changed
 
 #### WebSocket Refactor (Phase 3)
 
-- **All hooks now WebSocket-primary** — Polling is safety net only
-- **Connected behavior** — 120s polling intervals (safety net)
-- **Disconnected behavior** — Aggressive polling resumes (10-30s intervals)
+- **Polling** — Task counts and trends refresh every two minutes when connected and every 30 seconds when disconnected. Status history and daily summaries use five minutes and one minute respectively.
 - **Events** — `task:changed`, `agent:status`, `telemetry:event`, `workflow:status`
 - **Broadcast service** — Centralized `broadcastWorkflowStatus()` function sends full run state (no extra HTTP fetches needed)
-- **13 hooks/components refactored** — All polling intervals updated
 
 ### Security
 
@@ -2003,8 +1986,8 @@ All features passed comprehensive security review:
 
 ### Performance
 
-- **~75% reduction in API calls** — When WebSocket connected, polling drops to 120s safety-net intervals
-- **Progress file size cap** — 10MB limit prevents unbounded growth
+- **Polling** — Moving from 30 to 120 seconds cuts scheduled polls by 75%. Other API requests vary.
+- **Progress file size cap** — Periodic checks skipped an append when the file exceeded 10 MiB
 - **Lazy-loaded frontend** — WorkflowsPage, WorkflowDashboard only render when navigated to
 - **Memoized filters** — `useMemo` for filtered workflows/runs
 - **Skeleton loading states** — Shimmer placeholders during data fetch
@@ -2016,7 +1999,7 @@ All features passed comprehensive security review:
 ### Fixed
 
 - **Status Counter Accuracy** (#104) — Sidebar task counts now use a dedicated `GET /api/tasks/counts` endpoint that returns total counts by status, independent of time-range filters applied to the board view
-  - **New:** `server/src/routes/tasks.ts` — `/api/tasks/counts` endpoint returns `{ todo, in_progress, review, done, blocked, cancelled }`
+  - **New:** `server/src/routes/tasks.ts` — `/api/tasks/counts` endpoint returns `{ backlog, todo, "in-progress", blocked, done, archived }`
   - **New:** `web/src/hooks/useTaskCounts.ts` — dedicated React hook for sidebar counts
   - **Updated:** `BoardSidebar.tsx` — uses `useTaskCounts()` instead of deriving from filtered task list
   - Cache invalidation wired to task mutations so counts stay in sync
@@ -2026,7 +2009,7 @@ All features passed comprehensive security review:
   - **New:** `POST /api/tasks/bulk-archive-by-ids` — archive multiple tasks by ID array
   - **New:** `POST /api/backlog/bulk-demote` — demote multiple tasks to backlog in one call
   - All bulk endpoints validate array size (max 100) to prevent abuse
-  - Operations run in parallel via `Promise.allSettled()` (~26× faster for large batches)
+  - Operations run in parallel via `Promise.allSettled()`
   - **Updated:** `BulkActionsBar.tsx` — rewired to use bulk endpoints instead of sequential loops
   - **Updated:** `useTasks.ts`, `useBacklog.ts` — new mutation hooks for bulk operations
 
@@ -2069,6 +2052,11 @@ All features passed comprehensive security review:
 ### Security
 
 - Blocked `TRUST_PROXY=true` to prevent accidental trust-all-proxies misconfiguration on public-facing deployments
+
+## [2.1.0] - 2026-02-07
+
+- Added squad chat, broadcasts, task deliverables, polling and approval delegation. The [release notes](https://github.com/BradGroux/veritas-kanban/releases/tag/v2.1.0) also describe updates to the feature guides and contribution process.
+- Changed how the server handles configuration and notification writes. The settings API omits the Squad webhook secret and gateway token from its response.
 
 ## [2.0.0] - 2026-02-06
 
@@ -2127,7 +2115,7 @@ All features passed comprehensive security review:
 ### Security
 
 - **MCP SDK vulnerability patched** — Updated `@modelcontextprotocol/sdk` from 1.25.3 to ^1.26.0 (GHSA-345p-7cg4-v4c7, cross-client data leak)
-- **Rate limiting documented** — README now warns that VK does not include built-in rate limiting; reverse proxy recommended for public deployments
+- **Rate limiting documented** — The README recommended a reverse proxy for public deployments. The [server](https://github.com/BradGroux/veritas-kanban/blob/v2.0.0/server/src/index.ts) already applied API and authentication rate limits.
 
 ### Maintenance
 
@@ -2199,7 +2187,7 @@ All features passed comprehensive security review:
 
 Full management interface for task templates:
 
-**Templates Page (`/templates`):**
+**Templates page**
 
 - Grid view of all templates with category grouping
 - Search and filter by category
@@ -2257,7 +2245,7 @@ New endpoints for advanced metrics and visualization:
 - `server/src/routes/analytics.ts`
 - `server/src/services/analytics-service.ts`
 - `server/src/schemas/analytics-schemas.ts`
-- `docs/API-analytics.md` — Swagger-style documentation
+- `docs/ANALYTICS.md` — Swagger-style documentation
 
 #### Status Transition Hooks
 
@@ -2283,7 +2271,7 @@ Quality gates and automated actions for task status changes:
 
 - `server/src/services/transition-hooks-service.ts`
 - `server/src/routes/transition-hooks.ts`
-- `shared/src/types/transition-hooks.ts`
+- `shared/src/types/transition-hooks.types.ts`
 
 #### CLI Setup Wizard
 
@@ -2293,10 +2281,9 @@ Interactive onboarding for new users:
 vk setup
 ```
 
-- Guided configuration of API URL and auth
-- Creates `.veritas-kanban/config.json`
-- Tests connection and validates setup
-- Shows next steps and helpful commands
+- Checks Node.js, server reachability and API access using the current configuration.
+- Creates a welcome task unless you pass `--skip-task`. Use `--json` for structured output.
+- The wizard pattern came from BoardKit Orchestrator (Monika Voutov).
 
 **Files:**
 
@@ -2304,18 +2291,7 @@ vk setup
 
 #### Prompt Registry
 
-10 copy/paste prompt templates in `docs/prompt-registry/`:
-
-1. **task-breakdown.md** — Epic → subtasks decomposition
-2. **code-review.md** — Cross-model review prompt
-3. **bug-fix.md** — Structured debugging approach
-4. **documentation.md** — Doc writing guidelines
-5. **security-audit.md** — Security review checklist
-6. **research.md** — Research task structure
-7. **content-creation.md** — Content production workflow
-8. **sprint-planning.md** — Sprint setup prompt
-9. **standup-report.md** — Daily standup generation
-10. **lessons-learned.md** — Post-task reflection
+The [ten templates](https://github.com/BradGroux/veritas-kanban/tree/v1.6.0/prompt-registry) cover project coordination, worker handoff, feature development, bug triage, sprint planning, standup summaries, escalation, reviews, research and task completion.
 
 ### Fixed
 
@@ -2347,7 +2323,8 @@ vk setup
 
 #### Dashboard
 
-- Sidebar task counts now show current state, not time-filtered counts
+- Sidebar task counts reflect the current state regardless of time filters.
+- The backlog count endpoint now returns a single response envelope.
 - Archive/delete/restore operations now correctly find files on disk
 - Metrics cache invalidation on status changes
 
@@ -2481,25 +2458,7 @@ Complete SOP Sprint with 8 new markdown files in `docs/`:
 - **scripts/dev-clean.sh** — Added explicit `pnpm` path resolution for launchd sessions (fixes "command not found" in automated restarts)
 - **scripts/dev-watchdog.sh** — Improved restart storm prevention with lock file + PID checking; fixed pnpm path resolution
 
-### CLI
-
-- **`vk setup`** — New guided onboarding wizard that validates environment and helps new users get started:
-  - Checks Node version (requires ≥18)
-  - Verifies server is running and reachable
-  - Tests API authentication
-  - Optionally creates a welcome task with next steps
-  - Supports `--json` output for automation and `--skip-task` to skip sample task
-  - Credit: BoardKit Orchestrator (Monika Voutov) for the wizard pattern inspiration
-
-### Fixed
-
-- **Archive/Delete/Restore** — Fixed "Archive failed" errors caused by filename mismatch when task titles changed after creation. Now uses `findTaskFile()` to locate actual file on disk by task ID prefix instead of computing filename from current title
-- **Sidebar Task Counts** — Fixed metrics showing time-filtered counts (e.g., 33 todo) instead of current board state (e.g., 124 todo). `/api/metrics/all` now returns current task status counts regardless of period filter; period only applies to telemetry metrics (runs, tokens, duration)
-- **Backlog Count API** — Fixed double-wrapped response (`{data: {success, data: {count}}}`) by letting `responseEnvelopeMiddleware` handle wrapping
-
-### Security
-
-- **SEC-001 Extended** — Added path traversal validation to `trace-service.ts` (attemptId, taskId, traceId) and `template-service.ts` (templateId) using `validatePathSegment()` + `ensureWithinBase()`
+The setup wizard, file lookup fixes, dashboard count changes and extended path checks shipped in 1.6.0.
 
 ### Changed
 
@@ -2548,9 +2507,7 @@ Complete SOP Sprint with 8 new markdown files in `docs/`:
   - `vk agent sub-agent <count>` — Set sub-agent mode with count
 - **Project management CLI** — `vk project list` and `vk project create "name"` with `--color` and `--description` flags
 - All commands support `--json` for scripting and automation
-- 5 new command modules, 18 subcommands, 651 lines added
-
----
+- These five modules added 15 actions. The release also added backlog commands for listing, adding, promoting, demoting, deleting and counting tasks.
 
 ---
 
@@ -2566,7 +2523,7 @@ Complete SOP Sprint with 8 new markdown files in `docs/`:
 
 #### GitHub Issues Sync (#21)
 
-- `GitHubSyncService` (464 lines) with polling, label-based field mapping, and circuit breaker
+- `GitHubSyncService` with polling, label-based field mapping, and circuit breaker
 - Inbound: import issues with `kanban` label as tasks
 - Outbound: push status changes (done → close issue, reopen on todo/in-progress/blocked) and comments
 - Label mapping: `priority:high` → priority field, `type:story` → type field
@@ -2598,7 +2555,7 @@ Complete SOP Sprint with 8 new markdown files in `docs/`:
 - Sections: completed, in-progress, blocked, upcoming, stats
 - `generateStandupMarkdown()` and `generateStandupText()` in SummaryService
 - CLI: `vk summary standup` with `--yesterday`, `--date YYYY-MM-DD`, `--json`, `--text` flags
-- 12 new tests
+- Added standup summary tests
 
 ### Changed
 
@@ -2610,7 +2567,7 @@ Complete SOP Sprint with 8 new markdown files in `docs/`:
 
 ### ✨ Highlights
 
-- **Standardized API Response Envelope** — All endpoints return a consistent `{success, data, meta}` format with typed error classes
+- **Standardized API Response Envelope** — Successful API JSON responses use `{success, data, meta}`. Errors have typed classes.
 - **Abstract File Storage** — Repository pattern decouples services from the filesystem
 - **Blocked Task Status** — Full support for blocked tasks across MCP, CLI, and board
 
@@ -2621,15 +2578,15 @@ Complete SOP Sprint with 8 new markdown files in `docs/`:
 - 4 new error classes: `UnauthorizedError`, `ForbiddenError`, `BadRequestError`, `InternalError` (in `middleware/error-handler.ts`)
 - `sendPaginated(res, items, {page, limit, total})` helper for pagination metadata in envelope
 - Response envelope format:
-  - Success: `{success: true, data, meta: {timestamp, requestId}}`
+  - Success: `{success: true, data, meta: {timestamp, requestId?}}`
   - Error: `{success: false, error: {code, message, details?}, meta}`
-  - Pagination: `meta` includes `{page, limit, total, totalPages}` on paginated endpoints
+  - Pagination: `meta.pagination` includes `{page, limit, total, totalPages}` on paginated endpoints
 
 #### Abstract File Storage (#6)
 
 - 5 new repository interfaces: `ActivityRepository`, `TemplateRepository`, `StatusHistoryRepository`, `ManagedListRepository`, `TelemetryRepository`
 - `StorageProvider` extended with new repositories
-- `fs-helpers.ts` — centralized filesystem access (only file that imports `fs`)
+- `fs-helpers.ts` — shared file operations for the migrated services
 
 #### Blocked Task Status (#32)
 
@@ -2640,9 +2597,9 @@ Complete SOP Sprint with 8 new markdown files in `docs/`:
 
 ### Changed
 
-- All 11 route files standardized — zero ad-hoc `{error: "..."}` patterns
+- Standardized error handling across the updated route files
 - Auth middleware errors standardized to use typed error classes
-- All 10 services migrated off direct `fs` imports to use `fs-helpers.ts`
+- Migrated service file operations to the shared helpers. Some services still imported `fs` directly.
 
 ---
 
@@ -2676,7 +2633,7 @@ Complete SOP Sprint with 8 new markdown files in `docs/`:
 - Task-aware routing that matches tasks to agents by type, project, and capabilities
 - Routing rules configurable per agent in Settings → Agents
 - API endpoints for routing queries and rule management
-- Full test coverage (17 tests)
+- 17 routing service tests
 
 #### Agent Selection on Task Creation (#17)
 
@@ -2705,7 +2662,7 @@ Complete SOP Sprint with 8 new markdown files in `docs/`:
 - **Data Integrity** — Hash-chain verification + automatic backup on startup with rotation
 - **Audit Log** — Immutable hash-chain audit trail for sensitive operations
 - **Health Endpoint** — Liveness, readiness, and deep checks (storage, disk, task file)
-- **API Envelope** — Standardized `{ success, data, meta }` response format across all endpoints
+- **API Envelope** — Successful API JSON responses use `{ success, data, meta }`
 - **Schema Validation** — Zod schemas on all mutating API routes
 - **Metrics** — Prometheus-compatible `/metrics` endpoint for monitoring
 - **WebSocket Heartbeat** — Connection keep-alive with automatic reconnection and connection limits
@@ -2776,7 +2733,7 @@ Complete SOP Sprint with 8 new markdown files in `docs/`:
 - Bar chart hover: subtle muted fill instead of white flash
 - All repo links updated to BradGroux (primary repo)
 - All contact emails standardized to contact@digitalmeld.io
-- Test suite: 72 files, **1,270 tests** (up from 61 files / 1,143 tests)
+- The web and server test suite grew from 52 to 72 test files.
 
 ---
 
@@ -2790,7 +2747,7 @@ Veritas Kanban is an AI-native project management board built for developers and
 
 #### Core Board
 
-- Kanban board with drag-and-drop between columns (Backlog, To Do, In Progress, Review, Done)
+- Kanban board with drag-and-drop between columns (To Do, In Progress, Blocked, Done)
 - Task detail panel with full editing (title, description, priority, status, type, project, sprint)
 - Subtasks with progress tracking on cards
 - Task type system with icons and color-coded borders
@@ -2864,7 +2821,7 @@ Veritas Kanban is an AI-native project management board built for developers and
 
 #### Testing
 
-- 61 test files, 1,143 unit tests (server + frontend) with Vitest
+- 52 Vitest files across the server and web app
 - End-to-end tests with Playwright (19/19 passing)
 - Gitleaks pre-commit hook for secret scanning
 
@@ -2873,14 +2830,19 @@ Veritas Kanban is an AI-native project management board built for developers and
 - **Frontend:** React 19, Vite 6, TypeScript 5.7, Tailwind CSS 3.4, Shadcn UI
 - **Backend:** Express 4.21, TypeScript, file-based storage
 - **Testing:** Playwright 1.58, Vitest 4
-- **Runtime:** Node.js ≥ 22.22.1, pnpm ≥ 11.0.0
+- **Runtime:** Node.js 22 or later and pnpm 9 or later
 
 ---
 
 _Built by [Digital Meld](https://digitalmeld.io) — AI-driven enterprise automation._
 
-[unreleased]: https://github.com/BradGroux/veritas-kanban/compare/v6.3.1...HEAD
+[7.0.0]: docs/releases/v7.0.0.md
+[6.4.0]: https://github.com/BradGroux/veritas-kanban/compare/v6.3.1...v6.4.0
 [6.3.1]: https://github.com/BradGroux/veritas-kanban/compare/v6.3.0...v6.3.1
+[6.3.0]: https://github.com/BradGroux/veritas-kanban/compare/v6.2.1...v6.3.0
+[6.2.1]: https://github.com/BradGroux/veritas-kanban/compare/v6.2.0...v6.2.1
+[6.2.0]: https://github.com/BradGroux/veritas-kanban/compare/v6.1.7...v6.2.0
+[6.1.7]: https://github.com/BradGroux/veritas-kanban/compare/v6.1.6...v6.1.7
 [6.1.6]: https://github.com/BradGroux/veritas-kanban/compare/v6.1.5...v6.1.6
 [6.1.5]: https://github.com/BradGroux/veritas-kanban/compare/v6.1.4...v6.1.5
 [6.1.4]: https://github.com/BradGroux/veritas-kanban/compare/v6.1.3...v6.1.4
@@ -2900,10 +2862,34 @@ _Built by [Digital Meld](https://digitalmeld.io) — AI-driven enterprise automa
 [5.1.0]: https://github.com/BradGroux/veritas-kanban/compare/v5.0.1...v5.1.0
 [5.0.1]: https://github.com/BradGroux/veritas-kanban/compare/v5.0.0...v5.0.1
 [5.0.0]: https://github.com/BradGroux/veritas-kanban/compare/v4.3.2...v5.0.0
+[4.3.2]: https://github.com/BradGroux/veritas-kanban/compare/v4.3.1...v4.3.2
+[4.3.1]: https://github.com/BradGroux/veritas-kanban/compare/v4.3.0...v4.3.1
+[4.3.0]: https://github.com/BradGroux/veritas-kanban/compare/v4.2.5...v4.3.0
+[4.2.5]: https://github.com/BradGroux/veritas-kanban/compare/v4.2.4...v4.2.5
+[4.2.4]: https://github.com/BradGroux/veritas-kanban/compare/v4.2.3...v4.2.4
+[4.2.3]: https://github.com/BradGroux/veritas-kanban/compare/v4.2.2...v4.2.3
+[4.2.2]: https://github.com/BradGroux/veritas-kanban/compare/v4.2.1...v4.2.2
+[4.2.1]: https://github.com/BradGroux/veritas-kanban/compare/v4.2.0...v4.2.1
+[4.2.0]: https://github.com/BradGroux/veritas-kanban/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/BradGroux/veritas-kanban/compare/v4.0.1...v4.1.0
 [4.0.1]: https://github.com/BradGroux/veritas-kanban/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/BradGroux/veritas-kanban/compare/v3.3.3...v4.0.0
 [3.3.3]: https://github.com/BradGroux/veritas-kanban/compare/v3.3.2...v3.3.3
+[3.3.2]: https://github.com/BradGroux/veritas-kanban/compare/v3.3.1...v3.3.2
+[3.3.1]: https://github.com/BradGroux/veritas-kanban/compare/v3.3.0...v3.3.1
+[3.3.0]: https://github.com/BradGroux/veritas-kanban/compare/v3.2.1...v3.3.0
+[3.2.1]: https://github.com/BradGroux/veritas-kanban/compare/v3.2.0...v3.2.1
+[3.2.0]: https://github.com/BradGroux/veritas-kanban/compare/v3.1.0...v3.2.0
+[3.1.0]: https://github.com/BradGroux/veritas-kanban/compare/v3.0.0...v3.1.0
+[3.0.0]: https://github.com/BradGroux/veritas-kanban/compare/v2.1.4...v3.0.0
+[2.1.4]: https://github.com/BradGroux/veritas-kanban/compare/v2.1.3...v2.1.4
+[2.1.3]: https://github.com/BradGroux/veritas-kanban/compare/v2.1.2...v2.1.3
+[2.1.2]: https://github.com/BradGroux/veritas-kanban/compare/v2.1.1...v2.1.2
+[2.1.1]: https://github.com/BradGroux/veritas-kanban/compare/v2.1.0...v2.1.1
+[2.1.0]: https://github.com/BradGroux/veritas-kanban/compare/v2.0.0...v2.1.0
+[2.0.0]: https://github.com/BradGroux/veritas-kanban/compare/v1.6.0...v2.0.0
+[1.6.0]: https://github.com/BradGroux/veritas-kanban/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/BradGroux/veritas-kanban/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/BradGroux/veritas-kanban/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/BradGroux/veritas-kanban/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/BradGroux/veritas-kanban/compare/v1.2.0...v1.3.0
