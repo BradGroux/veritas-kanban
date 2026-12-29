@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {workerOwner} from './worker-owner.js';
 import { connectionFiles } from './connection-files.js';
 import { recipeStep, procedureProblem } from './public/playbooks.js';
@@ -39,8 +40,23 @@ export function connectionHost(dir, store, engines = [], capacity) {
     if (['workers','addWorker','previewWorker','runWorker'].includes(command))
       return workers.handle(u,key,data);
     if (command === 'resend') return runs.resend(u, grantId, data.seq, data.attempt);
+    if (command === 'confirmSubscriber') {
+      const grant = runs.manage(u, 'inspect', grantId);
+      const identity = [...codes.values()].find(i => i.grantId === grantId &&
+        i.generation === grant.generation && i.issuer === u.id && i.session === digest(key));
+      check(grant.subscription && grant.state === 'active' && !grant.pausedAll &&
+        identity && identity.expires > Date.now(), 'Use the session that issued the active code.', 403);
+      check(identity.pairing && identity.pairing === data.pairing,
+        'Enter the current number shown by the receiving app.', 409);
+      identity.confirmed = true;
+      delete identity.pairing;
+      return { confirmed: true };
+    }
     if (command === 'list') {
       const result = runs.list(u, data.before);
+      for (const entry of result.entries)
+        if (entry.subscription) entry.confirmed = [...codes.values()].some(i =>
+          i.grantId === entry.grantId && i.confirmed && i.expires > Date.now());
       if (result.entries.some(entry => entry.workflow)) {
         const board = store.read(u).shared;
         for (const entry of result.entries)
@@ -226,9 +242,11 @@ export function connectionHost(dir, store, engines = [], capacity) {
           worker: [],
           reviewer: [],
           subscriber: active.subscription.events,
+          ...(identity.confirmed ? {} : { pairing: identity.pairing ??= randomBytes(5).toString('hex') }),
           fields: active.fields,
           cursor: active.subscription.epoch + '.' + active.subscription.cursor,
         };
+      check(identity.confirmed, 'Ask the owner to verify the receiving app first.', 403);
       return runs.poll(
         identity,
         (stream, pending) => store.journalPage(stream, board.shared, active.project, pending, board.accounts),

@@ -35,6 +35,8 @@ def receive(port, workspace, code, db):
     caps = send('discover')
     if caps['version'] != 1 or not caps.get('subscriber'):
         raise ValueError('Use a version 1 subscriber grant.')
+    if caps.get('pairing'):
+        return {'status': 'Verify subscriber in Settings, then run again', 'pairing': caps['pairing']}
     page = send('next', cursor=caps['cursor'])
     if 'body' not in page:
         return page

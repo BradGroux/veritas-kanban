@@ -284,7 +284,7 @@ scenario(
     assert.ok(!(await panel.innerText()).includes(replacement));
   }
 );
-scenario('owner chooses subscriber fields by keyboard', async ({ p, dark, panel, press }) => {
+scenario('owner chooses subscriber fields by keyboard', async ({ s, workspace, p, dark, panel, press }) => {
   const label = dark ? 'Night planner' : 'Day planner';
   const secret = panel.getByLabel('Connection code');
   await press('Add subscriber');
@@ -295,7 +295,15 @@ scenario('owner chooses subscriber fields by keyboard', async ({ p, dark, panel,
   await panel.getByLabel('Task number').press('Space');
   await press('Create connection');
   await secret.waitFor();
+  const code = await secret.inputValue();
   await press('Done');
+  await press('Resume connection');
+  const field = panel.getByLabel('Verification number from the receiving app');
+  await field.waitFor();
+  const {pairing} = await independentCaller(s,workspace,code,'discover');
+  await field.fill(pairing.toUpperCase());
+  await press('Verify subscriber');
+  await panel.getByText('Receiving app verified').waitFor();
   await press('Delivery history');
   await panel.getByText(/0 shown/).waitFor();
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

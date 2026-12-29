@@ -835,6 +835,11 @@
             "type": "array",
             "maxItems": 0
           },
+          "pairing": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{10}$",
+            "description": "Show this value to the owner before requesting delivery."
+          },
           "cursor": {
             "type": "string"
           }

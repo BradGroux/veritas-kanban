@@ -108,7 +108,7 @@ Choose **Work blocked in project** to hear when an open task gains a blocker. Ed
 
 The subscriber uses the same local POST endpoint and headers as a caller. Keep the workspace and version on every request. A subscription grants no task changes. Use these commands in order.
 
-1. Use `discover` to get the permitted events and last confirmed cursor.
+1. Use `discover` to get the permitted events and last confirmed cursor. If the response includes `pairing`, show that value to the owner. In **Settings → Access → View connections**, enter the ten characters under the correct subscriber and choose **Verify subscriber**. Run the receiver again. Until then, the host refuses both delivery and acknowledgement. Repeat after replacing a code. This checks possession of the current code. Anyone with a copy can use it after confirmation. Give each receiving app its own code.
 2. Send `next` with that cursor. If the host returns `more`, save the returned cursor and continue while it is true. If it returns `retryAfterMs`, wait that long. When there is no work, wait before polling again.
 3. Check the lowercase hex HMAC-SHA256 signature over the exact UTF-8 string in `body` using the connection code as a UTF-8 key. Compare in constant time before parsing the event. The 4 KiB limit applies to this string. Check the version and event types. Record the event ID before responding and handle a repeated ID only once.
 4. Send `ack` with `event` set to the ID and `attempt` set to the attempt number. Save the returned cursor. For a temporary failure, include `retryAfterMs` from 0 to 900000. For a lost reply, repeat the acknowledgement or rediscover the cursor.

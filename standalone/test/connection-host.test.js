@@ -156,6 +156,9 @@ test('an independent local caller can propose but only an owner creates the exac
   await owner('return', { grantId, job, revision: preview.revision, reason: 'Too late' }, 409);
   const originalCode = code;
   code = subscriber.code;
+  const waiting = await independent('receive');
+  assert.match(waiting.pairing, /^[a-f0-9]{10}$/);
+  await owner('confirmSubscriber', {grantId:subscriber.grantId,pairing:waiting.pairing});
   const received = await independent('receive');
   assert.equal(received.status, 'delivered');
   assert(received.inserted);
@@ -166,7 +169,12 @@ test('an independent local caller can propose but only an owner creates the exac
   await caller('submit', { request }, 403);
   const subscription = await caller('discover');
   z.fromJSONSchema(contract.Subscription).parse(subscription);
-  const { cursor } = subscription;
+  const { cursor, pairing } = subscription;
+  await caller('next',{cursor},403);
+  await caller('ack',{event:'x',attempt:1},403);
+  await owner('confirmSubscriber',{grantId:listener.grantId,pairing:'incorrect'},409);
+  await owner('confirmSubscriber',{grantId:listener.grantId,pairing});
+  assert.equal((await caller('discover')).pairing,undefined);
   for (const extra of [{fields:['revision']},{project:'1'},{events:['review.changed']},{limit:99}])
     await caller('next', { cursor, ...extra }, 403);
   const sent = await named('next', { cursor });
@@ -188,6 +196,10 @@ test('an independent local caller can propose but only an owner creates the exac
   await caller('next', {}, 401);
   code = changed.code;
   await owner('resume', { grantId: listener.grantId });
+  await caller('next',{cursor:confirmed.cursor},403);
+  const renewed = await caller('discover');
+  await owner('confirmSubscriber',{grantId:listener.grantId,pairing},409);
+  await owner('confirmSubscriber',{grantId:listener.grantId,pairing:renewed.pairing});
   assert.equal((await caller('next', { cursor: confirmed.cursor })).more, false);
   await owner('revoke', { grantId: listener.grantId });
   await named('next',{},401);
@@ -520,7 +532,8 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     revision: preview.revision,
   });
   assert.equal((await caller('event', { event })).status, 'succeeded');
-  const {cursor} = await caller('discover', {}, 200, receiver.code);
+  const {cursor,pairing} = await caller('discover', {}, 200, receiver.code);
+  await owner('confirmSubscriber',{grantId:receiver.grantId,pairing});
   const notice = await caller('next', {cursor}, 200, receiver.code);
   const {id} = JSON.parse(notice.body);
   const rev = String((await caller('discover')).revision);

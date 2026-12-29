@@ -1114,6 +1114,21 @@ customElements.define("vk-callers", class extends HTMLElement {
         const actions=controls(item);
         const detail=document.createElement("div");
         detail.className="stack";
+        if (app.subscription && state === "active" && !expired && !paused) {
+          if (app.confirmed) {
+            const status = document.createElement("small");
+            status.textContent = "Receiving app verified";
+            item.append(status);
+          } else {
+            const verify = controls(item);
+            verify.innerHTML = '<label class="field">Verification number from the receiving app<input autocomplete="off" spellcheck="false" maxlength="10"></label>';
+            const field = verify.querySelector("input");
+            button(verify,"Verify subscriber", async () => {
+              await call("confirmSubscriber", {grantId, pairing: field.value.trim().toLowerCase()});
+              await load(before);
+            });
+          }
+        }
         if(app.subscription)button(actions,"Delivery history",async()=>{
           const {history}=await import("./subscriptions.js");
           if(!ready())return;
