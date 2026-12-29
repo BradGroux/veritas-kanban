@@ -41,7 +41,7 @@ test('separate owner discovery, role preview and paused activation in both theme
     await press('Browse connections');
     await panel.getByRole('heading', { name: 'Connection catalog' }).waitFor();
     const routes = {
-      caller: ['task.create', 'task.update', 'quorum.request', 'guide.generate', 'prd.generate', 'demo.record', 'workflow.start'],
+      caller: ['project.summary', 'task.create', 'task.update', 'quorum.request', 'guide.generate', 'prd.generate', 'demo.record', 'workflow.start'],
       subscriber: ['events.read'],
       worker: ['work.run'],
       reviewer: ['review.respond'],

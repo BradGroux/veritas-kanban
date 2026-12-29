@@ -14,6 +14,9 @@ const proposal = base.extend({
 });
 const operations = {
   discover: ['Read granted access', base],
+  'project.summary': ['Read project task counts', proposal.extend({
+    fields: z.strictObject({ revision: z.string().regex(/^(0|[1-9]\d*)$/) }),
+  })],
   'task.create': ['Propose a task', proposal.extend({ fields: createFields })],
   'task.update': ['Propose a task edit', proposal.extend({ fields: changes })],
   'prd.generate': ['Draft product requirements for owner review', proposal.extend({ fields: requirements })],

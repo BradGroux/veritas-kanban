@@ -649,7 +649,6 @@ test('an independent local caller can propose but only an owner creates the exac
   };
   const list = async () => (await member('recordings', { workspace, task: task.id, action: 'list' })).items;
   const pendingDemo = await named('demo.record', record);
-  assert.deepEqual(used, new Set(Object.keys(actions.paths)));
   assert.equal(pendingDemo.status, 'pending approval');
   assert.deepEqual(await list(), []);
   const jobRef = { grantId: demo.grantId, job: pendingDemo.id };
@@ -682,6 +681,40 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal((await waitForDemo(secondDemo.id)).status, 'failed');
   assert.deepEqual(await list(), clips);
   await named('status', { job: secondDemo.id }, 401);
+  {
+    const counts = { ...policy, action: 'project.summary', fields: ['revision'], approval: false, maxRequests: 1 };
+    await owner('create', { policy: { ...counts, fields: ['revision','title'] } }, 400);
+    await owner('create', { policy: { ...policy, approval: false } }, 400);
+    const reader = await owner('create', { policy: counts });
+    code = reader.code;
+    assert.equal((await caller('testReceipt')).testReceipt, reader.testReceipt);
+    await named('discover', {}, 403);
+    await owner('resume', { grantId: reader.grantId });
+    const access = await named('discover');
+    z.fromJSONSchema(contract.Capabilities).parse(access);
+    assert.equal(access.approval, false);
+    assert.deepEqual(access.caller, ['project.summary']);
+    const summary = {key: 'morning', project: access.project, fields: {revision: String(access.revision)}};
+    z.fromJSONSchema(contract.Summary).parse({...summary, edition: '1', action: 'project.summary'});
+    await named('project.summary', {...summary, fields: {...summary.fields, title:'private'}}, 400);
+    await named('project.summary', {...summary, project:'999'}, 409);
+    await named('task.create', {...summary, fields:{...summary.fields, title:'unrelated'}},409);
+    const snapshot = await member('state');
+    const readCounts = () => named('project.summary', summary);
+    const [firstCount,replayedCount] = await Promise.all([readCounts(),readCounts()]);
+    assert.deepEqual(firstCount,replayedCount);
+    assert.equal(firstCount.status,'succeeded');
+    const visible = snapshot.shared.tasks.filter(t => !t.bin && t.p === 0);
+    const done = visible.filter(t => t.s === 3).length;
+    assert.equal(firstCount.result,'Open '+(visible.length-done)+' · Done '+done);
+    assert.deepEqual((await named('history')).receipts,[firstCount]);
+    await named('project.summary',{...summary,key:'later'},409);
+    await named('attachment',{job:firstCount.id},403);
+    assert.equal((await member('state')).revision,snapshot.revision);
+    await owner('revoke',{grantId:reader.grantId});
+    await named('status',{job:firstCount.id},401);
+  }
+  assert.deepEqual(used, new Set(Object.keys(actions.paths)));
 });
 
 test('a registered local webhook rejects stale or unexpected input and deduplicates retries', async (t) => {

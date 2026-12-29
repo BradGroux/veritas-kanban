@@ -79,6 +79,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/connections/caller/v1/task.create` | [Propose a task](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/task.update` | [Propose a task edit](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/prd.generate` | [Draft product requirements for owner review](v7/CONNECTION-CALLER.md#draft-product-requirements) |
+| POST | `/api/connections/caller/v1/project.summary` | [Read task counts](v7/CONNECTION-CALLER.md#read-task-counts) |
 | POST | `/api/connections/caller/v1/demo.record` | [Record a demo](v7/CONNECTION-CALLER.md#record-a-demo) |
 | POST | `/api/connections/caller/v1/quorum.request` | [Request a quorum review](v7/CONNECTION-CALLER.md#request-a-quorum-review) |
 | POST | `/api/connections/caller/v1/guide.generate` | [Generate a tutorial for owner review](v7/CONNECTION-CALLER.md#generate-a-tutorial) |

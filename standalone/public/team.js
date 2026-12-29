@@ -996,6 +996,10 @@ customElements.define("vk-callers", class extends HTMLElement {
         if (["pending approval","queued"].includes(row.status))
           button(line,"Review request",()=>review(parent,grantId,row.id,reload));
         const receipt = /^VK-(\d+)@\d+$/.exec(row.result);
+        if(kind==="project.summary"){
+          if(row.result) label.textContent+=" · "+row.result;
+          continue;
+        }
         if(kind==="demo.record"){
           if(row.status==="running")button(line,"Check status",reload);
           if(row.status==="uncertain")button(line,"Check workspace receipt",async()=>{
@@ -1066,12 +1070,12 @@ customElements.define("vk-callers", class extends HTMLElement {
       form.className="stack";
       form.innerHTML=`<label class="field">App name<input name="caller" required maxlength="128" autocomplete="off"></label>
         <label class="field">Project<select required name="project">${db.projects.map((name,i)=>name&&!db.archived?.includes(i)?`<option value="${i}">${esc(name)}</option>`:"").join("")}</select></label>
-        <label class="field">Allow requests to<select name="action"><option value="task.create">Create tasks</option><option value="task.update">Update tasks</option><option value="quorum.request">Request a quorum review</option><option value="guide.generate">Generate a tutorial</option><option value="prd.generate">Draft product requirements</option></select></label>
+        <label class="field">Allow requests to<select name="action"><option value="task.create">Create tasks</option><option value="project.summary">Read task counts</option><option value="task.update">Update tasks</option><option value="quorum.request">Request a quorum review</option><option value="guide.generate">Generate a tutorial</option><option value="prd.generate">Draft product requirements</option></select></label>
         <label class="field">Fields<select name="scope"><option value="title">Title</option><option value="both">Title and description</option></select></label>
         <label class="field">Input<select name="mode"><option value="request">Task request</option><option value="event">Local webhook</option></select></label>
         <div class="stack" data-mapping></div>
         <label class="field">Request limit<input name="limit" type="number" required min="1" max="100" value="5"></label>
-        <p>Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.</p>
+        <p data-access>Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.</p>
         <div class="wrap"><button class="primary" type="submit">Create connection</button></div>`;
       const revision=session.revision;
       const choices=(db.sops||[]).map((s,i)=>({s,i})).filter(({s})=>s.version&&!s.agent&&!procedureProblem(s,db.actions,db.removedActions)&&!s.tools?.length&&!s.allowed?.length&&s.steps?.length&&!s.steps.some(recipeStep));
@@ -1115,8 +1119,12 @@ customElements.define("vk-callers", class extends HTMLElement {
         action.addEventListener("change",()=>{
           const demo=action.value==="demo.record";
           const quorum=action.value==="quorum.request";
-          const draft=quorum || demo || action.value==="guide.generate" || action.value==="prd.generate";
-          hint.textContent=quorum?"The app proposes a question for an existing task. You must be its assigned reviewer to invite two people. The app cannot vote.":demo ? "The app chooses a sample scene, theme and task. You review each recording request. The video stays on the task." : action.value==="prd.generate"
+          const counts=action.value==="project.summary";
+          form.querySelector("[data-access]").textContent=counts
+            ? "After you resume, the app can read counts for 15 minutes without asking again."
+            : "Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.";
+          const draft=counts || quorum || demo || action.value==="guide.generate" || action.value==="prd.generate";
+          hint.textContent=counts?"Share open and completed task counts on this board. Backlog, deleted tasks, names and files stay private.":quorum?"The app proposes a question for an existing task. You must be its assigned reviewer to invite two people. The app cannot vote.":demo ? "The app chooses a sample scene, theme and task. You review each recording request. The video stays on the task." : action.value==="prd.generate"
             ? "The app supplies the requirements, an outcome and a way to check it. Review the draft before saving it in a new task’s Plan."
             : tutorialHint;
           hint.hidden=!draft;
@@ -1131,7 +1139,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         event.preventDefault();
         const {caller,project,action,scope,limit,executor}=Object.fromEntries(new FormData(form));
         const demo=action==="demo.record";
-        const fields=action==="quorum.request"?["task","revision","question"]:demo?["task","revision","scene","theme"]:["title","revision"];
+        const fields=action==="project.summary"?["revision"]:action==="quorum.request"?["task","revision","question"]:demo?["task","revision","scene","theme"]:["title","revision"];
         if(executor)fields.push("executor");
         if(action==="guide.generate") fields.push("audience","setup","step","check","failure","recovery");
         if(action==="prd.generate") fields.push(
@@ -1143,7 +1151,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(action==="task.update") fields.push("task");
         const selected=action==="workflow.start"?choices.find(c=>String(c.i)===form.elements.workflow.value):null;
         const pin=selected?{workflow:selected.i,workflowName:selected.s.name,workflowVersion:selected.s.version,revision}:{};
-        run(async()=>showCode(await call("create",{...pin,policy:{caller,project,action,fields,executor:executor||undefined,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:demo?120000:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
+        run(async()=>showCode(await call("create",{...pin,policy:{caller,project,action,fields,executor:executor||undefined,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:demo?120000:15000,maxCents:0,expires:Date.now()+900000,approval:action!=="project.summary"}})));
       };
       if(subscriber){
         const {subscribe}=await import("./subscriptions.js");
@@ -1254,7 +1262,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           ${blocked && unavailable ? "<p>Demo recording is unavailable on this host.</p>" : blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${esc(usage)} · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${app.action==="review.read"?"Read-only review":worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="demo.record"?"Record a demo":app.action==="quorum.request"?"Request a quorum review":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
+          <small>${app.action==="review.read"?"Read-only review":worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="project.summary"?"Read task counts without further approval":app.action==="demo.record"?"Record a demo":app.action==="quorum.request"?"Request a quorum review":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
           ${worker || app.subscription ? "" : "<small>App access only · No verified individual sender</small>"}`;
         if(app.source){
           const source=document.createElement("p");

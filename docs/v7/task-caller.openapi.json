@@ -70,6 +70,9 @@
                             "$ref": "#/components/schemas/PRD"
                           },
                           {
+                            "$ref": "#/components/schemas/Summary"
+                          },
+                          {
                             "$ref": "#/components/schemas/Demo"
                           },
                           {
@@ -174,6 +177,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/PRD"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Summary"
                           },
                           {
                             "$ref": "#/components/schemas/Demo"
@@ -660,7 +666,7 @@
           },
           "executor": { "type": "string", "enum": ["Veritas", "My harness"] },
           "approval": {
-            "const": true
+            "type": "boolean"
           },
           "subscriber": {
             "type": "array",
@@ -896,6 +902,47 @@
               "outcome",
               "proof",
               "verifier"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Summary": {
+        "type": "object",
+        "required": [
+          "action",
+          "edition",
+          "key",
+          "project",
+          "fields"
+        ],
+        "properties": {
+          "action": {
+            "const": "project.summary"
+          },
+          "edition": {
+            "const": "1"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)$"
+              }
+            },
+            "required": [
+              "revision"
             ],
             "additionalProperties": false
           }
