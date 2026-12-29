@@ -138,6 +138,8 @@ Open the launch task and choose **Plan → Prepare a brief**. [Preview the work]
 
 If the team disagrees about a launch date, the assigned reviewer can [ask three other people for independent opinions](docs/v7/planning/rounds.md#start-a-round). The reviewer records the decision. Publishing the change is a separate step.
 
+To [invite an agent to review a result](docs/v7/PROVIDERS.md#invite-an-agent-to-review-a-result), ask your team server operator to connect a reviewer. Installing a coding client on your Mac only sets it up for local work.
+
 Already tracking work elsewhere? Download a [Jira CSV](docs/v7/examples/jira.csv), [Linear CSV](docs/v7/examples/linear.csv) or [GitHub JSON](docs/v7/examples/github.json). In **Projects → Import issues**, select the project and source, preview the two rows and apply. Preview the same file again to see duplicates skipped. This is a one-time import.
 
 ## Reuse a project checklist

@@ -4,6 +4,20 @@ To get a patch, open a task on the Mac Personal Board and choose **More → Run 
 
 If **Run** is missing, open **Settings → Find settings → General** and check **Product mode**. **Board only** hides agent controls. Choose **Agent ready** to show them. You still need to set up the coding client.
 
+## Invite an agent to review a result
+
+As the assigned reviewer, open **Results → Review rounds → Check a result** on a shared task. Pick two people, then open **Invite agents**. Both people still need to reply. You make the final decision. If you only want suggestions, choose **Ask agents for advice**. [Compare the review options](planning/rounds.md#start-a-round).
+
+If a client you use for coding is missing, ask the server operator to [connect and verify a reviewer](examples/README.md#connect-a-local-reviewer). Installing the Mac coding action does not register a reviewer with your team.
+
+**Use one seat per account.** If ChatGPT, Codex and Pi use the same account, give them the same reviewer identity. VERITAS checks the identities the operator entered. It cannot tell which subscription a tool uses.
+
+### What the review trial verified
+
+In the [subscription trial](https://github.com/BradGroux/veritas-kanban/issues/2487#issuecomment-8174600677), ChatGPT via Codex, Codex CLI, Claude Code and Pi each flagged a missing currency, both alone and in a group. The trial used separate test clients. The group rounds also included simulated replies for Meta Muse and Grok Bot.
+
+Grok Build reached its usage limit in that trial. An HTTP 402 response leaves the seat unanswered. Check the [latest review results](https://github.com/BradGroux/veritas-kanban/issues/2487) before choosing a required reviewer.
+
 ## Set up a coding agent
 
 1. Run `/usr/bin/git --version` in Terminal. If macOS asks for developer tools, install them with `xcode-select --install` and check Git again. Install Node.js 24 or newer with npm and a coding client from the table below. Sign in to the client under the macOS account that runs VERITAS. For GitHub Copilot, start `copilot` in Terminal and use `/login` if prompted. For Codex, use `codex login`. For Grok, use `grok login --oauth`.
