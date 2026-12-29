@@ -213,7 +213,18 @@ An acknowledgement only confirms receipt. Neither the flow owner nor the subscri
 
 The draft targets a loopback address. A hosted flow cannot use it to reach this computer. Leave the host private. No Power Automate import or live connection has been verified. Check the [Microsoft import requirements](https://learn.microsoft.com/en-us/connectors/custom-connectors/define-openapi-definition), your environment's connector policies and [licensing](https://learn.microsoft.com/en-us/power-platform/admin/power-automate-licensing/types) with your administrator before planning a trial. The local code expires too quickly for unattended approval flows.
 
-Meta Muse and Grok Bot also remain disabled. Neither has a verified route or sign-in method for this host. Testing the local procedure request with a fictional title such as “Review the launch brief” checks the receipt only. It cannot establish that either service can perform the review.
+### Can I use Meta Muse or Grok Bot?
+
+Both connections remain disabled. Keep the local host private. Do not paste a connection code into chat.
+
+| Service | What the service documents | What still needs verification |
+| --- | --- | --- |
+| Meta Muse | [Connector guidelines](https://platform.muse.ai/docs) describe Muse calling tools through OpenAPI or MCP. | A permitted sign-in and route to this workspace, a scoped request and a receipt that still works after a retry. |
+| Grok Bot | [MCP support](https://docs.grok.com/grok-bot/mcp) includes HTTP and commands on the bot’s cloud computer. | The local VERITAS command runs on your computer. The bot cannot reach your Mac through its own loopback address. No approved route has been verified. |
+
+For a future trial, use a disposable shared project. An example request is “Review the launch brief and list the decisions that still need my input.” Check the project, selected material, agent and cost before confirming. Stop if the service cannot reach the approved destination. After a lost reply, look up the original receipt. After disconnecting, verify that the caller can no longer read it. The local procedure example only proposes a checklist.
+
+**Can VERITAS send work to Muse?** Meta describes [connecting services to Muse](https://www.meta.com/en-gb/help/superintelligence/1687253048996149/) and a [model API](https://ai.meta.com/llama/). We found no documented way for this workspace to assign a job to a personal Muse agent, cancel it and verify its reply. Reverse delegation stays off. A receipt cannot count as a review vote. Keep imported comments as advice.
 
 ## Share an approved result
 
