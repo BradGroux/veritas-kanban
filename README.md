@@ -170,11 +170,11 @@ Connect to the team’s Tailscale network. In a browser, open the private HTTPS 
 
 ```mermaid
 flowchart LR
-  A[Save draft and finish checks] --> B[Request review]
+  A[Save draft and finish checks] --> B[Send to review]
   B --> C{Reviewer checks this revision}
   C -->|Request changes| D[Save corrected draft]
   D --> B
-  C -->|Approve| E[Record decision and reason]
+  C -->|Approve and complete| E[Save approval with an optional note]
 ```
 
 Open **My work → Review requests** and choose the checkout fix. If a test is missing, select **Request changes**, say what you need and choose **Send back**. When the task comes back, compare the new **Work product** with the previous version. If it passes, choose **Approve and complete**, add a note if useful and select **Approve**. On the **History** tab, scroll to **Activity** and expand **Reviewed work** under each decision to see what the reviewer saw.

@@ -11,11 +11,11 @@ On Mac, VERITAS checks for the earlier app when you open your personal board. Yo
 ```mermaid
 flowchart TD
   A[Inventory every workspace and integration] --> B[Freeze writes and verify a complete backup]
-  B --> C[Export one workspace from 6.4]
+  B --> C[Export each workspace separately]
   C --> D[Check the manifest and preview locally]
   D --> E{All required data accounted for?}
-  E -->|No| F[Keep 6.4 active and reconcile gaps]
-  E -->|Yes| G[Import into a disposable 7 board]
+  E -->|No| F[Keep 6.4 as the source and resolve gaps]
+  E -->|Yes| G[Import into a disposable 7.0 board]
   G --> H{Counts, permissions and relationships verified?}
   H -->|No| F
   H -->|Yes| I[Repeat on a clean destination and switch writers]
@@ -159,10 +159,12 @@ erDiagram
 
 **Dependencies before and after import**
 
+A prerequisite is another task on the same board. A task can depend on several other tasks, and several tasks can share a prerequisite.
+
 ```mermaid
 erDiagram
-  SOURCE_TASK }o--o{ SOURCE_TASK : prerequisites
-  TARGET_TASK }o--o{ TARGET_TASK : dependsOn
+  SOURCE_TASK }o--o{ SOURCE_PREREQUISITE : depends_on
+  TARGET_TASK }o--o{ TARGET_PREREQUISITE : dependsOn
 ```
 
 This is a logical model. A row in 6.4 stores its indexed columns alongside a JSON task. The new shared board stores projects, types and tasks together in `board.data`. Personal boards use IndexedDB. The import assigns fresh numeric IDs and keeps the old string as `legacyId`. It never replays earlier activity under the importing owner’s identity.

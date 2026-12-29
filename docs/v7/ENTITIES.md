@@ -538,8 +538,10 @@ The 6.4 importer leaves these stores alone. Some exist only when you use a parti
 
 ```mermaid
 erDiagram
-  clips |o--o{ links : "attached to tasks"
+  clips |o..o{ links : id
 ```
+
+Each task link uses `links.id` to identify a recording in `clips`. The database allows a null ID, but the app requires a recording when you attach a video.
 
 | Entity | Purpose | Location | Handling |
 | --- | --- | --- | --- |
