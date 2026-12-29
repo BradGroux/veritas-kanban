@@ -80,6 +80,7 @@ async function editOption(params, cwd, session) {
 async function protocol(child, cwd, prompt, profile, progress) {
   const codex = profile === 'codex-app-server';
   let seq = 0,
+    workSent = false,
     session,
     turnStart,
     done,
@@ -96,14 +97,17 @@ async function protocol(child, cwd, prompt, profile, progress) {
       const id = ++seq;
       pending.set(id, { yes, no });
       send({ id, method, params });
+      if (method === 'turn/start' || method === 'session/prompt') workSent = true;
     });
   function stop(cause) {
     const err = Error(
-      cause?.code === 'ENOENT'
-        ? 'Could not start ' + child.spawnfile + '. Check installation.'
-        : profile === 'buzz-agent' && cause === 2 && !session
-          ? 'Provider setup failed. Check BUZZ_AGENT_PROVIDER, the model and the API key in the Buzz Agent launch environment.'
-          : 'Provider closed the connection. Check installation and sign-in.'
+      workSent
+        ? 'Provider disconnected during the run. Check the agent before retrying.'
+        : cause?.code === 'ENOENT'
+          ? 'Could not start ' + child.spawnfile + '. Check installation.'
+          : profile === 'buzz-agent' && cause === 2 && !session
+            ? 'Provider setup failed. Check BUZZ_AGENT_PROVIDER, the model and the API key in the Buzz Agent launch environment.'
+            : 'Provider closed the connection. Check installation and sign-in.'
     );
     for (const p of pending.values()) p.no(err);
     pending.clear();

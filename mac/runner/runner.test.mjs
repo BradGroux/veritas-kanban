@@ -252,6 +252,7 @@ function acpFixture(mode, seen) {
         if (method === 'session/new') return send({id, result:{sessionId}});
         if (method !== 'session/prompt' || !sessionId.trim() || params.sessionId !== sessionId)
           process.exit(3);
+        if (sessionId === 'disconnect') process.exit(17);
         if (sessionId === 'depleted')
           return send({id, error:{code:-32603, message:'HTTP status 402 Payment Required: usage balance exhausted. Private details.'}});
         for (const source of ['unrelated', sessionId])
@@ -270,6 +271,12 @@ test('ACP rejects an empty session before dispatching a prompt', async (t) => {
   const { job, run } = sample(t);
   job.profile = 'acp-stdio';
   await assert.rejects(run(acpFixture(' ', [])), /invalid session/i);
+});
+
+test('A disconnect after prompt dispatch is a run failure', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'acp-stdio';
+  await assert.rejects(run(acpFixture('disconnect', [])), /Provider disconnected during the run/);
 });
 
 test('Each ACP profile ignores foreign progress and late acknowledgements', async (t) => {
