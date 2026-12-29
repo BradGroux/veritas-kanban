@@ -145,7 +145,7 @@ async function run([command, ...args]) {
   }
   if (command === "api") return api(args);
   if (command === "preview-plan") {
-    requireArgs(args.length === 1 && /^[1-9]\d*$/.test(args[0]) && Number.isSafeInteger(Number(args[0])));
+    requireArgs(args.length === 1 && /^(?:0|[1-9]\d*)$/.test(args[0]) && Number.isSafeInteger(Number(args[0])));
     const auth = await load();
     return print((await request("workspace", {action:command,workspace:auth.workspace,task:Number(args[0])},auth)).data);
   }

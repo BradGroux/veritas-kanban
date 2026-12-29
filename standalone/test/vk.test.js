@@ -142,7 +142,21 @@ test('vk shares the HTTP directory, permissions and optimistic workspace transac
   assert.equal((await vk('read projects')).data.projectInfo[1].color, 'Teal');
   for (const action of ['backlog', 'board', 'archive', 'restore'])
     await vk(action, { ...write(await vk('list')), task: 1 });
-  assert.equal((await vk('list')).data.tasks[0].bin, '');
+  const restored = await vk('list');
+  assert.equal(restored.data.tasks[0].bin, '');
+  // A workspace can contain task zero even though new tasks start at one.
+  const zero = { ...restored.data.tasks[0], id: 0, title: 'Launch' };
+  await vk('replace', {
+    ...write(restored),
+    resource: 'tasks',
+    patch: { tasks: [...restored.data.tasks, zero] },
+  });
+  const zeroPreview = await vk('api workspace --stdin', {
+    action: 'preview-plan', workspace: restored.workspace, task: 0,
+  });
+  assert.equal(zeroPreview.task, 0);
+  assert.deepEqual(await vk('preview-plan 0'), zeroPreview);
+  await vk('preview-plan 00', '', 1);
   assert.ok((await vk('api changes since=0 limit=1')).events.length);
   await vk('logout');
   await vk('list', '', 1);
