@@ -1,6 +1,6 @@
 # Product launch practice kit
 
-Use an isolated project. The CSV and JSON files are issue imports. The Markdown files are examples to inspect and adapt.
+Use an isolated project. Choose the file for the tool you want to try. Only the Jira, Linear and GitHub samples below belong in **Import issues**.
 
 ## Import two tasks
 
@@ -95,6 +95,12 @@ Only a unique, unchanged excerpt can be replaced this way. If the old
 source is gone or you edited its wording, update the reference by hand.
 Clearing a preview leaves the draft alone. Removing a draft excerpt does
 not change earlier editions or other copies.
+
+## Record a launch task
+
+Open [launch-demo.json](launch-demo.json) in [local Studio](../LOCAL-DEMO-STUDIO.md#prepare-and-record-a-plan). Enter **Launch schedule** in **Example for title** and choose **Rehearse**. The plan opens a new task, fills in the title and checks that **Add subtask** appears after creation.
+
+To practice recovery, change the example title to **Launch dates**. Rehearsal should stop at step 2 because the title differs. Restore **Launch schedule** and rehearse again before recording.
 
 ## Try a local checklist worker
 

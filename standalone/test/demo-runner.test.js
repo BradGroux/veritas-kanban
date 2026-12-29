@@ -90,16 +90,16 @@ test('actual VERITAS personal project', async (t) => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const runner = createRunner(browser, () => workspace({ title: 'Launch schedule' }));
-  const plan = {
-    ...base,
-    width: 1280,
-    height: 800,
-    steps: [
-      { control: 'New task', expected: 'Create task' },
-      { control: 'Task title', input: 'title', expected: 'Launch schedule' },
-      { control: 'Create task', expected: 'Add subtask' },
-    ],
-  };
+  const sample = new URL('../../docs/v7/examples/launch-demo.json', import.meta.url);
+  const plan = JSON.parse(await readFile(sample, 'utf8'));
+  assert.equal(plan.start, 'project');
+  assert.deepEqual(plan.steps.map(step => step.control), [
+    'New task',
+    'Task title',
+    'Create task',
+  ]);
+  assert.ok(plan.steps.every(step => step.caption?.trim()));
+  assert.equal(plan.steps[1].input, 'title');
   const dir = await mkdtemp(tmpdir() + '/veritas-guide-plan-');
   t.after(() => rm(dir,{recursive:true,force:true}));
   const desktop = await runner.rehearse(plan, {timeout:2000});

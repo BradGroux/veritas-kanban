@@ -526,7 +526,7 @@ function goalScenes(goal, controls) {
     const fields = part.split(/\s+to see\s+/i);
     const action = fields[0].trim().match(/^(choose|select|click|open|fill in|check)\s+(.+)$/i);
     if (fields.length !== 2 || !action || !safe(fields[1]))
-      throw Error('Describe each step like “Choose New task to see Description”.');
+      throw Error('Describe each step like “Choose New task to see Create task”.');
     const label = action[2].trim();
     const found = controls.filter((c) => c.name.toLowerCase() === label.toLowerCase());
     if (found.length > 1)
