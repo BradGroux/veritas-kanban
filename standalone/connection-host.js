@@ -210,7 +210,12 @@ export function connectionHost(dir, store, engines = [], capacity) {
     if (command === 'pause' || command === 'revoke') workers.stop(grantId);
     if (command === 'revoke' || command === 'rotate')
       for (const [hash, entry] of codes) if (entry.grantId === grantId) codes.delete(hash);
+    // Only a newly issued workflow code can read its setup receipt.
+    // Pausing a live connection must not reopen the setup window.
+    if (command === 'resume')
+      for (const entry of codes.values()) if (entry.grantId === grantId) delete entry.testReceipt;
     if (!issuing) return result;
+    if (result.workflow) result.testReceipt = randomBytes(5).toString('hex');
     const code = token();
     codes.set(digest(code), { ...result, session: digest(key), issuer: u.id });
     return { ...result, code };
@@ -221,8 +226,12 @@ export function connectionHost(dir, store, engines = [], capacity) {
     const u = store.sessionByHash(identity.session);
     check(u?.role === 'owner' && u.id === identity.issuer, 'Reconnect the caller.', 401);
     const active = runs.manage(u, 'inspect', identity.grantId);
+    const testing = data.command === 'testReceipt';
+    const available = testing
+      ? active.state === 'paused' && active.workflow && identity.testReceipt
+      : active.state === 'active';
     check(
-      active.state === 'active' && !active.pausedAll && active.generation === identity.generation,
+      available && !active.pausedAll && active.generation === identity.generation,
       'Caller paused or revoked.',
       403
     );
@@ -233,6 +242,13 @@ export function connectionHost(dir, store, engines = [], capacity) {
       'Project unavailable.',
       403
     );
+    if (testing) {
+      check(Object.keys(data).every(k => ['version', 'workspace', 'command'].includes(k)),
+        'A setup check takes no task details.');
+      check(currentWorkflow(board.shared, active.workflow),
+        'The procedure changed. Review a new connection.', 409);
+      return { version: 1, testReceipt: identity.testReceipt, status: 'paused' };
+    }
     if (active.action === 'events.read') {
       check(
         active.subscription && active.fields.every((k) => ['task', 'revision'].includes(k)),

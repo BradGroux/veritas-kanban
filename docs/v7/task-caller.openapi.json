@@ -40,7 +40,7 @@
                         "type": "string"
                       },
                       "command": {
-                        "const": "discover"
+                        "enum": ["discover", "testReceipt"]
                       }
                     },
                     "additionalProperties": false
@@ -229,6 +229,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/SharedFile"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TestReceipt"
                     },
                     {
                       "$ref": "#/components/schemas/Capabilities"
@@ -582,6 +585,16 @@
           }
         },
         "additionalProperties": false
+      },
+      "TestReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "testReceipt", "status"],
+        "properties": {
+          "version": { "const": 1 },
+          "testReceipt": { "type": "string", "pattern": "^[0-9a-f]{10}$" },
+          "status": { "const": "paused" }
+        }
       },
       "Capabilities": {
         "type": "object",

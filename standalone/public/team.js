@@ -926,12 +926,19 @@ customElements.define("vk-callers", class extends HTMLElement {
     function showCode(grant) {
       if (!ready()) return;
       list.replaceChildren();
-      message.textContent = "Connection paused. Save the code now, then resume the connection.";
+      message.textContent = grant.testReceipt
+        ? "Connection paused. Check that the app returns the test receipt before you resume."
+        : "Connection paused. Save the code now, then resume the connection.";
       const box = document.createElement("section");
       box.className = "stack";
       box.innerHTML = `<p>Give the code only to ${esc(grant.caller)}. It expires at ${esc(new Date(grant.expires).toLocaleTimeString())} or when you sign out or restart the server.</p>
         <label class="field">Workspace ID<input readonly></label>
         <label class="field">Connection code<input type="password" autocomplete="off" readonly></label>`;
+      if (grant.testReceipt) {
+        const receipt = document.createElement("p");
+        receipt.textContent = "Test receipt · " + grant.testReceipt;
+        box.append(receipt);
+      }
       const [id,secret]=box.querySelectorAll("input");
       id.value=workspace;
       secret.value=grant.code;

@@ -123,6 +123,14 @@ One event is outstanding per subscription. Missed acknowledgements wait 15, 30, 
 Under **Connect an app**, choose **Start a saved workflow** and a published procedure. This option appears for procedures with no agent or tool permissions. Review the edition and authorize one project. Discovery returns the selected name and version. Use the current revision, a fresh request key and the project number from discovery.
 
 ```sh
+python3 examples/task-caller.py 7030 WORKSPACE testReceipt
+```
+
+Run this check while the new workflow connection is paused. Compare the ten characters in `testReceipt` with **Test receipt** on the owner's screen. The check reads no task data, creates no work and uses no request quota. If the values differ, revoke access and start again.
+
+Choose **Done** and **Resume connection** to allow requests. This ends the test. Pausing again blocks all requests. To repeat setup, use **Replace code**. Run `discover` and use the returned project and revision below.
+
+```sh
 python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"key":"quote-41","action":"workflow.start","edition":"1","project":"0","fields":{"title":"Review quote 41","revision":"8"}}'
 ```
 
