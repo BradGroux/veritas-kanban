@@ -11,8 +11,8 @@ test('every changed screen has exactly one map per release viewport and appearan
     readFileSync(new URL('../standalone/test/visual-records.json', import.meta.url))
   );
   assert.equal(Object.keys(cases).length, 56);
-  assert.equal(Object.keys(reasons).length, 36);
-  assert.equal(Object.keys(maps).length, 848);
+  assert.equal(Object.keys(reasons).length, 50);
+  assert.equal(Object.keys(maps).length, 960);
   for (const key of Object.keys(cases)) {
     for (const width of [320, 390, 640, 768, 1001, 1040, 1280, 1440, 1710]) {
       if (!reviewReason(key, width)) continue;

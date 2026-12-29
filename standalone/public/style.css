@@ -2623,6 +2623,10 @@ vk-artifact iframe { display:block; width:100%; height:clamp(200px,45dvh,520px);
 .profile-settings form { align-items:flex-end }
 .profile-settings .field { min-width:0 }
 
+/* Keep the live region mounted without reserving a grid row before a request. */
+:is(vk-local-readers, vk-callers) > .stack > :is([role=status], [data-readers], [data-results]):empty {
+  position: absolute;
+}
 vk-audit-log, vk-audit-log .field { min-width: 0; }
 vk-audit-log .wrap { align-items: end; }
 vk-audit-log .field { flex: 1 1 172px; }
