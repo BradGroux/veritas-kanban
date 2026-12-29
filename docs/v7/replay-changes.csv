@@ -29,3 +29,21 @@ Case,File,Previous line,Current line,Runtime test name
 758,portable.test.js,,171,Work transfers keep blank and leap dates and reject impossible due dates
 759,demo-runner.test.js,,511,Chapter links and captions follow decoded frames after fast capture and recovery
 760,admission.test.js,,1704,Home agent polling preserves the idle deadline while owner actions renew it
+387,migrate.test.js,535,556,"same-name destination swaps, partial results and changed files stop migration recovery"
+388,migrate.test.js,557,578,resume interrupted migration with the same operation on personal board light
+389,migrate.test.js,557,578,resume interrupted migration with the same operation on server board light
+390,migrate.test.js,557,578,stop an interrupted migration before starting over on personal board light
+391,migrate.test.js,557,578,stop an interrupted migration before starting over on server board light
+392,migrate.test.js,702,723,migration selection preserves array positions and rejects altered file bytes
+393,migrate.test.js,743,764,backup identity binds every table and refuses incomplete or unrelated inventories
+394,migrate.test.js,781,802,a tasks-only preview cannot import until the matching private backup report is selected
+515,demo-plan.test.js,144,163,changing the starting page makes Studio inspect a fresh task before suggesting review
+517,demo-plan.test.js,161,180,suggestions match whole labels in order and stop on unavailable or overlapping controls
+625,migrate.test.js,813,834,Migration boundaries before and after save false
+626,migrate.test.js,813,834,Migration boundaries before and after save true
+627,migrate.test.js,956,977,partial 6.4 mappings name backup fields without copying private metadata
+628,migrate.test.js,557,578,resume interrupted migration with the same operation on personal board dark
+629,migrate.test.js,557,578,resume interrupted migration with the same operation on server board dark
+630,migrate.test.js,557,578,stop an interrupted migration before starting over on personal board dark
+631,migrate.test.js,557,578,stop an interrupted migration before starting over on server board dark
+761,migrate.test.js,,535,migration retry checks each existing task once and stops on either ID conflict
