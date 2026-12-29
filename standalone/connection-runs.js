@@ -147,6 +147,13 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
               'UPDATE connection_policies SET state=?,generation=generation+? WHERE workspace=? AND id=?'
             )
             .run(state, Number(command === 'rotate'), workspace, grantId);
+          // Revocation is permanent. Work already started still needs a real outcome.
+          if (command === 'revoke')
+            run(
+              `UPDATE connection_jobs SET status='cancelled'
+               WHERE workspace=? AND grantId=? AND status IN ('pending approval','queued')`,
+              grantId
+            );
         }
       }
       const { policy: rules, generation, state, used, cents } = find(grantId);

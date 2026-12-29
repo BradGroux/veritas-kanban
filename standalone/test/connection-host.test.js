@@ -370,9 +370,21 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.deepEqual(await submitNamed(body),receipt);
   assert.deepEqual(used,new Set(Object.keys(actions.paths)));
   const pick = { grantId: flow.grantId, job: receipt.id };
+  const beforeApproval = (await member('state')).shared.tasks.length;
+  await owner('pause', { grantId: flow.grantId });
+  const retry = { key: body.key, project: body.project, fields: body.fields };
+  await named(body.action, retry, 403);
+  await owner('resume', { grantId: flow.grantId });
+  assert.deepEqual(await Promise.all([submitNamed(body), submitNamed(body)]), [receipt, receipt]);
+  assert.equal((await named('status', { job: receipt.id })).status, 'pending approval');
   const plan = await owner('preview', pick);
   assert.deepEqual(plan.workflow.steps, sop.steps);
   await owner('accept', { reason: 'Verified the request', ...pick, revision: plan.revision });
+  const completed = await named('status', { job: receipt.id });
+  assert.equal(completed.status, 'succeeded');
+  assert.deepEqual(await submitNamed(body), completed);
+  assert.deepEqual((await named('history')).receipts, [completed]);
+  assert.equal((await member('state')).shared.tasks.length, beforeApproval + 1);
   const task = (await member('state')).shared.tasks[0];
   assert.equal(task.procedure.version, 1);
   assert.deepEqual(
@@ -416,6 +428,11 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal(Buffer.from(download.attachment.bytes,'base64').toString(),'Annual total £360');
   await owner('withdrawFile',pick);
   await caller('attachment',{job:receipt.id},403);
+  const followUp = await submitNamed({
+    ...body, key: 'second-quote',
+    fields: { ...body.fields, revision: String((await named('discover')).revision) },
+  });
+  assert.equal(followUp.status, 'pending approval');
   {
     const beforeUpgrade = await member('state');
     const [prior,...others] = beforeUpgrade.shared.sops;
@@ -437,7 +454,12 @@ test('an independent local caller can propose but only an owner creates the exac
     await owner('pause',{grantId:flow.grantId});
     for (const command of ['resume','rotate']) await owner(command,{grantId:flow.grantId},409);
     await owner('revoke',{grantId:flow.grantId});
-    assert.equal((await owner('requests',{grantId:flow.grantId})).entries.length,1);
+    await named(body.action, retry, 401);
+    await named('status', { job: receipt.id }, 401);
+    const receiptsAfterRevoke = (await owner('requests', { grantId: flow.grantId })).entries;
+    assert.deepEqual(receiptsAfterRevoke.map(row => [row.id, row.status]),
+      [[followUp.id, 'cancelled'], [receipt.id, 'succeeded']]);
+    assert.equal((await member('state')).shared.tasks.length, beforeApproval + 1);
     const replacement = await owner('create',{...pin,workflowVersion:2,revision:current.revision});
     assert.equal(replacement.state,'paused');
     assert.deepEqual((await member('state')).shared.sops,current.shared.sops);
