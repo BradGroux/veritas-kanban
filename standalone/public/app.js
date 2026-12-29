@@ -723,8 +723,8 @@ function detail() {
   let t = task(),
     prop = (n, h) => `<div class="prop">${n}${h}</div>`;
   const plan = taskSection === "Plan";
-  const checks = ` ${t.procedure ? '<div class="wrap">' + btn("taskSop", esc(t.procedure.name) + " · v" + sopVersion(t.procedure), "BookOpen", "blue") + btn("section:Workflow", "Workflow", "", "border") + "</div>" : ""}
- <section><div class="bar"><h2 class="row">Checklist${t.checks.length ? ` <small>${done(t)} of ${t.checks.length}</small>` : ""}</h2>${t.checks.length ? ib("step", "Add check", "Plus") : ""}</div>
+  const checks = `<section>${t.procedure ? '<div class="wrap">' + btn("taskSop", esc(t.procedure.name) + " · v" + sopVersion(t.procedure), "BookOpen", "blue") + btn("section:Workflow", "Workflow", "", "border") + "</div>" : ""}
+ <div class="bar"><h2 class="row">Checklist${t.checks.length ? ` <small>${done(t)} of ${t.checks.length}</small>` : ""}</h2>${t.checks.length ? ib("step", "Add check", "Plus") : ""}</div>
  ${t.checks.map(([x, b, helper], i) => `<div class="row check-line"><label class="grow check ${b ? "checked" : ""}"><input data-change="check:${i}" type="checkbox" ${b ? "checked" : ""}>${esc(x)}</label>${helper ? `<small>${esc(helper)}</small>` : ""}${ib("editCheck:" + i, "Edit check " + (i + 1), "Pencil")}</div>`).join("") || '<div class="wrap">' + btn("step", "Add the first check", "Plus", "border") + "</div>"}</section>
 `;
   const results = ` <section><div class="bar"><h2>Work product</h2>${btn("output", t.output ? "Edit" : "Add", t.output ? "Pencil" : "Plus", "blue")}</div>
@@ -745,7 +745,7 @@ function detail() {
  <div class="props ${props ? "expanded" : ""}"><h2 class="wide">Properties</h2><div class="fields">
  ${prop("Priority", select("priority",priorityNames,t.priority??2,"Priority"))}${prop("Status", select("s", stages, t.s, "Status"))}${prop("Owner", select("owner", db.people, t.owner, "Owner"))}${prop("Reviewer", select("reviewer", db.people, t.reviewer, "Reviewer"))}${prop("Project", select("p", db.projects, t.p, "Project"))}${prop("Type", select("type", db.types, t.type, "Type"))}${prop("Due date", `<input aria-label="Due date" type="date" data-change="date" value="${esc(t.date)}">`)}
  ${prop("Cost (USD)", `<input aria-label="Cost (USD)" inputmode="decimal" data-change="costCents" placeholder="Unknown" value="${t.costCents == null ? "" : (t.costCents / 100).toFixed(2)}">`)}
- <div class="section">${btn("timer", t.started ? "Stop timer" : t.minutes ? "Start timer · " + t.minutes + " min" : "Start timer", t.started ? "Square" : "Timer", "border")}${!db.boardOnly && (db.automation || db.types[t.type] === "Engineering" || ["agent-ready", "solo-coding"].includes(db.productMode?.selectedMode)) ? btn("run", "Run options", "GitBranch", "border") : ""}</div>
+ <div class="wrap property-actions">${btn("timer", t.started ? "Stop timer" : t.minutes ? "Start timer · " + t.minutes + " min" : "Start timer", t.started ? "Square" : "Timer", "border")}${!db.boardOnly && (db.automation || db.types[t.type] === "Engineering" || ["agent-ready", "solo-coding"].includes(db.productMode?.selectedMode)) ? btn("run", "Run options", "GitBranch", "border") : ""}</div>
  </div></div></div>`;
 }
 function linkedTasks(t) {

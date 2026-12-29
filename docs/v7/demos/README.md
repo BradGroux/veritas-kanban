@@ -2,13 +2,13 @@
 
 These recordings predate the planning, documentation and automation previews. See the [current walkthroughs](../JOURNEYS.md) for those changes.
 
-These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. The skill editor uses a 1280 × 960 Chrome viewport. In the current editor, scroll down to **Save skill**. The GitHub video shows 18 steps with captions above the 1280 × 900 browser view. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
+These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. New skill captures use a 1280 × 1024 Chrome viewport. On shorter screens, scroll down to **Save skill**. The GitHub video shows 18 steps with captions above the 1280 × 900 browser view. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
 
 | Recording | Text walkthrough |
 | --- | --- |
 | [Review a GitHub import](github-review.mp4) · [GIF](github-review.gif) | [Follow the steps](#review-a-github-import) to import two tickets with the same number, verify the result after reload and record a review decision. |
 | [First task](first-task.mp4) · [GIF](first-task.gif) | On the personal board, press **N**, enter “Verify checkout on Safari” and choose **Create task**. Leave the other fields blank. Choose **Complete** and check that the status changes to **Done**. |
-| [Phone](phone.mp4) · [GIF](phone.gif) | Open New task, type “Check mobile pricing” and save. The task opens on the narrow screen. |
+| [Phone](phone.mp4) · [GIF](phone.gif) | Open New task and type “Check mobile pricing”. Scroll down and choose Create task. The task opens on the narrow screen. |
 | [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | Choose the pricing SOP, replace its checks, save the Pro rates, check three steps and complete. Refresh offline. The task stays Done and the work product still shows $48 in annual savings. |
 | [Submit for review](submit-review.mp4) | Sam opens Library → SOPs → Review launch pricing, chooses Start SOP and names the task Update the pricing page. Sam selects Eli Park as reviewer, saves the monthly and annual prices, completes three checks and sends the task to review. |
 | [Approval](approval.mp4) | In **My work → Review requests**, Eli opens the pricing task and chooses **Approve and complete**. He explains why the annual plan saves $48 and selects **Approve**. The task moves to **Done**. |
@@ -21,7 +21,7 @@ These silent recordings use fictional work on a disposable server. Each row desc
 
 ![A title-only task being created and completed](first-task.gif)
 
-[Detailed steps and recovery](../JOURNEYS.md) · [Approved pricing](pricing-approved.png) · [Recovered procedure](restored-procedure.png) · [Skill detail](skill-detail.png) · [Phone task](phone-task.png)
+[Detailed steps and recovery](../JOURNEYS.md) · [Approved pricing](pricing-approved.png) · [Restored Release a patch procedure](restored-procedure.png) · [Skill detail](skill-detail.png) · [Phone task](phone-task.png)
 
 ## Repeat the recordings
 
@@ -45,7 +45,7 @@ Use the numbered frames in each clip directory for the MP4 and GIF. Review all f
 
 ## Review a GitHub import
 
-Use a disposable shared project with two accounts. Sam owns the workspace and Eli reviews the release. The issues below are fictional. You can paste the export without connecting a GitHub account.
+Use a disposable shared project with two accounts. Sam owns the workspace and Eli checks the import. The issues below are fictional. You can paste the export without connecting a GitHub account.
 
 1. Open the project picker with **Option + P** on Mac or **Alt + P** on Windows and Linux. Choose **Import issues**, select the destination project and choose **GitHub JSON**. Paste this export.
 
@@ -56,9 +56,9 @@ Use a disposable shared project with two accounts. Sam owns the workspace and El
    ]
    ```
 
-2. Choose **Preview**. Both rows should be new because the repositories differ. Import both tasks and reload. Preview the same export in the same project. Expect two duplicates and zero new tasks. Cancel and check that both titles appear on the board.
+2. Choose **Preview**. Both rows should be new because the repositories differ. Choose **Import 2 tasks**. Under **Previous imports**, check that the batch says **GitHub JSON**. Choose **Done** and reload. Preview the same export in the same project. Expect two duplicates and zero new tasks. Cancel and check that both titles appear on the board.
 3. Open **Library → SOPs → Release a patch → Start SOP**. Name the task **Keep GitHub issues distinct across repositories**. Choose Eli as reviewer and add three checks covering the initial import, both titles after reload and the duplicate count.
 4. Record the results in **Work product**. The [importer](../../../standalone/public/imports.js) compares project, source, repository and external ID. If any check fails, record what happened and leave it open. Otherwise complete the checklist and request review.
-5. In a separate browser profile, Eli opens **My work → Review requests**, checks the results against the brief and selects **Approve and complete**. Record why the check passed. If the evidence is incomplete, request changes instead. Approval completes the verification task. It leaves the two imported tickets in To do.
+5. In a separate browser profile, Eli opens **My work → Review requests**, compares the work product with all three checks and selects **Approve and complete**. Enter “Each repository kept its own issue #42. The second preview found two duplicates and no new tasks.” Choose **Approve**. If the evidence is incomplete, request changes instead. Approval completes the verification task. It leaves the two imported tickets in To do.
 
 Run the [browser test](../../../standalone/test/github-journey.test.js) from `standalone/` with `node --test test/github-journey.test.js` after installing dependencies and Chrome. For recordings, run `npx playwright install ffmpeg` and set `GITHUB_DEMO_DIR` to the absolute path of an empty private directory. The test saves both sessions as WebM files and captures 18 PNGs. Recording starts after sign-in. Inspect the footage before sharing.
