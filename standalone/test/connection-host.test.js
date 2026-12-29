@@ -210,6 +210,7 @@ test('an independent local caller can propose but only an owner creates the exac
   }};
   await caller('submit', {request:reflected},409);
   assert.equal((await caller('lookup', {request:reflected})).receipt,null);
+  await caller('submit',{request:{...reflected,key:event.receipt}},409);
   assert.deepEqual(await caller('submit', { request }), approved);
   assert.deepEqual(await caller('status', { job }), approved);
   assert.deepEqual((await caller('history')).receipts, [approved]);
@@ -535,10 +536,11 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   const {cursor,pairing} = await caller('discover', {}, 200, receiver.code);
   await owner('confirmSubscriber',{grantId:receiver.grantId,pairing});
   const notice = await caller('next', {cursor}, 200, receiver.code);
-  const {id} = JSON.parse(notice.body);
+  const {id,receipt} = JSON.parse(notice.body);
   const rev = String((await caller('discover')).revision);
   const loop = await caller('event', {event:{...event,id,fields:{...event.fields,rev}}}, 409);
   assert.match(loop.error,/Acknowledge/);
+  await caller('event', {event:{...event,id:receipt,fields:{...event.fields,rev}}},409);
   assert.equal((await owner('requests',{grantId})).entries.length,1);
   assert.equal((await member('state')).shared.tasks.length, 1);
   await caller(

@@ -285,7 +285,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
       baseline: request => {
         // Let existing receipts replay, but never route a notification back
         // into its own workspace as a new event or proposed task.
-        check(!store.isOwnEvent(request.key),
+        check(!store.isOwnEvent(request.key) && !runs.isDeliveryReceipt(request.key),
           'This notification came from this workspace. Acknowledge it instead.', 409);
         if (request.action === 'workflow.start')
           check(currentWorkflow(board.shared, active.workflow), 'The procedure changed. Review a new connection.', 409);

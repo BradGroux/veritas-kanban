@@ -377,6 +377,17 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
   }
   expire();
   return {
+    // Some relays use the delivery receipt instead of the event ID.
+    // Look up only this grant, including expired and revoked subscriptions.
+    isDeliveryReceipt(key) {
+      const match = /^(?:event:)?([a-f0-9-]{36})\.([1-9]\d*)$/i.exec(key);
+      if (!match) return false;
+      const row = get('SELECT policy FROM connection_policies WHERE workspace=? AND id=?',
+        match[1].toLowerCase());
+      return !!row && !!JSON.parse(row.policy).subscription?.history.some(
+        item => String(item.seq) === match[2]
+      );
+    },
     approvals(actor, { project, urgent, before = Number.MAX_SAFE_INTEGER }) {
       requireThat(owner(actor) === true, 'Owner required.');
       const time = now();
