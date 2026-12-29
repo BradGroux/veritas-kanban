@@ -17,7 +17,7 @@ export const reasons = {
   saveView: 'Saved view name hint uses the shared secondary text color.',
   archive: 'Calendar joins the project tabs above the empty archive.',
   backlog: 'Calendar joins the project tabs above the empty backlog.',
-  dashboard: 'Calendar joins the tabs above project progress.',
+  dashboard: 'Calendar joins the tabs. A 24 px gap separates the project summary from the charts.',
   demo: 'Launch pricing replaces the old sample project and its summary.',
   settings6: 'About includes release history and the full-width inverse support link.',
   welcome: 'Creator credit and one responsive VERITAS wordmark.',
@@ -47,9 +47,9 @@ export const reasons = {
   reports1: 'Trends next to the decisions tab.',
   reports2: 'Trends next to time reporting.',
   settings0: 'Profile photo controls, settings search and system appearance.',
-  settings3: 'Workflow preview stays available without an agent. Chat setup explains who can connect one.',
+  settings3: 'Workflow preview stays available without an agent. Chat setup directs server users to the administrator for agent access.',
   settings4: 'Backup and recovery status replaces the demo reset.',
-  settings5: 'Help uses independent desktop columns, shared step spacing and expandable recovery instructions.',
+  settings5: 'Help uses independent columns and explains where to find coding assignments and Agent ready mode.',
   settings7: 'Access separates local readers and task requests. Account and audit disclosures share the same chevron.',
 };
 
