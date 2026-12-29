@@ -24,7 +24,7 @@ VERITAS is a Kanban app for managing projects on your own, with your team, and w
 
 Working with AI agents
 
-On your personal board, open a task and choose More → Run → Assign coding work. Choose a client and test command, then select a clean Git repository. Claude Code, Pi, Codex and GitHub Copilot work on a copy. Review the patch and test results on the task, then decide what to apply.
+On your personal board, open a task and choose More → Run → Assign coding work. If Run is hidden, choose Agent ready in Settings → Find settings → General. Choose a client and test command, then select a clean Git repository. Claude Code, Pi, Codex and GitHub Copilot work on a copy. Review the patch and test results on the task, then decide what to apply.
 
 Install Git, Node.js 24 or later, the VERITAS user script and your coding client separately. The script runs with your Mac account permissions. Your client may send code to its provider and incur charges.
 
@@ -40,7 +40,7 @@ Planning your day
 
 Press Command-N, give your task a name, and save it. You can fill in the details later.
 
-Keep ideas in the backlog until you’re ready to work on them. On the board, you can see what’s in progress, what’s waiting on someone else, and what’s ready for review. If a task has a checklist, the next thing to do is right there on the card.
+Keep ideas in the backlog until you’re ready to work on them. On the board, you can see what’s in progress, what’s waiting on someone else, and what’s ready for review. A card can show the next check or what’s blocking the task.
 
 My work lists your assignments and review requests across projects. You can also switch to a calendar, see who’s working on what, and track how much time you’re spending on each project.
 
@@ -66,7 +66,7 @@ Import issues from a GitHub, Jira or Linear export. Check the preview for duplic
 
 ## Reviewer walkthrough
 
-Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Review launch readiness” and save. Reopen the app and confirm the task remains. Open Library and choose Skills → New skill → Start with an example to inspect the instructions. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
+Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Review launch readiness” and save. Reopen the app and confirm the task remains. Open Library and choose Skills → New skill → Start with an example to inspect the instructions. Reconnect to the network and join the approved review tailnet. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
 
 For coding assignments, install the separate user action from `mac/runner/` and follow the provider walkthrough in `docs/v7/PROVIDERS.md` in a disposable repository. Check the confirmation before allowing the action to run outside the sandbox. The signed app includes no coding client. Use a test account for a live run and keep credentials out of review notes and task text.
 

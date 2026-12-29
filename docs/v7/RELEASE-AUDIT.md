@@ -18,7 +18,7 @@ The [historical case index](release-cases.csv) records 752 passing results acros
 
 The [replay changes](replay-changes.csv) move 22 registrations and add eight checks for draft recovery, Pi versions, backup integrity, transfer dates, recording timestamps and idle sessions. An empty previous line identifies a new test. The next replay expects 760 results. The registration list does not certify any of them. When recording a new complete index, fold in the changes and clear the corresponding rows.
 
-The first browser run flagged 319 of 1,008 comparisons across 19 views. [Control and layout fixes](https://github.com/BradGroux/veritas-kanban/pull/2541) and [Help spacing](https://github.com/BradGroux/veritas-kanban/pull/2542) changed other views too. The review covered 558 pairs across 31 views, including the procedure reader and editor. Each pair has a [reason](../../standalone/test/visual-review.js) and a width and theme record. The 0.05% tolerance stayed the same.
+The first browser run flagged 319 of 1,008 comparisons across 19 views. [Control and layout fixes](https://github.com/BradGroux/veritas-kanban/pull/2541) and [Help spacing](https://github.com/BradGroux/veritas-kanban/pull/2542) changed other views too. That review covered 558 changed pairs across 31 views, including the procedure reader and editor. Each pair has a [reason](../../standalone/test/visual-review.js) and a width and theme record. The 0.05% tolerance stayed the same.
 
 The independent replay passed all 1,008 comparisons. The browser checks also passed 1,120 accessibility cases and 1,104 zoom cases. Earlier results below apply only to the versions tested. Both signed Mac distributions still need verification.
 
@@ -319,7 +319,7 @@ The [per-screen comparison](visual-comparison.csv) also counts differences in br
 
 ### Rechecking all 1,008 comparisons at f2588ce6
 
-The [case-by-case log](visual-review.csv) links every original result to a fresh browser capture by width, theme and screen. We checked all 104 failures and 540 excluded differences plus the four other welcome variants. The 36 [screen descriptions](../../standalone/test/visual-review.js) explain the changes. The original prototype is untouched. No product feature was removed to reproduce an obsolete screen.
+The [case-by-case log](visual-review.csv) links every original result to a fresh browser capture by width, theme and screen. We checked all 104 failures and 540 excluded differences plus the four other welcome variants. The 36 [screen descriptions](https://github.com/BradGroux/veritas-kanban/blob/f2588ce6b1e5ad35904f83c9fb6d02289fa39571/standalone/test/visual-review.js) explain the changes. The original prototype is untouched. No product feature was removed to reproduce an obsolete screen.
 
 The original gallery was reviewed in contact sheets alongside text and control comparisons. A browser pass across the matrix found no horizontal page overflow, out-of-bounds controls without a scroll container, or unexpected button content overflow. These checks cannot establish visual quality at every zoom level or validate assistive technology.
 
@@ -499,7 +499,7 @@ See [the individual requirements](release-criteria.csv) for test cases, limitati
 - [four capacity checks](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523)
 - [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655)
 
-The criteria file also records four historical scope decisions.
+The 16 rescoped entries cite five distinct comments.
 
 ## Build 12 integration run
 
@@ -507,4 +507,4 @@ All 387 standalone tests ran with Rex enabled, with no skips. The captured test 
 
 All 32 Mac runner tests passed at `9360cecf`. A disposable installation checked ten provider profiles with four test choices. Three CLI tools required the isolated QA paths. Native setup and development launch checks passed at `95c7e184`. Setup only checks tool availability. Record live execution on both signed channels against the final revision before release.
 
-Cases 388–392 were added after the integration run. All 14 migration tests passed at `19cfeb2b`. Repeated interrupted writes keep the operation ID on personal and shared boards. Stopping a retry preserves the record across a later import. File changes and reordered tasks invalidate the earlier selection. The index at that point had 392 cases. Repeat the full suite on the final candidate before release.
+Cases 388–392 were added after the integration run. All 14 migration tests passed at `19cfeb2b`. Repeated interrupted writes keep the operation ID on personal and shared boards. Stopping a retry preserves the record across a later import. File changes and reordered tasks invalidate the earlier selection. The index reached 392 cases at `8aa189f2`. Repeat the full suite on the final candidate before release.
