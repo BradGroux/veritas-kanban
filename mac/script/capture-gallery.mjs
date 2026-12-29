@@ -88,7 +88,10 @@ try {
         assert.ok(Math.max(...gray) - Math.min(...gray) > 60, 'Blank capture ' + name);
         const sha256 = createHash('sha256').update(data).digest('hex');
         assert.ok(!images.some((item) => item.sha256 === sha256), 'Duplicate capture ' + name);
-        images.push({ name, sha256 });
+        assert.equal(row.dark, images.length >= 6, 'Unexpected board appearance');
+        assert.ok(['light', 'dark'].includes(row.nativeAppearance), 'Unknown native appearance');
+        images.push({ name, sha256, boardAppearance: row.dark ? 'dark' : 'light',
+          nativeAppearance: row.nativeAppearance });
         console.log(name);
       }
       assert.deepEqual(await closed, [0, null]);

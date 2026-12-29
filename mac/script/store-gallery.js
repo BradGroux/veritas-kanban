@@ -85,7 +85,9 @@ try {
   if (page !== expected[0] || (expected.length > 1 && view !== expected[1]) ||
       (state !== 'skills' && document.querySelector('.skill-preview')))
     throw Error('Unexpected screen for ' + state + ' (' + page + ', ' + view + ')');
-  return {state};
+  const dark = document.body.classList.contains('dark');
+  if (dark !== (step >= 6)) throw Error('Wrong board appearance for ' + state);
+  return {state, dark};
 } catch (error) {
   return {error: String(error)};
 }

@@ -134,7 +134,9 @@ The Decisions report uses recorded test events. Compare the totals and labels he
 
 Keep the source commit unchanged after signing. Record the full output of `git rev-parse HEAD` and `shasum -a 256 "$zip" "$pkg"`. Check the Dock and app switcher during a normal launch and a direct executable launch. Confirm the installed TestFlight build and receipt before testing the Store channel.
 
-Capture the ten Store screens in a disposable workspace on a Retina display. Keep the window visible. Review all ten PNGs at 2880 × 1800 for readable content, correct icons and the intended view. Keep the generated gallery.json alongside the images.
+Capture the ten Store screens in a disposable workspace on a Retina display. Keep the window visible. Review all ten PNGs at 2880 × 1800 for readable content, correct icons and the intended view. Keep the generated `gallery.json` alongside the images. It records the board theme and the native window appearance separately. A light board can have a dark title bar.
+
+Check the title bar controls on a Mac using Light appearance and again using Dark appearance. Confirm the visible title bar matches the recorded native appearance and that the icons reach at least 3:1 contrast against it. If either appearance is missing, leave that check open. A WebKit snapshot covers only the page.
 
 ```sh
 node mac/script/capture-gallery.mjs direct "$app" "$out/gallery"

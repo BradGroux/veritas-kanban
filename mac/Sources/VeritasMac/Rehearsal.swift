@@ -21,6 +21,13 @@ import WebKit
     bytes.append(10)
     try FileHandle.standardOutput.write(contentsOf: bytes)
   }
+  static func nativeAppearance(_ window: NSWindow) -> String {
+    switch window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) {
+    case .aqua: return "light"
+    case .darkAqua: return "dark"
+    default: return "unknown"
+    }
+  }
   static func run(_ workspace: Workspace) async {
     do {
       let web = workspace.web
@@ -48,11 +55,7 @@ import WebKit
       }
       for _ in 0..<100 where web.window == nil { try await Task.sleep(for: .milliseconds(50)) }
       guard let window = web.window else { exit(21) }
-      // Gallery pages switch the board theme themselves. Let macOS match the
-      // toolbar symbols to the actual title bar, as it does on a normal launch.
-      if !gallery {
-        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-      }
+      // The page sets its board theme. Leave native controls in the system appearance.
       window.setContentSize(size)
       try await Task.sleep(for: .milliseconds(200))
       window.setContentSize(
@@ -312,9 +315,12 @@ import WebKit
           exit(24)
         }
         if gallery {
-          guard let name = row["state"] as? String else { exit(23) }
+          guard let name = row["state"] as? String, let boardDark = row["dark"] as? Bool else { exit(23) }
           try await Task.sleep(for: .milliseconds(600))
-          try emit(["state": name, "window": window.windowNumber])
+          try emit([
+            "state": name, "window": window.windowNumber, "dark": boardDark,
+            "nativeAppearance": nativeAppearance(window),
+          ])
           try await Task.sleep(for: .seconds(2))
         } else if projects || team {
           try emit(row)
@@ -430,6 +436,7 @@ import WebKit
     guard let tiff = image.tiffRepresentation,
       let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
     else { exit(25) }
+    row["nativeAppearance"] = nativeAppearance(window)
     row["image"] = png.base64EncodedString()
     try emit(row)
   }
