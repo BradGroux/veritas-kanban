@@ -60,7 +60,7 @@ function parse(run) {
         ...row,
         profile: profile(row.profile),
         attempt: row.attempt.toLowerCase(),
-        input: label(row.input),
+        input: row.input,
         uncertainty: label(row.uncertainty),
       };
     }),
@@ -133,12 +133,12 @@ export function renderComparison(root, input) {
     'Each check expects a specific answer. Other wording can fail. Choose the agent separately.'
   );
   const money = (cents) => (cents === null ? 'unknown' : (cents / 100).toFixed(2) + ' USD');
-  for (const { profile, checks } of reports) {
+  for (const { profile, checks, edition } of reports) {
     const { provider, version, model, identity, path, settings } = profile;
     const section = add(root, 'section', '');
     section.className = 'stack section';
     add(section, 'h3', provider + ' · Version ' + version);
-    add(section, 'small', [model, identity, path, settings].join(' · '));
+    add(section, 'small', ['Case set ' + edition, model, identity, path, settings].join(' · '));
     const failed = checks.filter((c) => !c.passed).length;
     add(
       section,

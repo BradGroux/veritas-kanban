@@ -17,6 +17,7 @@ test('offline comparison explains failures and cannot enable a profile', () => {
 test('require identical inputs and fixed version within each run', () => {
   for (const change of [
     { input: 'changed' },
+    { input: load()[0].results[0].input + ' ' },
     { profile: { ...load()[0].profile, version: '2' } },
     { attempt: load()[1].results[1].attempt },
   ]) {
@@ -95,6 +96,27 @@ test('private comparisons in procedures, helper selection and Mac coding control
       const upload = root.locator('input[type=file]');
       await upload.setInputFiles(file);
       await root.getByText('Fictional examples. No agent ran.').waitFor();
+      const sections = root.locator('[data-comparison] section');
+      const expected = compareAgents(load());
+      assert.equal(await sections.count(), expected.length);
+      for (const [index, run] of expected.entries()) {
+        const section = sections.nth(index);
+        const text = await section.textContent();
+        assert.ok(text.includes(run.profile.provider + ' · Version ' + run.profile.version));
+        assert.ok(text.includes('Case set ' + run.edition));
+        for (const [i, check] of run.checks.entries()) {
+          const item = section.locator('details').nth(i);
+          await item.locator('summary').press('Enter');
+          const visible = await item.innerText();
+          const cost = n => n === null ? 'unknown' : (n/100).toFixed(2) + ' USD';
+          for (const value of [check.passed ? 'Passed' : 'Failed', check.input,
+              'Expected · ' + check.expected, 'Returned · ' + check.output,
+              'Cost · ' + cost(check.actualCents), 'Estimate · ' + cost(check.estimateCents),
+              check.timeMs + ' ms', 'Interventions · ' + check.interventions, check.uncertainty])
+            assert.ok(visible.includes(value), value);
+          await item.locator('summary').press('Enter');
+        }
+      }
       await root.getByText('Writing · Failed').press('Enter');
       await root.locator("details[open] > div > p").filter({hasText:/Cost · unknown/}).waitFor();
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
