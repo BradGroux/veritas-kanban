@@ -161,12 +161,12 @@ flowchart LR
 Follow the [transfer steps](../../standalone/GUIDE.md#transfer-work-between-boards) using a fictional API project and a web project that depends on it. Confirm that selecting the web project alone fails. Include both projects, keep descriptions off and check that private text is absent. Cancel the first preview, then import and verify the remapped dependency. Try the same file again and verify that no duplicate appears.
 
 ```mermaid
-flowchart LR
+flowchart TD
   A[Select projects] --> B[Inspect outgoing fields]
   B --> C[Private transfer file]
   C --> D[Review audience and new IDs]
-  D -->|Cancel or conflict| E[Destination unchanged]
-  D -->|Confirm| F[New projects]
+  D -->|Cancel or stale preview| E[No projects imported]
+  D -->|Import into new projects| F[New projects]
   F --> G[Check links and reassign work]
 ```
 
@@ -244,19 +244,17 @@ flowchart TD
   C --> D[Record delivery]
   U --> F
   U --> D
-  D --> V[Verify delivery]
+  D -->|Version and destination match| V[Verify delivery]
   F --> P[Report problem]
-  D --> P
-  V --> P
+  D -->|If needed| P
   P --> R[Record response]
-  R --> R
   F --> B[Record correction or rollback]
-  D --> B
+  D -->|If needed| B
   R --> B
   B --> K[Verify recovery]
-  B --> P
-  K --> P
 ```
+
+You can record more than one response. If you find a problem after verifying delivery, recording a correction or verifying recovery, choose **Report problem** again.
 
 ### Verify a deployment or correct a document
 

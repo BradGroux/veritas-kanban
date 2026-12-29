@@ -185,17 +185,18 @@ In the Mac folder picker, press Command-Shift-G and paste the printed path. The 
 
 ```mermaid
 sequenceDiagram
-    participant Board as Personal Board
     participant User
+    participant Board as Personal board
     participant Action as User action
     participant Agent as Coding client
-    Board->>User: Confirm task, repository and test
-    User->>Action: Authorize one run
+    Board->>User: Review task, repository and test
+    User->>Board: Assign and run
+    Board->>Action: Start the approved run
     Action->>Agent: Task title and description in temporary Git clone
     Agent-->>Action: File edits
-    Note over Action: Compare with HEAD<br/>and run selected tests
+    Note over Action: Check changes<br/>and run tests
     Action-->>Board: Base revision, patch, exit code and test log
-    Board->>User: Review Results
+    Board->>User: Review the patch and test results
 ```
 
 Only use repositories, scripts and clients you trust. The action runs outside the app sandbox with your account permissions. The temporary clone keeps edits separate from your original checkout. Code running there can still access files outside the clone with your account permissions. The client may send source, Git history and task text to its provider. Tests execute code from the modified checkout. Check for secrets before sharing task attachments or backups. Provider history may remain after you erase the board.

@@ -13,22 +13,18 @@
 ## Data and access
 
 ```mermaid
-sequenceDiagram
-  participant A as Editor
-  participant B as Server
-  participant D as SQLite
-  A->>B: Session, workspace, versions and mutation ID
-  Note over B: Check identity and permission
-  B->>D: Check receipt and current versions
-  alt Identical retry
-    D-->>B: Original receipt
-    B-->>A: Already committed
-  else Stale write
-    B-->>A: 409 conflict, compare current state
-  else Valid task change
-    B->>D: Commit board, journal and receipt together
-    B-->>A: Confirm saved revision
-  end
+flowchart TD
+  A[Editor sends a task change with a mutation ID] --> B[Server checks identity and access]
+  B -->|Denied| X[Reject the change]
+  B -->|Allowed| C{Stored receipt for this actor and ID?}
+  C -->|Same request| D[Return the saved revision and version]
+  C -->|Different request| E[409 · Mutation ID already used]
+  C -->|None| F{Board and user versions current?}
+  F -->|No| G[409 · Compare current state]
+  F -->|Yes| H[Validate the change]
+  H -->|Valid| I[Commit board, journal and receipt together in SQLite]
+  H -->|Invalid| J[Reject the change]
+  I --> K[Confirm saved revision]
 ```
 
 Keep personal work scoped to its storage origin. Use separate data directories and ports for local accounts, team hosts and tests. Authenticate every shared change on the server. Treat browser controls as presentation. Preserve stable account IDs across name changes. Check active membership and role at the point of use. Revoke sessions independently of API tokens.

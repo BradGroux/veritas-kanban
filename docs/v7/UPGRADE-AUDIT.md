@@ -57,6 +57,7 @@ flowchart TD
   C -->|Mapped| D[Rehearse and compare every record]
   C -->|Manual| E[Recreate with the owner and verify]
   B -->|No| F{Still required?}
+  C -->|No transfer or manual path| F
   F -->|Yes| G[Block the switch and retain 6.4]
   F -->|No| H[Document retirement and preserve the archive]
   D --> I[Collect verification evidence]
