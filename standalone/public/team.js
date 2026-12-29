@@ -936,7 +936,8 @@ customElements.define("vk-callers", class extends HTMLElement {
         for(const step of item.workflow.steps){
           const li=document.createElement("li");li.textContent=step;steps.append(li);
         }
-        parent.append(description,steps);
+        parent.append(description);
+        if(item.workflow.steps.length) parent.append(steps);
       }
       parent.append(reason);
       const actions = controls(parent);
@@ -969,7 +970,8 @@ customElements.define("vk-callers", class extends HTMLElement {
         }
         message.textContent = reply.status === "succeeded" ? (item.quorum ? "Review opened. Check responses in Results." : item.previous ? "Task updated." : "Task created.") : command==="return"?"Returned for changes.":"Request rejected.";
       };
-      if (item.stale) message.textContent = "The project changed. Ask the app for a new request.";
+      if (item.workflowBlocked) message.textContent = "The procedure changed. Return or reject this request. To use the new version, create a new connection.";
+      else if (item.stale) message.textContent = "The project changed. Ask the app for a new request.";
       else if(item.quorum){
         message.textContent=item.quorum.blocked||"Choose two people to check the result. You can take one seat. You make the final decision.";
         if(!item.quorum.blocked) button(actions,"Start round",()=>decide("accept"),"primary");
@@ -977,7 +979,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         message.textContent="Check the scene and destination before recording.";
         button(actions,"Record demo",()=>decide("accept"),"primary");
       } else {
-        message.textContent = item.prd ? "Creating the task saves your draft in Plan. You can edit it before submitting it for review." : item.guide ? "Review the draft. Creating the task saves it in Results." : item.previous ? "Review the changes before updating this task." : "Review the task before adding it to the project.";
+        message.textContent = item.workflow ? "This creates a task with the steps below. No agent runs." : item.prd ? "Creating the task saves your draft in Plan. You can edit it before submitting it for review." : item.guide ? "Review the draft. Creating the task saves it in Results." : item.previous ? "Review the changes before updating this task." : "Review the task before adding it to the project.";
         button(actions, item.prd?"Create task with brief":item.guide?"Create task with guide":item.workflow?"Start workflow":item.previous ? "Update task" : "Create task", () => decide("accept"), "primary");
       }
       button(actions, "Return for changes", () => decide("return"));

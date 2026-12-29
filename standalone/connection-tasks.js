@@ -66,12 +66,8 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
     if (executor) check(policy.executor === executor, 'Review the allowed agent.', 409);
     const workflow = policy.workflow;
     const sop = workflow && state.shared.sops?.[workflow.index];
-    if (request.action === 'workflow.start')
-      check(
-        currentWorkflow(state.shared, workflow),
-        'The procedure changed. Review a new connection.',
-        409
-      );
+    // Owners can still explain a refusal. Never show or run another edition's steps.
+    const workflowBlocked = request.action === 'workflow.start' && !currentWorkflow(state.shared, workflow);
     const prior =
       (updating || quorum) &&
       state.shared.tasks.find(
@@ -94,7 +90,8 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
             },
           }
         : {}),
-      ...(sop ? { workflow: { ...workflow, steps: sop.steps } } : {}),
+      ...(workflow ? { workflow: { ...workflow, steps: workflowBlocked ? [] : sop.steps } } : {}),
+      ...(workflowBlocked ? { workflowBlocked: true } : {}),
       ...(prd ? { prd: requirementsDraft(request.fields) } : {}),
       ...(guide ? { guide: tutorialDraft(request.fields, policy.caller, digest(JSON.stringify(request.fields))) } : {}),
       ...(executor ? { executor } : {}),
@@ -107,12 +104,13 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
       desc: desc ?? prior?.desc ?? '',
       revision: Number(revision),
       version: state.version,
-      stale: Number(revision) !== state.revision,
+      stale: workflowBlocked || Number(revision) !== state.revision,
     };
   }
   function accept(owner, grant, job, revision, reason, selection) {
     const item = preview(owner, grant, job);
     if (item.receipt.status === 'succeeded') return item.receipt;
+    check(!item.workflowBlocked, 'The procedure changed. Return or reject this request.', 409);
     check(
       !item.stale && item.revision === revision,
       'The project changed. Request a new preview.',
