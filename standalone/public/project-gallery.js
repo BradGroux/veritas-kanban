@@ -8,11 +8,10 @@ import {
   galleryError,
   guideCopy,
 } from './collection.js';
-import { renderChapters, fingerprint } from './clip-guide.js';
+import { captionRange, renderChapters, fingerprint } from './clip-guide.js';
 import { openRecordingStore } from './recording-store.js';
 import { teamStore } from './team-recordings.js';
 
-const stamp = (s) => new Date(s * 1000).toISOString().slice(11, 23);
 export function captions(steps) {
   const sorted = [...steps].sort((a, b) => a.time - b.time);
   return (
@@ -20,9 +19,7 @@ export function captions(steps) {
     sorted
       .map(
         (s, i) =>
-          stamp(s.time) +
-          ' --> ' +
-          stamp(Math.min(s.time + 6, sorted[i + 1]?.time ?? 86399.999, 86399.999)) +
+          captionRange(s.time, sorted[i + 1]?.time ?? Infinity, Math.min(s.time + 6, 86399.999)) +
           '\n' +
           s.action
             .replace(/\s+/g, ' ')
@@ -320,7 +317,6 @@ export function openGallery(project) {
                 track.kind = 'captions';
                 track.label = 'English';
                 track.srclang = 'en';
-                track.default = true;
                 track.src = url(new Blob([captions(guide.steps)], { type: 'text/vtt' }));
                 player.append(track);
               }
@@ -369,7 +365,7 @@ export function openGallery(project) {
             html +=
               '<video controls src="' +
               (await dataURL(file)) +
-              '"><track default kind="captions" srclang="en" label="English" src="' +
+              '"><track kind="captions" srclang="en" label="English" src="' +
               (await dataURL(new Blob([captions(row.guide.steps)], { type: 'text/vtt' }))) +
               '"></video>';
           }

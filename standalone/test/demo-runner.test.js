@@ -537,6 +537,7 @@ test('Chapter links and captions follow decoded frames after fast capture and re
   const transition = pixels.findIndex(value => value > 128) / 25;
   assert.equal(transition, 0.8);
   assert.equal(take.chapters[1].time, transition);
+  assert.ok(take.captions.includes('00:00:00.000 --> 00:00:00.799'));
   assert.match(take.captions, /00:00:00\.800 --> [^\n]+\nSecond/);
   assert.match(take.walkthrough, /2\. 00:00:00\.800 Second/);
   await draft.finish();

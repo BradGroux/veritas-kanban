@@ -309,10 +309,7 @@ for (const team of [false, true])
         await page.locator('[data-list] summary').press('Enter');
         for (const [index, step] of guide.steps.entries()) {
           await page.locator('[data-list] button').nth(index).press('Enter');
-          await page.waitForFunction(({ time, action }) => {
-            const v = document.querySelector('[data-list] video');
-            return v?.currentTime >= time && v.textTracks[0]?.activeCues?.[0]?.text === action;
-          }, step);
+          await checkCaption(page, step);
         }
         assert.equal(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -362,12 +359,7 @@ for (const team of [false, true])
         await reader.locator('[data-list] summary').press('Enter');
         for (const [index, step] of guide.steps.entries()) {
           await reader.locator('[data-list] button').nth(index).press('Enter');
-          await reader.waitForFunction(({ time, action }) => {
-            const video = document.querySelector('[data-list] video');
-            return (
-              video?.currentTime >= time && video.textTracks[0]?.activeCues?.[0]?.text === action
-            );
-          }, step);
+          await checkCaption(reader, step);
         }
         assert.doesNotMatch(
           await reader.locator('[data-list]').innerText(),
@@ -404,6 +396,7 @@ for (const team of [false, true])
       offline.setDefaultTimeout(4000);
       await offline.context().setOffline(true);
       await offline.goto(pathToFileURL(file).href);
+      await enableCaptions(offline, 'video');
       await offline.waitForFunction(
         (count) => document.querySelector('video').textTracks[0]?.cues?.length === count,
         guide.steps.length
@@ -412,3 +405,19 @@ for (const team of [false, true])
       await offline.waitForFunction(() => document.querySelector('video').currentTime > 0);
     }
   );
+
+async function enableCaptions(page, selector) {
+  const track = page.locator(selector + ' track').first();
+  await track.waitFor({ state: 'attached' });
+  assert.equal(await track.evaluate(el => el.default), false);
+  await track.evaluate(el => { el.track.mode = 'showing'; });
+}
+
+async function checkCaption(page, step) {
+  await enableCaptions(page, '[data-list] video');
+  await page.waitForFunction(({ time, action }) => {
+    const video = document.querySelector('[data-list] video');
+    const cues = video.textTracks[0]?.activeCues;
+    return !video.seeking && video.currentTime >= time && cues?.length === 1 && cues[0].text === action;
+  }, step);
+}

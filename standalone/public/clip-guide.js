@@ -1,3 +1,13 @@
+// Chromium can keep both cues active after a seek to their shared boundary.
+// Leave one WebVTT tick between cues without moving a chapter or the last frame.
+export function captionRange(start, next, limit) {
+  const first = Math.floor(start * 1000);
+  const boundary = Math.floor(next * 1000);
+  const end = Math.min(Math.floor(limit * 1000), boundary > first + 1 ? boundary - 1 : boundary);
+  const stamp = ms => new Date(ms).toISOString().slice(11, 23);
+  return stamp(first) + ' --> ' + stamp(end);
+}
+
 export async function fingerprint(blob) {
   const bytes = await blob.arrayBuffer();
   const digest = await crypto.subtle.digest('SHA-256', bytes);

@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { writeFile, readFile } from 'node:fs/promises';
+import { captionRange } from './public/clip-guide.js';
 const run = promisify(execFile);
 export function stamp(seconds) {
   return new Date(Math.floor(seconds * 1000)).toISOString().slice(11, 23);
@@ -64,9 +65,7 @@ export async function encode(dir, frames, captured, signal, end = performance.no
   const captions = chapters
     .map(
       ({ time, caption }, i) =>
-        stamp(time) +
-        ' --> ' +
-        stamp(chapters[i + 1]?.time ?? duration) +
+        captionRange(time, chapters[i + 1]?.time ?? Infinity, duration) +
         '\n' +
         caption.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     )
