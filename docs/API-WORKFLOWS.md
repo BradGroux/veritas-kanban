@@ -36,7 +36,7 @@ Read the ID from the result. To distinguish matching titles, save `vk list` befo
 
 ## Read a task through HTTP
 
-Use this loopback example in a private terminal. It reads a password silently, keeps session data in a private temporary directory and signs out on exit. The example assumes task 1 is active and the account already exists. Replace the username and ID as needed. For private team access use the configured HTTPS origin.
+Use this loopback example in a private terminal. It reads a password silently, keeps session data in a private temporary directory and attempts to sign out on exit. The example assumes task 1 is active and the account already exists. Replace the username and ID as needed. For private team access use the configured HTTPS origin.
 
 ```zsh
 (
@@ -45,7 +45,7 @@ Use this loopback example in a private terminal. It reads a password silently, k
   base=http://127.0.0.1:7030
   dir=$(mktemp -d)
   trap 'rm -rf -- "$dir"' EXIT
-  read -rs 'secret?Workspace password: '
+  IFS= read -rs 'secret?Workspace password: '
   printf '%s' "$secret" | jq -Rs '{username:"samlee", password:.}' |
     curl -fsS -c "$dir/cookies" -H "Origin: $base" -H 'Content-Type: application/json' \
       --data-binary @- "$base/api/login" > "$dir/login"
@@ -65,7 +65,7 @@ Use this loopback example in a private terminal. It reads a password silently, k
 1. Save the original snapshot, requested values, actor, UUID and receipt in a protected location.
 2. On a 409, read the latest snapshot and compare each affected field with the original. Keep unrelated teammate edits. If both writers changed a value differently, get an explicit decision before composing a new request.
 3. Use the latest revision and account version with a fresh mutation ID for the resolved change. Verify the result and inspect `vk api changes since=0 limit=20`. Continue from the returned cursor while more entries remain.
-4. After a timeout, use the identical request with the identical mutation ID for receipt-backed writes only. For a provider job, check status using its original request ID before deciding what to do.
+4. After a timeout, use the identical request with the identical mutation ID for receipt-backed writes only. For a provider job, check status in the same session with the original `requestId` and `threadId` before deciding what to do.
 
 ## Port an existing 6.4 script
 
@@ -113,7 +113,7 @@ For server chat, keep the original request and the ticket returned by `agent/lau
 
 ### Follow a queued request with vk
 
-Run these commands after signing in to your local server. Each run creates a private directory for one request. This example sends a fictional question to the configured **My harness** endpoint. Review its destination before sending. Keep the request file private because it includes your message.
+Sign in as the owner of a local server in non-team mode. Configure **My harness** first. You may need to approve a queued request before it can start. Each run creates a private directory for one request. This example sends a fictional question to the configured **My harness** endpoint. Review its destination before sending. Keep the request file private because it includes your message.
 
 ```sh
 umask 077
@@ -141,7 +141,7 @@ The same ticket format applies to `start`, `follow-up`, `resume`, `fork` and `ac
 
 ## Follow a local task attempt
 
-[Enable the Rex viewer](../standalone/README.md#rex-monitor-qualification) on the host. Use the same local owner session that submitted the request. Send `{"task":1}` to `POST /api/agent/attempts`. If `rex` is true, use the current attempt’s `ref` in the following request. Replace both values with your own identifiers.
+[Enable the Rex viewer](../standalone/README.md#rex-monitor-qualification) on the host. Use the same local owner session that submitted the request. Send `{"task":1}` to `POST /api/agent/attempts`. If `rex` is true, use the current attempt’s `ref` in the following request. Replace `task`, `ref` and `session` with your own values.
 
 ```sh
 printf '%s' '{"task":1,"ref":"CURRENT_REF","session":"session:SESSION_UUID"}' | vk api agent/monitor --stdin

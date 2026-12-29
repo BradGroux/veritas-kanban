@@ -354,6 +354,10 @@
                             "type": "string",
                             "pattern": "^[a-zA-Z0-9_.:-]{1,100}$"
                           },
+                          "originalId": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z0-9_.:-]{1,100}$"
+                          },
                           "type": {
                             "type": "string",
                             "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
@@ -558,7 +562,7 @@
             }
           },
           "429": {
-            "description": "Wait before retrying",
+            "description": "If the notification limit was reached, contact the owner. For a temporary rate limit, wait before retrying.",
             "content": {
               "application/json": {
                 "schema": {

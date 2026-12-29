@@ -15,13 +15,13 @@ vk --help
 umask 077
 vk_dir=$(mktemp -d) || return 1
 export VERITAS_LINK_SESSION="$vk_dir/session"
-read -rs 'vkpassword?Workspace password: '
+IFS= read -rs 'vkpassword?Workspace password: '
 printf '%s' "$vkpassword" | vk login samlee
 unset vkpassword
 vk list
 ```
 
-Replace `samlee` with your username. The default endpoint is loopback on port 7030. Set `PORT` for another port, or `VERITAS_TEAM_HOST` to your private team DNS name ending in `.ts.net` without a scheme or slash. Use a separate session path per account and host. Login creates a new owner-only file containing a live account cookie. Never commit it, print it or share it with an agent. If the device is lost, revoke the session from another signed-in browser.
+Replace `samlee` with your username. The default endpoint is loopback on port 7030. Set `PORT` for another port, or `VERITAS_TEAM_HOST` to a private hostname such as `server.example.ts.net`. Use exactly two lowercase labels before `.ts.net`. Leave out the scheme and slash. Use a separate session path per account and host. Login creates a new owner-only file containing a live account cookie. Never commit it, print it or share it with an agent. If the device is lost, revoke the session from another signed-in browser.
 
 After your last command, run `vk logout` to revoke the session and remove the file. Use `rmdir "$vk_dir"` to remove the empty directory.
 
@@ -37,7 +37,7 @@ vk links 1
 vk api changes since=0 limit=20
 ```
 
-Use the returned numeric task ID. `vk list` includes archived and backlog tasks. `vk show` reads active task fields. For a task at revision 8 and personal version 5, the following example edits its description. Replace those numbers with your actual values. Save the mutation ID and exact input until you confirm the result.
+Use the returned numeric task ID. `vk list` includes archived and backlog tasks. `vk show` reads board and backlog tasks in active projects. For a task at revision 8 and personal version 5, the following example edits its description. Replace those numbers with your actual values. Save the mutation ID and exact input until you confirm the result.
 
 ```sh
 mutation=$(node -p 'crypto.randomUUID()')
@@ -45,7 +45,7 @@ printf '%s' '{"desc":"Check the last page of orders."}' | vk update 1 8 5 "$muta
 vk show 1
 ```
 
-Data commands print JSON on standard output. Login and logout are silent on success. Help and version print plain text. Diagnostics go to standard error. Exit 3 indicates a conflict. Re-read the task, compare the other change and confirm the resolution. Use a new mutation for a new decision. A lost response permits retrying only the original body with the same UUID. See the [worked workflow](API-WORKFLOWS.md) for a script that builds writes from a live snapshot.
+Data commands print JSON on standard output. Login and logout are silent on success. Help, version and `vk operator check-tailnet` print plain text. Diagnostics go to standard error. Exit 3 indicates a conflict. Re-read the task, compare the other change and confirm the resolution. Use a new mutation for a new decision. A lost response permits retrying only the original body with the same UUID. See the [worked workflow](API-WORKFLOWS.md) for a script that builds writes from a live snapshot.
 
 ## Commands
 
@@ -124,7 +124,7 @@ Replace both example values. A matching receipt contains only the committed revi
 
 ## Read local changes
 
-Run `vk api connections/capabilities` after signing in to see the workspace ID and supported roles. The CLI requests version 1.
+Run `vk api connections/capabilities` after signing in to see the workspace ID and change-reader permissions. The CLI requests version 1.
 
 A local owner can pipe a [reader request](v7/CONNECTION-READER.md) to `vk api connections/reader --stdin`. Send the response directly to the reader. It contains a temporary access code. Keep it out of terminal history, logs and checkpoints. To revoke access, use the same command with the workspace ID, version 1 and the grant ID in `disconnect` in place of `scope`.
 
@@ -134,7 +134,7 @@ Run `printf '%s\n' '{"workspace":"example","task":1,"action":"list"}' | vk api r
 
 ### Preview, apply and undo a shared plan
 
-Run `vk preview-plan 1` for task VK-1. Read `summary.rows` for the proposed work and its proof, `summary.stages` for tasks that can start together and `summary.openDecision` for the question and who can answer it. A missing baseline is `null`. The whole summary is `null` until you save a brief. Check `canApply` and each receipt’s `canUndo`. Read `reason` if the action is unavailable. Pipe the JSON for a change into `vk apply-plan` or `vk undo-plan`. The command supplies the action and signed-in workspace.
+Run `vk preview-plan 1` for task VK-1. Read `summary.rows` for the proposed work and its proof, `summary.stages` for tasks that can start together and `summary.openDecision` for the question and who can answer it. A missing baseline is `null`. The whole summary is `null` until you save a brief. Check `canApply` and each receipt’s `canUndo`. A receipt explains a discussion block in `reason`. Other unavailable undo actions may have a null reason. Pipe the JSON for a change into `vk apply-plan` or `vk undo-plan`. The command supplies the action and signed-in workspace.
 
 For the full request, use `vk api workspace --stdin` for each step below. Use the workspace ID from `vk list` and the task number from the board.
 

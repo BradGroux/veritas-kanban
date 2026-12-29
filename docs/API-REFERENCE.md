@@ -12,10 +12,13 @@ An owner or admin can request a token with `POST /api/issueToken`. Send `label` 
 
 ## Workspace writes
 
-POST `/api/workspace` with one action and the workspace UUID. Reads take action `read` and a resource key. They return workspace, revision, version, resource and data. Mutations additionally require the current integer board revision, current integer account version and a fresh UUID in mutation. Use a single snapshot for all three identity and version values.
+POST `/api/workspace` with one action and the workspace UUID. Resource reads take action `read` and a resource key. They return workspace, revision, version, resource and data. Mutations additionally require the current integer board revision, current integer account version and a fresh UUID in mutation. Use a single snapshot for all three identity and version values.
 
 | Action | Extra fields |
 | --- | --- |
+| preview-plan | `task` ID only, in addition to the workspace and action. This read needs no mutation UUID or versions. |
+| apply-plan | `task`, accepted `edition` and a nonempty `selected` array of choice `key` values. |
+| undo-plan | `task` and the application UUID in `receipt`. |
 | initialize | Owner of an uninitialized installation supplies a project name and optional type name. |
 | create | title and zero-based project. Optional type index, priority from 0 urgent to 3 low, desc, date in YYYY-MM-DD, checks as strings and backlog as a boolean. |
 | archive, restore, backlog, board | Numeric task ID in task. Only active projects are eligible. |
@@ -46,6 +49,8 @@ sequenceDiagram
 | types | types, order, swatches |
 | tasks | tasks |
 | goals | goalEvents |
+| notes | workNotes |
+| gallery | gallery |
 | deliveries | deliveries |
 | templates | templates, templateArchive |
 | procedures | sops |
@@ -62,13 +67,15 @@ When replacing the projects resource, preserve the rest of the project metadata 
 
 ## Operation directory
 
+For local caller actions and subscriptions, the owner can send `command` set to `capabilities` to `POST /api/connections/owner`.
+
 The [machine-readable directory](../standalone/operations.js) lists the server routes. Availability depends on role, deployment and configured tools. Personal browser storage, file pickers and local draft navigation stay on the device.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/operations` | Authenticated API directory and resource keys |
 | GET | `/api/state` | Board snapshot, account version, permissions and personal preferences |
-| GET | `/api/connections/capabilities` | [Discover version 1 connection permissions](v7/CONNECTION-READER.md) |
+| GET | `/api/connections/capabilities` | [Discover change-reader access with `X-Veritas-Connection-Version: 1`](v7/CONNECTION-READER.md) |
 | GET | `/api/changes` | [Change feed](features/polling.md). Use cursor or since with an optional limit of 1–200 |
 | GET | `/api/personal` | Availability of the offline personal client |
 | GET | `/api/agent/summary` | Read-only board totals using a scoped bearer token |
@@ -97,7 +104,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/connections/caller/v1/next` | [Poll for an event](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/ack` | [Confirm or defer delivery](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller` | [Send a request with an approved caller code](v7/CONNECTION-CALLER.md) |
-| POST | `/api/recordings` | [List, save, play, seek, export or unlink a team task recording](v7/LOCAL-DEMO-STUDIO.md#attach-a-recording-on-a-team-server) |
+| POST | `/api/recordings` | [List, save, link, play, seek, export or unlink a team task recording](v7/LOCAL-DEMO-STUDIO.md#attach-a-recording-on-a-team-server) |
 | POST | `/api/connections/reader` | [Grant or revoke local change reads as an owner](v7/CONNECTION-READER.md) |
 | POST | `/api/setup` | Create the first local account |
 | POST | `/api/join` | Accept an invitation |
@@ -114,7 +121,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/resetMember` | Reset another account by id |
 | POST | `/api/issueToken` | Create a read-only agent token with label and revision |
 | POST | `/api/revokeToken` | Revoke an agent token by id and revision |
-| POST | `/api/workspace` | Read or replace a shared resource, initialize a board or manage task lifecycle |
+| POST | `/api/workspace` | Read or replace a shared resource, initialize a board, manage tasks or [preview, apply or undo a plan](#planning-on-a-shared-board) |
 | POST | `/api/tasks` | Read or edit title, description and due date |
 | POST | `/api/links` | Read, add or remove a typed task relationship |
 | POST | `/api/assignments` | Read or change human assignments |
@@ -147,7 +154,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 
 ## Errors and recovery
 
-Inspect the HTTP status and JSON error. Correct invalid requests before resubmitting. For 401 renew the session, for 403 check role and host, for 404 check the selected workspace and record, and for 409 compare current data before any new write. For 413 check [capacity](../standalone/README.md#large-workspaces). For 429 pause and retry within a bounded budget. A timeout leaves the outcome unknown. Check history and the original receipt before resubmitting. Never replay side effects such as invitations or launches blindly.
+Inspect the HTTP status and JSON error. Correct invalid requests before resubmitting. For 401 check the token or connection code on routes that use them. For a session request, sign in again. For 403 check role and host, for 404 check the selected workspace and record, and for 409 compare current data before any new write. For 413 check [capacity](../standalone/README.md#large-workspaces). For 429 check the message. Ask the owner about exhausted allowances. For a temporary rate limit, wait before retrying and limit the number of attempts. A timeout leaves the outcome unknown. Check history and the original receipt before resubmitting. Never replay side effects such as invitations or launches blindly.
 
 ## Earlier integrations
 
@@ -297,18 +304,19 @@ Send the workspace ID, numeric task ID and action in each authenticated request.
 | Action | Additional fields | Result |
 | --- | --- | --- |
 | save | `type` (video/mp4 or video/webm), `data` (base64 video up to 4 MiB decoded), optional `guide` (matching guide.json object) | SHA-256 video ID and task number |
+| link | Destination task in `task`, source task number in `source`, recording `id` and optional `start` matching a guide step time | Recording ID and destination task number. A conflicting link returns 409. |
 | play or export | `id` from the list | Media type and base64 bytes |
 | seek | `id` | Checks current access before the player seeks in its downloaded copy |
 | unlink | `id` | Removes only this link and deletes the video after the last link goes away |
 
-Only owners, admins and members can save or unlink. A different guide on an existing link returns 409. Keep the original while you compare the guides. If the response is lost, list the task again before retrying. A repeated save of the same file and guide leaves one link. No operation changes the approval state.
+Only owners, admins and members can save, link or unlink. A different guide on an existing link returns 409. Keep the original while you compare the guides. If the response is lost, list the task again before retrying. A repeated save of the same file and guide leaves one link. No operation changes the approval state.
 
 ### Planning on a shared board
 
-POST to `/api/workspace` with `preview-plan`, `apply-plan` or `undo-plan` as the action. The body is the same JSON used by [vk](CLI-GUIDE.md#preview-apply-and-undo-a-shared-plan). Preview returns the brief edition, decision, progress, choices and applied receipts. Read `summary.rows` for the proposed work and its proof, `summary.stages` for tasks that can start together and `summary.openDecision` for the question and who can answer it. A missing baseline is `null`. The whole summary is `null` until you save a brief. Check `canApply` and each receipt’s `canUndo` flag. Read `reason` for any restrictions. Apply and undo use the account and workspace revisions. Read again after a successful write to see the result. A viewer can preview but cannot apply or undo work. Conflicting changes return HTTP 409.
+POST to `/api/workspace` with `preview-plan`, `apply-plan` or `undo-plan` as the action. The body is the same JSON used by [vk](CLI-GUIDE.md#preview-apply-and-undo-a-shared-plan). Preview returns the brief edition, decision, progress, choices and applied receipts. Read `summary.rows` for the proposed work and its proof, `summary.stages` for tasks that can start together and `summary.openDecision` for the question and who can answer it. A missing baseline is `null`. The whole summary is `null` until you save a brief. Check `canApply` and each receipt’s `canUndo` flag. A receipt explains a discussion block in `reason`. Other unavailable undo actions may have a null reason. Apply and undo use the account and workspace revisions. Read again after a successful write to see the result. A viewer can preview but cannot apply or undo work. Conflicting changes return HTTP 409.
 
 ### Preview an agent invitation
 
-Use `POST /api/reviews` as the assigned reviewer. For an agent panel send `command` set to `preview`, the workspace ID, `apiVersion` 1, the task number, current workspace revision, previous round ID (null for the first round), question, deadline in Unix milliseconds and mode. Use `advice` with empty `seats` for advice alone. Use `result` with two eligible human IDs in `seats` to check a result.
+Use `POST /api/reviews` as the assigned reviewer. Both agent modes require a result and 1–200 checks. For an agent panel send `command` set to `preview`, the workspace ID, `apiVersion` 1, the task number, current workspace revision in `revision`, previous round ID in `previous` (null for the first round), question, deadline in Unix milliseconds and mode. Use `advice` with empty `seats` for advice alone. Use `result` with two eligible human IDs in `seats` to check a result.
 
 Set `panel.ids` to the selected profile IDs from `read`, `panel.required` to the required subset, `panel.minimum` to the minimum response count and `panel.diversity` to `identity`, `operator`, `model` or `both`. Display the returned profiles, question, checks, result and deadline to the reviewer. Preview grants no access. After confirmation repeat the request with `command` set to `open` and the returned `consent` value. If the request conflicts, read the round again before previewing. A human-only round uses `open` without a panel or consent value.

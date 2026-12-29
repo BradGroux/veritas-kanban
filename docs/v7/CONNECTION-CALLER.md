@@ -5,7 +5,7 @@ This preview works on the same computer as a shared VERITAS host. It supports ta
 ## Set up the connection
 
 1. As the local owner, open **Settings → Access → View connections → Connect an app**.
-2. Choose the project, action, fields and request limit. For this example choose **Create tasks**. Each change requires your approval. There are no paid calls.
+2. Enter the app name. Choose the project, action, fields and request limit. For this example choose **Create tasks**, then **Create connection**. Each change requires your approval. There are no paid calls.
 3. Give the workspace ID and temporary code only to the intended local app. Choose **Done**, then **Resume connection**. The code expires after 15 minutes, at sign-out or when the server restarts.
 4. Run the [Python client](examples/task-caller.py) from this directory. Replace 7030 and WORKSPACE with your port and workspace ID. Enter the code at the prompt. Keep it out of command arguments and logs.
 
@@ -18,8 +18,7 @@ python3 examples/task-caller.py 7030 WORKSPACE discover
 The owner who issued the connection code reviews each proposed change. A separate task counter can read totals after the owner enables it. Replacing
 the code does not transfer pending decisions. If the original owner loses
 access or a request predates assignment, cancel it and submit a new request
-with a new key. Check the original receipt first. Use **decision** to read
-the outcome and reason. The caller cannot vote.
+with a new key. Check the original receipt first. For proposed task changes, use **decision** to read the outcome and reason. For brief checks and task counts, use **status**. The caller cannot vote.
 
 Each role needs separate access. In a [result review](planning/rounds.md#start-a-round), an agent can answer only for its own seat. Both people still need to respond, and the assigned reviewer makes the decision.
 
@@ -37,7 +36,7 @@ flowchart LR
 
 When you create a connection, **Allowed task agent** appears if the host has a local text agent. Choose one agent or leave **None** selected. This option applies only to new tasks. For a webhook, map the agent field and use the exact name shown in the picker. Test the mapping. Check the destination project, action and any procedure version before saving. The sender cannot change the destination or procedure.
 
-If discovery returns `"executor":"My harness"`, the app can include `"executor":"My harness"` in `fields` or omit it. Check the agent name before approving. Approval saves the selection. Sending a message is a separate step. If the agent is busy, wait and review the same request again.
+If discovery returns `"executor":"My harness"`, a direct creation request can include `"executor":"My harness"` in `fields` or omit it. A webhook mapped to that field must supply the agent name. Check the agent name before approving. Approval saves the selection. Sending a message is a separate step. If the agent is busy, wait and review the same request again.
 
 ## Send one request
 
@@ -47,7 +46,7 @@ Check the project, allowed fields and revision. Replace the example project and 
 python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"action":"task.create","edition":"1","project":"0","key":"pricing-1","fields":{"revision":"5","title":"Review launch pricing"}}'
 ```
 
-The receipt means the host saved the request. Open **View requests → Review request** to inspect it. Only **Create task** changes the project. For an update grant use `task.update` and include the existing task number as a string in `fields.task`. Omitted fields keep their previous values.
+The receipt means the host saved the request. Open **View requests → Review request** to inspect it. Enter a reason and choose **Create task** to add the task. For an update grant use `task.update` and include the existing task number as a string in `fields.task`. Supply `title`, `desc` or both. Choose **Update task** after review. Omitted fields keep their previous values.
 
 For an edit, the host saves the original value of each requested field with the private receipt. If someone changes the field before you decide, compare **When requested**, **Current** and **Proposed** in Inbox. Older receipts may lack an original value. Use **Return for changes** to request a new proposal. The caller sees the reason you type. Keep private task details out of the reason.
 
@@ -91,11 +90,13 @@ Review the list before confirming. Correcting a draft clears confirmation. Confi
 
 If a reply is lost, use **check** on the original connection. It searches receipts without sending your draft. A successful result such as `VK-12@42` means task 12 at workspace revision 42. If no receipt is visible and the original grant, revision and consent are still current, repeat **send** with the same key. If consent expired, review the original request with **list**. Use **confirm KEY** to renew consent for that exact request. The next **send** checks for a receipt first. If the project revision changed or the grant expired, check with the owner before making a replacement. A new connection has its own request keys.
 
+Return to the parent directory before running commands that start with `examples/`.
+
 ## Receive a local webhook
 
-In Settings → Access → Local task requests, choose **Connect an app**. Choose a project and action. Set **Input** to **Local webhook**. Give each field a distinct name and choose one event type. Use **Test mapping** with fictional values. The preview runs in your browser and creates no request. Create the connection, give the code to the local sender and resume it.
+In Settings → Access → Local task requests, choose **View connections → Connect an app**. Choose a project and action. Set **Input** to **Local webhook**. Give each field a distinct name and choose one event type. Use **Test mapping** with fictional values. The preview runs in your browser and creates no request. Create the connection, give the code to the local sender and resume it.
 
-Use the same local endpoint and caller header as above. Run **discover** for the current board revision and source mapping. For a title-only example, replace the workspace, revision and timestamp below. Send time in Unix milliseconds. The server checks the connection code and accepts events within five minutes of its clock. Preserve the original event ID across retries and relays. A notification
+Send a POST to `/api/connections/caller` with the local `Origin`, `Content-Type: application/json` and the caller code in `X-Veritas-Caller`. Run **discover** for the current board revision and source mapping. For a title-only example, replace the workspace, revision and timestamp below. Send time in Unix milliseconds. The server checks the connection code and accepts events within five minutes of its clock. Preserve the original event ID across retries and relays. A notification
 sent back to its own workspace with its event ID or delivery receipt as the incoming ID or request key
 returns 409. Acknowledge that notification instead. If a relay assigns a new delivery ID, put it in
 `event.id` and keep the first sender’s ID in `event.originalId`. VERITAS checks
@@ -103,7 +104,7 @@ both IDs for loops and uses the original ID to recognize retries on that
 connection. If a relay discards both identifiers, VERITAS cannot distinguish
 a forwarded change from a new one.
 
-Each event can use up to 64 KiB. Keep fields flat and use text values.
+The entire JSON request must fit within 64 KiB. Keep fields flat and use text values.
 
 ```json
 {
@@ -168,7 +169,9 @@ Open **Request details** in the preview or under **Settings → Access → View 
 
 Approve to start the work. **Return for changes** and **Reject** both end this request without changing the project. To correct a returned request, submit a new one with a fresh key and the current revision.
 
-Run `python3 examples/task-caller.py 7030 WORKSPACE decision --job RECEIPT_ID` with the same active connection. The reply contains `decision: null` until an owner decides. A decision includes the choice, time in Unix milliseconds and reason. Use **status** to check the actual result. Approval alone does not guarantee success.
+For `brief.review` and `project.summary`, use `status`. Neither connection allows a decision lookup. The owner authorizes project counts when setting up the connection.
+
+For requests that share decisions, run `python3 examples/task-caller.py 7030 WORKSPACE decision --job RECEIPT_ID` with the same active connection. The reply contains `decision: null` until an owner decides. A decision includes the choice, time in Unix milliseconds and reason. Use **status** to check the actual result. Approval alone does not guarantee success.
 
 ## Check an app before you connect it
 
@@ -188,6 +191,8 @@ Run the following from a private folder. Substitute your port and workspace ID. 
 python3 receive-event.py 7030 WORKSPACE ./received.sqlite
 ```
 
+On the first run, enter the pairing value under **Settings → Access → View connections** for this subscriber. Choose **Verify subscriber**, then run the command again.
+
 The receiver discovers the current cursor and asks for one event. It verifies the HMAC-SHA256 signature over the exact UTF-8 body using the subscriber code. It checks the stream, receipt, event types and fields. It saves the event locally before acknowledging the attempt. The file contains project data. Delete it when you finish testing.
 
 After a timeout, use the same file. The combination of workspace and receipt prevents duplicate inserts. Respect any returned `retryAfterMs`. If `more` is true, run again to examine the next page. A delivery confirms that the event reached the receiver. It does not approve or complete a task.
@@ -198,7 +203,7 @@ For agent updates, select **Agent completion shared** or **Agent failure shared*
 
 ## Share a file for one completed request
 
-The owner who issued the current code can open **View requests → Manage file access** for a successful task request. Check the app, task number, file name and size. Choose **Share file**. You can share one attachment per receipt. Each request starts with no access.
+The owner who issued the current code can open **View requests → Manage file access** for a successful task request. Check the app, task number, file name and size. Choose **Share file** or **Replace shared file**. You can share one attachment per receipt. Each request starts with no access.
 
 Use the receipt ID to retrieve the file.
 
@@ -327,7 +332,7 @@ Use this local exercise for the Meta Muse and Grok Bot cases. Give each case its
    For a [named action](#use-named-actions-locally), post the key, project, fields and workspace to `/api/connections/caller/v1/brief.review`. Save the receipt ID. Repeat the same request. Check that the ID stays the same and the status is pending approval.
 3. As owner, open **View requests → Review request**. Check the source, task, edition and each field. The worker gets the edition, audience, problem, promise, exclusions and each outcome’s label, proof and verifier. The caller gets a status and the names of missing fields. Return the request if any text should stay private.
 4. Enter a reason and choose **Approve brief check**. In the folder containing [brief-worker.py](examples/brief-worker.py) on the server, run the command shown. Enter the separate worker code at the prompt. Only the owner sees it, once. Keep the owner signed in. The code expires by the deadline shown.
-5. Choose **Check status**. Compare the caller’s [receipt](#check-or-cancel) with the preview. The example flags blank fields and “TBD”. It does not judge the writing. Choose **Revoke access** and confirm the caller can no longer read the receipt.
+5. Choose **Done**, then open **View requests**. If the check is running, choose **Check status**. Compare the caller’s [receipt](#check-or-cancel) with the preview. The example flags blank fields and “TBD”. It does not judge the writing. Choose **Revoke access** and confirm the caller can no longer read the receipt.
 
 **If the check stops** — A worker can claim the job once. If you lose the code or restart the server, check the receipt. After the deadline, choose **Check workspace receipt** to close an unanswered check. If the draft changed, review the latest edition. Use a new key for a new request.
 
@@ -353,7 +358,7 @@ Check that `discover` lists `demo.record`. Send a request to `POST /api/connecti
 }
 ```
 
-Choose `review` to send a sample task to review or `skills` to open Skills in the Library. Use `light` or `dark`. The owner checks the destination and selects **Record demo**. VERITAS rehearses in a sample workspace, records the scene and attaches the MP4 and its chapter to the selected task. It never records the owner’s desktop. This connection cannot download the video.
+Choose `review` to send a sample task to review or `skills` to open Skills in the Library. Use `light` or `dark`. The owner checks the destination, enters a reason and selects **Record demo**. VERITAS rehearses in a sample workspace, records the scene and attaches the MP4 and its chapter to the selected task. It never records the owner’s desktop. This connection cannot download the video.
 
 Check the receipt with `status`. If the connection drops, reuse the same key and fields. For an uncertain result, check the saved recording from the owner’s review before requesting another run. If the task changed, check the new revision and send a new request for approval.
 

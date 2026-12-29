@@ -1000,6 +1000,12 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   const notice = await caller('next', {cursor}, 200, receiver.code);
   const {id,receipt} = JSON.parse(notice.body);
   const rev = String((await caller('discover')).revision);
+  const callerSchema = spec.paths['/api/connections/caller'].post.requestBody.content['application/json'].schema;
+  const eventSchema = callerSchema.oneOf.find(entry => entry.properties?.command?.const === 'event').properties.event;
+  const envelope = z.fromJSONSchema(eventSchema);
+  envelope.parse(event);
+  envelope.parse({ ...event, originalId: event.id });
+  assert.equal(envelope.safeParse({ ...event, originalId: '' }).success, false);
   const relay = (id, originalId, status) =>
     caller('event', {event: {...event, id, originalId}}, status);
   assert.equal((await relay('delivery-2', event.id, 200)).id, first.id);

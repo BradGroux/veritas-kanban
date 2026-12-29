@@ -14,4 +14,4 @@ Use fictional accounts, a disposable workspace and a fresh browser profile. Repr
 node --test test/gallery.test.js
 ```
 
-The test checks that every MP4 appears in the gallery and handbook. Chrome plays each video to the end at 4× speed and decodes each GIF. Native Mac captures need separate release evidence. Historical [6.4 media](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs/demo) remains available at the tag.
+The test checks that every MP4 appears in the gallery and handbook. Chrome plays each video to the end at 4× speed and decodes each GIF. Native Mac captures need separate release evidence. The [6.4 gallery instructions](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs/demo) remain available at the tag.

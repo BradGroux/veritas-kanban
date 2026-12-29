@@ -50,7 +50,7 @@ Already using the `veritas-kanban` cask? Keep it installed until you’ve [migra
 Choose one installation method for VERITAS 7 on each Mac. Both Intel and Apple silicon Macs require macOS 14 or newer.
 
 - **GitHub** — Open [Releases](https://github.com/BradGroux/veritas-kanban/releases), select **v7.0.0** and download `VERITAS-7.0.0-mac.zip` from Assets. Expand the ZIP, drag `VERITAS.app` into Applications and open it from Finder.
-- **Mac App Store** — Search for **VERITAS by Digital Meld**, confirm the publisher and version, then install and open the app. Use the App Store for updates.
+- **Mac App Store** — Search for **VERITAS**, check that the publisher is Digital Meld and the version is 7.0.0, then install and open the app. Use the App Store for updates.
 
 ### Switch between Mac installations
 
@@ -96,7 +96,7 @@ npm start
 4. Refresh, open **Search** and enter the task title. Open the result and check that its status is **Done**.
 5. Open **Settings → Access**. Wait for **Ready to reopen offline**. Bookmark the [personal board](http://127.0.0.1:7030/?personal) in this browser.
 
-![Creating and completing a task from the keyboard](docs/v7/demos/first-task.gif)
+![Pressing N to start a task, then saving and completing it](docs/v7/demos/first-task.gif)
 
 **Keep your board safe.** [Download and rehearse a personal backup](standalone/README.md#recover-a-personal-board) before changing devices. Browser data belongs to this profile and address. Changing the port or switching to localhost can make the board look empty. Clearing site data can erase it. [Troubleshoot a missing board](docs/TROUBLESHOOTING.md).
 
@@ -158,9 +158,9 @@ Use **Library → SOPs** when a procedure needs a version history. Each task kee
 
 ## Invite a teammate
 
-On a [dedicated team server](docs/TEAM-BROWSER.md), an owner or admin opens **Settings → People → New invitation**. Reserve a username, choose the role and share the address and single-use code privately. The code expires in 24 hours.
+On a [dedicated team server](docs/TEAM-BROWSER.md), an owner or admin opens **Settings → People → New invitation**. Verify the recipient directly. Enter their name, username and role. For an existing account, keep its current role. Select **I verified this recipient**, choose **Create invitation** and share the address and single-use code privately. The code expires in 24 hours.
 
-Connect to the team’s Tailscale network. In a browser, open the private HTTPS address. On Mac, press **⇧⌘K** and enter just the hostname. Choose **Join workspace**, set a password and store the recovery key offline. Sign in and check the workspace name before adding work.
+Connect to the team’s Tailscale network. In a browser, open the private HTTPS address. On Mac, press **⇧⌘K** and enter just the hostname. Choose **Join workspace** and enter the username and invitation code. For a new account, set a password and store the recovery key offline. For an existing account, enter your current password. Sign in and check the workspace name before adding work.
 
 ### Review the actual draft
 
@@ -185,7 +185,9 @@ Open **My work → Review requests** and choose the checkout fix. If a test is m
 
 On **Personal Board**, open a task and choose **More → Run**. Under **Assign coding work**, select a coding agent such as Claude Code, GitHub Copilot, Codex, Grok Build or Pi, and choose a test command. Review the repository and task before you start. The optional user action works in a temporary Git checkout and saves the patch and test log under **Results**. You can review the changes without running a VERITAS server.
 
-[Install the action and check provider support for each Mac build](docs/v7/PROVIDERS.md)
+If Run is missing, open **Settings → Find settings → General** and choose **Agent ready** under Product mode.
+
+[Install the action and check earlier provider results](docs/v7/PROVIDERS.md)
 
 [Claude Code](docs/v7/PROVIDERS.md#claude-code) uses your installed CLI and its existing login.
 

@@ -4,7 +4,7 @@ Use this local version 1 example to follow changes without editing tasks. Person
 
 ## Connect a separate local reader
 
-With explicit owner consent, send a same-origin authenticated POST to /api/connections/reader with JSON `{"workspace":"example","version":1,"scope":"changes.read"}`. Replace example with the current workspace ID. The owner receives the grant ID, expiry in Unix milliseconds, actor, workspace and one temporary code. Supply only the code to the reader as X-Veritas-Reader along with the three identification headers below. Do not pass cookies or log the code. The reader can only discover capabilities and read the change feed on this local host. This covers all change metadata in the workspace.
+With explicit owner consent, send a same-origin authenticated POST to /api/connections/reader with JSON `{"workspace":"example","version":1,"scope":"changes.read"}`. Replace example with the current workspace ID. Include the owner’s session cookie, the exact local `Origin`, `Content-Type: application/json` and the owner ID in `X-Veritas-User`. The owner receives the grant ID, expiry in Unix milliseconds, actor, workspace and one temporary code. Supply only the code to the reader as X-Veritas-Reader along with the three identification headers below. Set `X-Veritas-User` to the returned `actor`. Do not pass cookies or log the code. The reader can only discover capabilities and read the change feed on this local host. This covers all change metadata in the workspace.
 
 To revoke it, the owner posts `{"workspace":"example","version":1,"disconnect":"grant-id"}` to the same endpoint. Expiry after 15 minutes, server restart and sign-out also invalidate the grant. Request a new grant only with permission. Never retry a rejected version as a different operation.
 
@@ -84,7 +84,7 @@ The reader applies an identical event once. If two copies of a sequence number d
 
 ## Review a local task request
 
-In the development version, owners of a local shared workspace can open **Settings → Access → Local task requests**. Choose **View connections** and **View requests**. Compare the caller, destination, revision and task text. **Create task** adds one task. **Cancel request** leaves the project alone. If the board changed, ask the caller to prepare a new request against the current revision.
+In the development version, owners of a local shared workspace can open **Settings → Access → Local task requests**. Choose **View connections** and **View requests**. Compare the caller, destination, revision and task text. **Create task** adds one task. Choose **Return for changes** or **Reject** to end the request without changing the project. If the board changed, ask the caller to prepare a new request against the current revision.
 
 Choose **Pause all requests** to stop new requests and approvals. Resuming all requests preserves individual pauses. Revoking a connection ends its access. If a reply was lost, choose **Check workspace receipt** with the original owner account. A missing receipt requires investigation. Do not submit a second request to try to recover it.
 
