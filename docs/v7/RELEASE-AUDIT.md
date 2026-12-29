@@ -14,9 +14,9 @@ Source preflight checks the saved inventory offline. Final verification compares
 
 ## Local replay after the three workstreams
 
-The [historical case index](release-cases.csv) records 752 passing results across 146 test files. The first run at `bd9787f7` had ten failures and skipped Rex. The replay used the local Rex run and targeted checks after [#2539](https://github.com/BradGroux/veritas-kanban/pull/2539). Each row names its tested source. The strict reporter matched every result once. Keep each test name on one line.
+The [case index](release-cases.csv) records 761 passing results across 146 test files with Rex enabled. At `2132c2a6`, 760 passed and case 750 timed out during a connection refresh. At `d284cfc0`, case 750 waited for the new list and verified the exact worker receipt in both themes. It passed separately. No tests were skipped. The [earlier index](https://github.com/BradGroux/veritas-kanban/blob/2b28c177/docs/v7/release-cases.csv) preserves the previous 752 results. The [registration changes](https://github.com/BradGroux/veritas-kanban/blob/2b28c177/docs/v7/replay-changes.csv) moved 39 cases and added nine.
 
-The [replay changes](replay-changes.csv) move 39 registrations and add nine checks for draft recovery, Pi versions, backup integrity, transfer dates, recording timestamps, idle sessions and migration retries. An empty previous line identifies a new test. The next replay expects 761 results. The registration list does not certify any of them. When recording a new complete index, fold in the changes and clear the corresponding rows.
+Keep each test name on one line. Record new and moved tests in [replay changes](replay-changes.csv). Leave the previous line empty for a new test. After a complete run passes, update the case index and remove the incorporated rows.
 
 The first browser run flagged 319 of 1,008 comparisons across 19 views. [Control and layout fixes](https://github.com/BradGroux/veritas-kanban/pull/2541) and [Help spacing](https://github.com/BradGroux/veritas-kanban/pull/2542) changed other views too. That review covered 558 changed pairs across 31 views, including the procedure reader and editor. Each pair has a [reason](../../standalone/test/visual-review.js) and a width and theme record. The 0.05% tolerance stayed the same.
 
