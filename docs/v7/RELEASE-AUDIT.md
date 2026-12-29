@@ -503,13 +503,13 @@ See [the individual requirements](release-criteria.csv) for test cases, limitati
 - [four Library checks](https://github.com/BradGroux/veritas-kanban/issues/1959#issuecomment-8009597410)
 - [two keyboard regression and review checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8009308686)
 - [one business walkthrough](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8009226388)
-- [seven checks on enrollment, workflow, account switching and sessions](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008152883)
-- [84 application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711)
+- [Enrollment, workflow, account switching and session checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008152883)
+- [85 original application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711)
 - [four signed rehearsal checks](https://github.com/BradGroux/veritas-kanban/issues/2190#issuecomment-8007858260)
-- [four capacity checks](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523)
+- [Three capacity checks and the original pending draft gap](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523)
 - [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655)
 
-The 16 rescoped entries cite five distinct comments.
+The reports above overlap. For example, the original 85-check report includes two checks with later evidence. The 16 rescoped entries cite five distinct comments.
 
 ## Build 12 integration run
 
