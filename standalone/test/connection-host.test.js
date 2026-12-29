@@ -517,6 +517,8 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   await caller('submit', { request: {} }, 403);
   for (const [patch, status] of [
     [{ type: 'other' }, 400],
+    [{ originalId: '' }, 400],
+    [{ originalId: ['bad'] }, 400],
     [{ fields: { ...event.fields, agent:'Veritas' } }, 400],
     [{ at: Date.now() - 301000 }, 409],
     [{ fields: { ...event.fields, extra: 'private' } }, 400],
@@ -549,6 +551,13 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   const notice = await caller('next', {cursor}, 200, receiver.code);
   const {id,receipt} = JSON.parse(notice.body);
   const rev = String((await caller('discover')).revision);
+  const relay = (id, originalId, status) =>
+    caller('event', {event: {...event, id, originalId}}, status);
+  assert.equal((await relay('delivery-2', event.id, 200)).id, first.id);
+  for (const reflected of [id, receipt]) {
+    await relay('delivery-3', reflected, 409);
+    await relay(reflected, event.id, 409);
+  }
   const loop = await caller('event', {event:{...event,id,fields:{...event.fields,rev}}}, 409);
   assert.match(loop.error,/Acknowledge/);
   await caller('event', {event:{...event,id:receipt,fields:{...event.fields,rev}}},409);

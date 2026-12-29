@@ -75,8 +75,11 @@ In Settings → Access → Local task requests, choose **Connect an app**. Choos
 
 Use the same local endpoint and caller header as above. Run **discover** for the current board revision and source mapping. For a title-only example, replace the workspace, revision and timestamp below. Send time in Unix milliseconds. The server checks the connection code and accepts events within five minutes of its clock. Preserve the original event ID across retries and relays. A notification
 sent back to its own workspace with its event ID or delivery receipt as the incoming ID or request key
-returns 409. Acknowledge that notification instead. A relay that invents a
-new ID loses this protection.
+returns 409. Acknowledge that notification instead. If a relay assigns a new delivery ID, put it in
+`event.id` and keep the first sender’s ID in `event.originalId`. VERITAS checks
+both IDs for loops and uses the original ID to recognize retries on that
+connection. If a relay discards both identifiers, VERITAS cannot distinguish
+a forwarded change from a new one.
 
 Each event can use up to 64 KiB. Keep fields flat and use text values.
 

@@ -316,12 +316,12 @@ export function connectionHost(dir, store, engines = [], capacity) {
       check(source, 'Use a registered event source.', 403);
       check(Buffer.byteLength(JSON.stringify(data)) <= 65536, 'Reduce the event to 64 KiB.', 413);
       const e = data.event;
+      const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_.:-]{1,100}$/.test(id);
       check(
         e &&
           typeof e === 'object' &&
-          Object.keys(e).every((k) => ['id', 'at', 'type', 'fields'].includes(k)) &&
-          typeof e.id === 'string' &&
-          /^[a-zA-Z0-9_.:-]{1,100}$/.test(e.id) &&
+          Object.keys(e).every((k) => ['id', 'originalId', 'at', 'type', 'fields'].includes(k)) &&
+          validId(e.id) && (e.originalId === undefined || validId(e.originalId)) &&
           e.type === source.type,
         'Check the event ID and registered event type.'
       );
@@ -330,10 +330,17 @@ export function connectionHost(dir, store, engines = [], capacity) {
         'Check the source clock. Resend the same event ID with a fresh timestamp.',
         409
       );
+      // A relay may change its envelope ID on every retry. Check both identities
+      // before receipt lookup so a replay cannot hide a reflected notification.
+      if (e.originalId !== undefined) {
+        for (const id of [e.id, e.originalId])
+          check(!store.isOwnEvent(id) && !runs.isDeliveryReceipt(id),
+            'This notification came from this workspace. Acknowledge it instead.', 409);
+      }
       const { mapped, errors } = mapEvent(source, active.fields, e.fields, active.executor);
       check(!errors.length, errors.slice(0, 8).join(' ') + ' Correct the fields and resend.');
       const input = request.parse({
-        key: 'event:' + e.id,
+        key: 'event:' + (e.originalId ?? e.id),
         edition: active.edition,
         project: active.project,
         action: active.action,
