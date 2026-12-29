@@ -87,9 +87,33 @@ test('on-device dictation stays editable, never assigns or sends, and speaks onl
     await p.getByText(/Is this the right title/).waitFor();
     assert.equal(await title.inputValue(), 'Check launch pricing for Jo');
     assert.equal(await p.evaluate(() => db.tasks.length), 0);
+    await p.getByText(/Who should own this task/).waitFor();
+    const owner = p.locator('.screen [name=assignee]');
+    await owner.selectOption('0');
+    await p.getByText(/Should .+ own this task/).waitFor();
+    await owner.selectOption('-1');
     await title.fill('Check launch pricing');
+    const receipts = [];
+    if (!personal) {
+      await synced(p);
+      p.on('response', response => {
+        if (response.url().endsWith('/api/save') && response.ok())
+          receipts.push(response.request().postDataJSON().mutation);
+      });
+      await p.context().setOffline(true);
+    }
     await click('Create task');
+    if (!personal) {
+      await p.getByText(/Offline. Keep this tab open/).waitFor();
+      assert.deepEqual(receipts, []);
+      await p.context().setOffline(false);
+      await p.locator('[data-save-failure]').waitFor({ state: 'detached' });
+    }
     await synced(p);
+    if (!personal) {
+      assert.equal(receipts.length, 1);
+      assert.ok(receipts[0]);
+    }
     assert.deepEqual(await p.evaluate(() => db.tasks.map((t) => [t.title, t.owner])), [
       ['Check launch pricing', -1],
     ]);

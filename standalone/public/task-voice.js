@@ -19,7 +19,7 @@ customElements.define(
         status = this.querySelector('small');
       const label = form ? 'Dictate title' : 'Read status aloud';
       button.textContent = label;
-      let active, timer;
+      let active, timer, updates;
       const finish = (message, abort = true) => {
         const previous = active;
         active = null;
@@ -47,10 +47,13 @@ customElements.define(
         document.removeEventListener('visibilitychange', hide);
         window.removeEventListener('pagehide', leave);
         form?.removeEventListener('submit', prevent, true);
+        updates?.abort();
         leave();
       };
       button.onclick = async () => {
         if (active) return leave();
+        updates?.abort();
+        updates = new AbortController();
         const run = (active = {});
         const valid = () => this.isConnected && active === run;
         timer = setTimeout(() => finish('Stopped. Try again or use text.'), 30000);
@@ -129,11 +132,17 @@ customElements.define(
               return finish('You edited the title. Your changes are still here.');
             const next = [original.trim(), text].filter(Boolean).join(' ');
             if (next.length > 500) return finish('The title is too long. Try a shorter title.');
-            finish(
-              result[0].confidence < 0.75
-                ? 'Is this the right title? Check the wording and choose an owner in Properties.'
-                : 'Review the title and choose an owner in Properties.'
-            );
+            const owner = form.elements.namedItem('assignee');
+            const review = result[0].confidence >= 0.75 ? 'Review the title.' : 'Is this the right title?';
+            const update = () => {
+              const name = owner?.selectedOptions[0]?.textContent;
+              status.textContent = review + (name && owner.value !== '-1'
+                ? ' Should ' + name + ' own this task?'
+                : ' Who should own this task? Choose an owner in Properties or leave it unassigned.');
+            };
+            finish('');
+            update();
+            if (owner) owner.addEventListener('change', update, { signal: updates.signal });
             title.value = next;
             title.dispatchEvent(new Event('input', { bubbles: true }));
             title.focus();
