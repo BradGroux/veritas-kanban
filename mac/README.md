@@ -254,3 +254,15 @@ The verifier checks the channel, signature and revision before launch. For TestF
 Launch the exact app with `open -n -W -a "$app" --stdout "$log" --args --rehearse-release --verify-interactions --minimum`. Choose a new log path for each run. Repeat with `--dark`. Verify the signature, build number, source revision and, for TestFlight, the installed receipt before each pair. Check the JSON for the requested appearance and nine unique passing IDs. Launch Services can return successfully when a check failed.
 
 The fixed rehearsal uses a separate personal board. It simulates permission changes during recording storage (1), checks hidden controls (2) and comparison text (3), interrupts receipt checks (4), simulates drag endings (5), fails draft deletion (6), changes the board before import (7), checks Escape during a failed draft write (8) and reports failed cleanup after cancel and save (9). Run 7 prepares the record for 4. Synthetic pointer events test the handlers. They do not exercise a physical trackpad. The recording check exercises local storage only.
+
+### Verify personal planning and demo plans on both signed apps
+
+Use the exact Developer ID app and the matching installed TestFlight app. From the repository root, supply the full source revision, numeric build and app paths. Run this check on its own. It clears the dedicated rehearsal store before each new session.
+
+```sh
+node mac/script/verify-personal.mjs "$revision" "$build" "$direct" "$testflight"
+```
+
+Keep the JSON with the private evidence for [planning](https://github.com/BradGroux/veritas-kanban/issues/2444) and [demo recording](https://github.com/BradGroux/veritas-kanban/issues/2463). The command checks both signatures, the TestFlight receipt and the app identities. Each app opens a fictional personal board in light and dark mode, then reopens it in the same appearance. The eight results must include the same history and demo plan on each relaunch.
+
+The rehearsal creates a brief, records a personal self-check and applies the selected work. It checks that the planner directs readers to local Studio, then exports and reopens the plan in memory. No files leave the rehearsal board. Test native file panels, keyboard operation, media playback and captions separately in normal windows with disposable data. The shared server, upgrade and rollback checks also remain separate.

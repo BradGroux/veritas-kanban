@@ -91,6 +91,34 @@ import WebKit
         }
         try await Task.sleep(for: .milliseconds(100))
       }
+      if args.contains("--verify-personal") {
+        let bundle = Bundle.main
+        guard !server, !projects, !codingCheck, !CloudRehearsal.live, CloudRehearsal.id == nil,
+          !args.contains("--verify-interactions"), !args.contains("--verify-commands"),
+          let file = bundle.url(forResource: "PersonalChecks", withExtension: "js"),
+          let identifier = bundle.bundleIdentifier,
+          let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+          let revision = bundle.object(forInfoDictionaryKey: "VeritasSourceRevision") as? String,
+          let channel = bundle.object(forInfoDictionaryKey: "VeritasChannel") as? String,
+          let raw = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+          let build = Int(raw)
+        else { exit(20) }
+        let result = try await web.callAsyncJavaScript(
+          String(contentsOf: file, encoding: .utf8), arguments: ["dark": dark, "resume": resume],
+          in: nil, contentWorld: .page)
+        guard var row = result as? [String: Any],
+          row["checks"] as? [String] == ["brief", "self", "apply", "planner", "plan-export", "plan-import"]
+        else { exit(72) }
+        row["bundle"] = identifier
+        row["version"] = version
+        row["revision"] = revision
+        row["channel"] = channel == "store" ? "testflight" : channel
+        row["build"] = build
+        row["dark"] = dark
+        row["resume"] = resume
+        try emit(row)
+        exit(0)
+      }
       if args.contains("--verify-interactions") {
         guard !server, !resume, !projects, !codingCheck, !CloudRehearsal.live,
           CloudRehearsal.id == nil,
@@ -101,7 +129,9 @@ import WebKit
           in: nil, contentWorld: .page)
         guard let rows = result as? [[String: Any]] else { exit(71) }
         try emit(["dark": dark, "checks": rows])
-        exit(rows.count == 9 && rows.allSatisfy { $0["passed"] as? Bool == true } ? 0 : 71)
+        let ids = rows.compactMap { $0["id"] as? Int }
+        exit(rows.count == 9 && ids == Array(1...9) &&
+          rows.allSatisfy { $0["passed"] as? Bool == true } ? 0 : 71)
       }
       if args.contains("--verify-commands") {
         guard !server, !resume, !projects, !codingCheck, !CloudRehearsal.live, CloudRehearsal.id == nil else { exit(20) }
