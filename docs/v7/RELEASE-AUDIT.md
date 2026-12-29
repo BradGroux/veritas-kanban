@@ -16,7 +16,9 @@ Source preflight checks the saved inventory offline. Final verification compares
 
 The [case index](release-cases.csv) records 752 passing results across 146 test files. The first run at `bd9787f7` had ten failures and skipped Rex. The replay used the local Rex run and targeted checks after [#2539](https://github.com/BradGroux/veritas-kanban/pull/2539). Each row names its tested source. The strict reporter matched every result once. Keep each test name on one line.
 
-The browser checks covered 1,120 accessibility cases and 1,104 zoom cases. The visual comparison still needs review. Of 1,008 comparisons, 319 exceeded the existing tolerance across 19 views. Earlier visual results below apply only to the versions tested. Signed Mac checks remain open.
+The first browser run flagged 319 of 1,008 comparisons across 19 views. [Control and layout fixes](https://github.com/BradGroux/veritas-kanban/pull/2541) and [Help spacing](https://github.com/BradGroux/veritas-kanban/pull/2542) changed other views too. The review covered 558 pairs across 31 views, including the procedure reader and editor. Each pair has a [reason](../../standalone/test/visual-review.js) and a width and theme record. The 0.05% tolerance stayed the same.
+
+The independent replay passed all 1,008 comparisons. The browser checks also passed 1,120 accessibility cases and 1,104 zoom cases. Earlier results below apply only to the versions tested. Both signed Mac distributions still need verification.
 
 ## Build 15 on Mac
 
