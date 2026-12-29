@@ -85,6 +85,7 @@ test('an independent local caller can propose but only an owner creates the exac
     return result;
   }
   const submitNamed=({action,key,project,fields})=>named(action,{key,project,fields});
+  await caller('testReceipt', {}, 403);
   await named('discover',{},403);
   await caller('discover', {}, 403);
   await owner('resume', { grantId });
@@ -354,7 +355,25 @@ test('an independent local caller can propose but only an owner creates the exac
   await owner('create', { ...pin, workflow: 2, workflowName: 'Unresolved' }, 409);
   const flow = await owner('create', pin);
   code = flow.code;
+  const setupReceipt = await independent('testReceipt');
+  z.fromJSONSchema(contract.TestReceipt).parse(setupReceipt);
+  assert.deepEqual(setupReceipt, { version: 1, status: 'paused', testReceipt: flow.testReceipt });
+  assert.deepEqual(await caller('testReceipt'), setupReceipt);
+  await caller('testReceipt', { request }, 400);
+  await caller('submit', { request }, 403);
+  await caller('discover', {}, 403);
+  assert.equal((await owner('list')).entries.find(e => e.grantId === flow.grantId).used, 0);
+  assert.deepEqual((await owner('requests', { grantId: flow.grantId })).entries, []);
+  assert.equal((await member('state')).revision, pin.revision);
+  await owner('pauseAll');
+  await caller('testReceipt', {}, 403);
+  await owner('resumeAll');
+  const replacementCode = await owner('rotate', { grantId: flow.grantId });
+  await caller('testReceipt', {}, 401);
+  code = replacementCode.code;
+  assert.equal((await caller('testReceipt')).testReceipt, replacementCode.testReceipt);
   await owner('resume', { grantId: flow.grantId });
+  await caller('testReceipt', {}, 403);
   const info = await independent('discover');
   assert.deepEqual(info.workflow, { name: sop.name, version: 1 });
   const body = {
@@ -372,6 +391,7 @@ test('an independent local caller can propose but only an owner creates the exac
   const pick = { grantId: flow.grantId, job: receipt.id };
   const beforeApproval = (await member('state')).shared.tasks.length;
   await owner('pause', { grantId: flow.grantId });
+  await caller('testReceipt', {}, 403);
   const retry = { key: body.key, project: body.project, fields: body.fields };
   await named(body.action, retry, 403);
   await owner('resume', { grantId: flow.grantId });

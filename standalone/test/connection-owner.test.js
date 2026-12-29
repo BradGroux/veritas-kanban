@@ -616,3 +616,36 @@ scenario('approved webhook seeds typed workflow inputs only on request',async ({
   assert.deepEqual(await http('status',{job:id}),receipt);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
+scenario('owner checks a workflow setup receipt before enabling requests', async ({ s, p, workspace, dark, panel, press }) => {
+  await p.evaluate(async () => {
+    const { workspace, version, revision, shared } = await api('state');
+    if (shared.sops?.some(sop => sop.name === 'Check a quote')) return;
+    const sop = {
+      name: 'Check a quote', author: session.accounts[me].id, change: 'First edition',
+      steps: ['Read the terms'], owner: 0, kind: 0, version: 1, history: [], tools: [], allowed: [],
+    };
+    await api('workspace', {
+      workspace, action: 'replace', resource: 'procedures',
+      patch: { sops: [...(shared.sops ?? []), sop] },
+      revision, version, mutation: crypto.randomUUID(),
+    });
+  });
+  await p.reload();
+  await p.waitForSelector('header');
+  await synced(p);
+  await p.evaluate(() => go('settings'));
+  await p.getByRole('button', { name: 'Access', exact: true }).click();
+  await press('View connections');
+  await press('Connect an app');
+  const name = dark ? 'Quote reader dark' : 'Quote reader light';
+  await panel.getByLabel('App name').fill(name);
+  await panel.getByLabel('Allow requests to').selectOption('workflow.start');
+  await panel.getByLabel('Procedure').selectOption({ label: 'Check a quote · Version 1' });
+  await press('Create connection');
+  const code = await panel.getByLabel('Connection code').inputValue();
+  const receipt = await independentCaller(s, workspace, code, 'testReceipt');
+  await panel.getByText('Test receipt · ' + receipt.testReceipt, { exact: true }).waitFor();
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await press('Done');
+  await panel.getByText(name + ' · paused', { exact: true }).waitFor();
+});
