@@ -564,3 +564,51 @@ test('Inbox compares original, current and proposed edits and blocks stale appro
     await p.close();
   }
 });
+
+scenario('approved webhook seeds typed workflow inputs only on request',async ({s,p,panel,press,workspace,dark})=>{
+  const label = dark ? 'Review launch capacity' : 'Review launch availability';
+  const grant = await p.evaluate(async({workspace,label})=>{
+    const owner = (command,fields)=>api('connections/owner',{workspace,version:1,command,...fields});
+    const g = await owner('create',{policy:{
+      caller:label, project:'0', action:'task.create', edition:'1', fields:['title','revision'],
+      maxRequests:2,maxConcurrent:1,maxMillis:15000,maxCents:0,expires:Date.now()+120000,approval:true,
+      source:{type:'launch.changed',map:{title:'subject',revision:'rev'}},
+    }});
+    await owner('resume',{grantId:g.grantId});
+    return g;
+  },{workspace,label});
+  const http = async (command,options={})=>{
+    const res=await fetch(s.url+'/api/connections/caller',{method:'POST',
+      headers:{origin:s.url,'content-type':'application/json','x-veritas-caller':grant.code},
+      body:JSON.stringify({command,workspace,version:1,...options})});
+    const response=await res.json();
+    assert.equal(res.status,200,response.error);
+    return response;
+  };
+  const {revision}=await http('discover');
+  const {id}=await http('event',{event:{id:'launch-42',at:Date.now(),type:'launch.changed',
+    fields:{subject:label,rev:String(revision)}}});
+  const card = panel.locator('section').filter({has:p.getByRole('heading',{name:label+' · active',exact:true})}).last();
+  const select = name=>card.getByRole('button',{name,exact:true}).press('Enter');
+  await press('Refresh connections');
+  await select('View requests');
+  assert.equal(await panel.getByRole('button',{name:'Preview workflow'}).count(),0);
+  await select('Review request');
+  await panel.getByLabel(/Reason shared/).fill('Ready for owner review');
+  await press('Create task');
+  await panel.getByText('Task created.',{exact:true}).waitFor();
+  const receipt=await http('status',{job:id});
+  await select('View requests');
+  await select('Preview workflow');
+  const source=p.locator('[data-source]');
+  await source.getByLabel('Approved webhook task').selectOption({index:1});
+  await source.getByRole('button',{name:'Use task inputs'}).press('Enter');
+  await p.waitForFunction(()=>document.activeElement?.matches('[data-title]'));
+  assert.equal(await p.locator('[data-title]').inputValue(),label);
+  assert.equal(await p.locator('[data-units]').inputValue(),'0');
+  assert.equal(await p.locator('[data-ready]').isChecked(),false);
+  await p.locator('[data-test]').press('Enter');
+  await p.locator('[data-report]').getByText(/Incomplete request/).first().waitFor();
+  assert.deepEqual(await http('status',{job:id}),receipt);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});

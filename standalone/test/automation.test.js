@@ -237,3 +237,21 @@ test('local run measures waits, pins inputs, respects changes in access and reco
   const result=actOnExercise(actOnExercise(altered,'owner','run',2),'owner','continue',10002);
   assert.match(compareSteps(result),/Path changed/);
 });
+
+import {workflowInput} from '../public/workflow-input.js';
+test('workflow input maps only the current project and shared agent status',()=>{
+  const task={id:1,p:0,s:2,title:'Review plans',checks:[['A',true],['B',false]],desc:'private'};
+  const board={tasks:[task]};
+  const expected={title:task.title,units:1,ready:true};
+  assert.deepEqual(workflowInput(board,'task',task,0),expected);
+  assert.equal(workflowInput(board,'agent',task,0),undefined);
+  for (const status of ['completed','failed']) {
+    task.agentNotices=[{status,ref:'private',project:0}];
+    assert.deepEqual(workflowInput(board,'agent',task,0),{...expected,ready:status==='completed'});
+  }
+  task.p=1;
+  assert.equal(workflowInput(board,'agent',task,1),undefined);
+  assert.equal(workflowInput(board,'webhook',task,0),undefined);
+  board.archived=[1];
+  assert.equal(workflowInput(board,'task',task,1),undefined);
+});

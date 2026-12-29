@@ -885,7 +885,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       button(actions, "Back", () => inbox?load():requests(parent, grantId), "");
       actions.querySelector("button").focus();
     }
-    async function requests(parent, grantId, before, kind) {
+    async function requests(parent, grantId, before, kind, sourceProject) {
       const { entries, next } = await call("requests", { grantId, before });
       if (!ready()) return;
       parent.replaceChildren();
@@ -905,6 +905,12 @@ customElements.define("vk-callers", class extends HTMLElement {
         line.append(label);
         if (["pending approval","queued"].includes(row.status))
           button(line,"Review request",()=>review(parent,grantId,row.id));
+        const receipt = /^VK-(\d+)@\d+$/.exec(row.result);
+        if (receipt && row.status==="succeeded" && sourceProject!==undefined)
+          button(line,"Preview workflow",async()=>{
+            const {openAutomation}=await import("./automation-editor.js");
+            if(ready()) openAutomation({task:Number(receipt[1]),read:()=>call("workflowInput",{grantId,job:row.id})});
+          });
         if (row.status==="succeeded" && /^VK-/.test(row.result))
           button(line,"Manage file access",()=>shareFile(parent,grantId,row.id));
         if (kind !== "work.run" && ["running","uncertain"].includes(row.status))
@@ -913,8 +919,8 @@ customElements.define("vk-callers", class extends HTMLElement {
             await requests(parent,grantId);
           });
       }
-      if (next) button(controls(parent),"Older requests",()=>requests(parent,grantId,next,kind));
-      if (before) button(controls(parent),"Latest requests",()=>requests(parent,grantId,undefined,kind));
+      if (next) button(controls(parent),"Older requests",()=>requests(parent,grantId,next,kind,sourceProject));
+      if (before) button(controls(parent),"Latest requests",()=>requests(parent,grantId,undefined,kind,sourceProject));
       parent.querySelector("button")?.focus();
     }
     function showCode(grant) {
@@ -1138,7 +1144,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           });
           message.textContent="Delivery history for "+app.caller;
         });
-        else button(actions,"View requests",()=>requests(detail,grantId,undefined,app.action));
+        else button(actions,"View requests",()=>requests(detail,grantId,undefined,app.action,app.source ? Number(app.project) : undefined));
         if(worker && !paused && !expired && state==="active" && app.used<app.maxRequests && !app.active)
           button(actions,"Check a list",()=>checklist(detail,app));
         if(state!=="revoked" && !expired) {

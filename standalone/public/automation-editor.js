@@ -1,3 +1,4 @@
+import { workflowInput } from './workflow-input.js';
 import { exercisePanel } from './workflow-exercise.js';
 import { previewImpact, advancePreview, compile, kinds, triggers, simulate, previewKey } from './automation.js';
 const starter = () => ({
@@ -12,18 +13,18 @@ const starter = () => ({
     { kind: 'result', label: 'Incomplete request', field: 'title' },
   ],
 });
-export function openAutomation() {
+export function openAutomation(webhook) {
   show(
     'Workflow preview',
     `<div class="library-form stack">
- <p>Try a workflow with fictional data. No tasks change, no messages leave this browser and no external agent runs.</p>
+ <p>Preview the steps locally. This does not change tasks or contact an agent.</p>
  <div class="wrap"><button class="border" data-open>Open workflow</button><input hidden type="file" accept=".json" data-file><button class="border" data-save>Download workflow</button></div>
  <label class="field">Workflow name<input maxlength="120" data-name></label>
  <div class="wrap"><label class="field">Start<select data-trigger></select></label><label class="field">Edition<input type="number" min="1" max="1000000" data-edition></label></div>
  <div class="bar"><h2>Steps</h2><div class="tabs" aria-label="Workflow view"><button data-view="map">Map</button><button data-view="list">List</button></div></div>
  <div data-steps class="stack workflow-steps"></div>
  <div class="wrap"><button class="border" data-add>Add step</button></div>
- <section class="section stack"><h2>Example event</h2>
+ <section class="section stack"><h2>Event inputs</h2><div data-source class="stack" hidden></div>
  <label class="field">Task title<input maxlength="120" data-title></label>
  <label class="field">Units<input type="number" data-units></label>
  <label class="check"><input type="checkbox" data-ready>Ready for review</label>
@@ -252,7 +253,81 @@ export function openAutomation() {
       }
     });
   }
+  function sourcePicker() {
+    const box = find('[data-source]');
+    box.replaceChildren();
+    const trigger = flow.trigger;
+    box.hidden = trigger === 'manual';
+    if (box.hidden) return;
+    if (trigger === 'webhook' && (!webhook || !localProviderOwner())) {
+      text(box, 'Open a completed webhook request in Settings → Access to use its task. You can also enter example values below.');
+      return;
+    }
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.textContent = trigger === 'agent' ? 'Shared agent status' :
+      trigger === 'webhook' ? 'Approved webhook task' : 'Current task';
+    const picker = document.createElement('select');
+    picker.add(new Option('Choose a task', ''));
+    const source = new Map();
+    if (trigger === 'webhook') {
+      source.set(webhook.task, null);
+      picker.add(new Option('VK-' + webhook.task, String(webhook.task)));
+    } else for (const task of db.tasks) {
+      if (!workflowInput(db,trigger,task,task.p)) continue;
+      source.set(task.id,task.p);
+      picker.add(new Option('VK-' + task.id + ' · ' + task.title, String(task.id)));
+    }
+    if (!source.size) {
+      text(box, 'No matching tasks. You can still enter example values below.');
+      return;
+    }
+    label.append(picker);
+    box.append(label);
+    text(box, 'Copy the title and number of unchecked items. Ready means ' +
+      (trigger === 'agent' ? 'the agent completed its work.' : 'the task is in review.') +
+      ' This tab saves a copy of the inputs. Later task changes do not update it.');
+    const bar = document.createElement('div');
+    bar.className = 'wrap';
+    const use = document.createElement('button');
+    use.type = 'button';
+    use.className = 'border';
+    use.textContent = 'Use task inputs';
+    use.disabled = true;
+    picker.onchange = () => { use.disabled = !picker.value; };
+    use.onclick = async () => {
+      const id = Number(picker.value);
+      const current = db.tasks.find(t => t.id === id);
+      let next;
+      if (trigger === 'webhook') {
+        use.disabled = picker.disabled = true;
+        try { next = await webhook.read(); }
+        catch (err) {
+          if (use.isConnected) status.textContent = err.message;
+          return;
+        } finally { use.disabled = picker.disabled = false; }
+        if (!use.isConnected || flow.trigger !== trigger) return;
+      } else next = workflowInput(db,trigger,current,source.get(id));
+      if (!next || key !== homeKey('workflow-preview') ||
+          (trigger === 'webhook' && !localProviderOwner())) {
+        sourcePicker();
+        status.textContent = 'The task is unavailable. Choose another task.';
+        return;
+      }
+      if (next.title.length > 120 || /[\r\n]/.test(next.title)) {
+        status.textContent = 'Use a single-line title of up to 120 characters. Enter a shorter example below.';
+        return;
+      }
+      sample = next;
+      change();
+      load();
+      find('[data-title]').focus();
+    };
+    bar.append(use);
+    box.append(bar);
+  }
   function load() {
+    sourcePicker();
     for (const [k, source] of Object.entries({
       name: flow,
       trigger: flow,
@@ -274,6 +349,7 @@ export function openAutomation() {
                 ? null
                 : Number(input.value)
               : input.value;
+        if (k === 'trigger') sourcePicker();
         change();
       };
     }
@@ -363,6 +439,10 @@ export function openAutomation() {
     }
   } catch {
     status.textContent = 'Could not reopen this preview. Check your saved workflow.';
+  }
+  if (webhook && localProviderOwner()) {
+    flow.trigger = 'webhook';
+    run = null;
   }
   load();
 }

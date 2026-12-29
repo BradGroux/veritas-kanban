@@ -531,6 +531,8 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   ]);
   assert.equal(first.id, second.id);
   assert.equal((await member('state')).shared.tasks.length, 0);
+  const inputs = {grantId, job:first.id};
+  await owner('workflowInput',inputs,403);
   const preview = await owner('preview', { grantId, job: first.id });
   assert.equal(preview.executor, event.fields.agent);
   assert.equal(preview.title, event.fields.subject);
@@ -541,6 +543,7 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     revision: preview.revision,
   });
   assert.equal((await caller('event', { event })).status, 'succeeded');
+  assert.deepEqual(await owner('workflowInput',inputs),{title:event.fields.subject,units:0,ready:false});
   const {cursor,pairing} = await caller('discover', {}, 200, receiver.code);
   await owner('confirmSubscriber',{grantId:receiver.grantId,pairing});
   const notice = await caller('next', {cursor}, 200, receiver.code);
@@ -557,5 +560,6 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     409
   );
   await owner('revoke', { grantId });
+  await owner('workflowInput',inputs,403);
   await caller('event', { event }, 401);
 });

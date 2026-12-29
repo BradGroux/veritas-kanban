@@ -1,3 +1,4 @@
+import { workflowInput } from './public/workflow-input.js';
 import { randomBytes } from 'node:crypto';
 import {workerOwner} from './worker-owner.js';
 import { connectionFiles } from './connection-files.js';
@@ -81,6 +82,19 @@ export function connectionHost(dir, store, engines = [], capacity) {
       const policy=runs.manage(u,'inspect',grantId);
       check(policy.state==='active' && !policy.pausedAll && policy.generation===identity.generation,'Resume the current connection first.',409);
       return connectionFiles(identity,store.read(u),policy,runs.status(identity,z.uuid().parse(job)),command,data.fingerprint,data.previous);
+    }
+    if (command === 'workflowInput') {
+      const grant = runs.manage(u, 'inspect', grantId);
+      const {receipt, request} = runs.inspect(u, grantId, z.uuid().parse(job));
+      const match = /^VK-(\d+)@\d+$/.exec(receipt.result);
+      check(grant.source && grant.state === 'active' && !grant.pausedAll && grant.expires > Date.now() &&
+        request.approver === u.id && receipt.status === 'succeeded' && match,
+        'Choose a completed webhook from an active connection.', 403);
+      const board = store.read(u).shared;
+      const task = board.tasks.find(t => t.id === Number(match[1]));
+      const fields = workflowInput(board,'webhook',task,Number(grant.project));
+      check(fields,'The task is no longer available in this project.',409);
+      return fields;
     }
     if (command === 'preview') return tasks.preview(u, grantId, job);
     if (command === 'approvals')
