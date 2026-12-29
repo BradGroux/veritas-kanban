@@ -155,7 +155,7 @@ export VERITAS_OPENCLAW_CODEX_MODEL="openai/$model"
 bash mac/runner/install.sh
 ```
 
-Check the model picker in Codex on the same Mac before running the installer. If OpenClaw reports an unknown model, check the linked account and reinstall the action with an available model ID. The installer records these two non-secret settings in the user action. The dedicated profile lets OpenClaw use your native Codex home. Keep the main gateway configuration separate. To revert, unset both variables and reinstall the action. No API keys belong in the script.
+Check the model picker in Codex on the same Mac before running the installer. If OpenClaw reports an unknown model, check the linked account and reinstall the action with an available model ID. The installer records these two non-secret settings in the user action. The dedicated profile lets OpenClaw use your native Codex home. Keep the main gateway configuration separate. To clear both settings, run `VERITAS_RESET_OPENCLAW=1 bash mac/runner/install.sh`. The profile stays on disk. No API keys belong in the script.
 
 ### Try the example in a temporary repository
 
@@ -224,7 +224,7 @@ Team sessions cannot use the local owner’s Pi process. Keep shared execution d
 
 On a local server, the owner can open **Settings → Find settings**, search for **Check Pi** and select **Providers & routing → Check Pi**. VERITAS starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
 
-The probe accepts Pi 1.8.0, 1.10.0 and 1.12.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. The Mac assignment picker does not offer Pi. On a Mac running the standalone web server, the host can enable task reviews separately.
+The probe accepts Pi 1.8.0, 1.10.0 and 1.12.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. For coding work, choose [Pi (ChatGPT)](#pi-coding-assignments) in the Mac assignment picker. On a Mac running the standalone web server, the host can enable task reviews separately.
 
 ### What the local Pi runner can do
 
@@ -296,7 +296,7 @@ For development, install test dependencies with `(cd mac/runner && npm ci --igno
 
 Use a clean checkout of the signed app’s exact revision. Install the runner dependencies as described above. From the repository root, run `node mac/script/verify-coding.mjs direct "/path/to/VERITAS.app" copilot` for the Developer ID app. For an installed beta use `testflight` instead of `direct`. The beta check requires a Store receipt.
 
-The check creates a temporary action named `veritas-run-rehearsal` and resets the separate rehearsal board. It leaves the regular `veritas-run` installation in place. Review the confirmation for the disposable order-total repository. Each assignment uses a real provider account and may incur charges. Use `--all` instead of the provider ID to run every route. Each passing result requires a patch and test log saved on the task. Record failures separately for each distribution.
+The check creates a temporary action named `veritas-run-rehearsal` and resets the separate rehearsal board. It leaves the regular `veritas-run` installation in place. Review the confirmation for the disposable order-total repository. Each assignment uses a real provider account and may incur charges. Use `--all` instead of the provider ID to run every coding profile. Each passing assignment requires a patch and test log saved on the task. Use `--chatgpt` separately to check replies and cancellation through Codex. Record failures separately for each distribution.
 
 ## Schedule a task for a local agent
 

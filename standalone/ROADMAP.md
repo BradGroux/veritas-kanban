@@ -2,7 +2,15 @@
 
 ## Current 7.0 backlog
 
-Finish planning and review (#2391), documentation and demo recording (#2449), and connections and automation (#2465) before submitting another Mac build. Track the [106 child issues and dependencies](../docs/v7/workstream-criteria.json) separately from earlier acceptance results. Keep #2211 on hold.
+Use the [7.0 milestone](https://github.com/BradGroux/veritas-kanban/milestone/24) for open work. The [delivery index](https://github.com/BradGroux/veritas-kanban/issues/1952) groups the work by priority. The [106 child issues](../docs/v7/workstream-criteria.json) have their own acceptance checks. Parent issues summarize their results.
+
+| Workstream | Verification order |
+| --- | --- |
+| [Planning and review](https://github.com/BradGroux/veritas-kanban/issues/2391) | Check the guides [#2446](https://github.com/BradGroux/veritas-kanban/issues/2446), rehearse upgrade and rollback [#2447](https://github.com/BradGroux/veritas-kanban/issues/2447), then compare pilot results and record the human decision [#2448](https://github.com/BradGroux/veritas-kanban/issues/2448). |
+| [Guides and recordings](https://github.com/BradGroux/veritas-kanban/issues/2449) | Verify rehearsals, captions and exported files on the web and both Mac editions [#2463](https://github.com/BradGroux/veritas-kanban/issues/2463). |
+| [Connections and automation](https://github.com/BradGroux/veritas-kanban/issues/2465) | Finish mixed reviewer checks [#2487](https://github.com/BradGroux/veritas-kanban/issues/2487) before the integrated checks [#2497](https://github.com/BradGroux/veritas-kanban/issues/2497). |
+
+Use scripted planning exercises for 7.0. Track [unaided reader observations](https://github.com/BradGroux/veritas-kanban/issues/2509) separately. Local simulations leave [Meta Muse, Grok Bot and Power Automate](https://github.com/BradGroux/veritas-kanban/issues/2537) unqualified for live use.
 
 ## Joint 7.0 release
 
@@ -10,9 +18,9 @@ Ship the [standalone web client and server](README.md) and the [SwiftUI Mac clie
 
 Block publication on [workspace migration and recovery](https://github.com/BradGroux/veritas-kanban/issues/2159), [complete parity review](https://github.com/BradGroux/veritas-kanban/issues/2160), [API and CLI migration](https://github.com/BradGroux/veritas-kanban/issues/2152) and [Homebrew verification](https://github.com/BradGroux/veritas-kanban/issues/2156). Use the [migration runbook](../docs/MIGRATION.md).
 
-Keep the 6.4 app, data and updater separate. Verify a fresh installation and coexistence with a populated 6.4 installation. Check recovery, offline relaunch, private team sign-in over Tailscale and concurrent changes on the same task. Test both Mac packages and confirm Store approval before publishing.
+Maintenance of 6.4 has ended. Keep the 6.4 app, data and updater separate so users can migrate to 7.0 and recover their original work. Verify a fresh installation and coexistence with a populated 6.4 installation. Check recovery, offline relaunch, private team sign-in over Tailscale and concurrent changes on the same task. Test both Mac packages and confirm Store approval before publishing.
 
-## Build 12 release requirements
+## Work brought forward into 7.0
 
 The [delivery index](https://github.com/BradGroux/veritas-kanban/issues/1952) moves the planned 7.1 and 7.2 work into 7.0. These are acceptance requirements. Each issue tracks implementation and verification separately.
 
@@ -22,7 +30,7 @@ The [delivery index](https://github.com/BradGroux/veritas-kanban/issues/1952) mo
 
 ## Release checklist in priority order
 
-All rows block publication. The linked issues carry the current evidence and outstanding checks. A merged implementation still needs verification on the final build.
+Reuse verified results while the code, inputs and environment still match. Finish implementation before building both Mac editions and running the integrated checks. Keep [publication on hold](https://github.com/BradGroux/veritas-kanban/issues/2211) until verification and Store approval are complete.
 
 | Priority | Acceptance check | Issue |
 | --- | --- | --- |
@@ -47,7 +55,7 @@ All rows block publication. The linked issues carry the current evidence and out
 | Release | Verify clean builds, dependencies, accessibility, web, native and media evidence against the final revision | [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950) |
 | Release | Confirm Store approval and coordinate the signed downloads and web release | [#2130](https://github.com/BradGroux/veritas-kanban/issues/2130) |
 
-Keep private backups and real user data out of issues and recordings. For every supported path, verify cancellation, interrupted writes, a second attempt, recovery on a fresh destination and agreement with the source inventory. Report unsupported paths explicitly. Keep hosted Actions disabled. Record any checks that can only happen after publication separately from preflight evidence.
+Keep private backups and real user data out of issues and recordings. For every supported path, verify cancellation, interrupted writes, a second attempt, recovery on a fresh destination and agreement with the source inventory. Report unsupported paths explicitly. Keep hosted Actions disabled. After publication, [verify the actual recipient downloads and setup instructions](https://github.com/BradGroux/veritas-kanban/issues/2372).
 
 ### Earlier acceptance checks
 

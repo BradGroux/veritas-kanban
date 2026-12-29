@@ -94,18 +94,20 @@ With Node.js 24 or newer, run this read-only check from the 7.0 source root. Use
 ```sh
 umask 077
 bundle="$HOME/Private/veritas-64-export"
-report_dir=$(mktemp -d)
-node standalone/migration-check.js "$bundle" > "$report_dir/rehearsal.json" &&
+report_dir=$(mktemp -d) &&
+  node standalone/migration-check.js "$bundle" > "$report_dir/rehearsal.json" &&
   printf 'Review %s/rehearsal.json\n' "$report_dir"
 ```
 
 Run the checker on each scoped export. A multi-workspace task array fails the single-workspace check. Use the source comparison above for the database-wide export. A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. For each table the report lists every zero-based row index, its column names and disposition. Use the file hash and row index together to locate records even in tables without simple primary keys. Task rows also list the original JSON field names. Keep nested values in the original export and use the field map below to check transformations. The report contains private titles and IDs. Never post it publicly.
 
-You can preview `tasks.json` alone. To import, select the matching `rehearsal.json` from the bundle check above. The browser checks the exact task file bytes, workspace and task count against that report. It reads the report locally. It cannot inspect the other files in the export. Keep the report with the protected backup and repeat the bundle check if any file changes. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
+You can preview `tasks.json` alone if it contains at least one row. Each file (`tasks.json` and `rehearsal.json`) must be 64 MiB or smaller. To import, select the matching `rehearsal.json` from the bundle check above. The browser checks the exact task file bytes, workspace and task count against that report. It reads the report locally. It cannot inspect the other files in the export. Keep the report with the protected backup and repeat the bundle check if any file changes. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
 
 For a synthetic rehearsal, run `node standalone/test/rehearse-64.js` in a checkout containing the 6.4.0 Git history. It creates an in-memory database from all 36 tagged schema migrations and constructs 40 workspace arrays with fictional active, backlog and archived tasks. It checks the six exclusions against the schema and repeats the read-only inspection. This fixture exercises the schema and checker. A real export and restore rehearsal is still required.
 
 ## 3. Preview and import
+
+If you select any attachments, VERITAS checks all stored filenames in the import for duplicates. Two files can share a display name. If their stored filenames match, reconcile the backup or preview again without attachments.
 
 1. Open a fresh personal board or sign in as the destination owner. On a shared server, review access first. Task descriptions and copied comments become visible to everyone with board access.
 2. Open **Projects → Migrate from 6.4**. Select **data/sqlite/tasks.json** and choose **rehearsal.json** under **Backup report**. Optionally select approved originals under **Original attachment files**, then choose **Preview**. Never select a live database. The preview is local. Check the source workspace, project names, original IDs, proposed VK numbers, stages and excluded fields. Cancel leaves the board unchanged.
