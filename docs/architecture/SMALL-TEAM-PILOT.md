@@ -16,7 +16,7 @@ After building shared, server and web, run `node scripts/smoke-team-browser.cjs 
 
 ## Facilitator sheet for after 7.0
 
-Use two disposable local boards with the same sample data. Compare [6.4.0](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.4.0) and the 7.0 candidate. Give one participant the existing version first and reverse the order for the other. Record the candidate commit, browser, viewport and any assistive technology. Keep names and private work out of the report. Use a personal board without an account or an agent for first use. For shared review in 7.0, use two disposable accounts in separate browser profiles on an isolated [team board](../TEAM-BROWSER.md). Keep the packaged desktop app on a personal board. No participant needs a personal online account, paid model or real repository.
+Use two disposable local boards with the same sample data. Compare [6.4.0](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.4.0) and VERITAS 7.0. Give one participant the existing version first and reverse the order for the other. Record both commit IDs, browser, viewport and any assistive technology. Keep names and private work out of the report. Use a personal board without an account or an agent for first use. For shared review in 7.0, use two disposable accounts in separate browser profiles on an isolated [team board](../TEAM-BROWSER.md). Use Personal Board for the first Mac task. Switch to the disposable workspace for the shared chat exercise. No participant needs a personal online account, paid model or real repository.
 
 Read the goal aloud. Let each person choose their own route. Start the clock when they see the board. Stop the first timer when the task is saved. Stop the second when they find the saved result after leaving the task. Count intentional actions, backtracks, prompts for help and tools opened without being used. Ask which terms were unclear and which tools they expected but could not find. Record each intervention. If a step is unavailable, record where they stopped and why.
 
@@ -42,7 +42,7 @@ After the timed comparison, ask a participant who uses VoiceOver to repeat the f
 | Client and task                   | Actual announcement | Focus after action | Lost action or help needed | Outcome and follow-up |
 | --------------------------------- | ------------------- | ------------------ | -------------------------- | --------------------- |
 | Personal sidebar and full task    | Pending             |                    |                            |                       |
-| Personal chat and menus           | Pending             |                    |                            |                       |
+| Shared chat and menus             | Pending             |                    |                            |                       |
 | Browser blocker and filtered rows | Pending             |                    |                            |                       |
 | Browser history and return        | Pending             |                    |                            |                       |
 

@@ -20,7 +20,7 @@ npm start
 
 In another terminal at the repository root, run a focused diagnostic for the behavior you changed. For example, to check draft recovery, run `cd standalone && node --test test/drafts.test.js`. Use disposable data. For changes involving an older installation, follow the [migration runbook](docs/MIGRATION.md).
 
-For older maintenance branches, use the [earlier workspace guide](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/CONTRIBUTING.md).
+Maintenance of 6.4 and earlier versions has ended. For historical setup details when rehearsing a migration, see the [earlier workspace guide](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/CONTRIBUTING.md).
 
 ## Development workflow
 

@@ -10,7 +10,7 @@ For setup help, use [Q&A](https://github.com/BradGroux/veritas-kanban/discussion
 
 ## Reviewed support details
 
-Open Troubleshooting → Connection diagnostics, choose a specific problem and select Preview report. Share only the fields you reviewed.
+In Settings → Find settings, search for Connection diagnostics. Open Sign-in & recovery and expand Connection diagnostics. Choose a problem under Support report and select Preview report. Share only the fields you reviewed.
 
 - Problem code and stage
 - Client mode, version and build
@@ -48,7 +48,7 @@ Use fictional data or remove private details from screenshots before attaching t
 
 ## Desktop verification boundary
 
-For desktop UI reports, identify what was actually tested: browser, packaged macOS candidate, or installed macOS app. Include the app build/commit, package version, theme, window size, and redacted screenshot when available. Browser screenshots or a simulated desktop bridge do not prove packaged or installed behavior. Record blocked verification explicitly; it is not a passing result.
+For desktop UI reports, identify what was actually tested: browser, packaged Mac app, or installed macOS app. Include the app build/commit, package version, theme, window size, and redacted screenshot when available. Browser screenshots or a simulated desktop bridge do not prove packaged or installed behavior. Record blocked verification explicitly; it is not a passing result.
 
 ## Additional Context
 

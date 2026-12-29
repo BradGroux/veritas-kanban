@@ -42,7 +42,7 @@ modes, and why broader gates are or are not required.
 
 **Desktop and release evidence (when relevant):**
 
-State each boundary as passed, failed, blocked, pending, or not applicable, with its evidence: browser; packaged macOS candidate; installed app; signing/notarization; refreshed documentation images/GIFs; publication. Include a redacted evidence reference, tested commit, package version and digest, tested themes and window sizes. Keep private paths and recordings out of the PR. A browser-only or source-preflight pass cannot close a packaged/installed requirement. A manual exception cannot mark a failed native matrix passed.
+State each boundary as passed, failed, blocked, pending, or not applicable, with its evidence: browser; packaged Mac app; installed app; signing/notarization; refreshed documentation images/GIFs; publication. Include a redacted evidence reference, tested commit, package version and digest, tested themes and window sizes. Keep private paths and recordings out of the PR. A browser-only or source-preflight pass cannot close a packaged/installed requirement. A manual exception cannot mark a failed native matrix passed.
 
 ## Checklist
 
