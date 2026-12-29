@@ -1249,6 +1249,22 @@ for (const width of [320, 1440])
           path: join(process.env.RUN_DIR, width + ".png"),
         });
       }
+      await page.evaluate(() => go('settings', 3));
+      await press('[data-a=automationEditor]');
+      await page.selectOption('[data-trigger]', 'agent');
+      await page.selectOption('[data-source] select', {index:1});
+      const click = name => page.getByRole('button', {name, exact:true}).first().press('Enter');
+      await click('Use task inputs');
+      assert.equal(await page.isChecked('[data-ready]'),true);
+      await click('Preview workflow');
+      await click('Use example reply');
+      await click('Simulate approval');
+      await click('Run from VK-1');
+      await click('Check open items');
+      await click('Approve local step');
+      await page.getByText('Local result · No open checklist items').waitFor();
+      assert.doesNotMatch(await page.innerText('[data-exercise]'),/reply updated|reply initial/);
+      assert.equal(calls.length,2);
     },
   );
 

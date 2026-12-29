@@ -188,7 +188,11 @@ export function exercisePanel(panel, scope, current) {
         requireState(context.access[0] === scope, 'Reopen this workspace.');
         return context;
       };
-      read();
+      const initial = read();
+      const source = initial.selected;
+      if (command === 'start' && source) {
+        requireState(await source.check(), 'The event or your access changed. Select the task and preview again.');
+      }
       saved = await exerciseStore(
         scope,
         saved,
@@ -196,8 +200,10 @@ export function exercisePanel(panel, scope, current) {
           ? (prior) => {
               const { def, event, access, preview } = read();
               if (command === 'start') {
-                requireState(!prior);
-                return beginExercise(def, event, access, preview, Date.now(), crypto.randomUUID());
+                requireState(!prior && panel.isConnected && read().selected === source && preview === initial.preview);
+                const next = beginExercise(def, event, access, preview, Date.now(), crypto.randomUUID());
+                if (source) next.source = { task: source.task, trigger: source.trigger };
+                return next;
               }
               if (command === 'clear') {
                 requireState(finished(prior));
@@ -224,7 +230,7 @@ export function exercisePanel(panel, scope, current) {
   }
   function render() {
     body.replaceChildren();
-    const { preview } = current();
+    const { preview, selected } = current();
     panel.hidden = !saved && preview?.state.status !== 'complete';
     if (panel.hidden) return;
     add(body, 'h2', 'Local run');
@@ -240,16 +246,19 @@ export function exercisePanel(panel, scope, current) {
       add(
         body,
         'p',
-        'Run this example on this device. Open items checks for unchecked lines such as “- [ ] Check stock” in place of each agent. Decisions apply only to this example. No project changes or charges.'
+        selected
+          ? 'Run once from VK-' + selected.task + '. VERITAS checks the inputs again before starting. Open items handles agent steps on this device. Decisions stay in this run. The task stays unchanged.'
+          : 'Run this example on this device. Open items checks for unchecked lines such as “- [ ] Check stock” in place of each agent. Decisions apply only to this example. No project changes or charges.'
       );
       add(
         body,
         'small',
         'This browser keeps one run with its example data until you clear it. Runs expire after one hour.'
       );
-      action('start', 'Run example locally');
+      action('start', selected ? 'Run from VK-' + selected.task : 'Run example locally');
     } else {
       add(body, 'p', saved.def.name + ' · Edition ' + saved.def.edition + ' · ' + saved.status);
+      if (saved.source) add(body, 'small', 'Source · VK-' + saved.source.task + ' · ' + saved.source.trigger);
       for (const line of saved.trace) add(body, 'p', line.step + 1 + '. ' + line.detail);
       add(body, 'small', compareSteps(saved));
       if (saved.status === 'complete' && Object.hasOwn(saved, 'expectedResult')) {
@@ -263,8 +272,8 @@ export function exercisePanel(panel, scope, current) {
       if (finished(saved)) action('clear', 'Clear local run');
       else {
         if (saved.status === 'approval') {
-          action('approve', 'Approve example');
-          action('reject', 'Reject example');
+          action('approve', saved.source ? 'Approve local step' : 'Approve example');
+          action('reject', saved.source ? 'Reject local step' : 'Reject example');
         }
         if (saved.status === 'agent') action('run', 'Check open items');
         if (saved.status === 'wait') action('continue', 'Continue after wait');

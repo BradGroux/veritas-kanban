@@ -609,6 +609,10 @@ scenario('approved webhook seeds typed workflow inputs only on request',async ({
   assert.equal(await p.locator('[data-ready]').isChecked(),false);
   await p.locator('[data-test]').press('Enter');
   await p.locator('[data-report]').getByText(/Incomplete request/).first().waitFor();
+  const local = p.locator('[data-exercise]');
+  await local.getByRole('button',{name:/Run from VK-/}).press('Enter');
+  await local.getByText(/Source · VK-.*webhook/).waitFor();
+  await local.getByText('Steps and result matched the preview.').waitFor();
   assert.deepEqual(await http('status',{job:id}),receipt);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });

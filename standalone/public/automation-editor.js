@@ -42,12 +42,13 @@ export function openAutomation(webhook) {
   let flow = starter(),
     sample = { title: 'Review launch pricing', units: 12, ready: true },
     mode = 'map',
-    run;
+    selected, run;
   const displayExercise = exercisePanel(find('[data-exercise]'), key, () => ({
     def: flow,
     event: sample,
     access: access(),
     preview: run,
+    selected,
   }));
   const options = (map, value) =>
     Object.entries(map)
@@ -318,6 +319,28 @@ export function openAutomation(webhook) {
         status.textContent = 'Use a single-line title of up to 120 characters. Enter a shorter example below.';
         return;
       }
+      // A saved example cannot grant access to the live source on reload.
+      const actor = db.accounts[me].id;
+      const workspace = session.workspace;
+      const project = source.get(id);
+      const origin = current?.agentNotices?.at(-1)?.ref;
+      selected = {
+        task: id, trigger,
+        async check() {
+          const live = await api('state');
+          if (!live || live.workspace !== workspace || live.accounts?.[live.slot]?.id !== actor ||
+              live.accounts[live.slot].role !== db.accounts[me].role) return false;
+          if (trigger === 'webhook') {
+            if (!localProviderOwner()) return false;
+            return JSON.stringify(next) === JSON.stringify(await webhook.read());
+          }
+          const board = live.shared;
+          if (!board) return false;
+          const task = board.tasks.find(t => t.id === id);
+          if (trigger === 'agent' && task?.agentNotices?.at(-1)?.ref !== origin) return false;
+          return JSON.stringify(next) === JSON.stringify(workflowInput(board, trigger, task, project));
+        },
+      };
       sample = next;
       change();
       load();
@@ -341,6 +364,7 @@ export function openAutomation(webhook) {
       if (k === 'ready') input.checked = source[k];
       else input.value = source[k];
       input.oninput = () => {
+        if (source === sample || k === 'trigger') selected = undefined;
         source[k] =
           input.type === 'checkbox'
             ? input.checked
@@ -405,6 +429,7 @@ export function openAutomation(webhook) {
       replace.textContent = 'Replace draft with ' + next.name;
       replace.className = 'border';
       replace.onclick = () => {
+        selected = undefined;
         flow = next;
         change();
         load();

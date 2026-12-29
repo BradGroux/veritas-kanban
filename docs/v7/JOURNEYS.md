@@ -315,6 +315,10 @@ To start with a task, choose **Task changed** and select a task. For **Agent fin
 
 Choose **Use task inputs** to copy the current title and number of unchecked items into the editor. For tasks and webhooks, **Ready for review** means the task is in review. For agent updates, it means the agent finished successfully. This tab saves a copy. Select the task again to refresh it. New events do not start a run automatically.
 
+After previewing a selected event, choose **Run from VK-1** (the number matches your task). VERITAS reads the saved inputs again. If the task, access or agent result changed, select the task again and repeat the preview. The local reader checks the selected text for open checklist items. **Approve local step** advances this run only. The task and its formal review stay unchanged.
+
+Editing an input turns the copy into an example. Reopening the editor also requires a fresh selection to run from a task.
+
 The preview uses a simulated clock and agent. It cannot send messages, spend credits or change a task. Reload the same tab to recover an interrupted preview if browser storage is available. Choose **Download workflow** to keep the definition. Example values, access and approval decisions stay out of the file. Opening it does not activate a workflow.
 
 After a successful preview, choose **Run example locally**. This uses the real clock. For an agent step, choose **Check open items**. The bundled reader looks for an unchecked line such as `- [ ] Check stock` in the selected input. It never calls the named provider. Compare the steps and the final result separately. The reader may take the same route and return different text. Local elapsed time includes pauses and time spent reviewing. Both clocks stop the run at one hour.

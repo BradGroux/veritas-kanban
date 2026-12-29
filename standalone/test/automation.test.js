@@ -255,3 +255,49 @@ test('workflow input maps only the current project and shared agent status',()=>
   board.archived=[1];
   assert.equal(workflowInput(board,'task',task,1),undefined);
 });
+
+test('task events recheck the saved input and run the local worker only on confirmation',async t=>{
+  const host=await start(), browser=await launch();
+  t.after(async()=>{await browser.close();await host.close()});
+  for(const personal of [true,false]){
+    const p=await browser.newPage({viewport:{width:personal?390:1200,height:820},colorScheme:personal?'dark':'light'});
+    p.setDefaultTimeout(3500);
+    if(personal){
+      await p.goto(host.url+'/?personal');
+      await p.waitForSelector('header');
+      await p.waitForFunction(() => navigator.serviceWorker.controller);
+      await p.context().setOffline(true);
+    }else await signup(p,host.url);
+    await p.evaluate(()=>{
+      db.tasks.push({id:1,p:0,title:'- [ ] Review pricing',s:2,owner:0,reviewer:-1,
+        type:0,bin:'',checks:[],events:[],date:'',minutes:0,desc:'',output:'Draft'});
+      commit();
+    });
+    await synced(p);
+    await p.evaluate(()=>go('settings',3));
+    await p.locator('[data-a=automationEditor]').press('Enter');
+    await p.locator('[data-trigger]').selectOption('task');
+    const press=name=>p.getByRole('button',{name,exact:true}).first().press('Enter');
+    const preview=async()=>{
+      const selector=p.locator('[data-source] select');
+      assert.equal(await selector.count(),1,await p.locator('[data-source]').innerText());
+      await selector.selectOption('1');
+      await press('Use task inputs');
+      await press('Preview workflow');
+      await press('Use example reply');
+      await press('Simulate approval');
+    };
+    await preview();
+    await press('Run from VK-1');
+    await press('Check open items');
+    await press('Approve local step');
+    await p.getByText('Local result · - [ ] Review pricing').waitFor();
+    await press('Clear local run');
+    await p.getByRole('button',{name:'Run from VK-1'}).waitFor();
+    await p.evaluate(()=>{db.tasks[0].title='New edition';commit()});
+    await synced(p);
+    await press('Run from VK-1');
+    await p.getByText(/The event or your access changed/).waitFor();
+    await p.close();
+  }
+});
