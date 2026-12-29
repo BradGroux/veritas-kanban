@@ -98,8 +98,18 @@ customElements.define(
           button.textContent = 'Cancel dictation';
           const support = await recognition.available({ langs: [lang], processLocally: true });
           if (!valid()) return;
-          if (support !== 'available')
-            return finish('On-device English dictation is unavailable. Type the title instead.');
+          if (support !== 'available') {
+            // Reading permission never prompts for access or installs a language pack.
+            let denied = false;
+            try {
+              denied = (await navigator.permissions.query({ name: 'microphone' })).state === 'denied';
+            } catch {
+              // Some browsers expose speech recognition without a microphone permission query.
+            }
+            if (!valid()) return;
+            return finish(denied ? 'Microphone access denied. Type the title instead.'
+              : 'On-device English dictation is unavailable. Type the title instead.');
+          }
           const listener = new recognition();
           listener.lang = lang;
           listener.processLocally = true;

@@ -132,3 +132,40 @@ test('on-device dictation stays editable, never assigns or sends, and speaks onl
     await p.close();
   }
 });
+
+test('a blocked browser microphone leaves an editable private draft without an install or upload', async t => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const colorScheme of ['light','dark']) {
+    const context = await browser.newContext({permissions:[], colorScheme, viewport:{width:390,height:820}});
+    const p = await context.newPage();
+    p.setDefaultTimeout(3500);
+    await p.goto(host.url+'/?personal');
+    await p.waitForFunction(() => navigator.serviceWorker.controller);
+    await p.click('header [data-a=new]');
+    const title = p.locator('.screen [name=title]');
+    await title.fill('Review invoice');
+    assert.equal(await p.evaluate(async () => (await navigator.permissions.query({name:'microphone'})).state), 'denied');
+    await context.setOffline(true);
+    const attempts = [];
+    p.on('request', req => { if (req.method() !== 'GET') attempts.push(req.url()); });
+    const dictate = p.getByRole('button',{name:'Dictate title'});
+    const supported = await p.evaluate(() => {
+      const api = window.SpeechRecognition || window.webkitSpeechRecognition;
+      return Boolean(api?.available && 'processLocally' in api.prototype);
+    });
+    assert.equal(await dictate.isVisible(), supported);
+    t.diagnostic(colorScheme + (supported ? ' · on-device API, permission denied' : ' · text only'));
+    if (supported) {
+      await dictate.press('Enter');
+      await p.getByRole('status').filter({hasText:/Microphone access denied/}).waitFor();
+    }
+    assert.equal(await title.inputValue(), 'Review invoice');
+    await title.fill('Review invoice total');
+    assert.equal(await p.evaluate(() => db.tasks.length), 0);
+    assert.deepEqual(attempts, []);
+    await context.close();
+  }
+});
