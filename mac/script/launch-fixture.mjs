@@ -144,8 +144,8 @@ export async function seedLaunch(db, credentials) {
           'Restore the prior build\nCheck active sessions\nRecord recovery time',
         ],
         [
-          'Verify product claims',
-          'Read the launch brief\nMatch claims to tasks\nFlag gaps for review',
+          'Test checkout',
+          'Place a test order\nRetry the payment\nRefund the order',
         ],
         ['Triage feedback', 'Reproduce the issue\nAssign an owner\nFollow up'],
         ['Run a launch review', 'Check open risks\nConfirm owners\nRecord the decision'],

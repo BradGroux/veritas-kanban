@@ -53,6 +53,13 @@ try {
       project.dispatchEvent(new Event('change', { bubbles: true }));
     }]
   ];
+  // Recheck after the native capture delay. A task switch during that
+  // interval must invalidate the gallery, even if the initial render passed.
+  if (step === 3 && (page !== 'task' || id !== 7 ||
+      document.querySelector('.edit h1')?.innerText !== 'Triage beta feedback' ||
+      !document.body.innerText.includes('Five customers reported a blank receipt') ||
+      !document.body.innerText.includes('Request changes')))
+    throw Error('The captured review must show VK-7, its work and reviewer actions');
   if (step >= pages.length) return {done: true};
   if (step === 4) action('close');
   if (isDark(db) !== (step >= 6)) action('theme');

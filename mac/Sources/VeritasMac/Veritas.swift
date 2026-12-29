@@ -918,12 +918,14 @@ struct Board: View {
         workspace.connectingLocal = true
       } label: {
         Label("Connect to local server", systemImage: "desktopcomputer")
+          .foregroundStyle(Color(nsColor: .labelColor))
       }
       .help("Open a local VERITAS server and its AI agents")
       Button {
         workspace.connecting = true
       } label: {
         Label("Connect to team", systemImage: "network")
+          .foregroundStyle(Color(nsColor: .labelColor))
       }
       .help("Connect to a Tailscale workspace")
 
