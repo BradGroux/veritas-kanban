@@ -15,13 +15,15 @@ export async function attachments(root, id) {
   section.className = 'section stack';
   root.querySelector('.library-form').prepend(section);
   section.innerHTML = `<h2>Task recordings</h2><small data-capacity></small><div class="stack" data-clips></div>
- <label class="field">Attach a local video<input type="file" accept="video/mp4,video/webm,.json" multiple data-clip></label>
+ <label class="field">Attach a local video<input type="file" accept="video/mp4,video/webm,.json" multiple data-clip disabled></label>
  <small>Select the MP4 and guide.json together to include chapters. For native Mac steps, attach a separate screen recording. Personal clips stay on this device. A recording does not approve a check.</small>
  <details class="project-guide"><summary>Recording backup ${I('ChevronDown')}</summary>
- <div class="stack"><p>Back up all visible task recordings separately. Restore links on this same board.</p><div class="wrap"><button type="button" class="border" data-backup>Download backup</button></div>
- <label class="field">Restore a recording backup<input type="file" accept=".vkclips" data-restore></label></div></details>
+ <div class="stack"><p>Back up all visible task recordings separately. Restore links on this same board.</p><div class="wrap"><button type="button" class="border" data-backup disabled>Download backup</button></div>
+ <label class="field">Restore a recording backup<input type="file" accept=".vkclips" data-restore disabled></label></div></details>
  <p role="status"></p>`;
   const input = section.querySelector('[data-clip]');
+  const backup = section.querySelector('[data-backup]');
+  const restore = section.querySelector('[data-restore]');
   const save = document.createElement('button');
   save.type = 'button';
   save.className = 'primary';
@@ -336,19 +338,24 @@ export async function attachments(root, id) {
           save.disabled = !input.files.length;
         }
       };
-    section.querySelector('[data-backup]').onclick = safe(async () =>
+    backup.onclick = safe(async () =>
       download(
         await store.backup(db.tasks.filter((t) => allowed(t.id, 'export')).map((t) => t.id)),
         'recordings.vkclips'
       )
     );
-    section.querySelector('[data-restore]').onchange = safe(async (el) => {
+    restore.onchange = safe(async (el) => {
       if (!el.files.length) return;
       await store.restore(el.files[0]);
       await refresh();
       status.textContent = 'Recording links restored.';
     });
     await refresh();
+    input.disabled = !personal && cannotEditBoard();
+    if (personal) {
+      backup.disabled = false;
+      restore.disabled = false;
+    }
   } catch {
     section.textContent = personal
       ? 'Could not open local recordings. Check browser storage and try again.'

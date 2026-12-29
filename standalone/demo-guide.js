@@ -55,7 +55,7 @@ export function guide(take, selection) {
     title +
     '</h1><p>Browser recording' +
     (take.viewport ? ' · ' + escape(take.viewport) : '') +
-    (take.revision ? ' · Build ' + escape(take.revision.slice(0,12)) : '') +
+    (take.revision ? ' · App fingerprint ' + escape(take.revision.slice(0,12)) : '') +
     '</p><video controls src="demo.mp4"><track kind="captions" label="English" src="' +
     track +
     '" srclang="en"></video>' +

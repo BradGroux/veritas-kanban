@@ -1,1 +1,2 @@
 Case,File,Previous line,Current line,Runtime test name
+506,demo-attachments.test.js,227,249,the manual issue handoff catches local paths inside guide text

@@ -58,12 +58,34 @@ for (const team of [false, true])
         await synced(p);
         const other = await p.evaluate(() => task().id);
         await p.evaluate((n) => openTask(n), original);
-        const open = async () => {
+        // Hold the first personal store open until we have checked the controls.
+        if (!team) await p.evaluate(() => {
+          const open = indexedDB.open.bind(indexedDB);
+          indexedDB.open = (name, ...args) => {
+            const request = open(name, ...args);
+            if (name === 'veritas-recordings-v1') {
+              delete indexedDB.open;
+              request.addEventListener('success', (event) => {
+                event.stopImmediatePropagation();
+                window.finishOpeningClips = () => request.onsuccess(event);
+              }, { once: true });
+            }
+            return request;
+          };
+        });
+        const open = async (hold = false) => {
           await p.getByRole('button', { name: 'Task actions', exact: true }).click();
           await p.getByRole('button', { name: 'Record demo', exact: true }).click();
-          await p.waitForSelector('[data-clip]');
+          if (hold) {
+            await p.waitForFunction(() => typeof window.finishOpeningClips === 'function');
+            const controls = p.locator('[data-clip],[data-backup],[data-restore]');
+            assert.deepEqual(await controls.evaluateAll(els => els.map(el => el.disabled)), [true, true, true]);
+            await p.evaluate(() => window.finishOpeningClips());
+          }
+          await p.waitForSelector('[data-clip]:enabled');
+          if (hold) assert.equal(await p.locator('[data-backup]:enabled,[data-restore]:enabled').count(), 2);
         };
-        await open();
+        await open(!team);
         const movie = { name: 'test.mp4', mimeType: 'video/mp4', buffer: clip };
         const json = (video) => ({
           name: 'guide.json',

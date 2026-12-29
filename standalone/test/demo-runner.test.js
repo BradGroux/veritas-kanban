@@ -108,7 +108,7 @@ test('actual VERITAS personal project', async (t) => {
     index,title:control,action:control,outcome:expected,note:'',alt:index === 2 ? 'Task with an Add subtask control' : '',
   })));
   const html = await readFile(root+'/guide.html','utf8');
-  assert.ok(html.includes('Browser recording · '+desktop.viewport+' · Build '+desktop.revision.slice(0,12)));
+  assert.ok(html.includes('Browser recording · '+desktop.viewport+' · App fingerprint '+desktop.revision.slice(0,12)));
   const narrow = JSON.parse(await readFile(root+'/guide-plan.json','utf8'));
   narrow.width = 390;
   await assert.rejects(runner.record(narrow), /Rehearse again/);
