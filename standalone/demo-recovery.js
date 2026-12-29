@@ -191,7 +191,7 @@ export function recoveryShelf(root, parent) {
             ' of ' +
             m.total +
             ' steps. Rehearse again before recording a complete take.' +
-            (m.source ? '\nBrowser build ' + m.source.revision + '\nPlan edition ' +
+            (m.source ? '\nApp fingerprint ' + m.source.revision + '\nPlan edition ' +
               m.source.edition + '\nScreen ' + m.source.viewport : ''),
         ],
       ]) {

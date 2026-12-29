@@ -1,6 +1,6 @@
 # Watch VERITAS 7 in a browser
 
-These screenshots and recordings predate the planning, documentation and automation previews. See the [current walkthroughs](../JOURNEYS.md) for those changes.
+These screenshots and recordings predate the planning, documentation and automation previews. You can open **Work product** from **Plan** or **Results**. See the [current walkthroughs](../JOURNEYS.md) for those changes.
 
 To make your own recording, open the [launch task example](../examples/README.md#record-a-launch-task) in local Studio. It includes a saved plan, captions and a way to practice correcting a failed step.
 
@@ -14,7 +14,7 @@ These silent recordings use fictional work on a disposable server. Each row desc
 | [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | Choose the pricing SOP, replace its checks, save the Pro rates, check three steps and complete. Refresh offline. The task stays Done and the work product still shows $48 in annual savings. |
 | [Submit for review](submit-review.mp4) | Sam opens Library → SOPs → Review launch pricing, chooses Start SOP and names the task Update the pricing page. Sam selects Eli Park as reviewer, saves the monthly and annual prices, completes three checks and sends the task to review. |
 | [Approval](approval.mp4) | In **My work → Review requests**, Eli opens the pricing task and chooses **Approve and complete**. He explains why the annual plan saves $48 and selects **Approve**. The task moves to **Done**. |
-| [Original instructions](version-history.mp4) | In **Library → SOPs**, edit **Review launch pricing**. Replace the steps with “Check regional taxes before launch” and publish the change from **Review details**. The Library shows v2. Open **Update the pricing page** and select **Review launch pricing · v1** to see the four original steps. |
+| [Original instructions](version-history.mp4) | In **Library → SOPs**, edit **Review launch pricing**. Replace the steps with “Check regional taxes before launch” and choose **Review details → Publish SOP**. The Library shows v2. Open **Update the pricing page** and select **Review launch pricing · v1** to see the four original steps. |
 | [Request changes](request-changes.mp4) | Eli opens the keyboard bug and chooses **Request changes**. He asks Sam to focus the first visible field and rerun the test. **Send back** moves the task to **In progress**. |
 | [Resubmit](resubmit.mp4) | Sam edits **Work product**, saves the new keyboard test result, checks all three items and chooses **Send to review**. The task shows “Waiting for Eli Park to review”. |
 | [Approve the fix](accept-revision.mp4) | In **My work → Review requests**, Eli opens the task, compares the two results and chooses **Approve and complete**. Eli adds an optional decision note and selects **Approve**. The task moves to **Done**. |

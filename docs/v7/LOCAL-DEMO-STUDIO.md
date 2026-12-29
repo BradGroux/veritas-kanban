@@ -10,7 +10,9 @@ Use fictional data. Choose where to work before you start.
 
 For a first recording, save [the launch plan](examples/launch-demo.json) to your computer. Start Studio as described in step 1. Under **Test setup**, choose **Open a saved plan or recording receipt** and select the JSON file. The plan supplies the steps and captions. Continue at step 4 to enter the fictional title.
 
-To prepare a plan in VERITAS, choose **Record demo** under **Project options**, **Task actions** or **Library → Skills**. The starting page follows where you opened the planner. On a task, you can also use **Results → Task recordings**. The following steps use the separate local studio to rehearse and record.
+To prepare a plan in VERITAS, choose **Record demo** under **Project options**, **Task actions** or **Library → Skills**. The starting page follows where you opened the planner. On a task, you can also use **Results → Task recordings**. Choose **Download plan** and open it in Studio before editing any fields there. Plans and receipts must be 1 MiB or smaller. If you already started another plan, download it before reopening the planner.
+
+**Create reusable skill** opens a general example of how to plan a demo. Customize its instructions, examples and tests before saving. To reuse the exact steps of a recording, keep the plan file.
 
 Use Tab and Shift+Tab to move between controls. Press Enter on a button or to expand **Test setup**. After adding or moving a step, type in **Button or field name**. During a run, press Enter on **Stop** to interrupt it. After a successful rehearsal, focus moves to **Record**.
 
@@ -24,7 +26,7 @@ Use Tab and Shift+Tab to move between controls. Press Enter on a button or to ex
 | Task title | title | Launch schedule |
 | Create task | | Add subtask |
 
-4. In **Example for title**, enter **Launch schedule**. Give each step a short caption. Set a pause when viewers need more time to read.
+4. In **Example for title**, enter **Launch schedule**. Give each step a short caption. Set a pause of 1–20 seconds when viewers need more time to read. Studio can suggest up to 10 steps at once. A plan can hold 100 steps. Mark **Recovery step** to identify a correction in the sequence. Studio always runs that step in order. A failed check stops the run.
 5. Choose **Rehearse**. Each run starts fresh. If it stops, check the step number, label, screen size and expected result. Pick a result that appears only after the action. A missing or duplicate control needs correction before recording.
 6. Check that each drive Studio uses for temporary files, saved recordings and recovery copies has at least 256 MiB free. Choose **Record**. You can stop a take. Rehearse again after a stop or an edit. A changed app or data set also requires another rehearsal. If the same confirmation appears on a different page, recording stops. Check the destination, correct the test data or step and rehearse from the beginning.
 7. Play the video and use the chapter buttons. Review every frame for private information before sharing. Edit the written guide. Clear a step’s checkbox to leave it out of the guide. Keep at least one step selected. Fill in the heading, action and result for each selected step. The video, captions and full walkthrough still contain all steps. To remove sensitive material, correct the plan and record again. Add an image description only for steps that need a still.
@@ -34,13 +36,13 @@ Use Tab and Shift+Tab to move between controls. Press Enter on a button or to ex
 
 Reopen Studio with `npm run demo`. Under **Unsaved recordings**, check the time and number of verified steps. If you see **No readable checkpoint**, you can only delete that copy and record a new take.
 
-If Studio verified at least one step, choose **Recover draft**. Open the new `recovered-draft-…` folder in your home directory. It contains `draft.mp4`, `captions.vtt`, a timed list of verified steps in `steps.txt` and a note in `README.txt`. The note lists the step count and, when available, the browser build, plan edition and screen settings. Studio removes the working copy after a successful recovery. If saving fails, you can retry. Rehearse and record again to create a guide and completion receipt.
+If Studio verified at least one step, choose **Recover draft**. Open the new `recovered-draft-…` folder in your home directory. It contains `draft.mp4`, `captions.vtt`, a timed list of verified steps in `steps.txt` and a note in `README.txt`. The note lists the step count and, when available, the fingerprint of the recorded app files, plan edition and screen settings. Older recovery notes call this app fingerprint “Browser build”. Studio removes the working copy after a successful recovery. If saving fails, you can retry. Rehearse and record again to create a guide and completion receipt.
 
 Studio keeps the frames and captions on this computer in `~/.veritas-demo-recovery`. They can show anything visible during the demo. Use fictional data. If you run out of space, free space before retrying. A stop before the first verified step has no usable footage. If a frame has changed, record again. Choose **Delete draft** and **Delete permanently** to remove an unwanted copy. Board backups exclude these working files.
 
 ### Files from a completed recording
 
-The exported guide labels the video as a browser recording and lists the viewport and browser build. To document a native Mac step, attach a separate screen recording to the task. Omitting a still or a written step leaves the video and its captions intact. To remove material from the video, change the test data or steps, rehearse again and record a new take.
+The exported guide labels the video as a browser recording and shows the screen size, theme and first 12 characters of the app fingerprint. To document the Chrome version, record it separately. To document a native Mac step, attach a separate screen recording to the task. Omitting a still or a written step leaves the video and its captions intact. To remove material from the video, change the test data or steps, rehearse again and record a new take.
 
 The folder contains an MP4, timed WebVTT captions, a text walkthrough, an HTML guide, selected stills, the guide source, a receipt and two plans. Use `plan.json` to repeat the complete recording. Use `guide-plan.json` to review a plan based on the written guide. Reordering or removing steps may break the sequence. Both plans require rehearsal. Reenter the fictional values. The expected results, captions, notes and images can contain those values.
 
@@ -73,7 +75,7 @@ Use 1–61 characters per name for the environment, starting page and data set. 
 
 Open the saved task and choose **Task actions → Record demo**. Under **Choose a video**, select one video. To include chapters, select the matching file named `guide.json` (up to 1 MiB) at the same time. Review the selection before you choose **Save to team**. Everyone who can read that task can see its recording. A viewer or reviewer cannot attach or remove a recording. Attaching a video does not approve any work.
 
-The local preview accepts MP4 or WebM files up to 4 MiB. It reserves 16 MiB of free disk space and allows up to 1 GiB of video per workspace. The browser loads a whole clip for playback. The server checks the session, workspace and task on each request. Revoking access cannot recall a file the viewer already downloaded.
+The team server accepts MP4 or WebM files up to 4 MiB. It reserves 16 MiB of free disk space and allows up to 1 GiB of video per workspace. The browser loads a whole clip for playback. The server checks the session, workspace and task on each request. Revoking access cannot recall a file the viewer already downloaded.
 
 A second task can use the same video. Choose **Attach to another issue**, then select the task. Choose a starting chapter if you attached a guide. Otherwise playback starts at the beginning. Choose **Attach recording**. The server stores the bytes once. **Remove link** deletes the video when you remove its last link. Keep an original before removing links.
 
@@ -146,7 +148,7 @@ For an attached recording, open **Attach to another issue**. Select **New task**
 
 ### Prepare a GitHub issue update
 
-Open **Results → Task recordings** on a task linked to a GitHub issue. Pause at the moment you want the reviewer to see. Choose **Prepare GitHub update**. Check the repository, issue number, timestamp and file names.
+Open **Results → Task recordings** on a task imported from GitHub. You need permission to export the recording. A GitHub URL in the description alone won’t enable this option. Pause at the moment you want the reviewer to see. Choose **Prepare GitHub update**. Check the repository, issue number, timestamp and file names.
 
 Download the video and the guide if available. The guide omits step notes. If a step looks like a local file path, VERITAS leaves out the guide. Check the video and text for private details yourself. If the destination changed, reopen the task and check the preview again.
 
@@ -154,6 +156,6 @@ VERITAS does not send the update. When you have permission to share it, attach t
 
 ### Refer to a moment in a review
 
-In **Results → Task recordings**, play the video and choose **Reference this moment**. Playback pauses. Copy the selected task number, video ID and time into your review. Nothing is posted automatically.
+In **Results → Task recordings**, play the video and choose **Reference this moment**. Playback pauses. Copy the selected task number, first eight characters of the video ID and time into your review. Nothing is posted automatically.
 
 If you have edit access, attach the corrected recording to the same task. A video with different bytes gets a new ID. Include it in your reply. Attaching the same video again does not create another take. Removing a link on one task leaves links on other tasks intact.

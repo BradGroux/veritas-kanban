@@ -372,7 +372,7 @@ test('Stop restores only verified steps after a restart and failed export', asyn
   assert.equal(await p.locator('[data-plan-status]:focus').count(), 1);
   const out = dir + '/' + (await readdir(dir)).find((n) => n.startsWith('recovered-draft-'));
   assert.deepEqual((await readdir(out)).sort(), ['README.txt', 'captions.vtt', 'draft.mp4', 'steps.txt']);
-  assert.match(await readFile(out + '/README.txt', 'utf8'), /Browser build [a-f0-9]{64}\nPlan edition [a-f0-9]{64}\nScreen /);
+  assert.match(await readFile(out + '/README.txt', 'utf8'), /App fingerprint [a-f0-9]{64}\nPlan edition [a-f0-9]{64}\nScreen /);
   const text = await readFile(out + '/steps.txt', 'utf8');
   assert.match(text, /^1\. 00:/);
   assert.doesNotMatch(text, /undefined|\n2\. /);

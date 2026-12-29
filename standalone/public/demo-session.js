@@ -3,7 +3,7 @@ export function takeChanges(previous, current) {
   const diff = [];
   if (previous.revision !== current.revision)
     diff.push(
-      'Browser build changed from ' +
+      'App fingerprint changed from ' +
         previous.revision.slice(0, 12) +
         ' to ' +
         current.revision.slice(0, 12) +
@@ -205,10 +205,10 @@ export function setupSession(root, button, status, config) {
     if (!lastRehearsal) return;
     const title = document.createElement('h3');
     title.textContent =
-      'Browser build ' + lastRehearsal.revision.slice(0, 12) + ' · ' + lastRehearsal.viewport;
+      'App fingerprint ' + lastRehearsal.revision.slice(0, 12) + ' · ' + lastRehearsal.viewport;
     changes.append(title);
     const diff = takeChanges(prior, lastRehearsal);
-    if (prior && !diff.length) diff.push('The plan, build and screen match the previous take.');
+    if (prior && !diff.length) diff.push('The plan, app files and screen match the previous take.');
     for (const item of diff) {
       const line = document.createElement('p');
       line.textContent = item;

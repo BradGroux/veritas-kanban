@@ -44,7 +44,7 @@ test('compare the previous take with a narrow rerun, step edits and a new browse
   };
   const changes = takeChanges(previous, current);
   assert.equal(changes.length, 4);
-  assert.match(changes[0], /aaaaaaaaaaaa to bbbbbbbbbbbb/);
+  assert.match(changes[0], /App fingerprint changed from aaaaaaaaaaaa to bbbbbbbbbbbb/);
   assert.match(changes[1], /390 × 840 × dark/);
   assert.match(changes[2], /Step 1 .*caption, pause/);
   assert.match(changes[3], /Removed Close/);
