@@ -73,11 +73,11 @@ Run `bash script/verify-keychain.sh` from `mac/` to check a remembered value acr
 
 The script then opens Settings → Personal on a disposable board. It checks that saving in Keychain starts unchecked, opts in, cancels a replacement and verifies the original value on relaunch. It switches to a session key, compares the composer preview with the native approval text and cancels the send. It saves a key again, disconnects through Settings and checks for removal in a fresh process. After the cancelled replacement and the session-only save, the test erases the disposable board and checks that only the remembered key survives. Each Settings launch checks the personal backup, browser storage and visible page text for the fictional marker. The rehearsal exits before any provider request can start.
 
-Run the same test on each signed app from `mac/` in its matching source checkout. The script checks the signature and revision before launching the app and requires a receipt on TestFlight.
+Run the same test on each signed app from `mac/` in its matching source checkout. Set `build` to the expected build number. The script checks the signature, revision and build before the first launch and after cleanup. TestFlight also requires a receipt.
 
 ```sh
-node script/verify-keychain.mjs direct "$DIRECT_APP" "$(git rev-parse HEAD)"
-node script/verify-keychain.mjs testflight "$STORE_APP" "$(git rev-parse HEAD)"
+node script/verify-keychain.mjs direct "$DIRECT_APP" "$(git rev-parse HEAD)" "$build"
+node script/verify-keychain.mjs testflight "$STORE_APP" "$(git rev-parse HEAD)" "$build"
 ```
 
 The walkthrough cancels before sending. Verify a live request on both signed channels separately.
