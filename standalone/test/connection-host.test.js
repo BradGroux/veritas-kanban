@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { start, credentials } from './support.js';
 
 test('an independent local caller can propose but only an owner creates the exact task once', async (t) => {
-  const s = await start({ VERITAS_HARNESS_URL: 'http://127.0.0.1:1' });
+  const s = await start({ VERITAS_DEMO_RUNNER: '1', VERITAS_HARNESS_URL: 'http://127.0.0.1:1' });
   t.after(() => s.close());
   const headers = { origin: s.url, 'content-type': 'application/json' };
   let cookie, actor;
@@ -510,6 +510,7 @@ test('an independent local caller can propose but only an owner creates the exac
   await named('task.create', { ...proposal, fields: { title: draft.title, revision: draft.revision } }, 409);
   const before = await member('state');
   const proposed = await named('guide.generate', proposal);
+
   assert.equal(proposed.status, 'pending approval');
   assert.deepEqual((await member('state')).shared.tasks, before.shared.tasks);
   assert.deepEqual(await independent('submit', '--request', JSON.stringify(viaClient)), proposed);
@@ -579,7 +580,6 @@ test('an independent local caller can propose but only an owner creates the exac
     await named('prd.generate', { ...input, fields: { ...brief, decision: 'Approved' } }, 400);
     await named('task.create', { ...input, fields: { title: brief.title, revision: brief.revision } }, 409);
     const waiting = await named('prd.generate', input);
-    assert.deepEqual(used, new Set(Object.keys(actions.paths)));
     const requestBody = { ...input, action: prd.action, edition: '1' };
     z.fromJSONSchema(contract.PRD).parse(requestBody);
     assert.deepEqual(await independent('submit', '--request', JSON.stringify(requestBody)), waiting);
@@ -624,6 +624,53 @@ test('an independent local caller can propose but only an owner creates the exac
     }, 409);
     assert.deepEqual((await member('state')).shared.tasks, result.shared.tasks);
   }
+  const demoPolicy = {
+    ...policy, action: 'demo.record', fields: ['task', 'revision', 'scene', 'theme'],
+    maxMillis: 120000, expires: Date.now() + 150000,
+  };
+  const demo = await owner('create', { policy: demoPolicy });
+  code = demo.code;
+  await owner('resume', { grantId: demo.grantId });
+  const details = await named('discover');
+  const record = {
+    key: 'record-1', project: details.project,
+    fields: { task: String(task.id), revision: String(details.revision), scene: 'review', theme: 'light' },
+  };
+  const list = async () => (await member('recordings', { workspace, task: task.id, action: 'list' })).items;
+  const pendingDemo = await named('demo.record', record);
+  assert.deepEqual(used, new Set(Object.keys(actions.paths)));
+  assert.equal(pendingDemo.status, 'pending approval');
+  assert.deepEqual(await list(), []);
+  const jobRef = { grantId: demo.grantId, job: pendingDemo.id };
+  const planDemo = await owner('preview', jobRef);
+  assert.equal(planDemo.demo.expected, 'In review');
+  const approve = { ...jobRef, revision: planDemo.revision, reason: 'Record this fictional example.' };
+  const running = await owner('accept', approve);
+  assert.equal(running.status, 'running');
+  assert.deepEqual(await named('demo.record', record), running);
+  const waitForDemo = async job => {
+    for (let i = 0; i < 150; i++) {
+      const current = (await owner('requests', { grantId: demo.grantId })).entries.find(row => row.id === job);
+      if (current.status !== 'running') return current;
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    assert.fail('Recording still running');
+  };
+  const finished = await waitForDemo(jobRef.job);
+  assert.equal(finished.status, 'succeeded', finished.result);
+  assert.equal((await owner('accept', approve)).id, pendingDemo.id);
+  const clips = await list();
+  assert.equal(clips.length, 1);
+  assert.equal(clips[0].guide.steps[0].outcome, 'In review');
+  const savedVideo = await member('recordings', { workspace, task: task.id, action: 'play', id: clips[0].id });
+  assert.equal(Buffer.from(savedVideo.data, 'base64').toString('ascii', 4, 8), 'ftyp');
+  await named('attachment', { job: pendingDemo.id }, 403);
+  const secondDemo = await named('demo.record', { ...record, key: 'record-2' });
+  await owner('accept', { ...approve, job: secondDemo.id });
+  await owner('revoke', { grantId: demo.grantId });
+  assert.equal((await waitForDemo(secondDemo.id)).status, 'failed');
+  assert.deepEqual(await list(), clips);
+  await named('status', { job: secondDemo.id }, 401);
 });
 
 test('a registered local webhook rejects stale or unexpected input and deduplicates retries', async (t) => {
