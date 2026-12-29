@@ -11,14 +11,14 @@ These silent recordings use fictional work on a disposable server. Each row desc
 | [Review a GitHub import](github-review.mp4) · [GIF](github-review.gif) | [Follow the steps](#review-a-github-import) to import two tickets with the same number, verify the result after reload and record a review decision. |
 | [First task](first-task.mp4) · [GIF](first-task.gif) | On the personal board, press **N**, enter “Verify checkout on Safari” and choose **Create task** with the default settings. Choose **Complete** and check that the status changes to **Done**. |
 | [Phone](phone.mp4) · [GIF](phone.gif) | Open New task and type “Check mobile pricing”. The clip cuts to the saved task. To get there, scroll down and choose **Create task**. |
-| [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | Choose the pricing SOP, replace its checks, save the Pro rates, check three steps and complete. Refresh offline. The task stays Done and the work product still shows $48 in annual savings. |
+| [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | While offline, choose **Start SOP** under **Review launch pricing**. Name the task “Update the pricing page”. Replace the four checks with monthly rate, annual total and savings. Choose **Create task**, then **Add** next to **Work product**. Enter $24 a month, $240 a year and $48 in savings. Save, check all three items and choose **Complete**. Refresh offline. The task stays Done with the same rates. |
 | [Submit for review](submit-review.mp4) | Sam opens Library → SOPs → Review launch pricing, chooses Start SOP and names the task Update the pricing page. Sam selects Eli Park as reviewer, saves the monthly and annual prices, completes three checks and sends the task to review. |
 | [Approval](approval.mp4) | In **My work → Review requests**, Eli opens the pricing task and chooses **Approve and complete**. He explains why the annual plan saves $48 and selects **Approve**. The task moves to **Done**. |
 | [Original instructions](version-history.mp4) | In **Library → SOPs**, edit **Review launch pricing**. Replace the steps with “Check regional taxes before launch” and choose **Review details → Publish SOP**. The Library shows v2. Open **Update the pricing page** and select **Review launch pricing · v1** to see the four original steps. |
 | [Request changes](request-changes.mp4) | Eli opens the keyboard bug and chooses **Request changes**. He asks Sam to focus the first visible field and rerun the test. **Send back** moves the task to **In progress**. |
 | [Resubmit](resubmit.mp4) | Sam edits **Work product**, saves the new keyboard test result, checks all three items and chooses **Send to review**. The task shows “Waiting for Eli Park to review”. |
 | [Approve the fix](accept-revision.mp4) | In **My work → Review requests**, Eli opens the task, compares the two results and chooses **Approve and complete**. Eli adds an optional decision note and selects **Approve**. The task moves to **Done**. |
-| [Compare revisions](decisions.mp4) | After a server restart, Sam expands **Reviewed work** under each decision in **Activity**. The first attempt shows three pending checks. The approved revision shows all three done. In the current preview, open **Results** and choose **View evidence** for each decision. |
+| [Compare revisions](decisions.mp4) | The test restarts the server before the clip begins. Sam expands **Reviewed work** under each decision in **Activity**. The first attempt shows three pending checks. The approved revision shows all three done. In the current preview, open **Results** and choose **View evidence** for each decision. |
 | [Write a skill](skills.mp4) · [GIF](skills.gif) | Choose Library → Skills → New skill → Start with an example. Save and read the new entry. |
 
 ![A title-only task being created and completed](first-task.gif)
@@ -27,13 +27,13 @@ These silent recordings use fictional work on a disposable server. Each row desc
 
 ## Repeat the recordings
 
-From `standalone`, use fresh directories outside the checkout. The walkthrough records only the named interactions, excluding registration and recovery. The GitHub test records the developer and reviewer separately.
+From `standalone`, use fresh directories outside the checkout. The walkthrough records only the named interactions, excluding registration and recovery. The GitHub test saves numbered screenshots in order across both accounts. It also records each browser context separately.
 
 ```sh
-out=$(mktemp -d)
-mkdir "$out/clips" "$out/github"
-npx playwright install ffmpeg
-WALKTHROUGH_DIR="$out/screens" WALKTHROUGH_CLIPS="$out/clips" node --test test/walkthrough.test.js
+out=$(mktemp -d) &&
+mkdir "$out/clips" "$out/github" &&
+npx playwright install ffmpeg &&
+WALKTHROUGH_DIR="$out/screens" WALKTHROUGH_CLIPS="$out/clips" node --test test/walkthrough.test.js &&
 GITHUB_DEMO_DIR="$out/github" node --test test/github-journey.test.js
 ```
 
