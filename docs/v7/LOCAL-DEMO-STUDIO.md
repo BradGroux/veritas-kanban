@@ -26,13 +26,15 @@ Use Tab and Shift+Tab to move between controls. Press Enter on a button or to ex
 
 4. In **Example for title**, enter **Launch schedule**. Give each step a short caption. Set a pause when viewers need more time to read.
 5. Choose **Rehearse**. Each run starts fresh. If it stops, check the step number, label, screen size and expected result. Pick a result that appears only after the action. A missing or duplicate control needs correction before recording.
-6. Choose **Record**. You can stop a take. Rehearse again after a stop or an edit. A changed app or data set also requires another rehearsal. If the same confirmation appears on a different page, recording stops. Check the destination, correct the test data or step and rehearse from the beginning.
+6. Check that each drive Studio uses for temporary files, saved recordings and recovery copies has at least 256 MiB free. Choose **Record**. You can stop a take. Rehearse again after a stop or an edit. A changed app or data set also requires another rehearsal. If the same confirmation appears on a different page, recording stops. Check the destination, correct the test data or step and rehearse from the beginning.
 7. Play the video and use the chapter buttons. Review every frame for private information before sharing. Edit the written guide. Clear a step’s checkbox to leave it out of the guide. Keep at least one step selected. Fill in the heading, action and result for each selected step. The video, captions and full walkthrough still contain all steps. To remove sensitive material, correct the plan and record again. Add an image description only for steps that need a still.
 8. Choose **Save recording and files**. The studio shows the local folder in your home directory. Keep the files together. Each new take saves separately. Save before closing to keep guide edits.
 
 ### Recover an interrupted take
 
-Reopen Studio with `npm run demo`. Under **Unsaved recordings**, check the time and number of verified steps. Choose **Recover draft**. Open the new `recovered-draft-…` folder in your home directory. It contains `draft.mp4`, `captions.vtt`, a timed list of verified steps in `steps.txt` and a note in `README.txt`. The note lists the step count and, when available, the browser build, plan edition and screen settings. Studio removes the working copy after a successful recovery. If saving fails, you can retry. Rehearse and record again to create a guide and completion receipt.
+Reopen Studio with `npm run demo`. Under **Unsaved recordings**, check the time and number of verified steps. If you see **No readable checkpoint**, you can only delete that copy and record a new take.
+
+If Studio verified at least one step, choose **Recover draft**. Open the new `recovered-draft-…` folder in your home directory. It contains `draft.mp4`, `captions.vtt`, a timed list of verified steps in `steps.txt` and a note in `README.txt`. The note lists the step count and, when available, the browser build, plan edition and screen settings. Studio removes the working copy after a successful recovery. If saving fails, you can retry. Rehearse and record again to create a guide and completion receipt.
 
 Studio keeps the frames and captions on this computer in `~/.veritas-demo-recovery`. They can show anything visible during the demo. Use fictional data. If you run out of space, free space before retrying. A stop before the first verified step has no usable footage. If a frame has changed, record again. Choose **Delete draft** and **Delete permanently** to remove an unwanted copy. Board backups exclude these working files.
 
@@ -46,7 +48,7 @@ To revise a saved guide, reopen the local studio. Under **Open a saved plan or r
 
 ## Attach and back up a personal recording
 
-On a personal task, choose **Task actions → Record demo → Attach a local video** to link an MP4 or WebM. Select the matching `guide.json` and MP4 in the same file picker to include written steps and chapter buttons. VERITAS checks the video hash before linking them. For team uploads, it checks the guide before sending the video and checks again on the server. A match identifies the file, not the author. Native footage can be attached separately. A file does not prove that a rehearsal passed.
+On a personal task, choose **Task actions → Record demo → Attach a local video** and select one MP4 or WebM. To include written steps and chapter buttons, select the matching file named `guide.json` (up to 1 MiB) in the same picker. VERITAS checks the video hash against the guide and attaches your selection without another prompt. For team uploads, it checks the guide before sending the video and checks again on the server. A match identifies the file. It cannot verify who created it. Native footage can be attached separately. A file does not prove that a rehearsal passed.
 
 Use **Download personal backup** in Settings. A board with linked recordings downloads as one `.vkbackup` file. Boards without recordings still use JSON. **Check a backup** checks the board, video hashes and guides before you restore on a fresh board. Check the recording count. After restoring, open each linked task and try the chapter buttons. **Recording backup** on a task still creates a separate `.vkclips` file that works only on its original board.
 
@@ -69,7 +71,7 @@ Use 1–61 characters per name for the environment, starting page and data set. 
 
 ## Attach a recording on a team server
 
-Open the saved task and choose **Task actions → Record demo**. Choose a short video and optionally its matching `guide.json`. Review the selection before you choose **Save to team**. Everyone who can read that task can see its recording. A viewer or reviewer cannot attach or remove a recording. Attaching a video does not approve any work.
+Open the saved task and choose **Task actions → Record demo**. Under **Choose a video**, select one video. To include chapters, select the matching file named `guide.json` (up to 1 MiB) at the same time. Review the selection before you choose **Save to team**. Everyone who can read that task can see its recording. A viewer or reviewer cannot attach or remove a recording. Attaching a video does not approve any work.
 
 The local preview accepts MP4 or WebM files up to 4 MiB. It reserves 16 MiB of free disk space and allows up to 1 GiB of video per workspace. The browser loads a whole clip for playback. The server checks the session, workspace and task on each request. Revoking access cannot recall a file the viewer already downloaded.
 
@@ -100,12 +102,12 @@ Keep the exported folder together and open `guide.html` in Chrome. The player us
 
 ## Make a project gallery
 
-1. On a task in **To do** or **In progress**, attach the recording and its matching guide. Open **Use this guide on a task**. Preview the steps and save the work product. It includes a recording identifier so another video cannot take its place. The task accepts up to 4,000 characters.
+1. On a task in **To do** or **In progress**, attach the recording and its matching guide. Choose **Use this guide on a task → Preview task update**. Check the steps and choose **Save to task**. This replaces the current work product. Keep the exact guide text and recording identifier so the gallery can match them to the video. The task accepts up to 4,000 characters.
 2. Send the work to review. Check the video and the guide before approving. A written guide can also stand alone.
 3. As project owner, open **Project gallery** from project options. If your project has no owner, the workspace owner can manage the collection. Choose Onboarding, Support or Release. Open **Manage entries**, choose approved work, enter an audience and add the entry. The audience helps people search. It does not restrict workspace access.
-4. Choose **Preview as reader**. Search by title, task number or audience. Open the guide and play a chapter. Check the captions. Choose **Export visible entries** to save one offline HTML file with up to 32 MiB of video. Anyone with that file can see its contents. Share it separately only if authorized.
+4. Choose **Preview as reader**. Search by title, task number or audience. Open the guide and play a chapter. Check the captions separately. The gallery uses the action text from the selected guide steps for its caption track. Wait for the recording checks to finish. Choose **Export visible entries** to save one offline HTML file with up to 32 MiB of video. Anyone with that file can see its contents. Share it separately only if authorized.
 
-A changed work product needs another review. The owner can replace the entry after approval or withdraw it. The history lists earlier changes. If the video link disappears, restore the matching recording and guide or withdraw the entry. Previously downloaded copies stay with their recipients.
+A changed work product needs another review. The owner can replace the entry after approval or withdraw it. The history lists earlier changes. If a recording fails its check, restore the matching recording and guide or withdraw the entry. To export other entries while you fix it, narrow the search to exclude that recording. Previously downloaded copies stay with their recipients.
 
 ### Replace a guide without a gap
 

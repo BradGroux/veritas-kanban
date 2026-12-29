@@ -27,7 +27,9 @@ Proof: Record the invoice number and the rate sheet edition.
 
 Under **Write a guide**, choose **Procedure** and **Prepare draft**. Check that Finance appears once and points to line 2. Fill in any missing exceptions with the owner. Choose **Preview** and **Check language**. Review the suggestions before changing the text.
 
-Choose **Download private draft** to save the editable JSON. Keep it private. For a readable copy, use **Download Markdown** or **Download HTML** in the preview.
+To include a picture, open **Guide images → Add image**. Choose a PNG, JPEG or WebP file up to 5 MB. Check for private details and describe what the reader should notice. You can add up to 12 images if the whole draft fits within 5 MB. Downloads include the images. Tasks receive only the text.
+
+Choose **Download private draft** to save the editable JSON. Keep it private. For a readable copy, choose **Download Markdown** or **Download HTML**. If export stops, follow the message. You may need to describe an image, resolve a source change, restore the original dates, amounts, units, conditions or obligations, or explain how to recover from a failure.
 
 If the workspace changes while you edit, download your private draft before closing. The editor removes sharing and export controls until you check the new sources. If the private download exceeds 5 MB, copy your edits elsewhere, shorten them and try the download again. If your access changes, the draft may close immediately. Save a private copy as you work.
 
