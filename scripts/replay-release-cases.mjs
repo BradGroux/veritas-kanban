@@ -1,12 +1,31 @@
-// Node test reporter. Run from standalone/ against the revision in the worksheet.
+// Node test reporter. Run from standalone/ after the backlog is complete.
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { caseRows } from './release-criteria.mjs';
+import { csv } from '../standalone/public/imports.js';
+
+export function replayCases() {
+  const read = file => readFileSync(new URL('../docs/v7/' + file, import.meta.url), 'utf8');
+  const [, ...history] = caseRows(read('release-cases.csv'));
+  const cases = new Map(history.map(row => [row[0], row.slice(0, 4)]));
+  if (cases.size !== history.length) throw Error('Duplicate case ID');
+  const [header, ...changes] = csv(read('replay-changes.csv'));
+  if (header?.[0] !== 'Case') throw Error('Missing replay change header');
+  const seen = new Set();
+  for (const row of changes) {
+    const [id, file, previous, line, name] = row;
+    const old = cases.get(id);
+    if (row.length !== 5 || seen.has(id) || !/^[1-9]\d*$/.test(id) || !file || !name || !/^[1-9]\d*$/.test(line) ||
+        (old ? old[1] !== file || old[2] !== previous || old[3] !== name : previous !== ''))
+      throw Error('Invalid replay change for case ' + id);
+    seen.add(id);
+    cases.set(id, [id, file, line, name]);
+  }
+  return [...cases.values()];
+}
 
 export default async function* report(events) {
-  const [, ...cases] = caseRows(
-    readFileSync(new URL('../docs/v7/release-cases.csv', import.meta.url), 'utf8')
-  );
+  const cases = replayCases();
   const expected = new Map(
     cases.map(([id, file, line, name]) => [JSON.stringify([file, Number(line), name]), id])
   );

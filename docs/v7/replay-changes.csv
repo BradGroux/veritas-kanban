@@ -1,0 +1,25 @@
+Case,File,Previous line,Current line,Runtime test name
+73,drafts.test.js,172,200,Chat drafts resume only in the intended conversation
+74,drafts.test.js,202,230,"No false save indication on a failed write, retry clears the draft only after acknowledgement"
+75,drafts.test.js,226,254,"Drafts stay separate between tabs, and discarded passwords never enter the shelf"
+76,drafts.test.js,250,278,"Narrow screens keep My work, draft controls and Undo in bounds"
+77,drafts.test.js,272,300,Bulk undo restores both tasks and a changed board invalidates undo
+78,drafts.test.js,314,342,Shared sign-out removes recovery copies for that workspace
+79,drafts.test.js,328,356,Settings directory drafts reopen in the right editor
+189,pi.test.js,79,80,Pi readiness is owner initiated and preserves existing local routes
+327,pi.test.js,131,132,Pi cleans up private profiles after version and permission failures
+335,pi.test.js,168,169,"Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting"
+346,drafts.test.js,342,370,Shared drafts survive offline reconnect but expire without replaying a write
+369,admission.test.js,1546,1551,Retired task-only completions cannot change a newer attempt
+370,admission.test.js,1591,1596,vk keeps queued ownership for all five modes through restart
+373,pi.test.js,222,227,Pi rejects a different selected model even when both probes are ready
+397,admission.test.js,1659,1664,Share one verified agent failure without disclosing private messages or granting approval
+536,drafts.test.js,416,444,A failed draft stays in the editor until an explicit decision
+537,drafts.test.js,438,466,About uses the workspace and Escape restores sidebar focus
+538,drafts.test.js,451,479,Retry returns control to the board after a failed save
+539,drafts.test.js,469,497,Returning a task from archive clears its old Undo only on success
+540,drafts.test.js,469,497,Returning a task from backlog clears its old Undo only on success
+753,drafts.test.js,,172,Closing chat before the draft timer fires still stores a recovery copy
+754,drafts.test.js,,185,Board delivery clears only its own draft notice
+755,pi.test.js,,241,"Pi 1.10.0 reviews require a checked, unchanged installation"
+756,pi.test.js,,241,"Pi 1.12.0 reviews require a checked, unchanged installation"

@@ -33,7 +33,7 @@ test('7.0 acceptance rejects unsupported status changes and moving checks past r
 });
 
 import { csv } from '../standalone/public/imports.js';
-import report from './replay-release-cases.mjs';
+import report, { replayCases } from './replay-release-cases.mjs';
 
 test('large case ledgers retain quoted names without raising the issue import limit', () => {
   const ledger = 'Case,file,line,name,result,revision\r\n' +
@@ -44,8 +44,7 @@ test('large case ledgers retain quoted names without raising the issue import li
 });
 
 test('the reporter requires exactly one successful execution per indexed test', async () => {
-  const events = caseRows(cases)
-    .slice(1)
+  const events = replayCases()
     .map(([, file, line, name]) => ({
       type: 'test:pass',
       data: { file, line: Number(line), name },
@@ -57,6 +56,13 @@ test('the reporter requires exactly one successful execution per indexed test', 
   };
   assert.match(await replay(events), /cases matched and passed/);
   const [first, ...rest] = events;
+  const old = caseRows(cases).slice(1);
+  const changes = csv(readFileSync(new URL('../docs/v7/replay-changes.csv', import.meta.url), 'utf8')).slice(1);
+  const added = changes.filter(row => !row[2]).length;
+  assert.equal(events.length, old.length + added);
+  const stale = events.map((e, i) => old[i] ? { ...e, data: { ...e.data, line: Number(old[i][2]) } } : e);
+  if (changes.length > added) await assert.rejects(replay(stale), /Incomplete/);
+  if (added) await assert.rejects(replay(events.slice(0, old.length)), /Incomplete/);
   for (const invalid of [
     rest,
     [...events, first],

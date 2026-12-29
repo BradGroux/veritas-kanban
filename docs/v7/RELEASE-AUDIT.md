@@ -14,7 +14,9 @@ Source preflight checks the saved inventory offline. Final verification compares
 
 ## Local replay after the three workstreams
 
-The [case index](release-cases.csv) records 752 passing results across 146 test files. The first run at `bd9787f7` had ten failures and skipped Rex. The replay used the local Rex run and targeted checks after [#2539](https://github.com/BradGroux/veritas-kanban/pull/2539). Each row names its tested source. The strict reporter matched every result once. Keep each test name on one line.
+The [historical case index](release-cases.csv) records 752 passing results across 146 test files. The first run at `bd9787f7` had ten failures and skipped Rex. The replay used the local Rex run and targeted checks after [#2539](https://github.com/BradGroux/veritas-kanban/pull/2539). Each row names its tested source. The strict reporter matched every result once. Keep each test name on one line.
+
+The [replay changes](replay-changes.csv) move 20 registrations and add four checks for draft recovery and Pi versions. An empty previous line identifies a new test. The next replay expects 756 results. The registration list does not certify any of them. When recording a new complete index, fold in the changes and clear the corresponding rows.
 
 The first browser run flagged 319 of 1,008 comparisons across 19 views. [Control and layout fixes](https://github.com/BradGroux/veritas-kanban/pull/2541) and [Help spacing](https://github.com/BradGroux/veritas-kanban/pull/2542) changed other views too. The review covered 558 pairs across 31 views, including the procedure reader and editor. Each pair has a [reason](../../standalone/test/visual-review.js) and a width and theme record. The 0.05% tolerance stayed the same.
 
@@ -113,7 +115,7 @@ The separate [live exercise](../../standalone/test/rex-live.mjs) at `33808053` u
 
 ### Repeat the standalone run
 
-Use a clean checkout with the same standalone source as the case index. Install the dependencies and browsers described in the [web instructions](../../standalone/README.md). The full run needs the Rex executable. From the repository root run the following commands.
+Run the full replay after the backlog is complete. Use a clean checkout that matches the current registrations. Install the dependencies and browsers described in the [web instructions](../../standalone/README.md). The full run needs the Rex executable. From the repository root run the following commands.
 
 ```sh
 cd standalone
