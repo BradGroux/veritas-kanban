@@ -117,6 +117,8 @@ Keep linked projects together. For shared boards above the default 8 MiB, follow
 
 The report includes the source workspace, destination, base revision, committed revision when known, task titles, original and assigned IDs, dependencies, converted states, excluded field names and attachment metadata. It omits transcripts, file contents and descriptions. Attachments labelled `selected` belong to the proposed import until the report says `committed`. Keep the separate bundle inventory for all other entities. Closing the dialog discards its in-memory report.
 
+Read each task’s `backupFields` list before switching. For example, `subtasks[0].assignee` means the first subtask’s owner stays in the source backup. A field such as `timeTracking.entries` covers the whole list. If the total includes a partial minute, the report names `timeTracking.totalSeconds` because 7.0 keeps only whole minutes.
+
 ### Resume with the same backup
 
 The preview shows the first 12 characters of the backup fingerprint. The private download includes the full `backupId`, calculated from all 40 table names, row counts and file checksums in export order. A task-only preview has no backup fingerprint. Neither a fingerprint nor a saved receipt proves that you can restore the original data.

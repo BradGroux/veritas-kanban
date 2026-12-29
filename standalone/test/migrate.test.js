@@ -59,7 +59,7 @@ test("conversion preserves source, records exceptions and rejects collisions or 
   assert.equal(board.tasks.length, 0);
   assert.equal(tasks.length, 3);
   assert.equal(report.length, 4);
-  assert.deepEqual(report[0].backupFields, ["assignee", "agent", "attachments", "attempt"]);
+  assert.deepEqual(report[0].backupFields, ["assignee", "agent", "attachments", "attempt", "timeTracking.totalSeconds"]);
   assert.ok(!JSON.stringify(data).includes("EXCLUDED"));
   assert.deepEqual(
     tasks.map((t) => t.bin),
@@ -952,3 +952,23 @@ for (const dark of [false, true])
       [3, ["unconfirmed"]],
     );
   });
+
+test("partial 6.4 mappings name backup fields without copying private metadata", () => {
+  const source = row(7, {
+    comments: [{ author: "Sam", timestamp: "2026-12-10", text: "Done", id: "EXCLUDED" }],
+    subtasks: [{ title: "Check", completed: true, assignee: "EXCLUDED" }],
+    verificationSteps: [{ description: "Verify", checked: false, note: "EXCLUDED" }],
+    dependencies: { reason: "EXCLUDED" },
+    timeTracking: { totalSeconds: 60, entries: [{ text: "EXCLUDED" }] },
+  });
+  const plan = planMigration(board, JSON.stringify([source]));
+  assert.deepEqual(plan.report[0].backupFields, [
+    "subtasks[0].assignee",
+    "verificationSteps[0].note",
+    "comments[0].id",
+    "dependencies.reason",
+    "timeTracking.entries",
+  ]);
+  assert.equal(plan.tasks[0].minutes, 1);
+  assert.doesNotMatch(JSON.stringify([plan.report, plan.data]), /EXCLUDED/);
+});

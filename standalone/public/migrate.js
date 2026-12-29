@@ -19,6 +19,25 @@ const mapped = new Set(
     " ",
   ),
 );
+// Report the location of omitted metadata, never the values in the archive.
+function backupFields(task) {
+  const fields = Object.keys(task).filter((key) => !mapped.has(key));
+  function omitted(value, path, converted) {
+    for (const key of Object.keys(value ?? {}))
+      if (!converted.includes(key)) fields.push(path + "." + key);
+  }
+  for (const [group, converted] of [
+    ["subtasks", ["title", "completed"]],
+    ["verificationSteps", ["description", "checked"]],
+    ["comments", ["author", "timestamp", "text"]],
+  ])
+    list(task[group]).forEach((item, i) => omitted(item, group + "[" + i + "]", converted));
+  omitted(task.dependencies, "dependencies", ["depends_on", "blocks"]);
+  omitted(task.timeTracking, "timeTracking", ["totalSeconds"]);
+  if (task.timeTracking?.totalSeconds % 60)
+    fields.push("timeTracking.totalSeconds");
+  return fields;
+}
 export function planMigration(board, raw) {
   requireValue(
     new TextEncoder().encode(raw).length <= migrationLimit,
@@ -187,7 +206,7 @@ export function planMigration(board, raw) {
       area: task.bin || "board",
       comments: comments.length,
       checks: checks.length,
-      backupFields: Object.keys(t).filter((k) => !mapped.has(k)),
+      backupFields: backupFields(t),
     });
   }
   function depend(from, to) {
