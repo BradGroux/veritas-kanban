@@ -112,7 +112,9 @@ Personal boards stay separate. To see the same task on a phone and a Mac, sign i
 
 Create **Atlas Pro launch**. Give engineering the checkout fix, marketing the product tour and operations the rollback rehearsal. Use **Depends on** to keep **Enable the Pro upgrade** waiting on **Fix duplicate charges**. Put ideas for the next release in **Backlog**.
 
-For a launch, use the [planning preview](docs/v7/planning/apply.md) to check that each promise has a task and someone to verify it. If the team disagrees about a launch date, [collect independent responses](docs/v7/planning/rounds.md). The assigned reviewer records the decision. Publishing the change is a separate step.
+Open the launch task and choose **Plan → Prepare a brief**. [Preview the work](docs/v7/planning/apply.md#practice-a-product-launch) to check that each promise has a task and someone to verify it. A personal board lets you check your own plan. On a shared board, someone else must accept your brief.
+
+If the team disagrees about a launch date, the assigned reviewer can [ask three other people for independent opinions](docs/v7/planning/rounds.md#start-a-round). The reviewer records the decision. Publishing the change is a separate step.
 
 Already tracking work elsewhere? Download a [Jira CSV](docs/v7/examples/jira.csv), [Linear CSV](docs/v7/examples/linear.csv) or [GitHub JSON](docs/v7/examples/github.json). In **Projects → Import issues**, select the project and source, preview the two rows and apply. Preview the same file again to see duplicates skipped. This is a one-time import.
 

@@ -12,7 +12,7 @@ If independent reviews are unavailable, open the task in **Results** and check w
 
 Open the task and go to **Results → Review rounds**. As the assigned reviewer, choose the kind of review you need. The task owner and the author of the latest brief cannot take a human seat.
 
-- **Compare three opinions** when you need a decision. Pick a different person for customer impact, delivery feasibility and the weakest assumption. Write your starting view before opening the round. For example, should annual pricing launch in every market at once? Record another option, your evidence and what would change your mind.
+- **Compare three opinions** when you need a decision. Pick three people other than yourself, one each for customer impact, delivery feasibility and the weakest assumption. Write your starting view before opening the round. For example, should annual pricing launch in every market at once? Record another option, your evidence and what would change your mind.
 - **Check a result** when a work product is ready. Add the result and 1 to 200 checks first. Pick two reviewers. You can take one seat. Each reviewer must address every check.
 - **Ask agents for advice** appears when the host has eligible reviewers. This path has no human seats and cannot approve work. For a result that needs a human decision, use **Check a result → Invite agents** instead. Both people must still respond.
 

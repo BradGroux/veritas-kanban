@@ -168,7 +168,7 @@ The receiver discovers the current cursor and asks for one event. It verifies th
 
 After a timeout, use the same file. The combination of workspace and receipt prevents duplicate inserts. Respect any returned `retryAfterMs`. If `more` is true, run again to examine the next page. A delivery confirms that the event reached the receiver. It does not approve or complete a task.
 
-Select **Brief submitted for approval** to receive `approval.requested` while the edition still awaits a decision. VERITAS checks the current edition again before retrying. The notice omits the brief and review notes. The reviewer must open the task to decide.
+Select **Brief submitted for approval** to receive `approval.requested` while the edition still awaits a decision. VERITAS checks the current edition again before retrying. The notice omits the brief and review notes. The decision owner must open the task to decide.
 
 For agent updates, select **Agent completion shared** or **Agent failure shared**. In the local workspace, the owner opens the task, selects a finished attempt under **Private sessions** and chooses **Share agent status → Share status**. That adds the status and a session reference to the task. Subscribers receive `agent.completed` or `agent.failed` and their permitted fields. They receive no prompt, reply or session reference. A completed run still needs review. Private runs send no notification by default.
 
@@ -354,11 +354,11 @@ Match each entry in the verified `types` list. One notification can include seve
 | `agent.failed` | Check a shared agent failure before retrying work. |
 | `review.requested` | Look for a task entering review. |
 | `review.changed` | Recheck the decision or a task leaving review. |
-| `approval.requested` | Ask the assigned reviewer to check the pending brief in VERITAS. |
+| `approval.requested` | Ask the decision owner to check the pending brief in VERITAS. |
 | `document.ready` | Find the approved document in the gallery. |
 | `demo.ready` | Find the approved demo guide in the gallery. Verify playback separately. |
 
-An acknowledgement only confirms receipt. Neither the flow owner nor the subscriber can approve on someone else’s behalf. For a proposed task change, the [original owner](#who-decides) must still have access. Read the outcome with `decision`. For a brief, the assigned reviewer must check the current edition in VERITAS. Stop if the reviewer, edition or access changes.
+An acknowledgement only confirms receipt. Neither the flow owner nor the subscriber can approve on someone else’s behalf. For a proposed task change, the [original owner](#who-decides) must still have access. Read the outcome with `decision`. For a brief, check **Decision owner** in [the current preview](planning/apply.md#review-the-proposal). The assigned reviewer decides. If no reviewer is assigned, the task owner can decide with review access. The author cannot accept their own edition. Stop if the decision owner, edition or access changes.
 
 ### Before trying Power Automate
 
