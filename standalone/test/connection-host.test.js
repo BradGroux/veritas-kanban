@@ -484,6 +484,17 @@ test('an independent local caller can propose but only an owner creates the exac
     assert.equal(replacement.state,'paused');
     assert.deepEqual((await member('state')).shared.sops,current.shared.sops);
   }
+  const quorum = { ...policy, action: 'quorum.request', fields: ['revision', 'task', 'question'] };
+  const round = await owner('create', { policy: quorum });
+  code = round.code;
+  await owner('resume', { grantId: round.grantId });
+  const reviewRequest = { project: '0', key: 'pricing-round', fields: {
+    revision: String((await member('state')).revision), task: '1', question: 'Is the price correct?',
+  }};
+  z.fromJSONSchema(contract.Quorum).parse({ ...reviewRequest, action: 'quorum.request', edition: '1' });
+  const requestReceipt = await named('quorum.request', reviewRequest);
+  assert.equal(requestReceipt.status, 'pending approval');
+  await named('cancel', { job: requestReceipt.id });
   const draft = {
     title: 'Explain how to update a billing address',
     revision: String((await member('state')).revision),

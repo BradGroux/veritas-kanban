@@ -52,6 +52,13 @@ function invitation(preview) {
     '</ul>'+(preview.output ? '<h3>Result</h3><p class="delivery-copy">'+esc(preview.output)+'</p>' : '<p>The work product is excluded.</p>')+
     row(action('confirmInvitation','Start round','primary'),action('editInvitation','Edit invitation',''),action('read','Cancel',''))+'</section>';
 }
+export const replyDeadline = () => field('deadline', 'Reply by', '', 'datetime-local');
+export function humanSeats(people, roles = ['First reviewer', 'Second reviewer']) {
+  const choices = people.map((a) => option(a.id, a.name + ' · ' + a.username))
+    .join('');
+  return roles.map((role, i) => `<label class="field">${role}<select name="seat${i}" required><option value="">Choose a person</option>${choices}</select></label>`).join('');
+}
+
 function form(mode, t, profiles=[], resultReady) {
   const choice = mode === 'choice';
   const roles = mode==='advice'?[]:choice
@@ -65,8 +72,6 @@ function form(mode, t, profiles=[], resultReady) {
         i !== t.briefs?.findLast((b) => b.kind === 'draft')?.actor &&
         (!choice || i !== me)
     );
-  const choices = people.map((a) => option(a.id, a.name + ' · ' + a.username))
-    .join('');
   const requirements = [];
   if (people.length < roles.length) {
     const missing = roles.length - people.length;
@@ -82,10 +87,10 @@ function form(mode, t, profiles=[], resultReady) {
    row(action('read', 'Back to rounds')) : `
  ${mode === 'result' && !profiles.length ? '<p>No read-only agent is available. Choose two people to review the result.</p>' : ''}
  ${field('question', 'Question', '', 'text')}
- ${roles.map((role, i) => `<label class="field">${role}<select name="seat${i}" required><option value="">Choose a person</option>${choices}</select></label>`).join('')}
+ ${humanSeats(people, roles)}
  ${!choice&&profiles.length ? (mode==='advice'?panelFields(profiles):details('Invite agents',panelFields(profiles))) : ''}
  ${mode==='advice' ? '<label class="check"><input type="checkbox" name="shareResult"><span>Include the work product</span></label>' : ''}
- ${field('deadline', 'Reply by', '', 'datetime-local')}
+ ${replyDeadline()}
  ${choice ? '<h3>Your starting view</h3>' + fields(opinions) : ''}
  ${row(action('open-'+mode,mode==='advice'?'Preview invitation':'Start round','primary'), action('read', 'Cancel', ''))}`}</form>`;
 }

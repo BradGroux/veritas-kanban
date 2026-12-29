@@ -1,5 +1,6 @@
 import { requirements } from './connection-prd.js';
 import { demoFields } from './connection-demo.js';
+import { quorumRequest } from './connection-quorum.js';
 import { tutorial } from './connection-guide.js';
 import { z } from 'zod';
 import { fields, createFields, changes } from './connection-tasks.js';
@@ -17,6 +18,7 @@ const operations = {
   'task.update': ['Propose a task edit', proposal.extend({ fields: changes })],
   'prd.generate': ['Draft product requirements for owner review', proposal.extend({ fields: requirements })],
   'demo.record': ['Record a local example after approval', proposal.extend({ fields: demoFields })],
+  'quorum.request': ['Request a quorum review', proposal.extend({ fields: quorumRequest })],
   'guide.generate': ['Generate a tutorial for owner review', proposal.extend({ fields: tutorial })],
   'workflow.start': ['Request a saved procedure', proposal],
   status: ['Read a receipt', receipt],

@@ -73,6 +73,9 @@
                             "$ref": "#/components/schemas/Demo"
                           },
                           {
+                            "$ref": "#/components/schemas/Quorum"
+                          },
+                          {
                             "$ref": "#/components/schemas/Guide"
                           },
                           {
@@ -174,6 +177,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/Demo"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Quorum"
                           },
                           {
                             "$ref": "#/components/schemas/Guide"
@@ -1036,6 +1042,58 @@
               "failure",
               "recovery"
             ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Quorum": {
+        "type": "object",
+        "required": [
+          "action",
+          "edition",
+          "key",
+          "project",
+          "fields"
+        ],
+        "properties": {
+          "action": {
+            "const": "quorum.request"
+          },
+          "edition": {
+            "const": "1"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "fields": {
+            "type": "object",
+            "required": [
+              "revision",
+              "task",
+              "question"
+            ],
+            "properties": {
+              "revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "task": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$"
+              },
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
             "additionalProperties": false
           }
         },

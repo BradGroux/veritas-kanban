@@ -196,6 +196,29 @@ The [OpenAPI 2 draft](examples/local-actions.swagger.json) lists the local actio
 4. Only the authorized person in VERITAS can approve. A flow owner cannot approve through these routes.
 5. With a separate event subscription, use `next` to poll for the events below. Verify the signature before use. Keep the event ID to prevent duplicates. Send its ID and attempt as `event` and `attempt` to `ack` after processing. Save the returned cursor. Respect retry delays.
 
+### Request a quorum review
+
+Use this action for a task with a result, one to 200 checks and no earlier round. In **Connect an app**, choose **Request a quorum review** for its project. The person who issues the connection must also be the assigned reviewer. A task owner or brief author cannot start the round.
+
+Call `discover` and check for `quorum.request`. Send the following body to `POST /api/connections/caller/v1/quorum.request` with the [named action headers](#use-named-actions-locally). Replace the workspace, project, task number and revision. Use a new key for each request.
+
+```json
+{
+  "workspace": "WORKSPACE",
+  "project": "0",
+  "key": "pricing-1",
+  "fields": {
+    "task": "1",
+    "revision": "5",
+    "question": "Is the monthly price clear?"
+  }
+}
+```
+
+Open **View requests → Review request**. Check **Result and checks**, choose two different people, set **Reply by** and enter a reason safe to share with the app. Choose **Start round**. Reviewers answer in VERITAS. The assigned reviewer makes the final decision separately.
+
+A successful receipt means the round opened. It gives the caller no votes, answers or authority to approve the result. If the task changed, return the request and ask for a fresh revision. If a round already exists, continue it in **Results → Review rounds**. For an interrupted request, check the original receipt before retrying. Use **Check workspace receipt** to reconcile an uncertain opening.
+
 ### Draft product requirements
 
 In **Connect an app**, choose **Draft product requirements**. Select the project, save the connection code and resume the connection.

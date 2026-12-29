@@ -1,5 +1,6 @@
 import { requirements } from './connection-prd.js';
 import { demoFields, demoJobs } from './connection-demo.js';
+import { quorumRequest } from './connection-quorum.js';
 import { tutorial } from './connection-guide.js';
 import { workflowInput } from './public/workflow-input.js';
 import { randomBytes } from 'node:crypto';
@@ -21,6 +22,7 @@ const request = z.discriminatedUnion('action', [
   base.extend({ action: z.literal('task.create'), fields: createFields }),
   base.extend({ action: z.literal('prd.generate'), fields: requirements }),
   base.extend({ action: z.literal('demo.record'), fields: demoFields }),
+  base.extend({ action: z.literal('quorum.request'), fields: quorumRequest }),
   base.extend({ action: z.literal('guide.generate'), fields: tutorial }),
   base.extend({ action: z.literal('workflow.start'), fields }),
   base.extend({ action: z.literal('task.update'), fields: changes }),
@@ -41,7 +43,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
       const procedures = board?.sops ?? [];
       const eligible = procedures.some(s => s.version && !procedureProblem(s, board.actions, board.removedActions) && !s.agent &&
         !s.tools?.length && !s.allowed?.length && s.steps?.length && !s.steps.some(recipeStep));
-      return {version:1,caller:['task.create','task.update','guide.generate','prd.generate',...(demos.enabled ? ['demo.record'] : []),...(eligible?['workflow.start']:[])],
+      return {version:1,caller:['task.create','task.update','quorum.request', 'guide.generate','prd.generate',...(demos.enabled ? ['demo.record'] : []),...(eligible?['workflow.start']:[])],
         subscriber:['events.read'],worker:[],reviewer:[]};
     }
     runs.expire();
@@ -121,7 +123,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
         urgent: data.urgent === true,
         before: data.before,
       });
-    if (command === 'accept') return tasks.accept(u, grantId, job, data.revision, data.reason);
+    if (command === 'accept') return tasks.accept(u, grantId, job, data.revision, data.reason, data.quorum);
     if (command === 'return' || command === 'reject') {
       const item = tasks.preview(u, grantId, job);
       check(data.revision === item.revision, 'Open this proposal again.', 409);
@@ -165,13 +167,15 @@ export function connectionHost(dir, store, engines = [], capacity) {
           rules.maxMillis <= 120000 && rules.source === undefined && Array.isArray(rules.fields) &&
           rules.fields.length === keys.length && keys.every(k => rules.fields.includes(k)),
           'Enable local recording and review each demo request.');
-      } else if (rules.action === 'guide.generate' || rules.action === 'prd.generate') {
-        const keys = Object.keys(rules.action === 'prd.generate' ? requirements.shape : tutorial.shape);
+      } else if (['guide.generate', 'prd.generate', 'quorum.request'].includes(rules.action)) {
+        const quorum = rules.action === 'quorum.request';
+        const keys = Object.keys((quorum ? quorumRequest : rules.action === 'prd.generate' ? requirements : tutorial).shape);
         check(
           rules.edition === '1' && rules.approval === true && rules.maxCents === 0 &&
           rules.expires <= Date.now() + 900000 && rules.maxRequests <= 100 &&
           rules.source === undefined && Array.isArray(rules.fields) &&
           rules.fields.length === keys.length && keys.every(key => rules.fields.includes(key)),
+          quorum ? 'Allow only the task, revision and review question.' :
           'Allow only the fields for this draft type and review each request.'
         );
       } else
