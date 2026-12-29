@@ -146,6 +146,12 @@ export function definition() {
         responses: {
           200: {
             description: outputs[id] ? summary : 'Check receipt status before continuing.',
+            ...(validator.shape.fields ? {
+              headers: { Link: {
+                type: 'string',
+                description: 'Monitor this receipt. POST workspace and the receipt id as job with the same caller headers.',
+              } },
+            } : {}),
             schema: outputs[id] ?? receiptRef,
           },
           default: {

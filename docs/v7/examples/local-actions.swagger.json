@@ -339,6 +339,12 @@
         "responses": {
           "200": {
             "description": "Check receipt status before continuing.",
+            "headers": {
+              "Link": {
+                "type": "string",
+                "description": "Monitor this receipt. POST workspace and the receipt id as job with the same caller headers."
+              }
+            },
             "schema": {
               "$ref": "#/definitions/Receipt"
             }
@@ -433,6 +439,12 @@
         "responses": {
           "200": {
             "description": "Check receipt status before continuing.",
+            "headers": {
+              "Link": {
+                "type": "string",
+                "description": "Monitor this receipt. POST workspace and the receipt id as job with the same caller headers."
+              }
+            },
             "schema": {
               "$ref": "#/definitions/Receipt"
             }
@@ -525,6 +537,12 @@
         "responses": {
           "200": {
             "description": "Check receipt status before continuing.",
+            "headers": {
+              "Link": {
+                "type": "string",
+                "description": "Monitor this receipt. POST workspace and the receipt id as job with the same caller headers."
+              }
+            },
             "schema": {
               "$ref": "#/definitions/Receipt"
             }
@@ -731,6 +749,12 @@
         "responses": {
           "200": {
             "description": "Check receipt status before continuing.",
+            "headers": {
+              "Link": {
+                "type": "string",
+                "description": "Monitor this receipt. POST workspace and the receipt id as job with the same caller headers."
+              }
+            },
             "schema": {
               "$ref": "#/definitions/Receipt"
             }
@@ -829,6 +853,12 @@
         "responses": {
           "200": {
             "description": "Check receipt status before continuing.",
+            "headers": {
+              "Link": {
+                "type": "string",
+                "description": "Monitor this receipt. POST workspace and the receipt id as job with the same caller headers."
+              }
+            },
             "schema": {
               "$ref": "#/definitions/Receipt"
             }
@@ -917,6 +947,12 @@
         "responses": {
           "200": {
             "description": "Check receipt status before continuing.",
+            "headers": {
+              "Link": {
+                "type": "string",
+                "description": "Monitor this receipt. POST workspace and the receipt id as job with the same caller headers."
+              }
+            },
             "schema": {
               "$ref": "#/definitions/Receipt"
             }
@@ -1036,6 +1072,12 @@
         "responses": {
           "200": {
             "description": "Check receipt status before continuing.",
+            "headers": {
+              "Link": {
+                "type": "string",
+                "description": "Monitor this receipt. POST workspace and the receipt id as job with the same caller headers."
+              }
+            },
             "schema": {
               "$ref": "#/definitions/Receipt"
             }
@@ -1123,6 +1165,12 @@
         "responses": {
           "200": {
             "description": "Check receipt status before continuing.",
+            "headers": {
+              "Link": {
+                "type": "string",
+                "description": "Monitor this receipt. POST workspace and the receipt id as job with the same caller headers."
+              }
+            },
             "schema": {
               "$ref": "#/definitions/Receipt"
             }
