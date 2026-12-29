@@ -28,6 +28,8 @@ for (const dark of [false, true])
           name: 'Check totals',
           summary: 'Verify the cart',
           body: 'Compare unit prices.',
+          examples: 'Fictional cart details',
+          tests: 'Expected line totals',
         },
       ];
       api = async (k, v) => {
@@ -65,6 +67,7 @@ for (const dark of [false, true])
       await panel.locator('textarea').inputValue(),
       /Current profile[\s\S]*Compare unit prices/
     );
+    assert.equal(await panel.locator('textarea').inputValue(), 'Current profile\nCompare unit prices.');
     const picker = panel.getByLabel('Copy SOP instructions');
     const profile = panel.locator('textarea');
     const original = await profile.inputValue();
@@ -112,9 +115,12 @@ for (const dark of [false, true])
       output.push(elem.querySelector('[data-summary]').textContent);
       const details = document.createElement('details');
       details.open = true;
-      elem.prepend(details);
+      const draft = document.createElement('textarea');
+      draft.value = 'Unsaved limits';
+      details.append(draft);
+      elem.querySelector('[data-summary]').append(details);
       await elem.load();
-      output.push(elem.queue.unverified, typeof details.ontoggle);
+      output.push(elem.queue.unverified, typeof details.ontoggle, draft.isConnected && draft.value);
       details.open = false;
       const before = document.querySelector('aside [data-a="go:inbox"]');
       const write = Storage.prototype.setItem,
@@ -141,6 +147,7 @@ for (const dark of [false, true])
       'No eligible helpers.',
       true,
       'function',
+      'Unsaved limits',
       'Browser storage unavailable.',
       [],
       true,

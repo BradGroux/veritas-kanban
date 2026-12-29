@@ -31,18 +31,20 @@ class HelperPicker extends HTMLElement {
     const selected = this.picker.value;
     const focus = this.contains(document.activeElement);
     // Preserve an in-progress profile edit while checking capacity.
-    const editor = this.querySelector("details[open]");
+    const editor = this.querySelector("[data-summary] details[open]");
     if (editor) {
       editor.ontoggle = () => {
         if (!editor.open && editor.isConnected) {
-          this.draw(selected);
+          this.refreshOptions(this.picker.value);
           this.picker.focus({ preventScroll: true });
         }
       };
       return;
     }
-    this.draw(selected);
-    if (focus) this.picker.focus({ preventScroll: true });
+    // Updating availability must not close a comparison or move focus out of it.
+    const restoreFocus = focus && this.querySelector("[data-summary]").contains(document.activeElement);
+    this.refreshOptions(selected);
+    if (restoreFocus) this.picker.focus({ preventScroll: true });
   }
   options() {
     return assignments
@@ -74,6 +76,11 @@ class HelperPicker extends HTMLElement {
       btn("section:Plan", "Back to plan") +
       "</div>" + (this.candidates.some(c=>c.agent) ? "<vk-agent-comparison></vk-agent-comparison>" : "") + "</div>";
     this.picker = this.querySelector("select");
+    this.refreshOptions(selected, this.candidates);
+  }
+  refreshOptions(selected, candidates = this.options()) {
+    this.candidates = candidates;
+    this.picker.replaceChildren();
     for (const c of this.candidates) {
       this.picker.add(
         new Option(
@@ -239,7 +246,11 @@ class HelperPicker extends HTMLElement {
       t.executor = null;
     } else {
       const c = this.options().find((c) => c.key === this.picker.value);
-      if (!c || cannotEditBoard() || c.limits.length || t.s === 3) return;
+      if (!c || cannotEditBoard() || c.limits.length || t.s === 3) {
+        this.refreshOptions(this.picker.value);
+        this.picker.focus({ preventScroll: true });
+        return toast("Availability changed. Check the helper before assigning.");
+      }
       if (c.agent) t.executor = c.key;
       else {
         if (t.decision) changeWork(t);

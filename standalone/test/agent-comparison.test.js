@@ -142,6 +142,36 @@ test('private comparisons in procedures, helper selection and Mac coding control
     );
     assert.equal(await picker.inputValue(), before);
     assert.ok(await p.evaluate(() => !window.started && !db.tasks[0].executor));
+    if (!personal) {
+      await p.evaluate(() => document.querySelector('vk-helpers').load());
+      assert.equal(await p.locator('vk-helpers vk-agent-comparison details[open]').count(), 1);
+      const state = await picker.evaluate(el => {
+        const view = el.closest('vk-helpers');
+        return [view.queue, view.candidates.map(c=>c.limits), view.querySelector('details[open]')?.className];
+      });
+      assert.equal(state[0]?.unverified, undefined, JSON.stringify(state));
+      await picker.selectOption('My harness');
+      const assign = p.getByRole('button', {name: 'Set task agent'});
+      assert.equal(await assign.count(), 1, JSON.stringify(state));
+      // A route can disappear while the user is reading a report.
+      await p.evaluate(() => {
+        window.originalRoutes = session.engines;
+        session.engines = [];
+      });
+      await assign.press('Enter');
+      await p.getByText('Availability changed. Check the helper before assigning.').waitFor();
+      assert.ok(await p.evaluate(() => !task().executor));
+      assert.equal(await assign.count(), 0);
+      await p.evaluate(async () => {
+        session.engines = window.originalRoutes;
+        await document.querySelector('vk-helpers').load();
+      });
+      await picker.selectOption('My harness');
+      await assign.press('Enter');
+      await synced(p);
+      assert.equal(await p.evaluate(() => task().executor), 'My harness');
+      assert.equal(await p.evaluate(() => task().attempts?.length ?? 0), 0);
+    }
     await p.evaluate(() => action('sop'));
     await p.selectOption('select[name=format]', 'agent');
     await check(p.locator('fieldset[data-format=agent] vk-agent-comparison'));
