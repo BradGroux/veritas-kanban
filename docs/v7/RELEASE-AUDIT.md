@@ -363,6 +363,16 @@ To repeat the local route rollback, run `node --test test/private-https.test.js`
 3. Verify Homebrew, notarization, TestFlight, privacy disclosures, review access, Store approval and rollback. Follow the [Mac acceptance procedure](mac-acceptance.md). Keep hosted Actions disabled.
 4. Record human pilot comparisons and hands-on VoiceOver as deferred under #1950. Keep post-publication tag, tap, download and hosted playback checks separate.
 
+## After authorized publication
+
+Use a clean checkout of the approved revision. Record the results in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950) and link them from [#2372](https://github.com/BradGroux/veritas-kanban/issues/2372). Stop on any mismatch and identify the affected channel.
+
+1. Run `node scripts/validate-release.mjs --source-only --github` to check the public tag, stable release status and release notes. Download `VERITAS-7.0.0-mac.zip` from the release into a fresh directory. Compare `shasum -a 256 VERITAS-7.0.0-mac.zip` with the approved ZIP hash in #1950 and any published checksum. Verify the extracted app’s signature and source revision before launching it.
+2. Repeat the [Homebrew installation check](../../mac/README.md#check-the-staged-homebrew-cask) from the published tap. On a separate Mac profile, install from the Mac App Store and compare the version, build, signing identity and receipt with the Apple approval record. The Store download has its own identity.
+3. Follow the [web setup instructions](../../standalone/README.md) from the published tag, including the [Compose path](CONTAINERS.md). Verify the reported version, a clean start and reopening saved work after a restart.
+4. Check the 24 public file links tracked in [#2545](https://github.com/BradGroux/veritas-kanban/issues/2545), the launch and round links on both landing pages, and all seven tagged links in the [release notes](../releases/v7.0.0.md). Check the destination headings, including ChatGPT and launch.
+5. Record the Pages revision and compare the hosted video hash, player source and social preview with the approved media. Play the public demo to the end and record its duration and any errors.
+
 ## Engineering results before integration
 
 The launch-pricing changes in `ce56fbdd` passed 291 standalone tests on the second full run. The first run exposed the old gallery references and two navigation tests that depended on a particular task title. The separate Pi fixture still sent the previous scenario in two streamed fragments. After correcting that fixture, all four Pi 1.10.0 loopback cases passed. The additional run of every suite with a WebKit option passed 58 tests across Chromium and WebKit 27.2. These counts overlap.

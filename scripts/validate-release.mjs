@@ -60,7 +60,7 @@ function usage() {
 
 Options:
   --version <version>      Validate a specific version. Defaults to package.json version.
-  --github                 Validate v<version> tag and GitHub release.
+  --github                 Validate v<version> tag and stable GitHub release.
   --repo <owner/repo>      GitHub repository for --github. Defaults to package.json repository.
   --skip-build-output      Skip local dist artifact checks.
   --native-evidence <file> Candidate-bound packaged macOS evidence report.
@@ -792,7 +792,12 @@ async function main() {
         check(
           `GitHub release is published: ${tagName}`,
           releaseJson.isDraft === false,
-          releaseJson.isDraft ? 'draft release' : 'published'
+          `isDraft=${releaseJson.isDraft}`
+        );
+        check(
+          `GitHub release is stable: ${tagName}`,
+          releaseJson.isPrerelease === false,
+          `isPrerelease=${releaseJson.isPrerelease}`
         );
         check(
           `GitHub release body matches ${releaseBodyFile}`,

@@ -183,13 +183,20 @@ Use the verified GitHub ZIP from the frozen checkout. Set `tap` to the local tap
   grep -Fx 'cask "veritas" do' "$cask"
   grep -Fx '  version "7.0.0"' "$cask"
   grep -Fx '  url "https://github.com/BradGroux/veritas-kanban/releases/download/v#{version}/VERITAS-#{version}-mac.zip"' "$cask"
+  grep -Fx '  depends_on macos: :sonoma' "$cask"
   grep -Fx '  app "VERITAS.app"' "$cask"
+  grep -Fx '  version "6.4.0"' "$tap/Casks/veritas-kanban.rb"
+  git -C "$tap" diff --exit-code HEAD -- Casks/veritas-kanban.rb
   test "$(grep -E '^[[:space:]]*sha256[[:space:]]' "$cask")" = "  sha256 \"$digest\""
   printf 'Matched GitHub ZIP %s\n' "$digest"
 )
 ```
 
 Compare the printed hash with the ZIP hash recorded for [the frozen candidate](../docs/v7/mac-acceptance.md#freeze-the-candidate). Stop on any mismatch. Review the full cask before updating its pin. The Store package and receipt have separate checks. After publication, repeat the comparison with the public download and published tap. Record the installation results on [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950).
+
+Run these checks in an isolated Homebrew installation on macOS Sonoma or later. Keep the existing 6.4 cask and its data intact. Before publication, use the staged tap and a disposable cache seeded with the verified ZIP. Run `brew audit --cask --strict bradgroux/tap/veritas` and install the cask in a separate app directory. Compare the installed bundle with a fresh extraction of the verified ZIP. Check the signature, Gatekeeper result and source revision. Stop if Homebrew tries to replace the earlier app.
+
+After publication, use the published tap and an empty cache. Run `brew fetch --cask --force bradgroux/tap/veritas`. Check the downloaded archive against the recorded ZIP hash before repeating the install and bundle comparison. Keep the two sets of results separate.
 
 ### Store package errors
 
