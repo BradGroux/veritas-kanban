@@ -97,7 +97,7 @@ export function catalog({ list, button, configure, load, check, ready }) {
           return;
         }
         if (!live() || !results.contains(row)) return;
-        if (answer.version !== 1 || !answer[role]?.includes(action)) {
+        if (answer?.version !== 1 || !Array.isArray(answer[role]) || !answer[role].includes(action)) {
           status.textContent =
             action === 'workflow.start'
               ? 'Publish an eligible procedure first.'

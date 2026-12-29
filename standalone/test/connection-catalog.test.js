@@ -39,6 +39,27 @@ test('separate owner discovery, role preview and paused activation in both theme
     const press = (name) => panel.getByRole('button', { name, exact: true }).press('Enter');
     await press('View connections');
     await press('Browse connections');
+    await panel.getByRole('heading', { name: 'Connection catalog' }).waitFor();
+    const routes = {
+      caller: ['task.create', 'task.update', 'workflow.start'],
+      subscriber: ['events.read'],
+      worker: ['work.run'],
+      reviewer: ['review.respond'],
+    };
+    const labels = await panel.locator('small').allTextContents();
+    const expected = Object.entries(routes).flatMap(([role, actions]) =>
+      actions.map(action => role + ' · ' + action + ' · App compatibility unverified')
+    );
+    assert.deepEqual(labels.filter(label => label.includes(' · App compatibility')), expected);
+    for (const label of expected) {
+      const row = panel.locator('section').filter({ has: page.getByText(label, { exact: true }) }).last();
+      if (/^(worker|reviewer) ·/.test(label)) {
+        assert.match(await row.innerText(), /Unavailable until this role passes verification/);
+        assert.equal(await row.getByRole('button').count(), 0);
+      } else {
+        assert.deepEqual(await row.getByRole('button').allTextContents(), ['Check local access']);
+      }
+    }
     const file = panel.locator('[type=file]');
     const select = async (data) =>
       file.setInputFiles({
@@ -62,6 +83,12 @@ test('separate owner discovery, role preview and paused activation in both theme
     await press('Check local access');
     await panel.getByText(dark ? /Sign in as the local owner/ : /Could not reach the local host/).waitFor();
     assert.doesNotMatch(await panel.innerText(), /example private detail|Checking requests/);
+    await page.route(endpoint, route => route.fulfill({
+      json: { version: 1, caller: 'task.update', subscriber: 'events.read' },
+    }), { times: 1 });
+    await press('Check local access');
+    await panel.getByText('This host does not offer that action.', { exact: true }).waitFor();
+    assert.equal(await panel.getByRole('button', { name: 'Preview access' }).count(), 0);
     await press('Check local access');
     await press('Preview access');
     assert.equal(await panel.getByLabel('App name').inputValue(), app.name);
