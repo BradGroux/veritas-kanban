@@ -464,7 +464,7 @@ The client prints the first receipt and waits 30 seconds. Add a second open task
 
 If a request is waiting, check the owner’s Inbox before retrying. If access has expired or the connection has been revoked, stop and ask the owner to check the original receipt. If a download is blocked, check that the approved result is still shared with that receipt.
 
-**Can VERITAS send work to Muse?** Meta describes [connecting services to Muse](https://www.meta.com/en-gb/help/superintelligence/1687253048996149/) and a [model API](https://ai.meta.com/llama/). We found no documented way for this workspace to assign a job to a personal Muse agent, cancel it and verify its reply. Reverse delegation stays off. A receipt cannot count as a review vote. Keep imported comments as advice.
+**Can VERITAS send work to Muse?** No. [Muse connectors](https://www.meta.com/en-gb/help/superintelligence/1687253048996149/) let Muse call other services. VERITAS cannot assign a job to your personal Muse agent, cancel the job or verify its reply. Treat imported comments as advice. A receipt does not count as a review vote.
 
 ## Share an approved result
 
