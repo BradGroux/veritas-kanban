@@ -51,9 +51,20 @@ test('local owner chooses each checklist worker, checks the packet and revokes a
       });
     await panel.getByText('- [ ] Check price in Québec', { exact: true }).waitFor();
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const receipt = await panel.getByText(/^Receipt .* · succeeded$/).innerText();
+    const id = receipt.slice('Receipt '.length, -' · succeeded'.length);
+    assert.ok(id);
     await press('Back to connections');
-    await press('View requests');
-    await panel.getByText(/· succeeded/).waitFor();
+    // The old connection buttons stay in the DOM, disabled, until the list returns.
+    await panel.getByRole('button', { name: 'Back to connections' }).waitFor({ state: 'detached' });
+    const active = panel.locator('section.section').filter({
+      has: p.getByRole('heading', { name: worker + ' · active', exact: true }),
+    });
+    await active.getByRole('button', { name: 'View requests' }).press('Enter');
+    await active.getByText(/· succeeded/).waitFor();
+    await active.getByText('Request details', { exact: true }).press('Enter');
+    assert.equal(await active.locator('details[open] p').innerText(),
+      'Source · ' + worker + '\nRequest attempt · ' + id);
     assert.equal(await panel.getByText('Replace code').count(), 0);
     const blocked = await p.evaluate(async (text) => {
       const send = (command, extra = {}) =>
