@@ -44,11 +44,13 @@ Leave the earlier app and database intact. Read the [migration runbook](https://
 
 Open **Settings → Find settings → Backups & maintenance**. Choose **Download personal backup**. Keep the file private. It’s unencrypted and can include a task draft even if you never chose Create task. Finish saving other edits before you download.
 
-Under **Check a backup**, select the file. Compare the counts with the original board. On the new device, open a fresh Personal Board and check the same file. Choose **Restore on this fresh board** to replace the starter board. Reopen it offline and compare history and files before retiring the original.
+If your tasks have linked recordings, the backup includes the videos and their guides in one .vkbackup file. Otherwise you get a JSON file. A separate **Recording backup** covers visible task recordings on the same board. Use the personal backup to move to another Mac.
+
+Under **Check a backup**, select the file. Compare the counts with the original board. On the new device, open a fresh Personal Board and check the same file. Choose **Restore on this fresh board** to replace the starter board. Reopen it offline and compare history and files. Check that linked videos play and their guides open before retiring the original.
 
 ## How do I clear a personal board?
 
-Open Personal Board and back up your work first. If you saved an OpenAI key in Keychain, erasing the board leaves it there. To remove it, choose **Workspace → Disconnect OpenAI**. Then choose **Workspace → Erase Personal Board** and review the confirmation. This permanently clears local work in the Mac app. It leaves team workspaces, browser boards and exported files intact.
+Open Personal Board and back up your work first. If you saved an OpenAI key in Keychain, erasing the board leaves it there. To remove it, choose **Workspace → Disconnect OpenAI**. Then choose **Workspace → Erase Personal Board** and review the confirmation. This permanently clears the personal board and its local recordings. If the app cannot confirm removal, reopen the board to check. Team workspaces, browser boards, exported files and backups stay intact.
 
 [Privacy policy](PRIVACY.md)
 
