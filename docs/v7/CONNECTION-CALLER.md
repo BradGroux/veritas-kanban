@@ -188,13 +188,46 @@ For a separate client that checks work, see [Connect a local reviewer](examples/
 
 ## Use named actions locally
 
-The [OpenAPI 2 draft](examples/local-actions.swagger.json) describes twelve local actions. Each uses POST under `/api/connections/caller/v1/`. Send the exact server origin in `Origin`, your temporary code in `X-Veritas-Caller` and a JSON body with `workspace`. Leave out cookies. The path selects the action.
+The [OpenAPI 2 draft](examples/local-actions.swagger.json) lists the local actions. Each uses POST under `/api/connections/caller/v1/`. Send the exact server origin in `Origin`, your temporary code in `X-Veritas-Caller` and a JSON body with `workspace`. Leave out cookies. The path selects the action.
 
 1. Call `discover` to read the project, revision and permissions.
 2. For `task.create`, `task.update` or `workflow.start`, send the same key, project and fields as the client above. Omit action and edition. A procedure request proposes a task with the saved checklist. It does not run an agent.
 3. Use the returned ID as `job` for `status`, `decision`, `attachment` or `cancel`. Use `history` to list receipts. If a response is lost, repeat the identical request with the same key. If access ends, ask the owner to check the receipt before starting again.
 4. Only the authorized person in VERITAS can approve. A flow owner cannot approve through these routes.
 5. With a separate event subscription, use `next` to poll for the events below. Verify the signature before use. Keep the event ID to prevent duplicates. Send its ID and attempt as `event` and `attempt` to `ack` after processing. Save the returned cursor. Respect retry delays.
+
+### Draft product requirements
+
+In **Connect an app**, choose **Draft product requirements**. Select the project, save the connection code and resume the connection.
+
+Call `discover` and check that `caller` includes `prd.generate`. Send this example to `POST /api/connections/caller/v1/prd.generate` with the [named action headers](#use-named-actions-locally). Replace the workspace, project and revision with your own values. Use a new key for each draft.
+
+```json
+{
+  "workspace": "WORKSPACE",
+  "project": "0",
+  "key": "renewal-1",
+  "fields": {
+    "title": "Show subscription renewal dates",
+    "revision": "5",
+    "audience": "Account owners",
+    "problem": "Buyers cannot see the next charge date.",
+    "promise": "Show the next renewal date.",
+    "exclusions": "No billing changes.",
+    "failure": "The order page and receipt disagree.",
+    "outcome": "The buyer can find the renewal date.",
+    "proof": "Compare the order page with the receipt.",
+    "verifier": "Billing lead",
+    "rollback": "Restore the earlier order page."
+  }
+}
+```
+
+In this example, only `rollback` is optional. See the [request schema](task-caller.openapi.json) for other optional fields.
+
+The owner opens **View requests → Review request**, checks the destination and draft, and enters a reason. Choose **Return for changes** to send it back or **Create task with brief** to save the first draft. This creates one task with one outcome. The requirements still need review.
+
+Open **Plan → Edit brief** to revise the draft and add outcomes. Choose **Save edition** to keep both versions. Follow the [planning guide](planning/apply.md) to link tasks and preview the work. Creating the draft does not apply the plan or run an agent.
 
 ### Generate a tutorial
 

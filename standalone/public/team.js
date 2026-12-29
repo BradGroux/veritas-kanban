@@ -846,10 +846,10 @@ customElements.define("vk-callers", class extends HTMLElement {
           print("Proposed",value);
           parent.append(section);
         }
-      } else if(item.guide){
-        body.textContent="Tutorial for "+item.guide.audience;
+      } else if(item.guide || item.prd){
+        body.textContent=item.prd ? "Product requirements · Draft" : "Tutorial for "+item.guide.audience;
         parent.append(title,body);
-        for(const field of item.guide.sections){
+        for(const field of (item.prd ?? item.guide).sections){
           const section=document.createElement("section");
           section.className="section stack";
           const heading=document.createElement("h3");
@@ -892,8 +892,8 @@ customElements.define("vk-callers", class extends HTMLElement {
       };
       if (item.stale) message.textContent = "The project changed. Ask the app for a new request.";
       else {
-        message.textContent = item.guide ? "Review the draft. Creating the task saves it in Results." : item.previous ? "Review the changes before updating this task." : "Review the task before adding it to the project.";
-        button(actions, item.guide?"Create task with guide":item.workflow?"Start workflow":item.previous ? "Update task" : "Create task", () => decide("accept"), "primary");
+        message.textContent = item.prd ? "Creating the task saves your draft in Plan. You can edit it before submitting it for review." : item.guide ? "Review the draft. Creating the task saves it in Results." : item.previous ? "Review the changes before updating this task." : "Review the task before adding it to the project.";
+        button(actions, item.prd?"Create task with brief":item.guide?"Create task with guide":item.workflow?"Start workflow":item.previous ? "Update task" : "Create task", () => decide("accept"), "primary");
       }
       button(actions, "Return for changes", () => decide("return"));
       button(actions, "Reject", () => decide("reject"));
@@ -975,7 +975,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       form.className="stack";
       form.innerHTML=`<label class="field">App name<input name="caller" required maxlength="128" autocomplete="off"></label>
         <label class="field">Project<select required name="project">${db.projects.map((name,i)=>name&&!db.archived?.includes(i)?`<option value="${i}">${esc(name)}</option>`:"").join("")}</select></label>
-        <label class="field">Allow requests to<select name="action"><option value="task.create">Create tasks</option><option value="task.update">Update tasks</option><option value="guide.generate">Generate a tutorial</option></select></label>
+        <label class="field">Allow requests to<select name="action"><option value="task.create">Create tasks</option><option value="task.update">Update tasks</option><option value="guide.generate">Generate a tutorial</option><option value="prd.generate">Draft product requirements</option></select></label>
         <label class="field">Fields<select name="scope"><option value="title">Title</option><option value="both">Title and description</option></select></label>
         <label class="field">Input<select name="mode"><option value="request">Task request</option><option value="event">Local webhook</option></select></label>
         <div class="stack" data-mapping></div>
@@ -1018,14 +1018,17 @@ customElements.define("vk-callers", class extends HTMLElement {
         const {action,scope,mode}=form.elements;
         const hint=document.createElement("p");
         hint.hidden=true;
-        hint.textContent="The app supplies the title, audience, setup, step, expected result, failure and recovery. Review each guide before saving it in a new task’s Results.";
+        const tutorialHint="The app supplies the title, audience, setup, step, expected result, failure and recovery. Review each guide before saving it in a new task’s Results.";
         action.closest("label").after(hint);
         action.addEventListener("change",()=>{
-          const guide=action.value==="guide.generate";
-          hint.hidden=!guide;
-          scope.disabled=scope.closest("label").hidden=guide;
-          mode.disabled=mode.closest("label").hidden=guide;
-          if(guide)mode.value="request";
+          const draft=action.value==="guide.generate" || action.value==="prd.generate";
+          hint.textContent=action.value==="prd.generate"
+            ? "The app supplies the requirements, an outcome and a way to check it. Review the draft before saving it in a new task’s Plan."
+            : tutorialHint;
+          hint.hidden=!draft;
+          scope.disabled=scope.closest("label").hidden=draft;
+          mode.disabled=mode.closest("label").hidden=draft;
+          if(draft)mode.value="request";
         });
       }
       const source=sourceEditor(form,session.revision);
@@ -1036,6 +1039,11 @@ customElements.define("vk-callers", class extends HTMLElement {
         const fields=["title","revision"];
         if(executor)fields.push("executor");
         if(action==="guide.generate") fields.push("audience","setup","step","check","failure","recovery");
+        if(action==="prd.generate") fields.push(
+          "audience","problem","promise","exclusions","failure","evidence","baseline","limits","deadline",
+          "question","answerer","cost","impact","alternatives","recovery","data","load","dependencies",
+          "compatibility","rollback","outcome","proof","verifier"
+        );
         if(scope==="both") fields.push("desc");
         if(action==="task.update") fields.push("task");
         const selected=action==="workflow.start"?choices.find(c=>String(c.i)===form.elements.workflow.value):null;
@@ -1092,7 +1100,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           const heading=document.createElement("h3");
           const description=document.createElement("p");
           heading.textContent=entry.caller+" · "+(db.projects[Number(entry.project)]||"Project unavailable");
-          description.textContent=({"task.update":"Update task","task.create":"Create task","guide.generate":"Generate a tutorial","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+new Date(entry.expires).toLocaleTimeString();
+          description.textContent=({"task.update":"Update task","task.create":"Create task","guide.generate":"Generate a tutorial","prd.generate":"Draft product requirements","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+new Date(entry.expires).toLocaleTimeString();
           row.append(heading,description);
           button(controls(row),"Review request",()=>review(row,entry.grantId,entry.id));
           list.append(row);
@@ -1148,7 +1156,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           ${blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${esc(usage)} · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${app.action==="review.read"?"Read-only review":worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
+          <small>${app.action==="review.read"?"Read-only review":worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
           ${worker || app.subscription ? "" : "<small>App access only · No verified individual sender</small>"}`;
         if(app.source){
           const source=document.createElement("p");

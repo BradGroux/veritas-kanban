@@ -78,6 +78,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/connections/caller/v1/discover` | [Read granted access](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/task.create` | [Propose a task](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/task.update` | [Propose a task edit](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/prd.generate` | [Draft product requirements for owner review](v7/CONNECTION-CALLER.md#draft-product-requirements) |
 | POST | `/api/connections/caller/v1/guide.generate` | [Generate a tutorial for owner review](v7/CONNECTION-CALLER.md#generate-a-tutorial) |
 | POST | `/api/connections/caller/v1/workflow.start` | [Request a saved procedure](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/status` | [Read a receipt](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
