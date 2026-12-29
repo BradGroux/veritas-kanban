@@ -1700,3 +1700,17 @@ test("Share one verified agent failure without disclosing private messages or gr
     assert.throws(()=>submit(latest,data,randomUUID(),queue),/selected agent session/);
   }
 });
+
+test("Home agent polling preserves the idle deadline while owner actions renew it", async (t) => {
+  const { server } = await fixture(t);
+  const post = await connect(server, "setup");
+  const db = new DatabaseSync(join(server.dir, "veritas.sqlite"));
+  t.after(() => db.close());
+  const deadline = Date.now() + 60_000;
+  db.prepare("UPDATE sessions SET idle=?").run(deadline);
+  const idle = () => db.prepare("SELECT idle FROM sessions").get().idle;
+  await post("agent/controls", { action: "read" });
+  assert.equal(idle(), deadline);
+  await post("agent/controls", { action: "pause" });
+  assert.ok(idle() > deadline);
+});

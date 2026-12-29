@@ -621,6 +621,7 @@ async function handle(req, res) {
       action !== "activity" &&
       action !== "audit" &&
       action !== "squad" &&
+      (action !== "agent/controls" || data.action !== "read") &&
       action !== "agent/status" &&
       action !== "agent/capacity" &&
       action !== "agent/attempts" &&
