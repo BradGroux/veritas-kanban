@@ -47,10 +47,12 @@ export function editGuide(parent, take, video, previous = [], earlier = []) {
     row.querySelector('[data-up]').onclick = () => {
       list.insertBefore(row, row.previousElementSibling);
       refresh();
+      row.querySelector('[name=title]').focus();
     };
     row.querySelector('[data-down]').onclick = () => {
       list.insertBefore(row.nextElementSibling, row);
       refresh();
+      row.querySelector('[name=title]').focus();
     };
     const defaults = {
       title: c.control,

@@ -63,6 +63,7 @@ test('demo recording requires owner approval and keeps both scenes on the chosen
     const { id: job } = await send('demo.record', { project, key: 'training', fields });
     await press('View requests');
     await press('Review request');
+    await panel.getByText(/Chrome on the team server/).waitFor();
     await panel.getByText('VK-' + id + ' · Launch walkthrough').waitFor();
     await panel.getByText(dark ? 'Open Skills · Dark' : 'Send to review · Light').waitFor();
     await panel.getByText(dark ? /Open Skills in the Library/ : /Check launch pricing/).waitFor();

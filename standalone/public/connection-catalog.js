@@ -40,7 +40,7 @@ export const profiles = [
     'caller',
     'demo.record',
     'Record a demo',
-    'Review a sample scene and its destination before recording locally. The requesting app cannot download the recording.',
+    'Review a sample scene and its destination before Chrome records on the team server. The requesting app cannot download the recording.',
   ],
   [
     'caller',

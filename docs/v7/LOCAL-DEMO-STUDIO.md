@@ -1,8 +1,16 @@
 # Record a browser walkthrough locally
 
-Use a test workspace and fictional text. This development version runs Chrome on the same computer as VERITAS. It supports VERITAS and local copies of trusted static web apps. It cannot use an existing account or a live server.
+Use fictional data. Choose where to work before you start.
+
+- **Web and Mac apps.** Use the planner to prepare and download steps or attach a finished video to a task. Neither the browser tab nor the Mac app records your desktop. For a native Mac step, make a separate screen recording and attach it to the task.
+- **Local studio.** Run Studio on the computer where you want to record. It opens Chrome with a fresh test workspace or a trusted local copy of a static web app. It cannot reuse a signed-in session or record a live server.
+- **Team connections.** An owner can approve [a sample recording on a configured team server](CONNECTION-CALLER.md#record-a-demo). Chrome runs on that server. The connection supports only the review and Skills examples. It cannot run a downloaded plan.
+
+## Prepare and record a plan
 
 To prepare a plan in VERITAS, choose **Record demo** under **Project options**, **Task actions** or **Library → Skills**. The starting page follows where you opened the planner. On a task, you can also use **Results → Task recordings**. The following steps use the separate local studio to rehearse and record.
+
+Use Tab and Shift+Tab to move between controls. Press Enter on a button or to expand **Test setup**. After adding or moving a step, type in **Button or field name**. During a run, press Enter on **Stop** to interrupt it. After a successful rehearsal, focus moves to **Record**.
 
 1. From the source checkout, open `standalone` with the project dependencies installed. You need Chrome, Playwright, FFmpeg and ffprobe. Run `npm run demo`.
 2. In **Test setup**, select a downloaded plan or use the fields to plan a walkthrough. Use `local` for the environment and `example` for the data set. Choose `project`, `library` or `task` for the start. The task is “Check launch pricing”.
