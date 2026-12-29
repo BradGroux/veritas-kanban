@@ -1979,13 +1979,13 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
         return rounds().exchange({workspace,shared,revision,accounts},principal,task,round,reply);
       });
     },
-    reviewRound(u, input) {
+    reviewRound(u, input, connection) {
       return transaction(() => {
         const member=get("SELECT id,role,credential FROM users WHERE slot=?", u.slot);
         check(member?.id===u.id && member.role===u.role && member.credential===u.credential, "Account changed.",403);
         const state=read(u);
         if (input.command !== "inbox") activeTask(state.shared,z.int().nonnegative().parse(input.task));
-        return rounds().handle(state,u.id,input);
+        return rounds().handle(state,u.id,input,connection);
       });
     },
     taskOperation,

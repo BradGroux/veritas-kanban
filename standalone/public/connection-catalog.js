@@ -14,6 +14,12 @@ export const profiles = [
   ],
   [
     'caller',
+    'quorum.request',
+    'Request a quorum review',
+    'The app proposes a question. The assigned reviewer chooses two people and a deadline.',
+  ],
+  [
+    'caller',
     'guide.generate',
     'Generate a tutorial',
     'Incoming tutorial facts. Review the guide before creating a task with the draft in Results.',

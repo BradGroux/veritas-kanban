@@ -181,7 +181,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     try{const result=fn();sql.exec('COMMIT');return result;}
     catch(error){sql.exec('ROLLBACK');throw error;}
   }
-  function run(state, actor, input) {
+  function run(state, actor, input, connection) {
     const now = clock(),
       accounts = state.accounts,
       board = state.shared;
@@ -307,7 +307,9 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
         save();
       }
       r = {
-        id: randomUUID(),
+        // Only the host can bind an opening to a connection receipt. A caller
+        // cannot choose the ID through the ordinary review command.
+        id: connection?.job ?? randomUUID(),
         mode,
         seats,
         ...(panel ? {panel, agentReplies:{},invitations:Object.fromEntries(panel.profiles.map(p=>[p.id,randomUUID()]))} : {}),
@@ -530,7 +532,13 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       need(!issue, issue);
     },
     exchange:(...args)=>transaction(()=>exchange(...args)),
-    handle:(...args)=>transaction(()=>run(...args)),
+    handle: (state, actor, input, connection) => transaction(() => {
+      const response = run(state, actor, input, connection);
+      // A failed owner decision rolls back the invitation. If the host stops
+      // after the commit, reconciliation reads the same round by receipt ID.
+      connection?.beforeCommit();
+      return response;
+    }),
     close: () => sql.close(),
   };
 }

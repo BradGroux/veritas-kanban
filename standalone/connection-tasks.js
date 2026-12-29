@@ -1,4 +1,5 @@
 import { requirements, requirementsDraft } from './connection-prd.js';
+import { quorumRequest, quorumPreview, openQuorum, recoverQuorum } from './connection-quorum.js';
 import { tutorial, tutorialDraft } from './connection-guide.js';
 import { adapters, helperChoices } from './public/assignments.js';
 import { procedureProblem } from './public/playbooks.js';
@@ -41,15 +42,16 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
         'Only the assigned owner can review this request. For an older request, cancel and resubmit.', 403);
     }
     check(
-      ['task.create', 'task.update', 'workflow.start', 'guide.generate', 'prd.generate'].includes(request.action) &&
+      ['task.create', 'task.update', 'workflow.start', 'quorum.request', 'guide.generate', 'prd.generate'].includes(request.action) &&
         policy.approval &&
         policy.maxCents === 0,
       'Choose a task request.'
     );
     const updating = request.action === 'task.update';
     const guide = request.action === 'guide.generate';
+    const quorum = request.action === 'quorum.request';
     const prd = request.action === 'prd.generate';
-    const schema = prd ? requirements : guide ? tutorial : updating ? changes : request.action === 'task.create' ? createFields : fields;
+    const schema = quorum ? quorumRequest : prd ? requirements : guide ? tutorial : updating ? changes : request.action === 'task.create' ? createFields : fields;
     const { title, desc, revision, task, executor } = schema.parse(request.fields);
     const state = store.read(owner),
       project = Number(request.project);
@@ -71,12 +73,16 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
         409
       );
     const prior =
-      updating &&
+      (updating || quorum) &&
       state.shared.tasks.find(
         (t) => t.id === Number(task) && t.p === project && ['', 'backlog'].includes(t.bin ?? '')
       );
-    check(!updating || prior, 'Task unavailable in this project.', 409);
+    check((!updating && !quorum) || prior, 'Task unavailable in this project.', 409);
     return {
+      ...(quorum ? {
+        task: prior.id,
+        quorum: quorumPreview(store, state, owner, prior, request.fields.question),
+      } : {}),
       ...(updating
         ? {
             task: prior.id,
@@ -104,7 +110,7 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
       stale: Number(revision) !== state.revision,
     };
   }
-  function accept(owner, grant, job, revision, reason) {
+  function accept(owner, grant, job, revision, reason, selection) {
     const item = preview(owner, grant, job);
     if (item.receipt.status === 'succeeded') return item.receipt;
     check(
@@ -112,6 +118,7 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
       'The project changed. Request a new preview.',
       409
     );
+    if (item.quorum) return openQuorum(store, runs, owner, grant, job, item, reason, selection);
     const command = item.task
       ? {
           workspace: store.workspace,
@@ -170,6 +177,8 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
       'Choose a run that needs reconciliation.',
       409
     );
+    if (request.action === 'quorum.request')
+      return recoverQuorum(store, runs, owner, grant, job, receipt, request);
     const { receipt: proof } = store.migrationReceipt(owner, job);
     check(proof, 'No matching workspace receipt. Check the original account.', 409);
     if (receipt.status === 'running') runs.advance(grant, job, 'uncertain', owner);

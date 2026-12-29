@@ -821,7 +821,37 @@ customElements.define("vk-callers", class extends HTMLElement {
       const identity = document.createElement("small");
       identity.textContent = "This request identifies the app only. No individual sender was verified.";
       parent.append(text, identity);
-      if(item.previous){
+      let reviewers, due;
+      if(item.quorum){
+        title.textContent="VK-"+item.task+" · "+item.title;
+        body.textContent=item.quorum.question;
+        parent.append(title,body);
+        if(!item.stale&&!item.quorum.blocked){
+          const details=document.createElement("details");
+          details.className="project-guide";
+          const summary=document.createElement("summary");
+          summary.innerHTML="Result and checks "+I("ChevronDown");
+          const output=document.createElement("p");
+          output.className="delivery-copy";
+          output.textContent=item.quorum.output;
+          const checks=document.createElement("ul");
+          for(const label of item.quorum.checks){
+            const li=document.createElement("li");
+            li.textContent=label;
+            checks.append(li);
+          }
+          details.append(summary,output,checks);
+          parent.append(details);
+          const {humanSeats,replyDeadline}=await import("./round-panel.js");
+          if(!ready())return;
+          const selection=document.createElement("div");
+          selection.className="stack";
+          selection.innerHTML=humanSeats(item.quorum.choices)+replyDeadline();
+          reviewers=selection.querySelectorAll("select");
+          due=selection.querySelector("input");
+          parent.append(selection);
+        }
+      } else if(item.previous){
         const task=document.createElement("h3");
         task.textContent="VK-"+item.task+" · "+item.previous.title;
         parent.append(task);
@@ -883,6 +913,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       }
       const terms=document.createElement("p");
       terms.textContent="No charge · Expires "+new Date(item.expires).toLocaleString()+". The app receives the task number, revision and your decision. No task content is returned.";
+      if(item.quorum) terms.textContent="No charge · Expires "+new Date(item.expires).toLocaleString()+". The app receives your reason and the request status. Review responses stay private.";
       parent.append(terms);
       const reason=document.createElement("label");
       reason.className="field";reason.textContent="Reason shared with "+item.caller;
@@ -900,7 +931,23 @@ customElements.define("vk-callers", class extends HTMLElement {
       const actions = controls(parent);
       const decide = async (command) => {
         if(!note.value.trim()){message.textContent="Give the app a reason for your decision.";note.focus();return;}
-        const reply = await call(command, { grantId, job, revision: item.revision,reason:note.value.trim() });
+        let quorum;
+        if(item.quorum&&command==="accept"){
+          const seats=Array.from(reviewers,pick=>pick.value);
+          const deadline=new Date(due.value).getTime();
+          if(!seats[0]||!seats[1]||seats[0]===seats[1]){
+            message.textContent="Choose two different reviewers.";
+            reviewers[seats[0]?1:0].focus();
+            return;
+          }
+          if(!(deadline>Date.now())){
+            message.textContent="Choose a future deadline.";
+            due.focus();
+            return;
+          }
+          quorum={seats,deadline};
+        }
+        const reply = await call(command, { grantId, job, revision: item.revision,reason:note.value.trim(),quorum });
         await load();
         if(item.demo && command==="accept"){
           message.textContent = reply.status==="running"
@@ -909,10 +956,13 @@ customElements.define("vk-callers", class extends HTMLElement {
             : "Check the recording status in View requests before trying again.";
           return;
         }
-        message.textContent = reply.status === "succeeded" ? (item.previous ? "Task updated." : "Task created.") : command==="return"?"Returned for changes.":"Request rejected.";
+        message.textContent = reply.status === "succeeded" ? (item.quorum ? "Review opened. Check responses in Results." : item.previous ? "Task updated." : "Task created.") : command==="return"?"Returned for changes.":"Request rejected.";
       };
       if (item.stale) message.textContent = "The project changed. Ask the app for a new request.";
-      else if(item.demo){
+      else if(item.quorum){
+        message.textContent=item.quorum.blocked||"Choose two people to check the result. You can take one seat. You make the final decision.";
+        if(!item.quorum.blocked) button(actions,"Start round",()=>decide("accept"),"primary");
+      } else if(item.demo){
         message.textContent="Check the scene and destination before recording.";
         button(actions,"Record demo",()=>decide("accept"),"primary");
       } else {
@@ -922,7 +972,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       button(actions, "Return for changes", () => decide("return"));
       button(actions, "Reject", () => decide("reject"));
       button(actions, "Back", back ?? (()=>load()), "");
-      actions.querySelector("button").focus();
+      (reviewers?.[0]??actions.querySelector("button")).focus();
     }
     async function requests(parent, grantId, before, kind, sourceProject) {
       const { entries, next } = await call("requests", { grantId, before });
@@ -1016,7 +1066,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       form.className="stack";
       form.innerHTML=`<label class="field">App name<input name="caller" required maxlength="128" autocomplete="off"></label>
         <label class="field">Project<select required name="project">${db.projects.map((name,i)=>name&&!db.archived?.includes(i)?`<option value="${i}">${esc(name)}</option>`:"").join("")}</select></label>
-        <label class="field">Allow requests to<select name="action"><option value="task.create">Create tasks</option><option value="task.update">Update tasks</option><option value="guide.generate">Generate a tutorial</option><option value="prd.generate">Draft product requirements</option></select></label>
+        <label class="field">Allow requests to<select name="action"><option value="task.create">Create tasks</option><option value="task.update">Update tasks</option><option value="quorum.request">Request a quorum review</option><option value="guide.generate">Generate a tutorial</option><option value="prd.generate">Draft product requirements</option></select></label>
         <label class="field">Fields<select name="scope"><option value="title">Title</option><option value="both">Title and description</option></select></label>
         <label class="field">Input<select name="mode"><option value="request">Task request</option><option value="event">Local webhook</option></select></label>
         <div class="stack" data-mapping></div>
@@ -1064,8 +1114,9 @@ customElements.define("vk-callers", class extends HTMLElement {
         action.closest("label").after(hint);
         action.addEventListener("change",()=>{
           const demo=action.value==="demo.record";
-          const draft=demo || action.value==="guide.generate" || action.value==="prd.generate";
-          hint.textContent=demo ? "The app chooses a sample scene, theme and task. You review each recording request. The video stays on the task." : action.value==="prd.generate"
+          const quorum=action.value==="quorum.request";
+          const draft=quorum || demo || action.value==="guide.generate" || action.value==="prd.generate";
+          hint.textContent=quorum?"The app proposes a question for an existing task. You must be its assigned reviewer to invite two people. The app cannot vote.":demo ? "The app chooses a sample scene, theme and task. You review each recording request. The video stays on the task." : action.value==="prd.generate"
             ? "The app supplies the requirements, an outcome and a way to check it. Review the draft before saving it in a new task’s Plan."
             : tutorialHint;
           hint.hidden=!draft;
@@ -1080,7 +1131,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         event.preventDefault();
         const {caller,project,action,scope,limit,executor}=Object.fromEntries(new FormData(form));
         const demo=action==="demo.record";
-        const fields=demo?["task","revision","scene","theme"]:["title","revision"];
+        const fields=action==="quorum.request"?["task","revision","question"]:demo?["task","revision","scene","theme"]:["title","revision"];
         if(executor)fields.push("executor");
         if(action==="guide.generate") fields.push("audience","setup","step","check","failure","recovery");
         if(action==="prd.generate") fields.push(
@@ -1144,7 +1195,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           const heading=document.createElement("h3");
           const description=document.createElement("p");
           heading.textContent=entry.caller+" · "+(db.projects[Number(entry.project)]||"Project unavailable");
-          description.textContent=({"task.update":"Update task","task.create":"Create task","guide.generate":"Generate a tutorial","prd.generate":"Draft product requirements","demo.record":"Record a demo","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+new Date(entry.expires).toLocaleTimeString();
+          description.textContent=({"task.update":"Update task","task.create":"Create task","guide.generate":"Generate a tutorial","prd.generate":"Draft product requirements","demo.record":"Record a demo","quorum.request":"Request a quorum review","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+new Date(entry.expires).toLocaleTimeString();
           row.append(heading,description);
           button(controls(row),"Review request",()=>review(row,entry.grantId,entry.id));
           list.append(row);
@@ -1203,7 +1254,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           ${blocked && unavailable ? "<p>Demo recording is unavailable on this host.</p>" : blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${esc(usage)} · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${app.action==="review.read"?"Read-only review":worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="demo.record"?"Record a demo":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
+          <small>${app.action==="review.read"?"Read-only review":worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="demo.record"?"Record a demo":app.action==="quorum.request"?"Request a quorum review":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
           ${worker || app.subscription ? "" : "<small>App access only · No verified individual sender</small>"}`;
         if(app.source){
           const source=document.createElement("p");
