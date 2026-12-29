@@ -72,10 +72,62 @@ export function commandFor(id, body, path) {
     ? { ...envelope, command: 'submit', request: { ...input, action: id, edition: '1' } }
     : { ...envelope, command: id, ...input };
 }
+// Give flow editors named outputs. A receipt represents the request, not an agent run.
+function responseSchemas() {
+  const text = { type: 'string' };
+  const number = { type: 'integer', format: 'int64' };
+  const list = { type: 'array', items: text };
+  const object = (properties, required = Object.keys(properties)) =>
+    ({ type: 'object', required, properties, additionalProperties: false });
+  const cursor = text;
+  const receiptRef = { $ref: '#/definitions/Receipt' };
+  const fileRef = { $ref: '#/definitions/SharedFile' };
+  const definitions = {
+    Receipt: object({
+      seq: number, id: { ...text, format: 'uuid' }, requestKey: text, edition: text,
+      status: { ...text, enum: ['pending approval', 'queued', 'running', 'succeeded', 'failed', 'uncertain', 'cancelled'] },
+      created: number, deadline: { ...number, 'x-nullable': true }, cents: number,
+      result: { ...text, 'x-nullable': true, description: 'Task reference or approved project counts when available' },
+    }),
+    SharedFile: object({
+      attachment: object({ name: text, bytes: { ...text, format: 'byte', description: 'Base64 file contents' } }),
+    }),
+  };
+  const outputs = {
+    discover: object({
+      version: number, grantId: text, expires: number, project: text, revision: number,
+      caller: list, subscriber: list, worker: list, reviewer: list, fields: list,
+      executor: text, approval: { type: 'boolean' }, pairing: text, cursor,
+      workflow: object({ name: text, version: number }),
+      source: object({ type: text, map: { type: 'object', additionalProperties: text } }),
+    }, ['version', 'grantId', 'expires', 'project', 'caller', 'subscriber', 'worker', 'reviewer', 'fields']),
+    decision: object({
+      decision: {
+        ...object({ choice: { ...text, enum: ['approve', 'reject', 'return'] }, at: number, reason: text }),
+        'x-nullable': true,
+      },
+    }),
+    history: object({ receipts: { type: 'array', items: receiptRef } }),
+    attachment: fileRef,
+    'attachment.download': fileRef,
+    'attachment.link': object({
+      url: { ...text, description: 'Relative POST path. Use only the final segment as linkId for attachmentDownload.' },
+      expires: { ...number, description: 'Unix time in milliseconds' },
+    }),
+    next: object({
+      cursor, body: text, signature: text, more: { type: 'boolean' }, retryAfterMs: number, status: text,
+    }, ['cursor']),
+    ack: object({ cursor, status: text }),
+  };
+  return { definitions, outputs, receiptRef };
+}
 export function definition() {
+  const { definitions, outputs, receiptRef } = responseSchemas();
   const paths = {};
   for (const [id, [summary, validator]] of Object.entries(operations)) {
     const schema = z.toJSONSchema(validator, { target: 'openapi-3.0' });
+    if (id === 'task.update')
+      schema.properties.fields.description = 'Include a title, a description (desc) or both.';
     paths['/' + route(id)] = {
       post: {
         summary,
@@ -93,14 +145,8 @@ export function definition() {
         ],
         responses: {
           200: {
-            description: 'Local response. Check receipt status before continuing.',
-            schema: id === 'attachment.link' ? {
-              type: 'object', required: ['url', 'expires'],
-              properties: {
-                url: { type: 'string', description: 'Local POST path. Send the same receipt, workspace and caller headers.' },
-                expires: { type: 'integer', format: 'int64', description: 'Unix time in milliseconds' },
-              },
-            } : { type: 'object' },
+            description: outputs[id] ? summary : 'Check receipt status before continuing.',
+            schema: outputs[id] ?? receiptRef,
           },
           default: {
             description: 'Request failed',
@@ -120,6 +166,7 @@ export function definition() {
     produces: ['application/json'],
     securityDefinitions: { Caller: { type: 'apiKey', in: 'header', name: 'X-Veritas-Caller' } },
     security: [{ Caller: [] }],
+    definitions,
     paths,
   };
 }

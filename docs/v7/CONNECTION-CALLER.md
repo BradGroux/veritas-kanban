@@ -360,6 +360,18 @@ Match each entry in the verified `types` list. One notification can include seve
 
 An acknowledgement only confirms receipt. Neither the flow owner nor the subscriber can approve on someone else’s behalf. For a proposed task change, the [original owner](#who-decides) must still have access. Read the outcome with `decision`. For a brief, check **Decision owner** in [the current preview](planning/apply.md#review-the-proposal). The assigned reviewer decides. If no reviewer is assigned, the task owner can decide with review access. The author cannot accept their own edition. Stop if the decision owner, edition or access changes.
 
+### Connect local action outputs
+
+The draft names the fields returned by each action. Match the action ID in the draft to its path. For example, `projectSummary` sends a request to `project.summary`. A caller can only use actions allowed by its current connection.
+
+| Action ID | Output to use |
+| --- | --- |
+| `discover` | Use `project` and convert the current `revision` to text for task requests. Event subscriptions instead return a `cursor`. |
+| `projectSummary` | Read `result` after `status` is `succeeded`. The result contains counts only. |
+| Task, workflow, brief, guide, recording and quorum requests | Keep `id` and pass it as `job` to `status`. The result can be empty while work is pending. |
+| `attachmentLink` | Check the returned `url` starts with `/api/connections/caller/v1/attachment.download/`. Use only the final segment as `linkId` for `attachmentDownload`. Keep the same workspace, job and caller headers. |
+| `attachmentDownload` or `attachment` | Read `attachment.name` and decode `attachment.bytes` from Base64. Only a file shared with this receipt is available. |
+
 ### Before trying Power Automate
 
 The draft targets a loopback address. A hosted flow cannot use it to reach this computer. Leave the host private. No Power Automate import or live connection has been verified. Check the [Microsoft import requirements](https://learn.microsoft.com/en-us/connectors/custom-connectors/define-openapi-definition), your environment's connector policies and [licensing](https://learn.microsoft.com/en-us/power-platform/admin/power-automate-licensing/types) with your administrator before planning a trial. The local code expires too quickly for unattended approval flows.

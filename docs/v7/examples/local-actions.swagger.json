@@ -27,6 +27,96 @@
       "Caller": []
     }
   ],
+  "definitions": {
+    "Receipt": {
+      "type": "object",
+      "required": [
+        "seq",
+        "id",
+        "requestKey",
+        "edition",
+        "status",
+        "created",
+        "deadline",
+        "cents",
+        "result"
+      ],
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "requestKey": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending approval",
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "uncertain",
+            "cancelled"
+          ]
+        },
+        "created": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "deadline": {
+          "type": "integer",
+          "format": "int64",
+          "x-nullable": true
+        },
+        "cents": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "result": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Task reference or approved project counts when available"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SharedFile": {
+      "type": "object",
+      "required": [
+        "attachment"
+      ],
+      "properties": {
+        "attachment": {
+          "type": "object",
+          "required": [
+            "name",
+            "bytes"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "bytes": {
+              "type": "string",
+              "format": "byte",
+              "description": "Base64 file contents"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
   "paths": {
     "/discover": {
       "post": {
@@ -61,9 +151,119 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Read granted access",
             "schema": {
-              "type": "object"
+              "type": "object",
+              "required": [
+                "version",
+                "grantId",
+                "expires",
+                "project",
+                "caller",
+                "subscriber",
+                "worker",
+                "reviewer",
+                "fields"
+              ],
+              "properties": {
+                "version": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "grantId": {
+                  "type": "string"
+                },
+                "expires": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "caller": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "subscriber": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "worker": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "reviewer": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "executor": {
+                  "type": "string"
+                },
+                "approval": {
+                  "type": "boolean"
+                },
+                "pairing": {
+                  "type": "string"
+                },
+                "cursor": {
+                  "type": "string"
+                },
+                "workflow": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "version"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "source": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "map"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "map": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
             }
           },
           "default": {
@@ -138,9 +338,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Check receipt status before continuing.",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/Receipt"
             }
           },
           "default": {
@@ -232,9 +432,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Check receipt status before continuing.",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/Receipt"
             }
           },
           "default": {
@@ -308,7 +508,8 @@
                     "revision",
                     "task"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Include a title, a description (desc) or both."
                 }
               },
               "required": [
@@ -323,9 +524,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Check receipt status before continuing.",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/Receipt"
             }
           },
           "default": {
@@ -529,9 +730,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Check receipt status before continuing.",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/Receipt"
             }
           },
           "default": {
@@ -627,9 +828,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Check receipt status before continuing.",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/Receipt"
             }
           },
           "default": {
@@ -715,9 +916,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Check receipt status before continuing.",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/Receipt"
             }
           },
           "default": {
@@ -834,9 +1035,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Check receipt status before continuing.",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/Receipt"
             }
           },
           "default": {
@@ -921,9 +1122,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Check receipt status before continuing.",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/Receipt"
             }
           },
           "default": {
@@ -979,9 +1180,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Check receipt status before continuing.",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/Receipt"
             }
           },
           "default": {
@@ -1037,9 +1238,42 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Read a decision",
             "schema": {
-              "type": "object"
+              "type": "object",
+              "required": [
+                "decision"
+              ],
+              "properties": {
+                "decision": {
+                  "type": "object",
+                  "required": [
+                    "choice",
+                    "at",
+                    "reason"
+                  ],
+                  "properties": {
+                    "choice": {
+                      "type": "string",
+                      "enum": [
+                        "approve",
+                        "reject",
+                        "return"
+                      ]
+                    },
+                    "at": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "x-nullable": true
+                }
+              },
+              "additionalProperties": false
             }
           },
           "default": {
@@ -1095,9 +1329,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Read an approved file",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/SharedFile"
             }
           },
           "default": {
@@ -1153,7 +1387,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Get a short-lived link to an approved file",
             "schema": {
               "type": "object",
               "required": [
@@ -1163,14 +1397,15 @@
               "properties": {
                 "url": {
                   "type": "string",
-                  "description": "Local POST path. Send the same receipt, workspace and caller headers."
+                  "description": "Relative POST path. Use only the final segment as linkId for attachmentDownload."
                 },
                 "expires": {
                   "type": "integer",
                   "format": "int64",
                   "description": "Unix time in milliseconds"
                 }
-              }
+              },
+              "additionalProperties": false
             }
           },
           "default": {
@@ -1233,9 +1468,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Download a currently shared file",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/SharedFile"
             }
           },
           "default": {
@@ -1291,9 +1526,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Check receipt status before continuing.",
             "schema": {
-              "type": "object"
+              "$ref": "#/definitions/Receipt"
             }
           },
           "default": {
@@ -1353,9 +1588,21 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "List receipts",
             "schema": {
-              "type": "object"
+              "type": "object",
+              "required": [
+                "receipts"
+              ],
+              "properties": {
+                "receipts": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/Receipt"
+                  }
+                }
+              },
+              "additionalProperties": false
             }
           },
           "default": {
@@ -1408,9 +1655,34 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Poll for an event",
             "schema": {
-              "type": "object"
+              "type": "object",
+              "required": [
+                "cursor"
+              ],
+              "properties": {
+                "cursor": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "signature": {
+                  "type": "string"
+                },
+                "more": {
+                  "type": "boolean"
+                },
+                "retryAfterMs": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "default": {
@@ -1476,9 +1748,22 @@
         ],
         "responses": {
           "200": {
-            "description": "Local response. Check receipt status before continuing.",
+            "description": "Confirm or defer delivery",
             "schema": {
-              "type": "object"
+              "type": "object",
+              "required": [
+                "cursor",
+                "status"
+              ],
+              "properties": {
+                "cursor": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "default": {

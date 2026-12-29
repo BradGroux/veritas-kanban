@@ -71,12 +71,33 @@ test('an independent local caller can propose but only an owner creates the exac
     return result;
   }
   assert.deepEqual(definition(), actions);
+  // Resolve the local Swagger references and nullable extension for the JSON Schema validator.
+  function outputSchema(schema) {
+    if (!schema || typeof schema !== 'object') return schema;
+    if (Array.isArray(schema)) return schema.map(outputSchema);
+    if (schema.$ref) {
+      const target = actions.definitions[schema.$ref.split('/').at(-1)];
+      assert.ok(target, schema.$ref);
+      return outputSchema(target);
+    }
+    const { 'x-nullable': nullable, ...rest } = schema;
+    const value = Object.fromEntries(Object.entries(rest).map(([k,v]) => [k,outputSchema(v)]));
+    return nullable ? { anyOf: [value, { type: 'null' }] } : value;
+  }
+  const validators = new Map();
+  for (const [path, { post }] of Object.entries(actions.paths)) {
+    assert.match(post.operationId, /^[a-zA-Z][a-zA-Z0-9]*$/);
+    const schema = outputSchema(post.responses[200].schema);
+    assert.ok(Object.keys(schema.properties).length, path);
+    validators.set(path, z.fromJSONSchema(schema));
+  }
+  assert.equal(new Set(Object.values(actions.paths).map(p => p.post.operationId)).size, validators.size);
   const used = new Set();
   async function named(id, input={}, expected=200) {
     const path = '/'+id;
     const body = {workspace,...input};
+    const route = path.startsWith('/attachment.download/') ? '/attachment.download/{linkId}' : path;
     if (expected===200) {
-      const route = path.startsWith('/attachment.download/') ? '/attachment.download/{linkId}' : path;
       used.add(route);
       const parameter = actions.paths[route].post.parameters.find(p => p.in === 'body');
       z.fromJSONSchema(parameter.schema).parse(body);
@@ -86,6 +107,7 @@ test('an independent local caller can propose but only an owner creates the exac
     });
     const result=await res.json();
     assert.equal(res.status,expected,result.error??id);
+    if (expected===200) assert.deepEqual(validators.get(route).parse(result), result, route);
     return result;
   }
   const submitNamed=({action,key,project,fields})=>named(action,{key,project,fields});
@@ -118,6 +140,7 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal(pending.status, 'pending approval');
   assert.equal((await member('state')).shared.tasks.length, 0);
   const job = pending.id;
+  assert.deepEqual(await named('decision',{job}), { decision: null });
   await named('decision',{job,command:'accept'},400);
   await named('accept',{job},403);
   assert.deepEqual(await named('status',{job}),pending);
@@ -173,7 +196,7 @@ test('an independent local caller can propose but only an owner creates the exac
   await owner('revoke', { grantId: subscriber.grantId });
   code = listener.code;
   await caller('submit', { request }, 403);
-  const subscription = await caller('discover');
+  const subscription = await named('discover');
   z.fromJSONSchema(contract.Subscription).parse(subscription);
   const { cursor, pairing } = subscription;
   await caller('next',{cursor},403);
