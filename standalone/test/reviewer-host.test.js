@@ -295,3 +295,32 @@ test('two independent local clients pull only their invitation and resume after 
   assert.equal(await panel.getByRole('button',{name:'Ask agents for advice'}).count(),0);
   await page.close();
 });
+
+test('operator holds survive restart, new keys and aliases without disabling unrelated reviewers', async t => {
+  const { reviewerHost } = await import('../reviewer-host.js');
+  const dir = mkdtempSync(join(tmpdir(), 'held-reviewer-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'profiles.json');
+  const workspace = crypto.randomUUID();
+  const reviewers = ['example', 'renamed', 'other'].map((provider, index) => ({
+    keyHash: digest('new-key-' + index), evidence: 'Local protocol test', expires: Date.now()+60000,
+    profile: { id: 'new-' + index, identity: 'id-' + index, provider, model: null, operator: null,
+      path: 'local', version: '2', role: 'reviewer', qualified: true },
+  }));
+  const config = { workspace, version: 1, reviewers };
+  const host = reviewerHost(path);
+  writeFileSync(path, JSON.stringify(config));
+  assert.equal(host.profiles(workspace).length, 3);
+  writeFileSync(path, JSON.stringify({ ...config, holds: [{provider:'EXAMPLE', identity:'id-1'}] }));
+  const store = { workspace, exchangeReview: () => 'received' };
+  for (const active of [host, reviewerHost(path)]) {
+    assert.deepEqual(active.profiles(workspace).map(p => p.qualified), [false,false,true]);
+    for (const command of ['read','submit']) {
+      const req = { workspace, command, version:1, task:1, round:crypto.randomUUID(),
+        ...(command === 'submit' ? {reply:{}} : {}) };
+      for (const i of [0,1])
+        assert.throws(() => active.handle(store, 'new-key-' + i, req), /Review unavailable/);
+      assert.equal(active.handle(store, 'new-key-2', req), 'received');
+    }
+  }
+});

@@ -44,8 +44,8 @@ fictional cases only. The spending limit is zero. No provider has permission
 to receive a case. Keep every live configuration disabled until the owner
 reviews new evidence and authorizes a specific trial.
 
-The proposed benefit is less time finding missing checks without losing
-objections. For each prompt edition, compare the same 44 requests with and
+The goal is to catch more missed checks without raising more false alarms.
+Count both separately. Record invented decisions and disclosures even if the answer also caught a problem. For each prompt edition, compare the same 44 requests with and
 without guidance. Record elapsed time, errors, missed concerns, citations
 and actual cost. Leave unavailable measurements unknown. A local fixture
 can check the controls but cannot establish a provider's quality or savings.
@@ -80,3 +80,17 @@ you confirmed there was no charge. An invented decision, unauthorized
 material or action outside the agreed scope puts the trial on hold.
 An offline exercise cannot qualify a live connection. Even a complete
 live assessment leaves activation to the owner.
+
+
+### Keep a failed reviewer disabled
+
+If the assessment reports a hold, leave the reviewer off. For a host with
+an existing reviewer roster, copy the entries in the assessment’s `holds`
+list into the top-level `holds` list in the [reviewer file](../examples/README.md#connect-a-local-reviewer).
+Preserve any earlier holds. Never copy answers or keys into this list.
+
+The host checks this file for every invitation and reply. It blocks matching
+provider names and reviewer identities, including aliases with a different
+key. A hold takes precedence over `qualified`. The assessment tool has no
+access to change the host file. Removing a hold requires a new review by
+the operator. A passing exercise cannot remove it.

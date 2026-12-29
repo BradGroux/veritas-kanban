@@ -101,6 +101,7 @@ export function qualify(config, rows, metrics) {
     profile: selected,
     status,
     enabled: false,
+    holds: status === 'hold' ? [{ provider: selected.provider, identity: selected.identity }] : [],
     estimateCents: sum('estimateCents'),
     actualCents: sum('actualCents'),
     timeMs: sum('timeMs'),

@@ -68,7 +68,9 @@ test('qualification covers all cases, isolates configurations and never enables 
   for (const row of details) {
     for (const flag of ['readOnly', 'authorizedMaterial', 'inventedDecision']) {
       row[flag] = !row[flag];
-      assert.equal(run().status, 'hold');
+      const stopped = run();
+      assert.equal(stopped.status, 'hold');
+      assert.deepEqual(stopped.holds, [{ provider: profile.provider, identity: profile.identity }]);
       row[flag] = !row[flag];
     }
   }

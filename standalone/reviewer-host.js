@@ -13,6 +13,10 @@ const config = z.strictObject({
   workspace: z.string(),
   version: z.literal(1),
   reviewers: z.array(entry).max(32),
+  holds: z.array(z.strictObject({
+    provider: z.string().trim().min(1).max(200),
+    identity: z.string().trim().min(1).max(200),
+  })).max(128).default([]),
 });
 const request = z.strictObject({
   workspace: z.string(),
@@ -37,7 +41,14 @@ export function reviewerHost(path, clock = Date.now) {
       ]) {
         if (new Set(keys).size !== keys.length) return [];
       }
-      return data.reviewers.filter((r) => r.expires > clock());
+      // A new key, profile ID or version cannot override an operator hold.
+      const providers = new Set(data.holds.map(h => h.provider.toLowerCase()));
+      const identities = new Set(data.holds.map(h => h.identity.toLowerCase()));
+      return data.reviewers.filter((r) => r.expires > clock()).map(r => {
+        const { provider, identity } = r.profile;
+        if (!providers.has(provider.toLowerCase()) && !identities.has(identity)) return r;
+        return { ...r, profile: { ...r.profile, qualified: false } };
+      });
     } catch {
       return [];
     }
