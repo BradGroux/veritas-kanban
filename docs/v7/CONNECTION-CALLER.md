@@ -41,6 +41,16 @@ For an edit, the host saves the original value of each requested field with the 
 
 ## Check or cancel
 
+When VERITAS accepts a submission or webhook, it returns this header.
+
+```http
+Link: </api/connections/caller/v1/status>; rel="monitor"
+```
+
+Send a POST to that path on the same server with the same caller headers. Include the workspace and pass the receipt’s `id` as `job`. Keep the connection code out of the URL. Checking the receipt does not repeat the request.
+
+You can also use the Python client.
+
 ```sh
 python3 examples/task-caller.py 7030 WORKSPACE history
 python3 examples/task-caller.py 7030 WORKSPACE status --job RECEIPT_ID

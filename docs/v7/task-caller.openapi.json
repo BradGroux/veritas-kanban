@@ -10,6 +10,46 @@
     }
   ],
   "paths": {
+    "/api/connections/caller/v1/status": {
+      "post": {
+        "operationId": "callerStatus",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Read the receipt with the same active caller connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check the workspace, receipt ID and connection."
+          }
+        }
+      }
+    },
     "/api/connections/caller/v1/attachment.link": {
       "post": {
         "operationId": "attachmentLink",
@@ -342,6 +382,12 @@
         "responses": {
           "200": {
             "description": "Capabilities, a decision, one receipt or a page of receipts.",
+            "headers": {
+              "Link": {
+                "description": "On submit or event success, POST workspace and the receipt id as job to the monitor path with the same caller headers.",
+                "schema": { "type": "string" }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -555,7 +601,8 @@
           }
         }
       },
-      "AttachmentRequest": {
+      "AttachmentRequest": { "$ref": "#/components/schemas/ReceiptRequest" },
+      "ReceiptRequest": {
         "type": "object",
         "required": [
           "workspace",

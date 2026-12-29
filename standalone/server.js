@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { callerAction, commandFor } from "./caller-actions.js";
+import { callerAction, commandFor, prefix as callerPrefix } from "./caller-actions.js";
 import { ZodError } from "zod";
 import { check, storage, digest, token } from "./store.js";
 
@@ -586,7 +586,10 @@ async function handle(req, res) {
   if (named || action === "connections/caller") {
     check(!remote && data.workspace === store.workspace && data.version === 1, "Use the local workspace and version 1.", 403);
     check(localConnections && req.headers["x-veritas-caller"], "Reconnect the caller.", 401);
-    return json(localConnections.caller(req.headers["x-veritas-caller"],data));
+    const response = localConnections.caller(req.headers["x-veritas-caller"], data);
+    if (data.command === "submit" || data.command === "event")
+      res.setHeader("Link", `<${callerPrefix}status>; rel="monitor"`);
+    return json(response);
   }
   if (["setup", "join", "login", "recover"].includes(action)) {
     check(

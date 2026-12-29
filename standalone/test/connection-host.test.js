@@ -7,6 +7,8 @@ import spec from '../../docs/v7/task-caller.openapi.json' with { type: 'json' };
 import actions from '../../docs/v7/examples/local-actions.swagger.json' with { type: 'json' };
 import {definition} from '../caller-actions.js';
 const contract = spec.components.schemas;
+const monitorPath = '/api/connections/caller/v1/status';
+const monitor = '<' + monitorPath + '>; rel="monitor"';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { start, credentials } from './support.js';
@@ -68,6 +70,8 @@ test('an independent local caller can propose but only an owner creates the exac
     });
     const result = await res.json();
     assert.equal(res.status, status, result.error ?? command);
+    assert.equal(res.headers.get('link'),
+      status === 200 && ['submit', 'event'].includes(command) ? monitor : null);
     return result;
   }
   assert.deepEqual(definition(), actions);
@@ -107,6 +111,9 @@ test('an independent local caller can propose but only an owner creates the exac
     });
     const result=await res.json();
     assert.equal(res.status,expected,result.error??id);
+    const linked = Boolean(actions.paths[route]?.post.responses[200].headers?.Link);
+    assert.equal(res.headers.get('link'), expected === 200 && linked ? monitor : null);
+    if (expected === 200) assert.equal(linked, Object.hasOwn(input, 'fields'));
     if (expected===200) assert.deepEqual(validators.get(route).parse(result), result, route);
     return result;
   }
@@ -143,6 +150,9 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.deepEqual(await named('decision',{job}), { decision: null });
   await named('decision',{job,command:'accept'},400);
   await named('accept',{job},403);
+  assert.equal(actions.basePath + '/status', monitorPath);
+  assert.equal(spec.paths[monitorPath].post.operationId, 'callerStatus');
+  z.fromJSONSchema(contract.ReceiptRequest).parse({ workspace, job });
   assert.deepEqual(await named('status',{job}),pending);
   const listener = await owner('create', {
     policy: { ...policy, action: 'events.read', fields: ['task'] },
@@ -854,6 +864,8 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     });
     const result = await res.json();
     assert.equal(res.status, status, result.error ?? command);
+    assert.equal(res.headers.get('link'),
+      status === 200 && ['submit', 'event'].includes(command) ? monitor : null);
     return result;
   }
 
@@ -930,7 +942,7 @@ test('polling guide covers every subscriber event and the flow has no approval a
   const { types } = await import('../public/subscriptions.js');
   const { commandFor, callerAction } = await import('../caller-actions.js');
   const guide = await readFile('../docs/v7/CONNECTION-CALLER.md', 'utf8');
-  const section = guide.split('### Poll for events from a flow')[1].split('### Before trying')[0];
+  const section = guide.split('### Poll for events from a flow')[1].split(/^#{1,3} /m)[0];
   const documented = [...section.matchAll(/^\| `([a-z.]+)` \|/gm)].map(m => m[1]);
   assert.deepEqual(documented.sort(), Object.keys(types).sort());
   for (const id of ['accept','approve','vote','reject']) {
