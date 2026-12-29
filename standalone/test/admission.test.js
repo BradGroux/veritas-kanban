@@ -1526,6 +1526,11 @@ test("Home links a running task across projects and agrees with handoff and each
   release("hold mobile");
   await page.evaluate(() => go("project", 4));
   const dashboard = page.locator(".dashboard");
+  assert.equal(await dashboard.evaluate(el => {
+    const summary = el.previousElementSibling;
+    return summary.matches(".project-summary") &&
+      el.getBoundingClientRect().top - summary.getBoundingClientRect().bottom >= 24;
+  }), true);
   assert.match(await dashboard.innerText(), /0 of 2 done/);
   assert.match(await dashboard.innerText(), /Review launch page/);
   assert.doesNotMatch(await dashboard.innerText(), /Fix signup|Previous campaign/);

@@ -169,6 +169,34 @@ test("Archived task undo keeps both history entries and Library removal can be u
     "Notes",
   );
 });
+test("Closing chat before the draft timer fires still stores a recovery copy", async (t) => {
+  const { page } = await setup(t);
+  const result = await page.evaluate(() => {
+    openChat(false);
+    const input = dock.querySelector("textarea");
+    input.value = "Unsent release note";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    closeChat();
+    return [document.querySelector("#save-status").textContent, draftShelf.records().map(r => r.text)];
+  });
+  assert.deepEqual(result, ["Draft saved", ["Unsent release note"]]);
+});
+
+test("Board delivery clears only its own draft notice", async (t) => {
+  const { page } = await setup(t, false);
+  await page.evaluate(() => openChat(true));
+  await page.fill("[data-form=room] textarea", "Check the last page");
+  await page.evaluate(() => dock.querySelector("form").requestSubmit());
+  await page.locator(".chat-log").getByText("Check the last page").waitFor();
+  assert.equal(await page.textContent("#save-status"), "");
+  assert.equal(await page.evaluate(() => draftShelf.records().length), 0);
+
+  await page.fill("[data-form=room] textarea", "Another message");
+  await page.locator("#save-status", { hasText: "Draft saved" }).waitFor();
+  await page.evaluate(() => draftShelf.delivered("unrelated"));
+  assert.equal(await page.textContent("#save-status"), "Draft saved");
+});
+
 test("Chat drafts resume only in the intended conversation", async (t) => {
   const { page: p, open } = await setup(t, false);
   await click(p, "go:chat");

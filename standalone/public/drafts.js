@@ -32,7 +32,9 @@ const draftShelf = (() => {
   document.body.append(notices);
   const prefix = () => homeKey("draft.");
   const storageKey = (key) => prefix() + key;
-  function notice(text = "", linger = 3000) {
+  let noticeDraft;
+  function notice(text = "", linger = 3000, draft) {
+    noticeDraft = draft;
     clearTimeout(statusTimer);
     const offline = !navigator.onLine;
     status.textContent = [offline ? "Offline" : "", text]
@@ -206,7 +208,7 @@ const draftShelf = (() => {
       attach(form, row.key);
       dirty.delete(form);
       form.querySelector(".draft-failure")?.remove();
-      notice("Draft saved");
+      notice("Draft saved", 3000, row.key);
     } catch {
       dirty.add(form);
       notice("Draft not saved · Browser storage unavailable", 0);
@@ -356,7 +358,8 @@ const draftShelf = (() => {
     };
   }
   function delivered(name) {
-    remove(conversations.get(name));
+    const key = conversations.get(name);
+    if (remove(key) && noticeDraft === key) notice();
     conversations.delete(name);
   }
   function list() {
@@ -517,6 +520,10 @@ const draftShelf = (() => {
     discard,
     onSave,
     delivered,
+    flushChat() {
+      const form = dock.querySelector("form");
+      if (dirty.has(form)) write(form);
+    },
     conversations,
   };
 })();

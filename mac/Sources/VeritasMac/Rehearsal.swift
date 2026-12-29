@@ -48,7 +48,11 @@ import WebKit
       }
       for _ in 0..<100 where web.window == nil { try await Task.sleep(for: .milliseconds(50)) }
       guard let window = web.window else { exit(21) }
-      window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      // Gallery pages switch the board theme themselves. Let macOS match the
+      // toolbar symbols to the actual title bar, as it does on a normal launch.
+      if !gallery {
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      }
       window.setContentSize(size)
       try await Task.sleep(for: .milliseconds(200))
       window.setContentSize(

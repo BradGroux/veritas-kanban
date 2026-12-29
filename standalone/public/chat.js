@@ -81,6 +81,8 @@ function preferredAgent() {
   return session.engines.includes(db.defaultAgent) ? db.defaultAgent : "";
 }
 function closeChat() {
+  // Programmatic closes bypass the click and Escape draft handlers.
+  draftShelf.flushChat();
   setMinimizedChat(null);
   if (macAgent()) cloudControl("endChat");
   engine = "";

@@ -19,7 +19,7 @@ async function latestWorkspace(historyPanel) {
   return next;
 }
 function historyDisplay(field,value){
- return typeof value==="number"&&["owner","reviewer","priority","type"].includes(field)?conflictValue(field,value,db):value;
+ return typeof value==="number"&&["owner","reviewer","priority","type","s","p"].includes(field)?conflictValue(field,value,db):value;
 }
 function displayChange(value) {
   return value === null || value === undefined

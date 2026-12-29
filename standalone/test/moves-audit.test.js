@@ -15,6 +15,20 @@ for (const dark of [false, true])
     await p.waitForSelector(dark ? 'body.dark' : 'body:not(.dark)');
     await p.evaluate(() => loadDemo(1));
     await synced(p);
+    assert.deepEqual(await p.evaluate(() => {
+      const t = db.tasks[0];
+      openTask(t.id);
+      const original = t.events;
+      const counts = [0, 1, 2].map(n => {
+        t.events = Array.from({ length: n }, () => [me, 'Edited', 'Today']);
+        switchSection('History');
+        return document.querySelector('.task-metrics').textContent.split(' · ').pop();
+      });
+      t.events = original;
+      go('project');
+      return [counts, [0, 1, 2, 3].map(n => historyDisplay('s', n)),
+        historyDisplay('p', 0) === db.projects[0]];
+    }), [['0 updates', '1 update', '2 updates'], ['To do', 'In progress', 'In review', 'Done'], true]);
     const result = await p.evaluate(async () => {
       const out = [],
         row = db.tasks[0];

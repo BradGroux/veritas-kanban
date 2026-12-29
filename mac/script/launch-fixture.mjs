@@ -9,19 +9,26 @@ export async function seedLaunch(db, credentials) {
     const { code } = db.admin(user(), 'invite', { label: name });
     await db.auth('join', { ...credentials, username, name, code });
   }
+  // Keep the launch in the same local calendar as the Mac, even across a year boundary.
+  const today = new Date();
+  const date = offset => {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+    return [day.getFullYear(), day.getMonth() + 1, day.getDate()]
+      .map(n => String(n).padStart(2, '0')).join('-');
+  };
   const rows = [
-    ['Publish the pricing page', 1, 0, 28, 'Confirm annual rates', 'Schedule the update'],
-    ['Enable the Pro upgrade', 0, 0, 29, 'Review rollout criteria', 'Enable for 10% of users'],
-    ['Monitor payment failures', 2, 0, 30, 'Set the alert threshold', 'Confirm on-call coverage'],
-    ['Fix duplicate charges', 0, 1, 25, 'Reproduce a double click', 'Test a timed-out payment'],
-    ['Record the product tour', 1, 1, 24, 'Write the voiceover', 'Capture the upgrade flow'],
-    ['Rehearse rollback', 2, 1, 26, 'Restore the prior build', 'Check existing subscriptions'],
-    ['Triage beta feedback', 3, 2, 25, 'Group duplicate reports', 'Escalate billing issues'],
-    ['Review the support FAQ', 4, 2, 24, 'Check refund terms', 'Verify the cancellation steps'],
-    ['Check mobile checkout', 0, 2, 27, 'Test a monthly plan', 'Confirm the receipt'],
-    ['Set Pro pricing', 4, 3, 10, 'Model costs', 'Approve the annual rate'],
-    ['Ship the billing API', 0, 3, 14, 'Validate webhooks', 'Deploy to staging'],
-    ['Recruit beta customers', 1, 3, 18, 'Invite pilot teams', 'Confirm access'],
+    ['Publish the pricing page', 1, 0, 5, 'Confirm annual rates', 'Schedule the update'],
+    ['Enable the Pro upgrade', 0, 0, 6, 'Review rollout criteria', 'Enable for 10% of users'],
+    ['Monitor payment failures', 2, 0, 7, 'Set the alert threshold', 'Confirm on-call coverage'],
+    ['Fix duplicate charges', 0, 1, 2, 'Reproduce a double click', 'Test a timed-out payment'],
+    ['Record the product tour', 1, 1, 3, 'Write the voiceover', 'Capture the upgrade flow'],
+    ['Rehearse rollback', 2, 1, 4, 'Restore the prior build', 'Check existing subscriptions'],
+    ['Triage beta feedback', 3, 2, 0, 'Group duplicate reports', 'Escalate billing issues'],
+    ['Review the support FAQ', 4, 2, 1, 'Check refund terms', 'Verify the cancellation steps'],
+    ['Check mobile checkout', 0, 2, -1, 'Test a monthly plan', 'Confirm the receipt'],
+    ['Set Pro pricing', 4, 3, -15, 'Model costs', 'Approve the annual rate'],
+    ['Ship the billing API', 0, 3, -11, 'Validate webhooks', 'Deploy to staging'],
+    ['Recruit beta customers', 1, 3, -8, 'Invite pilot teams', 'Confirm access'],
   ];
   const tasks = rows.map(([title, type, s, day, a, b], i) => ({
     id: i + 1,
@@ -31,7 +38,7 @@ export async function seedLaunch(db, credentials) {
     s,
     owner: [2, 1, 3, 1, 2, 3, 2, 3, 1, 0, 1, 2][i],
     reviewer: s === 2 ? 0 : -1,
-    date: '2026-12-' + day,
+    date: date(day),
     bin: '',
     desc: '',
     output:
@@ -86,7 +93,7 @@ export async function seedLaunch(db, credentials) {
         type: (j + k) % 5,
         owner: (j + k) % 4,
         reviewer: -1,
-        date: '2026-12-' + (23 + j + k),
+        date: date((j + k) % 4 === 3 ? -k - 1 : j + k + 1),
         bin: '',
         minutes: [75, 110, 90, 130, 60][j] + 10 * k,
         events: [],
@@ -105,11 +112,18 @@ export async function seedLaunch(db, credentials) {
       projectInfo: [
         {
           manager: 0,
+          icon: 'Flag',
+          color: 'Blue',
           goal: 'Launch paid upgrades without duplicate charges or lost subscriptions.',
-          start: '2026-12-01',
-          end: '2026-12-30',
+          start: date(-17),
+          end: date(7),
           landing: 0,
         },
+        { manager: -1, landing: 0, icon: 'ChartColumn', color: 'Purple' },
+        { manager: -1, landing: 0, icon: 'MessageSquare', color: 'Green' },
+        { manager: -1, landing: 0, icon: 'BookOpen', color: 'Amber' },
+        { manager: -1, landing: 0, icon: 'Activity', color: 'Rose' },
+        { manager: -1, landing: 0, icon: 'ChartNoAxesCombined', color: 'Cyan' },
       ],
       projects: [
         'Atlas Pro launch',

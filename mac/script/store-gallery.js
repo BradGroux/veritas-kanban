@@ -35,11 +35,23 @@ try {
       throw Error('Missing skill');
     }],
     ['dashboard', () => go('project', 4)],
-    ['calendar', () => go('project', 6)],
+    ['calendar', () => {
+      // Show the busier month when launch week crosses a month boundary.
+      const dates = db.tasks.filter(t => t.p === 0).map(t => t.date).sort();
+      const [year, month] = dates[Math.floor(dates.length / 2)].split('-').map(Number);
+      const now = new Date();
+      calendarOffset = (year - now.getFullYear()) * 12 + month - 1 - now.getMonth();
+      go('project', 6);
+    }],
     ['library', () => go('library')],
     ['list', () => go('project', 1)],
     ['progress', () => go('reports', 0)],
-    ['time', () => go('reports', 2)]
+    ['time', () => {
+      go('reports', 2);
+      const project = document.querySelector('[data-change="reportProject"]');
+      project.value = '0';
+      project.dispatchEvent(new Event('change', { bubbles: true }));
+    }]
   ];
   if (step >= pages.length) return {done: true};
   if (step === 4) action('close');
@@ -49,6 +61,12 @@ try {
   await display();
   await document.fonts.ready;
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  if (state === 'time') {
+    const rows = [...document.querySelectorAll('.time-row')];
+    if (reportProject !== 0 || rows.length !== 9 ||
+        rows.some(row => row.getBoundingClientRect().bottom > innerHeight))
+      throw Error('Expected all nine timed launch tasks to fit');
+  }
   const title = document.querySelector('.edit h1')?.innerText;
   if ((state === 'engineering' && title !== 'Fix duplicate charges') ||
       (state === 'review' && title !== 'Triage beta feedback'))

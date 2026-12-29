@@ -1767,6 +1767,9 @@ input[role="switch"]:checked::before {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.project-summary + .dashboard {
+  margin-top: var(--space-24);
+}
 .project-summary .wrap {
   column-gap: var(--space-16);
 }
