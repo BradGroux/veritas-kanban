@@ -161,6 +161,8 @@ From the Mac source directory, run the WebKit test with scripted file selections
 cat Sources/VeritasMac/WorkspaceFiles.swift Tests/WorkspaceFilesTests.swift | swift -swift-version 6 -
 ```
 
+To test a second volume, set `VERITAS_TEST_VOLUME` to its writable mount path and repeat the command. The test creates and removes its own folder.
+
 On each signed build, use a disposable board and folder. Save a video and its companion text in quick succession. Finish or cancel each file choice before the next appears. Replace an existing copy and check the new contents. If another app changes the file during the download, check the original before trying again with a different name.
 
 Select the video and Studio’s `guide.json` together when attaching a recording. Check playback and chapter times. The text prepared for a GitHub update cannot replace the guide. Export and restore a `.vkclips` backup, then repeat the checks on another volume.

@@ -5,7 +5,9 @@ import WebKit
 
 // Real WebKit in an invisible, nonpersistent view. No installed app or file chooser is opened.
 @MainActor final class FileProbe: NSObject, WKNavigationDelegate, WKUIDelegate {
-  let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  let folder = (ProcessInfo.processInfo.environment["VERITAS_TEST_VOLUME"].map {
+    URL(fileURLWithPath: $0, isDirectory: true)
+  } ?? FileManager.default.temporaryDirectory).appendingPathComponent(UUID().uuidString)
   let page: WKWebView
   let address = URL(string: "https://personal.veritas.invalid/?personal")!
   var pending = 0, peak = 0, failures = 0
@@ -97,6 +99,10 @@ import WebKit
     do {
       let replacement = try WorkspaceFiles.Replacement(url)
       stage = replacement.staged
+      let device = FileAttributeKey.systemNumber
+      let source = try FileManager.default.attributesOfFileSystem(forPath: stage.deletingLastPathComponent().path)
+      let destination = try FileManager.default.attributesOfFileSystem(forPath: folder.path)
+      precondition(source[device] != nil && source[device] as? NSNumber == destination[device] as? NSNumber)
       try Data("recording".utf8).write(to: stage)
       try Data("changed during save".utf8).write(to: url)
       do {
@@ -106,7 +112,8 @@ import WebKit
     }
     let retained = try String(contentsOf: url, encoding: .utf8)
     precondition(retained == "changed during save" && !FileManager.default.fileExists(atPath: stage.path))
-    print("Concurrent edit preserved and temporary file removed")
+    precondition(!FileManager.default.fileExists(atPath: stage.deletingLastPathComponent().path))
+    print("Concurrent edit preserved and replacement directory removed")
   }
 
   func report() -> Bool {

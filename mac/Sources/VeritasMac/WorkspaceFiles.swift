@@ -59,11 +59,16 @@ import WebKit
       guard identity.isRegularFile == true, identity.fileResourceIdentifier != nil else {
         throw CocoaError(.fileWriteNoPermission)
       }
-      staged = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      // Atomic replacement needs both files on the destination volume.
+      // Ask macOS for a unique directory without needing access to sibling files.
+      let directory = try FileManager.default.url(
+        for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
+      staged = directory.appendingPathComponent(UUID().uuidString)
     }
 
     deinit {
       try? FileManager.default.removeItem(at: staged)
+      _ = rmdir(staged.deletingLastPathComponent().path)
     }
 
     func commit() throws {
