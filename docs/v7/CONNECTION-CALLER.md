@@ -15,7 +15,7 @@ python3 examples/task-caller.py 7030 WORKSPACE discover
 
 ## Who decides
 
-The owner who issued the connection code reviews each new request. Replacing
+The owner who issued the connection code reviews each proposed change. A separate task counter can read totals after the owner enables it. Replacing
 the code does not transfer pending decisions. If the original owner loses
 access or a request predates assignment, cancel it and submit a new request
 with a new key. Check the original receipt first. Use **decision** to read
@@ -228,7 +228,7 @@ For a new workflow or task count connection, call `testReceipt` with only `works
 
 ### Read task counts
 
-In **Connect an app**, choose **Read task counts**. Choose one project and set a request limit. The connection starts paused. Check the [test receipt](#start-a-saved-procedure) before you resume. Resuming lets the app request totals without asking again. The code expires after 15 minutes or when the owner signs out or the server restarts.
+In **Connect an app**, choose **Read task counts**. Choose one project and set a request limit. The connection starts paused. Check the [test receipt](#start-a-saved-procedure) before you resume. Resuming lets the app request totals without asking again. Access ends 15 minutes after you create the connection, even if you wait to resume. Signing out or restarting the server ends access sooner.
 
 Call `discover` and check that the only caller action is `project.summary`. Use the project and revision from that reply. Send this example to `POST /api/connections/caller/v1/project.summary` with the [named action headers](#use-named-actions-locally).
 
@@ -417,7 +417,13 @@ Use the [local Python client](#set-up-the-connection) with fictional data. This 
 4. Once a reviewer approves the result, [share only the approved text](#share-an-approved-result). [Download it](#download-with-an-expiring-link) using that receipt ID. Choose **Stop sharing**. Another download must fail. Choose **Revoke access** and check that the old code can no longer read the receipt.
 5. For a separate morning update, [connect a task counter](#read-task-counts). Use a fresh key at each scheduled time. Compare the returned totals with the project. The owner allows these reads in advance. The caller controls the schedule.
 
-To check two scheduled requests locally, allow at least two reads. Start with one open task and no completed tasks. Save the first request and receipt. Add another open task, then use the latest revision and a new key. The second receipt should show two open tasks. Retry the first request exactly as sent. It should return the original receipt with one open task. Check that neither task title appears in the receipt history.
+For a timed local check, allow at least two reads. Start with one open task and no completed tasks. Run this command with the counter code.
+
+```sh
+python3 examples/task-caller.py 7030 WORKSPACE countTwice --interval 30
+```
+
+The client prints the first receipt and waits 30 seconds. Add a second open task during the wait. The client checks access again, reads the current revision and requests fresh counts. Expect **Open 1 · Done 0** then **Open 2 · Done 0**, with different receipt IDs and no task titles. You can choose 1 to 600 seconds. The client exits after two reads or the first error. It saves no code or schedule. If a reply is lost, check `history` before starting another pair.
 
 If a request is waiting, check the owner’s Inbox before retrying. If access has expired or the connection has been revoked, stop and ask the owner to check the original receipt. If a download is blocked, check that the approved result is still shared with that receipt.
 

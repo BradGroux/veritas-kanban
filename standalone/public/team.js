@@ -1136,10 +1136,10 @@ customElements.define("vk-callers", class extends HTMLElement {
           const quorum=action.value==="quorum.request";
           const counts=action.value==="project.summary";
           form.querySelector("[data-access]").textContent=counts
-            ? "After you resume, the app can read counts for 15 minutes without asking again."
+            ? "The 15 minutes start when you create the connection. Once you resume, the app can read counts without asking again."
             : "Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.";
           const draft=counts || quorum || demo || action.value==="guide.generate" || action.value==="prd.generate";
-          hint.textContent=counts?"Share open and completed task counts on this board. Backlog, deleted tasks, names and files stay private.":quorum?"The app proposes a question for an existing task. You must be its assigned reviewer to invite two people. The app cannot vote.":demo ? "The app chooses a sample scene, theme and task. You review each recording request. The video stays on the task." : action.value==="prd.generate"
+          hint.textContent=counts?"Share open and completed task counts for this project. Backlog, deleted tasks, names and files stay private.":quorum?"The app proposes a question for an existing task. You must be its assigned reviewer to invite two people. The app cannot vote.":demo ? "The app chooses a sample scene, theme and task. You review each recording request. The video stays on the task." : action.value==="prd.generate"
             ? "The app supplies the requirements, an outcome and a way to check it. Review the draft before saving it in a new task’s Plan."
             : tutorialHint;
           hint.hidden=!draft;
