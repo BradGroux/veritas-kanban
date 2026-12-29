@@ -12,6 +12,12 @@ The [connection plan](https://github.com/BradGroux/veritas-kanban/issues/2465) l
 
 Source preflight checks the saved inventory offline. Final verification compares the live milestone, membership, checklists and all 200 dependency links. Unchecked entries, open dependencies and incomplete responses block sign-off. Review any scope change before revising the inventory. Check the evidence for each result on the candidate. The validator cannot judge the quality of evidence. Keep the release on hold until the maintainer records a decision and Apple approves the candidate.
 
+## Local replay after the three workstreams
+
+The [case index](release-cases.csv) records 752 passing results across 146 test files. The first run at `bd9787f7` had ten failures and skipped Rex. The replay used the local Rex run and targeted checks after [#2539](https://github.com/BradGroux/veritas-kanban/pull/2539). Each row names its tested source. The strict reporter matched every result once. Keep each test name on one line.
+
+The browser checks covered 1,120 accessibility cases and 1,104 zoom cases. The visual comparison still needs review. Of 1,008 comparisons, 319 exceeded the existing tolerance across 19 views. Earlier visual results below apply only to the versions tested. Signed Mac checks remain open.
+
 ## Build 15 on Mac
 
 [Delivery and verification](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8130935008) cover the notarized download and private TestFlight installation. [Coding and chat results](PROVIDERS.md#build-15-verification) distinguish this revision from older provider runs. Build 15 ships earlier Help and privacy pages. The updated pages in this tree require a new signed build before they can appear in the offline Help menu.

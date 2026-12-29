@@ -1,10 +1,10 @@
 // Node test reporter. Run from standalone/ against the revision in the worksheet.
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { csv } from '../standalone/public/imports.js';
+import { caseRows } from './release-criteria.mjs';
 
 export default async function* report(events) {
-  const [, ...cases] = csv(
+  const [, ...cases] = caseRows(
     readFileSync(new URL('../docs/v7/release-cases.csv', import.meta.url), 'utf8')
   );
   const expected = new Map(
