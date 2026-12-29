@@ -77,6 +77,19 @@ A second task can use the same video. Choose **Attach to another issue**, select
 
 ### Back up team recordings
 
+Choose the backup for the board where you attached the video. Keep your Studio folder separately so you can reuse the plan and receipt.
+
+```mermaid
+flowchart TD
+  A["Save recording and files"] --> B["Local folder with video and guide"]
+  B -->|Attach on a personal board| C["Linked recording on this device"]
+  B -->|Save to team| D["Recording on the team server"]
+  C --> E["Personal backup (.vkbackup)"]
+  E --> F["Restore on a fresh personal board"]
+  D --> G["Server backup with recordings"]
+  G --> H["Restore into a new server directory"]
+```
+
 Manual server backups and daily backups include saved videos, task links, guides and recording history in one JSON file. A backup with recording data uses format version 2. Keep the original file intact and private. Base64 encoding adds about a third to the video size. Allow space for seven daily backups and an extra copy during verification.
 
 Pause team edits while making a manual backup. Verify the file, then restore into a new directory. VERITAS checks the videos and reopens the recording database before it allows startup. Reissue access and verify the task links and playback. If verification fails, keep the original workspace and try a known good backup in another new directory. Old backups that omitted video cannot recreate it. Keep the original server data directory until you verify a new backup.

@@ -31,7 +31,7 @@ Choose **Download private draft** to save the editable JSON. Keep it private. Fo
 
 If the workspace changes while you edit, download your private draft before closing. The editor removes sharing and export controls until you check the new sources. If the private download exceeds 5 MB, copy your edits elsewhere, shorten them and try the download again. If your access changes, the draft may close immediately. Save a private copy as you work.
 
-When the rate changes, select the current sources, choose **Review sources** and load the JSON under **Compare a saved draft**. Review each difference. Download a fresh draft and keep the previous copy until you have checked the result. A draft does not record approval or update the original files.
+When the rate changes, enter the same audience you used for the saved draft. Select the current sources and choose **Review sources**. Load the JSON under **Compare a saved draft**. Review each difference. Download a fresh draft and keep the previous copy until you have checked the result. A draft does not record approval or update the original files.
 
 If you omit a section, the private draft remembers its source and original wording. It leaves out your edits to that section. If the same text appears again, choose **Restore section** to include it. Changed text needs a new review.
 
@@ -41,7 +41,22 @@ If a line moves within a file, the comparison follows its text when there is one
 
 ## Resolve a change before sharing
 
-Choose **Use source update** to replace the original wording inside your edited section. If the editor cannot find that wording exactly once, edit the section yourself. Choose **Keep my text** to compare your wording against the new source. Correct any differences in dates, rates, units or obligations before sharing.
+Check each section against its source before you decide which wording to keep.
+
+```mermaid
+flowchart TD
+  A{"Source wording?"}
+  A -->|Same wording| B["Keep edits"]
+  A -->|Missing or unclear| C["Check files or omit"]
+  A -->|New wording| D{"Use update?"}
+  D -->|No| E["Compare, then keep my text"]
+  D -->|Yes| F{"One exact match?"}
+  F -->|Yes| H["Replace matching text"]
+  F -->|No| I["Edit by hand"]
+  I --> E
+```
+
+Choose **Use source update** to replace the original wording inside your edited section. If the editor cannot find that wording exactly once, edit the section yourself. To keep your own wording, compare it with the new source first. Correct any differences in dates, rates, units or obligations. Then choose **Keep my text** to record your decision.
 
 If a source disappears or the match is uncertain, check that you selected the right files. Use **Omit section** to leave the old section out of downloads and the task. **Undo omission** brings it back while the draft is open. Keep the original private draft if you may need it later.
 

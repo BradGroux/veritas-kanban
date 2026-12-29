@@ -22,6 +22,22 @@ The author chooses **Submit brief**. Each new edition needs its own decision.
 - On a shared board, check **Decision owner**. The assigned reviewer decides. If there is no reviewer, the task owner can decide if they have review access. The author cannot accept their own edition. If the decision owner is missing, lacks access or wrote the brief, choose a different eligible reviewer in **Properties**.
 - The decision owner opens **Plan → Preview work**, enters a **Reason** and chooses **Accept edition** or **Request changes**. Accepting a brief leaves the finished result for [a separate review](rounds.md).
 
+If the reviewer asks for changes, save a new edition and submit it again. Approval lets you choose which changes to apply.
+
+```mermaid
+flowchart TD
+  A["Save a new edition"] --> B["Preview work"]
+  B --> C["The author submits the brief"]
+  C -->|Personal board| D["Record personal self-check"]
+  C -->|Shared board| E{"Decision owner reviews this edition"}
+  E -->|Request changes| F["Edit the brief"]
+  F --> A
+  E -->|Accept edition| G["Choose work"]
+  D --> G
+  G --> H["Apply selected work"]
+  H --> I["Check Applied work for this edition"]
+```
+
 ## Choose what changes
 
 The task owner can apply work. If the task is unassigned, the brief author can do this. Select only the rows you want and choose **Apply selected work**. The owner can link an existing task, add a checklist item or create a proposed task. Existing descriptions stay intact. Check the applied rows before requesting any work again. A new task starts unassigned. Assign it before expecting someone to act.

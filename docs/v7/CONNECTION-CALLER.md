@@ -21,6 +21,18 @@ access or a request predates assignment, cancel it and submit a new request
 with a new key. Check the original receipt first. Use **decision** to read
 the outcome and reason. The caller cannot vote.
 
+Each role needs separate access. In a [result review](planning/rounds.md#start-a-round), an agent can answer only for its own seat. Both people still need to respond, and the assigned reviewer makes the decision.
+
+```mermaid
+flowchart LR
+  C["Caller proposes a change"] --> O["Connection owner decides"]
+  S["Subscriber reads an event"] --> A["Confirms receipt"]
+  W["Worker checks a brief"] --> M["Reports missing fields"]
+  R["Agents answer checks"] --> Q["Result review"]
+  H["Both people respond"] --> Q
+  Q --> D["Assigned reviewer decides"]
+```
+
 ## Let an app select a task agent
 
 When you create a connection, **Allowed task agent** appears if the host has a local text agent. Choose one agent or leave **None** selected. This option applies only to new tasks. For a webhook, map the agent field and use the exact name shown in the picker. Test the mapping. Check the destination project, action and any procedure version before saving. The sender cannot change the destination or procedure.
