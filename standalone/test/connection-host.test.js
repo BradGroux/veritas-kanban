@@ -387,7 +387,7 @@ test('an independent local caller can propose but only an owner creates the exac
   z.fromJSONSchema(contract.Capabilities).parse(info);
   const receipt = await independent('submit', '--request', JSON.stringify(body));
   assert.deepEqual(await submitNamed(body),receipt);
-  assert.deepEqual(used,new Set(Object.keys(actions.paths)));
+
   const pick = { grantId: flow.grantId, job: receipt.id };
   const beforeApproval = (await member('state')).shared.tasks.length;
   await owner('pause', { grantId: flow.grantId });
@@ -418,10 +418,10 @@ test('an independent local caller can propose but only an owner creates the exac
   await member('join', {...credentials, name:'Eli', username:'eli', code:invite.code});
   const reviewer = {cookie, actor};
   ({cookie, actor} = authorSession);
-  async function updateWork(edit) {
+  async function updateWork(edit, id = task.id) {
     const state = await member('state');
     const data = {...state.shared, ...state.prefs};
-    edit(data.tasks.find(t=>t.id===task.id), state.slot);
+    edit(data.tasks.find(t=>t.id===id), state.slot);
     await member('save', {...state, name:state.accounts[state.slot].name, data});
   }
   await updateWork(t=>{
@@ -484,6 +484,78 @@ test('an independent local caller can propose but only an owner creates the exac
     assert.equal(replacement.state,'paused');
     assert.deepEqual((await member('state')).shared.sops,current.shared.sops);
   }
+  const draft = {
+    title: 'Explain how to update a billing address',
+    revision: String((await member('state')).revision),
+    audience: 'Billing owners',
+    setup: 'Open the account settings.',
+    step: 'Edit the address and choose Save.',
+    check: 'The invoice preview shows the new address.',
+    failure: 'The preview still shows the previous address.',
+    recovery: 'Reopen the account and check the billing profile.',
+  };
+  const tutorial = { ...policy, action: 'guide.generate', fields: Object.keys(draft) };
+  await owner('create', { policy: { ...tutorial, fields: policy.fields } }, 400);
+  const grant3 = await owner('create', { policy: tutorial });
+  code = grant3.code;
+  await owner('resume', { grantId: grant3.grantId });
+  const discovery = await named('discover');
+  assert.deepEqual(discovery.caller, ['guide.generate']);
+  assert.deepEqual(discovery.fields, Object.keys(draft));
+  const proposal = { project: discovery.project, key: 'address-1', fields: draft };
+  const viaClient = { ...proposal, action: 'guide.generate', edition: '1' };
+  z.fromJSONSchema(contract.Guide).parse(viaClient);
+  await named('guide.generate', { ...proposal, fields: { ...draft, recovery: '' } }, 400);
+  await named('guide.generate', { ...proposal, fields: { ...draft, executor: 'My harness' } }, 400);
+  await named('task.create', { ...proposal, fields: { title: draft.title, revision: draft.revision } }, 409);
+  const before = await member('state');
+  const proposed = await named('guide.generate', proposal);
+  assert.deepEqual(used, new Set(Object.keys(actions.paths)));
+  assert.equal(proposed.status, 'pending approval');
+  assert.deepEqual((await member('state')).shared.tasks, before.shared.tasks);
+  assert.deepEqual(await independent('submit', '--request', JSON.stringify(viaClient)), proposed);
+  await named('guide.generate', { ...proposal, fields: { ...draft, check: 'Different check' } }, 409);
+  const item = { grantId: grant3.grantId, job: proposed.id };
+  const previewGuide = await owner('preview', item);
+  assert.equal(previewGuide.guide.text, [
+    'Tutorial for ' + draft.audience, 'Setup\n' + draft.setup, 'Step\n' + draft.step,
+    'Check\nExpected result — ' + draft.check, 'Failure\nIf this happens — ' + draft.failure,
+    'Recovery\n' + draft.recovery,
+  ].join('\n\n'));
+  const acceptGuide = { ...item, reason: 'Ready for editing', revision: previewGuide.revision };
+  await owner('accept', { ...acceptGuide, revision: previewGuide.revision + 1 }, 409);
+  const created = await owner('accept', acceptGuide);
+  assert.equal(created.status, 'succeeded');
+  assert.deepEqual(await named('guide.generate', proposal), created);
+  assert.deepEqual(await owner('accept', acceptGuide), created);
+  assert.doesNotMatch(JSON.stringify(created), /Billing owners/);
+  const after = await member('state');
+  assert.equal(after.shared.tasks.length, before.shared.tasks.length + 1);
+  assert.equal(after.shared.tasks[0].output, previewGuide.guide.text);
+  assert.equal(after.shared.tasks[0].s, 0);
+  assert.equal(after.shared.tasks[0].title, draft.title);
+  await named('attachment', { job: item.job }, 403);
+  assert.deepEqual((await owner('files', item)).files, []);
+  const guideTask = after.shared.tasks[0].id;
+  await updateWork(t => {
+    t.owner = 0;
+    t.reviewer = 1;
+    t.s = 2;
+  }, guideTask);
+  ({ cookie, actor } = reviewer);
+  await updateWork((t, slot) => {
+    t.events.push([slot, 'Approved', 'today', 'decision', reviewEvidence(t)]);
+    t.s = 3;
+    t.decision = 'Approved';
+  }, guideTask);
+  ({ cookie, actor } = authorSession);
+  await named('attachment', { job: item.job }, 403);
+  const [file] = (await owner('files', item)).files;
+  await owner('shareFile', { ...item, previous: null, fingerprint: file.fingerprint });
+  const guideFile = await named('attachment', { job: item.job });
+  assert.equal(Buffer.from(guideFile.attachment.bytes, 'base64').toString(), previewGuide.guide.text);
+  await owner('withdrawFile', item);
+  await named('attachment', { job: item.job }, 403);
 });
 
 test('a registered local webhook rejects stale or unexpected input and deduplicates retries', async (t) => {

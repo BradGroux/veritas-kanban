@@ -67,6 +67,9 @@
                             "$ref": "#/components/schemas/Update"
                           },
                           {
+                            "$ref": "#/components/schemas/Guide"
+                          },
+                          {
                             "$ref": "#/components/schemas/Workflow"
                           }
                         ]
@@ -159,6 +162,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/Update"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Guide"
                           },
                           {
                             "$ref": "#/components/schemas/Workflow"
@@ -704,6 +710,89 @@
             "items": {
               "$ref": "#/components/schemas/Receipt"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Guide": {
+        "type": "object",
+        "required": [
+          "action",
+          "edition",
+          "key",
+          "project",
+          "fields"
+        ],
+        "properties": {
+          "action": {
+            "const": "guide.generate"
+          },
+          "edition": {
+            "const": "1"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)$"
+              },
+              "audience": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "setup": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              },
+              "step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              },
+              "check": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              },
+              "failure": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              },
+              "recovery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              }
+            },
+            "required": [
+              "title",
+              "revision",
+              "audience",
+              "setup",
+              "step",
+              "check",
+              "failure",
+              "recovery"
+            ],
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

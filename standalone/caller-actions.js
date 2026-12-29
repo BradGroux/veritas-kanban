@@ -1,3 +1,4 @@
+import { tutorial } from './connection-guide.js';
 import { z } from 'zod';
 import { fields, createFields, changes } from './connection-tasks.js';
 
@@ -12,6 +13,7 @@ const operations = {
   discover: ['Read granted access', base],
   'task.create': ['Propose a task', proposal.extend({ fields: createFields })],
   'task.update': ['Propose a task edit', proposal.extend({ fields: changes })],
+  'guide.generate': ['Generate a tutorial for owner review', proposal.extend({ fields: tutorial })],
   'workflow.start': ['Request a saved procedure', proposal],
   status: ['Read a receipt', receipt],
   decision: ['Read a decision', receipt],

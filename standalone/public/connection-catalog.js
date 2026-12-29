@@ -14,6 +14,12 @@ export const profiles = [
   ],
   [
     'caller',
+    'guide.generate',
+    'Generate a tutorial',
+    'Incoming tutorial facts. Review the guide before creating a task with the draft in Results.',
+  ],
+  [
+    'caller',
     'workflow.start',
     'Start a workflow',
     'Incoming request for a published procedure without tools or agent steps. You approve each start.',

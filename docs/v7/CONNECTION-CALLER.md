@@ -188,13 +188,41 @@ For a separate client that checks work, see [Connect a local reviewer](examples/
 
 ## Use named actions locally
 
-The [OpenAPI 2 draft](examples/local-actions.swagger.json) describes eleven local actions. Each uses POST under `/api/connections/caller/v1/`. Send the exact server origin in `Origin`, your temporary code in `X-Veritas-Caller` and a JSON body with `workspace`. Leave out cookies. The path selects the action.
+The [OpenAPI 2 draft](examples/local-actions.swagger.json) describes twelve local actions. Each uses POST under `/api/connections/caller/v1/`. Send the exact server origin in `Origin`, your temporary code in `X-Veritas-Caller` and a JSON body with `workspace`. Leave out cookies. The path selects the action.
 
 1. Call `discover` to read the project, revision and permissions.
 2. For `task.create`, `task.update` or `workflow.start`, send the same key, project and fields as the client above. Omit action and edition. A procedure request proposes a task with the saved checklist. It does not run an agent.
 3. Use the returned ID as `job` for `status`, `decision`, `attachment` or `cancel`. Use `history` to list receipts. If a response is lost, repeat the identical request with the same key. If access ends, ask the owner to check the receipt before starting again.
 4. Only the authorized person in VERITAS can approve. A flow owner cannot approve through these routes.
 5. With a separate event subscription, use `next` to poll for the events below. Verify the signature before use. Keep the event ID to prevent duplicates. Send its ID and attempt as `event` and `attempt` to `ack` after processing. Save the returned cursor. Respect retry delays.
+
+### Generate a tutorial
+
+In **Connect an app**, choose **Generate a tutorial**. Choose the project, save the connection code and resume the connection. This permission lets the app propose a new task with an editable guide in **Results**. It cannot edit an existing task or run an agent.
+
+Call `discover` first. Check that `caller` contains `guide.generate`. Send the following body to `POST /api/connections/caller/v1/guide.generate` with the [named action headers](#use-named-actions-locally). Replace the workspace, project and revision with your own values. Use a new key for each tutorial.
+
+```json
+{
+  "workspace": "WORKSPACE",
+  "project": "0",
+  "key": "address-1",
+  "fields": {
+    "revision": "5",
+    "title": "Update a billing address",
+    "audience": "Billing owners",
+    "setup": "Open the account settings.",
+    "step": "Edit the address and choose Save.",
+    "check": "The invoice preview shows the new address.",
+    "failure": "The preview still shows the previous address.",
+    "recovery": "Reopen the account and check the billing profile."
+  }
+}
+```
+
+The owner opens **View requests → Review request**. Check the full tutorial and destination, enter a reason and choose **Create task with guide**. If a step is wrong, choose **Return for changes**. Use the current revision and a new key for the corrected request.
+
+VERITAS builds the draft locally from the supplied facts. The receipt confirms creation of the task. It does not certify the instructions or share the guide with the app. [Sharing the finished work](#share-an-approved-result) requires a separate decision.
 
 ### Poll for events from a flow
 
