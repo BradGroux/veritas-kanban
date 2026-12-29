@@ -301,6 +301,26 @@ The owner opens **View requests → Review request**, checks the destination and
 
 Open **Plan → Edit brief** to revise the draft and add outcomes. Choose **Save edition** to keep both versions. Follow the [planning guide](planning/apply.md) to link tasks and preview the work. Creating the draft does not apply the plan or run an agent.
 
+### Check a brief
+
+Use this local exercise for the Meta Muse and Grok Bot cases. Give each case its own connection. Both products remain unverified. No external account is needed.
+
+1. Save a draft in the task’s Plan. Note the task number and brief edition. In [connection setup](#set-up-the-connection), choose **Check a brief**. Resume the connection and run `discover` with the caller code. Check that it lists `brief.review`.
+2. From the folder containing `examples`, use the project and revision from discovery. Replace the port, workspace, task and edition below. Keep the outer edition at `1` for this version of the action.
+
+   ```sh
+   python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"key":"check-1","action":"brief.review","edition":"1","project":"0","fields":{"task":"12","revision":"8","edition":"1"}}'
+   ```
+
+   For a [named action](#use-named-actions-locally), post the key, project, fields and workspace to `/api/connections/caller/v1/brief.review`. Save the receipt ID. Repeat the same request. Check that the ID stays the same and the status is pending approval.
+3. As owner, open **View requests → Review request**. Check the source, task, edition and each field. The worker gets the edition, audience, problem, promise, exclusions and each outcome’s label, proof and verifier. The caller gets a status and the names of missing fields. Return the request if any text should stay private.
+4. Enter a reason and choose **Approve brief check**. In the folder containing [brief-worker.py](examples/brief-worker.py) on the server, run the command shown. Enter the separate worker code at the prompt. Only the owner sees it, once. Keep the owner signed in. The code expires by the deadline shown.
+5. Choose **Check status**. Compare the caller’s [receipt](#check-or-cancel) with the preview. The example flags blank fields and “TBD”. It does not judge the writing. Choose **Revoke access** and confirm the caller can no longer read the receipt.
+
+**If the check stops** — A worker can claim the job once. If you lose the code or restart the server, check the receipt. After the deadline, choose **Check workspace receipt** to close an unanswered check. If the draft changed, review the latest edition. Use a new key for a new request.
+
+**Worker protocol** — Send JSON to `POST /api/connections/worker` on the local server with its origin and the worker code in `X-Veritas-Worker`. Omit cookies. Send `version` 1, `workspace` and `command` set to `pull`. For `complete`, include the returned job and attempt IDs plus a `missing` array of distinct field names. An identical completion can be retried before the deadline. The worker cannot approve requests, attach files or change tasks through this route.
+
 ### Record a demo
 
 Use a local shared server with Playwright, Google Chrome, FFmpeg and ffprobe installed. Set `VERITAS_DEMO_RUNNER=1` when starting the server. In **Connect an app**, choose **Record a demo**, select the project and resume the connection. Give the caller only this connection code.

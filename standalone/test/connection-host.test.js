@@ -715,6 +715,83 @@ test('an independent local caller can propose but only an owner creates the exac
     assert.equal(first.briefs[0].actor, result.slot);
     assert.equal(first.briefs[0].workspace, workspace);
     assert.equal(first.briefs[0].outcomes[0].label, brief.outcome);
+    for (const name of ['Local Muse case', 'Local Grok Bot case']) {
+      const fields = { task: String(first.id), revision: String(result.revision), edition: '1' };
+      const grant = await owner('create', { policy: {
+        ...policy, caller: name, action: 'brief.review', fields: Object.keys(fields),
+      } });
+      const grantId = grant.grantId;
+      code = grant.code;
+      await owner('resume', { grantId });
+      assert.deepEqual((await named('discover')).caller, ['brief.review']);
+      const request = { project: policy.project, fields, key: 'check-1' };
+      await named('task.create', { project: policy.project, key: 'blocked',
+        fields: { title: 'Outside this grant', revision: fields.revision } }, 409);
+      const pending = await named('brief.review', request);
+      const job = pending.id;
+      assert.equal(pending.status, 'pending approval');
+      assert.deepEqual(await named('brief.review', request), pending);
+      const worker = async (ticket, payload, status) => {
+        const reply = await fetch(s.url + '/api/connections/worker', {
+          method: 'POST', headers: { ...headers, 'x-veritas-worker': ticket },
+          body: JSON.stringify({ workspace, version: 1, ...payload }),
+        });
+        assert.equal(reply.status, status);
+        return reply.json();
+      };
+      const pull = { command: 'pull' };
+      await worker(code, pull, 403);
+      const item = await owner('preview', { grantId, job });
+      assert.equal(item.caller, name);
+      assert.equal(item.worker, 'Brief checker');
+      assert.deepEqual(Object.keys(item.brief).sort(), ['audience','edition','exclusions','outcomes','problem','promise']);
+      assert.deepEqual(Object.keys(item.brief.outcomes[0]).sort(), ['label','proof','verifier']);
+      const approval = { grantId, job, revision: result.revision, reason: 'Check these fields' };
+      await owner('accept', { ...approval, revision: result.revision + 1 }, 409);
+      assert.deepEqual(await named('status', {job}), pending);
+      const { workerCode, ...running } = await owner('accept', approval);
+      assert.equal(running.status, 'running');
+      assert.deepEqual(await owner('accept', approval), running);
+      assert.deepEqual(await named('status', {job}), running);
+      await worker(code, pull, 403);
+      const packet = await worker(workerCode, pull, 200);
+      assert.deepEqual(packet.brief, item.brief);
+      await worker(workerCode, pull, 409);
+      const answer = { command: 'complete', job, attempt: packet.attempt, missing: ['proof'] };
+      await worker(workerCode, { ...answer, attempt: crypto.randomUUID() }, 409);
+      await worker(workerCode, { ...answer, missing: ['private text'] }, 400);
+      await worker(workerCode, { ...answer, missing: ['proof','proof'] }, 400);
+      const done = await worker(workerCode, answer, 200);
+      assert.deepEqual(await worker(workerCode, answer, 200), done);
+      await worker(workerCode, { ...answer, missing: [] }, 409);
+      const receipt = await named('status', {job});
+      assert.equal(receipt.result, 'Missing: proof');
+      assert.deepEqual(await named('brief.review', request), receipt);
+      assert.deepEqual((await named('history')).receipts, [receipt]);
+      assert.ok(!JSON.stringify(receipt).includes(brief.outcome));
+      const other = await named('brief.review', { ...request, key: 'check-2' });
+      const last = await owner('accept', { ...approval, job: other.id });
+      await owner('revoke', { grantId });
+      await worker(last.workerCode, pull, 403);
+      await named('status', {job}, 401);
+    }
+    {
+      const fields = { task: String(first.id), revision: String(result.revision), edition: '1' };
+      const grant = await owner('create', { policy: {
+        ...policy, action: 'brief.review', fields: Object.keys(fields), maxMillis: 25,
+      } });
+      code = grant.code;
+      const grantId = grant.grantId;
+      await owner('resume', { grantId });
+      const waiting = await named('brief.review', { project: policy.project, fields, key: 'lost' });
+      const ref = { grantId, job: waiting.id };
+      const running = await owner('accept', { ...ref, revision: result.revision, reason: 'Check one brief' });
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, running.deadline - Date.now()) + 5));
+      assert.equal((await named('status', { job: waiting.id })).status, 'uncertain');
+      await owner('reconcile', ref);
+      assert.equal((await named('status', { job: waiting.id })).status, 'failed');
+      await owner('revoke', { grantId });
+    }
     const preview = await member('workspace', { workspace, task: first.id, action: 'preview-plan' });
     assert.equal(preview.canApply, false);
     assert.equal(preview.summary.rows[0].group, 'Needs a decision');

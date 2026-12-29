@@ -943,15 +943,15 @@
           2479
         ],
         "criteria": [
-          "**I02-1** Check permitted read, approved run, duplicate delivery, a blocked action and revocation against the same case used by other callers.",
-          "**I02-2** Test a brief review and a scheduled status summary. Verify any data leaving VERITAS against the approved preview.",
+          "**I02-1** Use a local caller for the Muse case. Check permitted read, approved run, duplicate delivery, a blocked action and revocation against the same case used by other callers.",
+          "**I02-2** With that local caller, test a brief review and a scheduled status summary. Verify any data leaving VERITAS against the approved preview.",
           "**I02-3** Check whether a documented worker interface also exists. Record evidence separately. Keep reverse delegation unavailable unless it passes the worker tests.",
           "An owner can enable one named workflow for one project, inspect the allowed inputs and results, set usage limits and disconnect. Start with read access to a test receipt. Enabling a run requires a separate choice.",
           "Publish a versioned request and status format with a working example. A valid request returns a durable receipt with a run ID or a pending approval. Return promptly while the agent works. Never accept arbitrary commands or let a request grant itself permission.",
           "Treat supplied text as data. Show who requested the work, the named agent, inputs and intended actions. Apply VERITAS approval rules even when Muse already approved. Allow preapproved low-risk work to run unattended.",
           "Retrying the same request after a timeout or restart returns the same receipt. Reject conflicting reuse of its ID. Test concurrent deliveries, invalid input, expired access, project boundaries, quota limits and disconnect while queued. No duplicate work or silent restart.",
-          "Muse can check its own request and report waiting, running, completed, failed or cancelled. Return only approved fields and an access-controlled link. Show the source and attempt in VERITAS. Never expose private logs or unrelated tasks.",
-          "Provide a plain-language setup guide, sample Muse request, troubleshooting steps and a disconnect test. Confirm a real Muse request starts exactly one run, retrieves its result and loses access after disconnect. Record what worked and what failed. A local simulation alone cannot pass this check."
+          "The local caller for the Muse case can check its own request and report waiting, running, completed, failed or cancelled. Return only approved fields and an access-controlled link. Show the source and attempt in VERITAS. Never expose private logs or unrelated tasks.",
+          "Provide a plain-language setup guide, sample Muse request, troubleshooting steps and a disconnect test. Confirm a local caller using the sample starts exactly one run, retrieves its result and loses access after disconnect. Record what worked and what failed. Leave Muse unqualified."
         ]
       },
       {
@@ -1127,9 +1127,9 @@
           2479
         ],
         "criteria": [
-          "**I03-1** Record the product version, supported route, sign-in method, network requirements and permissions. Start with read-only discovery in a disposable project.",
-          "**I03-2** With permission, use Grok Bot to request the same brief review as Muse, retry once, check progress and retrieve the approved result. Confirm one job and no unrelated data.",
-          "**I03-3** Verify denial, a delayed approval and disconnect. If the interface is unavailable, keep support disabled and report the exact gap. A mock cannot count as a live pass."
+          "**I03-1** Record the product version, supported route, sign-in method, network requirements and permissions or identify each gap. Start with read-only discovery in a disposable project using a local caller.",
+          "**I03-2** Use a separate local caller for the Grok Bot case. Request the same brief review as Muse, retry once, check progress and retrieve the approved result. Confirm one job and no unrelated data.",
+          "**I03-3** With that local caller, verify denial, a delayed approval and disconnect. If the interface is unavailable, keep support disabled and report the exact gap. A mock cannot count as a live pass."
         ]
       },
       {
@@ -1142,7 +1142,7 @@
           2479
         ],
         "criteria": [
-          "**I04-1** Import a compatible definition. Create and edit a task, assign an agent, start a workflow, generate a PRD, request quorum review, generate a guide, record a demo and fetch permitted results or attachments through named actions or saved workflows.",
+          "**I04-1** Import the connector definition into a local client and verify its request and response schemas. Create and edit a task, assign an agent, start a workflow, generate a PRD, request quorum review, generate a guide, record a demo and fetch permitted results or attachments through named actions or saved workflows.",
           "**I04-2** Cover every A03 event with a trigger or documented polling equivalent. Accept an approval only with verified reviewer authority. Never treat a flow owner as the approver by default.",
           "**I04-3** Run a delayed approval and failure flow with retries and disconnect. Check one result and no repeated side effects. Distinguish local contract results from an authorized real environment run."
         ]
@@ -1179,7 +1179,7 @@
           2474
         ],
         "criteria": [
-          "**R01-1** Select qualified reviewer profiles including Meta Muse, Grok Bot, Grok Build, Claude Code, ChatGPT, Codex and Pi where supported. Show provider, underlying model when known, identity, access path and conflicts before inviting.",
+          "**R01-1** Select qualified reviewer profiles including Grok Build, Claude Code, ChatGPT, Codex and Pi where supported. Keep Meta Muse and Grok Bot visibly unqualified. Use separate local reviewers for those two cases. Show provider, underlying model when known, identity, access path and conflicts before inviting.",
           "**R01-2** Save required reviewers, minimum independent agent responses and required human seats separately. Allow agent-only review and mixed panels. Never count an agent as a person or final approver.",
           "**R01-3** Prevent self-review, duplicate identity and alias double counting. Show shared model or operator and unknown independence. Enforce any diversity rule before counting. A roster or edition change starts a new round."
         ]
@@ -1207,9 +1207,9 @@
           2485
         ],
         "criteria": [
-          "**R03-1** For each product verify a supported route to retrieve one assigned packet and return an attributable response. Include a pull option for agents that initiate contact. Record tested versions and setup steps separately.",
-          "**R03-2** Run a Muse-only agent panel, a Grok Bot-only panel and a joint round using fictional material. Collect independent findings. Prove a caller receipt cannot satisfy a review seat and one product cannot answer as the other.",
-          "**R03-3** Test an objection, revocation, timeout and stale return per product. Confirm only valid submissions count. Where no verified route exists, show the exact gap and exercise the advisory handoff. Leave qualification open until both live paths pass."
+          "**R03-1** For each product document the supported route or exact gap. With separate local identities, retrieve one assigned packet and return an attributable response for each case. Include a pull option for agents that initiate contact. Record tested versions and setup steps separately.",
+          "**R03-2** Run the Muse and Grok Bot cases using two distinct local reviewers. Use fictional material for each solo panel and a joint round. Collect independent findings. Prove a caller receipt cannot satisfy a review seat and one reviewer cannot answer as the other.",
+          "**R03-3** Test an objection, revocation, timeout and stale return for each local reviewer. Confirm only valid submissions count. Where no verified route exists, show the exact gap and exercise the advisory handoff. Leave each product unqualified until its live path passes in the follow-up."
         ]
       },
       {
@@ -1220,7 +1220,7 @@
           2486
         ],
         "criteria": [
-          "**R04-1** Run identical checks through every listed profile. Record exact identity and underlying provider, supported route, version, setup, cost, limitations and observed outcome. Test ChatGPT and Codex separately and detect shared identities behind different tools.",
+          "**R04-1** Run identical checks through every listed profile. Substitute separate local identities only for Meta Muse and Grok Bot. Keep both products unqualified. Record exact identity and underlying provider, supported route, version, setup, cost, limitations and observed outcome. Test ChatGPT and Codex separately and detect shared identities behind different tools.",
           "**R04-2** Register a new custom reviewer using only the public guide. Confirm it can fill one agent seat without changes to core code or task-write permissions. Test mixed panels including a human, an agent-only panel and a human-only regression. Show response counts, unresolved objections, abstentions and required humans separately. Silence, timeout or failed access never means agreement.",
           "**R04-3** Recover a round after restart. Keep dissent and evidence visible after collection. A replacement starts a new round. Verify no agent can approve release, publish or waive an unresolved concern. Keep untested profiles visibly unqualified."
         ]
@@ -1347,7 +1347,7 @@
           2496
         ],
         "criteria": [
-          "**Q01-1** Run all contract, workflow, product and accessibility cases on the candidate. Record version, environment, result, timing, cost and unresolved gaps. Distinguish simulated and authorized live runs.",
+          "**Q01-1** Run all contract, workflow, product and accessibility cases on the candidate. Record version, environment, result, timing, cost and unresolved gaps. Distinguish simulated and authorized live runs. Use the local cases for Meta Muse, Grok Bot and Power Automate. Keep all other qualification requirements.",
           "**Q01-2** Measure baseline, 10× and 100× loads. Test queue isolation, concurrency, revocation, restart, failed delivery, upgrade, backup restore and rollback. Reconcile every receipt against actual effects.",
           "**Q01-3** Verify the public guide with a new client and the catalog against evidence. Keep failed and unverified routes disabled. Report blockers to #1950 and #2211. Completion grants no release authority."
         ]

@@ -4,6 +4,7 @@ import { quorumRequest } from './connection-quorum.js';
 import { tutorial } from './connection-guide.js';
 import { workflowInput } from './public/workflow-input.js';
 import { randomBytes } from 'node:crypto';
+import { briefFields, briefJobs } from './connection-brief.js';
 import {workerOwner} from './worker-owner.js';
 import { connectionFiles } from './connection-files.js';
 import { recipeStep, procedureProblem } from './public/playbooks.js';
@@ -23,6 +24,7 @@ const request = z.discriminatedUnion('action', [
   base.extend({ action: z.literal('project.summary'), fields: summary }),
   base.extend({ action: z.literal('task.create'), fields: createFields }),
   base.extend({ action: z.literal('prd.generate'), fields: requirements }),
+  base.extend({ action: z.literal('brief.review'), fields: briefFields }),
   base.extend({ action: z.literal('demo.record'), fields: demoFields }),
   base.extend({ action: z.literal('quorum.request'), fields: quorumRequest }),
   base.extend({ action: z.literal('guide.generate'), fields: tutorial }),
@@ -34,6 +36,7 @@ const request = z.discriminatedUnion('action', [
 export function connectionHost(dir, store, engines = [], capacity) {
   const codes = new Map();
   const runs = connectionRuns(dir, store.workspace, (u) => u?.role === 'owner');
+  const briefs = briefJobs(store, runs);
   const demos = demoJobs(dir, store, runs);
   const tasks = connectionTasks(store, runs, engines, capacity);
   const workers = workerOwner(runs,store);
@@ -45,7 +48,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
       const procedures = board?.sops ?? [];
       const eligible = procedures.some(s => s.version && !procedureProblem(s, board.actions, board.removedActions) && !s.agent &&
         !s.tools?.length && !s.allowed?.length && s.steps?.length && !s.steps.some(recipeStep));
-      return {version:1,caller:['project.summary','task.create','task.update','quorum.request', 'guide.generate','prd.generate',...(demos.enabled ? ['demo.record'] : []),...(eligible?['workflow.start']:[])],
+      return {version:1,caller:['project.summary','task.create','task.update','quorum.request', 'guide.generate','prd.generate','brief.review',...(demos.enabled ? ['demo.record'] : []),...(eligible?['workflow.start']:[])],
         subscriber:['events.read'],worker:[],reviewer:[]};
     }
     runs.expire();
@@ -83,10 +86,20 @@ export function connectionHost(dir, store, engines = [], capacity) {
       if (entry.workflow) check(currentWorkflow(store.read(u).shared, entry.workflow),
         'The procedure changed. Review a new connection.', 409);
     }
-    if (command === 'requests') return runs.requests(u, grantId, data.before);
+    if (command === 'requests') {
+      const page = runs.requests(u, grantId, data.before);
+      if (runs.manage(u, 'inspect', grantId).action === 'brief.review')
+        for (const row of page.entries) {
+          const { fields } = runs.inspect(u, grantId, row.id).request;
+          row.task = Number(fields.task);
+          row.briefEdition = Number(fields.edition);
+        }
+      return page;
+    }
     if (['files','shareFile','withdrawFile'].includes(command)) {
       const identity=[...codes.values()].find(i=>i.grantId===grantId && i.issuer===u.id && i.session===digest(key) && i.expires>Date.now());
       check(identity,'Use the session that issued the current connection code.',403);
+      check(runs.manage(u, 'inspect', grantId).action !== 'brief.review', 'Brief checks share field names only.', 403);
       check(runs.manage(u, 'inspect', grantId).action !== 'demo.record', 'Recording stays in VERITAS.', 403);
       if(command==='withdrawFile'){
         identity.files?.delete(job);
@@ -109,6 +122,18 @@ export function connectionHost(dir, store, engines = [], capacity) {
       const fields = workflowInput(board,'webhook',task,Number(grant.project));
       check(fields,'The task is no longer available in this project.',409);
       return fields;
+    }
+    if (['accept', 'preview', 'reconcile', 'reject', 'return'].includes(command) &&
+        runs.manage(u, 'inspect', grantId).action === 'brief.review') {
+      if (command === 'accept') return briefs.accept(u, key, grantId, job, data.revision, data.reason);
+      if (command === 'reconcile') {
+        check(runs.inspect(u, grantId, job).receipt.status === 'uncertain', 'Wait for the deadline.', 409);
+        return runs.advance(grantId, job, 'failed', u, 'No verified worker reply');
+      }
+      const item = briefs.preview(u, grantId, job);
+      if (command === 'preview') return item;
+      check(data.revision === item.revision, 'Open this proposal again.', 409);
+      return runs.advance(grantId, job, 'cancel', u, null, { choice: command, reason: data.reason });
     }
     if (['accept', 'preview', 'reconcile', 'reject', 'return'].includes(command) &&
         runs.manage(u, 'inspect', grantId).action === 'demo.record') {
@@ -169,6 +194,13 @@ export function connectionHost(dir, store, engines = [], capacity) {
           'Choose task number or revision only.'
         );
         rules.subscription = store.startStream(data.events);
+      } else if (rules.action === 'brief.review') {
+        const keys = Object.keys(briefFields.shape);
+        check(rules.edition === '1' && rules.approval === true && rules.maxCents === 0 &&
+          rules.expires <= Date.now() + 900000 && rules.maxRequests <= 100 && rules.maxConcurrent === 1 &&
+          rules.maxMillis <= 300000 && rules.source === undefined && Array.isArray(rules.fields) &&
+          rules.fields.length === keys.length && keys.every(k => rules.fields.includes(k)),
+          'Review each brief before sharing it with a worker.');
       } else if (rules.action === 'demo.record') {
         const keys = Object.keys(demoFields.shape);
         check(demos.enabled && rules.edition === '1' && rules.approval === true && rules.maxCents === 0 &&
@@ -256,6 +288,8 @@ export function connectionHost(dir, store, engines = [], capacity) {
     if (command === 'pauseAll' || command === 'pause')
       for (const entry of codes.values())
         if (command === 'pauseAll' || entry.grantId === grantId) entry.links?.clear();
+    if (command === 'pauseAll') briefs.stop();
+    if (['pause', 'revoke', 'rotate'].includes(command)) briefs.stop(grantId);
     if (command === 'pauseAll') demos.stop();
     if (['pause', 'revoke', 'rotate'].includes(command)) demos.stop(grantId);
     if (command === 'pauseAll') workers.stop();
@@ -357,6 +391,11 @@ export function connectionHost(dir, store, engines = [], capacity) {
         worker: [],
         reviewer: [],
       };
+    if (active.action === 'brief.review') {
+      briefs.expire();
+      check(['submit', 'status', 'lookup', 'history', 'cancel'].includes(data.command),
+        'Brief checks return only a receipt and missing fields.', 403);
+    }
     if (active.action === 'project.summary') {
       check(['submit', 'status', 'lookup', 'history'].includes(data.command),
         'This connection can only read project counts.', 403);
@@ -388,6 +427,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
           'This notification came from this workspace. Acknowledge it instead.', 409);
         if (request.action === 'workflow.start')
           check(currentWorkflow(board.shared, active.workflow), 'The procedure changed. Review a new connection.', 409);
+        if (request.action === 'brief.review') return briefs.validate(board, request);
         if (request.action === 'demo.record') {
           check(demos.enabled && board.shared.tasks.some(t => String(t.id) === request.fields.task &&
             t.p === p && !t.bin), 'Choose an active task on a recording host.', 409);
@@ -454,5 +494,5 @@ export function connectionHost(dir, store, engines = [], capacity) {
     check(result, 'Receipt unavailable.', 404);
     return result;
   }
-  return { owner, caller, close: runs.close };
+  return { owner, caller, worker: briefs.exchange, close: runs.close };
 }

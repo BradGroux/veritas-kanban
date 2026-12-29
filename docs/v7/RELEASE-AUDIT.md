@@ -8,6 +8,8 @@ For 7.0, run scripted exercises for V03-A, V17-A/B, V39-B, V44-A/C, V58-B and V7
 
 Track unaided first attempts and fluent language review in [#2509](https://github.com/BradGroux/veritas-kanban/issues/2509). Keep individual notes private and report only aggregate findings. The assigned person still decides whether to approve work. The maintainer still decides whether to release it.
 
+The [connection plan](https://github.com/BradGroux/veritas-kanban/issues/2465) links to a separate follow-up for live Meta Muse, Grok Bot and Power Automate trials. Keep those integrations disabled and unqualified. Test their local cases in 7.0. All worker requirements and other provider checks still apply.
+
 Source preflight checks the saved inventory offline. Final verification compares the live milestone, membership, checklists and all 200 dependency links. Unchecked entries, open dependencies and incomplete responses block sign-off. Review any scope change before revising the inventory. Check the evidence for each result on the candidate. The validator cannot judge the quality of evidence. Keep the release on hold until the maintainer records a decision and Apple approves the candidate.
 
 ## Build 15 on Mac

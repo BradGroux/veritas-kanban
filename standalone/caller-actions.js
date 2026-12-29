@@ -1,3 +1,4 @@
+import { briefFields } from './connection-brief.js';
 import { requirements } from './connection-prd.js';
 import { demoFields } from './connection-demo.js';
 import { quorumRequest } from './connection-quorum.js';
@@ -21,6 +22,7 @@ const operations = {
   'task.create': ['Propose a task', proposal.extend({ fields: createFields })],
   'task.update': ['Propose a task edit', proposal.extend({ fields: changes })],
   'prd.generate': ['Draft product requirements for owner review', proposal.extend({ fields: requirements })],
+  'brief.review': ['Check a brief after owner approval', proposal.extend({ fields: briefFields })],
   'demo.record': ['Record a local example after approval', proposal.extend({ fields: demoFields })],
   'quorum.request': ['Request a quorum review', proposal.extend({ fields: quorumRequest })],
   'guide.generate': ['Generate a tutorial for owner review', proposal.extend({ fields: tutorial })],
@@ -88,7 +90,7 @@ function responseSchemas() {
       seq: number, id: { ...text, format: 'uuid' }, requestKey: text, edition: text,
       status: { ...text, enum: ['pending approval', 'queued', 'running', 'succeeded', 'failed', 'uncertain', 'cancelled'] },
       created: number, deadline: { ...number, 'x-nullable': true }, cents: number,
-      result: { ...text, 'x-nullable': true, description: 'Task reference or approved project counts when available' },
+      result: { ...text, 'x-nullable': true, description: 'Task reference, brief check summary or approved project counts when available' },
     }),
     SharedFile: object({
       attachment: object({ name: text, bytes: { ...text, format: 'byte', description: 'Base64 file contents' } }),
