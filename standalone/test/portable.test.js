@@ -167,3 +167,15 @@ test("Every exported relationship keeps its version and remaps without assigning
       assert.equal(edge.safeParse({...link,...invalid}).success,false);
   }
 });
+
+test("Work transfers keep blank and leap dates and reject impossible due dates", () => {
+  const file = portable(original, "old", [0, 1], false);
+  file.tasks[0].date = "2028-02-29";
+  const { mapped } = prepareTransfer(original, file, "new");
+  assert.deepEqual(mapped.map((t) => t.date), ["2028-02-29", ""]);
+  for (const date of ["2026-02-31", "2026-02-29", "2026-13-01", "0000-01-01", "tomorrow", 0]) {
+    file.tasks[0].date = date;
+    assert.throws(() => prepareTransfer(original, file, "new"), /intact/);
+  }
+  assert.deepEqual(original.projects, ["API", "Web"]);
+});

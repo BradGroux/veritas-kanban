@@ -23,3 +23,5 @@ Case,File,Previous line,Current line,Runtime test name
 754,drafts.test.js,,185,Board delivery clears only its own draft notice
 755,pi.test.js,,241,"Pi 1.10.0 reviews require a checked, unchanged installation"
 756,pi.test.js,,241,"Pi 1.12.0 reviews require a checked, unchanged installation"
+757,personal-backup.test.js,,158,Personal backups reject incomplete tasks even with a matching checksum
+758,portable.test.js,,171,Work transfers keep blank and leap dates and reject impossible due dates

@@ -52,11 +52,23 @@ function validate(state) {
     check(Array.isArray(board[field]));
   for (const t of board.tasks) {
     check(
-      Number.isSafeInteger(t.id) &&
+      Number.isSafeInteger(t?.id) &&
         typeof t.title === "string" &&
         Number.isInteger(t.p) &&
         t.p >= 0 &&
-        t.p < board.projects.length
+        t.p < board.projects.length &&
+        Number.isInteger(t.type) &&
+        t.type >= 0 &&
+        t.type < board.types.length &&
+        [0, 1, 2, 3].includes(t.s) &&
+        Array.isArray(t.events) &&
+        Array.isArray(t.checks) &&
+        t.checks.every(
+          (item) =>
+            Array.isArray(item) &&
+            typeof item[0] === "string" &&
+            typeof item[1] === "boolean"
+        )
     );
     for (const f of t.sources ?? [])
       check(

@@ -154,3 +154,34 @@ test("personal backup restores saved work offline, preserves history and protect
   );
   assert.deepEqual(errors, []);
 });
+
+test("Personal backups reject incomplete tasks even with a matching checksum", async () => {
+  const { makeBackup } = await import("../public/personal-backup.js");
+  const task = {
+    id: 1, p: 0, type: 0, title: "Launch", s: 0, events: [],
+    checks: [["Confirm date", false], ["Write copy", true, "Editor"]],
+    owner: -1, reviewer: -1, minutes: 0, bin: "", date: "",
+  };
+  const state = {
+    personal: true, slot: 0, workspace: "local", revision: 2, version: 0,
+    accounts: [{ id: "owner", name: "You", role: "owner" }],
+    shared: {
+      projects: ["Launch"], types: ["Content"], tasks: [task],
+      templates: [], views: [], alerts: [], messages: [],
+    },
+    journal: [], invites: [], engines: [],
+  };
+  const file = (backup) => new Blob([JSON.stringify(backup)]);
+  const { sha256, ...data } = await makeBackup(state);
+  assert.deepEqual((await readBackup(file({ ...data, sha256 }))).state, state);
+  for (const change of [
+    { checks: undefined }, { checks: [null] }, { checks: [["Review", "false"]] },
+    { type: 1 }, { s: 4 }, { events: undefined },
+  ]) {
+    data.state.shared.tasks = [{ ...task, ...change }];
+    await assert.rejects(makeBackup(data.state), /Invalid personal backup/);
+    const bytes = new TextEncoder().encode(JSON.stringify(data));
+    const hash = Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex");
+    await assert.rejects(readBackup(file({ ...data, sha256: hash })), /Invalid personal backup/);
+  }
+});

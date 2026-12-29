@@ -91,7 +91,12 @@ export function prepareTransfer(board, file, destination) {
         text(t.title) &&
         text(t.type) &&
         typeof t.description === "string" &&
-        typeof t.date === "string" &&
+        (t.date === "" ||
+          (typeof t.date === "string" &&
+            /^\d{4}-\d{2}-\d{2}$/.test(t.date) &&
+            !t.date.startsWith("0000") &&
+            Number.isFinite(Date.parse(t.date)) &&
+            new Date(t.date).toISOString().slice(0, 10) === t.date)) &&
         ["", "archive", "backlog"].includes(t.area) &&
         [0, 1, 2, 3].includes(t.stage) &&
         Array.isArray(t.links) &&
