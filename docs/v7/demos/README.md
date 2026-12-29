@@ -1,6 +1,6 @@
 # Watch VERITAS 7 in a browser
 
-These recordings predate the planning, documentation and automation previews. See the [current walkthroughs](../JOURNEYS.md) for those changes.
+These screenshots and recordings predate the planning, documentation and automation previews. See the [current walkthroughs](../JOURNEYS.md) for those changes.
 
 These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. New skill captures use a 1280 × 1024 Chrome viewport. On shorter screens, scroll down to **Save skill**. The GitHub video shows 18 steps with captions above the 1280 × 900 browser view. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
 
