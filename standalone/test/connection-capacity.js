@@ -100,6 +100,7 @@ try {
     'SELECT e.requestKey, count(d.target) AS n FROM effects e JOIN deliveries d ON d.job=e.job WHERE e.job=? AND length(d.body)=1024 AND substr(d.body,1,36)=e.job'
   );
   assert.equal(worker.prepare('SELECT count(*) n FROM effects').get().n, count);
+  assert.equal(worker.prepare('SELECT count(*) n FROM deliveries').get().n, count * 3);
   let cursor,
     verified = 0;
   while (true) {
@@ -117,6 +118,7 @@ try {
     cursor = rows.at(-1).seq;
   }
   assert.equal(verified, count);
+  if (rate <= 10) assert.ok(stats(times.receipt).p95ms < 2000, 'Receipt budget exceeded');
   db.manage('owner', 'revoke', grantId);
   assert.throws(() => db.history(identity), /unavailable/);
   console.log(
