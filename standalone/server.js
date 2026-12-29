@@ -338,6 +338,9 @@ function authorize(req, upgrade = false) {
       "Private HTTPS required.",
       403,
     );
+  if (req.headers["x-veritas-worker"] !== undefined)
+    check(!upgrade && !remote && !req.headers.cookie && req.method === "POST" &&
+      req.url === "/api/connections/worker", "Use the local worker endpoint.", 403);
   if (req.headers["x-veritas-reviewer"] !== undefined)
     check(!upgrade && !remote && !req.headers.cookie && req.method === "POST" &&
       req.url === "/api/connections/reviewer", "Use the local review endpoint.", 403);
@@ -579,6 +582,10 @@ async function handle(req, res) {
     "Unknown workspace.",
     404,
   );
+  if (action === "connections/worker") {
+    check(!remote && localConnections && req.headers["x-veritas-worker"], "Worker unavailable.", 403);
+    return json(localConnections.worker(req.headers["x-veritas-worker"], data));
+  }
   if (action === "connections/reviewer") {
     check(!remote && req.headers["x-veritas-reviewer"],"Review unavailable.",403);
     return json(reviewerAccess.handle(store,req.headers["x-veritas-reviewer"],data));

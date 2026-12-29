@@ -75,7 +75,7 @@ async function api([name, ...args]) {
     throw Error("Use vk login USER or vk logout.");
   requireArgs((Object.hasOwn(operations.POST, name) || downloadId("/api/" + name)) && piped);
   const body = await input();
-  if (name === "connections/caller" || name.startsWith("connections/caller/v1/") || name === "connections/reviewer") {
+  if (name === "connections/caller" || name.startsWith("connections/caller/v1/") || name === "connections/reviewer" || name === "connections/worker") {
     const { code, request: payload } = z.strictObject({
       code: z.string().regex(/^[a-zA-Z0-9_-]{43}$/),
       request: z.record(z.string(), z.unknown()),

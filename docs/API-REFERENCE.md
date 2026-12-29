@@ -73,6 +73,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | GET | `/api/personal` | Availability of the offline personal client |
 | GET | `/api/agent/summary` | Read-only board totals using a scoped bearer token |
 | POST | `/api/reviews` | [Read or participate in a review round](v7/planning/rounds.md) |
+| POST | `/api/connections/worker` | [Exchange a worker code for one brief check](v7/CONNECTION-CALLER.md#check-a-brief) |
 | POST | `/api/connections/owner` | [Manage local grants and review requests](v7/CONNECTION-CALLER.md) |
 | POST | `/api/connections/reviewer` | [Read or answer an invitation with a separate reviewer key](v7/planning/rounds.md#invite-a-local-reviewer) |
 | POST | `/api/connections/caller/v1/testReceipt` | [Check a paused workflow or task count connection](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
@@ -81,6 +82,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/connections/caller/v1/task.update` | [Propose a task edit](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/prd.generate` | [Draft product requirements for owner review](v7/CONNECTION-CALLER.md#draft-product-requirements) |
 | POST | `/api/connections/caller/v1/project.summary` | [Read task counts](v7/CONNECTION-CALLER.md#read-task-counts) |
+| POST | `/api/connections/caller/v1/brief.review` | [Check a brief](v7/CONNECTION-CALLER.md#check-a-brief) |
 | POST | `/api/connections/caller/v1/demo.record` | [Record a demo](v7/CONNECTION-CALLER.md#record-a-demo) |
 | POST | `/api/connections/caller/v1/quorum.request` | [Request a quorum review](v7/CONNECTION-CALLER.md#request-a-quorum-review) |
 | POST | `/api/connections/caller/v1/guide.generate` | [Generate a tutorial for owner review](v7/CONNECTION-CALLER.md#generate-a-tutorial) |

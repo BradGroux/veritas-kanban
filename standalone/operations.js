@@ -14,6 +14,7 @@ export const operations = {
   POST: {
     reviews: "Read or participate in a version 1 review round",
     ...callerRoutes,
+    "connections/worker": "Claim or complete one approved brief check with a separate worker code",
     "connections/reviewer": "Read or answer an invitation with a local reviewer key",
     "connections/caller": "Use an approved local connection with its own code",
     "connections/owner": "Manage local grants and review requests as the owner",
