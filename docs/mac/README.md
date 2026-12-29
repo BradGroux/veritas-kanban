@@ -12,11 +12,13 @@ Press Command-1 for Personal Board. Open a task and choose **More → Run → As
 
 If Run is missing, open **Settings → Find settings → General**. Under Product mode, choose **Agent ready**.
 
-Choose **On this Mac** when Apple Intelligence is available. To use your ChatGPT plan, sign in with ChatGPT through Codex, install the coding action described below and select **ChatGPT via Codex**. To use **OpenAI**, add your API key in **Settings → Personal → OpenAI**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. None of these options needs a VERITAS server.
+Choose **On this Mac** on a supported Mac running macOS 26 or later with Apple Intelligence enabled and its model downloaded. To use your ChatGPT plan, sign in with ChatGPT through Codex, install the coding action described below and select **ChatGPT via Codex**. To use **OpenAI**, add your API key in **Settings → Personal → OpenAI**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. None of these options needs a VERITAS server.
+
+For a read-only task review with **Pi**, follow the [local setup instructions](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md#enable-local-reviews) and install the separate Pi review action for Mac. Choose **Settings → Personal → Check Pi** each time you launch VERITAS. Then choose Pi in task chat. To have Pi edit code, choose **Pi (ChatGPT)** under Assign coding work instead.
 
 ## Coding agents
 
-Install Git, Node.js 24 or newer and your coding client. Sign in to the client. Review the optional user action and run bash mac/runner/install.sh from the matching source checkout. The app does not install this action for you.
+Install the Xcode Command Line Tools for Git, Node.js 24 or newer with npm, and your coding client. Sign in to the client. Review the optional user action and run **bash mac/runner/install.sh** from the matching source checkout. The app does not install this action for you.
 
 On Personal Board, open a task and choose **More → Run → Assign coding work**. Choose an agent and a test command. To check the folder and tools without starting a run, choose **Check setup** in Run. To assign the task, choose **Choose repository…** instead. In either case, select a clean Git folder and click **Check setup** in the folder picker. The setup check does not verify your login or remaining usage.
 
@@ -31,7 +33,7 @@ Press Command-2 and enter the VERITAS port, usually 7030. Sign in as owner for c
 ## How do I join a team?
 
 1. Ask your team operator for your account and the private server hostname. Connect this Mac to the team’s Tailscale network.
-2. Choose **File → Connect to Team** or press Shift-Command-K. Enter the exact hostname supplied by your operator.
+2. Choose **File → Connect to Team** or press Shift-Command-K. Enter only the hostname your operator supplied, such as machine.example.ts.net. Leave out the protocol, port and path.
 3. Check the address in the new window before signing in. If the connection fails, check that Tailscale is connected and ask the operator to verify HTTPS and the team server.
 
 ## How do I sign out?
@@ -48,7 +50,7 @@ Open **Settings → Find settings → Backups & maintenance**. Choose **Download
 
 If your tasks have linked recordings, the backup includes the videos and their guides in one .vkbackup file. Otherwise you get a JSON file. A separate **Recording backup** covers visible task recordings on the same board. Use the personal backup to move to another Mac.
 
-Under **Check a backup**, select the file. Compare the counts with the original board. On the new device, open a fresh Personal Board and check the same file. Choose **Restore on this fresh board** to replace the starter board. Reopen it offline and compare history and files. Check that linked videos play and their guides open before retiring the original.
+Under **Check a backup**, select the file. Compare the counts with the original board. On the new device, check the same file in a fresh Personal Board before making any changes. Choose **Restore on this fresh board** to replace the starter board. Reopen it offline and compare history and files. Check that linked videos play and their guides open before retiring the original.
 
 ## How do I clear a personal board?
 

@@ -66,7 +66,7 @@ Import issues from a GitHub, Jira or Linear export. Check the preview for duplic
 
 ## Reviewer walkthrough
 
-Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Review launch readiness” and save. Reopen the app and confirm the task remains. Open Library and choose Skills → New skill → Start with an example to inspect the instructions. Reconnect to the network and join the approved review tailnet. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
+Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Review launch readiness” and save. Reopen the app and confirm the task remains. Open Library and choose Skills → New skill → Start with an example to inspect the instructions. Reconnect to the network and follow the private access instructions in App Store Connect. Choose File → Connect to Team and enter the isolated review server’s hostname. Press Command-1 to return to Personal Board.
 
 For coding assignments, install the separate user action from `mac/runner/` and follow the provider walkthrough in `docs/v7/PROVIDERS.md` in a disposable repository. Check the confirmation before allowing the action to run outside the sandbox. The signed app includes no coding client. Use a test account for a live run and keep credentials out of review notes and task text.
 
@@ -79,4 +79,4 @@ If the Store build fails review, hold the web rollout, GitHub download and Store
 - [Support URL](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 - [Privacy policy URL](https://github.com/BradGroux/veritas-kanban/blob/main/docs/mac/PRIVACY.md)
 
-The Mac Help menu opens the same information offline. Edit the HTML in `docs/mac`, run `node mac/script/store-pages.mjs` from the repository root and commit both formats. Run `node mac/script/store-pages.mjs --check` before packaging. Before submission, open the support and privacy links above in a signed-out browser. Confirm that support opens Q&A and that the public policy matches the packaged policy, including the sections on coding assignments, on-device processing, ChatGPT via Codex, OpenAI consent and key storage. A working link can still lead to an older policy.
+The Mac Help menu opens bundled copies of the support and privacy pages offline. Q&A needs an internet connection. Edit the HTML in `docs/mac`, run `node mac/script/store-pages.mjs` from the repository root and commit both formats. Run `node mac/script/store-pages.mjs --check` before packaging. Before submission, open the support and privacy links above in a signed-out browser. Confirm that support opens Q&A and that the public policy matches the packaged policy, including the sections on coding assignments, on-device processing, ChatGPT via Codex, OpenAI consent and key storage. A working link can still lead to an older policy.

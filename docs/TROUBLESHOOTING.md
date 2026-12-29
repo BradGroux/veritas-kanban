@@ -20,8 +20,8 @@ flowchart TD
 | Grok reports an exhausted balance | Review the usage limit on the connected plan. | Wait for available usage before trying again. Check Results before repeating an assignment. |
 | Team connection fails | Check the private hostname and Tailscale connection. | Ask the operator to check enrollment, HTTPS and WebSocket forwarding. Never bypass a certificate error. |
 | Invitation fails | Compare the reserved username and server address. | Have an admin replace the expired or used code privately. |
-| Password lost | Locate the latest offline recovery key. | Use Forgot password. Save the new key and sign in again. [Operator recovery](TEAM-BROWSER.md#recover-or-disable-access) covers a lost owner key. |
-| A save stalls | Check connectivity and whether the server acknowledged the edit. | Keep the tab open. Download your copy before refreshing. Compare the current revision before retrying. |
+| Password lost | Locate the latest offline recovery key. | Choose **Forgot password?** and reset your password. Save the replacement key offline and choose **I saved my key**. Other sessions end. [Operator recovery](TEAM-BROWSER.md#recover-or-disable-access) covers a lost owner key. |
+| A save stalls | Check connectivity and whether the server acknowledged the edit. | Keep the tab open. If offered, choose **Download my copy** before refreshing. Otherwise copy your unsaved text somewhere private. Compare the current revision before retrying. |
 | Two edits conflict | Inspect Changed by both. | Choose fields separately, apply and reopen. [Reconciliation](../standalone/GUIDE.md#review-shared-changes) covers another intervening edit. |
 | A task cannot finish | Check prerequisites, unfinished subtasks, required proof and reviewer. | Resolve blockers or request review from the assigned person. |
 | A setting is missing | Check the current role, workspace and Board only mode. | Use Find settings. Team accounts cannot launch local host agents. |

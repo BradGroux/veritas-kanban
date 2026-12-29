@@ -18,7 +18,7 @@ When you attach a video to a personal task, VERITAS stores a copy on this Mac, s
 
 ## Dictation and spoken updates
 
-Where supported, **Dictate title** uses the microphone and on-device US English recognition. VERITAS puts the words in the title field. Like a typed title, this text can be saved as a draft. You can type instead if you decline microphone access or local recognition is unavailable.
+In a browser that supports local speech recognition, **Dictate title** uses the microphone and on-device US English recognition. VERITAS puts the words in the title field. Like a typed title, this text can be saved as a draft. You can type instead if you decline microphone access or local recognition is unavailable.
 
 **Read status aloud** uses a local English voice when available. Anyone nearby may hear the task number and stage. Choose **Stop reading** to interrupt.
 
@@ -28,11 +28,11 @@ After confirmation, your installed action runs outside the sandbox with your acc
 
 ## AI on Personal Board
 
-On this Mac processes requests on the device. VERITAS does not send a failed local request to another provider. The board saves messages and replies locally and includes them in personal backups.
+When you choose **On this Mac**, your Mac processes the request. VERITAS does not send a failed local request to another provider. The board saves messages and replies locally and includes them in personal backups.
 
 For a **Pi** task review in Chat, expand the preview before sending. The optional Pi action passes your request to the local model service you configured. The action runs outside the app sandbox and can read its dedicated checkout. This is separate from assigning coding work to Pi.
 
-For **OpenAI** and **ChatGPT via Codex**, expand the chat preview to check what you’ll share. It can include board or task details, up to 50 messages including the new message, and the selected skill’s instructions. VERITAS does not attach linked reference files. Check anything you paste into the chat.
+For **OpenAI** and **ChatGPT via Codex**, expand the chat preview to check what you’ll share. It can include board or task details, up to 50 messages including the new message, and the selected skill’s instructions. If you switch providers, the preview can include earlier replies from another provider. VERITAS does not attach linked reference files. Check anything you paste into the chat.
 
 Review the request before sending. If you allow follow-ups, later messages in that open conversation can go to the same provider without another confirmation. That permission ends when you close the chat, change the shared context or instructions, or reload the board. When you close the workspace, VERITAS asks pending requests to stop. After a crash, check the provider’s history before trying again. Canceling cannot recall a message already sent.
 
