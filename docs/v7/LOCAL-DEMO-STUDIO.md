@@ -101,7 +101,9 @@ automation for users.
 
 ### Keep edits when a step moves or disappears
 
-Open the earlier recording receipt and rehearse the revised plan. After you record it, check the old and new times. If an action or result changed, review the wording before you include that step. Open **Earlier steps to review** for notes from removed or repeated steps. Copy the text you want before closing. VERITAS leaves those notes out of the new guide until you add them yourself.
+Use **Source and edition** on each step that depends on a policy or specification. For example, enter “Refund policy, edition 3”. When the policy changes, open the earlier receipt, update the affected steps and rehearse the plan. VERITAS compares the editions you enter. It does not monitor the policy file.
+
+Check any step marked **Source changed** against the new policy. Your notes stay in place. Select **Include in guide** after checking the result. After you record it, check the old and new times. If an action or result changed, review the wording before you include that step. Open **Earlier steps to review** for notes from removed or repeated steps. Copy the text you want before closing. VERITAS leaves those notes out of the new guide until you add them yourself.
 
 ### Start a new task from a guide or recording
 
