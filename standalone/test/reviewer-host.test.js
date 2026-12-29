@@ -195,7 +195,8 @@ test('two independent local clients pull only their invitation and resume after 
     await checkUnavailable();
     await panel.locator('[name=question]').fill(proposed.question);
     for(const id of ids) await panel.locator('[name="agent-'+id+'"]').selectOption('required');
-    await panel.locator('[name=minimum]').fill('2');
+    // Both replies are required even when the owner leaves the minimum at one.
+    assert.equal(await panel.locator('[name=minimum]').inputValue(), '1');
     await panel.locator('[name=deadline]').fill('2099-04-05T10:00');
     await press('Preview invitation');
     const invite=panel.locator('[data-invitation]');
@@ -246,6 +247,10 @@ test('two independent local clients pull only their invitation and resume after 
     const text = await panel.innerText();
     assert.ok(text.includes(round) && text.includes(workspace));
     assert.ok(!text.includes('0 of 0'));
+    assert.equal(opened.panel.minimum, 1);
+    assert.equal(opened.panel.required.length, 2);
+    assert.match(text, /Minimum agent replies · 2/);
+    assert.match(text, /Replies that count · 0/);
     assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
   }
 
@@ -327,7 +332,11 @@ test('two independent local clients pull only their invitation and resume after 
   };
   await pull(keys[1], reply, 409);
   const receipt = await external(reply);
-  assert.equal((await call('read')).agentReplies, undefined);
+  const waiting = await call('read');
+  assert.equal(waiting.agentReplies, undefined);
+  assert.equal(waiting.closed, null);
+  assert.equal(waiting.agentProgress.received, 1);
+  assert.equal(waiting.agentProgress.met, false);
   await s.restart();
   assert.deepEqual(await pull(keys[0], reply), receipt);
   await pull(keys[1], { ...reply, attempt: second.attempt, actualCents:0 });
@@ -342,6 +351,8 @@ test('two independent local clients pull only their invitation and resume after 
   await panel.getByText('fixture1',{exact:true}).press('Enter');
   await panel.getByText('fixture0',{exact:true}).press('Enter');
   const evidence=await panel.innerText();
+  assert.match(evidence, /Minimum agent replies · 2/);
+  assert.match(evidence, /Replies that count · 2/);
   for(const value of [first.question, first.checks[0].title, 'Offer', 'No currency', '10 monthly',
       'Estimate unknown', 'Estimate 7 cents','Reported cost 0 cents','Reported cost unknown', first.attempt,second.attempt,first.revision])assert.ok(evidence.includes(value),value);
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));

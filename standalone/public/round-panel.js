@@ -44,6 +44,9 @@ function reviewerLabel(p, profiles, status = '') {
     esc(status) + '<br>' + esc(identity + ' · Via ' + p.path) + '<br>' +
     esc(model + ' · ' + operator + ' · ' + cost) + '</span>';
 }
+function replyMinimum(panel) {
+  return Math.max(panel.minimum, panel.required.length);
+}
 function reviewerStatus(r,p) {
   const reply = Object.hasOwn(r.agentReplies || {}, p.id) && r.agentReplies[p.id];
   if (reply) return reply.body.some(item=>item.finding==='abstain') ? ' · Abstained' : ' · Responded';
@@ -51,7 +54,8 @@ function reviewerStatus(r,p) {
   return r.agentProgress.missing.includes(p.id) ? ' · Required response missing' : '';
 }
 function invitation(preview, request) {
-  const { required, minimum, diversity } = request.panel;
+  const { required, diversity } = request.panel;
+  const minimum = replyMinimum(request.panel);
   const names = preview.profiles.map(p => {
     const role = required.includes(p.id) || minimum === preview.profiles.length ? 'Required reply' : 'Invited';
     return '<li>' + reviewerLabel(p, preview.profiles, ' · ' + role) + '</li>';
@@ -225,7 +229,7 @@ function show(r, user, workspace, task) {
     : '';
   return `<h3>${esc(r.question)}</h3><p>${humans}${findings}${roundStatus(r.closed)}</p>
  ${r.withdrawn.length?'<p>People who withdrew or lost access · '+r.withdrawn.length+'</p>':''}
- ${r.panel?'<p>Agent replies that count · '+r.agentProgress.received+' of '+r.panel.minimum+' needed<br>Abstentions · '+r.agentProgress.abstentions+'</p>'+r.panel.profiles.map(p=>'<p>'+reviewerLabel(p,r.panel.profiles,reviewerStatus(r,p))+'</p>').join(''):''}
+ ${r.panel?'<p>Minimum agent replies · '+replyMinimum(r.panel)+'<br>Replies that count · '+r.agentProgress.received+'<br>Abstentions · '+r.agentProgress.abstentions+'</p>'+r.panel.profiles.map(p=>'<p>'+reviewerLabel(p,r.panel.profiles,reviewerStatus(r,p))+'</p>').join(''):''}
  ${invitation}
  ${Object.entries(r.agentReplies||{}).map(([id,a])=>details(name('agent:'+id),response(a.body)+'<small class="delivery-copy">'+esc(a.elapsedMs+' ms · Usage '+(a.usage??'unknown')+' · Reported cost '+(a.actualCents===null?'unknown':a.actualCents+' cents')+' · Attempt '+a.attempt+' · Review revision '+a.revision)+'</small>')).join('')}
  ${r.escalation ? `<section class="section stack" role="status"><h3>Owner decision needed</h3><p>${esc(r.escalation)} Revise the work, defer it or stop. A new round cannot settle this unchanged question.</p></section>` : ''}

@@ -22,6 +22,8 @@ Enter a **Question** and set **Reply by**. Starting a replacement closes the pre
 
 Ask the operator to [set up the client](../examples/README.md#connect-a-local-reviewer) first. Check the identity, operator, model and version. Two tools that use the same identity cannot take two seats. Choose **Require response** for each reviewer whose answer you need. Set **Minimum agent replies** and decide whether models or operators must differ too.
 
+If you require two specific reviewers and leave the minimum at one, the preview shows two. Both must respond. An extra reply from someone else cannot replace a required response.
+
 When you ask for advice, reviewers see the question and checks. Select **Include the work product** only if they also need the result. A formal result review always includes the result.
 
 Choose **Preview invitation**. Check the recipients, question, deadline, checks and result. **Edit invitation** takes you back without losing the form. Choose **Skip** to remove a reviewer. In a result review, skipping all agents turns off the agent reply requirements. Both people still need to respond. **Cancel** leaves any current review open. Choose **Start round** only when you are ready to give the selected reviewers access. If VERITAS reports that the review changed, choose **Edit invitation** and preview it again. Check the new details before you start the round.
