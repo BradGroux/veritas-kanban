@@ -7,26 +7,35 @@ import WebKit
   private var pending: [@MainActor () async -> Void] = []
   private var active = false
   private var replacements: [ObjectIdentifier: Replacement] = [:]
-  private let select: @MainActor (String?, Bool) async -> [URL]?
+  enum Selection {
+    case save(String)
+    case open(multiple: Bool, directories: Bool)
+  }
+
+  private let select: @MainActor (Selection) async -> [URL]?
   private let failed: @MainActor () -> Void
 
-  init(select: @escaping @MainActor (String?, Bool) async -> [URL]? = WorkspaceFiles.choose,
+  init(select: @escaping @MainActor (Selection) async -> [URL]? = WorkspaceFiles.choose,
        failed: @escaping @MainActor () -> Void) {
     self.select = select
     self.failed = failed
   }
 
-  private static func choose(name: String?, multiple: Bool) async -> [URL]? {
-    if let name {
+  private static func choose(_ selection: Selection) async -> [URL]? {
+    switch selection {
+    case .save(let name):
       let panel = NSSavePanel()
       panel.nameFieldStringValue = name
       guard await panel.begin() == .OK, let url = panel.url else { return nil }
       return [url]
+    case .open(let multiple, let directories):
+      let panel = NSOpenPanel()
+      panel.canChooseDirectories = directories
+      panel.canChooseFiles = !directories
+      panel.allowsMultipleSelection = multiple
+      guard await panel.begin() == .OK else { return nil }
+      return panel.urls
     }
-    let panel = NSOpenPanel()
-    panel.allowsMultipleSelection = multiple
-    guard await panel.begin() == .OK else { return nil }
-    return panel.urls
   }
 
   private func enqueue(_ action: @escaping @MainActor () async -> Void) {
@@ -39,8 +48,10 @@ import WebKit
     }
   }
 
-  func open(multiple: Bool, completion: @escaping @MainActor @Sendable ([URL]?) -> Void) {
-    enqueue { [self] in completion(await select(nil, multiple)) }
+  func open(_ parameters: WKOpenPanelParameters, completion: @escaping @MainActor @Sendable ([URL]?) -> Void) {
+    let selection = Selection.open(multiple: parameters.allowsMultipleSelection,
+                                   directories: parameters.allowsDirectories)
+    enqueue { [self] in completion(await select(selection)) }
   }
 
   // WKDownload requires a destination that does not exist. If the user
@@ -89,7 +100,7 @@ import WebKit
   ) {
     enqueue { [self] in
       let name = (suggestedFilename as NSString).lastPathComponent
-      guard let url = await select(name, false)?.first else { completionHandler(nil); return }
+      guard let url = await select(.save(name))?.first else { completionHandler(nil); return }
       guard FileManager.default.fileExists(atPath: url.path) else { completionHandler(url); return }
       do {
         let replacement = try Replacement(url)

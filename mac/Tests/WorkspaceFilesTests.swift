@@ -13,20 +13,25 @@ import WebKit
   var pending = 0, peak = 0, failures = 0
   var selected: [String] = []
   var imported = ""
-  lazy var files = WorkspaceFiles(select: { @MainActor [unowned self] name, multiple in
-    await select(name, multiple)
+  var folderResult = ""
+  lazy var files = WorkspaceFiles(select: { @MainActor [unowned self] selection in
+    await select(selection)
   }, failed: { [unowned self] in failures += 1 })
-  func select(_ name: String?, _ multiple: Bool) async -> [URL]? {
+  func select(_ selection: WorkspaceFiles.Selection) async -> [URL]? {
     pending += 1
     peak = max(peak, pending)
     defer { pending -= 1 }
     try? await Task.sleep(for: .milliseconds(160))
-    if let name {
+    switch selection {
+    case .save(let name):
       selected.append(name)
       return name == "cancel.txt" ? nil : [folder.appendingPathComponent(name)]
+    case .open(_, true):
+      return [folder.appendingPathComponent("Sources")]
+    case .open(let multiple, false):
+      precondition(multiple)
+      return ["guide.json", "demo.mp4"].map { folder.appendingPathComponent($0) }
     }
-    precondition(multiple)
-    return ["guide.json", "demo.mp4"].map { folder.appendingPathComponent($0) }
   }
 
   override init() {
@@ -40,6 +45,7 @@ import WebKit
     try! Data("original".utf8).write(to: folder.appendingPathComponent("guide.json"))
     page.loadSimulatedRequest(URLRequest(url: address), responseHTML: """
       <input type="file" multiple id="clip">
+      <input type="file" webkitdirectory multiple id="sources">
       <script>
       function save(name, type) {
         const a = document.createElement('a');
@@ -71,6 +77,22 @@ import WebKit
           break
         }
       }
+      let nested = folder.appendingPathComponent("Sources/Pricing")
+      try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+      try Data("annual".utf8).write(to: nested.appendingPathComponent("rates.md"))
+      _ = try await view.evaluateJavaScript("document.getElementById('sources').click()")
+      for _ in 0..<40 {
+        try await Task.sleep(for: .milliseconds(100))
+        if let result = try await view.callAsyncJavaScript("""
+          const files = [...document.getElementById('sources').files];
+          if (files.length !== 1) return '';
+          return files[0].webkitRelativePath + ':' + await files[0].text();
+          """, arguments: [:], in: nil, contentWorld: .page) as? String, !result.isEmpty {
+          try FileManager.default.removeItem(at: folder.appendingPathComponent("Sources"))
+          folderResult = result
+          break
+        }
+      }
     }
   }
 
@@ -88,7 +110,7 @@ import WebKit
   func webView(_ view: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
                initiatedByFrame frame: WKFrameInfo,
                completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void) {
-    files.open(multiple: parameters.allowsMultipleSelection, completion: completionHandler)
+    files.open(parameters, completion: completionHandler)
   }
 
   func checkChangedFile() throws {
@@ -119,10 +141,11 @@ import WebKit
   func report() -> Bool {
     defer { try? FileManager.default.removeItem(at: folder) }
     try! checkChangedFile()
-    print("Picker order", selected, "peak", peak, "failures", failures, "import", imported)
+    print("Picker order", selected, "peak", peak, "failures", failures, "import", imported, "folder", folderResult)
     let list = try! FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
     print("Saved", list)
     return list == ["demo.mp4", "demo.txt", "guide.json", "recordings.vkclips"]
+      && folderResult == "Sources/Pricing/rates.md:annual"
       && list.allSatisfy { name in
         (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)) == "test-" + name
       } && selected == ["demo.mp4", "cancel.txt", "guide.json", "demo.txt", "recordings.vkclips"] && peak == 1 && failures == 0 && imported == "test-demo.mp4,test-guide.json"
@@ -132,5 +155,5 @@ import WebKit
 NSApplication.shared.setActivationPolicy(.prohibited)
 let probe = FileProbe()
 let deadline = Date().addingTimeInterval(10)
-while Date() < deadline && probe.imported.isEmpty { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
+while Date() < deadline && probe.folderResult.isEmpty { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
 if !probe.report() { exit(1) }

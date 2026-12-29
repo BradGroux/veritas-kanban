@@ -740,7 +740,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     initiatedByFrame frame: WKFrameInfo,
     completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void
   ) {
-    files.open(multiple: parameters.allowsMultipleSelection, completion: completionHandler)
+    files.open(parameters, completion: completionHandler)
   }
   func webView(
     _ view: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,

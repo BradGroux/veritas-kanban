@@ -226,7 +226,7 @@ struct WorkspaceInspector: View {
       }
       option("Save in Keychain on this Mac", value: $review.remember).disabled(CloudRehearsal.live)
       Text(review.remember ? "VERITAS will use this key when you reopen the app." :
-        "This key lasts until you quit. Saving it removes any previous key from Keychain.").foregroundStyle(muted)
+        "Closing Personal Board clears this key. Saving it removes any previous key from Keychain.").foregroundStyle(muted)
       if let error = review.error { Text(error).foregroundStyle(danger) }
       actions("Save key") { review.saveKey() }
     case .send:
