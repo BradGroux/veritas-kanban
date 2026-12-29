@@ -20,6 +20,18 @@ import WebKit
   @Published var boardMode: ColorScheme?
   @Published var accent = DesignTokens.blue(false)
 
+  private var pendingFileFailure = false
+
+  func fileSaveFailed() {
+    guard section == nil else {
+      pendingFileFailure = true
+      return
+    }
+    pendingFileFailure = false
+    show(.notice, title: "File not saved",
+         detail: "Try again with a new file name in a folder you can write to.")
+  }
+
   func finish(_ choice: Int = 0) {
     let callback = answer
     answer = nil
@@ -35,6 +47,13 @@ import WebKit
     request = nil
     section = nil
     callback?(choice)
+    // A review may open another step synchronously. Wait for that step to finish.
+    if pendingFileFailure {
+      Task { @MainActor [weak self] in
+        guard let self, pendingFileFailure, section == nil else { return }
+        fileSaveFailed()
+      }
+    }
   }
 
   func show(_ next: Section, title: String = "", detail: String = "", id: String? = nil,

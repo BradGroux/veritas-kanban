@@ -42,9 +42,10 @@ enum Address {
 }
 
 @MainActor
-final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate,
-  WKDownloadDelegate
-{
+final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+  private lazy var files = WorkspaceFiles { [weak self] in
+    self?.review.fileSaveFailed()
+  }
   let codingTask = CodingTask()
   let personalAgent = PersonalAgent()
   let review = WorkspaceReview()
@@ -712,24 +713,14 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   func webView(
     _ view: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload
   ) {
-    download.delegate = self
-  }
-  func download(
-    _ download: WKDownload, decideDestinationUsing response: URLResponse,
-    suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void
-  ) {
-    let panel = NSSavePanel()
-    panel.nameFieldStringValue = (suggestedFilename as NSString).lastPathComponent
-    panel.begin { result in completionHandler(result == .OK ? panel.url : nil) }
+    download.delegate = files
   }
   func webView(
     _ view: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
     initiatedByFrame frame: WKFrameInfo,
     completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void
   ) {
-    let panel = NSOpenPanel()
-    panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-    panel.begin { result in completionHandler(result == .OK ? panel.urls : nil) }
+    files.open(multiple: parameters.allowsMultipleSelection, completion: completionHandler)
   }
   func webView(
     _ view: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,

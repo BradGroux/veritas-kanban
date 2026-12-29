@@ -153,6 +153,18 @@ bash mac/script/verify-distribution.sh "$app" "$zip" "$pkg" "$(git rev-parse HEA
 
 For 7.0 publication add `--direct-zip "$zip" --store-pkg "$pkg"` to the repository release validation command alongside the required native app, native evidence and media evidence. The 7.0 validator compares both packages and the native and media manifests with the current Git commit. Even a documentation-only commit changes that identity. Commit the reviewed acceptance records before building the final candidate. If the commit changes, rebuild both packages, capture fresh evidence and repeat the installed-channel checks. Keep the final verification logs and checksums on the release issue so recording those results leaves the candidate unchanged. Preserve both printed checksums. Apple upload validation, review and public download checks are separate.
 
+### Check demo files on Mac
+
+From the Mac source directory, run the WebKit test with scripted file selections.
+
+```sh
+cat Sources/VeritasMac/WorkspaceFiles.swift Tests/WorkspaceFilesTests.swift | swift -swift-version 6 -
+```
+
+On each signed build, use a disposable board and folder. Save a video and its companion text in quick succession. Finish or cancel each file choice before the next appears. Replace an existing copy and check the new contents. If another app changes the file during the download, check the original before trying again with a different name.
+
+Select the video and Studio’s `guide.json` together when attaching a recording. Check playback and chapter times. The text prepared for a GitHub update cannot replace the guide. Export and restore a `.vkclips` backup, then repeat the checks on another volume.
+
 ### Check the staged Homebrew cask
 
 Use the verified GitHub ZIP from the frozen checkout. Set `tap` to the local tap directory and `zip` to the final ZIP path. Run this in Bash from the frozen checkout on Mac. It checks the expected 7.0 cask format without installing or running the cask.
