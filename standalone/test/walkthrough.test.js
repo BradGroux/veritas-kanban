@@ -16,6 +16,15 @@ async function click(page, key) {
   await synced(page);
 }
 async function submit(page) {
+  if (process.env.WALKTHROUGH_CLIPS) {
+    const button = page.locator(".screen button.primary:visible").first();
+    await button.scrollIntoViewIfNeeded();
+    assert.ok(await button.evaluate(el => {
+      const { top, bottom, left, right } = el.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth;
+    }), "Keep the submit button in the recording");
+    await page.waitForTimeout(1100);
+  }
   await page.click(".screen button.primary");
   await synced(page);
 }
@@ -77,11 +86,27 @@ async function walkthrough(t, engine) {
     };
     if (dir) {
       await page.evaluate(() => window.scrollTo(0, 0));
-      const image = await page.screenshot({
-        fullPage: true,
-        animations: "disabled",
-        caret: "hide",
-      });
+      // A full-page screenshot alone leaves the fixed sidebar at viewport height.
+      // Resize only the still, then restore the interaction viewport for the video.
+      const viewport = page.viewportSize();
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      const expand = !supplemental && height > viewport.height;
+      // Finish any frame already underway before changing the viewport.
+      takingStill = true;
+      await frame;
+      let image;
+      try {
+        if (expand) await page.setViewportSize({ ...viewport, height });
+        await page.mouse.move(0, 0);
+        image = await page.screenshot({
+          fullPage: true,
+          animations: "disabled",
+          caret: "hide",
+        });
+      } finally {
+        if (expand) await page.setViewportSize(viewport);
+        takingStill = false;
+      }
       await writeFile(join(supplemental ? clips : dir, label + ".png"), image);
       step.sha256 = createHash("sha256").update(image).digest("hex");
     }
@@ -89,7 +114,7 @@ async function walkthrough(t, engine) {
   }
   // Record only the named segments. Account setup and recovery must never appear.
   const clips = process.env.WALKTHROUGH_CLIPS;
-  let recording;
+  let recording, frame, takingStill = false;
   async function begin(page, name) {
     if (!clips) return;
     assert(!recording);
@@ -100,10 +125,15 @@ async function walkthrough(t, engine) {
     const frames = (async () => {
       while (!stop) {
         const start = performance.now();
-        await page.screenshot({
+        if (takingStill) {
+          await page.waitForTimeout(25);
+          continue;
+        }
+        frame = page.screenshot({
           timeout: 30000,
           path: join(path, String(index++).padStart(5, "0") + ".png"),
         });
+        await frame;
         await page.waitForTimeout(
           Math.max(1, 125 - (performance.now() - start)),
         );
@@ -184,7 +214,9 @@ async function walkthrough(t, engine) {
     if (review) await user.selectOption("[name=reviewBy]", "1");
     await submit(user);
     await output(user, draft);
+    await showReviewAction(user, review ? "review" : "complete");
     await checks(user);
+    await showReviewAction(user, review ? "review" : "complete");
     await click(user, review ? "review" : "complete");
     assert.equal(await user.evaluate(() => task().s), review ? 2 : 3);
     return user.evaluate(() => task().id);
@@ -252,6 +284,7 @@ async function walkthrough(t, engine) {
   await begin(personal, "offline-pricing");
   const pricingId = await pricing(personal);
   await capture(personal, "offline-pricing");
+  if (clips) await personal.waitForTimeout(1200);
   await reload(personal);
   assert(
     await personal.evaluate(() =>
@@ -266,7 +299,7 @@ async function walkthrough(t, engine) {
   if (clips) {
     await click(personal, "go:library");
     await click(personal, "tab:3");
-    await personal.setViewportSize({ width: 1280, height: 960 });
+    await personal.setViewportSize({ width: 1280, height: 1024 });
     await begin(personal, "skills");
     await personal
       .getByRole("button", { name: "New skill", exact: true })
@@ -274,13 +307,10 @@ async function walkthrough(t, engine) {
     await click(personal, "editSkill:example");
     const saveSkill = personal.getByRole("button", { name: "Save skill", exact: true });
     await saveSkill.waitFor();
-    // Show the example before scrolling to the action on longer skill forms.
-    await personal.waitForTimeout(1200);
-    await saveSkill.scrollIntoViewIfNeeded();
     assert.ok(await saveSkill.evaluate(button => {
       const { top, bottom, left, right } = button.getBoundingClientRect();
-      return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth;
-    }), "Show the complete Save skill button in the demo");
+      return top >= 0 && bottom <= innerHeight - 16 && left >= 0 && right <= innerWidth;
+    }), "Leave room below Save skill when the example first opens");
     await personal.waitForTimeout(1200);
     await submit(personal);
     const readSkill = personal.getByRole("button", { name: "Read skill", exact: true }).first();
@@ -344,6 +374,7 @@ async function walkthrough(t, engine) {
   await reviewer.waitForSelector("header");
   await reload(user);
   await click(user, "pr:0");
+  await user.locator("header .project-title").waitFor();
   await begin(user, "submit-review");
   const sharedId = await pricing(user, true);
   assert.equal(await user.locator("[data-a=approve]").count(), 0);
@@ -421,9 +452,13 @@ async function walkthrough(t, engine) {
   assert.equal(await user.locator("[data-a=approve]").count(), 0);
   async function showReviewAction(page, key) {
     if (!recording) return;
-    await action(page, key).evaluate((button) =>
-      button.scrollIntoView({ block: "center", behavior: "instant" }),
-    );
+    const button = action(page, key);
+    await button.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    assert.ok(await button.evaluate(el => {
+      const { top, bottom } = el.getBoundingClientRect();
+      return top >= 16 && bottom <= innerHeight - 16;
+    }), "Frame the whole " + key + " action");
+
   }
   async function decide(id, key, text, expected) {
     await reload(reviewer);
@@ -448,7 +483,7 @@ async function walkthrough(t, engine) {
           button.getBoundingClientRect().left === note.querySelector("p").getBoundingClientRect().left;
       }));
     }
-    if (id === 3 && key === "approve") await showReviewAction(reviewer, key);
+    await showReviewAction(reviewer, key);
     await click(reviewer, key);
     await reviewer.fill(".screen textarea", text);
     await submit(reviewer);
@@ -560,6 +595,7 @@ async function walkthrough(t, engine) {
     assert.match(await history.first().innerText(), /Retry\./);
     await click(owner, "taskSop");
     assert.match(await owner.innerText(".screen"), /Version 1/);
+    assert.equal(await owner.evaluate(() => task().procedure.name), "Release a patch");
     await capture(owner, "restored-procedure");
   } finally {
     await recovered.close();

@@ -209,6 +209,10 @@ for (const personal of [true, false])
       assert.ok(await q("#rows").evaluate(el => el.scrollWidth <= el.clientWidth));
       await close();
       await startImport();
+      assert.deepEqual(
+        await q("#past .bar > span").evaluateAll(rows => rows.map(row => row.textContent.split(" · ")[0])),
+        ["GitHub JSON", "Linear CSV", "Jira CSV"],
+      );
       await q("#past button").last().click();
       assert.equal(
         await q("#summary").innerText(),

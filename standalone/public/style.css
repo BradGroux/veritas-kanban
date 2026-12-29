@@ -545,6 +545,9 @@ header button.back {
   padding-left: var(--space-24);
   min-width: 0;
 }
+.property-actions {
+  padding-top: var(--space-16);
+}
 .prop {
   display: grid;
   grid-template-columns: 80px minmax(0, 1fr);

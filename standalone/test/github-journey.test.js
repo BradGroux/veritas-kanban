@@ -12,11 +12,22 @@ test("Verify GitHub repository identity and review the import with a teammate", 
     peer = await browser.newPage();
   const dest = process.env.GITHUB_DEMO_DIR;
   let frame = 0;
-  async function show(page, control) {
+  async function show(page, action) {
     if (!dest) return;
-    if (control) await page.locator(control).first().evaluate((button) =>
-      button.scrollIntoView({ block: "center", behavior: "instant" }),
-    );
+    await page.mouse.move(0, 0);
+    // Keep the title, evidence and decision together without cropping Properties.
+    if (action) {
+      await page.locator("main .content").evaluate((section) => {
+        section.scrollIntoView({ block: "start", behavior: "instant" });
+        // Leave one spacing unit above the task so the next section stays below the frame.
+        window.scrollBy({ top: -8, behavior: "instant" });
+      });
+      const button = page.locator(`[data-a="${action}"]`).first();
+      assert.ok(await button.evaluate(el => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return top >= 0 && bottom <= innerHeight;
+      }), `Show the whole ${action} button`);
+    }
     await page.screenshot({
       path: join(dest, String(++frame).padStart(2, "0") + ".png"),
       animations: "disabled", caret: "hide",
@@ -87,9 +98,9 @@ test("Verify GitHub repository identity and review the import with a teammate", 
     if (firstImport) await show(user);
     await user.click(".import-start");
     await user.selectOption(".issue-import [name=format]", "github");
-    await user.fill(".issue-import textarea", JSON.stringify(issues, null, 1));
+    await user.fill(".issue-import textarea", "[\n" + issues.map(issue => JSON.stringify(issue)).join(",\n") + "\n]");
     await pause(1200);
-    if (firstImport) await show(user, "#preview-import");
+    if (firstImport) await show(user);
     await user.click("#preview-import");
     await pause(1700);
     assert.equal(await user.locator(".issue-import.review-page[open]").count(), 1);
@@ -131,6 +142,7 @@ test("Verify GitHub repository identity and review the import with a teammate", 
   );
   while ((await user.locator(".step-value").count()) > 1)
     await user.locator(".step-remove").last().click();
+  if (dest) await user.mouse.move(0, 0);
   await user
     .locator(".step-value")
     .first()
@@ -152,12 +164,13 @@ test("Verify GitHub repository identity and review the import with a teammate", 
     await user.locator('[data-change="check:' + i + '"]').press("Space");
     await synced(user);
     await pause(450);
-    await show(user);
+    await show(user, "review");
   }
-  await show(user, '[data-a="review"]');
+  if (dest) await user.locator('[data-a="review"]').focus();
+  await show(user, "review");
   await click(user, "review");
   assert.equal(await user.evaluate(() => task().s), 2);
-  await show(user);
+  await show(user, "output");
   await finish(user, "developer");
   const reviewer = await session(peer);
   await click(reviewer, "go:mine");
@@ -167,11 +180,11 @@ test("Verify GitHub repository identity and review the import with a teammate", 
   await click(reviewer, "open:3");
   await reviewer.getByText(result, { exact: true }).first().waitFor();
   await pause(2400);
-  await show(reviewer, '[data-a="approve"]');
+  await show(reviewer, "approve");
   await click(reviewer, "approve");
   await reviewer.fill(
     ".screen textarea",
-    "Verified both #42 tasks and the repeat import. Ready to ship.",
+    "Each repository kept its own issue #42. The second preview found two duplicates and no new tasks.",
   );
   await pause(1700);
   await show(reviewer);
@@ -183,6 +196,6 @@ test("Verify GitHub repository identity and review the import with a teammate", 
     ),
     { "shop/api": 0, "shop/web": 0, 3: 3 },
   );
-  await show(reviewer);
+  await show(reviewer, "reopen");
   await finish(reviewer, "reviewer");
 });

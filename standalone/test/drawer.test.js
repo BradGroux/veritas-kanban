@@ -1069,3 +1069,61 @@ test("Restore as draft stays compact and opens a copy of the earlier work", asyn
   assert.equal(await page.inputValue(".screen textarea"), "First attempt");
   assert.equal(await page.evaluate(() => task().output), "Corrected result");
 });
+
+test("Completed SOP tasks keep keyboard focus clear of dividers and actions sized to their labels", async (t) => {
+  const { page, click } = await setup(t, 1280, true);
+  await click("go:library");
+  await click("tab:1");
+  await click("startSop:1");
+  await page.fill(".screen [name=title]", "Update the pricing page");
+  await page.click(".screen button.primary");
+  await synced(page);
+  await page.evaluate(() => {
+    db.automation = true;
+    db.boardOnly = false;
+    task().checks.forEach((check) => (check[1] = true));
+    task().s = 3;
+    render();
+  });
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((dark) => {
+        db.systemTheme = false;
+        db.dark = dark;
+        render();
+        scrollTo(0, 0);
+      }, theme === "dark");
+      assert.equal(await page.locator("body.dark").count(), Number(theme === "dark"));
+      await page.locator('[data-a="briefHelp"]').focus();
+      for (const key of ["taskSop", "section:Workflow"]) {
+        await page.keyboard.press("Tab");
+        const focus = await page.evaluate(() => {
+          const button = document.activeElement;
+          const css = getComputedStyle(button);
+          const divider = document.querySelector(".task-brief").getBoundingClientRect();
+          return {
+            action: button.dataset.a,
+            ring: css.outlineStyle,
+            clearance: button.getBoundingClientRect().top - divider.bottom -
+              parseFloat(css.outlineWidth) - parseFloat(css.outlineOffset),
+          };
+        });
+        assert.equal(focus.action, key);
+        assert.notEqual(focus.ring, "none");
+        assert.ok(focus.clearance > 0, JSON.stringify(focus));
+      }
+      await capture(page, "sop-plan-" + width + "-" + theme);
+      if (width <= 1000) await page.locator('header [data-a="props"]').press("Enter");
+      for (const key of ["timer", "run"]) {
+        const button = page.locator('.props [data-a="' + key + '"]');
+        await button.waitFor({ state: "visible" });
+        assert.ok(await button.evaluate((el) => el.offsetWidth < el.closest(".fields").clientWidth));
+      }
+      if (width <= 1000) {
+        await capture(page, "sop-properties-" + width + "-" + theme);
+        await page.locator('header [data-a="props"]').press("Enter");
+      }
+    }
+  }
+});

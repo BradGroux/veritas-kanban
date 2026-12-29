@@ -197,7 +197,8 @@ export function openImport(initial, migrate = false) {
       const row = document.createElement("div");
       row.className = "bar";
       const ref = tasks[0].importRef;
-      row.innerHTML = `<span>${esc(ref.origin)} · VK-${tasks[0].id} · ${tasks.length} imported</span><button class="border">Review batch</button>`;
+      const label = [...format.options].find(option => option.value === ref.origin)?.textContent;
+      row.innerHTML = `<span>${esc(label ?? ref.origin)} · VK-${tasks[0].id} · ${tasks.length} imported</span><button class="border">Review batch</button>`;
       row.querySelector("button").onclick = () => {
         reset();
         const ids = new Set(
