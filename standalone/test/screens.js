@@ -126,7 +126,7 @@ export const showScreen = ({ steps, fixture, dark }) => {
       document.querySelector(".diagnostic-panel").open = true;
     else if (a === "scheduleForm")
       document.querySelector(".schedule-editor").open = true;
-    else if (a === "history") document.querySelector('[aria-controls="history"]').click();
+    else if (a === "history") document.querySelector('button[aria-label="Chat history"]').click();
     else if (a === "expandGuide")
       document.querySelector(
         "dialog .project-guide, form .project-guide",

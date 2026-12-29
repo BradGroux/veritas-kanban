@@ -105,7 +105,7 @@ for (const dark of [false, true])
       Array(3).fill('Choose a valid Veritas playbook JSON file up to 1 MB.')
     );
     assert.deepEqual(result.slice(3, 5), [true, 0]);
-    assert.match(result[5], /Unavailable actions omitted · Unavailable tool/);
+    assert.match(result[5], /Missing actions · Unavailable tool/);
     assert.match(result[6], /Enter a value/);
     assert.match(result[7], /review date/);
     assert.match(result[8], /JSON object/);

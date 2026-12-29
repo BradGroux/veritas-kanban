@@ -266,7 +266,7 @@ test("Header Inbox restores a task, retries lost acknowledgements and checks sta
   await b.fill("[name=password]", credentials.password);
   await b.click(".gate .primary");
   await b.press(".bell", "Enter");
-  assert.match(await b.innerText(".alert-panel"), /caught up/);
+  assert.match(await b.innerText(".alert-panel"), /No unread notifications\./);
   await b.keyboard.press("Escape");
   await synced(b);
   save(sam, (_, t) => t.events.push([0, "@eli.park", "Today", "comment"]));
@@ -383,7 +383,7 @@ test("Watcher inbox isolates identical names, muted reconnects and removal befor
     await b.reload();
   };
   await b.evaluate(() => go("inbox"));
-  assert.match(await b.innerText("main"), /caught up/);
+  assert.match(await b.innerText("main"), /No unread notifications\./);
   assert.equal(await b.locator(".task-alert").count(), 0);
   await a.goto(host.url + "/#task/1");
   await overview(a);
