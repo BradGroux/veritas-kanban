@@ -45,7 +45,7 @@ function recoveryTopic(code) {
 }
 function offlineHelp() {
   return `<section><h2>Setup and recovery</h2><p>${clientBuild()} · Guide ${clientVersion}</p>
-    <ol>
+    <ol class="steps">
       <li><b>Choose a board.</b> A personal board stays in this browser or Mac app. For shared work, connect to your team’s server over Tailscale. Verify the address and workspace name before signing in.</li>
       <li><b>Create a task.</b> Give it a title and save it. Check that it appears on your board. You can stop here.</li>
       <li><b>Optional Mac coding setup.</b> On a personal task, open Run. Choose the agent and test, then Check setup. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation.</li>

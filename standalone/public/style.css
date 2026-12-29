@@ -1246,29 +1246,6 @@ aside.collapsed .count {
     gap: 0 var(--space-8);
   }
 }
-@container (width >= 53rem) {
-  .help-page > div {
-    display: contents;
-  }
-  .help-page > div:first-child section:last-child {
-    grid-row: 2/4;
-  }
-  .help-page > div:last-child section:first-child {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .help-page section:first-child {
-    grid-template-rows: auto 1fr auto;
-  }
-  .help-page section:not(:first-child) {
-    align-content: start;
-  }
-  .help-page .steps,
-  .reports-guide {
-    align-content: start;
-  }
-}
-
 #actions,
 .inline-editor {
   display: flex;
