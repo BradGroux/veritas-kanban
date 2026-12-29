@@ -152,6 +152,7 @@ test('author reviews VERITAS recording before saving', async (t) => {
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(plan)),
     });
+    await p.locator('[name=sourceEdition]').first().fill('Launch rules 1');
     await p.locator('[data-key=title] input').fill('Launch schedule');
     await p.click('[data-plan=rehearse]');
     await p.waitForSelector('[data-plan=record]:visible');
@@ -227,10 +228,13 @@ test('author reviews VERITAS recording before saving', async (t) => {
     await p.locator('[data-load-plan]').setInputFiles(dir + '/' + newest + '/receipt.json');
     await p.getByText(/Previous take opened/).waitFor({ timeout: 4000 });
     await p.locator('[data-key=title] input').fill('Launch schedule');
+    const source = p.locator('[name=sourceEdition]').first();
+    assert.equal(await source.inputValue(), 'Launch rules 1');
+    await source.fill('Launch rules 2');
     await p.locator('[name=caption]').first().fill('Open the task editor');
     assert.equal(await p.locator('[data-plan=record]:visible').count(), 0);
     await p.click('[data-plan=rehearse]');
-    await p.getByText(/Step 1 .*Changed caption/).waitFor();
+    await p.getByText(/Step 1 .*Changed caption, source edition/).waitFor();
     await p.click('[data-plan=record]');
     await p.getByText(/Compare your edits with the new recording/).waitFor({ timeout: 60000 });
     const refreshed=p.locator('[data-preview] [data-index="0"]');

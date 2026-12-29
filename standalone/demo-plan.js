@@ -16,6 +16,7 @@ const label = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,60}$/);
 const step = z.strictObject({
   control: text,
   expected: text,
+  sourceEdition: text.optional(),
   caption: text.optional(),
   pause: z.int().min(1).max(20).optional(),
   input: label.optional(),

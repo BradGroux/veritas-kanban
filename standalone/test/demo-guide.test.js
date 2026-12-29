@@ -83,6 +83,8 @@ test('a receipt can restore selected wording once per chapter and cannot supply 
   };
   assert.equal(savedEdition(receipt).rows[0].fields.note, 'Check dates');
   for (const override of [
+    { chapters: [{ ...receipt.chapters[0], sourceEdition: 'Policy 2' }] },
+    { chapters: [{ ...receipt.chapters[0], expected: 'Changed' }] },
     { guideSelection: [step, step] },
     { guideSelection: [{ ...step, index: 1 }] },
     { chapters: [{ ...receipt.chapters[0], control: 'Save' }] },
@@ -155,14 +157,17 @@ test('retakes preserve unmatched edits separately and link every step to the new
         return video.currentTime;
       });
       box.replaceChildren();
+      take.chapters[3].sourceEdition = 'Pricing policy 2';
       const next = editGuide(box, take, video, result, read.unmatched);
       return {
         times,
         result,
+        revised: next().map((s) => [s.include, s.fields.note]),
         unmatched: next.unmatched.map((s) => s.fields.note),
         width: document.documentElement.scrollWidth,
       };
     }, colorScheme === 'dark');
+    assert.deepEqual(data.revised, data.result.map((s, i) => [i === 3 ? false : s.include, s.fields.note]));
     assert.deepEqual(data.times, [2, 3, 4, 5]);
     assert.deepEqual(data.unmatched, ['Note 0', 'Note 1']);
     assert.equal(data.result[1].fields.note, 'Note 2');

@@ -35,6 +35,7 @@ export function takeChanges(previous, current) {
         caption: 'caption',
         pause: 'pause',
         expected: 'result',
+        sourceEdition: 'source edition',
         recovery: 'recovery',
       })
         .filter(([key]) => (a[i][key] ?? null) !== (b[j][key] ?? null))

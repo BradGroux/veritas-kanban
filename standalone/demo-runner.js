@@ -318,6 +318,7 @@ export function createRunner(browser, load) {
         const b = await focus(target, caption);
         if (record) {
           chapters.push({
+            ...(s.sourceEdition ? { sourceEdition: s.sourceEdition } : {}),
             control: s.control,
             input: s.input,
             time: frames.length ? (performance.now() - frames[0]) / 1000 : 0,

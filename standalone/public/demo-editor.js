@@ -43,9 +43,10 @@ function validPlan(data) {
     data.steps.length <= 100 &&
     data.steps.every(
       (step) =>
-        shape(step, ['control', 'expected', 'input', 'recovery', 'caption', 'pause']) &&
+        shape(step, ['control', 'expected', 'input', 'recovery', 'caption', 'pause', 'sourceEdition']) &&
         safe(step.control) &&
         safe(step.expected) &&
+        (step.sourceEdition === undefined || safe(step.sourceEdition)) &&
         (step.pause === undefined ||
           (Number.isInteger(step.pause) && step.pause >= 1 && step.pause <= 20)) &&
         (step.caption === undefined || safe(step.caption)) &&
@@ -135,6 +136,7 @@ export function openPlanner(config) {
     <label class="field">Button or field name<input name="control" maxlength="240" list="demo-controls" autocomplete="off" value="${esc(name)}"></label>
     <small></small>
     ${field('Expected result', 'expected', 'What should the viewer see?')}
+    <label class="field">Source and edition (optional)<input name="sourceEdition" maxlength="240" placeholder="Refund policy, edition 3"></label>
     <label class="field">Caption (optional)<input name="caption" maxlength="240" placeholder="Describe this step"></label>
     <label class="field">Pause in seconds (optional)<input name="pause" type="number" min="1" max="20" placeholder="Allow time to read"></label>
     <label class="field">Fictional input name (optional)<input name="input" autocomplete="off" maxlength="61" placeholder="Use a field name, never a real value"></label>
@@ -174,6 +176,7 @@ export function openPlanner(config) {
       for (const step of data.steps) {
         add(step.control);
         const row = list.lastElementChild;
+        row.querySelector('[name=sourceEdition]').value = step.sourceEdition || '';
         row.querySelector('[name=pause]').value = step.pause || '';
         row.querySelector('[name=caption]').value = step.caption || '';
         row.querySelector('[name=expected]').value = step.expected;
@@ -387,6 +390,11 @@ export function openPlanner(config) {
         status.textContent = 'Choose a pause between 1 and 20 seconds.';
         return;
       }
+      const sourceEdition = read('sourceEdition', step);
+      if (sourceEdition && !safe(sourceEdition)) {
+        status.textContent = 'Use a short source name and edition. Leave out credentials and links.';
+        return;
+      }
       const caption = read('caption', step);
       if (
         (caption && !safe(caption)) ||
@@ -400,6 +408,7 @@ export function openPlanner(config) {
       }
       data.steps.push({
         ...(pause ? { pause: +pause } : {}),
+        ...(sourceEdition ? { sourceEdition } : {}),
         ...(caption ? { caption } : {}),
         control,
         expected,
@@ -455,10 +464,12 @@ export function savedEdition({
       throw Error('Invalid guide step.');
     order.set(index, { title, action, outcome, note, alt });
   }
-  const rows = chapters.map(({ control, input, time, caption, expected }, i) => {
+  const rows = chapters.map(({ control, input, time, caption, expected, sourceEdition }, i) => {
     if (
       control !== plan.steps[i].control ||
       input !== plan.steps[i].input ||
+      sourceEdition !== plan.steps[i].sourceEdition ||
+      expected !== plan.steps[i].expected ||
       !Number.isFinite(time) ||
       time < 0 ||
       time >= 86400 ||
@@ -472,6 +483,7 @@ export function savedEdition({
       time,
       caption,
       expected,
+      ...(sourceEdition ? { sourceEdition } : {}),
       include: order.has(i),
       fields: order.get(i) ?? {
         title: control,

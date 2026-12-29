@@ -26,7 +26,15 @@ export function editGuide(parent, take, video, previous = [], earlier = []) {
  <label class="field">Reader note (optional)<textarea name="note" maxlength="2000"></textarea></label>
  <label class="field">Image description (leave blank to omit the image)<input name="alt" maxlength="500"></label>`;
     if (previous.length && !same) row.querySelector('[type=checkbox]').checked = false;
-    const changed = same && (prior.caption !== c.caption || prior.expected !== c.expected);
+    const sourceChanged = same && prior.sourceEdition !== c.sourceEdition;
+    const changed = same && (sourceChanged || prior.caption !== c.caption || prior.expected !== c.expected);
+    if (c.sourceEdition || sourceChanged) {
+      const source = document.createElement('small');
+      source.textContent = sourceChanged
+        ? 'Source changed from ' + (prior.sourceEdition || 'none') + ' to ' + (c.sourceEdition || 'none') + '.'
+        : 'Source · ' + c.sourceEdition;
+      row.querySelector('.wrap').after(source);
+    }
     if (same) {
       row.querySelector('[type=checkbox]').checked = prior.include && !changed;
       retained.push({ order: previous.indexOf(prior), row });
@@ -66,7 +74,9 @@ export function editGuide(parent, take, video, previous = [], earlier = []) {
         : (prior.time !== c.time
             ? 'Time changed from ' + prior.time.toFixed(1) + 's to ' + c.time.toFixed(1) + 's. '
             : '') +
-          (changed
+          (sourceChanged && prior.caption === c.caption && prior.expected === c.expected
+            ? 'Check the new source before including this step.'
+            : changed
             ? 'Compare your edits with the new recording. Select Include in guide after checking this step. Earlier: ' +
               prior.caption +
               ' · ' +
