@@ -27,14 +27,16 @@ Use Tab and Shift+Tab to move between controls. Press Enter on a button or to ex
 4. In **Example for title**, enter **Launch schedule**. Give each step a short caption. Set a pause when viewers need more time to read.
 5. Choose **Rehearse**. Each run starts fresh. If it stops, check the step number, label, screen size and expected result. Pick a result that appears only after the action. A missing or duplicate control needs correction before recording.
 6. Choose **Record**. You can stop a take. Rehearse again after a stop or an edit. A changed app or data set also requires another rehearsal. If the same confirmation appears on a different page, recording stops. Check the destination, correct the test data or step and rehearse from the beginning.
-7. Play the video and use the chapter buttons. Review every frame for private information before sharing. Edit the written guide. Clear a step’s checkbox to leave it out of the guide. The video and full walkthrough still contain all steps. To remove sensitive material, correct the plan and record again. Add an image description only for steps that need a still.
+7. Play the video and use the chapter buttons. Review every frame for private information before sharing. Edit the written guide. Clear a step’s checkbox to leave it out of the guide. Keep at least one step selected. Fill in the heading, action and result for each selected step. The video, captions and full walkthrough still contain all steps. To remove sensitive material, correct the plan and record again. Add an image description only for steps that need a still.
 8. Choose **Save recording and files**. The studio shows the local folder in your home directory. Keep the files together. Each new take saves separately. Save before closing to keep guide edits.
 
 ### Recover an interrupted take
 
-Reopen Studio with `npm run demo`. Under **Unsaved recordings**, check the time and number of verified steps. Choose **Recover draft**. Studio saves a draft MP4, captions and a timed list of verified steps in a new folder under your home directory. The note lists the step count and, when available, the browser build, plan edition and screen settings. If saving fails, the recovery copy stays available. Rehearse again to record a complete take. A draft has no completion receipt.
+Reopen Studio with `npm run demo`. Under **Unsaved recordings**, check the time and number of verified steps. Choose **Recover draft**. Open the new `recovered-draft-…` folder in your home directory. It contains `draft.mp4`, `captions.vtt`, a timed list of verified steps in `steps.txt` and a note in `README.txt`. The note lists the step count and, when available, the browser build, plan edition and screen settings. Studio removes the working copy after a successful recovery. If saving fails, you can retry. Rehearse and record again to create a guide and completion receipt.
 
 Studio keeps the frames and captions on this computer in `~/.veritas-demo-recovery`. They can show anything visible during the demo. Use fictional data. If you run out of space, free space before retrying. A stop before the first verified step has no usable footage. If a frame has changed, record again. Choose **Delete draft** and **Delete permanently** to remove an unwanted copy. Board backups exclude these working files.
+
+### Files from a completed recording
 
 The exported guide labels the video as a browser recording and lists the viewport and browser build. To document a native Mac step, attach a separate screen recording to the task. Omitting a still or a written step leaves the video and its captions intact. To remove material from the video, change the test data or steps, rehearse again and record a new take.
 
@@ -42,9 +44,15 @@ The folder contains an MP4, timed WebVTT captions, a text walkthrough, an HTML g
 
 To revise a saved guide, reopen the local studio. Under **Open a saved plan or recording receipt**, choose the new recording’s `receipt.json`. Enter your fictional examples again and rehearse. Compare the build, screen and steps. Record a fresh take. Check your notes and reading order before saving. New or ambiguous steps stay out of the revised guide until you select them. Omitted steps can still appear in the full video. Keep the receipt private. For older recordings without guide selections, load `plan.json` and refer to the original guide.
 
-If a personal restore stops, reopen VERITAS in the same browser profile. VERITAS removes unfinished copies when no other tab is restoring them. Check the board before retrying. If the restore finished, open a linked task and play the video. If the board is still empty, check the original backup and retry. Restoring a backup with recordings requires a browser with Web Locks so two tabs cannot restore at once.
+## Attach and back up a personal recording
 
-On a personal task, choose **Task actions → Record demo → Attach a local video** to link an MP4 or WebM. Select the matching `guide.json` and MP4 in the same file picker to include written steps and chapter buttons. VERITAS checks the video hash before linking them. For team uploads, it checks the guide before sending the video and checks again on the server. A match identifies the file, not the author. Native footage can be attached separately. A file does not prove that a rehearsal passed. Use **Download personal backup** in Settings. A board with linked recordings downloads as one `.vkbackup` file. Boards without recordings still use JSON. **Check a backup** checks the board, video hashes and guides before you restore on a fresh board. Check the recording count. After restoring, open each linked task and try the chapter buttons. **Recording backup** on a task still creates a separate `.vkclips` file that works only on its original board.
+On a personal task, choose **Task actions → Record demo → Attach a local video** to link an MP4 or WebM. Select the matching `guide.json` and MP4 in the same file picker to include written steps and chapter buttons. VERITAS checks the video hash before linking them. For team uploads, it checks the guide before sending the video and checks again on the server. A match identifies the file, not the author. Native footage can be attached separately. A file does not prove that a rehearsal passed.
+
+Use **Download personal backup** in Settings. A board with linked recordings downloads as one `.vkbackup` file. Boards without recordings still use JSON. **Check a backup** checks the board, video hashes and guides before you restore on a fresh board. Check the recording count. After restoring, open each linked task and try the chapter buttons. **Recording backup** on a task still creates a separate `.vkclips` file that works only on its original board.
+
+### Resume a personal board restore
+
+If a personal restore stops, reopen VERITAS in the same browser profile. VERITAS removes unfinished copies when no other tab is restoring them. Check the board before retrying. If the restore finished, open a linked task and play the video. If the board is still empty, check the original backup and retry. Restoring a backup with recordings requires a browser with Web Locks so two tabs cannot restore at once.
 
 ## Try a form from a different web app
 

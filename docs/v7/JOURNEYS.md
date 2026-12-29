@@ -140,7 +140,7 @@ For accidental removal, try Undo immediately, then check Archive. For a server l
 
 ### Check an interrupted 6.4 import
 
-Return to the destination workspace and choose **Check receipt** before importing again. If you see a saved revision, choose **Download private record** and verify the imported files. If VERITAS offers a retry, select the original export, backup report and files. Choose **End this retry** to stop instead. If the board or receipt has changed, compare the board with your backup before continuing.
+On the original device, use the same browser profile and owner account to open the destination workspace. Choose **Projects → Migrate from 6.4**. Expand **Previous migrations on this device** and choose **Check receipt** for the interrupted import. If you see a saved revision, choose **Download private record** and verify the imported files. If VERITAS offers a retry, select the original export, backup report and files. Choose **End this retry** to stop instead. If the board or receipt has changed, compare the board with your backup before continuing.
 
 ### Move a personal board to another device
 

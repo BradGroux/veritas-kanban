@@ -52,6 +52,14 @@ Choose one installation method for VERITAS 7 on each Mac. Both Intel and Apple s
 - **GitHub** — Open [Releases](https://github.com/BradGroux/veritas-kanban/releases), select **v7.0.0** and download `VERITAS-7.0.0-mac.zip` from Assets. Expand the ZIP, drag `VERITAS.app` into Applications and open it from Finder.
 - **Mac App Store** — Search for **VERITAS by Digital Meld**, confirm the publisher and version, then install and open the app. Use the App Store for updates.
 
+### Switch between Mac installations
+
+Before switching between GitHub, Homebrew and the App Store, [save and check a personal backup](docs/mac/README.md#move-a-personal-board-to-another-device). Save any open edits first. If you use a team workspace, keep its server address and sign out in **Settings → Access**.
+
+Quit VERITAS. If Homebrew manages your copy, use `brew uninstall --cask bradgroux/tap/veritas` without `--zap`. Otherwise move only `VERITAS.app` out of Applications. Leave the app’s data and the separate 6.4 installation in place.
+
+Install one copy from the new source. Open **File → Personal Board** and check your projects, history and files before editing. If you see only the starter board, check the backup again and restore it on the fresh board. If you see some of your work but anything is missing, stop and keep both copies. [Ask for help](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) without posting your backup. Reconnect to your team with the saved address.
+
 ### Docker Compose
 
 For a local server with persistent storage, follow the [container installation and recovery guide](docs/v7/CONTAINERS.md). Existing 6.4 installations need a separate volume and a reviewed export.

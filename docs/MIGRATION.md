@@ -193,7 +193,7 @@ Compare the checker’s `attachmentMetadata` count from undeleted tasks with `at
 
 ### Recover after the window closes
 
-Reopen the 6.4 import on the same device, in the same profile, workspace and owner account. Expand **Previous migrations on this device**. Choose **Check receipt**. The original backup remains separate. A checked backup still needs a test restore.
+Reopen the 6.4 import on the same device, in the same profile, workspace and owner account. Expand **Previous migrations on this device**. Choose **Check receipt**. If VERITAS confirms the saved revision, choose **Download private record** to recover the ID map. The record omits task titles and file contents. The original backup remains separate. A checked backup still needs a test restore.
 
 ```mermaid
 flowchart TD
