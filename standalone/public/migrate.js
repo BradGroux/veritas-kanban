@@ -195,6 +195,13 @@ export function planMigration(board, raw) {
       target: "VK-" + task.id,
       project: data.projects[task.p],
       title: task.title,
+      sourceType: t.type,
+      type: data.types[task.type],
+      sourcePriority: t.priority,
+      priority: ["Urgent", "High", "Normal", "Low"][task.priority],
+      sourceSeconds: seconds,
+      minutes: task.minutes,
+      discardedSeconds: seconds % 60,
       from: status,
       to: task.block
         ? "To do · blocked"

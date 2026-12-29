@@ -182,10 +182,10 @@ for (const personal of [true, false])
       }
       await preview();
       await page.waitForSelector("#apply-import:visible");
-      assert.match(
-        await page.innerText("#summary"),
-        /1 of 1 attachments selected.*3 tasks/,
-      );
+      assert.match(await page.innerText("#summary"), /1 of 1 attachments selected.*3 tasks/);
+      const previewRow = await page.locator("#rows p").first().innerText();
+      assert.match(previewRow, /Type: bug → bug · Priority: high → High/);
+      assert.match(previewRow, /Tracked time: 121 s → 2 min · 1 s left in the backup only/);
       async function report(phase) {
         const download = page.waitForEvent("download");
         await page.click("#download-map");
@@ -193,7 +193,7 @@ for (const personal of [true, false])
         assert.doesNotMatch(raw, /Reproduced|EXCLUDED|YWJj/);
         const map = JSON.parse(raw);
         assert.equal(map.phase, phase);
-        assert.equal(map.rows.length, 4);
+        checkConversions(map.rows);
         assert.equal(map.rows[0].attachments[0].disposition, "selected");
         assert.deepEqual(map.rows[0].dependencies, ["VK-2"]);
         assert.match(map.rows[3].disposition, /Deleted/);
@@ -970,5 +970,31 @@ test("partial 6.4 mappings name backup fields without copying private metadata",
     "timeTracking.entries",
   ]);
   assert.equal(plan.tasks[0].minutes, 1);
+  assert.equal(plan.report[0].sourceSeconds, 60);
+  assert.equal(plan.report[0].minutes, 1);
+  assert.equal(plan.report[0].discardedSeconds, 0);
+  for (const [priority, label] of Object.entries({
+    critical: "Urgent", high: "High", medium: "Normal", low: "Low",
+  })) {
+    const input = { ...row(8, { priority }), priority };
+    const mapped = planMigration({ ...board, types: ["Bug"] }, JSON.stringify([input]));
+    const [item] = mapped.report;
+    assert.equal(item.sourceType, "bug");
+    assert.equal(item.type, "Bug");
+    assert.equal(item.sourcePriority, priority);
+    assert.equal(item.priority, label);
+  }
   assert.doesNotMatch(JSON.stringify([plan.report, plan.data]), /EXCLUDED/);
 });
+
+function checkConversions(rows) {
+  assert.equal(rows.length, 4);
+  const { sourceType, type, sourcePriority, priority, sourceSeconds, minutes, discardedSeconds } = rows[0];
+  assert.deepEqual(
+    [sourceType, type, sourcePriority, priority, sourceSeconds, minutes, discardedSeconds],
+    ["bug", "bug", "high", "High", 121, 2, 1],
+  );
+  assert.equal(rows[1].minutes, 0);
+  assert.equal(rows[1].discardedSeconds, 0);
+  assert.ok(!("minutes" in rows[3]));
+}

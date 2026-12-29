@@ -344,6 +344,10 @@ export function openImport(initial, migrate = false) {
                       r.to +
                       " · " +
                       r.area +
+                      ` · Type: ${r.sourceType} → ${r.type}` +
+                      ` · Priority: ${r.sourcePriority} → ${r.priority}` +
+                      ` · Tracked time: ${r.sourceSeconds} s → ${r.minutes} min` +
+                      (r.discardedSeconds ? ` · ${r.discardedSeconds} s left in the backup only` : "") +
                       " · Selected files: " +
                       (plan.tasksById
                         .get(r.source)
