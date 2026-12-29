@@ -191,11 +191,21 @@ Keep both browser paths, every tab alias and the Mac URL handler while saved lin
 
 To check every browser link, run `VK_ALL_TASK_LINKS=1 node --test --test-timeout=180000 test/drawer.test.js` from `standalone`. The link test opens both URL paths for each of nine presets, five modes and 19 choices per mode, including the mode alone. The [Mac instructions](../../mac/README.md) cover the native handler separately.
 
-## Review a delivery
+## Deliver a scheduled report to a teammate
+
+1. Open the task created by your report schedule. Check the dates, totals and decisions. Edit the report in **Results** and finish the task.
+2. Choose **Prepare delivery**. Under **Delivery method**, select the teammate’s Inbox. Choose one work product and save the preview. The report stays on the shared board. Anyone with access to the task can still read it.
+3. Check the recipient and the exact text. Choose **Approve delivery**. This records approval. Choose **Send to Inbox** separately when you are ready.
+4. The recipient can open **Inbox → Approved updates** and expand the task number and edition. The copy contains the approved text. Files and review notes stay on the task.
+5. If saving fails, keep the draft and check the delivery history before retrying. A sent edition cannot be sent twice to the same teammate. If access changed, withdraw the preview and choose an eligible teammate.
+
+Personal boards and external reports use manual delivery.
+
+## Review a manual delivery
 
 1. Finish the tasks for a pricing update. Open **Results** on one of them and choose **Prepare delivery**. Select the text versions you intend to share. Files stay with the tasks.
 2. Name the update, enter the audience and edit the summary. Keep credentials out of the summary and selected work. If VERITAS recognizes a credential, it leaves the draft open so you can remove it. Review the text yourself before you choose **Save preview**. Another editor can approve the exact version if you request a second review.
-3. Review the destination, approve the work and record a recovery plan. Confirm the destination before sharing the document yourself. VERITAS keeps the record. It never sends the document or runs a deployment.
+3. Review the destination, approve the work and record a recovery plan. Confirm the destination before sharing the document yourself. For manual delivery, VERITAS keeps the record. You send the document or run the deployment.
 4. If you lose the confirmation, choose **Outcome unknown**. Check the actual recipient list or deployed version. Record the evidence before trying again.
 5. Record the observed version and destination, then verify them. To fix a sent document, use **Prepare correction** and review the original audience. To investigate a failed deployment, use **Report problem**, select the owner and link the corrective task. Record the response and verify the recovered version separately.
 

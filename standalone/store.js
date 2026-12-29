@@ -1235,7 +1235,7 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
       pruneInbox(prefs, content, u);
       prunePins(prefs, content);
       const directory = sql
-        .prepare("SELECT id,role FROM users ORDER BY slot")
+        .prepare("SELECT id,role,username FROM users ORDER BY slot")
         .all();
       const members = directory.length;
       check(
@@ -1293,7 +1293,7 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
       if(old && (privateRounds || existsSync(join(dir,"private-reviews.sqlite")))) {
         const required=new Set(content.tasks.filter(t=>t.s===3&&priorTasks.get(t.id)?.s!==3).map(t=>t.id));
         const event=content.deliveries?.[old.deliveries?.length??0];
-        if(event && ["preview","approve","confirm"].includes(event.kind)){
+        if(event && ["preview","approve","confirm","sent"].includes(event.kind)){
           const plan=content.deliveries.find(row=>row.id===event.delivery);
           for(const item of plan.items) required.add(item.id);
         }

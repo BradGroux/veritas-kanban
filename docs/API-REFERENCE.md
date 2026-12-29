@@ -276,7 +276,9 @@ Each link opens the original 6.4 instructions. For 7.0, see the [migration guide
 
 An owner can POST the original `workspace` and `mutation` UUIDs to `/api/migration-receipt`. A response of `{"receipt":{"revision":17}}` identifies the committed revision for that mutation. Other writes also have receipts. Check the mutation against the saved import request and compare the imported task IDs with the source inventory. A null receipt requires a separate comparison with the original inventory and current destination. This operation never applies an import.
 
-Read the `deliveries` workspace resource before each transition. Use `replace` with the unchanged history plus one event. The server verifies the submitting account, previous history, allowed transition, selected work products and reviewer. A replay must keep the same mutation and body. See the [manual delivery walkthrough](v7/JOURNEYS.md#review-a-delivery) and [event definitions](../standalone/public/deliveries.js).
+Read the `deliveries` workspace resource before each transition. Use `replace` with the unchanged history plus one event. The server verifies the submitting account, previous history, allowed transition, selected work products and reviewer. A replay must keep the same mutation and body. See the [manual delivery walkthrough](v7/JOURNEYS.md#review-a-manual-delivery) and [event definitions](../standalone/public/deliveries.js).
+
+For [Team Inbox delivery](v7/JOURNEYS.md#deliver-a-scheduled-report-to-a-teammate), include one item in the preview. Set `inbox` to the recipient’s account ID, `inboxRole` to their current editor role, `target` to their username with the leading @ and `channel` to `Team Inbox`. Append an `approve` event and a separate `sent` event. Reuse the approved destination. After a lost response, check the delivery history before retrying. A second send to the same recipient for that task edition is rejected.
 
 ### Team recording requests
 

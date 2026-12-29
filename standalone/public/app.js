@@ -844,7 +844,7 @@ function inbox() {
     tabs(["Notifications", "Discussions", "Activity"]) +
     (view === 0
       ? (!session.personal && assignments.eligible(db.accounts[me], 'reviewer') ? '<vk-review-inbox></vk-review-inbox>' : '') +
-        (localProviderOwner()?'<vk-callers data-inbox></vk-callers>':'') + inboxContent()
+        (localProviderOwner()?'<vk-callers data-inbox></vk-callers>':'') + deliveries.reportInbox() + inboxContent()
       : view === 1
         ? `<div class="stack">${select("channel", ["Squad", ...db.projects], channel, "Audience")}${form("message", inp("title", "", "Write a local message…", "required"), "Send")}${events(db.messages.filter((m) => m[3] === channel)) || empty("No messages yet.")}</div>`
         : "<vk-activity></vk-activity>")

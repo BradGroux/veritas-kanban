@@ -429,3 +429,100 @@ test('staged software delivery separates interruption, rollback and correction',
   assert.equal(records(board).get(ref).plan.correction, delivery);
   assert.equal(task.output, 'Release archive and checksums');
 });
+
+import {received,validHistory} from '../public/deliveries.js';
+import {client} from './round-client.js';
+import {credentials} from './support.js';
+test('an approved edition reaches one current recipient once, even after a retry or second preview', () => {
+  const accounts = [{id:'a',role:'owner'}, {id:'b',username:'sam',role:'member'}];
+  const board = {tasks:[item('Weekly update')], deliveries:[]};
+  const add = (event, error) => {
+    const next = {...board, deliveries:[...board.deliveries,event]};
+    const issue = deliveryError(board, next, accounts, 'a');
+    if (error) return assert.match(issue,error);
+    assert.equal(issue,undefined);
+    assert.ok(validHistory(next.deliveries));
+    board.deliveries = next.deliveries;
+  };
+  for (let pass=0;pass<2;pass++) {
+    const id = randomUUID();
+    const base = {delivery:id,actor:'a',at:1,target:'@sam'};
+    add({...base,id,kind:'preview',name:'Update',summary:'Private review note',second:false,
+      inbox:'b',inboxRole:'member',channel:'Team Inbox',items:board.tasks.map(snapshot)});
+    const send = {...base,id:randomUUID(),kind:'sent',note:'Reviewed',version:''};
+    add(send,/changed/);
+    add({...send,id:randomUUID(),kind:'approve'});
+    accounts[1].role='removed';
+    add(send,/active teammate/);
+    assert.equal(received(board,'b',accounts).length,0);
+    accounts[1].role='member';
+    assert.equal(board.tasks[0].output,item('').output);
+    add(send,pass ? /already/ : undefined);
+    add({...send,id:randomUUID()},pass ? /already/ : /changed/);
+  }
+  assert.equal(received(board,'a',accounts).length,0);
+  const copies=received(board,'b',accounts);
+  assert.equal(copies.length,1);
+  assert.equal(copies[0].editions[0].text,item('').output);
+  assert.ok(!JSON.stringify(copies).includes('Private review note'));
+});
+test('an approved team report survives restart and opens in the recipient Inbox in both themes', async t=>{
+  const host=await start();
+  t.after(()=>host.close());
+  const browser=await launch();
+  t.after(()=>browser.close());
+  const p=await browser.newPage();
+  await signup(p,host.url);
+  const {code}=await p.evaluate(()=>api('invite',{label:'Sam'}));
+  const sam=client(host);
+  await sam('join',{...credentials,code,username:'sam',name:'Sam'});
+  await p.reload();
+  await p.waitForSelector('header');
+  await p.evaluate(task=>{db.tasks.push(task);commit()},item('Weekly update'));
+  await synced(p);
+  await p.evaluate(()=>{ openTask(1);switchSection('Results'); });
+  const press=name=>p.getByRole('button',{name,exact:true}).first().press('Enter');
+  await press('Prepare delivery');
+  await p.selectOption('dialog [name=inbox]',{label:'Team Inbox · @sam'});
+  await press('Save preview');
+  await synced(p);
+  for(const label of ['Approve delivery','Send to Inbox']){
+    await p.locator('[data-delivery] > summary').first().press('Enter');
+    await press(label);
+    if (label === 'Send to Inbox') {
+      let refused;
+      const confirmed = new Promise(resolve => { refused = resolve; });
+      await p.route('**/api/save', async route => {
+        const payload = route.request().postDataJSON();
+        const result = await route.fetch({ data: {...payload, revision:payload.revision - 1} });
+        const prior = await sam('state');
+        refused([result.status(),prior.shared.deliveries.at(-1).kind,prior.shared.tasks[0].output]);
+        await route.continue();
+      }, { times:1 });
+      await p.fill('dialog [name=note]','Checked the weekly report');
+      await p.locator('dialog .primary').press('Enter');
+      assert.deepEqual(await confirmed,[409,'approve',item('').output]);
+      await synced(p);
+      continue;
+    }
+    await p.fill('dialog [name=note]','Checked the weekly report');
+    await p.locator('dialog .primary').press('Enter');
+    await synced(p);
+  }
+  await host.restart();
+  const reader=await browser.newPage();
+  reader.setDefaultTimeout(5000);
+  await reader.goto(host.url);
+  await reader.fill('[name=username]','sam');
+  await reader.fill('[name=password]',credentials.password);
+  await reader.click('.gate .primary');
+  await reader.waitForSelector('header');
+  for(const dark of [false,true]){
+    await reader.setViewportSize({width:dark?390:1180,height:820});
+    await reader.evaluate(d=>{if(isDark(db)!==d)action('theme');go('inbox',0)},dark);
+    await reader.getByText('VK-1 · Edition 1',{exact:true}).press('Enter');
+    await reader.getByText(item('').output,{exact:true}).waitFor();
+    assert.equal(await reader.getByText('Checked the weekly report').count(),0);
+    assert.ok(await reader.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+});
