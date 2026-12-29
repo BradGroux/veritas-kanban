@@ -2,6 +2,8 @@
 
 Use the local trial workspace. It contains fictional records. No email, order, delivery or provider call is needed. Keep your first attempt separate from later attempts.
 
+The launcher uses the code in your current checkout. The `--baseline` option starts a case without the guide. It does not switch to the [original trial build](baseline.md). Record `git rev-parse HEAD` and any local edits before starting.
+
 ## First pass
 
 1. From the source root, open a terminal in `standalone`. Use Node 24 or newer and installed Chrome. Run `npm ci --ignore-scripts` once if dependencies are missing.

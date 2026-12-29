@@ -12,8 +12,8 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 | Choose Mac, browser or server | [Setup](GETTING-STARTED.md) · [Mac support](mac/README.md) · [Privacy](mac/PRIVACY.md) |
 | Invite a teammate, sign in or recover access | [Private team setup](TEAM-BROWSER.md) · [Session controls](../standalone/README.md#access-in-settings) |
 | Run a project from intake to review | [Journeys and recovery](v7/JOURNEYS.md) · [Workshop](../standalone/GUIDE.md#run-a-workshop) · [Keyboard](../standalone/README.md#keyboard-controls) |
-| Check which work a plan covers | [Prepare a brief and check the proposed tasks](v7/planning/apply.md) |
-| Collect separate opinions or recover a review | [Review rounds and decisions](v7/planning/rounds.md) |
+| Check which work a plan covers | [Prepare a brief](v7/planning/apply.md) · [Practice a product launch](v7/planning/apply.md#practice-a-product-launch) |
+| Collect separate opinions or recover a review | [Review rounds and decisions](v7/planning/rounds.md) · [Recover after an exception expires](v7/planning/rounds.md#recover-a-decision-after-an-exception-expires) |
 | Preview a workflow or connect a local app | [Test both branches](v7/JOURNEYS.md#preview-a-workflow) · [Request a change and follow the receipt](v7/CONNECTION-CALLER.md) |
 | Draft a guide or record a demo in the local preview | [Project guides](v7/PROJECT-GUIDES.md) · [Local Demo Studio](v7/LOCAL-DEMO-STUDIO.md) |
 | Assign coding work or connect chat | [Provider setup, permissions and build verification](v7/PROVIDERS.md) |
@@ -31,5 +31,7 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 Use the [6.4 tree](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for the earlier Electron, React, CLI and MCP stack. The [design map](design/V7-JOURNEYS.md) records proposals. The journeys above describe the redesigned application. For [historical release notes](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs/releases), use the matching tag.
 
 ## Documentation maintenance
+
+Brad Groux maintains the 7.0 planning and review guidance, including the in-app help, handbook, examples, release notes and recorded journeys. Recheck the affected steps whenever a label, permission or decision rule changes.
 
 Keep public guides, versioned release sources, runtime templates, contributor policies and test fixtures in their respective directories. Keep earlier guide addresses and linked sections available as pointers to the original tag. Keep old screenshots and recordings in that tag. Keep private reports, credentials, raw audits and temporary handoffs outside the public tree. Run `node scripts/check-public-docs.mjs` after staging to verify categories, relative links and heading targets. Follow the [media contract](design/DOCUMENTATION-MEDIA-CONTRACT.md#veritas-7) for release captures.

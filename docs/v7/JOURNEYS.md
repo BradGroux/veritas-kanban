@@ -4,6 +4,12 @@ Use a disposable project named **Product launch**. Personal work needs only one 
 
 The screenshots and videos show an earlier version of VERITAS 7. Follow the written steps if a control has moved.
 
+## Practice planning and recovery
+
+- [Find a gap in a launch plan and create the missing task](planning/apply.md#practice-a-product-launch) on a personal board.
+- [Review the work with other people](planning/rounds.md#start-a-round) in a shared workspace. Check who replied and which concerns remain before deciding.
+- [Recover a review when an exception expires](planning/rounds.md#recover-a-decision-after-an-exception-expires) and check the evidence behind each decision.
+
 ## Choose a project icon and color
 
 Choose **New project** or open **Project options → Edit project**. Click the icon beside **Project name**. Pick a symbol and a color. The icon beside the name previews both choices. The 12 colors work in both light and dark mode.
