@@ -47,7 +47,7 @@ Press **⌘K** on Mac or **Ctrl+K** on other platforms. Search for `Safari launc
 
 ## 2. Prepare a pricing review offline
 
-On a personal board, wait for offline readiness before disconnecting. Open **Library → SOPs → Review launch pricing → Start SOP**. Name the task, replace the checklist with the [three checks](examples/README.md) and save. Save the prices and annual savings in **Results → Work product**. Check each item against the reference. Complete the task and refresh offline. Confirm the task still shows **Done** and the saved work product. Reconnect to the original server if the browser has evicted the app cache.
+On a personal board, wait for offline readiness before disconnecting. Open **Library → SOPs → Review launch pricing → Start SOP**. Name the task, replace the checklist with the [three checks in the task template](examples/README.md#review-launch-pricing) and save. Save the prices and annual savings in **Results → Work product**. Check each item against the reference. Complete the task and refresh offline. Confirm the task still shows **Done** and the saved work product. Reconnect to the original server if the browser has evicted the app cache.
 
 Completing this procedure records the work. Publishing the new prices is a separate step.
 
@@ -65,11 +65,11 @@ sequenceDiagram
   T-->>S: Both decisions retain their own revision
 ```
 
-On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh pricing review from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. In **My work → Home**, Sam sees “Waiting for Eli to review” and Eli sees “Needs your review”. Eli opens **My work**, finds the review, reads the submitted revision and records an approval with a reason. Refresh Sam’s page to verify the decision.
+On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh pricing review from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. In **My work → Home**, Sam sees “Waiting for Eli to review” and Eli sees “Needs your review”. Eli opens **My work**, finds the review, reads the submitted revision and compares it with the approved rates. If everything matches, Eli chooses **Approve and complete**, adds a note if useful and selects **Approve**. Refresh Sam’s page to verify the decision.
 
 If someone granted an exception, read **Active exceptions** before you decide. The form shows the check, who granted the exception, their reason and when it expires. An exception lets work proceed without that result. The assigned reviewer still decides whether to approve. If the exception expires while you write, your note stays in the form. Ask an editor to record the missing result before you approve.
 
-For a failed keyboard check, request changes with a reproducible observation. Sam opens the returned task, saves a revised result and requests review again. Eli checks the new revision before approving. In **History → Activity**, expand **Reviewed work** under each decision. The failed attempt should still describe the original result. If the result changed while open, reload and check the latest revision before deciding.
+To practice requesting changes instead, submit the [incorrect annual savings](examples/README.md#review-a-revision). Eli chooses **Request changes** and explains how to reproduce the error. Sam opens the returned task, saves a revised result and requests review again. Eli checks the new revision before approving. In **History → Activity**, expand **Reviewed work** under each decision. The failed attempt should still describe the original result. If the result changed while open, reload and check the latest revision before deciding.
 
 ![Two decisions with their corresponding revisions](demos/review-history.png)
 
@@ -126,7 +126,7 @@ The screenshot shows Board tools. To use your ChatGPT plan, [connect Codex](PROV
 
 ### Assign a code change on Mac Personal Board
 
-Follow the [provider setup and disposable order example](PROVIDERS.md). Choose **More → Run → Assign coding work**, select GitHub Copilot and choose the sample repository. After **Check setup**, compare the repository and commit in Run with the folder you selected and the output of `git rev-parse HEAD`. Switch to Plan before approving. The review should disappear and Results should contain no new files. Return to Run, choose the repository again and select **Assign and run**. Switch to Plan and back. The job should continue. Wait for the patch and test log. Reopen the task, compare the base revision and rerun the tests on a review branch after applying the patch. Check that the task still needs your review.
+Follow the [provider setup and disposable order example](PROVIDERS.md). Choose **More → Run → Assign coding work**, select GitHub Copilot and choose **node --test**. Select **Check setup** and pick the sample repository. Compare the 12 characters after **Commit** with the start of `git rev-parse HEAD`. This check sends no task. Click **Choose repository…**, select the same folder and review the repository, full commit, test and **Task instructions**. Switch to Plan before approving. The review should disappear and Results should contain no new files. Return to Run, choose the repository again and select **Assign and run**. Switch to Plan and back. The job should continue. Wait for the patch and test log. Reopen the task, compare the base revision and rerun the tests on a review branch after applying the patch. Check that the task still needs your review.
 
 ## 8. Investigate and recover
 
@@ -204,7 +204,7 @@ The old counts use the [6.4 mode selector](https://github.com/BradGroux/veritas-
 
 The pre-redesign [development tree](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af/web/src/lib/task-detail-tabs.ts) also had an `edits` section under History. It took two selections from either starting point. Select **History** once in 7.0, then **Activity** to compare recorded edits.
 
-Board only hides Run and Git. Those links open Overview with a message explaining how to change modes. When a legacy URL specifies both a mode and a tab, the tab wins. Run and Git remain visible in the other eight presets.
+Board only hides Run and Git. Links to either hidden section open Overview with a message explaining how to change modes. A workflow link on a procedure task opens Workflow. When a legacy URL specifies both a mode and a tab, the tab wins. Run and Git remain visible in the other eight presets.
 
 Keep both browser paths, every tab alias and the Mac URL handler while saved links exist. The earlier worktree viewer, agent permissions and provider metrics are candidates for retirement only after you export the original records and verify the replacement with the project owner. Keep the 6.4 backup for any operation or evidence without a replacement.
 
@@ -219,9 +219,9 @@ The scheduled draft totals recorded costs for the selected projects as of the re
 ## Deliver a scheduled report to a teammate
 
 1. Open the task created by your report schedule. Check the dates, totals and decisions. Edit the report in **Results** and finish the task.
-2. Choose **Prepare delivery**. Under **Delivery method**, select the teammate’s Inbox. Choose one work product and save the preview. The report stays on the shared board. Anyone with access to the task can still read it.
+2. Choose **Prepare delivery**. Under **Delivery method**, choose **Team Inbox** for the teammate’s username. You both need editing access. Choose one work product and save the preview. The report stays on the shared board. Anyone with access to the task can still read it.
 3. Check the recipient and the exact text. Choose **Approve delivery**. This records approval. Choose **Send to Inbox** separately when you are ready.
-4. The recipient can open **Inbox → Approved updates** and expand the task number and edition. The copy contains the approved text. Files and review notes stay on the task.
+4. The recipient can open **Inbox → Approved updates** and expand the task number and edition. The copy contains the approved text. Files and review notes stay on the task. If the task moves to the backlog or archive, the update no longer appears in the recipient’s Inbox.
 5. If saving fails, keep the draft and check the delivery history before retrying. A sent edition cannot be sent twice to the same teammate. If access changed, withdraw the preview and choose an eligible teammate.
 
 Personal boards and external reports use manual delivery.
@@ -264,7 +264,7 @@ For a software release, put the tag in **Intended version** when you prepare the
 
 For a document, you can leave the version blank at preview. Give the delivered copy a recognizable version when recording the outcome. If the pricing sheet went to the wrong audience, record who received it. A correction has its own preview and approval. Sending a correction cannot recall the original.
 
-Choose an existing follow-up task or create one when reporting the problem. A response keeps the current follow-up owner and linked task unless you change them. If the owner loses editing access, select another editor. After verification, **Draft Library reference** starts an editable note with the source task, delivery, scope, owner and suggested review date. Remove sensitive details before saving. Link an SOP if it helps readers find the lesson. This leaves the procedure unchanged. In the saved reference, choose **Open VK-… results** to see the original delivery. The link requires a visible source task and the original source lines in the reference. Remove the reference from the Library to withdraw it without deleting the delivery history.
+Choose an existing follow-up task or create one when reporting the problem. A response keeps the current follow-up owner and linked task unless you change them. If the owner loses editing access, select another editor. After you choose **Verify recovery**, **Draft Library reference** starts an editable note with the source task, delivery, scope, owner and suggested review date. Remove sensitive details before saving. Link an SOP if it helps readers find the lesson. This leaves the procedure unchanged. In the saved reference, choose **Open VK-… results** to see the original delivery. The link requires a visible source task and the original source lines in the reference. Remove the reference from the Library to withdraw it without deleting the delivery history.
 
 ### Recover after the Mac app closes
 
@@ -328,7 +328,7 @@ When you import an SOP, select the actions it may use here. VERITAS leaves them 
 
 ### Try a workflow before you use it
 
-In Settings, open Automation and choose **Preview a workflow**. Switch between Map and List to edit the same steps. Follow both branches with fictional requests. At an approval, review the proposed result and continue or cancel. Changing the steps, example, edition or access invalidates the preview.
+If **Board only** hides Automation, go to **Settings → Find settings → General → Product mode** and choose **Agent ready**. In Settings, open Automation and choose **Preview a workflow**. Switch between Map and List to edit the same steps. Follow both branches with fictional requests. At an approval, review the proposed result and continue or cancel. Changing the steps, example, edition or access invalidates the preview.
 
 ### Preview a workflow
 
@@ -372,4 +372,4 @@ Choose **Cancel dictation** to stop. After dictation, edit the title as you woul
 
 If you create a team task while offline, keep the tab open. VERITAS retries the same save when you reconnect. Check the task number before creating another copy.
 
-For a saved task, open **Task actions → Read status aloud**. With a local English voice, the browser reads the task number and stage on your current audio output. Choose **Stop reading** to interrupt. For a private check, read the stage beside the task title. This control does not send a request to another app or retry a failed save.
+For a saved task, open **Task actions → Read status aloud**. With a local English voice, the browser reads the task number and stage on your current audio output. For a task in the backlog, it says “Backlog” in place of the stage. Choose **Stop reading** to interrupt. For a private check, read the stage beside the task title. This control does not send a request to another app or retry a failed save.

@@ -215,11 +215,13 @@ flowchart TD
 
 ## Write a reusable agent skill
 
-Open **Library → Skills → New skill → Start with an example**. Edit the release notes skill and add a test case. If the checkout fix is still open, the agent should flag the claim that the fix shipped and include the task ID. Save the skill and inspect the Markdown preview.
+Open **Library → Skills → New skill → Start with an example**. Choose **Save skill**, then **Read skill** to see the example’s instructions and tests.
 
 ![Opening the New skill menu, saving the example and inspecting the skill](docs/v7/demos/skills.gif)
 
-Select **Read skill → Download SKILL.md**. Share linked references separately. A skill supplies instructions. An action describes an operation and its limits. Adding either to the Library grants no service access.
+Expand **Preview SKILL.md** to inspect the Markdown, then choose **Download SKILL.md**. Share linked references separately. A skill supplies instructions. An action describes an operation and its limits. Adding either to the Library grants no service access.
+
+To adapt the example, edit the skill and add a test case. If the checkout fix is still open, the agent should flag a release note that says it shipped and include the task ID.
 
 [Skill authoring guide](standalone/docs/agent-skills.md) · [Example AGENTS.md](docs/v7/examples/AGENTS.md) · [Library examples](docs/v7/examples/README.md)
 

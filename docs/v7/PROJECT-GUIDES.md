@@ -23,6 +23,12 @@ Check: The invoice covers the full year.
 Proof: Record the invoice number and the rate sheet edition.
 ```
 
+### Follow up on missing material
+
+To check a project without starting a draft, choose **Project options → Check documentation**. Select the files or workspace records and choose **Review sources**. Expand a finding and choose **Show source** when available.
+
+If you can edit the project, choose **Preview follow-up task** for a source that needs work. Check whether the filename is safe to share. The proposed task includes the name and fingerprints for the edition and findings. It leaves out the quoted material. Review the task before creating it. If **Open VK-…** appears, check that task before creating another. After the correction, select the updated sources and run the check again.
+
 ## Save and revise a private draft
 
 Under **Write a guide**, choose **Procedure** and **Prepare draft**. Check that Finance appears once and points to line 2. Fill in any missing exceptions with the owner. Choose **Preview** and **Check language**. Review the suggestions before changing the text.
@@ -80,9 +86,15 @@ The reference editor accepts previews up to 2 MiB with at most 1,000 excerpts. C
 
 Check the location and edition before choosing **Add selected excerpts**. Selecting the same excerpt twice adds it once. Review who can read the reference before saving.
 
+### Replace or remove a saved excerpt
+
+1. Edit the reference. Under **Add source excerpts**, select the original file or preview again. Under **Revise an excerpt**, choose the original excerpt.
+2. To remove it, choose **Remove from draft**. To update it, choose **Choose replacement**, load the new file under **Replacement preview**, select **New excerpt** and compare the text and edition. Click **Replace in draft**.
+3. Review the surrounding text before saving. If you edited the draft after selecting the file, select it again. If the original excerpt no longer appears exactly once as a separate block, compare and edit it by hand.
+
 ## Compare claims from different sources
 
-In **Document this project**, select the permitted files and choose **Review sources → Compare options**. For each source, use a short record like this one.
+In **Project options → Check documentation**, select the permitted files, choose **Review sources** and expand **Compare options**. For each source, use a short record like this one.
 
 ```text
 Origin: Approved price sheet
@@ -91,6 +103,6 @@ Claim: Monthly | Cost = $30 per workspace each month
 Claim: Annual | Cost = $300 per workspace each year
 ```
 
-Enter your question, scope and review date. Enter Monthly and Annual on separate lines under options. Enter Cost under criteria. Choose **Compare selected records**. The comparison uses only the selected records. It makes no paid calls and does not visit outside links.
+Enter your question, scope and review date. Enter Monthly and Annual on separate lines under options. Enter Cost under criteria. You can compare 2–10 options against 1–20 criteria. Choose **Compare selected records**. The comparison uses only the selected records. It makes no paid calls and does not visit outside links.
 
-To correct a value, expand **Correct a claim** under that result. Choose the source if there is more than one. Check the quoted value and explain your correction. **Download comparison** puts the correction directly below the original evidence. The source stays unchanged. Save the report before leaving. The separate comparison record stores fingerprints and counts for later checks. It omits the text of your corrections.
+To correct a value, expand **Correct a claim** under that result. Choose the source if there is more than one. Check the quoted value and explain your correction. **Download comparison** puts the correction directly below the original evidence. The source stays unchanged. Save the report before leaving. For a later review, expand **Review changes later** and choose **Save comparison record**. This file stores fingerprints and counts. It omits source text and corrections. Choose **Download reminder** if you want a calendar entry. On the review date, select the current sources, repeat the same question, scope, options and criteria, then load the saved JSON under **Compare with earlier record**.

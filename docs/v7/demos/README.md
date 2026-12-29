@@ -9,8 +9,8 @@ These silent recordings use fictional work on a disposable server. Each row desc
 | Recording | Text walkthrough |
 | --- | --- |
 | [Review a GitHub import](github-review.mp4) · [GIF](github-review.gif) | [Follow the steps](#review-a-github-import) to import two tickets with the same number, verify the result after reload and record a review decision. |
-| [First task](first-task.mp4) · [GIF](first-task.gif) | On the personal board, press **N**, enter “Verify checkout on Safari” and choose **Create task**. Leave the other fields blank. Choose **Complete** and check that the status changes to **Done**. |
-| [Phone](phone.mp4) · [GIF](phone.gif) | Open New task and type “Check mobile pricing”. Scroll down and choose Create task. The task opens on the narrow screen. |
+| [First task](first-task.mp4) · [GIF](first-task.gif) | On the personal board, press **N**, enter “Verify checkout on Safari” and choose **Create task** with the default settings. Choose **Complete** and check that the status changes to **Done**. |
+| [Phone](phone.mp4) · [GIF](phone.gif) | Open New task and type “Check mobile pricing”. The clip cuts to the saved task. To get there, scroll down and choose **Create task**. |
 | [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | Choose the pricing SOP, replace its checks, save the Pro rates, check three steps and complete. Refresh offline. The task stays Done and the work product still shows $48 in annual savings. |
 | [Submit for review](submit-review.mp4) | Sam opens Library → SOPs → Review launch pricing, chooses Start SOP and names the task Update the pricing page. Sam selects Eli Park as reviewer, saves the monthly and annual prices, completes three checks and sends the task to review. |
 | [Approval](approval.mp4) | In **My work → Review requests**, Eli opens the pricing task and chooses **Approve and complete**. He explains why the annual plan saves $48 and selects **Approve**. The task moves to **Done**. |
