@@ -238,8 +238,12 @@ async function checkCoding(t) {
       'Sign-in and service access are unverified. No task was sent.'
     ].join(' ');
   } catch (error) {
-    codingSelection.code='SETUP-01';
-    codingSelection.report=error.message || 'Setup stopped. No task was sent.';
+    if (cancelledBeforeDispatch(job, error.message)) {
+      codingSelection.report='Setup cancelled. No task was sent.';
+    } else {
+      codingSelection.code='SETUP-01';
+      codingSelection.report=error.message || 'Setup stopped. No task was sent.';
+    }
   } finally {
     if(job.cancelled) codingSelection.report=job.cancelConfirmed ? 'Setup cancelled. No task was sent.' : 'Setup cancellation unconfirmed. No task was sent.';
     if(job.scope!==codingScope(job.id)) codingSelection=undefined;
@@ -289,6 +293,7 @@ function codingEntries(key){
   } catch {return [];}
 }
 const codingReasons = {
+  notSent:'Assignment cancelled. No task was sent.',
   cancelled:'Cancelled',
   unconfirmed:'Cancellation unconfirmed',
   timeout:'Timed out',
@@ -306,7 +311,12 @@ function codingFailureCode(message) {
   if (/veritas-run|setup|installation|configuration/i.test(message)) return 'SETUP-01';
   return 'RUN-01';
 }
+function cancelledBeforeDispatch(job, message) {
+  // Only these native responses confirm cancellation before the provider can run.
+  return !job.dispatchApproved && (message === 'Assignment cancelled.' || message === 'Setup cancelled.');
+}
 function stopReason(job, message) {
+  if (cancelledBeforeDispatch(job, message)) return 'notSent';
   if (job.cancelled && !job.cancelConfirmed) return 'unconfirmed';
   if (job.cancelled || /cancelled/i.test(message)) return 'cancelled';
   if (/timeout|timed out/i.test(message)) return 'timeout';
@@ -329,8 +339,8 @@ function codingHistory(id){
  const entries=key && codingEntries(key).filter(e=>e.attempt!==codingJob?.attempt);
  if(!entries?.length)return '';
  return '<details data-coding-history><summary>Recent runs on this Mac</summary><ol>'+entries.map(e=>{
-   const uncertain=!['saved','failed'].includes(e.stage);
-   const last = ['stopped','cancel'].includes(e.stage) && Object.hasOwn(codingStates,e.lastStage) ? codingStates[e.lastStage]+' · ' : '';
+   const uncertain=!['saved','failed'].includes(e.stage) && e.reason !== 'notSent';
+   const last = uncertain && ['stopped','cancel'].includes(e.stage) && Object.hasOwn(codingStates,e.lastStage) ? codingStates[e.lastStage]+' · ' : '';
    const state = Object.hasOwn(codingReasons,e.reason) ? codingReasons[e.reason] : codingStates[e.stage];
    return '<li>'+esc(new Date(e.at).toLocaleString())+' · '+esc(codingProfiles[e.profile])+' · '+esc(last+state)+(uncertain?' · Check Results and the agent’s history before retrying.':'')+'</li>';
  }).join('')+'</ol></details>';
@@ -422,6 +432,7 @@ function beginCodingReview(attempt) {
 function finishCodingReview(attempt) {
   if (!codingJob?.reviewing || !canDispatchCoding(attempt)) return false;
   codingJob.reviewing = false;
+  codingJob.dispatchApproved = true;
   return true;
 }
 
@@ -541,10 +552,11 @@ async function assignCoding(t) {
       ? 'Patch and test output ready in Results.'
       : 'Tests failed. Review the patch in Results.';
   } catch (error) {
-    if (codingSelection?.scope===codingScope(id) && !job.cancelled)
+    const reason = stopReason(job, error.message);
+    if (codingSelection?.scope===codingScope(id) && !job.cancelled && reason !== 'notSent')
       codingSelection.code=codingFailureCode(error.message);
-    if(job.scope && codingEntries(job.scope).some(e=>e.attempt===job.attempt)) recordCoding(job,'stopped',stopReason(job,error.message));
-    notice = error.message;
+    if(job.scope && codingEntries(job.scope).some(e=>e.attempt===job.attempt)) recordCoding(job,'stopped',reason);
+    notice = reason === 'notSent' ? codingReasons.notSent : error.message;
     if (job.scope===codingScope(id)) codingOutcome=notice;
   } finally {
     codingJob = null;

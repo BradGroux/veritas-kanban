@@ -18,7 +18,7 @@ Install Git, Node.js 24 or newer and your coding client. Sign in to the client. 
 
 On Personal Board, open a task and choose **More → Run → Assign coding work**. Choose an agent and a test command. To check the folder and tools without starting a run, choose **Check setup** in Run. To assign the task, choose **Choose repository…** instead. In either case, select a clean Git folder and click **Check setup** in the folder picker. The setup check does not verify your login or remaining usage.
 
-Review the repository, commit, test command and task instructions in Run. Choose **Assign and run** to start. Leaving Run before approval cancels the request. Once the agent starts, you can switch tasks. Open **Results → Source files** for the patch and test log.
+Review the repository, commit, test command and task instructions in Run. Choose **Assign and run** to start. If you cancel or leave Run before approval, the agent never receives the task. If you stop a run after approval, check Results and the agent’s history before trying again. Once the agent starts, you can switch tasks. Open **Results → Source files** for the patch and test log.
 
 The picker includes Claude Code, Pi (ChatGPT), Codex CLI, SDK and app-server, GitHub Copilot, Grok Build, Hermes, OpenClaw, Buzz Desktop (Goose with Codex), Buzz Agent CLI and custom ACP. Check [provider setup and verification by build](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md) before choosing a client.
 

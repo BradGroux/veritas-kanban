@@ -72,10 +72,19 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
     let agent = PersonalAgent()
     let thread = UUID()
     let marker = UUID().uuidString
+    let review = WorkspaceReview()
+    agent.review = review
+    var decision: Int?
+    review.show(.send, id: marker) { decision = $0 }
+    let job = Task<String, Error> { "fictional response" }
+    agent.jobs[marker] = job
+    agent.cloudJobs.insert(marker)
     agent.key = marker
     agent.approval.allow(thread, context: "fictional task")
     agent.reset(clearSessionKey: false)
-    guard agent.key == marker, !agent.approval.covers(thread, context: "fictional task") else {
+    guard decision == 0, review.section == nil, job.isCancelled,
+      agent.jobs.isEmpty, agent.cloudJobs.isEmpty, agent.key == marker,
+      !agent.approval.covers(thread, context: "fictional task") else {
       return false
     }
     agent.reset(clearSessionKey: true)
@@ -222,7 +231,13 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
     if provider == "OpenAI" { cloudJobs.insert(id) }
     jobs[id] = job
     Task {
-      defer { jobs[id] = nil; cloudJobs.remove(id) }
+      defer {
+        // A replacement page may already be using this request ID.
+        if jobs[id] == job {
+          jobs[id] = nil
+          cloudJobs.remove(id)
+        }
+      }
       let result = await job.result
       if job.isCancelled { replyHandler(["status": "cancelled"], nil); return }
       switch result {

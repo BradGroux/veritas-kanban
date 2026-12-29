@@ -34,7 +34,7 @@ For a **Pi** task review in Chat, expand the preview before sending. The optiona
 
 For **OpenAI** and **ChatGPT via Codex**, expand the chat preview to check what you’ll share. It can include board or task details, up to 50 messages including the new message, and the selected skill’s instructions. VERITAS does not attach linked reference files. Check anything you paste into the chat.
 
-Review the request before sending. If you allow follow-ups, later messages in that open conversation can go to the same provider without another confirmation. Closing the chat or changing the shared context or instructions ends that permission. Canceling cannot recall a message already sent.
+Review the request before sending. If you allow follow-ups, later messages in that open conversation can go to the same provider without another confirmation. That permission ends when you close the chat, change the shared context or instructions, or reload the board. If the workspace closes or crashes, VERITAS cancels pending requests on your Mac. Canceling cannot recall a message already sent.
 
 **OpenAI** sends the request to OpenAI using your API key. API charges may apply.
 

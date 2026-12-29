@@ -101,6 +101,22 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   assert.match(await page.evaluate(()=>codingHistory(task().id)),/Waiting for confirmation · Check the repository/);
   assert.deepEqual(await snapshot(), before);
   await page.evaluate(() => {
+    window.webkit.messageHandlers.codingTask.postMessage = async () => {
+      throw Error('Assignment cancelled.');
+    };
+  });
+  await button('Check setup');
+  await page.waitForFunction(() => !codingJob);
+  assert.equal(await page.innerText('#coding-progress'), 'Setup cancelled. No task was sent.');
+  assert.equal(await page.locator('[data-fix-code]').count(), 0);
+  await button('Choose repository…');
+  await page.waitForFunction(() => !codingJob);
+  const cancelled = 'Assignment cancelled. No task was sent.';
+  assert.equal(await page.innerText('#toast'), cancelled);
+  assert.equal(await page.locator('[data-fix-code]').count(), 0);
+  const lastRun = page.locator('[data-coding-history] li').first();
+  assert.ok((await lastRun.textContent()).endsWith(cancelled));
+  await page.evaluate(() => {
     window.reviewMessages = [];
     window.webkit.messageHandlers.codingTask.postMessage = async ({action,attempt}) => {
       reviewMessages.push([action,attempt]);
@@ -119,6 +135,7 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   await page.waitForFunction(() => !codingJob);
   assert.deepEqual(await page.evaluate(() => reviewMessages), [['run',pending],['cancel',pending]]);
   assert.equal(await page.evaluate(id => finishCodingReview(id),pending),false);
+  assert.ok((await lastRun.textContent()).endsWith(cancelled));
   await button('Choose repository…');
   await page.waitForFunction(() => codingJob?.reviewing);
   const editing = await page.evaluate(() => codingJob.attempt);
@@ -200,6 +217,7 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   await page.evaluate(result=>finish({...result,profile:codingJob.profile}),good);
   await page.waitForFunction(()=>!codingJob);
   assert.equal(await page.evaluate(()=>task().sources?.length||0),0);
+  assert.match(await lastRun.textContent(), /Cancelled.*before retrying/);
   await startRun();
   await page.evaluate(()=>{window.disconnect=true});
   await button('Cancel run');

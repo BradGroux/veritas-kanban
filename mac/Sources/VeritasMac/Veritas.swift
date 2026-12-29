@@ -88,7 +88,11 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   }
   @Published var enteredHost = ""
   private var signOutRetry: Task<Void, Never>?
-  @Published var failure: String?
+  @Published var failure: String? {
+    didSet {
+      if failure != nil { endPage(clearSessionKey: false) }
+    }
+  }
   var confirmingErase: Bool {
     get { review.section == .backup }
     set { review.toggle(.backup, newValue) }
@@ -98,8 +102,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
 
   func erasePersonalBoard() async {
     guard address == Address.personal, !erasing else { return }
-    codingTask.cancel()
-    personalAgent.reset(clearSessionKey: true)
+    endPage(clearSessionKey: true)
     erasing = true
     defer { erasing = false }
     // Close the old page and its IndexedDB connection before clearing storage.
@@ -656,12 +659,18 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     }
   }
 
-  func load() {
+  // A send decision belongs to the page that requested it. Only a reload
+  // or recovery in the same window may keep an unsaved key.
+  func endPage(clearSessionKey: Bool) {
     signOutRetry?.cancel()
     signOutRetry = nil
-    failure = nil
     codingTask.cancel()
-    personalAgent.reset(clearSessionKey: false)
+    personalAgent.reset(clearSessionKey: clearSessionKey)
+  }
+
+  func load() {
+    endPage(clearSessionKey: false)
+    failure = nil
     let request = URLRequest(url: address)
     if address == Address.personal {
       guard let path = Bundle.main.url(forResource: "Personal", withExtension: "html"),
@@ -772,7 +781,6 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     signOutRetry = nil
   }
   func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
-    codingTask.cancel()
     failure = "The workspace closed unexpectedly. Reopen it to recover saved work."
   }
 }
@@ -929,6 +937,10 @@ struct Board: View {
       }
       .help("Connect to a Tailscale workspace")
 
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
+      guard let window = note.object as? NSWindow, window === workspace.web.window else { return }
+      workspace.endPage(clearSessionKey: true)
     }
     .onReceive(NotificationCenter.default.publisher(for: .showPersonal, object: workspace)) { _ in
       openWindow(id: "personal")
