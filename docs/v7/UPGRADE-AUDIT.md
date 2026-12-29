@@ -35,6 +35,19 @@ We compared every path and verified each Git object in 6.4.0 and [revision 72eff
 
 The recovery map covers all 95 original route modules. All 2,158 original interface entries and 5,467 original test entries in the inventories above point to source files and have a recorded treatment. The dictionary now covers 33 destination tables, including optional client and operator stores. These checks establish inventory coverage. Test each workflow you depend on before switching.
 
+### Changes since the planning comparison
+
+The importer now lists omitted fields inside checklist items, comments,
+dependencies and time records. It flags partial minutes. Use the
+[report and field map](../MIGRATION.md#task-field-map) to reconcile each task
+before you retire the original workspace.
+
+If a 6.4 automation checked a plan, first decide what it checked. A
+[local checklist reader](examples/README.md#try-a-local-checklist-worker)
+returns unchecked lines. A [brief check](CONNECTION-CALLER.md#check-a-brief)
+flags missing fields in one saved edition. Both require fresh permissions.
+Neither imports an old schedule, edits a plan or approves a release.
+
 ## Upgrade decisions
 
 ```mermaid

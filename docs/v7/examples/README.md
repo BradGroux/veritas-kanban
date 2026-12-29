@@ -119,7 +119,7 @@ From standalone run `node --test test/worker-adapter.test.js test/worker-owner.t
 The test gives the same fictional checklist to the built-in open-item
 reader and [a Python worker](open_items.py). Each returns the unchecked
 lines. Neither sends data over a network. Only a local owner can start a run.
-The public worker connection is still disabled.
+These readers run on the host. You cannot call them from another computer.
 
 Local checks covered version 1 of both readers with Node.js 26.15.1. The
 separate Python process used Python 3.9.6. The adapter starts `python3`
@@ -143,6 +143,20 @@ reads one JSON object from standard input and writes one JSON result.
   A repeated request returns the original receipt without another run.
 - Revoke the grant to disconnect. If a run times out or loses access, the
   result stays unavailable. Reconcile the receipt before starting more work.
+
+### Check a launch brief with a separate worker
+
+Use [task-caller.py](task-caller.py) to request a check of a saved brief.
+For example, leave the audience as `TBD` in a fictional launch plan.
+Follow [Check a brief](../CONNECTION-CALLER.md#check-a-brief) to review
+what the worker will receive. After the owner approves the request, run
+[brief-worker.py](brief-worker.py) on the same computer as the server.
+Enter the worker code when prompted. The caller code cannot start the worker.
+
+In VERITAS, choose **Check status** and look for `Missing: audience` on the caller’s receipt. Update the draft, save a new
+edition and request a new check with a fresh request key. A clear result
+means the fields passed the script’s checks. The owner still decides
+whether the plan is ready.
 
 ### Compare recorded agent results
 
