@@ -476,7 +476,7 @@ function settingsDetail(id) {
       );
     case "data":
       return (
-        "<p>Archived tasks remain recoverable for 30 days.</p>" +
+        "<p>Restore archived tasks within 30 days. Older tasks without a recorded deadline stay recoverable.</p>" +
         tab(4, "Workspace data")
       );
     case "workspace-capabilities":
@@ -569,7 +569,7 @@ function visibleSetting(item) {
 }
 function agentPreference() {
   if (!canChooseAgent()) return "";
-  return `<form class="stack" data-form="defaultAgent"><label class="field">Default agent<select name="engine"><option value="">Board tools</option>${session.engines.map((x) => `<option ${db.defaultAgent === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label><p class="muted">Sending in a new private chat shares its messages and board context with the selected agent. You can change it before sending.</p><div><button class="border">Save default</button></div></form>`;
+  return `<form class="stack" data-form="defaultAgent"><label class="field">Default agent<select name="engine"><option value="">Board tools</option>${session.engines.map((x) => `<option ${db.defaultAgent === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label><p class="muted">Choose Board tools for local help. If you select an agent, sending a message shares the conversation and selected context with that agent. Check your choice before sending.</p><div><button class="border">Save default</button></div></form>`;
 }
 function tokenSettings() {
   if (!tokenManager()) return "";
@@ -902,7 +902,7 @@ customElements.define(
 const productModes = {
   "board-only": [
     "Board only",
-    "Library and Reports move to More. Agent controls and automation settings are hidden.",
+    "Library and Reports move to More. The Run and Git tabs and automation settings are hidden.",
   ],
   "agent-ready": [
     "Agent ready",

@@ -26,12 +26,12 @@ function help() {
     'Planning guide',
     `<div class="library-form">
  <section class="stack"><h2>Preview a plan</h2><p>Open Plan on an existing task and choose Prepare a brief. Describe the result, how to check it and who will check it. Save the edition, then choose Preview work.</p>
- <p>After acceptance or a personal self-check, select the work to link or create. Apply selected work saves those changes together. It does not run tasks or deliver a result.</p></section>
+ <p>Choose Submit brief. After acceptance or a personal self-check, the task owner can select work to link or create. If the task has no owner, the author can do this. Apply selected work saves the changes together. Running tasks and delivering results are separate steps.</p></section>
  <section class="stack"><h2>Fix a gap</h2><p>Look under Needs a decision. Open the outcome, then choose Edit brief. Clear any incorrect task and select the task that will supply the proof. If no task exists, propose one. Save and check the preview again.</p></section>
- <section class="stack"><h2>Check the result</h2><p>Open Results, then Outcomes. Choose Show failures only to see what needs another check. A missing result stays unverified.</p></section>
+ <section class="stack"><h2>Check the result</h2><p>Open Results, then Outcomes. If any checks failed, choose Show failures only to see those outcomes. Clear the filter to see stale or missing results too.</p></section>
  <section class="stack"><h2>Undo an addition</h2><p>Under Applied work, choose Preview undo. Check what will stay, what will be unlinked and what will move to the archive. If someone has started work, check with them before making changes.</p></section>
- <section class="stack"><h2>What the fields mean</h2><p>An outcome is a promise. A check says what would prove it. A verifier checks the proof. A prerequisite must finish before dependent work starts. Leave an unknown baseline blank and record who can confirm it.</p></section>
- <section class="stack"><h2>How editions work</h2><p>Each save keeps the earlier text. Open Changes since the last decision to compare the brief with the last accepted edition. Submit the edition to the assigned reviewer or, if none, the task owner. A new edition needs a new decision. A personal self-check stays on this board. Approval of a brief does not approve the finished work.</p></section>${btn('close', 'Back to Plan')}</div>`
+ <section class="stack"><h2>What the fields mean</h2><p>An outcome is a promise. A check says what would prove it. A verifier checks the proof. Finish the prerequisite before moving dependent work forward. Leave an unknown baseline blank and record who can confirm it.</p></section>
+ <section class="stack"><h2>How editions work</h2><p>Each save keeps the earlier text. If the brief differs from a previously accepted or self-checked edition, open Changes since the last decision. On a shared board, the assigned reviewer decides. If there is no reviewer, the task owner decides. The author cannot approve their own edition. A new edition needs a new decision. A personal self-check stays on this board. Approval of a brief does not approve the finished work.</p></section>${btn('close', 'Back to Plan')}</div>`
   );
 }
 export function openBrief(action, id, saved) {
