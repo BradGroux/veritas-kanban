@@ -1,4 +1,4 @@
-# Measure today's workflow
+# Planning trial baseline at 11ba34a3
 
 [V00](https://github.com/BradGroux/veritas-kanban/issues/2392) covers the starting point for the [six cases](https://github.com/BradGroux/veritas-kanban/issues/2391). Complete the baseline before reading the proposed instructions. Keep the scoring notes away from the participant until the first attempt ends.
 
@@ -18,6 +18,8 @@ Use a fresh copy for each attempt. Start the clock when the operator sees the go
 Record the first attempt before helping. Keep failed attempts and repeat on a new copy with the same inputs. Stop on a false approval, an unapproved action, missing work or a duplicate change. Preserve the evidence and resolve the cause before expanding. Never send a real message or place an order.
 
 ## V00-B · Existing product
+
+These observations describe the original trial build. Use the [current trial guide](run.md) to record a new attempt. Keep those observations separate from the original results.
 
 Source 11ba34a3449fadff5130ad7972d5821a2efbb61c. Local automation by Codex on macOS 27.2.1. Web checks used Node 26.15.1 and Chrome 159.0.8154.113. The Mac check uses the local Swift debug app and bundled web client. This record does not certify either signed channel.
 

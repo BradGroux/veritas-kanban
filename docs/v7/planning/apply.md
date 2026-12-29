@@ -1,12 +1,26 @@
 # Apply an accepted brief
 
-Open the task and choose **Plan → Prepare a brief**. Each outcome needs a result, a way to check it and a verifier. Under **Link or propose work**, select the existing tasks or name a new one. To use an existing goal check, choose one that covers every selected task. If no check covers them, leave the link empty. The outcome will stay visible in Results.
+Open an existing task and choose **Plan → Prepare a brief**. If the task already has a brief, choose **Edit brief**. You can open **Planning guide** from Plan, even offline. Each outcome needs a result, a way to check it and a verifier. Under **Link or propose work**, select the existing tasks or name a new one. To use an existing goal check, choose one that covers every selected task. If no check covers them, leave the link empty. The outcome will stay visible in Results.
+
+## Practice a product launch
+
+Use a test project on your personal board. Create a task called **Launch the annual plan** and open **Plan → Prepare a brief**.
+
+1. Enter “New customers” under **Audience**. For **Outcome**, enter “A customer can tell when the subscription renews.” Under **How to check it**, enter “Compare the date on the order page with the receipt.” Name a tester under **Who will verify it?**
+2. Leave the task links and proposal empty. Choose **Save edition**, then **Preview work**. Find the outcome under **Needs a decision**. No task covers it yet.
+3. Choose **Edit brief**. Open **Link or propose work** and enter “Check the renewal date” under **Proposed task**. Choose **Save edition**, then **Preview work**. Check that the proposal appears under **Create**.
+4. Choose **Submit brief**. Enter a **Reason** and choose **Record personal self-check**. Under **Choose work**, select only the proposed task and choose **Apply selected work**.
+5. Reopen **Preview work** and expand **Applied work** for that edition. Check that you created one task with the renewal check. No one has run the check or sent a receipt. To remove the practice addition, [preview the undo](#undo-an-addition) before editing the new task.
 
 ## Review the proposal
 
 Save the edition and choose **Preview work**. Open **Work order** to see what can start together. Look under **Needs a decision** for missing work or blocked links. Correct the links in the brief and save again. Closing the preview leaves tasks alone.
 
-Submit the edition. In a shared workspace, the assigned reviewer records the decision. On a personal board, record a self-check. A self-check cannot approve team work.
+The author chooses **Submit brief**. Each new edition needs its own decision.
+
+- On a personal board, enter a **Reason** and choose **Record personal self-check**. This applies only to your board.
+- On a shared board, check **Decision owner**. The assigned reviewer decides. If there is no reviewer, the task owner can decide if they have review access. The author cannot accept their own edition. If the decision owner is missing, lacks access or wrote the brief, choose a different eligible reviewer in **Properties**.
+- The decision owner opens **Plan → Preview work**, enters a **Reason** and chooses **Accept edition** or **Request changes**. Accepting a brief leaves the finished result for [a separate review](rounds.md).
 
 ## Choose what changes
 
@@ -32,7 +46,7 @@ A project transfer copies tasks into a different workspace. It leaves behind app
 
 ## Review meeting notes
 
-Open a task and choose **Plan → Prepare a brief**. Enter the audience.
+Open **Plan → Prepare a brief** or **Edit brief**. Enter the audience.
 In **Review meeting notes**, identify the meeting and date. Confirm that
 you have permission to use the notes for that audience. Paste one statement
 per line. Keep the original in an approved location.
