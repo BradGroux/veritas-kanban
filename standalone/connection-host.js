@@ -90,6 +90,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
       check(runs.manage(u, 'inspect', grantId).action !== 'demo.record', 'Recording stays in VERITAS.', 403);
       if(command==='withdrawFile'){
         identity.files?.delete(job);
+        identity.links?.delete(job);
         return {shared:null};
       }
       const policy=runs.manage(u,'inspect',grantId);
@@ -252,6 +253,9 @@ export function connectionHost(dir, store, engines = [], capacity) {
         429
       );
     const result = runs.manage(u, command, command === 'create' ? data.policy : grantId);
+    if (command === 'pauseAll' || command === 'pause')
+      for (const entry of codes.values())
+        if (command === 'pauseAll' || entry.grantId === grantId) entry.links?.clear();
     if (command === 'pauseAll') demos.stop();
     if (['pause', 'revoke', 'rotate'].includes(command)) demos.stop(grantId);
     if (command === 'pauseAll') workers.stop();
@@ -357,9 +361,11 @@ export function connectionHost(dir, store, engines = [], capacity) {
       check(['submit', 'status', 'lookup', 'history'].includes(data.command),
         'This connection can only read project counts.', 403);
     }
-    if (data.command === 'attachment') check(active.action !== 'demo.record', 'Recording stays in VERITAS.', 403);
-    if (data.command === 'attachment')
-      return connectionFiles(identity,board,active,runs.status(identity,z.uuid().parse(data.job)),data.command);
+    if (['attachment','attachment.link','attachment.download'].includes(data.command)) {
+      check(active.action !== 'demo.record', 'Recording stays in VERITAS.', 403);
+      const receipt = runs.status(identity, z.uuid().parse(data.job));
+      return connectionFiles(identity, board, active, receipt, data.command, data.linkId);
+    }
     if (data.command === 'decision') return runs.decision(identity, z.uuid().parse(data.job));
     // Only save the fields an edit touches, from the host's current revision.
     // Receipt retries return before looking up a task that may since have moved.

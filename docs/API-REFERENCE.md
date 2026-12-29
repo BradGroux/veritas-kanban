@@ -87,6 +87,8 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/connections/caller/v1/status` | [Read a receipt](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/decision` | [Read a decision](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/attachment` | [Read an approved file](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/attachment.link` | [Request a short-lived download link](v7/CONNECTION-CALLER.md#download-with-an-expiring-link) |
+| POST | `/api/connections/caller/v1/attachment.download/{linkId}` | [Download the shared file](v7/CONNECTION-CALLER.md#download-with-an-expiring-link) |
 | POST | `/api/connections/caller/v1/cancel` | [Cancel a request](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/history` | [List receipts](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/next` | [Poll for an event](v7/CONNECTION-CALLER.md#use-named-actions-locally) |

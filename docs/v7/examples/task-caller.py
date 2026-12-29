@@ -4,13 +4,13 @@ import getpass
 import http.client
 import json
 import sys
+import re
 
-def call(port, workspace, code, command, **options):
+def post(port, code, path, data):
     origin = f"http://127.0.0.1:{port}"
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     try:
-        conn.request("POST", "/api/connections/caller",
-                     json.dumps(dict(version=1, workspace=workspace, command=command, **options)),
+        conn.request("POST", path, json.dumps(data),
                      {"Origin": origin, "Content-Type": "application/json", "X-Veritas-Caller": code})
         response = conn.getresponse()
         body = json.loads(response.read())
@@ -20,16 +20,27 @@ def call(port, workspace, code, command, **options):
     finally:
         conn.close()
 
+def call(port, workspace, code, command, **options):
+    if command == "download":
+        body = dict(workspace=workspace, job=options["job"])
+        root = "/api/connections/caller/v1/"
+        link = post(port, code, root + "attachment.link", body)
+        if not re.fullmatch(root + r"attachment\.download/[0-9a-f-]{36}", link["url"]):
+            raise SystemExit("Unexpected download path.")
+        return post(port, code, link["url"], body)
+    return post(port, code, "/api/connections/caller",
+                dict(version=1, workspace=workspace, command=command, **options))
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port", type=int)
     parser.add_argument("workspace")
-    parser.add_argument("command", choices=["testReceipt", "discover", "submit", "history", "status", "decision", "attachment", "cancel"])
+    parser.add_argument("command", choices=["testReceipt", "discover", "submit", "history", "status", "decision", "attachment", "download", "cancel"])
     parser.add_argument("--job")
     parser.add_argument("--request", type=json.loads)
     args = parser.parse_args()
     options = {}
-    if args.command in ("status", "decision", "attachment", "cancel"):
+    if args.command in ("status", "decision", "attachment", "download", "cancel"):
         if not args.job:
             parser.error("Provide --job with the receipt ID.")
         options["job"] = args.job

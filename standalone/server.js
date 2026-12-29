@@ -571,7 +571,7 @@ async function handle(req, res) {
   const largeSave = ["save","workspace"].includes(action) && saveBytes > defaultBytes && store.session(key);
   const named = callerAction(req.url);
   const input = await body(req, named || action === 'connections/caller' ? 131072 : largeSave ? saveBytes : defaultBytes);
-  const data = named ? commandFor(named, input) : input;
+  const data = named ? commandFor(named, input, req.url) : input;
   check(
     !["workspace", "workspaceId"].some(
       (k) => Object.hasOwn(data, k) && data[k] !== store.workspace,

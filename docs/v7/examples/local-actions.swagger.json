@@ -1114,6 +1114,144 @@
         }
       }
     },
+    "/attachment.link": {
+      "post": {
+        "summary": "Get a short-lived link to an approved file",
+        "operationId": "attachmentLink",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "type": "string",
+            "description": "Exact local VERITAS origin including port"
+          },
+          {
+            "name": "input",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "workspace": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "job": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              },
+              "required": [
+                "workspace",
+                "job"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local response. Check receipt status before continuing.",
+            "schema": {
+              "type": "object",
+              "required": [
+                "url",
+                "expires"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "description": "Local POST path. Send the same receipt, workspace and caller headers."
+                },
+                "expires": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Unix time in milliseconds"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachment.download/{linkId}": {
+      "post": {
+        "summary": "Download a currently shared file",
+        "operationId": "attachmentDownload",
+        "parameters": [
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "type": "string",
+            "description": "Exact local VERITAS origin including port"
+          },
+          {
+            "name": "input",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "workspace": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "job": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              },
+              "required": [
+                "workspace",
+                "job"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local response. Check receipt status before continuing.",
+            "schema": {
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/cancel": {
       "post": {
         "summary": "Cancel a request",

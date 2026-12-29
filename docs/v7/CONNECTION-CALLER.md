@@ -186,6 +186,20 @@ Choose **Stop sharing** to prevent another download. A new code, restart or sign
 
 For a separate client that checks work, see [Connect a local reviewer](examples/README.md#connect-a-local-reviewer). Caller codes cannot answer reviews.
 
+### Download with an expiring link
+
+If you want a separate download step, use the same receipt and connection code. The original `attachment` command still works. This example requests a link and downloads the shared file in two local calls.
+
+```sh
+python3 examples/task-caller.py 7030 WORKSPACE download --job RECEIPT_ID
+```
+
+1. Send `POST /api/connections/caller/v1/attachment.link` with the workspace ID in `workspace` and the receipt ID in `job`. Include the same `Origin`, `Content-Type: application/json` and `X-Veritas-Caller` headers as the other named actions.
+2. Read `url` and `expires` from the response. The path starts with `/api/connections/caller/v1/attachment.download/`. The expiry is Unix time in milliseconds. The link lasts up to 60 seconds or until the grant expires, whichever comes first. Asking again while it is valid gives you the same link.
+3. Send a second POST to that path on the same local server with the same headers and JSON body. The response contains `attachment.name` and `attachment.bytes` in Base64. The URL alone grants no access. Keep the caller code in the header.
+
+If the server returns 410, ask for a new link. If sharing stopped or the file changed, ask the owner to review it again. Pausing one connection or all connections invalidates existing links even after resuming. Disconnecting, replacing the code, signing out or restarting the server ends the grant or its current code.
+
 ## Use named actions locally
 
 The [OpenAPI 2 draft](examples/local-actions.swagger.json) lists the local actions. Each uses POST under `/api/connections/caller/v1/`. Send the exact server origin in `Origin`, your temporary code in `X-Veritas-Caller` and a JSON body with `workspace`. Leave out cookies. The path selects the action.
