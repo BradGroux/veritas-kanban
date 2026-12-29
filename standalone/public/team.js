@@ -899,7 +899,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         outcome.textContent="Expected result — "+expected;
         scene.append(heading,body,outcome);
         const destination=document.createElement("p");
-        destination.textContent="VERITAS records a sample workspace and verifies the result before attaching the video and chapter to this task. The requesting app cannot download the video.";
+        destination.textContent="Chrome on the team server records a sample workspace. VERITAS checks the result before attaching the video and chapter to this task. The requesting app cannot download the video.";
         parent.append(title,scene,destination);
       } else if(item.guide || item.prd){
         body.textContent=item.prd ? "Product requirements · Draft" : "Tutorial for "+item.guide.audience;

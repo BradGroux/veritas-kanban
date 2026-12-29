@@ -37,20 +37,30 @@ test('inspect task review and conditional form without acting', async (t) => {
   page.on('pageerror', (e) => errors.push(e.message));
   const button = (name) => page.getByRole('button', { name, exact: true });
   await button('Task actions').click();
-  await button('Record demo').click();
-  await page.waitForTimeout(200);
+  await button('Record demo').press('Enter');
+  await page.getByText(/open it in the separate local studio/).waitFor();
+  assert.equal(await page.locator('[data-plan=rehearse],[data-plan=record]').count(), 0);
   assert.deepEqual(errors, []);
   await page.fill('[name=goal]', 'Send a task to review');
   await page.fill('[name=audience]', 'Project owners');
   await button('Suggest steps').click();
   assert.equal(await page.inputValue('[name=expected]'), 'In review');
   assert.equal(await page.inputValue('[name=caption]'), 'Send the task to review.');
-  await button('Add step').click();
-  await button('Move up').last().click();
-  await button('Remove').first().click();
+  const focusedStep = () =>
+    page.locator('[data-scenes] section').evaluateAll(rows =>
+      rows.findIndex(row => row.querySelector('[name=control]') === document.activeElement)
+    );
+  await button('Add step').press('Enter');
+  assert.equal(await focusedStep(), 1);
+  await button('Move up').last().press('Enter');
+  assert.equal(await focusedStep(), 0);
+  await button('Move down').first().press('Enter');
+  assert.equal(await focusedStep(), 1);
+  await button('Remove').last().press('Enter');
+  assert.equal(await focusedStep(), 0);
   assert.equal(await page.locator('[name=control]').inputValue(), 'Send to review');
   const saved = page.waitForEvent('download');
-  await button('Download plan').click();
+  await button('Download plan').press('Enter');
   const exported = JSON.parse(await readFile(await (await saved).path(), 'utf8'));
   assert.equal(propose(exported, [first]).readyForRehearsal, true);
   assert.equal(await page.evaluate(() => JSON.stringify(db)), before);
@@ -139,8 +149,9 @@ test('changing the starting page makes Studio inspect a fresh task before sugges
   await p.fill('[name=goal]', 'Send this task for review');
   await p.getByText('Test setup', { exact: true }).click();
   await p.fill('[name=start]', 'task');
-  await p.click('[data-plan=suggest]');
+  await p.locator('[data-plan=suggest]').press('Enter');
   await p.waitForSelector('[data-scenes] [name=control]');
+  assert.equal(await p.evaluate(() => document.activeElement.dataset.plan), 'suggest');
   assert.equal(await p.inputValue('[data-scenes] [name=control]'), 'Send to review');
   assert.equal(await p.inputValue('[data-scenes] [name=expected]'), 'In review');
   assert.equal(await p.locator('video').count(), 0);

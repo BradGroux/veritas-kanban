@@ -44,7 +44,9 @@ test('The offline Mac bundle exports presentations and keyboard-created demo pla
     for (const name of ['Task actions', 'Record demo'])
       await page.getByRole('button', { name, exact: true }).press('Enter');
     await page.locator('[data-clip]').waitFor({state:'attached'});
-    await page.getByText(/Open the downloaded plan in the local recording studio/).waitFor();
+    await page.getByText(/open it in the separate local studio/).waitFor();
+    assert.equal(await page.evaluate(() => typeof window.demoStudio), 'undefined');
+    assert.equal(await page.locator('[data-plan=rehearse],[data-plan=record]').count(), 0);
     await page.fill('[name=goal]', 'Send a task to review');
     await page.fill('[name=audience]', 'Project owners');
     await page.getByRole('button', { name: 'Suggest steps' }).press('Enter');

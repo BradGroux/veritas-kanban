@@ -72,7 +72,9 @@ export function openPlanner(config) {
     `<div class="library-form"><section class="stack">
     <h2>Plan the walkthrough</h2>
     ${page === 'task' && task()?.importRef ? '<p class="delivery-copy">' + esc(taskLinks.destinationLabel(db, task())) + '</p>' : ''}
-    <p class="muted">Use a test workspace and fictional data. Planning won’t record the screen or run any steps.</p>
+    <p class="muted">${window.demoStudio
+      ? 'Studio rehearses and records in Chrome with fictional data. It cannot record your desktop.'
+      : 'Plan here with fictional data. To rehearse and record, download the plan and open it in the separate local studio. This planner cannot record your screen.'}</p>
     ${field('What do you want to show?', 'goal', 'Send a task to review')}
     ${field('Audience', 'audience', 'Project owners')}
     <details class="project-guide"><summary>Test setup ${I('ChevronDown')}</summary><div class="stack">
@@ -83,7 +85,7 @@ export function openPlanner(config) {
     <div class="wrap">${field('Width', 'width', '1280', state.width)}${field('Height', 'height', '800', state.height)}</div></div></details>
     <div class="wrap">${button('suggest', 'Suggest steps', 'primary')}${button('add', 'Add step')}</div></section>
     <div class="stack" data-scenes></div>
-    ${window.demoStudio ? '' : '<small>Open the downloaded plan in the local recording studio. Run npm run demo in the standalone folder on a computer with Chrome and FFmpeg.</small>'}
+    ${window.demoStudio ? '' : '<small>Run <code>npm run demo</code> in the source project’s standalone folder with Chrome, Playwright, FFmpeg and ffprobe installed. In Studio, open <strong>Test setup</strong> and select your plan.</small>'}
     <div class="wrap">${button('download', 'Download plan')}${btn('close', 'Cancel')}</div>
     ${cannotEditBoard() ? '' : '<div class="wrap">' + button('skill', 'Create reusable skill') + '</div>'}
     <p role="status" data-plan-status></p></div>`
@@ -210,7 +212,12 @@ export function openPlanner(config) {
       });
       return;
     }
-    if (action === 'add') return add();
+    if (action === 'add') {
+      add();
+      edited = true;
+      list.lastElementChild.querySelector('[name=control]').focus();
+      return;
+    }
     if (action === 'suggest') {
       if (list.children.length) {
         status.textContent = 'Keep your existing steps or remove them to suggest a new sequence.';
@@ -341,11 +348,18 @@ export function openPlanner(config) {
       status.textContent = 'Check the order and describe what should happen after each step.';
       return;
     }
-    if (action === 'up') list.insertBefore(row, row.previousElementSibling);
-    if (action === 'down') list.insertBefore(row.nextElementSibling, row);
-    if (action === 'remove') row.remove();
+    if (['up', 'down', 'remove'].includes(action)) {
+      const next = action === 'remove' ? row.nextElementSibling ?? row.previousElementSibling : row;
+      if (action === 'up') list.insertBefore(row, row.previousElementSibling);
+      if (action === 'down') list.insertBefore(row.nextElementSibling, row);
+      if (action === 'remove') row.remove();
+      edited = true;
+      refresh();
+      (next?.querySelector('[name=control]') ?? root.querySelector('[data-plan=add]')).focus();
+      return;
+    }
     if (action === 'stop') return run?.('stop');
-    if (!['download', 'rehearse', 'record'].includes(action)) return refresh();
+    if (!['download', 'rehearse', 'record'].includes(action)) return;
     const data = {
       version: 1,
       goal: read('goal'),

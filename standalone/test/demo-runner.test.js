@@ -154,10 +154,12 @@ test('author reviews VERITAS recording before saving', async (t) => {
     });
     await p.locator('[name=sourceEdition]').first().fill('Launch rules 1');
     await p.locator('[data-key=title] input').fill('Launch schedule');
-    await p.click('[data-plan=rehearse]');
+    await p.locator('[data-plan=rehearse]').press('Enter');
     await p.waitForSelector('[data-plan=record]:visible');
-    await p.click('[data-plan=record]');
-    await p.waitForSelector('video', { timeout: 60000 });
+    assert.equal(await p.evaluate(() => document.activeElement.dataset.plan), 'record');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('[data-plan=stop]:focus');
+    await p.waitForSelector('video:focus', { timeout: 60000 });
     await p.locator('video').evaluate(async (v) => {
       v.muted = true;
       await v.play();
@@ -167,8 +169,9 @@ test('author reviews VERITAS recording before saving', async (t) => {
     assert.deepEqual(await readdir(dir), []);
     assert.equal((await readdir(recovery)).length, 1);
     assert.deepEqual(await p.evaluate(() => window.demoStudio('drafts')), []);
-    await p.getByText('Save recording and files', { exact: true }).click();
+    await p.getByText('Save recording and files', { exact: true }).press('Enter');
     await p.getByText(/^Saved in /).waitFor();
+    assert.equal(await p.locator('[data-plan-status]:focus').count(), 1);
     assert.deepEqual(await readdir(recovery), []);
     const saved = await readdir(dir);
     assert.equal(saved.length, 1);
@@ -210,7 +213,8 @@ test('author reviews VERITAS recording before saving', async (t) => {
       /Check the annual price twice/
     );
 
-    await p.locator('[data-down]').first().click();
+    await p.locator('[data-down]').first().press('Enter');
+    assert.ok(await p.locator('[data-preview] [name=title]').nth(1).evaluate(el => el === document.activeElement));
     await p.locator('[data-preview] input[type=checkbox]').last().uncheck();
     await p.getByText('Save recording and files', { exact: true }).click();
     await p.waitForFunction(
@@ -358,8 +362,14 @@ test('Stop restores only verified steps after a restart and failed export', asyn
   await assert.rejects(shelf.recover(draft.id), /changed/);
   await writeFile(file, original);
   const p = await studio(browser, browser, dir, undefined, root);
-  await p.getByText('Recover draft', { exact: true }).click({ timeout: 5000 });
+  const drafts = p.locator('[data-drafts]');
+  await drafts.getByText('Delete draft', { exact: true }).press('Enter', { timeout: 5000 });
+  assert.equal(await drafts.locator(':focus').innerText(), 'Cancel');
+  await p.keyboard.press('Enter');
+  assert.equal(await drafts.locator(':focus').innerText(), 'Delete draft');
+  await drafts.getByText('Recover draft', { exact: true }).press('Enter');
   await p.getByText(/Draft saved in/).waitFor({ timeout: 8000 });
+  assert.equal(await p.locator('[data-plan-status]:focus').count(), 1);
   const out = dir + '/' + (await readdir(dir)).find((n) => n.startsWith('recovered-draft-'));
   assert.deepEqual((await readdir(out)).sort(), ['README.txt', 'captions.vtt', 'draft.mp4', 'steps.txt']);
   assert.match(await readFile(out + '/README.txt', 'utf8'), /Browser build [a-f0-9]{64}\nPlan edition [a-f0-9]{64}\nScreen /);

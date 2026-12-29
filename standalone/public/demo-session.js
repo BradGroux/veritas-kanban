@@ -49,6 +49,7 @@ export function takeChanges(previous, current) {
 import { editGuide } from './demo-guide-editor.js';
 export function setupSession(root, button, status, config) {
   if (!window.demoStudio) return;
+  status.tabIndex = -1;
   const group = document.createElement('section');
   group.className = 'section stack';
   group.innerHTML = `<h2>Rehearse on a fresh personal board</h2>
@@ -56,7 +57,7 @@ export function setupSession(root, button, status, config) {
  <div class="stack" data-values></div>
  <small data-space></small>
  <div class="wrap">${button('rehearse', 'Rehearse', 'primary')}${button('record', 'Record', 'primary')}${button('stop', 'Stop', 'border')}</div>
- <small>Studio keeps verified footage on this Mac until you save or delete it. You can recover it as a draft.</small>
+ <small>Studio keeps verified footage on this computer until you save or delete it. You can recover it as a draft.</small>
  <div class="stack" data-drafts></div>
  <div class="stack" data-preview></div>`;
   if (config) {
@@ -102,13 +103,15 @@ export function setupSession(root, button, status, config) {
           el.textContent = text;
           el.onclick = fn;
           row.append(el);
+          return el;
         };
         const run = async (action) => {
           if (running) return;
           running = true;
           render();
-          drafts.inert = true;
           status.textContent = action === 'recover' ? 'Recovering draft…' : 'Deleting draft…';
+          if (row.contains(document.activeElement)) status.focus();
+          drafts.inert = true;
           try {
             const path = await window.demoStudio(action, { id });
             status.textContent = path
@@ -124,10 +127,14 @@ export function setupSession(root, button, status, config) {
           }
         };
         if (steps) act('Recover draft', () => run('recover'));
-        act('Delete draft', () => {
+        const remove = act('Delete draft', () => {
+          const previous = [...row.children];
           row.replaceChildren(info);
           act('Delete permanently', () => run('discard'));
-          act('Cancel', refresh);
+          act('Cancel', () => {
+            row.replaceChildren(...previous);
+            remove.focus();
+          }).focus();
         });
         drafts.append(row);
       }
@@ -237,6 +244,8 @@ export function setupSession(root, button, status, config) {
       if (e.target.closest('[data-up],[data-down]')) save.disabled = false;
     };
     save.onclick = async () => {
+      status.textContent = 'Saving…';
+      if (document.activeElement === save) status.focus();
       save.disabled = true;
       try {
         const selection = readGuide()
@@ -274,12 +283,15 @@ export function setupSession(root, button, status, config) {
         el.querySelector('input').value,
       ])
     );
+    const trigger = document.activeElement;
+    let resultVideo;
     running = true;
     ready = false;
     render();
     const fields = [...root.querySelectorAll('input:not(:disabled),button:not(:disabled)')].filter(
       (el) => el !== control('stop') && !el.closest('header')
     );
+    if (fields.includes(trigger)) control('stop').focus();
     fields.forEach((el) => (el.disabled = true));
     try {
       status.textContent = 'Starting…';
@@ -301,6 +313,7 @@ export function setupSession(root, button, status, config) {
       } else {
         prior = lastRehearsal;
         review(result);
+        resultVideo = preview.querySelector('video');
         status.textContent =
           'Check the recording before saving. Save before closing to keep your guide edits.';
       }
@@ -308,9 +321,16 @@ export function setupSession(root, button, status, config) {
       status.textContent = error.message;
     } finally {
       await refresh();
+      const restoreFocus = document.activeElement === control('stop');
       running = false;
       fields.forEach((el) => (el.disabled = false));
       render();
+      if (restoreFocus) {
+        if (ready) control('record').focus();
+        else if (resultVideo) resultVideo.focus();
+        else if (trigger.isConnected && !trigger.hidden) trigger.focus();
+        else control('rehearse').focus();
+      }
     }
   };
 }
