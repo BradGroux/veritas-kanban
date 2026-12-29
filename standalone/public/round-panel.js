@@ -383,13 +383,19 @@ customElements.define(
               return;
             }
             const seats = [...formNode.querySelectorAll('[name^="seat"]')];
-            formNode.onchange = () => {
+            const updateSeats = () => {
               for (const seat of seats)
                 for (const option of seat.options)
                   option.disabled = !!option.value && seats.some(other =>
                     other !== seat && other.value === option.value);
-              start.textContent = op === 'advice' || [...formNode.querySelectorAll('[name^="agent-"]')].some(el=>el.value) ? 'Preview invitation' : 'Start round';
+              const agents = op === 'advice' ||
+                [...formNode.querySelectorAll('[name^="agent-"]')].some(el => el.value);
+              for (const field of formNode.querySelectorAll('[name=minimum],[name=diversity]'))
+                field.disabled = !agents;
+              start.textContent = agents ? 'Preview invitation' : 'Start round';
             };
+            formNode.onchange = updateSeats;
+            updateSeats();
             formNode.querySelector('textarea,input').focus();
             return;
           }
@@ -492,6 +498,12 @@ customElements.define(
           area.innerHTML = show(r, user, workspace, task);
         } catch (err) {
           status.textContent = err.message;
+          if (op === 'confirmInvitation' && err.status === 409 && b.isConnected) {
+            pending = null;
+            b.disabled = true;
+            area.querySelector('[data-review=editInvitation]').focus();
+            return;
+          }
           if (!err.unsupportedReview && (op === 'confirmInvitation' || op === 'open-advice' ||
               (op === 'open-result' && f?.querySelector('[name^="agent-"]')))) {
             status.textContent += ' Check Review rounds before trying again. Choose Check a result to review with people.';
