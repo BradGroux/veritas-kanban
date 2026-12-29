@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import {client} from './round-client.js';
 import {backupWorkspace,verifyWorkspaceBackup,restoreWorkspace} from '../store.js';
 import {connectionRuns} from '../connection-runs.js';
@@ -220,7 +221,19 @@ test('independent HTTP sessions keep drafts private across restart and serialize
     409
   );
   assert.match(bypass.error, /independent review/);
+  const competing = new DatabaseSync(join(s.dir, 'private-reviews.sqlite'));
+  try {
+    competing.exec('BEGIN IMMEDIATE');
+    const blocked = await call(peer, 'draft', { id, text: 'Private sentence', version: 0 }, 503);
+    assert.match(blocked.error, /busy.*try again/);
+  } finally {
+    competing.close();
+  }
+  assert.equal((await call(peer, 'read')).draft, undefined);
   await call(peer, 'draft', { id, text: 'Private sentence', version: 0 });
+  assert.equal((await call(peer, 'read')).draft.text, 'Private sentence');
+  await call(peer, 'draft', { id, text: 'Duplicate', version: 0 }, 409);
+  assert.equal((await call(peer, 'read')).draft.text, 'Private sentence');
   assert.ok(!JSON.stringify(await call(reviewer, 'read')).includes('Private sentence'));
   const first = await call(peer, 'submit', { id, body: [result] });
   await call(reviewer,'draft',{id,text:'Only for me',version:0});

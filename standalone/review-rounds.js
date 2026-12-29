@@ -170,7 +170,14 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       checks:r.edition.checks.map(({key,title})=>({key,title})),output:r.panel.omitResult ? '' : r.edition.work.output};
   }
   function transaction(fn){
-    sql.exec('BEGIN IMMEDIATE');
+    try {
+      sql.exec('BEGIN IMMEDIATE');
+    } catch (error) {
+      // The write has not started. Never report this safe retry after a possible commit.
+      if (error.code === 'ERR_SQLITE_ERROR' && [5, 6].includes(error.errcode & 255))
+        need(false, 'Reviews are busy. Keep this page open and try again in a moment.', 503);
+      throw error;
+    }
     try{const result=fn();sql.exec('COMMIT');return result;}
     catch(error){sql.exec('ROLLBACK');throw error;}
   }
