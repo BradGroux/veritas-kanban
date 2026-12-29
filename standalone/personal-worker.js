@@ -45,7 +45,7 @@ self.addEventListener("fetch", (event) => {
       try {
         return await fetch(request);
       } catch (error) {
-        const saved = await (await caches.open(cacheName)).match(path);
+        const saved = await caches.match(path, { cacheName });
         if (!saved) throw error;
         if (!navigation) return saved;
         const html = (await saved.text()).replace(
