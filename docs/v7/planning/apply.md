@@ -14,7 +14,7 @@ Use a test project on your personal board. Create a task called **Launch the ann
 
 ## Review the proposal
 
-Save the edition and choose **Preview work**. Open **Work order** to see what can start together. Look under **Needs a decision** for missing work or blocked links. Correct the links in the brief and save again. Closing the preview leaves tasks alone.
+Save the edition and choose **Preview work**. If **Work order** appears, open it to see what can start together. Look under **Needs a decision** for missing work or blocked links. Correct the links in the brief and save again. Closing the preview leaves tasks alone.
 
 The author chooses **Submit brief**. Each new edition needs its own decision.
 
@@ -40,7 +40,7 @@ flowchart TD
 
 ## Choose what changes
 
-The task owner can apply work. If the task is unassigned, the brief author can do this. Select only the rows you want and choose **Apply selected work**. The owner can link an existing task, add a checklist item or create a proposed task. Existing descriptions stay intact. Check the applied rows before requesting any work again. A new task starts unassigned. Assign it before expecting someone to act.
+The task owner needs editing access to apply work. If the task is unassigned, the brief author can do this. Select only the rows you want and choose **Apply selected work**. The owner can link an existing task, add a checklist item or create a proposed task. Existing descriptions stay intact. Check the applied rows before requesting any work again. A new task starts unassigned. Assign it before expecting someone to act.
 
 If another person changed the project, open a fresh preview. If a save lost its reply, retry that save and check the applied work. Do not recreate the same tasks manually.
 
@@ -65,7 +65,8 @@ A project transfer copies tasks into a different workspace. It leaves behind app
 Open **Plan → Prepare a brief** or **Edit brief**. Enter the audience.
 In **Review meeting notes**, identify the meeting and date. Confirm that
 you have permission to use the notes for that audience. Paste one statement
-per line. Keep the original in an approved location.
+per line. Use up to 100 lines and 50,000 characters. Changing the audience
+or meeting label clears the private notes. Keep the original in an approved location.
 
 ```text
 [10:14] Lee: Decision: Keep the annual plan available.
@@ -75,11 +76,11 @@ per line. Keep the original in an approved location.
 
 For a dated promise, try `Lee: I will send the quote by 12 May 2027`.
 The editor proposes Lee and the date. Check both before using the task.
-Label a suggestion with `Suggestion:` to keep it as a question.
+For a suggestion, use `Lee: Suggestion: Offer a trial`. It stays a question.
 
 Choose **Review statements**. Correct the names and statement types. Check
-any unclear lines. Select the tasks you want to propose, review the suggested
-owners and dates. If you need a customer recap, open **Preview customer
+any unclear lines. Choose **Include in brief** for each task you want to
+propose. Review the suggested owners and dates. If you need a customer recap, open **Preview customer
 recap** before adding proposals. Only selected tasks with owners and dates
 are available. Choose each commitment you have permission to share and
 copy the customer text. Editing the selection clears that copy in the

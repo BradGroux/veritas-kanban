@@ -14,7 +14,7 @@ Open the task and go to **Results → Review rounds**. As the assigned reviewer,
 
 - **Compare three opinions** when you need a decision. Pick three people other than yourself, one each for customer impact, delivery feasibility and the weakest assumption. Write your starting view before opening the round. For example, should annual pricing launch in every market at once? Record another option, your evidence and what would change your mind.
 - **Check a result** when a work product is ready. Add the result and 1 to 200 checks first. Pick two reviewers. You can take one seat. Each reviewer must address every check.
-- **Ask agents for advice** appears when the host has eligible reviewers. This path has no human seats and cannot approve work. For a result that needs a human decision, use **Check a result → Invite agents** instead. Both people must still respond.
+- **Ask agents for advice** appears when the host has eligible reviewers. Add a result and 1 to 200 checks first, even if you plan to share only the question and checks. This path has no human seats and cannot approve work. For a result that needs a human decision, use **Check a result → Invite agents** instead. Both people must still respond.
 
 Enter a **Question** and set **Reply by**. Starting a replacement closes the previous collection. Tell participants which task to open. They can find the question and the saved edition in Results.
 
@@ -36,8 +36,8 @@ If a reviewer abstains on any check, its response cannot meet the minimum. A req
 
 ## Bring back advice from a separate assistant
 
-The decision owner can open **Get advice manually** during a result round.
-If you also have a seat, submit your own findings first. Check the question,
+The decision owner can open **Get advice manually** while a result round is still collecting replies.
+If you also have a seat, submit your own findings first. If your reply closes collection, you can no longer add advice. Check the question,
 result and list of checks. Share only material you have permission to send.
 VERITAS does not contact an assistant when you open this section.
 
@@ -67,7 +67,7 @@ The shared host stores private rounds in `private-reviews.sqlite` alongside the 
 
 ## Check the recipient’s copy
 
-In Results, choose **Prepare delivery**. Enter the recipient or destination and channel. If asked for a delivery method, choose **Record a manual delivery**. Select the work products and save the preview. Check each edition and its exact text under **Recipient preview**. The summary and decision notes stay on the board. If the recipient, channel or text changes, withdraw the pending preview and prepare a new one. Older previews without a channel need a new preview too.
+After you complete the task, open Results and choose **Prepare delivery**. Enter the recipient or destination and channel. If asked for a delivery method, choose **Record a manual delivery**. Select the work products and save the preview. Check each edition and its exact text under **Recipient preview**. The summary and decision notes stay on the board. If the recipient, channel or text changes, withdraw the pending preview and prepare a new one. Older previews without a channel need a new preview too.
 
 Choose **Approve delivery** or ask another editor to approve if required. Check the destination and choose **Confirm destination** before sharing the work yourself. Then record the outcome. If the destination did not acknowledge it, choose **Outcome unknown**. Check the destination before retrying. Record the result on the original attempt, then use **Prepare correction** if needed.
 
@@ -91,9 +91,9 @@ Open **More → Handoff** on the task or expand the task in the team handoff. Fo
 
 Open **Project options → Check documentation**. Select the workspace records, files or folders you want to check. Choose **Review sources**. The check reads the selected material on this device. An unreadable file or an unverified outside link leaves the review incomplete.
 
-In Markdown, place each reference on a separate line. For example, use `Decision index: [Price change](decisions.md#rates)`, with a `Decision:` entry in that file. Use `Project map:` for links to sections and `Evidence:` for a supporting record. For a source that must match a particular revision, write `Source: [Terms](terms.md) SHA-256` followed by a space and the 64 digits from Source details. Check the wording again if the source changes.
+In Markdown, place each reference on a separate line. For example, use `Decision index: [Price change](decisions.md#rates)`, with a `Decision:` entry in that file. Use `Project map:` for links to sections and `Evidence:` for a supporting record. For a source that must match a particular revision, write `Source: [Terms](terms.md) SHA-256` followed by a space and the 64 hexadecimal characters from Source details. Check the wording again if the source changes.
 
-Expand a finding and choose **Show source**. Recheck your corrected selection. A follow-up task requires a separate preview and confirmation. Check for related work with a different title before adding a task.
+Expand a finding for a readable source and choose **Show source**. Recheck your corrected selection. A follow-up task requires a separate preview and confirmation. Check for related work with a different title before adding a task.
 
 ### Check a claim across records
 
@@ -125,6 +125,7 @@ Claim: Proposed | Annual fee = $110
 In **Check documentation**, review the files and expand **Compare options**.
 Enter the question, scope and review date. List Current and Proposed on
 separate lines. Add Annual fee and Export test as separate criteria.
+Choose **Compare selected records**.
 The missing export test keeps the comparison conditional. Record who will
 test it, the strongest contrary evidence and when to reconsider.
 
@@ -135,7 +136,7 @@ closing or changing the source selection. No request or order is sent.
 
 ### Review changes in a comparison
 
-In **Check documentation**, review your selected sources and open **Compare options**. Set a review date. Download the comparison to keep your citations and notes. Under **Review changes later**, choose **Schedule refresh** to save the date, counts and fingerprints for this account and workspace in this browser. Select **Remove schedule** to delete them. If browser storage is unavailable, download the comparison record instead. You can also import the reminder into your calendar.
+In **Check documentation**, review your selected sources and open **Compare options**. Choose today or a later date if you want a reminder. Download the comparison to keep your citations and notes. Under **Review changes later**, choose **Schedule refresh** to save the date, counts and fingerprints for this account and workspace in this browser. Select **Remove schedule** to delete them. If browser storage is unavailable, download the comparison record instead. You can also import the reminder into your calendar.
 
 When the reminder comes up, select the files you can still use. Enter the same question, scope, options and criteria. You can reorder the options and change the date. On or after the scheduled date, VERITAS checks the newly selected files against the saved record. The check runs when you compare, even offline. If you downloaded the record, choose it to see what changed. Download the new comparison to include those changes.
 

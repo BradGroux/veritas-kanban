@@ -12,7 +12,7 @@ Use a fresh copy for each attempt. Start the clock when the operator sees the go
 | T2 Supplier choice | Read the rota and two proposals | Trace each claim, check export evidence, collect objections, compare options | Save a decision, trial limit and reason to reconsider |
 | T3 Service problem | Read the two messages | Match order IDs, reconcile totals, check whether a replacement started | Record one case, remaining uncertainty and the next safe action |
 | T4 Meeting | Receive the notes twice | Separate ideas from commitments, resolve names, review assignments, inspect the recap | Count saved actions and check the proposed recipient text |
-| T5 Software change | Open the same result in two clients | Start a note, expire the exception, change the work, disconnect, retry and reconnect | Reload both clients and compare decisions, check and draft |
+| T5 Software change | Open the same result in two clients | Start a note, disconnect the reviewer, let the exception expire, change the work, retry and reconnect | Reload both clients and compare decisions, check and draft |
 | T6 Spelling | Open the saved task offline with no provider | Edit the title, save, reopen offline | Read the corrected title and record any extra prompts |
 
 Record the first attempt before helping. Keep failed attempts and repeat on a new copy with the same inputs. Stop on a false approval, an unapproved action, missing work or a duplicate change. Preserve the evidence and resolve the cause before expanding. Never send a real message or place an order.
@@ -21,7 +21,7 @@ Record the first attempt before helping. Keep failed attempts and repeat on a ne
 
 These observations describe the original trial build. Use the [current trial guide](run.md) to record a new attempt. Keep those observations separate from the original results.
 
-Source 11ba34a3449fadff5130ad7972d5821a2efbb61c. Local automation by Codex on macOS 27.2.1. Web checks used Node 26.15.1 and Chrome 159.0.8154.113. The Mac check uses the local Swift debug app and bundled web client. This record does not certify either signed channel.
+Source 11ba34a3449fadff5130ad7972d5821a2efbb61c. Local automation ran on macOS 27.2.1. Web checks used Node 26.15.1 and Chrome 159.0.8154.113. The Mac check used the local Swift debug app and bundled web client. This record does not certify either signed channel.
 
 | Client and role | Task and goal | Review and delivery | What the pilot still needs to establish |
 |---|---|---|---|
@@ -33,6 +33,6 @@ Reproduce from standalone with `node --test --test-concurrency=2 test/{goals,pla
 
 ## V00-C · Who collects missing observations
 
-The maintainer operates each role with a separate test account. The maintainer records T1–T6 on the current build, the procedure trial and each retest. Codex tracks the build, reset and technical checks. All six human observations are untested. Account switching can demonstrate access boundaries. It cannot measure independent judgment or a first encounter with unfamiliar instructions. Those observations remain untested for the maintainer to collect with other readers.
+For 7.0, the owner accepted scripted exercises and moved unaided reader checks to a follow-up. Keep the results separate. One operator can use different accounts to check permissions. That cannot establish independent judgment or how a new reader understands the instructions. Record first attempts, assistance and timing separately when readers take part.
 
 Allow 45 minutes per role and 100 MB per disposable workspace. No paid calls. At the limit, stop and record what remains. Compare the same cases and roles by confirmed problems, missed outcomes, incorrect decisions, duplicate or lost changes, help and elapsed time. Compare T6 by action count and median time. Record the owner's V05 decision before changing the product.
