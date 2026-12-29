@@ -32,7 +32,7 @@ work=$(mktemp -d) || return 1
 )
 ```
 
-Read the ID from the result. To distinguish matching titles, save `vk list` before you start and compare the IDs afterward. Re-read before editing. For example, to inspect task 1, use `vk show 1`. Use `vk add 1 dependsOn 2 REV VERSION UUID` with the current numbers and a fresh UUID only after verifying both tasks. An archived prerequisite may require a human decision.
+Read the numeric task ID from the filtered `vk list` output. The create receipt returns versions. To distinguish matching titles, save `vk list` before you start and compare the IDs afterward. Re-read before editing. For example, to inspect task 1, use `vk show 1`. Use `vk add 1 dependsOn 2 REV VERSION UUID` with the current numbers and a fresh UUID only after verifying both tasks. An archived prerequisite may require a human decision.
 
 ## Read a task through HTTP
 
@@ -135,7 +135,7 @@ vk api agent/status --stdin < pending.json
 )
 ```
 
-If the status is `queued`, wait at least `retryAfterMs` before running `vk api agent/status --stdin < "$job/pending.json"` again. The server has reserved both IDs. A poll can go straight to `completed` if the job finishes before you see `running`. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < "$job/pending.json"`.
+An HTTP 201 from `agent/launch` means the request was queued. If the status is `queued`, wait at least `retryAfterMs` before running `vk api agent/status --stdin < "$job/pending.json"` again. The server has reserved both IDs. A poll can go straight to `completed` if the job finishes before you see `running`. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < "$job/pending.json"`.
 
 The same ticket format applies to `start`, `follow-up`, `resume`, `fork` and `acp`. Supply the intended thread ID for ongoing conversations. The server records the mode on the ticket and sends the supplied messages to its configured chat endpoint. Selecting `acp` here does not start a local coding agent or restore a provider session.
 
@@ -147,7 +147,7 @@ The same ticket format applies to `start`, `follow-up`, `resume`, `fork` and `ac
 printf '%s' '{"task":1,"ref":"CURRENT_REF","session":"session:SESSION_UUID"}' | vk api agent/monitor --stdin
 ```
 
-The response identifies the new Rex window and block. A stale attempt, invalid session or duplicate viewer returns 409. Team and remote requests return 403. The viewer cannot launch or approve work.
+The response identifies the new Rex window and block. A stale attempt, invalid Rex session or duplicate viewer returns 409. An expired VERITAS session returns 401. Team and remote requests return 403. The viewer cannot launch or approve work.
 
 ## Bookmarks from 6.4
 

@@ -1,6 +1,6 @@
 # VERITAS 7 command line
 
-Use `vk` with a running 7.0 server. A personal board in browser or Mac storage has no server session. [Transfer approved projects](../standalone/GUIDE.md#transfer-work-between-boards) to a shared workspace if they need server automation. Keep the [old CLI reference](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md) with your old installation.
+Use `vk` with a running 7.0 server for workspace commands. You can also [compare results, preview source excerpts and rehearse browser steps](v7/examples/README.md) offline. A personal board in browser or Mac storage has no server session. [Transfer approved projects](../standalone/GUIDE.md#transfer-work-between-boards) to a shared workspace if they need server automation. Keep the [old CLI reference](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md) with your old installation.
 
 ## Start in a private session
 
@@ -49,10 +49,20 @@ Data commands print JSON on standard output. Login and logout are silent on succ
 
 ## Commands
 
+Run the offline examples from `standalone`. They use local files and need no session. Keep the output private.
+
+| Command | Input and effect |
+| --- | --- |
+| `vk extract FILE` | [Preview source excerpts](v7/examples/README.md#add-evidence-to-a-library-reference) as JSON. Requires Python 3. PDFs also need pdftotext. |
+| `vk compare-agents FILE` | [Compare recorded answers](v7/examples/README.md#compare-recorded-agent-results) from a JSON file up to 1 MiB. No agent runs. |
+| `vk rehearse FILE [--confirm KEY]` | [Preview or run one offline step](v7/examples/README.md#rehearse-two-local-browser-steps) from a local test plan. Install the development dependencies and Chrome first. |
+
+For workspace commands, check that your session belongs to the intended server before making changes.
+
 | Command | Input and effect |
 | --- | --- |
 | `vk api` or `vk api operations` | Inspect the packaged directory or check the authenticated server directory. Compare them before changing versions. |
-| `vk api NAME` | GET a listed operation. Only changes accepts query arguments. |
+| `vk api NAME` | GET a listed operation. Only `changes` accepts query arguments. Use `since` or `cursor`, plus an optional `limit` from 1 to 200. |
 | `vk api NAME --stdin` | Send one JSON object to a listed POST operation. Use dedicated login and logout commands. |
 | `vk api agent/summary --stdin` | GET the agent summary. Pipe only the raw read-only token. |
 | `vk initialize` | Owner only. On an uninitialized server, provide the [write envelope](API-REFERENCE.md#workspace-writes) with project and optional type names. Opening a board in the browser may already initialize it. |
@@ -126,7 +136,7 @@ Replace both example values. A matching receipt contains only the committed revi
 
 Run `vk api connections/capabilities` after signing in to see the workspace ID and change-reader permissions. The CLI requests version 1.
 
-A local owner can pipe a [reader request](v7/CONNECTION-READER.md) to `vk api connections/reader --stdin`. Send the response directly to the reader. It contains a temporary access code. Keep it out of terminal history, logs and checkpoints. To revoke access, use the same command with the workspace ID, version 1 and the grant ID in `disconnect` in place of `scope`.
+On the server computer, leave `VERITAS_TEAM_HOST` unset. A local owner can pipe a [reader request](v7/CONNECTION-READER.md) to `vk api connections/reader --stdin`. Send the response directly to the reader. It contains a temporary access code. Keep it out of terminal history, logs and checkpoints. To revoke access, use the same command with the workspace ID, version 1 and the grant ID in `disconnect` in place of `scope`.
 
 ### Check team recordings
 
@@ -134,7 +144,7 @@ Run `printf '%s\n' '{"workspace":"example","task":1,"action":"list"}' | vk api r
 
 ### Preview, apply and undo a shared plan
 
-Run `vk preview-plan 1` for task VK-1. Read `summary.rows` for the proposed work and its proof, `summary.stages` for tasks that can start together and `summary.openDecision` for the question and who can answer it. A missing baseline is `null`. The whole summary is `null` until you save a brief. Check `canApply` and each receipt’s `canUndo`. A receipt explains a discussion block in `reason`. Other unavailable undo actions may have a null reason. Pipe the JSON for a change into `vk apply-plan` or `vk undo-plan`. The command supplies the action and signed-in workspace.
+Run `vk preview-plan 1` for task VK-1. Read `summary.rows` for the proposed work and its proof, `summary.stages` for tasks that can start together and `summary.openDecision` for the question and who can answer it. A missing baseline is `null`. The whole summary is `null` until you save a brief on an active board task. Backlog and archived tasks cannot be previewed. Check `canApply` and each receipt’s `canUndo`. A receipt explains a discussion block in `reason`. Other unavailable undo actions may have a null reason. Pipe the JSON for a change into `vk apply-plan` or `vk undo-plan`. The command supplies the action and signed-in workspace.
 
 For the full request, use `vk api workspace --stdin` for each step below. Use the workspace ID from `vk list` and the task number from the board.
 
@@ -154,7 +164,7 @@ Use `vk api connections/owner --stdin` on the local host with the signed-in owne
 
 ### Local connections
 
-Pipe a JSON object with `code` and `request` to `vk api connections/caller/v1/discover --stdin`. The request contains the workspace ID. Use the same envelope for the other [named actions](v7/CONNECTION-CALLER.md#use-named-actions-locally). For `vk api connections/reviewer --stdin` use a separate reviewer key as the code. The request contains version 1, workspace, task number, round ID and command `read` or `submit`. Only a submission includes a reply. See the [reviewer example](v7/examples/README.md#connect-a-local-reviewer). Keep codes out of shell history and use the local host.
+Pipe a JSON object with `code` and `request` to `vk api connections/caller/v1/discover --stdin`. The request contains the workspace ID. Use the same envelope for the other [named actions](v7/CONNECTION-CALLER.md#use-named-actions-locally). For `vk api connections/reviewer --stdin` use a separate reviewer key as the code. Set `version` to 1. Include the workspace, task number, round ID and command `read` or `submit`. Only a submission includes a reply. See the [reviewer example](v7/examples/README.md#connect-a-local-reviewer). Keep codes out of shell history and use the local host.
 
 For a [short-lived file download](v7/CONNECTION-CALLER.md#download-with-an-expiring-link), use `vk api connections/caller/v1/attachment.link --stdin`. Put the workspace ID and receipt ID in `request.workspace` and `request.job`. Remove the leading `/api/` from the returned local download path. Supply that path to `vk api PATH --stdin` with the same input before the link expires.
 

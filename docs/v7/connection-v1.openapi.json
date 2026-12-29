@@ -168,6 +168,16 @@
             }
           },
           {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "description": "For a direct HTTP request, start at a Unix timestamp in milliseconds or an ISO date. Omit cursor. The openReader helper accepts only cursor and limit.",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,

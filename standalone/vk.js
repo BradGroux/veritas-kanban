@@ -20,13 +20,14 @@ const help = `VERITAS 7 · vk
   links ID | add/remove ID KIND TARGET REVISION VERSION [UUID]
   assignments ID | assign ID REVISION VERSION PATCH [UUID]
   api                            list routes and resource fields as JSON
-  api NAME [key=value ...]       GET, changes accepts since, cursor and limit
-  api NAME --stdin               POST JSON or pipe a token for agent/summary
+  api NAME [key=value ...]       GET, changes accepts since or cursor and optional limit
+  api NAME --stdin               POST a JSON object
+  api agent/summary --stdin      GET board totals with a raw token on stdin
   operator backup FILE | verify FILE | restore FILE NEW_DIRECTORY
   operator plan-team DIR HOST NAME USER | enroll-team DIR HOST NAME USER ID
   operator reset USER | check-tailnet
   mcp [--tasks] [--assignments]
-Set VERITAS_LINK_SESSION to a new private path outside the checkout.
+For login, set VERITAS_LINK_SESSION to a new private path outside the checkout.
 Use PORT for loopback or VERITAS_TEAM_HOST for a private team hostname.`;
 const print = (value) => console.log(JSON.stringify(value));
 function requireArgs(condition) {

@@ -49,15 +49,15 @@ Give **Product launch** a purple Flag and **Engineering** a teal Branch. Open th
 
 In Library, choose References, then New reference. Open **Add source excerpts**.
 For a UTF-8 text or Markdown file, choose the file directly. For a PDF,
-workbook, slide deck or CSV, make a preview on your Mac or Linux computer.
+XLSX workbook, PPTX slide deck or CSV, make a preview on your Mac or Linux computer.
 Run this from the standalone directory with Python 3 available. PDF files
 also need Poppler's `pdftotext`.
 
 ```sh
 umask 077
-preview=$(mktemp -d)
-node vk.js extract ../docs/v7/examples/jira.csv > "$preview/issues.json"
-echo "$preview/issues.json"
+preview=$(mktemp -d) &&
+  node vk.js extract ../docs/v7/examples/jira.csv > "$preview/issues.json" &&
+  printf '%s\n' "$preview/issues.json"
 ```
 
 Choose the JSON file in **Source preview**. Check the file name, edition and
@@ -108,7 +108,7 @@ On the shared host, sign in locally as the owner. Open **Settings → Access →
 Choose **Open items** for the built-in reader. To also offer **Checklist reader**,
 install Python 3 and set `VERITAS_CHECKLIST_PY` to the absolute path of this
 edition of [open_items.py](open_items.py) before starting the host. Restart after
-a change. A missing or modified script leaves that reader unavailable.
+a change. VERITAS checks the script when the owner first opens connections. A missing or modified file leaves that reader unavailable. Once loaded, the server uses its copy until restart.
 
 1. Choose a project and select **Add paused worker**. Resume the connection.
 2. Choose **Check a list**. Paste one line per item. Use `- [ ]` for open work and `- [x]` for finished work.
@@ -178,7 +178,7 @@ Set `qualified` to `false` while a reviewer is untested. The assigned decision o
 
 Use a disposable shared host. Personal boards stay offline. Only the host operator can register a client. Each client needs its own identity and a private random key. Keep the key in the client's secret store. Put only its SHA-256 digest in the operator file. Set `VERITAS_REVIEWERS` to the path of that file outside the workspace and web root before starting the host. Omit the setting to disable this route.
 
-Use this structure. Replace the workspace, digest and expiry. The expiry is in milliseconds since the Unix epoch. Set it to a short time in the future. Keep each profile tied to its tested version and identity. The operator must check the evidence before marking a client qualified. VERITAS trusts this local decision. It cannot verify a provider from the file.
+Use this structure. Replace the workspace, digest, expiry and evidence. Start with `qualified` set to `false`. The expiry is in milliseconds since the Unix epoch. Set it to a short time in the future. Keep each profile tied to its tested version and identity. The operator must check the evidence before marking a client qualified. VERITAS trusts this local decision. It cannot verify a provider from the file.
 
 ```json
 {
@@ -188,7 +188,7 @@ Use this structure. Replace the workspace, digest and expiry. The expiry is in m
     "profile": {
       "id": "proofreader", "identity": "reviewer-1", "operator": "local-studio",
       "provider": "Local example", "model": "offline", "path": "local",
-      "version": "1", "role": "reviewer", "qualified": true
+      "version": "1", "role": "reviewer", "qualified": false
     },
     "keyHash": "REPLACE_WITH_64_LOWERCASE_HEX_DIGITS",
     "expires": 0,
@@ -203,7 +203,7 @@ The assigned person selects the reviewers in Results and starts a round. Share t
 
 Before choosing **Start round**, check the people, agent identities, required replies and minimum count in **Review the invitation**. If you need a reply from every invited agent, the preview marks each reply as required. Shared models or operators can limit independence. Use **Edit invitation** to change the roster or rules.
 
-Run `python3 pull-review.py PORT WORKSPACE_ID TASK_ID ROUND_ID` on the host. The client asks for the key. Read the question, output and checks. Use the returned attempt and revision in a reply file. Include one finding for each check. Copy each returned check key. Use `task-0` below only if it matches. Use `supported`, `concern` or `abstain`. An abstention on any check excludes the reply from the required count. Leave unknown usage or cost as `null`.
+From `docs/v7/examples` on the host, run `python3 pull-review.py PORT WORKSPACE_ID TASK_ID ROUND_ID` after qualification. The client asks for the key. Read the question, output and checks. The output can be empty when someone requests advice without sharing the result. Use the returned attempt and revision in a reply file. Include one finding for each check. Copy each returned check key. Use `task-0` below only if it matches. Use `supported`, `concern` or `abstain`. An abstention on any check excludes the reply from the required count. Leave unknown usage or cost as `null`.
 
 ```json
 {
@@ -296,7 +296,7 @@ access and does not verify an outside app.
 
 Review the updated sources for the same audience, then choose **Compare a
 saved draft** and select your private JSON file. If the sources differ,
-VERITAS lists visible tasks whose approved text matches the saved draft.
+VERITAS lists active board tasks whose approved text matches the saved draft. A project check covers that project. A Library check can match tasks across projects.
 This check compares text only. Check images separately. You can keep your
 edits or accept individual updates. Save the revised text to an open task
 and send it for review. The original approval stays with its edition.
