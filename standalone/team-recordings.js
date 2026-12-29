@@ -40,7 +40,7 @@ export function teamRecordings(dir, workspace) {
       )
     );
   }
-  function handle(user, input, verify) {
+  function handle(user, input, verify, recordingJob) {
     const d = request.parse(input);
     const { task, action } = d;
     requireState(d.workspace === workspace, 'Unknown workspace.', 404);
@@ -145,6 +145,8 @@ export function teamRecordings(dir, workspace) {
           id,
           Date.now()
         );
+      if (recordingJob && action === 'save')
+        db.prepare('INSERT INTO recording_jobs(job,task,id) VALUES(?,?,?)').run(recordingJob, task, id);
       db.exec('COMMIT');
       return { id, task };
     } catch (error) {
@@ -152,7 +154,8 @@ export function teamRecordings(dir, workspace) {
       throw error;
     }
   }
-  return { handle, close: () => db.close() };
+  const recorded = job => db.prepare('SELECT task,id FROM recording_jobs WHERE job=?').get(job);
+  return { handle, recorded, close: () => db.close() };
 }
 
 export function openRecordings(dir, workspace) {
@@ -161,6 +164,7 @@ export function openRecordings(dir, workspace) {
  CREATE TABLE IF NOT EXISTS clips(id TEXT PRIMARY KEY,type TEXT NOT NULL,video BLOB NOT NULL);
  CREATE TABLE IF NOT EXISTS links(task INTEGER,id TEXT REFERENCES clips(id),guide TEXT,PRIMARY KEY(task,id));
  CREATE INDEX IF NOT EXISTS by_video ON links(id);
+ CREATE TABLE IF NOT EXISTS recording_jobs(job TEXT PRIMARY KEY,task INTEGER,id TEXT);
  CREATE TABLE IF NOT EXISTS history(actor TEXT,action TEXT,task INTEGER,id TEXT,at INTEGER);
  `);
   return db;

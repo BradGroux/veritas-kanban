@@ -70,6 +70,9 @@
                             "$ref": "#/components/schemas/PRD"
                           },
                           {
+                            "$ref": "#/components/schemas/Demo"
+                          },
+                          {
                             "$ref": "#/components/schemas/Guide"
                           },
                           {
@@ -168,6 +171,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/PRD"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Demo"
                           },
                           {
                             "$ref": "#/components/schemas/Guide"
@@ -884,6 +890,68 @@
               "outcome",
               "proof",
               "verifier"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Demo": {
+        "type": "object",
+        "required": [
+          "action",
+          "edition",
+          "key",
+          "project",
+          "fields"
+        ],
+        "properties": {
+          "action": {
+            "const": "demo.record"
+          },
+          "edition": {
+            "const": "1"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "task": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$"
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)$"
+              },
+              "scene": {
+                "type": "string",
+                "enum": [
+                  "review",
+                  "skills"
+                ]
+              },
+              "theme": {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark"
+                ]
+              }
+            },
+            "required": [
+              "task",
+              "revision",
+              "scene",
+              "theme"
             ],
             "additionalProperties": false
           }

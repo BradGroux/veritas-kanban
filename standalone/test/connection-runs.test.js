@@ -589,3 +589,38 @@ test('assigned owner alone decides a proposal across competing replies, expiry a
   tick(1000);
   assert.throws(()=>db.approveAndStart(grantId,second.id,assigned,'Expired'),/expired|unanswered|unavailable/i);
 });
+
+test('demo receipt after restart follows the saved media transaction and never records again', async t => {
+  const { demoJobs } = await import('../connection-demo.js');
+  const { teamRecordings } = await import('../team-recordings.js');
+  const fields = { task: '1', revision: '5', scene: 'review', theme: 'light' };
+  const { dir, db, open, manage, identity, request, grantId, tick } =
+    setup(t, { action: 'demo.record', fields: Object.keys(fields) });
+  manage('resume', grantId);
+  const workspace = 'team';
+  const actor = { id: crypto.randomUUID(), role: 'owner' };
+  const video = Buffer.alloc(1024);
+  video.write('ftyp', 4);
+  const save = { workspace, task: 1, action: 'save', type: 'video/mp4', data: video.toString('base64') };
+  for (const committed of [false, true]) {
+    const input = { ...request, fields, key: String(committed) };
+    const job = db.submit(identity, input, 0).id;
+    db.advance(grantId, job, 'start');
+    const media = teamRecordings(dir, workspace);
+    try {
+      if (committed) media.handle(actor, save, () => {}, job);
+      else assert.throws(() => media.handle(actor, save, () => { throw Error('stale'); }, job), /stale/);
+    } finally {
+      media.close();
+    }
+    tick(101);
+    const reopened = open();
+    reopened.expire();
+    const jobs = demoJobs(dir, { workspace }, reopened);
+    const receipt = jobs.reconcile('owner', grantId, job);
+    assert.equal(receipt.status, committed ? 'succeeded' : 'failed');
+    assert.equal(receipt.result, committed ? 'VK-1@5' : 'No recording saved');
+    assert.throws(() => jobs.reconcile('owner', grantId, job), /finish/);
+    assert.equal(db.submit(identity, input, 0).id, job);
+  }
+});

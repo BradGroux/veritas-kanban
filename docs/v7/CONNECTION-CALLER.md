@@ -229,6 +229,30 @@ The owner opens **View requests → Review request**, checks the destination and
 
 Open **Plan → Edit brief** to revise the draft and add outcomes. Choose **Save edition** to keep both versions. Follow the [planning guide](planning/apply.md) to link tasks and preview the work. Creating the draft does not apply the plan or run an agent.
 
+### Record a demo
+
+Use a local shared server with Playwright, Google Chrome, FFmpeg and ffprobe installed. Set `VERITAS_DEMO_RUNNER=1` when starting the server. In **Connect an app**, choose **Record a demo**, select the project and resume the connection. Give the caller only this connection code.
+
+Check that `discover` lists `demo.record`. Send a request to `POST /api/connections/caller/v1/demo.record` with the [named action headers](#use-named-actions-locally). Replace the workspace, project, task number and current revision.
+
+```json
+{
+  "workspace": "WORKSPACE",
+  "project": "0",
+  "key": "review-1",
+  "fields": {
+    "task": "1",
+    "revision": "5",
+    "scene": "review",
+    "theme": "light"
+  }
+}
+```
+
+Choose `review` to send a sample task to review or `skills` to open Skills in the Library. Use `light` or `dark`. The owner checks the destination and selects **Record demo**. VERITAS rehearses in a sample workspace, records the scene and attaches the MP4 and its chapter to the selected task. It never records the owner’s desktop. This connection cannot download the video.
+
+Check the receipt with `status`. If the connection drops, reuse the same key and fields. For an uncertain result, check the saved recording from the owner’s review before requesting another run. If the task changed, check the new revision and send a new request for approval.
+
 ### Generate a tutorial
 
 In **Connect an app**, choose **Generate a tutorial**. Choose the project, save the connection code and resume the connection. This permission lets the app propose a new task with an editable guide in **Results**. It cannot edit an existing task or run an agent.

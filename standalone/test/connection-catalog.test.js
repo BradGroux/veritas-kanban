@@ -41,7 +41,7 @@ test('separate owner discovery, role preview and paused activation in both theme
     await press('Browse connections');
     await panel.getByRole('heading', { name: 'Connection catalog' }).waitFor();
     const routes = {
-      caller: ['task.create', 'task.update', 'guide.generate', 'prd.generate', 'workflow.start'],
+      caller: ['task.create', 'task.update', 'guide.generate', 'prd.generate', 'demo.record', 'workflow.start'],
       subscriber: ['events.read'],
       worker: ['work.run'],
       reviewer: ['review.respond'],
@@ -53,7 +53,10 @@ test('separate owner discovery, role preview and paused activation in both theme
     assert.deepEqual(labels.filter(label => label.includes(' · App compatibility')), expected);
     for (const label of expected) {
       const row = panel.locator('section').filter({ has: page.getByText(label, { exact: true }) }).last();
-      if (/^(worker|reviewer) ·/.test(label)) {
+      if (label.includes(' · demo.record · ')) {
+        assert.match(await row.innerText(), /Demo recording is unavailable on this host/);
+        assert.equal(await row.getByRole('button').count(), 0);
+      } else if (/^(worker|reviewer) ·/.test(label)) {
         assert.match(await row.innerText(), /Unavailable until this role passes verification/);
         assert.equal(await row.getByRole('button').count(), 0);
       } else {

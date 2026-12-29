@@ -807,7 +807,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       button(actions,"Back to requests",()=>requests(parent,grantId));
       parent.querySelector("button")?.focus();
     }
-    async function review(parent, grantId, job) {
+    async function review(parent, grantId, job, back) {
       const item = await call("preview", { grantId, job });
       if (!ready()) return;
       parent.replaceChildren();
@@ -846,6 +846,20 @@ customElements.define("vk-callers", class extends HTMLElement {
           print("Proposed",value);
           parent.append(section);
         }
+      } else if(item.demo){
+        title.textContent="VK-"+item.task+" · "+item.title;
+        const scene=document.createElement("section");
+        scene.className="section stack";
+        const heading=document.createElement("h3");
+        const {caption,expected,theme}=item.demo;
+        heading.textContent=(item.demo.scene==="review"?"Send to review":"Open Skills")+" · "+(theme==="dark"?"Dark":"Light");
+        body.textContent=item.demo.scene==="review"?"Send the sample task “Check launch pricing” to review.":caption;
+        const outcome=document.createElement("p");
+        outcome.textContent="Expected result — "+expected;
+        scene.append(heading,body,outcome);
+        const destination=document.createElement("p");
+        destination.textContent="VERITAS records a sample workspace and verifies the result before attaching the video and chapter to this task. The requesting app cannot download the video.";
+        parent.append(title,scene,destination);
       } else if(item.guide || item.prd){
         body.textContent=item.prd ? "Product requirements · Draft" : "Tutorial for "+item.guide.audience;
         parent.append(title,body);
@@ -888,16 +902,26 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(!note.value.trim()){message.textContent="Give the app a reason for your decision.";note.focus();return;}
         const reply = await call(command, { grantId, job, revision: item.revision,reason:note.value.trim() });
         await load();
+        if(item.demo && command==="accept"){
+          message.textContent = reply.status==="running"
+            ? inbox ? "Recording started. Check the connection in Settings → Access." : "Recording started. Choose View requests to check the result."
+            : reply.status==="succeeded" ? "Recording saved on VK-"+item.task+"."
+            : "Check the recording status in View requests before trying again.";
+          return;
+        }
         message.textContent = reply.status === "succeeded" ? (item.previous ? "Task updated." : "Task created.") : command==="return"?"Returned for changes.":"Request rejected.";
       };
       if (item.stale) message.textContent = "The project changed. Ask the app for a new request.";
-      else {
+      else if(item.demo){
+        message.textContent="Check the scene and destination before recording.";
+        button(actions,"Record demo",()=>decide("accept"),"primary");
+      } else {
         message.textContent = item.prd ? "Creating the task saves your draft in Plan. You can edit it before submitting it for review." : item.guide ? "Review the draft. Creating the task saves it in Results." : item.previous ? "Review the changes before updating this task." : "Review the task before adding it to the project.";
         button(actions, item.prd?"Create task with brief":item.guide?"Create task with guide":item.workflow?"Start workflow":item.previous ? "Update task" : "Create task", () => decide("accept"), "primary");
       }
       button(actions, "Return for changes", () => decide("return"));
       button(actions, "Reject", () => decide("reject"));
-      button(actions, "Back", () => inbox?load():requests(parent, grantId), "");
+      button(actions, "Back", back ?? (()=>load()), "");
       actions.querySelector("button").focus();
     }
     async function requests(parent, grantId, before, kind, sourceProject) {
@@ -905,6 +929,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       if (!ready()) return;
       parent.replaceChildren();
       message.textContent = entries.length ? "Requests for this connection" : "No requests yet.";
+      const reload=()=>requests(parent,grantId,before,kind,sourceProject);
       for (const row of entries) {
         const line = controls(parent);
         const label = document.createElement("span");
@@ -919,8 +944,23 @@ customElements.define("vk-callers", class extends HTMLElement {
         label.textContent = row.requestKey + " · " + row.status;
         line.append(label);
         if (["pending approval","queued"].includes(row.status))
-          button(line,"Review request",()=>review(parent,grantId,row.id));
+          button(line,"Review request",()=>review(parent,grantId,row.id,reload));
         const receipt = /^VK-(\d+)@\d+$/.exec(row.result);
+        if(kind==="demo.record"){
+          if(row.status==="running")button(line,"Check status",reload);
+          if(row.status==="uncertain")button(line,"Check workspace receipt",async()=>{
+            await call("reconcile",{grantId,job:row.id});
+            await reload();
+          });
+          if(row.status==="failed")label.textContent+=" · Check the task and local recorder.";
+          if(row.status==="succeeded" && receipt){
+            const taskId=Number(receipt[1]);
+            label.textContent=row.requestKey+" · Recording saved on VK-"+taskId;
+            if(db.tasks.some(t=>t.id===taskId && !t.bin && taskLinks.visibleTask(db,t)))
+              button(line,"Open task",()=>openTask(taskId));
+          }
+          continue;
+        }
         if (receipt && row.status==="succeeded" && sourceProject!==undefined)
           button(line,"Preview workflow",async()=>{
             const {openAutomation}=await import("./automation-editor.js");
@@ -968,6 +1008,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       button(actions,"Done",()=>load());
       secret.focus();
     }
+    let demoRunner=false;
     async function configure(subscriber=false, requested) {
       const {sourceEditor}=await import("./event-source.js");
       if(!ready())return;
@@ -1016,13 +1057,15 @@ customElements.define("vk-callers", class extends HTMLElement {
       }
       if(!subscriber){
         const {action,scope,mode}=form.elements;
+        if(demoRunner)action.add(new Option("Record a demo","demo.record"));
         const hint=document.createElement("p");
         hint.hidden=true;
         const tutorialHint="The app supplies the title, audience, setup, step, expected result, failure and recovery. Review each guide before saving it in a new task’s Results.";
         action.closest("label").after(hint);
         action.addEventListener("change",()=>{
-          const draft=action.value==="guide.generate" || action.value==="prd.generate";
-          hint.textContent=action.value==="prd.generate"
+          const demo=action.value==="demo.record";
+          const draft=demo || action.value==="guide.generate" || action.value==="prd.generate";
+          hint.textContent=demo ? "The app chooses a sample scene, theme and task. You review each recording request. The video stays on the task." : action.value==="prd.generate"
             ? "The app supplies the requirements, an outcome and a way to check it. Review the draft before saving it in a new task’s Plan."
             : tutorialHint;
           hint.hidden=!draft;
@@ -1036,7 +1079,8 @@ customElements.define("vk-callers", class extends HTMLElement {
       form.onsubmit=(event)=>{
         event.preventDefault();
         const {caller,project,action,scope,limit,executor}=Object.fromEntries(new FormData(form));
-        const fields=["title","revision"];
+        const demo=action==="demo.record";
+        const fields=demo?["task","revision","scene","theme"]:["title","revision"];
         if(executor)fields.push("executor");
         if(action==="guide.generate") fields.push("audience","setup","step","check","failure","recovery");
         if(action==="prd.generate") fields.push(
@@ -1048,7 +1092,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(action==="task.update") fields.push("task");
         const selected=action==="workflow.start"?choices.find(c=>String(c.i)===form.elements.workflow.value):null;
         const pin=selected?{workflow:selected.i,workflowName:selected.s.name,workflowVersion:selected.s.version,revision}:{};
-        run(async()=>showCode(await call("create",{...pin,policy:{caller,project,action,fields,executor:executor||undefined,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
+        run(async()=>showCode(await call("create",{...pin,policy:{caller,project,action,fields,executor:executor||undefined,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:demo?120000:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
       };
       if(subscriber){
         const {subscribe}=await import("./subscriptions.js");
@@ -1100,7 +1144,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           const heading=document.createElement("h3");
           const description=document.createElement("p");
           heading.textContent=entry.caller+" · "+(db.projects[Number(entry.project)]||"Project unavailable");
-          description.textContent=({"task.update":"Update task","task.create":"Create task","guide.generate":"Generate a tutorial","prd.generate":"Draft product requirements","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+new Date(entry.expires).toLocaleTimeString();
+          description.textContent=({"task.update":"Update task","task.create":"Create task","guide.generate":"Generate a tutorial","prd.generate":"Draft product requirements","demo.record":"Record a demo","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+new Date(entry.expires).toLocaleTimeString();
           row.append(heading,description);
           button(controls(row),"Review request",()=>review(row,entry.grantId,entry.id));
           list.append(row);
@@ -1109,8 +1153,9 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(before)button(controls(list),"Latest requests",()=>load());
         return;
       }
-      const {entries, paused, next} = await call("list",{before});
+      const {entries, paused, next, demoRunner:enabled} = await call("list",{before});
       if (!ready()) return;
+      demoRunner=enabled===true;
       refresh.textContent = "Refresh connections";
       list.replaceChildren();
       message.textContent = paused ? "All task requests are paused." : entries.length ? "Local connections" : "No apps connected.";
@@ -1132,7 +1177,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         const {catalog}=await import("./connection-catalog.js");
         if(!ready())return;
         message.textContent="";
-        catalog({list,button,configure,load,ready,check:()=>call("capabilities")});
+        catalog({list,button,configure,load,ready,demoRunner,check:()=>call("capabilities")});
       });
       if (entries.length || paused) button(controls(list),paused ? "Resume all requests":"Pause all requests",()=>change(paused?"resumeAll":"pauseAll"));
       for (const app of entries) {
@@ -1143,20 +1188,22 @@ customElements.define("vk-callers", class extends HTMLElement {
         item.style.overflowWrap="anywhere";
         const expired=app.expires<=Date.now();
         const labels = {
+          scene:"Scene", theme:"Theme",
           audience:"Audience", setup:"Setup", step:"Step", check:"Expected result", failure:"Failure", recovery:"Recovery",
           desc: "Description", title: "Title", task: "Task number", revision: "Revision",
           executor: "Task agent · " + app.executor,
         };
         const allowed = app.fields.map(field => Object.hasOwn(labels, field) ? labels[field] : field);
-        const blocked = app.workflowBlocked && !expired && state !== "revoked";
+        const unavailable = app.action==="demo.record" && !demoRunner;
+        const blocked = (unavailable || app.workflowBlocked) && !expired && state !== "revoked";
         const usage = app.subscription
           ? app.subscription.history.length + " of " + app.maxRequests + " notifications"
           : app.used + " of " + app.maxRequests + " requests";
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":blocked?"blocked":state)}</h3>
-          ${blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
+          ${blocked && unavailable ? "<p>Demo recording is unavailable on this host.</p>" : blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${esc(usage)} · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${app.action==="review.read"?"Read-only review":worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
+          <small>${app.action==="review.read"?"Read-only review":worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="demo.record"?"Record a demo":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
           ${worker || app.subscription ? "" : "<small>App access only · No verified individual sender</small>"}`;
         if(app.source){
           const source=document.createElement("p");

@@ -26,6 +26,12 @@ export const profiles = [
   ],
   [
     'caller',
+    'demo.record',
+    'Record a demo',
+    'Review a sample scene and its destination before recording locally. The requesting app cannot download the recording.',
+  ],
+  [
+    'caller',
     'workflow.start',
     'Start a workflow',
     'Incoming request for a published procedure without tools or agent steps. You approve each start.',
@@ -70,7 +76,7 @@ export function description(input) {
   return { name: input.name.trim(), actions: input.actions };
 }
 
-export function catalog({ list, button, configure, load, check, ready }) {
+export function catalog({ list, button, configure, load, check, ready, demoRunner }) {
   list.innerHTML = `<h3>Connection catalog</h3>
   <p>Version 1 · Local host only. Each role needs its own access. No paid calls. External app costs are unknown.</p>
   <label class="field">Find a capability<input type="search" placeholder="Search by role or action"></label>
@@ -93,6 +99,10 @@ export function catalog({ list, button, configure, load, check, ready }) {
       row.innerHTML = `<h3>${title}</h3><p>${summary}</p><small>${role} · ${action} · App compatibility unverified</small><div class="wrap"></div>`;
       results.append(row);
       const controls = row.lastElementChild;
+      if (action === 'demo.record' && !demoRunner) {
+        controls.textContent = 'Demo recording is unavailable on this host.';
+        continue;
+      }
       if (['worker', 'reviewer'].includes(role)) {
         controls.textContent = 'Unavailable until this role passes verification.';
         continue;
