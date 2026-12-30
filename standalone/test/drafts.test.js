@@ -515,3 +515,32 @@ for (const [move, bin] of [["archive", "archive"], ["defer", "backlog"]]) {
     assert.equal(await p.locator(".undo-notice").count(), 0);
   });
 }
+
+test("Draft storage events during startup wait for the session", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const { promise, resolve } = Promise.withResolvers();
+  await page.route("**/session.js", async (route) => {
+    await promise;
+    await route.continue();
+  });
+  const loading = page.goto(server.url + "/?personal");
+  try {
+    await page.waitForSelector("#save-status", { state: "attached" });
+    await page.evaluate(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "vk-change" }));
+    });
+  } finally {
+    resolve();
+  }
+  await loading;
+  await page.waitForSelector("header");
+  await synced(page);
+  assert.deepEqual(errors, []);
+});
