@@ -28,16 +28,25 @@ test("system appearance keeps drafts, keyboard focus and independent board prefe
   await page.getByRole("button", { name: "Use light appearance" }).click();
   await synced(page);
   assert.equal(await follow.isChecked(), false);
-  await page.route(
-    "**/api/state",
-    async (route) => {
-      assert.equal(await dark(), false);
-      await route.continue();
-    },
-    { times: 1 },
-  );
+  // A poll from the outgoing document can arrive while reload is pending.
+  // Observe only the first state request after the new document commits.
+  let armed = false;
+  let initialDark;
+  const observe = async (route) => {
+    if (armed) {
+      armed = false;
+      initialDark = await dark();
+    }
+    await route.continue();
+  };
+  await page.route("**/api/state", observe);
+  page.once("framenavigated", () => {
+    armed = true;
+  });
   await page.reload();
   await settings();
+  await page.unroute("**/api/state", observe);
+  assert.equal(initialDark, false);
   assert.equal(await dark(), false);
   await page.goto(server.url + "/?personal");
   await settings();

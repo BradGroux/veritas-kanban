@@ -268,8 +268,9 @@ test('Every catalog starter completes offline and through a separate team review
         await reviewer.reload();
         await reviewer.waitForSelector('header');
         await click(reviewer, 'pr:0');
-        // A project switch reads fresh state asynchronously. A save receipt
-        // alone cannot establish that the new list or task has rendered.
+        // The previous project title can still be visible during the state read.
+        // switchProject focuses the title after rendering the new board.
+        await reviewer.waitForFunction(() => document.activeElement.matches('.project-title'));
         await reviewer.waitForSelector('.project-title');
         await click(reviewer, 'tab:1');
         await reviewer.locator('main [data-a="open:' + current.id + '"]:visible').first().click();
