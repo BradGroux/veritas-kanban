@@ -203,8 +203,8 @@ async function walkthrough(t, engine) {
   const agenda = ["Confirm speakers", "Check the guest list", "Share the agenda"];
   await operations.fill(".screen [name=title]", name);
   await operations.fill(".screen [name=text]", agenda.join("\n"));
+  await operations.fill(".screen fieldset:not([hidden]) [name=change]", "First briefing checklist");
   await operations.getByRole("button", { name: "Save SOP", exact: true }).click();
-  await operations.fill(".screen [name=change]", "First briefing checklist");
   await operations.locator('dialog.sop-save [value="publish"]').click();
   await synced(operations);
   await reload(operations);
