@@ -1,7 +1,8 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { launch, start, signup, synced } from "./support.js";
+import { start, signup, synced } from "./support.js";
 import { transition, progress, workflowError } from "../public/workflow.js";
 test("Stopped steps require an explicit transition from the correct actor", () => {
   const task = {
@@ -38,8 +39,7 @@ for (const personal of [false, true])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const context = await browser.newContext({
         viewport: { width: personal ? 320 : 1280, height: 900 },
         colorScheme: personal ? "dark" : "light",

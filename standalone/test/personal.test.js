@@ -1,12 +1,12 @@
+import { browserFor } from "./browser-fixture.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { start, launch, signup, synced } from "./support.js";
+import { start, signup, synced } from "./support.js";
 
 test("Personal work stays in this browser through reload, offline edits and workspace changes", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   const errors = [],
@@ -94,8 +94,7 @@ test("Personal work stays in this browser through reload, offline edits and work
 test("Personal tabs keep stale changes out of the saved board and protect unsent chat", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const context = await browser.newContext();
   context.setDefaultTimeout(5000);
   const first = await context.newPage(),
@@ -130,8 +129,7 @@ test("Personal tabs keep stale changes out of the saved board and protect unsent
 test("Leaving a workspace warns about unposted task comments without transmitting them", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   const draft = "Confidential unposted comment";
@@ -173,8 +171,7 @@ test("Leaving a workspace warns about unposted task comments without transmittin
 test("Personal Settings and shell offer the same optional team switch offline", async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(6000);
   const writes = [];
@@ -214,8 +211,7 @@ test("Shared device deep links clear task names and counts on logout, removal an
   const user = () => store.session(owner.key);
   const { code } = store.admin(user(), "invite", { label: "Editor" });
   const editor = await store.auth("join", { ...credentials, username: "editor", code });
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(9000);
   const login = async name => {
@@ -266,8 +262,7 @@ test("Shared device deep links clear task names and counts on logout, removal an
 test("Denied workspace switch keeps the authorized draft and subscription until a confirmed departure", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   const sockets = [];
   const draft = "Pending team decision";

@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -70,7 +71,7 @@ test("Repository scope, same numbers, unsupported records, invalid input and siz
     assert.throws(() => parseIssues("jira", raw));
 });
 
-import { credentials, launch, signup, start, synced } from "./support.js";
+import { credentials, signup, start, synced } from "./support.js";
 import { mkdir, readFile } from "node:fs/promises";
 for (const personal of [true, false])
   test(
@@ -79,8 +80,7 @@ for (const personal of [true, false])
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 390 : 1440, height: 850 },
         colorScheme: personal ? "dark" : "light",
@@ -224,8 +224,7 @@ for (const personal of [true, false])
 test("A dropped save response reuses the exact import and reports the committed IDs", async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   await signup(page, host.url);
   await page.keyboard.press("Alt+p");
@@ -348,8 +347,7 @@ for (const [origin, source, references] of [
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage();
       page.setDefaultTimeout(5000);
       await page.goto(host.url + "/?personal");
@@ -425,8 +423,7 @@ test("Changing import destination recomputes preview and demotion blocks apply",
   const csv = "Issue key,Summary\nOPS-1,<b>Inspect</b>\n,Missing\nOPS-2,Second";
   applyIssues(data, 0, parseIssues("jira", csv), undefined, "", crypto.randomUUID());
   store.write(user, { ...store.read(user), data, name: user.name });
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(6000);
   await page.goto(host.url);

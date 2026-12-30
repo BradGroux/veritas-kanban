@@ -1,8 +1,9 @@
+import { browserFor } from "./browser-fixture.js";
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
-import { credentials, launch, start, signup, synced } from './support.js';
+import { credentials, start, signup, synced } from './support.js';
 import {
   guidance,
   starters,
@@ -77,8 +78,7 @@ for (const personal of [true, false])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 320 : 1280, height: 900 },
         colorScheme: personal ? 'dark' : 'light',
@@ -189,8 +189,7 @@ for (const personal of [true, false])
 test('Every catalog starter completes offline and through a separate team reviewer', async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const outcomes = {
     intake: 'Sam reproduced the blank page. The organizer will check for a registration number after submission.',
     delivery: 'Tab reached Save. Enter saved once and focus returned to the board.',

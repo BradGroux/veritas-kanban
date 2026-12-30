@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import { webkit } from "playwright";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -187,8 +188,7 @@ for (const personal of [false, true])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: 1280, height: 900 },
       });
@@ -270,8 +270,7 @@ for (const personal of [false, true])
 test("Two tabs compare repeated conflicts and refuse a stale restore", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const a = await (await browser.newContext()).newPage();
   await signup(a, server.url);
   await create(a, "Start here");
@@ -319,8 +318,7 @@ test("Two tabs compare repeated conflicts and refuse a stale restore", async (t)
 test("A lost save response can be retried without recording another edit", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   await signup(page, server.url);
   await create(page, "Before retry");
@@ -458,8 +456,7 @@ test("Role changes and removal apply to history, restore and cursor reads", asyn
   write();
   const row = (await (await call("history", { task: 1 })).json()).rows[0];
   const { cursor } = await (await call("changes")).json();
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(6000);
   await page.goto(server.url);
@@ -612,8 +609,7 @@ for (const engine of process.env.TEST_WEBKIT
 test("Review competing fields independently and preserve the other writer's title", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const a = await (await browser.newContext()).newPage();
   await signup(a, server.url);
   await create(a, "Before");

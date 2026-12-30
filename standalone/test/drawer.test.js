@@ -1,14 +1,14 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { credentials, launch, start, synced, signup } from "./support.js";
+import { credentials, start, synced, signup } from "./support.js";
 
 async function setup(t, width = 1440, personal = false) {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({
     viewport: { width, height: 940 },
     reducedMotion: "reduce",
@@ -265,7 +265,7 @@ test("Personal edits recover after a failed save without losing text", async (t)
 });
 test("Published task path survives a cold sign-in and respects the selected workspace", async (t) => {
   const { page, server } = await setup(t);
-  const other = await page.context().browser().newPage();
+  const other = await (await browserFor(t)).newPage();
   other.setDefaultTimeout(5000);
   await other.goto(server.url + "/task/task_issue_3?tab=work-products");
   await other.waitForSelector(".gate form");

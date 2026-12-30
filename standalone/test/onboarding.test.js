@@ -1,8 +1,9 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { launch, start, synced } from "./support.js";
+import { start, synced } from "./support.js";
 
 const links = [
   "https://digitalmeld.io/",
@@ -15,8 +16,7 @@ const links = [
 async function fixture(t) {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const context = await browser.newContext();
   const page = await context.newPage();
   context.setDefaultTimeout(6000);

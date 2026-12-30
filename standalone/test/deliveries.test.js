@@ -1,10 +1,11 @@
+import { browserFor } from "./browser-fixture.js";
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { backupWorkspace, restoreWorkspace } from '../store.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { start, launch, signup, synced } from './support.js';
+import { start, signup, synced } from './support.js';
 import { deliveryError, snapshot, records } from '../public/deliveries.js';
 function item(title) {
   return {
@@ -101,8 +102,7 @@ for (const personal of [true, false])
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 390 : 1280, height: 880 },
         colorScheme: personal ? 'dark' : 'light',
