@@ -1,6 +1,56 @@
 import { approvedEdition } from './collection.js';
 import { offerTask, taskText } from './guide-task.js';
-import { guideImages, checkGuide, review, renderGuide } from './guide-review.js';
+import { guideContent, guideImages, checkGuide, review, renderGuide } from './guide-review.js';
+function previewGuide(preview, draft) {
+  const content = guideContent(draft);
+  const fragment = document.createDocumentFragment();
+  function add(parent, tag, text = '') {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+  const title = add(fragment, 'h2', content.title);
+  title.tabIndex = -1;
+  let list;
+  if (content.rows.length > 1) {
+    const nav = add(fragment, 'nav');
+    nav.setAttribute('aria-label', 'Contents');
+    list = add(nav, 'ol');
+    list.setAttribute('role', 'list');
+    list.style.listStyle = 'none';
+    list.style.padding = '0';
+  }
+  for (const row of content.rows) {
+    const section = add(fragment, 'section');
+    section.className = 'section stack';
+    const heading = add(section, 'h2', row.label);
+    heading.tabIndex = -1;
+    if (list) {
+      const link = add(add(list, 'li'), 'a', row.label);
+      link.href = '#' + row.target;
+      link.onclick = event => {
+        event.preventDefault();
+        heading.focus();
+      };
+    }
+    if (row.gap) add(add(section, 'p'), 'strong', 'Needs review');
+    add(section, 'p', row.body);
+    add(section, 'small', row.source);
+  }
+  for (const image of content.figures) {
+    const figure = add(fragment, 'figure');
+    figure.style.margin = '1rem 0';
+    const img = add(figure, 'img');
+    img.style.maxWidth = '100%';
+    img.style.height = 'auto';
+    img.alt = image.alt;
+    img.src = image.src;
+  }
+  preview.replaceChildren(fragment);
+  title.focus();
+}
+
 // Only explicitly selected facts enter the draft. Task changes require a separate preview and confirmation.
 const draftBytes = 5_000_000;
 const formats = {
@@ -342,25 +392,7 @@ export function offerDraft(container, rows, audience) {
         .filter((s) => !s.omit),
     });
     controls.before(imageEditor(images, snapshot));
-    show.onclick = () => {
-      const copy = new DOMParser().parseFromString(renderGuide(snapshot(), 'html'), 'text/html');
-      const main = copy.querySelector('main');
-      const title = document.createElement('h2');
-      title.textContent = main.querySelector('h1').textContent;
-      title.tabIndex = -1;
-      main.querySelector('h1').replaceWith(title);
-      const headings = main.querySelectorAll('section h2');
-      for (const [i, link] of main.querySelectorAll('nav a').entries()) {
-        link.onclick = event => {
-          event.preventDefault();
-          headings[i].focus();
-        };
-      }
-      for (const heading of headings) heading.removeAttribute('id');
-      for (const section of main.querySelectorAll('section')) section.className='section stack';
-      preview.replaceChildren(...main.children);
-      title.focus();
-    };
+    show.onclick = () => previewGuide(preview, snapshot());
     const tools = document.createElement('div');
     tools.className = 'wrap';
     tools.innerHTML =

@@ -21,7 +21,8 @@ test('guide order, omission, image selection, escaping and replay use original t
   assert.equal(Buffer.from(embedded[1], 'base64').toString(), take.captions);
   assert.deepEqual(output.images, [['step-3.jpg', 'third']]);
   assert.match(output.html, /demo.mp4#t=7.250.*demo.mp4#t=0.000/);
-  assert.doesNotMatch(output.html, /<script>|<private>|step-2/);
+  assert.doesNotMatch(output.html, /<script[\s/>]/i);
+  assert.doesNotMatch(output.html, /<private>|step-2/);
   assert.deepEqual(
     output.plan.steps.map((s) => s.control),
     ['Third', 'First']

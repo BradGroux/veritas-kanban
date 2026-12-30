@@ -39,21 +39,31 @@ export function review(section, field) {
   section.append(group);
   return group.childElementCount;
 }
-export function renderGuide({ format, audience, sections, images }, type) {
+// Preview and both downloads share section numbering and normalized captions.
+export function guideContent({ format, audience, sections, images }) {
+  return {
+    title: format + ' for ' + audience,
+    rows: sections.map((section, index) => ({
+      ...section,
+      target: 'guide-section-' + (index + 1),
+      label: (index + 1) + '. ' + section.title.replace(/\s+/g, ' ').trim(),
+    })),
+    figures: guideImages(images).map(({ src, alt }) => ({
+      src,
+      alt: alt.replace(/\s+/g, ' ').trim() || 'Description needed',
+    })),
+  };
+}
+
+export function renderGuide(draft, type) {
+  const content = guideContent(draft);
   const html = type === 'html';
   const escape = (s) =>
     html
       ? s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
       : s.replace(/[\\`*_{}[\]()<>#!|~+-]/g, '\\$&');
-  const title = escape(format + ' for ' + audience);
-  // Number headings so repeated steps have distinct destinations in both formats.
-  const rows = sections.map((section, index) => {
-    const number = index + 1;
-    const heading = section.title.replace(/\s+/g, ' ').trim();
-    // Markdown readers generate different slugs for punctuation and non-Latin text.
-    const target = 'guide-section-' + number;
-    return { ...section, target, label: escape(number + '. ' + heading) };
-  });
+  const title = escape(content.title);
+  const rows = content.rows.map(row => ({ ...row, label: escape(row.label) }));
   const contents =
     rows.length > 1
       ? html
@@ -84,8 +94,8 @@ export function renderGuide({ format, audience, sections, images }, type) {
         : '<a id="' + target + '"></a>\n\n## ' + label + '\n\n' + warning + escape(body) + '\n\n' + escape(source);
     })
     .join('\n\n');
-  const figures = guideImages(images).map(({ src, alt }) => {
-    const text = escape(alt.replace(/\s+/g, ' ').trim() || 'Description needed');
+  const figures = content.figures.map(({ src, alt }) => {
+    const text = escape(alt);
     return html
       ? '<figure style="margin:1rem 0"><img style="max-width:100%;height:auto" alt="' +
           text.replaceAll('"', '&quot;') + '" src="' + src + '"></figure>'

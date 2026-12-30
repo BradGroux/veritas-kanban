@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readConfig } from './regular-file.js';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { check, digest } from './store.js';
@@ -10,15 +10,12 @@ export function workerOwner(runs, store, file = process.env.VERITAS_CHECKLIST_PY
   if (file && isAbsolute(file)) {
     // Keep the reviewed script fixed across discovery and execution, even if the file changes.
     try {
-      const info = statSync(file);
-      if (info.isFile() && info.size <= 16000) {
-        const script = readFileSync(file);
-        if (digest(script) === '970f6eb8d4cb06f97ea14007acf6d56583529c59c141956242e2cbf5a8e0870b')
-          workers.set(
-            'Checklist reader',
-            stdioWorker('python3', ['-I', '-c', script.toString('utf8')])
-          );
-      }
+      const script = readConfig(file, 16000);
+      if (digest(script) === '970f6eb8d4cb06f97ea14007acf6d56583529c59c141956242e2cbf5a8e0870b')
+        workers.set(
+          'Checklist reader',
+          stdioWorker('python3', ['-I', '-c', script.toString('utf8')])
+        );
     } catch {
       /* The optional worker is unavailable. Keep the built-in reader independent. */
     }

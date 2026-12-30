@@ -767,8 +767,8 @@ test('temporary loss of a review seat survives promotion and restart until a cor
   await page.fill('[name=password]', credentials.password);
   await page.click('.gate .primary');
   await page.waitForSelector('header [data-a=new]');
-  const secret = 'PrivateObservation349';
-  const body = [{...result,finding:'supported', observation:secret}];
+  const privateObservation = 'PrivateObservation349';
+  const body = [{...result,finding:'supported', observation:privateObservation}];
   await call(peer,'draft',{id,text:'UnsharedDraft921',version:0});
   await call(peer,'submit',{id,body});
   const privateText = /PrivateObservation349|UnsharedDraft921/;
@@ -776,7 +776,7 @@ test('temporary loss of a review seat survives promotion and restart until a cor
   const query = page.locator('[name=query]');
   await query.fill('Pricing');
   await page.locator('#hits [data-a="open:1"]').waitFor();
-  await query.fill(secret);
+  await query.fill(privateObservation);
   assert.equal(await page.locator('#hits [data-a="open:1"]').count(),0);
   await query.press('Escape');
   const out = page.waitForEvent('download');
