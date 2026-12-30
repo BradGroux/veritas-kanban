@@ -91,8 +91,9 @@ test("transfer personal to server and back through the preview with no private d
     await p.setInputFiles(".issue-import input[type=file]", file);
     await p.waitForSelector(".issue-import .primary:visible");
     assert.equal(await p.evaluate(() => db.tasks.length), 0);
-    assert.match(await p.innerText(".issue-import #rows"), /Check totals/);
-    assert.doesNotMatch(await p.innerText(".issue-import #rows"), /PRIVATE/);
+    const importedRows = await p.innerText(".issue-import #rows");
+    assert.match(importedRows, /Check totals/);
+    assert.doesNotMatch(importedRows, /PRIVATE/);
     await p.click("#exit-transfer");
     await open(p);
     await p.click('[aria-controls="transfer-in"]');

@@ -6,7 +6,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { WebSocket } from "ws";
 import { attachLive } from "../live.js";
-import { credentials, launch, signup, start, synced } from "./support.js";
+import { submitLogin, credentials, launch, signup, start, synced } from "./support.js";
 
 test(
   "Only current members receive presence and expired heartbeats leave no editing state",
@@ -158,10 +158,7 @@ test(
     const other = await browser.newPage();
     other.setDefaultTimeout(8000);
     await other.goto(server.url);
-    await other.fill("[name=username]", "eli");
-    await other.fill("[name=password]", credentials.password);
-    await other.click(".gate .primary");
-    await other.waitForSelector("header");
+    await submitLogin(other, "eli");
     await other.evaluate(() => openTask(1));
     await other.focus("[data-a=edit]");
     await other.keyboard.press("Enter");

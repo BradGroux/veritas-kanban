@@ -71,7 +71,7 @@ test("Repository scope, same numbers, unsupported records, invalid input and siz
     assert.throws(() => parseIssues("jira", raw));
 });
 
-import { credentials, signup, start, synced } from "./support.js";
+import { submitLogin, credentials, signup, start, synced } from "./support.js";
 import { mkdir, readFile } from "node:fs/promises";
 for (const personal of [true, false])
   test(
@@ -427,10 +427,7 @@ test("Changing import destination recomputes preview and demotion blocks apply",
   const page = await browser.newPage();
   page.setDefaultTimeout(6000);
   await page.goto(host.url);
-  await page.fill("[name=username]", "editor");
-  await page.fill("[name=password]", credentials.password);
-  await page.click(".gate .primary");
-  await page.waitForSelector("header");
+  await submitLogin(page, "editor");
   const before = store.read(store.session(owner.key)).shared.tasks;
   assert.equal(before.length, 2);
   await page.keyboard.press("Alt+p");

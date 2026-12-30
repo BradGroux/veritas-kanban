@@ -286,11 +286,9 @@ for (const phone of [true, false])
       await submit();
       await act("section:Results");
       const exception = page.locator(".verification");
-      assert.match(
-        await exception.innerText(),
-        /Exception until.*Printed copy/,
-      );
-      assert.doesNotMatch(await exception.innerText(), /Missing result/);
+      const exceptionText = await exception.innerText();
+      assert.match(exceptionText, /Exception until.*Printed copy/);
+      assert.doesNotMatch(exceptionText, /Missing result/);
       if (expire) {
         await act("taskSections");
         await act("section:Plan");

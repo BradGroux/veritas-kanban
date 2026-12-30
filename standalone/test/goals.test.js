@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { start, launch, signup, synced, credentials } from "./support.js";
+import { submitLogin, start, launch, signup, synced, credentials } from "./support.js";
 import {
   goalError,
   projectGoals,
@@ -178,11 +178,12 @@ for (const personal of [true, false])
       await record(1, "npm test — 3 passed");
       await act("section:Results");
       const trail = page.locator(".verification");
+      const trailText = await trail.innerText();
       assert.match(
-        await trail.innerText(),
+        trailText,
         /Missing result[\s\S]*Attempt 2[\s\S]*Superseded · Failed[\s\S]*Attempt 1/,
       );
-      assert.doesNotMatch(await trail.innerText(), /Eli reviewed/);
+      assert.doesNotMatch(trailText, /Eli reviewed/);
       const attempts = trail.locator("[data-result]");
       assert.equal(
         await attempts.last().locator('a[target="_blank"], button').count(),
@@ -741,10 +742,7 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(server.url);
-  await page.fill("[name=username]", "editor");
-  await page.fill("[name=password]", credentials.password);
-  await page.click(".gate .primary");
-  await page.waitForSelector("header");
+  await submitLogin(page, "editor");
   const { advice, record, act } = await setupCheck(page);
   await act("section:Plan");
   await act("output");

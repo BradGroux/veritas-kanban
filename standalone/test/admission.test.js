@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { admission } from "../admission.js";
 import { digest, storage } from "../store.js";
-import { credentials, start, signup, synced } from "./support.js";
+import { submitLogin, credentials, start, signup, synced } from "./support.js";
 
 const turn = (content, mode = "start") => ({
   requestId: randomUUID(),
@@ -970,10 +970,7 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
   await until(() => calls.length === 1);
   await press(a, "chatClose");
   await b.goto(server.url);
-  await b.fill("[name=username]", credentials.username);
-  await b.fill("[name=password]", credentials.password);
-  await b.click(".gate .primary");
-  await b.waitForSelector("header");
+  await submitLogin(b, credentials.username);
   await b.evaluate(() => {
     openTask(1);
     switchSection("Run");
@@ -1184,11 +1181,9 @@ for (const width of [320, 1440])
         .getByText(/Verified/)
         .waitFor();
       await choose(0);
-      assert.doesNotMatch(
-        await page.innerText("vk-attempts"),
-        /Verified|reply initial/,
-      );
-      assert.match(await page.innerText("vk-attempts"), /Incomplete/);
+      const incompleteAttempts = await page.innerText("vk-attempts");
+      assert.doesNotMatch(incompleteAttempts, /Verified|reply initial/);
+      assert.match(incompleteAttempts, /Incomplete/);
       for (const outcome of ["Failed", "Cancelled"]) {
         await press("[data-record]");
         await page.selectOption(".screen [name=outcome]", outcome);
@@ -1207,9 +1202,10 @@ for (const width of [320, 1440])
           /Verified|reply initial/,
         );
         await choose(1);
-        assert.match(await page.innerText("vk-attempts"), /Superseded/);
+        const supersededAttempts = await page.innerText("vk-attempts");
+        assert.match(supersededAttempts, /Superseded/);
         assert.doesNotMatch(
-          await page.innerText("vk-attempts"),
+          supersededAttempts,
           /Cancelled|Failed|reply updated/,
         );
         await choose(0);
@@ -1481,14 +1477,16 @@ test("Home links a running task across projects and agrees with handoff and each
   release("hold mobile");
   await page.evaluate(() => go("project", 4));
   const dashboard = page.locator(".dashboard");
-  assert.match(await dashboard.innerText(), /0 of 2 done/);
-  assert.match(await dashboard.innerText(), /Review launch page/);
-  assert.doesNotMatch(await dashboard.innerText(), /Fix signup|Previous campaign/);
+  const launchProgress = await dashboard.innerText();
+  assert.match(launchProgress, /0 of 2 done/);
+  assert.match(launchProgress, /Review launch page/);
+  assert.doesNotMatch(launchProgress, /Fix signup|Previous campaign/);
   await page.evaluate(() => switchProject(0));
   await page.evaluate(() => go("project", 4));
-  assert.match(await dashboard.innerText(), /0 of 1 done/);
-  assert.match(await dashboard.innerText(), /Fix signup/);
-  assert.doesNotMatch(await dashboard.innerText(), /Review launch page/);
+  const signupProgress = await dashboard.innerText();
+  assert.match(signupProgress, /0 of 1 done/);
+  assert.match(signupProgress, /Fix signup/);
+  assert.doesNotMatch(signupProgress, /Review launch page/);
   await page.evaluate(() => go("mine", 3));
   await page.waitForFunction(async () => {
     const controls = await api("agent/controls", { action: "read" });

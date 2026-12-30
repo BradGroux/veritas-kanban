@@ -702,8 +702,9 @@ test("A stale project guide closes after archiving and access loss", async t => 
   assert.equal(await picker.locator("summary").count(), 0);
   await picker.locator("input").fill("Des");
   await picker.locator("summary").click();
-  assert.match(await picker.innerText(), /Use approved launch assets/);
-  assert.doesNotMatch(await picker.innerText(), /Repository/);
+  const pickerText = await picker.innerText();
+  assert.match(pickerText, /Use approved launch assets/);
+  assert.doesNotMatch(pickerText, /Repository/);
   // Change access inside the switch read. A periodic refresh before the
   // click can otherwise reload the workspace while the picker is open.
   async function changeOnSwitch(button, action) {

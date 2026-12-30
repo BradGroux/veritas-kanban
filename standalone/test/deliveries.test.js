@@ -209,8 +209,9 @@ for (const personal of [true, false])
         .filter({ hasText: 'Review new pricing ·' })
         .first()
         .press('Enter');
-      assert.match(await page.locator('main').innerText(), /Recovery verified/);
-      assert.match(await page.locator('main').innerText(), /v1 · Applied/);
+      const recoveryText = await page.locator('main').innerText();
+      assert.match(recoveryText, /Recovery verified/);
+      assert.match(recoveryText, /v1 · Applied/);
       const proceduresBefore = await page.evaluate(()=>procedures());
       await button('Draft Library reference');
       await page.getByText(/Everyone on this board can read/).waitFor();
