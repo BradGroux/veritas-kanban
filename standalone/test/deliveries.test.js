@@ -1,10 +1,11 @@
+import { browserFor } from "./browser-fixture.js";
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { backupWorkspace, restoreWorkspace } from '../store.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { start, launch, signup, synced } from './support.js';
+import { start, signup, synced } from './support.js';
 import { deliveryError, snapshot, records, recipientCopy } from '../public/deliveries.js';
 function item(title) {
   return {
@@ -114,8 +115,7 @@ for (const personal of [true, false])
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 390 : 1280, height: 880 },
         colorScheme: dark ? 'dark' : 'light',
@@ -469,8 +469,7 @@ test('an approved edition reaches one current recipient once, even after a retry
 test('an approved team report survives restart and opens in the recipient Inbox in both themes', async t=>{
   const host=await start();
   t.after(()=>host.close());
-  const browser=await launch();
-  t.after(()=>browser.close());
+  const browser=await browserFor(t);
   const p=await browser.newPage();
   await signup(p,host.url);
   const {code}=await p.evaluate(()=>api('invite',{label:'Sam'}));

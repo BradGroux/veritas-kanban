@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +11,7 @@ import { tmpdir } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { admission } from "../admission.js";
 import { digest, storage } from "../store.js";
-import { credentials, start, launch, signup, synced } from "./support.js";
+import { credentials, start, signup, synced } from "./support.js";
 
 const turn = (content, mode = "start") => ({
   requestId: randomUUID(),
@@ -206,8 +207,7 @@ test("Same agent cannot complete a newer turn with stale, ambiguous or repeated 
 });
 test("Chat shows queue ownership after reload, cancels and delivers only to the intended thread", async (t) => {
   const { server, calls, release } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   await signup(page, server.url);
   await page.click(".chat-launch");
@@ -253,8 +253,7 @@ test("Chat shows queue ownership after reload, cancels and delivers only to the 
 
 test("Chat keeps queue identity through a lost launch response, offline polling and server restart", async (t) => {
   const { server, calls, release } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({ viewport: { width: 390, height: 820 } });
   await signup(page, server.url);
   const post = await connect(server, "login");
@@ -377,8 +376,7 @@ test("Removing the configured agent discards waiting work before a later reconfi
 
 test("Squad Chat refresh and retries observe private runs without dispatching", async (t) => {
   const { server, calls, release } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(6500);
   page.on("pageerror", (e) => console.error(e.message));
@@ -413,8 +411,7 @@ test("Squad Chat refresh and retries observe private runs without dispatching", 
 
 test("Reassign a task during a private attempt without transferring its controls", async (t) => {
   const { server, calls, release } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   await signup(page, server.url);
   const code = await page.evaluate(
@@ -766,8 +763,7 @@ for (const width of [320, 1440])
     "Read-only agent session in Run, Board and List at " + width,
     async (t) => {
       const { server, calls, release } = await fixture(t);
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       page.setDefaultTimeout(7000);
       await signup(page, server.url);
@@ -955,8 +951,7 @@ test("Atomic transfer to one of two browsers fences old replies, denial, expiry,
 
 test("Run shows a pending handoff and only the accepting browser's recipient receives the reply", async (t) => {
   const { server, calls, release } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const a = await browser.newPage({ viewport: { width: 1440, height: 900 } }),
     b = await browser.newPage({ viewport: { width: 320, height: 900 } });
   for (const p of [a, b]) p.setDefaultTimeout(6000);
@@ -1121,8 +1116,7 @@ for (const width of [320, 1440])
     "Run preview and private checks stay separate at " + width,
     async (t) => {
       const { server, calls } = await fixture(t);
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       page.setDefaultTimeout(5500);
       page.on("pageerror", (e) => console.error(e.message));
@@ -1320,8 +1314,7 @@ test("Owner control holds launches, approves once, cancels running work and reta
 
 test("Local owner can set a profile and review held runs from Home", async (t) => {
   const { server, calls } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   await signup(page, server.url);
   await page.evaluate(() => go("settings", 3));
@@ -1367,8 +1360,7 @@ test("Local owner can set a profile and review held runs from Home", async (t) =
 test("Run with no configured provider remains read only for a viewer", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const owner = await browser.newPage();
   await signup(owner, server.url);
   await owner.keyboard.press("n");
@@ -1418,8 +1410,7 @@ test("Run with no configured provider remains read only for a viewer", async (t)
 
 test("Lost agent admission and replayed result saves produce one turn and one task change", async t => {
   const {server, calls} = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(10000);
   await signup(page, server.url);
@@ -1470,8 +1461,7 @@ test("Lost agent admission and replayed result saves produce one turn and one ta
 
 test("Home links a running task across projects and agrees with handoff and each Dashboard", async (t) => {
   const { server, calls, release } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
   await signup(page, server.url);

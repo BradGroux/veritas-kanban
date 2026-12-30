@@ -37,11 +37,11 @@ For each missing mapping, record the source ID, affected count, protected archiv
 
 Use Node 24 or newer with the pinned pnpm for root checks. Use npm in each of the three package directories. For the earlier workspace use the [previous checkout](https://github.com/BradGroux/veritas-kanban/tree/4a72f7af945529eb6d6ea79640d2b9b99f5415e5).
 
-Run `pnpm check:public-docs`, `pnpm check:catalog` and `pnpm check:security-gates` from the root. Install dependencies separately in standalone/ and mac/. Use the version-specific verification commands above.
+Run `node --run check:local` from the root. It runs `check:public-docs`, `check:catalog` and `check:security-gates` in order and stops at the first failure. Each remains available through pnpm. Install dependencies separately in standalone/ and mac/. Use the version-specific verification commands above.
 
 ## GitHub workflow
 
-- GitHub CI is prohibited by current maintainer policy. Run verification locally. Existing workflow files and CI tier descriptions below are retained metadata; they do not authorize enabling, dispatching, rerunning, or requiring hosted jobs. Only a later explicit maintainer instruction changes this policy.
+- Run local checks first. Check workflow triggers before pushing, opening a PR or merging. Get maintainer approval before any remote test and verify results on the tested revision. Security Gates runs CodeQL and Gitleaks. Keep the full standalone suite local when test selection is uncertain. Do not add or enable workflows, change billing or require new checks without maintainer approval.
 
 - Use the authenticated GitHub CLI (`gh`) as the default interface for GitHub issues, pull
   requests, releases, workflow runs, and API calls.

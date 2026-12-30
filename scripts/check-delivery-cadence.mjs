@@ -46,6 +46,10 @@ export const CADENCE_CONTRACTS = {
       pattern: /Select local tests for the changed behavior and its dependencies/i,
     },
     {
+      description: 'full standalone fallback for uncertain changes',
+      pattern: /Run all standalone tests when selection is uncertain/i,
+    },
+    {
       description: 'test count is not a quality target',
       pattern: /Do not use raw test count as a quality measure/i,
     },

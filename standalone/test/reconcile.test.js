@@ -1,7 +1,8 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { planTasks } from "../public/reconcile.js";
-import { launch, signup, start, synced } from "./support.js";
+import { signup, start, synced } from "./support.js";
 
 function scenario() {
   const base = {
@@ -130,8 +131,7 @@ test("Bulk edits retain unrelated work and simultaneous creation allocates a sep
 async function pair(t) {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const context = await browser.newContext();
   context.setDefaultTimeout(5000);
   const a = await context.newPage(),
@@ -335,8 +335,7 @@ test("A competing work product keeps the other writer's version at phone width",
 test("Revoking membership during offline conflict review clears protected work on reconnect", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const owner = await browser.newPage();
   const editor = await browser.newPage();
   editor.setDefaultTimeout(12000);

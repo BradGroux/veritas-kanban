@@ -1,12 +1,12 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { launch, start, signup, synced } from "./support.js";
+import { start, signup, synced } from "./support.js";
 
 test("system appearance keeps drafts, keyboard focus and independent board preferences", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({ colorScheme: "light" });
   await signup(page, server.url);
   const settings = () => page.click('[data-a="go:settings"]');
@@ -57,8 +57,7 @@ test("system appearance keeps drafts, keyboard focus and independent board prefe
 test("navigation keeps keyboard labels and drafts across rail and drawer sizes", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({ reducedMotion: "reduce" });
   await signup(page, server.url);
   await page.click('[data-a="go:settings"]');
@@ -104,8 +103,7 @@ test("navigation keeps keyboard labels and drafts across rail and drawer sizes",
 test("First rendered workspace frames and stage labels follow the saved appearance", async t => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   for (const personal of [false, true]) {
     const page = await browser.newPage({ colorScheme: "light" });
     page.setDefaultTimeout(5000);

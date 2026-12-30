@@ -1,10 +1,11 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { storage, backupWorkspace, restoreWorkspace } from "../store.js";
-import { start, launch, credentials, signup, synced } from "./support.js";
+import { start, credentials, signup, synced } from "./support.js";
 import { linkError } from "../public/links.js";
 
 const edge = (target, kind = "dependsOn") => ({ v: 1, kind, target });
@@ -209,8 +210,7 @@ for (const personal of [false, true])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 320 : 1280, height: 860 },
       });
@@ -432,8 +432,7 @@ test("Command line and initialized MCP process share the web revision, access ch
     updated.revision + 1,
   );
   assert.deepEqual(state().shared.tasks[0].watchers, []);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(10000);
   await page.goto(server.url + "/tasks/VK-1");

@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readdir } from "node:fs/promises";
@@ -6,7 +7,6 @@ import { DatabaseSync } from "node:sqlite";
 import {
   legacyRoomReads,
   credentials,
-  launch,
   signup,
   start,
   synced,
@@ -16,8 +16,7 @@ import { storage, restoreWorkspace } from "../store.js";
 async function fixture(t, personal = false) {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({
     viewport: personal
       ? { width: 320, height: 812 }

@@ -1,9 +1,10 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { storage } from "../store.js";
-import { start, launch, synced, credentials } from "./support.js";
+import { start, synced, credentials } from "./support.js";
 
 async function fixture(t) {
   const host = await start();
@@ -179,8 +180,7 @@ async function capture(page, name) {
 }
 test("Mention picker, offline recipient, source task, mute and private delivery settings", async (t) => {
   const { host, db, sam, eli, reader, user, read } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   async function login(username, width) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     page.setDefaultTimeout(6500);
@@ -257,8 +257,7 @@ test("Mention picker, offline recipient, source task, mute and private delivery 
 
 test("Header Inbox restores a task, retries lost acknowledgements and checks stale targets", async (t) => {
   const { host, eli, sam, read, save } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const b = await browser.newPage({ viewport: { width: 320, height: 850 } });
   b.setDefaultTimeout(5000);
   await b.goto(host.url);
@@ -359,8 +358,7 @@ test("Watcher inbox isolates identical names, muted reconnects and removal befor
   const other = await fixture(t);
   assert.notEqual(read(sam).workspace, other.read(other.sam).workspace);
   const original = other.read(other.eli).prefs;
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const login = async username => {
     const page = await browser.newPage();
     page.setDefaultTimeout(6000);
@@ -447,8 +445,7 @@ test("Watcher inbox isolates identical names, muted reconnects and removal befor
 test("Demotion withdraws a live review request and allows reassignment", async t => {
   const { host, db, sam, eli, user, read, save } = await fixture(t);
   save(sam, (_, task) => { task.s = 2; task.reviewer = 1; });
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const login = async username => {
     const page = await browser.newPage();
     page.setDefaultTimeout(6000);

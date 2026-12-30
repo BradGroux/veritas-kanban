@@ -1,13 +1,13 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { launch, signup, start, synced } from "./support.js";
+import { signup, start, synced } from "./support.js";
 import { mkdir } from "node:fs/promises";
 
 async function setup(t, width, colorScheme) {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({
     viewport: { width, height: 850 },
     colorScheme,

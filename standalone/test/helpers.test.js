@@ -1,8 +1,9 @@
+import { browserFor } from "./browser-fixture.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile, mkdir } from "node:fs/promises";
 import { assignmentError, helperChoices } from "../public/assignments.js";
-import { launch, start, signup, synced } from "./support.js";
+import { start, signup, synced } from "./support.js";
 
 const accounts = ["owner", "member", "viewer", "removed", "reviewer"].map(
   (role, i) => ({ id: "a" + i, name: "Person " + i, role }),
@@ -142,8 +143,7 @@ for (const personal of [true, false])
         },
       );
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 320 : 1440, height: 910 },
         colorScheme: personal ? "dark" : "light",

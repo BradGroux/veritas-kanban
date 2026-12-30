@@ -1,10 +1,11 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { piProfile } from "../pi.js";
-import { launch, start, signup } from "./support.js";
+import { start, signup } from "./support.js";
 
 async function bundle(t, mode = "ok") {
   const dir = await mkdtemp(join(tmpdir(), "vk7-fixture-"));
@@ -84,8 +85,7 @@ test("Pi readiness is owner initiated and preserves existing local routes", asyn
     VERITAS_HARNESS_URL: "http://127.0.0.1:1/",
   });
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   await signup(page, host.url);
   let probes = 0;
@@ -169,8 +169,7 @@ test("Pi cleans up private profiles after version and permission failures", asyn
 test("Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting", async (t) => {
   const { createServer } = await import("node:http");
   const { synced } = await import("./support.js");
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   let calls = 0;
   const provider = createServer((req, res) => {
     calls++;

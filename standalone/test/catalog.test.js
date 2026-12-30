@@ -1,8 +1,9 @@
+import { browserFor } from "./browser-fixture.js";
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
-import { credentials, launch, start, signup, synced } from './support.js';
+import { credentials, start, signup, synced } from './support.js';
 import {
   guidance,
   starters,
@@ -78,8 +79,7 @@ for (const personal of [true, false])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 320 : 1280, height: 900 },
         colorScheme: personal ? 'dark' : 'light',
@@ -214,8 +214,7 @@ test('Other catalog starters complete offline and through a separate team review
 async function reviewStarters(t, include) {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const outcomes = {
     'pilot-offer': 'US terms, 3 May. Per workspace, 12 × $30 = $360. Annual price $300. Email advertised $90 off. Replace with $60. Help article said $60 but lacked a unit. Add per workspace. Offer page lacked a market. Add US. Keep the offer on hold until all three revisions are checked.',
     'pilot-supplier': 'Keep the current service. It costs $120 a month and exports every record. A costs $80 and B costs $100. Three articles repeat A’s 1 June announcement, a single origin. A could save $40 monthly but lacks a full export test. B lacks weekend support. Lee will compare A’s export with the source before we reconsider. No order placed.',

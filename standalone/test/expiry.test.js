@@ -1,16 +1,16 @@
+import { browserFor } from "./browser-fixture.js";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
-import { launch, signup, start } from "./support.js";
+import { signup, start } from "./support.js";
 
 for (const deadline of ["idle", "expires"]) {
   test("Quiet live browser returns to sign-in once after " + deadline, async (t) => {
     const server = await start();
     t.after(() => server.close());
-    const browser = await launch();
-    t.after(() => browser.close());
+    const browser = await browserFor(t);
     // Setup saves the first preferences and can schedule an HTTP refresh.
     // Start the quiet session in a new document with the same login cookie.
     const context = await browser.newContext();

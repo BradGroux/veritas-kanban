@@ -1,12 +1,12 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { launch, start, signup, synced } from "./support.js";
+import { start, signup, synced } from "./support.js";
 for (const width of [390, 1710])
   test("Workspace and project journeys at " + width, async (t) => {
     const server = await start();
     t.after(() => server.close());
-    const browser = await launch();
-    t.after(() => browser.close());
+    const browser = await browserFor(t);
     const page = await browser.newPage({ viewport: { width, height: 940 } }),
       errors = [];
     page.on("pageerror", (e) => {
@@ -155,8 +155,7 @@ for (const width of [390, 1710])
 test("Review, blocker, approval and stale edit across tabs", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const context = await browser.newContext(),
     page = await context.newPage();
   await signup(page, server.url);
@@ -206,8 +205,7 @@ test("Review, blocker, approval and stale edit across tabs", async (t) => {
 test("Inline type editing, ordering, highlight, switches and offline recovery", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage(),
     key = await signup(page, server.url);
   await page.click('[data-a="go:settings"]');

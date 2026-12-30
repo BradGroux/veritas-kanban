@@ -1,8 +1,9 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { credentials, launch, signup, start, synced } from "./support.js";
+import { credentials, signup, start, synced } from "./support.js";
 
 async function capture(page, file) {
   if (!process.env.DIAGNOSTICS_DIR) return;
@@ -52,8 +53,7 @@ for (const personal of [false, true])
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         colorScheme: personal ? "dark" : "light",
         viewport: personal
@@ -167,8 +167,7 @@ for (const personal of [false, true])
 test("A paused connection survives disconnect, catches up once and clears on removal", async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const owner = await browser.newPage(),
     user = await browser.newPage();
   await signup(owner, host.url);
@@ -233,8 +232,7 @@ test("A paused connection survives disconnect, catches up once and clears on rem
 test("offline reports contain only reviewed fields and expire on access changes", async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(6000);
   await page.goto(host.url + "/?personal");
