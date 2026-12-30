@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { submitLogin, start, launch, signup, synced, credentials } from "./support.js";
+import { submitLogin, start, signup, synced, credentials } from "./support.js";
 import {
   goalError,
   projectGoals,
@@ -493,12 +493,9 @@ test("Only distinct failed attempts for the same accessible task and check count
 
 for (const width of [320, 1440])
   test("Failed check links and recovery at " + width, async (t) => {
-    const server = await start(),
-      browser = await launch();
-    t.after(async () => {
-      await browser.close();
-      await server.close();
-    });
+    const server = await start();
+    t.after(() => server.close());
+    const browser = await browserFor(t);
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     page.setDefaultTimeout(6000);
     await signup(page, server.url);

@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { mkdir, readFile } from "node:fs/promises";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
-import { submitLogin, credentials, launch, signup, start, synced } from "./support.js";
+import { submitLogin, credentials, signup, start, synced } from "./support.js";
 
 test("History and change cursors share committed writes through retries, rollback, migration and recovery", async (t) => {
   const server = await start();
@@ -508,11 +508,7 @@ for (const engine of process.env.TEST_WEBKIT
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser =
-        engine === "chrome"
-          ? await launch()
-          : await webkit.launch({ executablePath: process.env.TEST_WEBKIT });
-      t.after(() => browser.close());
+      const browser = await browserFor(t, engine === "webkit" && webkit);
       const page = await browser.newPage();
       await page.goto(server.url + "/?personal");
       await page.waitForSelector("header");

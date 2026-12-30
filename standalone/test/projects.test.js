@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -52,9 +53,14 @@ async function fixture(t) {
   });
   return { server, db, owner, member, read, write };
 }
-async function open(t, server, auth, width = 1440) {
+async function freshBrowser(t) {
   const browser = await launch();
   t.after(() => browser.close());
+  return browser;
+}
+
+async function open(t, server, auth, width = 1440, acquire = browserFor) {
+  const browser = await acquire(t);
   const page = await browser.newPage({
     viewport: { width, height: 740 },
     reducedMotion: "reduce",
@@ -322,7 +328,7 @@ test("Personal project guide and pins work offline at phone width", async (t) =>
 
 test("Board defaults survive a browser restart, preserve overrides and stay private on shared devices", async (t) => {
   const { server, owner, member, read, db } = await fixture(t);
-  const page = await open(t, server, owner);
+  const page = await open(t, server, owner, 1440, freshBrowser);
   const press = (key) =>
     page
       .locator('[data-a="' + key + '"]:visible')
@@ -385,8 +391,7 @@ test("Board defaults survive a browser restart, preserve overrides and stay priv
   await synced(page);
   const state = await page.context().storageState();
   await page.context().browser().close();
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await freshBrowser(t);
   const next = await browser.newPage({
     storageState: state,
     viewport: { width: 390, height: 844 },

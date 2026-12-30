@@ -1,7 +1,8 @@
+import { browserFor } from "./browser-fixture.js";
 import { webkit } from "playwright";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { launch, start, signup, synced, credentials } from "./support.js";
+import { start, signup, synced, credentials } from "./support.js";
 import { storage } from "../store.js";
 
 for (const engine of process.env.TEST_WEBKIT
@@ -14,17 +15,9 @@ for (const engine of process.env.TEST_WEBKIT
         " board in " +
         engine,
       async (t) => {
-        const server = await start(),
-          browser =
-            engine === "chrome"
-              ? await launch()
-              : await webkit.launch({
-                  executablePath: process.env.TEST_WEBKIT,
-                });
-        t.after(async () => {
-          await browser.close();
-          await server.close();
-        });
+        const server = await start();
+        t.after(() => server.close());
+        const browser = await browserFor(t, engine === "webkit" && webkit);
         const page = await browser.newPage();
         page.setDefaultTimeout(12000);
         const errors = [];
