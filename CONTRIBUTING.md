@@ -97,8 +97,7 @@ veritas-kanban/
 
    Build `@veritas-kanban/shared` first and type-check its known consumers when
    a shared contract changes. Use `pnpm test` at an explicit integration,
-   critical-security, or release milestone, or when a maintainer explicitly
-   selects the `ci:full` gate. Critical coverage, E2E, desktop packaging, and
+   critical-security, or release milestone. Critical coverage, E2E, desktop packaging, and
    Docker contracts follow the same milestone boundary.
 
 4. Commit using [conventional commits](#commit-conventions).
@@ -107,7 +106,11 @@ veritas-kanban/
 
 ### Scope and Verification Budget
 
-Hosted GitHub Actions are disabled. Run focused checks locally and include commands, results and any gaps in the pull request. Missing hosted checks provide no test evidence. The workflow definitions describe the intended behavior if hosted execution resumes.
+Run focused checks locally first. Record commands, results and any gaps in the pull request. Verify Security Gates on the current revision.
+
+Run `node --run check:local` from the root with Node 24 or newer. It runs the documentation, catalog and security policy checks without starting pnpm or installing dependencies. Run `sh .husky/pre-commit` to check the staged change if your checkout has no hook runner. These checks do not run CodeQL, Gitleaks or application tests.
+
+When you cannot establish which standalone tests cover a change, run `npm test` from `standalone/` after `npm ci`. Browser tests can read static assets, launch servers and load files outside the JavaScript import graph. Keep the [integration checks](standalone/README.md#verification) and [release replay](docs/v7/RELEASE-AUDIT.md) separate.
 
 - Keep one independently shippable behavior per issue and pull request.
 - Split separable UI work, secondary integrations, refactors, and additional
@@ -116,15 +119,14 @@ Hosted GitHub Actions are disabled. Run focused checks locally and include comma
   verification effort becomes larger than the changed behavior.
 - Do not rerun an unchanged passing check after documentation, comments, or
   formatting-only edits.
-- Select local tests for the changed behavior and its dependencies. Treat `Select Test Scope` as the CI authority when hosted execution resumes.
+- Select local tests for the changed behavior and its dependencies. Run all standalone tests when selection is uncertain.
 
 - Do not wait for optional desktop artifacts, packaging previews, or release
   workflows unless the pull request changes that product boundary.
 - Test the behavior and meaningful failure modes. Do not use raw test count as
   a quality measure.
 - The dependency-free delivery cadence checker guards these rules in
-  pre-commit and the inactive CI scope-control job without installing packages or
-  running workspace tests.
+  pre-commit without installing packages or running workspace tests.
 
 ### Branch Merge Protocol
 
@@ -203,7 +205,7 @@ Before merging, verify the checks selected for the changed product boundary:
 - [ ] **Shared contracts, when changed:** New types are exported and known consumers type-check.
 - [ ] **Configuration, when changed:** Ports, URLs, timeouts, environment variables, CSP, and CORS behave in the affected modes.
 - [ ] **Frontend integration, when changed:** HTTP calls use shared helpers and location-sensitive behavior avoids hardcoded hosts.
-- [ ] **Milestone gate, when selected:** Complete build, typecheck, test, security, integration, E2E, or artifact checks required by `ci:full` or the release plan pass once.
+- [ ] **Milestone gate, when selected:** Complete build, typecheck, test, security, integration, E2E, or artifact checks required by the integration or release plan pass once.
 
 ### Environment Rules
 
@@ -350,50 +352,9 @@ Follow the existing conventions in `.eslintrc.*`, `.prettierrc`, and `tsconfig.j
 
 ### CI tiers
 
-These are configured triggers. They are inactive while hosted Actions are disabled.
+[Security Gates](.github/workflows/security.yml) runs CodeQL and Gitleaks on pull requests targeting main, pushes to main, Wednesdays at 09:17 UTC and manual dispatch. Both jobs run independently. Gitleaks uses Node from .nvmrc to check policy before downloading the verified scanner. Neither job installs project dependencies.
 
-| Trigger                                                                | Stable checks                                                   | Scope                                                                      |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Documentation-only pull request or merge                               | Static gates; test jobs record skip decisions                   | No workspace tests                                                         |
-| Ordinary code pull request or merge to `main`                          | `Lint & Type Check`, `Build`, `Security Audit`, scope recording | No workspace tests or coverage; affected packages remain visible           |
-| Pull request with `ci:full`                                            | Default checks plus every milestone test and artifact gate      | Complete unit, coverage, desktop, Docker, and applicable integration gates |
-| Nightly 08:00 UTC or manual `CI` dispatch with `test_scope=full`       | Static gates plus complete workspace and coverage gates         | Authoritative recurring or operator-selected milestone                     |
-| Manual `CI` dispatch with `test_scope=focused` and optional `base_sha` | Static gates plus `Changed Tests`                               | Explicit diagnostic slice for affected workspaces; no coverage ratchet     |
-| Manual `Desktop Artifacts` or `Docker Image Contract` dispatch         | Selected artifact or container contract                         | Explicit operator milestone outside a pull request                         |
-
-`Select Test Scope` is the decision record for each run. Its summary names the
-event, exact base/head range, changed-path count, selected tier, affected
-workspaces, and why `Changed Tests` or `Workspace Unit Tests` ran or skipped.
-Shared contracts, package manifests, lockfiles, storage implementations,
-desktop source, and known-workspace deletions are recorded as affected
-workspaces without launching tests. Build and typecheck remain
-whole-repository gates on every ordinary code pull request. The full workspace
-suite and release-grade artifact gates run at scheduled, explicit `ci:full`,
-critical integration/security, and release milestones.
-
-For pull requests, scope selection reads current labels through the read-only GitHub API and verifies that the PR head still matches the triggering commit. A missing API response or a different head fails selection rather than reporting a green test skip. Current labels can upgrade a stale event to full scope. A `ci:full` request already captured in an event remains full even if the label is subsequently removed.
-
-Concurrency separates captured full requests from ordinary events and binds them to the exact PR head. Removing `ci:full` changes new ordinary requests; it does not cancel an already requested full run. Cosmetic label changes cannot replace either run. Two full requests for the same head may supersede one another, but the replacement must still run full scope. Always inspect the selected tier and executed test steps, not only green job badges, before accepting milestone evidence.
-
-Run the selector contract locally with:
-
-```bash
-pnpm test:ci-scope
-```
-
-Release validation remains the final authority: clean-clone build, full unit
-and integration suites, applicable E2E, and signed artifact verification.
-
-The operational target for the default pull-request tier is under 10 minutes,
-with no workspace tests, coverage, or desktop/container packaging. This is a
-target rather than an SLA; dependency installation and hosted-runner
-availability still vary. Behavior changes should include coverage that the
-next declared milestone can exercise.
-
-Optional `Desktop Artifacts`, packaging previews, and release workflows are not
-merge blockers outside their path boundary. If one starts without providing
-evidence required by the pull request, continue based on required checks;
-maintainers may cancel the redundant run.
+The previous workspace selector and `ci:full` label no longer launch tests. Use the [standalone verification procedure](standalone/README.md#verification) and the applicable [Mac checks](mac/README.md#build-and-check) at integration. Keep full release acceptance separate.
 
 ## Questions?
 

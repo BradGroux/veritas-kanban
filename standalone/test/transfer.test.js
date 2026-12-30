@@ -230,7 +230,8 @@ for (const personal of [false, true])
         assert.deepEqual(await persisted(), cleared);
       }
       await upload(bytes);
-      await page.press("dialog .border", "Enter");
+      await page.getByRole("dialog", { name: "Import settings" })
+        .getByRole("button", { name: "Cancel", exact: true }).press("Enter");
       await page.waitForSelector("dialog", { state: "detached" });
       assert.deepEqual(await persisted(), cleared);
       await upload(bytes);

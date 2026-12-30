@@ -71,7 +71,7 @@ advance both the immutable commit and its release comment.
 
 ## Continuous Security Gates
 
-Hosted GitHub Actions are disabled. The `Security Gates` workflow defines CodeQL and gitleaks jobs for pull requests, main branch updates and weekly runs. Those definitions alone provide no scan results. Check repository rules and actual results before merging. Record any missing evidence privately.
+The `Security Gates` workflow defines CodeQL and gitleaks jobs for pull requests, main branch updates and weekly runs. Those definitions alone provide no scan results. Check repository rules and actual results before merging. Record any missing evidence privately.
 
 Run `pnpm check:security-gates` to check workflow policy and `pnpm check:gitleaks` to scan the reviewed tree and verify detection of a synthetic secret. Neither command runs hosted CodeQL.
 

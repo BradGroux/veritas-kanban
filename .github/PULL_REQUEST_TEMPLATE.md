@@ -28,8 +28,8 @@ Describe the tests you ran to verify your changes. Provide instructions so revie
 **Verification tier:**
 
 - [ ] Documentation or static checks only
-- [ ] Explicit focused diagnostic (manual workflow dispatch)
-- [ ] Full milestone gate (`ci:full`, critical security, integration, or release)
+- [ ] Explicit focused diagnostic (local test files)
+- [ ] Full milestone gate (critical security, integration, or release)
 
 **Why this tier is sufficient:** Explain the changed behavior, covered failure
 modes, and why broader gates are or are not required.

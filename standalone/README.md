@@ -283,7 +283,7 @@ Launch `node link-client.js mcp --assignments` to also expose `get_task_assignme
 
 ## Verification
 
-Hosted CI is disabled. Run `npm test` locally with Google Chrome installed and the OpenSSL command available. The private HTTPS test generates a temporary certificate and maps its test hostname to a disposable loopback proxy in Chrome. It exercises sign-in, task saves, WebSocket updates and revocation without activating a network route. Each test uses a disposable local database. For browser comparisons, keep the approved prototype at ../vk-redesign/Veritas.html and run the following.
+Security Gates does not run the browser suite. Use `npm run test:limited` on a busy machine to run the same suite with up to three files at once, matching the release replay. This can reduce browser contention but may take longer. Both commands print an early failure notice to stderr while the remaining files run. Use the final report and exit status to judge the result. Run `npm test` locally with Google Chrome installed and the OpenSSL command available. The private HTTPS test generates a temporary certificate and maps its test hostname to a disposable loopback proxy in Chrome. It exercises sign-in, task saves, WebSocket updates and revocation without activating a network route. Each test uses a disposable local database. For browser comparisons, keep the approved prototype at ../vk-redesign/Veritas.html and run the following.
 
 ```sh
 WIDTHS=320,390,640,768,1001,1040,1280,1440,1710 npm run visual

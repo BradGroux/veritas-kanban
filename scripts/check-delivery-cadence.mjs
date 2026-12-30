@@ -42,8 +42,8 @@ export const CADENCE_CONTRACTS = {
       pattern: /one independently shippable behavior per issue and pull request/i,
     },
     {
-      description: 'deterministic CI scope authority',
-      pattern: /Treat `Select Test Scope` as the CI authority/i,
+      description: 'full standalone fallback for uncertain changes',
+      pattern: /Run all standalone tests when selection is uncertain/i,
     },
     {
       description: 'test count is not a quality target',
