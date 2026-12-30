@@ -1,6 +1,8 @@
-pnpm check:security-artifacts
-pnpm check:actions-pinned
-pnpm check:tracked-ignore
+set -e
+
+node --run check:security-artifacts
+node --run check:actions-pinned
+node --run check:tracked-ignore
 node scripts/check-delivery-cadence.mjs
 node scripts/check-public-docs.mjs
 git diff --cached --check
