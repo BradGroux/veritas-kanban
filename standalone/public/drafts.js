@@ -5,6 +5,8 @@ const draftShelf = (() => {
   // Do not overwrite or delete a newer edit from a different tab.
   const superseded = new Set();
   window.addEventListener("storage", (event) => {
+    // Another tab can write before session.js runs. Startup reads the current shelf.
+    if (typeof ending === "undefined") return;
     if (ending || !session?.accounts || !event.key?.startsWith(prefix()))
       return;
     const key = event.key.slice(prefix().length);
