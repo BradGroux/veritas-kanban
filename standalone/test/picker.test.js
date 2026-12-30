@@ -1,7 +1,8 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { launch, start, signup, synced } from "./support.js";
+import { start, signup, synced } from "./support.js";
 import { assignmentError } from "../public/assignments.js";
 test("Step assignments require an available adapter and respect holds", () => {
   const t = {
@@ -36,8 +37,7 @@ for (const phone of [false, true])
         phone ? {} : { VERITAS_MODEL_URL: "http://127.0.0.1:1" },
       );
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: phone ? 320 : 1440, height: 900 },
         colorScheme: phone ? "dark" : "light",

@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -7,7 +8,6 @@ import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
 import {
   legacyRoomReads,
   start,
-  launch,
   synced,
   credentials,
 } from "./support.js";
@@ -210,8 +210,7 @@ async function shot(page, label) {
 }
 test("Board Chat stays in the right dock, preserves private drafts and recovers a dropped acknowledgement on mobile", async (t) => {
   const { server, member, db, user } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   async function signIn(username, width, dark) {
     const page = await browser.newPage({ viewport: { width, height: 820 } });
     page.setDefaultTimeout(6000);
@@ -329,8 +328,7 @@ test("Board Chat stays in the right dock, preserves private drafts and recovers 
 
 test("Private history, linked drafts, keyboard focus and shared drafts stay in their own project", async (t) => {
   const { server } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({
     viewport: { width: 1440, height: 860 },
     reducedMotion: "reduce",
@@ -483,8 +481,7 @@ test("Task Chat follows next and previous without moving drafts, scroll or a del
     });
   for (let i = 0; i < 26; i++) post("First thread " + i, 1);
   post("Second only", 2);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({
     viewport: { width: 1440, height: 820 },
     colorScheme: "light",
@@ -567,8 +564,7 @@ test("Task Chat follows next and previous without moving drafts, scroll or a del
 
 test("Board Chat retries the same linked message after a network outage", async (t) => {
   const { server, call, member } = await fixture(t);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({ viewport: { width: 320, height: 820 } });
   page.setDefaultTimeout(8000);
   await page.goto(server.url);
@@ -663,8 +659,7 @@ test("A task chat link restores the first unread message across pages and leaves
   post("Sibling", 2);
   await call(member, message(0, "My update", 1));
   for (let i = 0; i < 55; i++) post("Pending " + i);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(server.url);

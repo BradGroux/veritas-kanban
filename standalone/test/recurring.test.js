@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -6,7 +7,7 @@ import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
 import { intervals } from "../public/recurrence.js";
-import { credentials, signup, start, launch, synced } from "./support.js";
+import { credentials, signup, start, synced } from "./support.js";
 
 test("Schedules, sampled queues and reports commit once, survive restart and respect permissions", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "vk-rules-"));
@@ -134,8 +135,7 @@ for (const personal of [false, true])
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: personal
           ? { width: 390, height: 844 }

@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import { recordedResult } from "../public/history.js";
 import { evidenceState } from "../public/gates.js";
 import test from "node:test";
@@ -87,8 +88,7 @@ for (const personal of [true, false])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         colorScheme: personal ? "dark" : "light",
         viewport: { width: personal ? 320 : 1440, height: 900 },
@@ -737,8 +737,7 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   const user = () => store.session(owner.key);
   const { code } = store.admin(user(), "invite", { label: "Editor" });
   const editor = await store.auth("join", { ...credentials, username: "editor", code });
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(server.url);

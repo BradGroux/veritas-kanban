@@ -1,7 +1,8 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { launch, start, synced, signup, credentials } from "./support.js";
+import { start, synced, signup, credentials } from "./support.js";
 import { storage } from "../store.js";
 import { recoveryLabel } from "../public/archive.js";
 
@@ -80,8 +81,7 @@ for (const personal of [true, false])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const width = personal ? 320 : 1440;
       const page = await browser.newPage({
         viewport: { width, height: 820 },
@@ -204,8 +204,7 @@ for (const personal of [true, false])
 test("Bulk archive starts both deadlines and expiration leaves files in place", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({ viewport: { width: 390, height: 820 } });
   page.setDefaultTimeout(5000);
   await page.goto(server.url + "/?personal");

@@ -1,8 +1,9 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
-import { start, launch, signup, synced, credentials } from "./support.js";
+import { start, signup, synced, credentials } from "./support.js";
 
 // The server timestamps timer events. Keep both ends of the live hour
 // in today's report, even when running near local midnight.
@@ -20,8 +21,7 @@ for (const { personal, midnight } of [
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 320 : 1440, height: 900 },
         timezoneId: midnight ? "America/Los_Angeles" : daytime,
@@ -177,8 +177,7 @@ for (const { personal, midnight } of [
 test("Legacy report paths and Home open the same scoped trends on personal and shared boards", async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   for (const personal of [false, true]) {
     const page = await browser.newPage();
     page.setDefaultTimeout(5000);

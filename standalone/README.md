@@ -283,6 +283,10 @@ Launch `node link-client.js mcp --assignments` to also expose `get_task_assignme
 
 ## Verification
 
+For repeated Chrome cases in a Node test file, use `await browserFor(t)` from `test/browser-fixture.js`. Each call to `newPage()` gets its own profile. Use `newContext()` when several tabs need the same profile. Open additional profiles through the fixture so the test closes them on exit. Only the Chrome process survives between cases, and Node closes it at the end of the file. Keep `launch()` from `test/support.js` for process restarts, dedicated browsers and engine comparisons. Keep the default file isolation enabled.
+
+Run the complete suite when a change affects shared setup or its dependencies are unclear. The [verification measurements](https://github.com/BradGroux/veritas-kanban/issues/2551) separate local browser setup from hosted check times.
+
 Security Gates does not run the browser suite. Use `npm run test:limited` on a busy machine to run the same suite with up to three files at once, matching the release replay. This can reduce browser contention but may take longer. Both commands print an early failure notice to stderr while the remaining files run. Use the final report and exit status to judge the result. Run `npm test` locally with Google Chrome installed and the OpenSSL command available. The private HTTPS test generates a temporary certificate and maps its test hostname to a disposable loopback proxy in Chrome. It exercises sign-in, task saves, WebSocket updates and revocation without activating a network route. Each test uses a disposable local database. For browser comparisons, keep the approved prototype at ../vk-redesign/Veritas.html and run the following.
 
 ```sh

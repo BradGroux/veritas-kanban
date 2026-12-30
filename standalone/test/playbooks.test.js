@@ -1,7 +1,8 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { start, launch, signup, synced, credentials } from "./support.js";
+import { start, signup, synced, credentials } from "./support.js";
 
 for (const personal of [false, true])
   test(
@@ -11,8 +12,7 @@ for (const personal of [false, true])
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         colorScheme: personal ? "dark" : "light",
         viewport: { width: personal ? 390 : 1440, height: 880 },
