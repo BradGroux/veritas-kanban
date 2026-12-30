@@ -109,6 +109,10 @@ veritas-kanban/
 
 Hosted GitHub Actions are disabled. Run focused checks locally and include commands, results and any gaps in the pull request. Missing hosted checks provide no test evidence. The workflow definitions describe the intended behavior if hosted execution resumes.
 
+Run `node --run check:local` from the root with Node 24 or newer. It runs the documentation, catalog and security policy checks without starting pnpm or installing dependencies. Run `sh .husky/pre-commit` to check the staged change if your checkout has no hook runner. These checks do not run CodeQL, Gitleaks or application tests.
+
+When you cannot establish which standalone tests cover a change, run `npm test` from `standalone/` after `npm ci`. Browser tests can read static assets, launch servers and load files outside the JavaScript import graph. Keep the [integration checks](standalone/README.md#verification) and [release replay](docs/v7/RELEASE-AUDIT.md) separate.
+
 - Keep one independently shippable behavior per issue and pull request.
 - Split separable UI work, secondary integrations, refactors, and additional
   hardening into linked follow-up issues before implementing them.

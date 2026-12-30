@@ -36,7 +36,7 @@ For each missing mapping, record the source ID, affected count, protected archiv
 
 Use Node 24 or newer with the pinned pnpm for root checks. The standalone and Mac packages have independent npm locks. For the earlier workspace use the [previous checkout](https://github.com/BradGroux/veritas-kanban/tree/4a72f7af945529eb6d6ea79640d2b9b99f5415e5).
 
-Run `pnpm check:public-docs`, `pnpm check:catalog` and `pnpm check:security-gates` from the root. Install dependencies separately in standalone/ and mac/. Use the version-specific verification commands above.
+Run `node --run check:local` from the root. It runs `check:public-docs`, `check:catalog` and `check:security-gates` in order and stops at the first failure. Each remains available through pnpm. Install dependencies separately in standalone/ and mac/. Use the version-specific verification commands above.
 
 ## GitHub workflow
 
