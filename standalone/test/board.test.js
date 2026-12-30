@@ -1,24 +1,16 @@
+import { browserFor } from "./browser-fixture.js";
 import { webkit } from "playwright";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { credentials, start, launch, signup, synced } from "./support.js";
+import { credentials, start, signup, synced } from "./support.js";
 
 async function setup(t, width = 1440, engine) {
   const server = await start();
-  let browser;
-  t.after(async () => {
-    try {
-      await browser?.close();
-    } finally {
-      await server.close();
-    }
-  });
-  browser = engine
-    ? await engine.launch({ executablePath: process.env.TEST_WEBKIT })
-    : await launch();
+  t.after(() => server.close());
+  const browser = await browserFor(t, engine);
   const context = await browser.newContext({
     viewport: { width, height: 860 },
     hasTouch: width < 500,
@@ -67,7 +59,7 @@ async function setup(t, width = 1440, engine) {
     commit();
   });
   await synced(page);
-  return { page, server, context };
+  return { page, server, context, browser };
 }
 async function shot(page, name) {
   if (!process.env.BOARD_DIR) return;
@@ -451,7 +443,7 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
   test(
     "Phone recovery and stable List rows on " + (engine ? "WebKit" : "Chrome"),
     async (t) => {
-      const { page, context, server } = await setup(t, 320, engine);
+      const { page, context, server, browser } = await setup(t, 320, engine);
       page.setDefaultTimeout(8500);
       if (engine) await page.evaluate(() => action("theme"));
       await page.tap('[data-a="column:1"]');
@@ -600,7 +592,7 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
       );
       await page.reload();
       await page.waitForSelector(".gate [name=username]");
-      await phoneSignIn(context, server);
+      await phoneSignIn(browser, server);
       assert.equal(await page.locator(".task-row").count(), 0);
     },
   );
@@ -830,13 +822,13 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
     );
   }
 
-async function phoneSignIn(context, server) {
+async function phoneSignIn(browser, server) {
   for (const [width, height] of [
     [320, 430],
     [430, 280],
     [640, 280],
   ]) {
-    const phone = await context.browser().newPage({
+    const phone = await browser.newPage({
       viewport: { width, height },
       hasTouch: true,
       reducedMotion: "reduce",

@@ -2,7 +2,7 @@ import { after } from "node:test";
 import { launch } from "./support.js";
 
 // Node runs each test file in its own process. Share only the executable.
-// Tests that exercise browser shutdown or choose an engine use launch directly.
+// Keep process restart tests and explicit WebKit runs on dedicated browsers.
 let pending;
 async function open() {
   const browser = await launch();
@@ -16,7 +16,12 @@ after(async () => {
   await browser?.close();
 });
 
-export async function browserFor(t) {
+export async function browserFor(t, webkit) {
+  if (webkit) {
+    const browser = await webkit.launch({ executablePath: process.env.TEST_WEBKIT });
+    t.after(() => browser.close());
+    return browser;
+  }
   const browser = await (pending ??= open().catch((error) => {
     pending = undefined;
     throw error;

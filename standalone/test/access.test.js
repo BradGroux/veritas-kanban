@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import { request } from "node:http";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +11,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { WebSocket } from "ws";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
-import { readPrivateFixture, credentials, launch, signup, start, synced } from "./support.js";
+import { readPrivateFixture, credentials, signup, start, synced } from "./support.js";
 
 function temporary(t) {
   const path = mkdtempSync(join(tmpdir(), "vk7-access-"));
@@ -302,8 +303,7 @@ test(
 test("Open browsers receive assignments and lose access after removal or password change", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const a = await browser.newPage(),
     b = await browser.newPage(),
     other = await browser.newPage();
@@ -431,12 +431,9 @@ test("Browser management restricts session visibility and sign-out across roles 
 });
 
 test("Confirmed sign-out clears only the chosen connected browser", async (t) => {
-  const server = await start(),
-    browser = await launch();
-  t.after(async () => {
-    await browser.close();
-    await server.close();
-  });
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
   const primary = await browser.newPage({
     viewport: { width: 320, height: 900 },
     colorScheme: "dark",

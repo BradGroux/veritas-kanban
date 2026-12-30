@@ -1,8 +1,9 @@
+import { browserFor } from "./browser-fixture.js";
 import { webkit } from "playwright";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { start, launch, signup, synced } from "./support.js";
+import { start, signup, synced } from "./support.js";
 for (const engine of process.env.TEST_WEBKIT
   ? ["chrome", "webkit"]
   : ["chrome"])
@@ -13,17 +14,9 @@ for (const engine of process.env.TEST_WEBKIT
         " in " +
         engine,
       async (t) => {
-        const server = await start(),
-          browser =
-            engine === "chrome"
-              ? await launch()
-              : await webkit.launch({
-                  executablePath: process.env.TEST_WEBKIT,
-                });
-        t.after(async () => {
-          await browser.close();
-          await server.close();
-        });
+        const server = await start();
+        t.after(() => server.close());
+        const browser = await browserFor(t, engine === "webkit" && webkit);
         const p = await browser.newPage();
         p.setDefaultTimeout(12000);
         p.on("pageerror", (err) => console.error(err.message));
@@ -121,12 +114,9 @@ for (const engine of process.env.TEST_WEBKIT
     );
 
 test("Library menu and SOP labels stay together on a small screen", async (t) => {
-  const server = await start(),
-    browser = await launch();
-  t.after(async () => {
-    await browser.close();
-    await server.close();
-  });
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
   const p = await browser.newPage({ viewport: { width: 320, height: 750 } });
   p.setDefaultTimeout(5000);
   await p.goto(server.url + "/?personal");
