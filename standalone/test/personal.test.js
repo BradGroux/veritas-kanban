@@ -1,7 +1,7 @@
 import { browserFor } from "./browser-fixture.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { start, signup, synced } from "./support.js";
+import { credentials, start, signup, submitLogin, synced } from "./support.js";
 
 test("Personal work stays in this browser through reload, offline edits and workspace changes", async (t) => {
   const server = await start();
@@ -201,7 +201,6 @@ test("Personal Settings and shell offer the same optional team switch offline", 
 });
 
 test("Shared device deep links clear task names and counts on logout, removal and reload", async (t) => {
-  const { credentials } = await import("./support.js");
   const { storage } = await import("../store.js");
   const server = await start();
   t.after(() => server.close());
@@ -215,10 +214,7 @@ test("Shared device deep links clear task names and counts on logout, removal an
   const page = await browser.newPage();
   page.setDefaultTimeout(9000);
   const login = async name => {
-    await page.fill("[name=username]", name);
-    await page.fill("[name=password]", credentials.password);
-    await page.click(".gate .primary");
-    await page.waitForSelector("header");
+    await submitLogin(page, name);
     await synced(page);
   };
   const locked = async () => {
@@ -279,7 +275,6 @@ test("Denied workspace switch keeps the authorized draft and subscription until 
   await page.waitForFunction(() => live?.readyState === 1);
   const current = sockets.at(-1);
   // Observe departure from another member. Navigation destroys the first page's event listeners.
-  const { credentials } = await import("./support.js");
   const { code } = await page.evaluate(() => api("invite", { label: "Observer" }));
   const observer = await browser.newPage();
   observer.setDefaultTimeout(9000);

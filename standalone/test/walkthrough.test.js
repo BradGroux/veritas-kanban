@@ -411,11 +411,9 @@ async function walkthrough(t, engine) {
     await click(user, "open:" + sharedId);
     assert.equal(await user.evaluate(() => task().decision), "Approved");
     await click(user, "taskSop");
-    assert.match(await user.innerText(".screen"), /Version 1/);
-    assert.doesNotMatch(
-      await user.innerText(".screen"),
-      /Check regional taxes before launch/,
-    );
+    const firstVersion = await user.innerText(".screen");
+    assert.match(firstVersion, /Version 1/);
+    assert.doesNotMatch(firstVersion, /Check regional taxes before launch/);
     if (recording) await recording();
     await user.keyboard.press("Escape");
     assert.ok(
@@ -527,10 +525,12 @@ async function walkthrough(t, engine) {
       );
     }
   }
-  assert.match(await details.first().innerText(), /Retry\./);
-  assert.doesNotMatch(await details.first().innerText(), /First attempt/);
-  assert.match(await details.last().innerText(), /First attempt/);
-  assert.doesNotMatch(await details.last().innerText(), /Retry\./);
+  const latestAttempt = await details.first().innerText();
+  assert.match(latestAttempt, /Retry\./);
+  assert.doesNotMatch(latestAttempt, /First attempt/);
+  const earlierAttempt = await details.last().innerText();
+  assert.match(earlierAttempt, /First attempt/);
+  assert.doesNotMatch(earlierAttempt, /Retry\./);
   const decisions = user.locator("article .entry.decision > div > small");
   assert.deepEqual(
     await decisions.allTextContents(),

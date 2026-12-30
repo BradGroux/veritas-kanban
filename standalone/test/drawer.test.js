@@ -231,9 +231,10 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
   await page.waitForSelector(".detail");
   assert.equal(await page.evaluate(() => task().id), 3);
   await click("section:Results");
-  assert.match(await page.innerText(".detail"), /Delivered · Version 2/);
-  assert.match(await page.innerText(".detail"), /Draft/);
-  assert.match(await page.innerText(".detail"), /Approved/);
+  const deliveryText = await page.innerText(".detail");
+  assert.match(deliveryText, /Delivered · Version 2/);
+  assert.match(deliveryText, /Draft/);
+  assert.match(deliveryText, /Approved/);
   await page.locator(".detail summary").last().click();
   assert.match(
     await page.innerText(".detail details"),
@@ -649,8 +650,9 @@ for (const width of [320, 1440])
         .press("Enter");
       await page.waitForSelector(".decision:focus details[open]");
       const proof = page.locator("vk-decisions details[open]");
-      assert.match(await proof.innerText(), /Friday was wrong/);
-      assert.doesNotMatch(await proof.innerText(), /Monday/);
+      const initialProof = await proof.innerText();
+      assert.match(initialProof, /Friday was wrong/);
+      assert.doesNotMatch(initialProof, /Monday/);
       await page.reload();
       await page.waitForSelector("vk-decisions details[open]");
       assert.match(await proof.innerText(), /Friday was wrong/);
@@ -720,8 +722,9 @@ for (const width of [320, 1440])
       await capture(page, "decision-" + width);
       await proof.getByText("Attempt 1", { exact: true }).press("Enter");
       const prior = page.locator("[data-result]:focus");
-      assert.match(await prior.innerText(), /Friday was wrong/);
-      assert.doesNotMatch(await prior.innerText(), /Monday confirmed/);
+      const previousProof = await prior.innerText();
+      assert.match(previousProof, /Friday was wrong/);
+      assert.doesNotMatch(previousProof, /Monday confirmed/);
       await prior.getByText(/^Changes requested ·/).press("Enter");
       await page.waitForSelector('.decision[data-outcome="returned"]:focus details[open]');
       assert.match(await proof.innerText(), /Friday was wrong/);
@@ -732,8 +735,9 @@ for (const width of [320, 1440])
         .getByText("View evidence")
         .press("Enter");
       await page.waitForSelector(".decision:focus details[open]");
-      assert.match(await proof.innerText(), /Monday confirmed/);
-      assert.doesNotMatch(await proof.innerText(), /Friday/);
+      const updatedProof = await proof.innerText();
+      assert.match(updatedProof, /Monday confirmed/);
+      assert.doesNotMatch(updatedProof, /Friday/);
       await proof.getByText("Attempt 2", { exact: true }).press("Enter");
       await page.waitForSelector("[data-result]:focus");
       assert.match(

@@ -5,8 +5,8 @@ import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
+  joinAsEli,
   legacyRoomReads,
-  credentials,
   signup,
   start,
   synced,
@@ -30,8 +30,8 @@ async function fixture(t, personal = false) {
   if (personal) {
     await page.goto(host.url + "/?personal");
     await page.waitForSelector("header");
+    await synced(page);
   } else await signup(page, host.url);
-  await synced(page);
   await page.evaluate(() => {
     for (let id = 1; id <= 54; id++)
       db.tasks.push({
@@ -135,20 +135,7 @@ test("Activity reconnect replaces rows and revocation clears previous links", as
   const code = await owner.evaluate(
     async () => (await api("invite", { label: "Eli" })).code,
   );
-  await user.goto(host.url);
-  await user.click("[data-mode=join]");
-  for (const [key, value] of Object.entries({
-    ...credentials,
-    name: "Eli Park",
-    username: "elipark",
-    confirm: credentials.password,
-    code,
-  }))
-    await user.fill("[name=" + key + "]", value);
-  await user.click(".gate .primary");
-  await user.click("text=I saved my key");
-  await user.waitForSelector("header");
-  await synced(user);
+  await joinAsEli(user, host.url, code);
   const id = await user.evaluate(() => db.accounts[me].id);
   await user.evaluate(() => {
     db.tasks[1].title = "Eli edit";

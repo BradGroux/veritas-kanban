@@ -245,8 +245,9 @@ for (const personal of [true, false])
         .filter({ hasText: 'Review new pricing ·' })
         .first()
         .press('Enter');
-      assert.match(await page.locator('main').innerText(), /Recovery verified/);
-      assert.match(await page.locator('main').innerText(), /v1 · Applied/);
+      const recoveryText = await page.locator('main').innerText();
+      assert.match(recoveryText, /Recovery verified/);
+      assert.match(recoveryText, /v1 · Applied/);
       const mismatch = await page.evaluate(() => {
         const previous = db.deliveries;
         try {

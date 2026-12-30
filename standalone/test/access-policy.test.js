@@ -4,7 +4,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { storage } from "../store.js";
 import { reviewEvidence } from "../public/review.js";
-import { start, launch, credentials } from "./support.js";
+import { submitLogin, start, launch, credentials } from "./support.js";
 
 test("Compare task, reviewer, workspace and token authority without editing access", async (t) => {
   const { workspaceActionAllowed } = await import("../public/access.js");
@@ -89,10 +89,7 @@ test("Compare task, reviewer, workspace and token authority without editing acce
     const page = await browser.newPage();
     page.setDefaultTimeout(5000);
     await page.goto(host.url + "/#settings/multi-user");
-    await page.fill("[name=username]", account.username);
-    await page.fill("[name=password]", credentials.password);
-    await page.click(".gate .primary");
-    await page.waitForSelector("header");
+    await submitLogin(page, account.username);
     const open = async () => {
       await page.goto(host.url + "/#settings/multi-user");
       const summary = page.locator(".policy-preview summary");
@@ -105,8 +102,9 @@ test("Compare task, reviewer, workspace and token authority without editing acce
       await page.selectOption("[data-operation]", key);
       const scoped = ["complete", "approve"].includes(key);
       const policy = page.locator("vk-policy");
-      assert.match(await policy.innerText(), scoped ? /Field guide · VK-1[\s\S]*Eligible reviewer · Eli Park · @reviewer/ : /Current workspace/);
-      assert.match(await policy.innerText(), /Preview only/);
+      const policyText = await policy.innerText();
+      assert.match(policyText, scoped ? /Field guide · VK-1[\s\S]*Eligible reviewer · Eli Park · @reviewer/ : /Current workspace/);
+      assert.match(policyText, /Preview only/);
       for (const [i, expected] of outcomes.entries()) {
         const id = i === 5 ? "agent" : String(i);
         await page.selectOption("[data-actor]", id);
@@ -143,10 +141,7 @@ test("Compare task, reviewer, workspace and token authority without editing acce
     });
     page.setDefaultTimeout(5000);
     await page.goto(host.url);
-    await page.fill("[name=username]", name);
-    await page.fill("[name=password]", credentials.password);
-    await page.click(".gate .primary");
-    await page.waitForSelector("header");
+    await submitLogin(page, name);
     if (width === 320)
       await page.evaluate(() => {
         db.dark = true;

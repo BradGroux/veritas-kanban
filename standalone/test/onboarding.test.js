@@ -86,15 +86,13 @@ test("Getting started opens with the steps and About remains accessible from set
       const opener = page.locator("aside [data-about]");
       await opener.press("Enter");
       await aligned(dialog);
+      const dialogText = await dialog.innerText();
       assert.match(
-        await dialog.innerText(),
+        dialogText,
         /Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy/,
       );
-      assert.match(
-        await dialog.innerText(),
-        /Veritas in actis. Truth in action./,
-      );
-      assert.match(await dialog.innerText(), /Brad Groux/);
+      assert.match(dialogText, /Veritas in actis. Truth in action./);
+      assert.match(dialogText, /Brad Groux/);
       assert.deepEqual(
         await dialog
           .locator("a")

@@ -94,8 +94,9 @@ for (const personal of [false, true])
       );
       assert.match(await rows.first().innerText(), /Missing key/);
       const today = page.locator('section > [data-a="open:2"]');
-      assert.match(await today.innerText(), /Second/);
-      assert.match(await today.innerText(), /Today/);
+      const todayText = await today.innerText();
+      assert.match(todayText, /Second/);
+      assert.match(todayText, /Today/);
       assert.equal(
         await page.evaluate(
           () => document.documentElement.scrollWidth > innerWidth,

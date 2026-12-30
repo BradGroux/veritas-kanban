@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { mkdir, readFile } from "node:fs/promises";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
-import { credentials, launch, signup, start, synced } from "./support.js";
+import { submitLogin, credentials, launch, signup, start, synced } from "./support.js";
 
 test("History and change cursors share committed writes through retries, rollback, migration and recovery", async (t) => {
   const server = await start();
@@ -465,10 +465,7 @@ test("Role changes and removal apply to history, restore and cursor reads", asyn
   const page = await browser.newPage();
   page.setDefaultTimeout(6000);
   await page.goto(server.url);
-  await page.fill("[name=username]", "editor");
-  await page.fill("[name=password]", credentials.password);
-  await page.click(".gate .primary");
-  await page.waitForSelector("header");
+  await submitLogin(page, "editor");
   await page.goto(server.url + "/#task/1");
   await page.fill("[data-form=comment] input", "Private note before a demotion");
   await page.click(".activity-history");

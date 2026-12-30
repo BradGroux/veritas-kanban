@@ -336,9 +336,10 @@ for (const personal of [false, true])
       await click("section:Workflow");
       assert.deepEqual(await page.evaluate(() => task()), active);
       assert.equal(await controlsPanel.evaluate(el => el.open), false);
-      assert.match(await page.innerText(".workflow"), /Prepare event · v1/);
-      assert.match(await page.innerText(".workflow"), /Confirm the venue/);
-      assert.doesNotMatch(await page.innerText(".workflow"), /Confirm the stage/);
+      const workflowText = await page.innerText(".workflow");
+      assert.match(workflowText, /Prepare event · v1/);
+      assert.match(workflowText, /Confirm the venue/);
+      assert.doesNotMatch(workflowText, /Confirm the stage/);
       await page.locator(".workflow").getByText("Running", { exact: true }).waitFor();
       await open();
       await click("startSop:3");
