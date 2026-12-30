@@ -106,8 +106,9 @@ test("Team cards, compact and list follow human review, live assignment and read
   const a = await login(credentials.username, 1440),
     b = await login("eli", 1200);
   const card = '.card[data-a="open:3"]';
-  assert.match(await a.innerText(card), /Waiting for Eli Park to review/);
-  assert.match(await a.innerText(card), /Agent · Veritas/);
+  const ownerCard = await a.innerText(card);
+  assert.match(ownerCard, /Waiting for Eli Park to review/);
+  assert.match(ownerCard, /Agent · Veritas/);
   assert.match(await a.innerText(".board"), /Completed/);
   await verify(a, "desktop");
   const density = async (page) => {
@@ -155,8 +156,9 @@ test("Team cards, compact and list follow human review, live assignment and read
   await density(a);
   await b.selectOption("[name=filter]", "1");
   await synced(b);
-  assert.match(await b.innerText(card), /Needs your review/);
-  assert.match(await b.innerText(card), /Watching/);
+  const reviewerCard = await b.innerText(card);
+  assert.match(reviewerCard, /Needs your review/);
+  assert.match(reviewerCard, /Watching/);
   await b.click("[data-a=options]");
   await b.click("[data-a=density]");
   await synced(b);
@@ -196,8 +198,9 @@ test("Team cards, compact and list follow human review, live assignment and read
   });
   await synced(b);
   await b.setViewportSize({ width: 320, height: 900 });
-  assert.doesNotMatch(await b.innerText("main"), /Reviewer · You/);
-  assert.match(await b.innerText("main"), /Needs a reviewer/);
+  const reassignedView = await b.innerText("main");
+  assert.doesNotMatch(reassignedView, /Reviewer · You/);
+  assert.match(reassignedView, /Needs a reviewer/);
   await verify(b, "phone");
   await b.click(row);
   assert.ok(await b.isDisabled(draft));

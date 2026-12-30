@@ -216,8 +216,9 @@ test("Mention picker, offline recipient, source task, mute and private delivery 
   await b.waitForSelector("header");
   await b.evaluate(() => go("inbox"));
   await b.waitForSelector(".task-alert");
-  assert.match(await b.innerText(".task-alert"), /Mentioned you/);
-  assert.doesNotMatch(await b.innerText(".task-alert"), /Please check/);
+  const alertText = await b.innerText(".task-alert");
+  assert.match(alertText, /Mentioned you/);
+  assert.doesNotMatch(alertText, /Please check/);
   await capture(b, "phone");
   await b.getByText("Snooze 1h", { exact: true }).click();
   assert.deepEqual(

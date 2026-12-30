@@ -102,8 +102,9 @@ test("Compare task, reviewer, workspace and token authority without editing acce
       await page.selectOption("[data-operation]", key);
       const scoped = ["complete", "approve"].includes(key);
       const policy = page.locator("vk-policy");
-      assert.match(await policy.innerText(), scoped ? /Field guide · VK-1[\s\S]*Eligible reviewer · Eli Park · @reviewer/ : /Current workspace/);
-      assert.match(await policy.innerText(), /Preview only/);
+      const policyText = await policy.innerText();
+      assert.match(policyText, scoped ? /Field guide · VK-1[\s\S]*Eligible reviewer · Eli Park · @reviewer/ : /Current workspace/);
+      assert.match(policyText, /Preview only/);
       for (const [i, expected] of outcomes.entries()) {
         const id = i === 5 ? "agent" : String(i);
         await page.selectOption("[data-actor]", id);

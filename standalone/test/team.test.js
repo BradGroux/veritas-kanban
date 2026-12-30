@@ -157,8 +157,9 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await b.click("[data-form=comment] button");
   await synced(b);
   await a.evaluate(() => refresh());
-  assert.match(await a.innerText("main"), /Eli Park/);
-  assert.match(await a.innerText("main"), /Ready/);
+  const memberText = await a.innerText("main");
+  assert.match(memberText, /Eli Park/);
+  assert.match(memberText, /Ready/);
   await b.click("[data-a=theme]");
   await synced(b);
   await a.evaluate(() => refresh());

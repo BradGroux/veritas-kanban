@@ -178,11 +178,12 @@ for (const personal of [true, false])
       await record(1, "npm test — 3 passed");
       await act("section:Results");
       const trail = page.locator(".verification");
+      const trailText = await trail.innerText();
       assert.match(
-        await trail.innerText(),
+        trailText,
         /Missing result[\s\S]*Attempt 2[\s\S]*Superseded · Failed[\s\S]*Attempt 1/,
       );
-      assert.doesNotMatch(await trail.innerText(), /Eli reviewed/);
+      assert.doesNotMatch(trailText, /Eli reviewed/);
       const attempts = trail.locator("[data-result]");
       assert.equal(
         await attempts.last().locator('a[target="_blank"], button').count(),

@@ -228,8 +228,9 @@ for (const personal of [false, true])
       await page.waitForFunction(() => db.recurring.length === 2);
       assert.equal(await page.evaluate(() => db.tasks.length), 1);
       await page.locator('[data-a^="schedulePosts:"]').first().click();
-      assert.match(await page.innerText("main"), /Queue monitor/);
-      assert.match(await page.innerText("main"), /Scheduled report/);
+      const recurringText = await page.innerText("main");
+      assert.match(recurringText, /Queue monitor/);
+      assert.match(recurringText, /Scheduled report/);
       assert.deepEqual(errors, []);
     },
   );

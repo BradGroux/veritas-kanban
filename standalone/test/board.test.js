@@ -335,8 +335,9 @@ test("List updates the same next line on resolve, checklist reorder, completion 
   await first.getByText("In progress").waitFor({ timeout: 9000 });
   await expectNext("Confirm launch");
   assert.ok(await first.evaluate((el) => document.activeElement === el));
-  assert.match(await first.innerText(), /Sam Lee/);
-  assert.match(await first.innerText(), /Overdue/);
+  const firstRow = await first.innerText();
+  assert.match(firstRow, /Sam Lee/);
+  assert.match(firstRow, /Overdue/);
   assert.equal(await page.locator(".task-row").count(), 3);
   await other.evaluate(() => {
     task().checks.reverse();
