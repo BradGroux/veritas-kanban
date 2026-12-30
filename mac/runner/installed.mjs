@@ -1,4 +1,4 @@
-import { accessSync, constants, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { accessSync, closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -15,9 +15,18 @@ export function launcher(node, folder, environment) {
   ].join('\n');
 }
 
+function readRegular(file, encoding) {
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    if (!fstatSync(fd).isFile()) throw Error();
+    return readFileSync(fd, encoding);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function readLauncher(action) {
-  if (!lstatSync(action).isFile()) throw Error();
-  const contents = readFileSync(action, 'utf8');
+  const contents = readRegular(action, 'utf8');
   const [first, second, third] = contents.split('\n');
   const node = /^#!(\/[^\s:]+)$/.exec(first)?.[1];
   const folder = /^import\("\.\/(runner\.[a-zA-Z0-9]+)\//.exec(third)?.[1];
@@ -30,10 +39,10 @@ export function repairSettings(action, env) {
   if (env.VERITAS_RESET_OPENCLAW === '1') return {};
   if (env.VERITAS_OPENCLAW_CODEX_STATE !== undefined ||
       env.VERITAS_OPENCLAW_CODEX_MODEL !== undefined) return env;
-  if (!lstatSync(action, { throwIfNoEntry: false })) return {};
   try {
     return readLauncher(action).settings;
-  } catch {
+  } catch (error) {
+    if (error.code === 'ENOENT') return {};
     throw Error('Cannot verify the old action. Supply both OpenClaw settings or set VERITAS_RESET_OPENCLAW=1 to replace it without them.');
   }
 }
@@ -51,9 +60,8 @@ export function checkInstalled(home = process.env.VERITAS_TEST_ACTION_HOME || ho
     if (!lstatSync(join(dir, folder)).isDirectory()) throw Error();
     for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
       const copy = join(dir, folder, file);
-      if (!lstatSync(copy).isFile()) throw Error();
       const source = readFileSync(new URL(file, import.meta.url));
-      if (!readFileSync(copy).equals(source)) throw Error();
+      if (!readRegular(copy).equals(source)) throw Error();
     }
     return action;
   } catch {

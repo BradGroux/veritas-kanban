@@ -145,7 +145,7 @@ test(
     // Consume the private enrollment file locally. Only the newly issued
     // recovery key belongs in the browser recovery exercise.
     const enrolled = storage(dir);
-    let r;
+    let r, consumedRecovery;
     try {
       const first = await enrolled.auth("recover", { ...credentials, code });
       assert.notEqual(first.recovery, code);
@@ -156,6 +156,7 @@ test(
       );
       r = await post(url, "recover", { ...credentials, code: first.recovery });
       assert.equal(r.status, 200);
+      consumedRecovery = first.recovery;
       assert(!enrolled.session(first.key));
     } finally {
       enrolled.close();
@@ -228,7 +229,7 @@ test(
       { host: "wrong.example.ts.net" },
     ])
       assert.equal((await proxy("login", credentials, invalid)).status, 403);
-    const stale = await proxy("recover", { ...credentials, code }, {
+    const stale = await proxy("recover", { ...credentials, code: consumedRecovery }, {
       "x-forwarded-for": "192.0.2.12", "tailscale-user-login": "fixture@example.invalid",
     });
     assert.equal(stale.status, 403);

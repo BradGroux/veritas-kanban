@@ -2,7 +2,8 @@ import test from 'node:test';
 import { checkInstalled } from './installed.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFile, mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { copyFile, mkdtemp, mkdir, open, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 test('installer keeps a stable Node path and preserves the last action on failure', async (t) => {
@@ -30,16 +31,26 @@ test('installer keeps a stable Node path and preserves the last action on failur
   assert.equal(first.status, 0, first.stderr);
   const dir = join(home, 'Library/Application Scripts/io.digitalmeld.veritas.mac');
   const action = join(dir, 'veritas-run');
-  const initial = await readFile(action, 'utf8');
+  async function readAction() {
+    const handle = await open(action, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const info = await handle.stat();
+      assert(info.isFile());
+      assert.equal(info.mode & 0o777, 0o700);
+      return await handle.readFile('utf8');
+    } finally {
+      await handle.close();
+    }
+  }
+  const initial = await readAction();
   const files = await readdir(dir);
   assert.equal(initial.split('\n')[0], '#!' + join(bin, 'node'));
-  assert.equal((await stat(action)).mode & 0o777, 0o700);
   for (const settings of [
     { TEST_NPM_EXIT: '1' },
     { VERITAS_OPENCLAW_CODEX_STATE: 'relative', VERITAS_OPENCLAW_CODEX_MODEL: 'openai/test' },
   ]) {
     assert.equal(install(settings).status, 1);
-    assert.equal(await readFile(action, 'utf8'), initial);
+    assert.equal(await readAction(), initial);
     assert.deepEqual(await readdir(dir), files);
   }
 
@@ -67,24 +78,24 @@ test('installer keeps a stable Node path and preserves the last action on failur
   assert.equal(check().status, 1);
   assert.throws(() => checkInstalled(home), /different from this checkout/);
   assert.equal(install().status, 1);
-  assert.equal(await readFile(action, 'utf8'), initial + 'process.exit(0);');
+  assert.equal(await readAction(), initial + 'process.exit(0);');
   assert.equal(install({
     VERITAS_OPENCLAW_CODEX_STATE: join(home, 'test state'),
     VERITAS_OPENCLAW_CODEX_MODEL: 'openai/test',
     PRIVATE_SETTING: 'not-for-launcher',
   }).status, 0);
-  assert.doesNotMatch(await readFile(action, 'utf8'), /not-for-launcher/);
+  assert.doesNotMatch(await readAction(), /not-for-launcher/);
   await rm(runner, { recursive: true });
   assert.equal(checkInstalled(home), action);
-  const existing = (await readFile(action, 'utf8')).split('\n')[1];
+  const existing = (await readAction()).split('\n')[1];
   assert.match(existing, /openai\/test/);
   const hook = join(home, '.gitconfig');
   await writeFile(hook, 'unchanged');
   assert.equal(install().status, 0);
-  assert.equal((await readFile(action, 'utf8')).split('\n')[1], existing);
+  assert.equal((await readAction()).split('\n')[1], existing);
   assert.equal(install({VERITAS_RESET_OPENCLAW:'1'}).status, 0);
   assert.equal(install().status, 0);
-  assert.equal((await readFile(action, 'utf8')).split('\n')[1], initial.split('\n')[1]);
+  assert.equal((await readAction()).split('\n')[1], initial.split('\n')[1]);
   assert.equal(await readFile(hook, 'utf8'), 'unchanged');
   await rm(join(bin, 'node'));
   assert.throws(() => checkInstalled(home), /Check Node/);

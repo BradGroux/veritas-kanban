@@ -62,12 +62,12 @@ export async function start(extra = {}) {
     },
   };
 }
-export function readPrivateFixture(path) {
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+export function readPrivateFixture(path, encoding = "utf8") {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile() || (stat.mode & 0o777) !== 0o600) throw Error("Expected private file");
-    return readFileSync(fd, "utf8");
+    return readFileSync(fd, encoding);
   } finally {
     closeSync(fd);
   }
