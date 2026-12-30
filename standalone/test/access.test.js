@@ -1,7 +1,8 @@
 import { request } from "node:http";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
+import { promisify } from "node:util";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,22 +62,13 @@ test(
   async (t) => {
     const dir = join(temporary(t), "studio"),
       host = "box.example.ts.net";
-    const cli = (action, ...args) =>
-      JSON.parse(
-        execFileSync(
-          process.execPath,
-          [
-            "workspace.js",
-            action,
-            dir,
-            host,
-            "Studio",
-            credentials.username,
-            ...args,
-          ],
-          { encoding: "utf8", stdio: "pipe" },
-        ),
-      );
+    const run = promisify(execFile);
+    async function cli(action, ...args) {
+      const { stdout } = await run(process.execPath, [
+        "workspace.js", action, dir, host, "Studio", credentials.username, ...args,
+      ]);
+      return JSON.parse(stdout);
+    }
     function refused(path, domain) {
       const r = spawnSync(process.execPath, ["server.js"], {
         timeout: 2000,
@@ -85,8 +77,6 @@ test(
       assert.equal(r.signal, null);
       assert.equal(r.status, 1);
     }
-    const personal = await start();
-    t.after(() => personal.close());
     const post = (url, path, body, headers = {}) => {
       assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
       return fetch(url + "/api/" + path, {
@@ -100,21 +90,35 @@ test(
         body: JSON.stringify(body),
       });
     };
-    const account = await post(personal.url, "setup", credentials);
-    const ownCookie = account.headers.get("set-cookie").split(";")[0];
-    const own = await (
-      await fetch(personal.url + "/api/state", {
-        headers: { cookie: ownCookie },
-      })
-    ).json();
-    refused(personal.dir, host);
-    const plan = cli("plan-team");
-    assert.deepEqual(cli("plan-team"), plan);
-    assert.throws(() => cli("enroll-team", own.workspace));
-    assert.deepEqual(cli("plan-team"), plan);
+    async function personalWorkspace() {
+      const personal = await start();
+      t.after(() => personal.close());
+      const account = await post(personal.url, "setup", credentials);
+      const ownCookie = account.headers.get("set-cookie").split(";")[0];
+      const own = await (
+        await fetch(personal.url + "/api/state", {
+          headers: { cookie: ownCookie },
+        })
+      ).json();
+      refused(personal.dir, host);
+      return { personal, ownCookie, own };
+    }
+    async function planTeam() {
+      const plan = await cli("plan-team");
+      assert.deepEqual(await cli("plan-team"), plan);
+      return plan;
+    }
+    // Separate directories. Join both tasks before assertions or fixture cleanup.
+    const [local, team] = await Promise.allSettled([personalWorkspace(), planTeam()]);
+    if (local.status === "rejected") throw local.reason;
+    if (team.status === "rejected") throw team.reason;
+    const { personal, ownCookie, own } = local.value;
+    const plan = team.value;
+    await assert.rejects(cli("enroll-team", own.workspace), { code: 1 });
+    assert.deepEqual(await cli("plan-team"), plan);
     assert.notEqual(plan.workspace, own.workspace);
     refused(dir, host);
-    const result = cli("enroll-team", plan.workspace);
+    const result = await cli("enroll-team", plan.workspace);
     assert.equal(result.status, "enrolled");
     const keys = readdirSync(dir).filter(name => /^enrollment-[0-9a-f-]{36}\.key$/.test(name));
     assert.equal(keys.length, 1);
@@ -124,7 +128,7 @@ test(
     assert.match(code, /^[a-zA-Z0-9_-]{43}$/);
     assert(!JSON.stringify(result).includes(code));
     assert(!readFileSync(result.backup, "utf8").includes(code));
-    assert.equal(cli("enroll-team", plan.workspace).status, "already enrolled");
+    assert.equal((await cli("enroll-team", plan.workspace)).status, "already enrolled");
     refused(dir, "other.example.ts.net");
     await checkOwnerProtection(dir, host, plan.workspace, personal.url, ownCookie, own);
     const server = await start({
