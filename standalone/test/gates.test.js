@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import { checkWriters, reviewDrafts } from "./review-writers.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -5,7 +6,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { storage } from "../store.js";
 import { reviewEvidence } from "../public/review.js";
-import { launch, start, signup, synced, credentials } from "./support.js";
+import { start, signup, synced, credentials } from "./support.js";
 test("Direct writes recheck proof, role and explicit human decision at each required transition", async (t) => {
   const host = await start();
   t.after(() => host.close());
@@ -192,8 +193,7 @@ for (const phone of [true, false])
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: phone ? 320 : 1440, height: 900 },
         colorScheme: phone ? "dark" : "light",
@@ -557,8 +557,7 @@ test("two sessions retain a decision note through exception expiry and a new pro
       owner: 0, reviewer: 1, type: 0, s: 0, minutes: 0, bin: "", date: "", checks: [], events: [] }],
   }));
   await change(data => data.tasks[0].s = 2);
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   await page.goto(host.url);
@@ -621,7 +620,7 @@ test("two sessions retain a decision note through exception expiry and a new pro
   await decisions.waitFor();
   await decisions.locator('[data-outcome="approved"]').getByText(note, {exact:false}).first().waitFor();
   await decisions.locator('[data-outcome="returned"]').getByText('Show the retry test.', {exact:false}).first().waitFor();
-  t.diagnostic(JSON.stringify({browser:browser.version(), source:process.env.VERITAS_TEST_REVISION || 'local workspace'}));
+  t.diagnostic(JSON.stringify({browser:page.context().browser().version(), source:process.env.VERITAS_TEST_REVISION || 'local workspace'}));
 });
 
 test("Software proof applies to direct completion and delivery even without a project gate", async () => {

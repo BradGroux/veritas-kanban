@@ -1,7 +1,8 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { launch, start, synced, signup } from "./support.js";
+import { start, synced, signup } from "./support.js";
 
 for (const width of [320, 1440])
   test(
@@ -9,8 +10,7 @@ for (const width of [320, 1440])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width, height: 800 },
         colorScheme: width === 320 ? "dark" : "light",

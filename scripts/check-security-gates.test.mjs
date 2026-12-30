@@ -37,12 +37,22 @@ jobs:
     permissions:
       contents: read
     steps:
-      - run: pnpm check:gitleaks
+      - run: node --run check:security-gates
+      - run: node --run check:gitleaks
 `;
 }
 
 test('accepts a least-privilege scheduled CodeQL and gitleaks workflow', () => {
   assert.deepEqual(findSecurityWorkflowViolations(securityWorkflow()), []);
+});
+
+test('requires both Gitleaks commands even when the other step remains', () => {
+  for (const script of ['check:security-gates', 'check:gitleaks']) {
+    const changed = securityWorkflow().replace('node --run ' + script, 'echo skipped');
+    assert.deepEqual(findSecurityWorkflowViolations(changed), [
+      'Gitleaks must run policy and scan scripts with Node and contents: read permission',
+    ]);
+  }
 });
 
 test('rejects missing schedules, broad permissions, and incomplete gates', () => {
@@ -65,7 +75,7 @@ jobs:
       'CodeQL job must grant only contents: read and security-events: write',
       'CodeQL init and analyze actions must both be present',
       'runner context must not be used in job-level environment values',
-      'gitleaks job must run pnpm check:gitleaks with contents: read permission',
+      'Gitleaks must run policy and scan scripts with Node and contents: read permission',
     ]
   );
 });

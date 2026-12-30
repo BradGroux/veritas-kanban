@@ -30,7 +30,7 @@ Keep one independently shippable behavior per issue and pull request. Link separ
 
 Select local tests for the changed behavior and its dependencies. Check workflow triggers before pushing, opening a PR or merging. Get maintainer approval before any remote test. Record commands, results and untested cases in the pull request. Do not use raw test count as a quality measure. Avoid repeating a passing check when its inputs are unchanged.
 
-Review the changed behavior once before committing. Check failure and recovery paths, fix defects and rerun the affected checks. Run browser or API smoke tests only at an explicit integration or release milestone for the affected surface. Reserve the full suite for an explicit integration or release milestone. See [release acceptance](docs/v7/RELEASE-AUDIT.md) for the evidence needed before release.
+Review the changed behavior once before committing. Check failure and recovery paths, fix defects and rerun the affected checks. Run browser or API smoke tests only at an explicit integration or release milestone for the affected surface. Run all standalone tests when selection is uncertain. Otherwise reserve the full suite for an explicit integration or release milestone. See [release acceptance](docs/v7/RELEASE-AUDIT.md) for the evidence needed before release.
 
 ### Coordinating changes
 

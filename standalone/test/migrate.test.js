@@ -1,9 +1,10 @@
+import { browserFor } from "./browser-fixture.js";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { attachSelected, planMigration, reconciliation } from "../public/migrate.js";
-import { launch, start, signup, synced } from "./support.js";
+import { start, signup, synced } from "./support.js";
 import { backupWorkspace, restoreWorkspace, verifyWorkspaceBackup } from "../store.js";
 const board = { projects: ["Private"], types: ["Work"], order: [0], tasks: [] };
 function row(id, details = {}, storage_state = "active") {
@@ -143,8 +144,7 @@ for (const personal of [true, false])
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage();
       page.setDefaultTimeout(4500);
       page.on("pageerror", (e) => console.error(e));
@@ -425,8 +425,7 @@ test("oversized linked projects stay together and import only with enough capaci
   const b = row(11, { project: "API" });
   b.project = "API";
   const buffer = Buffer.from(JSON.stringify([a, b]));
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   for (const size of [8, 12]) {
     const host = await start(
       size === 8 ? {} : { VERITAS_SAVE_MIB: String(size) },
@@ -485,8 +484,7 @@ test("oversized linked projects stay together and import only with enough capaci
 for (const personal of [true,false]) test("recover missing migration confirmation after closing " + (personal?"personal":"server")+" board", async t=>{
  const host=await start();
  t.after(()=>host.close());
- const browser=await launch();
- t.after(()=>browser.close());
+ const browser = await browserFor(t);
  const page=await browser.newPage();
  if(personal){
    await page.goto(host.url+"/?personal");
@@ -584,8 +582,7 @@ for (const dark of [false,true]) for (const stop of [false, true])
       async (t) => {
         const host = await start();
         t.after(() => host.close());
-        const browser = await launch();
-        t.after(() => browser.close());
+        const browser = await browserFor(t);
         const page = await browser.newPage();
         if (personal) {
           await page.goto(host.url + '/?personal');
@@ -802,8 +799,7 @@ test('backup identity binds every table and refuses incomplete or unrelated inve
 test('a tasks-only preview cannot import until the matching private backup report is selected', async t => {
   const host = await start();
   t.after(()=>host.close());
-  const browser = await launch();
-  t.after(()=>browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({viewport:{width:390,height:844}});
   page.setDefaultTimeout(6000);
   await signup(page,host.url);
@@ -834,8 +830,7 @@ for (const dark of [false, true])
   test("Migration boundaries before and after save " + dark, async (t) => {
     const host = await start();
     t.after(() => host.close());
-    const browser = await launch();
-    t.after(() => browser.close());
+    const browser = await browserFor(t);
     const page = await browser.newPage({
       colorScheme: dark ? "dark" : "light",
     });

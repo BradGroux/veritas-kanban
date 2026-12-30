@@ -770,10 +770,9 @@ test("Private startup, interrupted restores and isolated retries under a permiss
     for (const suffix of ["", "-wal", "-shm"])
       assert.equal(statSync(join(dir, "veritas.sqlite" + suffix)).mode & 0o777, 0o600);
     cli(dir, "backup", file);
-    assert.equal(statSync(file).mode & 0o777, 0o600);
+    const original = readPrivateFixture(file, null);
     assert.throws(() => restoreWorkspace(file, dir), { code: "EEXIST" });
     await server.stop();
-    const original = readFileSync(file);
     const { spawnSync } = await import("node:child_process");
     const changes = {
       board: "UPDATE board SET revision=revision+1",
@@ -822,7 +821,7 @@ test("Private startup, interrupted restores and isolated retries under a permiss
       else assert.equal(child.signal, "SIGKILL");
       assert.throws(() => storage(destination), /Incomplete recovery/);
       assert.throws(() => restoreWorkspace(file, destination), {code:"EEXIST"});
-      assert.deepEqual(readFileSync(file), original);
+      assert.deepEqual(readPrivateFixture(file, null), original);
     }
     for (const [index, suffix] of ["", "-wal", "-shm"].entries()) {
       const partial = join(root, "partial-" + index);
@@ -842,7 +841,7 @@ test("Private startup, interrupted restores and isolated retries under a permiss
       try {
         assert.equal(restored.prepare("SELECT username FROM users WHERE slot=0").get().username, credentials.username);
       } finally { restored.close(); }
-      assert.deepEqual(readFileSync(file), original, "source changed after " + suffix);
+      assert.deepEqual(readPrivateFixture(file, null), original, "source changed after " + suffix);
     }
   } finally {
     process.umask(previous);

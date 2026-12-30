@@ -59,9 +59,6 @@ async function call({ name, arguments: args }) {
   const flags = constants.O_NOFOLLOW | constants.O_NONBLOCK;
   let handle;
   try {
-    const info = await lstat(file);
-    if (!info.isFile() || info.nlink !== 1 || info.size > limit || (await realpath(file)) !== file)
-      throw Error();
     handle = await open(file, flags | (write ? constants.O_RDWR : constants.O_RDONLY));
   } catch (e) {
     if (!write || e.code !== 'ENOENT') throw e;
@@ -73,7 +70,8 @@ async function call({ name, arguments: args }) {
   }
   try {
     const info = await handle.stat();
-    if (!info.isFile() || info.nlink !== 1 || info.size > limit) throw Error();
+    if (!info.isFile() || info.nlink !== 1 || info.size > limit || (await realpath(file)) !== file)
+      throw Error();
     const bytes = Buffer.alloc(info.size);
     const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
     if (bytesRead !== info.size || bytes.includes(0) || !isUtf8(bytes)) throw Error();

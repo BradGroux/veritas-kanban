@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir, writeFile } from "node:fs/promises";
@@ -5,7 +6,7 @@ import { join } from "node:path";
 import { automaticBackups } from "../automatic-backups.js";
 import { storage, restoreWorkspace, verifyWorkspaceBackup } from "../store.js";
 import { linkError, dependencyError } from "../public/links.js";
-import { start, launch, signup, synced } from "./support.js";
+import { start, signup, synced } from "./support.js";
 test("Dependencies include subtask completion edges", () => {
   const board = {
     tasks: [
@@ -26,8 +27,7 @@ for (const personal of [true, false])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage();
       page.on("pageerror", (e) => console.error(e.message));
       if (personal) {

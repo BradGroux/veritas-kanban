@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
@@ -11,8 +12,7 @@ for (const personal of [false, true])
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 320 : 1280, height: 900 },
         colorScheme: personal ? "dark" : "light",
@@ -193,8 +193,7 @@ for (const personal of [false, true])
 test("A late Home response cannot overwrite a new visit or outlive membership", async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const owner = await browser.newPage(),
     member = await browser.newPage();
   member.setDefaultTimeout(8000);
@@ -363,8 +362,7 @@ for (const personal of [true, false])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const context = await browser.newContext();
       const page = await context.newPage();
       page.setDefaultTimeout(6000);
@@ -416,8 +414,7 @@ test("Home hides empty queues and shows the owner, both helper routes and a dire
     VERITAS_HARNESS_URL: "http://127.0.0.1:1",
   });
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   await signup(page, host.url);
   const groups = () => page.locator("section > h2").allTextContents().then(names =>
@@ -467,8 +464,7 @@ test("Home hides empty queues and shows the owner, both helper routes and a dire
 test("Home keeps account visit markers and local deadlines independent across midnight", async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const owner = await browser.newPage({ timezoneId: "America/Los_Angeles" });
   const member = await browser.newPage({ timezoneId: "Pacific/Kiritimati" });
   await signup(owner, host.url);
@@ -561,8 +557,7 @@ test("Home keeps account visit markers and local deadlines independent across mi
 });
 
 test("Empty workspaces keep different launch destinations with slow Home activity", async (t) => {
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
 
   const hosts = [];
   for (const startAt of ["home", "last"]) {
@@ -616,8 +611,7 @@ test("Empty workspaces keep different launch destinations with slow Home activit
 test("Mac startup choices survive stale local storage without changing the board", async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   await page.goto(host.url + "/?personal");
   await page.waitForSelector("main header");

@@ -1,5 +1,5 @@
 // Local read-only rehearsal. Never import raw rows into the shared board.
-import { readFileSync, lstatSync, readdirSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { planMigration, capacity } from "./public/migrate.js";
@@ -8,9 +8,17 @@ import { tables } from "./public/migration-receipts.js";
 export { tables };
 export function openBundle(dir) {
   const read = (path) => {
-    if (!lstatSync(path).isFile())
-      throw Error("Use regular files in an isolated backup.");
-    const bytes = readFileSync(path);
+    let fd, bytes;
+    try {
+      fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      if (!fstatSync(fd).isFile()) throw Error("Use regular files in an isolated backup.");
+      bytes = readFileSync(fd);
+    } catch (error) {
+      if (error.code === "ELOOP") throw Error("Use regular files in an isolated backup.");
+      throw error;
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
     let rows;
     try {
       rows = JSON.parse(

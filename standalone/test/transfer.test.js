@@ -1,9 +1,10 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { mkdir, readFile } from "node:fs/promises";
-import { start, launch, signup, synced, credentials } from "./support.js";
+import { start, signup, synced, credentials } from "./support.js";
 import { storage } from "../store.js";
 import { snapshot, validate } from "../public/transfer.js";
 
@@ -136,8 +137,7 @@ for (const personal of [false, true])
     async (t) => {
       const host = await start();
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 320 : 1440, height: 900 },
         colorScheme: personal ? "dark" : "light",

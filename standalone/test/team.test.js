@@ -1,10 +1,11 @@
+import { browserFor } from "./browser-fixture.js";
 import { backupWorkspace, restoreWorkspace } from "../store.js";
 import { DatabaseSync } from "node:sqlite";
 import { join as pathJoin } from "node:path";
 import { mkdir } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { start, launch, signup, synced, credentials } from "./support.js";
+import { start, signup, synced, credentials } from "./support.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 function client(server) {
@@ -114,8 +115,7 @@ test("Identity, invitation, member isolation, conflict handling and recovery", a
 test("Two browser sessions share assignments, discussions and individual preferences", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const a = await browser.newPage(),
     b = await browser.newPage();
   b.setDefaultTimeout(5000);
@@ -312,8 +312,7 @@ test("Harness uses configured endpoint, preserves context and renders plain text
       "http://127.0.0.1:" + fake.address().port + "/v1/chat/completions",
   });
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   await signup(page, server.url);
   await page.evaluate(() => loadDemo(1));
@@ -761,8 +760,7 @@ test("Workspace audit limits access, isolates values and pages through simultane
 test("Owners inspect a redacted task audit by keyboard on phone and desktop", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   await signup(page, server.url);
   await page.click("header [data-a=new]");
@@ -861,8 +859,7 @@ test("Concurrent reviewer decisions leave one attributed outcome and reject stal
   await author("save", { ...initial, name: credentials.name, data });
   const token = await author("issueToken", { revision: (await author("state")).revision, label: "Counts" });
   const { reviewEvidence } = await import("../public/review.js");
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   await page.goto(server.url);
@@ -921,8 +918,7 @@ test("Task preview matches the provider request and rejects changes to reviewed 
   t.after(() => provider.close());
   const host = await start({ VERITAS_HARNESS_URL: "http://127.0.0.1:" + provider.address().port + "/v1/chat/completions" });
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(6000);
   await signup(page, host.url);

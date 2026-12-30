@@ -1,7 +1,8 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { start, launch, synced, signup } from "./support.js";
+import { start, synced, signup } from "./support.js";
 import { validateArchive } from "../public/archive.js";
 test("A new task cannot be added to an archived project", () => {
   assert.match(
@@ -16,8 +17,7 @@ for (const personal of [false, true])
     async (t) => {
       const server = await start();
       t.after(() => server.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 320 : 1440, height: 900 },
         colorScheme: personal ? "dark" : "light",
@@ -167,8 +167,7 @@ for (const personal of [false, true])
 test("New task builds, drags, reopens and submits ordered checklist rows", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(4000);
   await page.goto(server.url + "/?personal");

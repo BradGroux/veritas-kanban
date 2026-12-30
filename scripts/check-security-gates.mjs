@@ -73,9 +73,10 @@ export function findSecurityWorkflowViolations(content) {
   if (
     gitleaksPermissions.length !== 1 ||
     gitleaksPermissions[0] !== 'contents: read' ||
-    !/run:\s*pnpm check:gitleaks\s*$/.test(gitleaksJob)
+    !/^ +(?:- )?run: +node --run check:security-gates *$/m.test(gitleaksJob) ||
+    !/\n +(?:- )?run: +node --run check:gitleaks\s*$/.test(gitleaksJob)
   ) {
-    violations.push('gitleaks job must run pnpm check:gitleaks with contents: read permission');
+    violations.push('Gitleaks must run policy and scan scripts with Node and contents: read permission');
   }
 
   return violations;

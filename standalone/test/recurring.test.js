@@ -1,3 +1,4 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -6,7 +7,7 @@ import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
 import { intervals } from "../public/recurrence.js";
-import { credentials, signup, start, launch, synced } from "./support.js";
+import { credentials, signup, start, synced } from "./support.js";
 
 test("Schedules, sampled queues and reports commit once, survive restart and respect permissions", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "vk-rules-"));
@@ -138,8 +139,7 @@ for (const personal of [false, true])
     async (t) => {
       const host = await start({ VERITAS_MODEL_URL: "http://127.0.0.1:1" });
       t.after(() => host.close());
-      const browser = await launch();
-      t.after(() => browser.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: personal
           ? { width: 390, height: 844 }
@@ -261,8 +261,9 @@ for (const personal of [false, true])
   );
 
 test("project update draft settings persist on shared and offline boards", async t=>{
-  const host=await start(), browser=await launch();
-  t.after(async()=>{await browser.close();await host.close()});
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await browserFor(t);
   for(const personal of [true,false]){
     const page=await browser.newPage({viewport:{width:personal?390:1200,height:850},colorScheme:personal?'dark':'light'});
     page.setDefaultTimeout(4500);
@@ -317,8 +318,9 @@ test("project update draft settings persist on shared and offline boards", async
 });
 
 test('task costs retain zero and unknown separately on team and personal boards in both themes', async t => {
-  const host=await start(), browser=await launch();
-  t.after(async()=>{await browser.close();await host.close()});
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await browserFor(t);
   for (const personal of [true,false]) {
     const p=await browser.newPage({viewport:{width:1180,height:780}});
     p.setDefaultTimeout(4000);

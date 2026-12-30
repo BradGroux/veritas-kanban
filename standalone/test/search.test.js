@@ -1,13 +1,13 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { credentials, launch, signup, start, synced } from "./support.js";
+import { credentials, signup, start, synced } from "./support.js";
 
 async function setup(t, personal) {
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const context = await browser.newContext({
     viewport: { width: personal ? 390 : 1280, height: 844 },
     colorScheme: personal ? "dark" : "light",
@@ -228,7 +228,7 @@ test("Selecting a stale blocker or archived task rechecks current work", async (
 });
 test("A role change while selecting New task invalidates the pending command", async (t) => {
   const owner = await setup(t, false);
-  const user = await owner.context().browser().newPage();
+  const user = await (await browserFor(t)).newPage();
   user.setDefaultTimeout(9000);
   const code = await owner.evaluate(
     async () => (await api("invite", { label: "Teammate" })).code,
