@@ -10,6 +10,7 @@ import {
   digest,
 } from "../store.js";
 import {
+  joinAsEli,
   legacyRoomReads,
   launch,
   start,
@@ -55,20 +56,7 @@ test("Settings permissions across five roles, an agent, active demotion and stal
   const code = await owner.evaluate(
     async () => (await api("invite", { label: "Teammate" })).code,
   );
-  await user.goto(host.url);
-  await user.click("[data-mode=join]");
-  for (const [key, value] of Object.entries({
-    ...credentials,
-    name: "Eli Park",
-    username: "elipark",
-    confirm: credentials.password,
-    code,
-  }))
-    await user.fill("[name=" + key + "]", value);
-  await user.click(".gate .primary");
-  await user.click("text=I saved my key");
-  await user.waitForSelector("header");
-  await synced(user);
+  await joinAsEli(user, host.url, code);
   await user.evaluate(() => {
     db.dark = true;
     db.systemTheme = false;

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { admission } from "../admission.js";
 import { digest, storage } from "../store.js";
-import { credentials, start, signup, synced } from "./support.js";
+import { submitLogin, credentials, start, signup, synced } from "./support.js";
 
 const turn = (content, mode = "start") => ({
   requestId: randomUUID(),
@@ -970,10 +970,7 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
   await until(() => calls.length === 1);
   await press(a, "chatClose");
   await b.goto(server.url);
-  await b.fill("[name=username]", credentials.username);
-  await b.fill("[name=password]", credentials.password);
-  await b.click(".gate .primary");
-  await b.waitForSelector("header");
+  await submitLogin(b, credentials.username);
   await b.evaluate(() => {
     openTask(1);
     switchSection("Run");

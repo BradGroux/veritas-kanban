@@ -5,7 +5,7 @@ import { join as pathJoin } from "node:path";
 import { mkdir } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { start, signup, synced, credentials } from "./support.js";
+import { submitLogin, start, signup, synced, credentials } from "./support.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 function client(server) {
@@ -863,10 +863,7 @@ test("Concurrent reviewer decisions leave one attributed outcome and reject stal
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   await page.goto(server.url);
-  await page.fill("[name=username]", credentials.username);
-  await page.fill("[name=password]", credentials.password);
-  await page.click(".gate .primary");
-  await page.waitForSelector("header");
+  await submitLogin(page, credentials.username);
   for (const index of [0, 1]) {
     const requests = await Promise.all([first, second].map(async (session, i) => {
       const state = await session("state");

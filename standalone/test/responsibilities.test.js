@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { storage } from "../store.js";
-import { start, launch, synced, credentials } from "./support.js";
+import { submitLogin, start, launch, synced, credentials } from "./support.js";
 
 async function verify(page, name) {
   await page.evaluate(
@@ -97,10 +97,7 @@ test("Team cards, compact and list follow human review, live assignment and read
     page.on("pageerror", (e) => console.error(e));
     page.setDefaultTimeout(6500);
     await page.goto(server.url);
-    await page.fill("[name=username]", username);
-    await page.fill("[name=password]", credentials.password);
-    await page.click(".gate .primary");
-    await page.waitForSelector("header");
+    await submitLogin(page, username);
     await synced(page);
     await page.evaluate(() => go("project"));
     await page.waitForSelector(".card");

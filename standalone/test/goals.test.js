@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { start, launch, signup, synced, credentials } from "./support.js";
+import { submitLogin, start, launch, signup, synced, credentials } from "./support.js";
 import {
   goalError,
   projectGoals,
@@ -741,10 +741,7 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(server.url);
-  await page.fill("[name=username]", "editor");
-  await page.fill("[name=password]", credentials.password);
-  await page.click(".gate .primary");
-  await page.waitForSelector("header");
+  await submitLogin(page, "editor");
   const { advice, record, act } = await setupCheck(page);
   await act("section:Plan");
   await act("output");

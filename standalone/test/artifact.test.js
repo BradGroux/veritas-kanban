@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webkit } from "playwright";
-import { start, launch, signup, synced, credentials } from "./support.js";
+import { submitLogin, start, launch, signup, synced, credentials } from "./support.js";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -39,10 +39,7 @@ for (const engine of process.env.TEST_WEBKIT
         "frame-ancestors 'none'",
       ])
         assert.ok(policy.includes(rule));
-      await page.fill("[name=username]", credentials.username);
-      await page.fill("[name=password]", credentials.password);
-      await page.click(".gate .primary");
-      await page.waitForSelector("header");
+      await submitLogin(page, credentials.username);
       await page.keyboard.press("n");
       await page.fill(".screen [name=title]", "Publish pricing");
       async function save() {

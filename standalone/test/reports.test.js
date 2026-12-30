@@ -34,8 +34,8 @@ for (const { personal, midnight } of [
       if (personal) {
         await page.goto(host.url + "/?personal");
         await page.waitForSelector("header");
+        await synced(page);
       } else await signup(page, host.url);
-      await synced(page);
       if (midnight) {
         // Only the last 15 minutes of this hour fall on the selected day.
         const instant = await page.evaluate(() =>
