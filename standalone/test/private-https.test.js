@@ -135,7 +135,6 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
       if (isDark(db) !== dark) action("theme");
     }, width === 320);
     await synced(page);
-    await synced(page);
     const cookie = (await page.context().cookies()).find(
       (c) => c.name === "vk7_" + workspace,
     );

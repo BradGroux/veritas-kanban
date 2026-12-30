@@ -10,6 +10,7 @@ import {
   start,
   synced,
   credentials,
+  submitLogin,
 } from "./support.js";
 
 async function fixture(t) {
@@ -215,10 +216,7 @@ test("Board Chat stays in the right dock, preserves private drafts and recovers 
     const page = await browser.newPage({ viewport: { width, height: 820 } });
     page.setDefaultTimeout(6000);
     await page.goto(server.url);
-    await page.fill("[name=username]", username);
-    await page.fill("[name=password]", credentials.password);
-    await page.click(".gate .primary");
-    await page.waitForSelector("header");
+    await submitLogin(page, username);
     await synced(page);
     if (dark) {
       await page.evaluate(() => action("theme"));
@@ -335,10 +333,7 @@ test("Private history, linked drafts, keyboard focus and shared drafts stay in t
   });
   page.setDefaultTimeout(5000);
   await page.goto(server.url);
-  await page.fill("[name=username]", credentials.username);
-  await page.fill("[name=password]", credentials.password);
-  await page.click(".gate .primary");
-  await page.waitForSelector("header");
+  await submitLogin(page, credentials.username);
   await page.click("header [data-a=new]");
   await page.fill(".screen [name=title]", "Draft in progress");
   await page.click("aside [data-a=boardChat]");
@@ -491,10 +486,7 @@ test("Task Chat follows next and previous without moving drafts, scroll or a del
   page.on("pageerror", (e) => errors.push(e.message));
   t.after(() => assert.deepEqual(errors, []));
   await page.goto(server.url);
-  await page.fill("[name=username]", "reader");
-  await page.fill("[name=password]", credentials.password);
-  await page.click(".gate .primary");
-  await page.waitForSelector("header");
+  await submitLogin(page, "reader");
   await synced(page);
   await page.goto(server.url + "/#task/1?tab=chat");
   const log = page.locator(".chat-log"),
@@ -568,10 +560,7 @@ test("Board Chat retries the same linked message after a network outage", async 
   const page = await browser.newPage({ viewport: { width: 320, height: 820 } });
   page.setDefaultTimeout(8000);
   await page.goto(server.url);
-  await page.fill("[name=username]", credentials.username);
-  await page.fill("[name=password]", credentials.password);
-  await page.click(".gate .primary");
-  await page.waitForSelector("header");
+  await submitLogin(page, credentials.username);
   await synced(page);
   await page.click('[data-a="open:1"]');
   await page.click(".chat-launch");
@@ -663,10 +652,7 @@ test("A task chat link restores the first unread message across pages and leaves
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(server.url);
-  await page.fill("[name=username]", "reader");
-  await page.fill("[name=password]", credentials.password);
-  await page.click(".gate .primary");
-  await page.waitForSelector("header");
+  await submitLogin(page, "reader");
   await synced(page);
   await page.goto(server.url + "/#task/1?tab=chat");
   const log = page.locator(".chat-log");

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { storage } from "../store.js";
-import { start, synced, credentials } from "./support.js";
+import { submitLogin, start, synced, credentials } from "./support.js";
 
 async function fixture(t) {
   const host = await start();
@@ -185,10 +185,7 @@ test("Mention picker, offline recipient, source task, mute and private delivery 
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     page.setDefaultTimeout(6500);
     await page.goto(host.url);
-    await page.fill("[name=username]", username);
-    await page.fill("[name=password]", credentials.password);
-    await page.click(".gate .primary");
-    await page.waitForSelector("header");
+    await submitLogin(page, username);
     await synced(page);
     return page;
   }
@@ -219,8 +216,9 @@ test("Mention picker, offline recipient, source task, mute and private delivery 
   await b.waitForSelector("header");
   await b.evaluate(() => go("inbox"));
   await b.waitForSelector(".task-alert");
-  assert.match(await b.innerText(".task-alert"), /Mentioned you/);
-  assert.doesNotMatch(await b.innerText(".task-alert"), /Please check/);
+  const alertText = await b.innerText(".task-alert");
+  assert.match(alertText, /Mentioned you/);
+  assert.doesNotMatch(alertText, /Please check/);
   await capture(b, "phone");
   await b.getByText("Snooze 1h", { exact: true }).click();
   assert.deepEqual(
@@ -353,25 +351,23 @@ test("Clearing the final prerequisite alerts the owner once and blocks early adv
   assert.deepEqual(read(eli).prefs.alerts, []);
 });
 
+async function inboxPage(browser, url, username) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  await page.goto(url);
+  await submitLogin(page, username);
+  await synced(page);
+  return page;
+}
+
 test("Watcher inbox isolates identical names, muted reconnects and removal before delivery", async (t) => {
   const { host, db, sam, eli, reader, user, read } = await fixture(t);
   const other = await fixture(t);
   assert.notEqual(read(sam).workspace, other.read(other.sam).workspace);
   const original = other.read(other.eli).prefs;
   const browser = await browserFor(t);
-  const login = async username => {
-    const page = await browser.newPage();
-    page.setDefaultTimeout(6000);
-    await page.goto(host.url);
-    await page.fill("[name=username]", username);
-    await page.fill("[name=password]", credentials.password);
-    await page.click(".gate .primary");
-    await page.waitForSelector("header");
-    await synced(page);
-    return page;
-  };
-  const a = await login(credentials.username);
-  const b = await login("eli.park");
+  const a = await inboxPage(browser, host.url, credentials.username);
+  const b = await inboxPage(browser, host.url, "eli.park");
   const overview = async page => {
     await page.click("[data-a=taskSections]");
     await page.click('[data-a="section:Overview"]');
@@ -446,19 +442,8 @@ test("Demotion withdraws a live review request and allows reassignment", async t
   const { host, db, sam, eli, user, read, save } = await fixture(t);
   save(sam, (_, task) => { task.s = 2; task.reviewer = 1; });
   const browser = await browserFor(t);
-  const login = async username => {
-    const page = await browser.newPage();
-    page.setDefaultTimeout(6000);
-    await page.goto(host.url);
-    await page.fill("[name=username]", username);
-    await page.fill("[name=password]", credentials.password);
-    await page.click(".gate .primary");
-    await page.waitForSelector("header");
-    await synced(page);
-    return page;
-  };
-  const b = await login("eli.park");
-  const a = await login(credentials.username);
+  const b = await inboxPage(browser, host.url, "eli.park");
+  const a = await inboxPage(browser, host.url, credentials.username);
   await b.getByRole("button", {name:"My work",exact:true}).click();
   await b.getByText("Review requests", {exact:true}).click();
   const row = b.getByText(/Review release notes/).first();

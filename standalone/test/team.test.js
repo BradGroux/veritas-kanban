@@ -5,7 +5,7 @@ import { join as pathJoin } from "node:path";
 import { mkdir } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { start, signup, synced, credentials } from "./support.js";
+import { submitLogin, start, signup, synced, credentials } from "./support.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 function client(server) {
@@ -157,8 +157,9 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await b.click("[data-form=comment] button");
   await synced(b);
   await a.evaluate(() => refresh());
-  assert.match(await a.innerText("main"), /Eli Park/);
-  assert.match(await a.innerText("main"), /Ready/);
+  const memberText = await a.innerText("main");
+  assert.match(memberText, /Eli Park/);
+  assert.match(memberText, /Ready/);
   await b.click("[data-a=theme]");
   await synced(b);
   await a.evaluate(() => refresh());
@@ -863,10 +864,7 @@ test("Concurrent reviewer decisions leave one attributed outcome and reject stal
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   await page.goto(server.url);
-  await page.fill("[name=username]", credentials.username);
-  await page.fill("[name=password]", credentials.password);
-  await page.click(".gate .primary");
-  await page.waitForSelector("header");
+  await submitLogin(page, credentials.username);
   for (const index of [0, 1]) {
     const requests = await Promise.all([first, second].map(async (session, i) => {
       const state = await session("state");

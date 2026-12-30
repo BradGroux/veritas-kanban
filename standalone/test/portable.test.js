@@ -102,8 +102,9 @@ test("transfer personal to server and back through the preview with no private d
       await p.innerText(".issue-import [role=status]"),
       p === team ? /Everyone on this board/ : /Only this personal profile/,
     );
-    assert.match(await p.innerText(".issue-import #rows"), /Check totals/);
-    assert.doesNotMatch(await p.innerText(".issue-import #rows"), /PRIVATE/);
+    const importedRows = await p.innerText(".issue-import #rows");
+    assert.match(importedRows, /Check totals/);
+    assert.doesNotMatch(importedRows, /PRIVATE/);
     await p.click("#exit-transfer");
     await open(p);
     await p.click('[aria-controls="transfer-in"]');

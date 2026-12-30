@@ -78,6 +78,31 @@ export const credentials = {
   name: "Sam Lee",
   password: "test passphrase 52",
 };
+
+export async function joinAsEli(page, url, code) {
+  await page.goto(url);
+  await page.click("[data-mode=join]");
+  for (const [key, value] of Object.entries({
+    ...credentials,
+    name: "Eli Park",
+    username: "elipark",
+    confirm: credentials.password,
+    code,
+  }))
+    await page.fill("[name=" + key + "]", value);
+  await page.click(".gate .primary");
+  await page.click("text=I saved my key");
+  await page.waitForSelector("header");
+  await synced(page);
+}
+
+export async function submitLogin(page, username) {
+  await page.fill("[name=username]", username);
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+}
+
 export async function signup(page, url) {
   page.setDefaultTimeout(5000);
   await page.goto(url);
