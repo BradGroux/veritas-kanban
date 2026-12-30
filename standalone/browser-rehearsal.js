@@ -1,4 +1,5 @@
-import { readFile, stat, mkdir } from 'node:fs/promises';
+import { readRegular } from './regular-file.js';
+import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -12,12 +13,15 @@ const bundle = z.strictObject({
 });
 
 export async function rehearse(file, consent) {
-  const info = await stat(file);
-  if (!info.isFile() || info.size > 4 * 1024 * 1024)
-    throw Error('Choose a rehearsal file up to 4 MB.');
+  let bytes;
+  try {
+    bytes = await readRegular(file, 4 * 1024 * 1024);
+  } catch {
+    throw Error('Choose a readable rehearsal file up to 4 MB.');
+  }
   let data;
   try {
-    data = bundle.parse(JSON.parse(await readFile(file, 'utf8')));
+    data = bundle.parse(JSON.parse(bytes.toString('utf8')));
   } catch {
     throw Error('Check the rehearsal version, plan and test pages.');
   }

@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readConfig } from './regular-file.js';
 import { z } from 'zod';
 import { digest, check } from './store.js';
 import { reviewerProfile } from './review-panel.js';
@@ -31,9 +31,7 @@ export function reviewerHost(path, clock = Date.now) {
   function entries(workspace) {
     if (!path) return [];
     try {
-      const file = statSync(path);
-      if (!file.isFile() || file.size > 65536) return [];
-      const data = config.parse(JSON.parse(readFileSync(path, 'utf8')));
+      const data = config.parse(JSON.parse(readConfig(path, 65536).toString('utf8')));
       if (data.workspace !== workspace) return [];
       for (const keys of [
         data.reviewers.map((r) => r.keyHash),

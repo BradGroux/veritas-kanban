@@ -66,6 +66,11 @@ test('prepare, edit, preview, download and discard a private guide without board
       assert.equal(await field.evaluate(el => el.value.length), 1_700_000);
       await field.fill('Install Node locally.');
     }
+    const literal = p.locator('[data-draft] textarea').first();
+    await literal.fill('Choose <strong>Save</strong> & continue.');
+    await click('Preview');
+    assert.ok((await preview.innerText()).includes('Choose <strong>Save</strong> & continue.'));
+    await literal.fill('Install Node locally.');
     const saved = p.waitForEvent('download');
     await click('Download private draft');
     assert.equal((await saved).suggestedFilename(), 'guide-draft.json');
@@ -154,7 +159,9 @@ test('suggestions preserve human wording and export excludes private fields', ()
   };
   for (const type of ['md', 'html']) {
     const copy = renderGuide(draft, type);
-    assert.doesNotMatch(copy, /<script>|private|old text/);
+    assert.doesNotMatch(copy, /private|old text/);
+    assert.doesNotMatch(copy, /<script[\s/>]/i);
+    assert.ok(copy.includes(type === 'html' ? '&lt;script&gt;' : '\\<script\\>'));
     assert.match(copy, /check the ETA tomorrow/);
   }
 });

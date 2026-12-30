@@ -76,7 +76,7 @@ for (const dark of [false, true])
       );
       result.push(
         evidence.includes('report.txt'),
-        evidence.includes('https://example.test/'),
+        new DOMParser().parseFromString(evidence, 'text/html').querySelector('a.trace-link')?.href === 'https://example.test/',
         supportingEvidence(row, { source: 4 }, new Map()).includes('File unavailable')
       );
       const missing = { ...row, bin: 'archive' };

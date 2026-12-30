@@ -1,5 +1,6 @@
 // A checkpoint references only frames from fully verified steps. No credentials,
 // browser state, typed values or plan files are needed to rebuild the movie.
+import { readRegular } from './regular-file.js';
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, lstat, writeFile } from 'node:fs/promises';
 import { join, basename } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -171,7 +172,7 @@ export function recoveryShelf(root, parent) {
       for (const [i, hash] of m.hashes.entries()) {
         signal?.throwIfAborted();
         const file = join(path, i + '.jpg');
-        const bytes = (await lstat(file)).isFile() && (await readFile(file));
+        const bytes = await readRegular(file).catch(() => null);
         if (!bytes || digest(bytes) !== hash)
           throw Error('A saved frame changed. Keep the original plan and rehearse again.');
         await writeFile(join(scratch, i + '.jpg'), bytes);

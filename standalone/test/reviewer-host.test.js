@@ -24,7 +24,14 @@ test('two independent local clients pull only their invitation and resume after 
   const invitation = await author('invite', { label: 'Jules' });
   await client(s)('join', { ...credentials, code: invitation.code, username: 'jules', name: 'Jules' });
   const state = await author('state');
-  const { workspace } = state;
+  const local = new DatabaseSync(join(s.dir, 'veritas.sqlite'), { readOnly: true });
+  let workspace;
+  try {
+    workspace = local.prepare('SELECT id FROM installation').get().id;
+  } finally {
+    local.close();
+  }
+  assert.equal(workspace, state.workspace);
   const task = {
     id: 1,
     p: 0,
@@ -289,15 +296,11 @@ test('two independent local clients pull only their invitation and resume after 
       '1',
       round,
     ];
-    if (reply) {
-      const file = join(dir, 'answer.json');
-      writeFileSync(file, JSON.stringify(reply));
-      args.push('--reply', file);
-    }
+    if (reply) args.push('--reply', '-');
     const proc = spawn('python3', args, { stdio: ['pipe', 'pipe', 'inherit'] });
     let out = '';
     proc.stdout.on('data', (buf) => (out += buf));
-    proc.stdin.end(keys[0] + '\n');
+    proc.stdin.end(keys[0] + '\n' + (reply ? JSON.stringify(reply) : ''));
     assert.equal((await once(proc, 'close'))[0], 0);
     return JSON.parse(out);
   }
