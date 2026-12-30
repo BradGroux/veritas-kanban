@@ -45,7 +45,7 @@ Start with [the example instruction file](examples/AGENTS.md). Specify the input
 
 ## Verification and release
 
-GitHub Actions is disabled for this repository. Run checks locally and record the tested commit, commands, outcomes and exceptions on the pull request. A workflow file or a merged pull request alone does not establish a passing run. Compare the deployed Pages commit with the reviewed source before using the site as release evidence.
+Run local checks first. Use existing hosted checks as needed. Verify CodeQL and Gitleaks in Security Gates for the current revision. Record the tested commit, commands, outcomes and exceptions on the pull request. A workflow file or a merged pull request alone does not establish a passing run. Compare the deployed Pages commit with the reviewed source before using the site as release evidence.
 
 From standalone, use Node 24 or newer and the package lock. Run the relevant test files with Node’s test runner. At integration, follow [the complete verification procedure](../../standalone/README.md#verification) including accessibility, zoom and the local walkthrough. Record browser, version, viewport, data source and actual result. Distinguish simulated providers, emulated phones and private HTTPS fixtures from live service checks.
 
