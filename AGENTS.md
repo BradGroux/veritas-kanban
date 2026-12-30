@@ -40,7 +40,7 @@ Run `node --run check:local` from the root. It runs `check:public-docs`, `check:
 
 ## GitHub workflow
 
-- GitHub CI is prohibited by current maintainer policy. Run verification locally. Existing workflow files and CI tier descriptions below are retained metadata; they do not authorize enabling, dispatching, rerunning, or requiring hosted jobs. Only a later explicit maintainer instruction changes this policy.
+- Run local checks first. Use existing hosted checks as needed and verify results on the tested revision. Security Gates runs CodeQL and Gitleaks. Keep the full standalone suite local when test selection is uncertain. Do not add or enable workflows, change billing or require new checks without maintainer approval.
 
 - Use the authenticated GitHub CLI (`gh`) as the default interface for GitHub issues, pull
   requests, releases, workflow runs, and API calls.
@@ -87,8 +87,8 @@ Run `node --run check:local` from the root. It runs `check:public-docs`, `check:
 - Do not rerun an unchanged passing gate after documentation, comments, or formatting-only edits.
   Rerun only the checks affected by the later change.
 - Use the complete workspace suite once at an explicit integration, critical-security, or release
-  milestone. Pull-request label `ci:full`, scheduled CI, and manual full dispatch are the
-  authoritative broad gates. Critical coverage, unsigned desktop artifacts, and the Docker image
+  milestone. The retired `ci:full` label no longer starts tests. Critical coverage,
+  unsigned desktop artifacts, and the Docker image
   contract run only at those milestones.
 - Record local verification and exact evidence on each pull request.
 - Do not wait for optional desktop packaging, artifact previews, or release workflows when the
