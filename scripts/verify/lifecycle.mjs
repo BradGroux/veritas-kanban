@@ -14,7 +14,7 @@ const index = (map, key, row) => {
   map.get(key).push(row);
 };
 const label = (repo, branch) => (repo && branch ? repo.toLowerCase() + ':' + branch : null);
-const nodes = (value) => Array.isArray(value) ? value : value?.nodes ?? [];
+const nodes = (value) => (Array.isArray(value) ? value : value?.nodes ?? []).filter(Boolean);
 function during(pr, at) {
   if (time(pr.createdAt) > time(at) || (pr.closedAt && time(at) > time(pr.closedAt)))
     return false;
@@ -84,7 +84,8 @@ function runSummary(run, snapshot, suite, priorAttempts) {
     associatedPushId: suite?.push?.id ?? null,
     associatedChecks: suite?.checkRuns?.nodes?.map(({ databaseId, name, status, conclusion, startedAt, completedAt }) =>
       ({ id: databaseId, name, status, conclusion, startedAt, completedAt })) ?? [],
-    checkInventoryComplete: suite?.checkRuns?.totalCount === suite?.checkRuns?.nodes?.length && Boolean(suite),
+    checkInventoryComplete: Array.isArray(suite?.checkRuns?.nodes) &&
+      suite.checkRuns.totalCount === suite.checkRuns.nodes.length,
   };
   if (!snapshot) return result;
   const jobs = snapshot.jobs;
@@ -136,10 +137,13 @@ export function lifecycle({ pulls, runs, pushes = [], readAttempts = () => null,
   for (const pr of pulls) {
     if (byNumber.has(pr.number)) throw new Error('Repeated PR ' + pr.number);
     const summary = pullSummary(pr);
+    const activity = pushesByNumber.get(pr.number);
+    summary.branchActivities = activity?.candidateActivity ?? [];
     const revisions = new Set([
       pr.headRefOid,
       ...nodes(pr.commits).map(({ commit }) => commit?.oid),
       ...summary.revisionEvidence,
+      ...summary.branchActivities.map(({ head }) => head),
       ...summary.reviews.map(({ head }) => head),
       ...summary.forcedUpdates.flatMap(({ before, after }) => [before, after]),
     ].filter(Boolean));
@@ -148,8 +152,7 @@ export function lifecycle({ pulls, runs, pushes = [], readAttempts = () => null,
     byNumber.set(pr.number, item);
     index(mergeByHead, pr.mergedAt && pr.mergeCommit?.oid, item);
     index(byBranch, label(pr.headRepository?.nameWithOwner, pr.headRefName), item);
-    const activity = pushesByNumber.get(pr.number);
-    for (const event of activity?.candidateActivity ?? []) {
+    for (const event of summary.branchActivities) {
       if (event.node_id && ['branch_creation', 'push', 'force_push'].includes(event.kind))
         index(prByPushId, event.node_id, item);
     }
@@ -230,7 +233,10 @@ export function lifecycle({ pulls, runs, pushes = [], readAttempts = () => null,
             evidence = 'check suite association and PR lifetime';
           }
         }
-        if (candidates.length > 1) {
+        if (!exactPush.length && evidence === 'head repository, branch and PR lifetime') {
+          candidates = candidates.filter(({ revisions }) => revisions.has(run.head_sha));
+          evidence = 'head repository, branch, revision and PR lifetime';
+        } else if (candidates.length > 1) {
           const revisionMatches = candidates.filter(({ revisions }) => revisions.has(run.head_sha));
           if (revisionMatches.length) candidates = revisionMatches;
         }
@@ -297,7 +303,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const file = join(suiteDir, run.check_suite_id + '.json');
       if (!existsSync(file)) return null;
       const suite = JSON.parse(readFileSync(file, 'utf8'));
-      if (suite.databaseId !== run.check_suite_id)
+      if (suite.missing === true) {
+        if (suite.id !== run.check_suite_node_id || suite.run_id !== run.id)
+          throw new Error('Unavailable check suite snapshot does not match run ' + run.id);
+        return null;
+      }
+      if (suite.databaseId !== run.check_suite_id ||
+          (run.check_suite_node_id && suite.id !== run.check_suite_node_id))
         throw new Error('Check suite snapshot does not match run ' + run.id);
       return suite;
     },
