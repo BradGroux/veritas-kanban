@@ -3,6 +3,7 @@
 //! Supervision for the fixed VERITAS worker operations.
 
 pub mod coding;
+pub mod providers;
 
 use std::{
     io::{self, Read, Write},

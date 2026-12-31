@@ -217,3 +217,25 @@ The operations comparison checks authenticated discovery, a migration receipt af
 Personal settings transfers use the current account, role and private version. Recurring work uses the schedule's time zone. History identifies scheduled changes as system activity while preserving the responsible account. Recheck paused schedules before resuming on a restored copy. Dates after year 9999 in named time zones remain a compatibility gap.
 
 The local owner can link a Git commit from a host-configured project in `VERITAS_GIT_REPOSITORIES`. The browser supplies a task and abbreviated or full object ID. A link records the full commit, original timestamp, project and optional public repository name. The host path stays local. The [Git test](../../../standalone/test/git-evidence.test.js) runs against a disposable checkout and uses an online SQLite copy on native. Operator recovery needs its own rehearsal.
+
+## Rehearse native server recovery
+
+[RS09](https://github.com/BradGroux/veritas-kanban/issues/2616) includes the following commands for a disposable native workspace. Use a directory you control. Keep the original service and files until you have verified all restored work and reconciled newer writes. Never run two copies with active dispatch.
+
+```sh
+export VERITAS_DATA="$work"
+copies=$(mktemp -d)
+target/debug/vk backup "$copies/before.vknative"
+target/debug/vk verify "$copies/before.vknative"
+target/debug/vk restore "$copies/before.vknative" "$copies/recovered"
+```
+
+The backup command reads one committed snapshot and refuses to replace a file. Verification loads every record into an isolated database and compares the complete export digest. It checks SQLite integrity, foreign keys, workspace identity, tasks and links. Keep the original digest separately. The digest detects corruption. It does not authenticate an untrusted file.
+
+A native archive contains shared work, private preferences, discussions, review history and job records in clear text. It excludes authentication credentials, live sessions, invitations and worker grants. Keep it private with owner-only permissions. The current format covers native database records. Keep personal browser data, operator settings, coding scratch directories, original server archives and media separately. This rehearsal alone cannot authorize cutover.
+
+Restore creates a new directory. A directory with a `.restoring` marker is incomplete. Preserve it for investigation and retry to another new directory. A successful restore locks accounts, resets active non-owners to Viewer, pauses schedules and dispatch, and starts a fresh change feed. A running job may require manual reconciliation. The restore report identifies the owner for the local `reset` command. Use the restored directory as `VERITAS_DATA` for that command, then sign in through recovery and reissue access individually. Never reuse an old login or worker key.
+
+The task preview checks daily backups on startup and every 15 minutes. Once the workspace has an owner, the first check of a UTC day writes or verifies that day's copy. The server retains seven dated copies under `automatic-backups`. The owner's verification action checks the current copy again. A damaged file stays in place and the check reports an error.
+
+Run `node scripts/rust-reference/recovery.mjs "$PWD/target/debug/vk"` to create two test accounts, compare automatic and manual backups, verify without the source directory, restore to a new destination and recover the owner. The test checks that prior access fails and that the original migration receipt survives. The storage fixtures separately inject a full destination and compare both editions after a later source write.

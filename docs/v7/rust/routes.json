@@ -249,13 +249,7 @@
         }
       },
       "owner-empty /api/assignments": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Unknown workspace.",
-          "status": 404
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -671,13 +665,7 @@
         }
       },
       "owner-empty /api/history": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -685,13 +673,7 @@
         }
       },
       "owner-empty /api/invite": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Enter a display name.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -699,13 +681,7 @@
         }
       },
       "owner-empty /api/issueToken": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Access or workspace changed. Refresh Settings.",
@@ -713,13 +689,7 @@
         }
       },
       "owner-empty /api/links": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Unknown workspace.",
-          "status": 404
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -742,13 +712,7 @@
         }
       },
       "owner-empty /api/password": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Use 12–256 characters for your password.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Use 12 to 256 characters.",
@@ -778,13 +742,7 @@
         }
       },
       "owner-empty /api/remove": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -792,13 +750,7 @@
         }
       },
       "owner-empty /api/resetMember": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -806,13 +758,7 @@
         }
       },
       "owner-empty /api/restore-field": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "A newer version is available. Reload before editing again.",
@@ -828,13 +774,7 @@
         }
       },
       "owner-empty /api/revoke": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -842,13 +782,7 @@
         }
       },
       "owner-empty /api/revoke-browser": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Choose a browser session.",
@@ -856,13 +790,7 @@
         }
       },
       "owner-empty /api/revokeToken": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Access or workspace changed. Refresh Settings.",
@@ -870,13 +798,7 @@
         }
       },
       "owner-empty /api/role": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -884,13 +806,7 @@
         }
       },
       "owner-empty /api/room": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -898,13 +814,7 @@
         }
       },
       "owner-empty /api/save": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "A newer version is available. Reload before editing again.",
@@ -912,13 +822,7 @@
         }
       },
       "owner-empty /api/save-inbox": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Access changed.",
@@ -939,13 +843,7 @@
         }
       },
       "owner-empty /api/tasks": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Unknown workspace.",
-          "status": 404
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -975,13 +873,7 @@
         }
       },
       "owner-empty /api/workspace": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Unknown workspace.",
-          "status": 404
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -1033,13 +925,7 @@
         }
       },
       "owner-save-body-8388608": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Invalid request.",
-          "status": 400
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "A newer version is available. Reload before editing again.",
@@ -1211,7 +1097,7 @@
         }
       }
     },
-    "nativeBinarySha256": "da362a474b631d876d751b9f731773be89974da858142424b648749c188413af",
+    "nativeBinarySha256": "4c51fc811cc83866558875e5af2122ba88f56b6fa35501c6fab1c2bd22bb1c67",
     "perRoute": {
       "GET /": {
         "both": {
@@ -1375,30 +1261,7 @@
         }
       },
       "GET /api/agent/summary": {
-        "native": {
-          "GET": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Agent token required.",
-            "status": 401
-          },
-          "HEAD": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 401
-          },
-          "OPTIONS": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -1425,30 +1288,7 @@
         }
       },
       "GET /api/changes": {
-        "native": {
-          "GET": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          },
-          "HEAD": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 401
-          },
-          "OPTIONS": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -1475,30 +1315,7 @@
         }
       },
       "GET /api/connections/capabilities": {
-        "native": {
-          "GET": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          },
-          "HEAD": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 401
-          },
-          "OPTIONS": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -1525,30 +1342,7 @@
         }
       },
       "GET /api/operations": {
-        "native": {
-          "GET": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          },
-          "HEAD": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 401
-          },
-          "OPTIONS": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -1575,29 +1369,7 @@
         }
       },
       "GET /api/personal": {
-        "native": {
-          "GET": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 200
-          },
-          "HEAD": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 200
-          },
-          "OPTIONS": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -1623,29 +1395,7 @@
         }
       },
       "GET /api/state": {
-        "native": {
-          "GET": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 200
-          },
-          "HEAD": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 200
-          },
-          "OPTIONS": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -3280,30 +3030,7 @@
         }
       },
       "GET /live/{workspace}": {
-        "native": {
-          "GET": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
-          },
-          "HEAD": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 404
-          },
-          "OPTIONS": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Allow": "GET,HEAD",
-            "Cache-Control": "no-store",
-            "status": 405
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -5019,30 +4746,7 @@
         }
       },
       "POST /api/activity": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -5073,19 +4777,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5125,19 +4829,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5177,19 +4881,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5229,19 +4933,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5281,19 +4985,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5333,19 +5037,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5385,19 +5089,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5437,19 +5141,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5489,19 +5193,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5537,30 +5241,7 @@
         }
       },
       "POST /api/assignments": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -5587,30 +5268,7 @@
         }
       },
       "POST /api/audit": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -5637,32 +5295,7 @@
         }
       },
       "POST /api/automation/{task}/complete": {
-        "native": {
-          "GET": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
-          },
-          "HEAD": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 404
-          },
-          "OPTIONS": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "VERITAS 7 retired task-only completion. Do not retry. Check the original attempt with agent/status or finish on the 6.4 host.",
-            "status": 410
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -5689,32 +5322,7 @@
         }
       },
       "POST /api/backups": {
-        "native": {
-          "GET": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
-          },
-          "HEAD": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "status": 404
-          },
-          "OPTIONS": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -5741,30 +5349,7 @@
         }
       },
       "POST /api/browsers": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -5795,19 +5380,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5847,19 +5432,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5899,19 +5484,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -5951,19 +5536,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6003,19 +5588,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6055,19 +5640,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6107,19 +5692,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6159,19 +5744,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6211,19 +5796,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6263,19 +5848,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6315,19 +5900,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6367,19 +5952,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6419,19 +6004,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6471,19 +6056,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6523,19 +6108,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6575,19 +6160,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6627,19 +6212,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6679,19 +6264,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6731,19 +6316,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6783,19 +6368,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6835,19 +6420,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6887,19 +6472,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6939,19 +6524,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -6991,19 +6576,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -7043,19 +6628,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -7091,30 +6676,7 @@
         }
       },
       "POST /api/connections/reader": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7141,30 +6703,7 @@
         }
       },
       "POST /api/connections/reviewer": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Review unavailable.",
-            "status": 403
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7195,19 +6734,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -7247,19 +6786,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -7295,30 +6834,7 @@
         }
       },
       "POST /api/git": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7345,30 +6861,7 @@
         }
       },
       "POST /api/history": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7395,30 +6888,7 @@
         }
       },
       "POST /api/invite": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7445,30 +6915,7 @@
         }
       },
       "POST /api/issueToken": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7495,30 +6942,7 @@
         }
       },
       "POST /api/join": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Use 2–48 letters, numbers, periods, dashes or underscores.",
-            "status": 400
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7545,30 +6969,7 @@
         }
       },
       "POST /api/links": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7595,30 +6996,7 @@
         }
       },
       "POST /api/login": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Use 2–48 letters, numbers, periods, dashes or underscores.",
-            "status": 400
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7645,30 +7023,7 @@
         }
       },
       "POST /api/logout": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7695,30 +7050,7 @@
         }
       },
       "POST /api/metrics": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7745,30 +7077,7 @@
         }
       },
       "POST /api/migration-receipt": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Choose the original workspace.",
-            "status": 400
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7895,30 +7204,7 @@
         }
       },
       "POST /api/password": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7949,19 +7235,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -8001,19 +7287,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -8049,30 +7335,7 @@
         }
       },
       "POST /api/recover": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Use 2–48 letters, numbers, periods, dashes or underscores.",
-            "status": 400
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8099,30 +7362,7 @@
         }
       },
       "POST /api/recurring": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8149,30 +7389,7 @@
         }
       },
       "POST /api/remove": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8199,30 +7416,7 @@
         }
       },
       "POST /api/resetMember": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8249,30 +7443,7 @@
         }
       },
       "POST /api/restore-field": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Invalid request.",
-            "status": 400
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8299,30 +7470,7 @@
         }
       },
       "POST /api/reviews": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Choose this workspace and review version 1.",
-            "status": 409
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8349,30 +7497,7 @@
         }
       },
       "POST /api/revoke": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8399,30 +7524,7 @@
         }
       },
       "POST /api/revoke-browser": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8449,30 +7551,7 @@
         }
       },
       "POST /api/revokeToken": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8499,30 +7578,7 @@
         }
       },
       "POST /api/role": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8549,30 +7605,7 @@
         }
       },
       "POST /api/room": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Invalid request.",
-            "status": 400
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8599,30 +7632,7 @@
         }
       },
       "POST /api/save": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8649,30 +7659,7 @@
         }
       },
       "POST /api/save-inbox": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Invalid request.",
-            "status": 400
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8699,30 +7686,7 @@
         }
       },
       "POST /api/setup": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Use 2–48 letters, numbers, periods, dashes or underscores.",
-            "status": 400
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8753,19 +7717,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -8801,30 +7765,7 @@
         }
       },
       "POST /api/tailscale": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8851,30 +7792,7 @@
         }
       },
       "POST /api/tasks": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8901,30 +7819,7 @@
         }
       },
       "POST /api/transfer-settings": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -8955,19 +7850,19 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "HEAD": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "status": 404
+            "status": 403
           },
           "OPTIONS": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
-            "error": "Page not found.",
-            "status": 404
+            "error": "Local request required.",
+            "status": 403
           },
           "POST": {
             "Cache-Control": "no-store",
@@ -9003,30 +7898,7 @@
         }
       },
       "POST /api/workspace": {
-        "native": {
-          "GET": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "HEAD": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "OPTIONS": {
-            "Allow": "POST",
-            "Cache-Control": "no-store",
-            "status": 405
-          },
-          "POST": {
-            "Cache-Control": "no-store",
-            "Content-Type": "application/json",
-            "error": "Sign in again.",
-            "status": 401
-          }
-        },
-        "reference": {
+        "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -9733,7 +8605,7 @@
       "method": "GET",
       "native": {
         "handler": "tokens::summary",
-        "source": "crates/veritas-api/src/task.rs:99",
+        "source": "crates/veritas-api/src/task.rs:104",
         "state": "mapped"
       },
       "path": "/api/agent/summary",
@@ -9774,7 +8646,7 @@
       "method": "POST",
       "native": {
         "handler": "admin::audit",
-        "source": "crates/veritas-api/src/task.rs:96",
+        "source": "crates/veritas-api/src/task.rs:101",
         "state": "mapped"
       },
       "path": "/api/audit",
@@ -9798,7 +8670,7 @@
       "method": "POST",
       "native": {
         "handler": "authorize",
-        "source": "crates/veritas-api/src/task.rs:310",
+        "source": "crates/veritas-api/src/task.rs:330",
         "state": "mapped"
       },
       "path": "/api/automation/{task}/complete",
@@ -9813,13 +8685,15 @@
       "gaps": [
         "authorization-matrix",
         "body-limit",
-        "missing-native",
+        "registered-compare",
         "subcommands"
       ],
       "kind": "api",
       "method": "POST",
       "native": {
-        "state": "missing"
+        "handler": "backups::check",
+        "source": "crates/veritas-api/src/task.rs:80",
+        "state": "mapped"
       },
       "path": "/api/backups",
       "reference": {
@@ -9842,7 +8716,7 @@
       "method": "POST",
       "native": {
         "handler": "admin::browsers",
-        "source": "crates/veritas-api/src/task.rs:94",
+        "source": "crates/veritas-api/src/task.rs:99",
         "state": "mapped"
       },
       "path": "/api/browsers",
@@ -9862,7 +8736,7 @@
       "method": "GET",
       "native": {
         "handler": "feed::changes",
-        "source": "crates/veritas-api/src/task.rs:104",
+        "source": "crates/veritas-api/src/task.rs:109",
         "state": "mapped"
       },
       "path": "/api/changes",
@@ -10787,7 +9661,7 @@
       "method": "GET",
       "native": {
         "handler": "feed::capabilities",
-        "source": "crates/veritas-api/src/task.rs:74",
+        "source": "crates/veritas-api/src/task.rs:78",
         "state": "mapped"
       },
       "path": "/api/connections/capabilities",
@@ -10859,7 +9733,7 @@
       "method": "POST",
       "native": {
         "handler": "feed::reader",
-        "source": "crates/veritas-api/src/task.rs:75",
+        "source": "crates/veritas-api/src/task.rs:79",
         "state": "mapped"
       },
       "path": "/api/connections/reader",
@@ -10889,7 +9763,7 @@
       "method": "POST",
       "native": {
         "handler": "reviews::agent",
-        "source": "crates/veritas-api/src/task.rs:81",
+        "source": "crates/veritas-api/src/task.rs:86",
         "state": "mapped"
       },
       "path": "/api/connections/reviewer",
@@ -10956,7 +9830,7 @@
       "method": "POST",
       "native": {
         "handler": "host::git",
-        "source": "crates/veritas-api/src/task.rs:77",
+        "source": "crates/veritas-api/src/task.rs:82",
         "state": "mapped"
       },
       "path": "/api/git",
@@ -10977,7 +9851,7 @@
       "method": "POST",
       "native": {
         "handler": "history",
-        "source": "crates/veritas-api/src/task.rs:103",
+        "source": "crates/veritas-api/src/task.rs:108",
         "state": "mapped"
       },
       "path": "/api/history",
@@ -10998,7 +9872,7 @@
       "method": "POST",
       "native": {
         "handler": "admin::invite",
-        "source": "crates/veritas-api/src/task.rs:89",
+        "source": "crates/veritas-api/src/task.rs:94",
         "state": "mapped"
       },
       "path": "/api/invite",
@@ -11023,7 +9897,7 @@
       "method": "POST",
       "native": {
         "handler": "tokens::issue",
-        "source": "crates/veritas-api/src/task.rs:97",
+        "source": "crates/veritas-api/src/task.rs:102",
         "state": "mapped"
       },
       "path": "/api/issueToken",
@@ -11047,7 +9921,7 @@
       "method": "POST",
       "native": {
         "handler": "auth::join",
-        "source": "crates/veritas-api/src/task.rs:86",
+        "source": "crates/veritas-api/src/task.rs:91",
         "state": "mapped"
       },
       "path": "/api/join",
@@ -11088,7 +9962,7 @@
       "method": "POST",
       "native": {
         "handler": "auth::login",
-        "source": "crates/veritas-api/src/task.rs:100",
+        "source": "crates/veritas-api/src/task.rs:105",
         "state": "mapped"
       },
       "path": "/api/login",
@@ -11108,7 +9982,7 @@
       "method": "POST",
       "native": {
         "handler": "auth::logout",
-        "source": "crates/veritas-api/src/task.rs:101",
+        "source": "crates/veritas-api/src/task.rs:106",
         "state": "mapped"
       },
       "path": "/api/logout",
@@ -11148,7 +10022,7 @@
       "method": "POST",
       "native": {
         "handler": "restore::receipt",
-        "source": "crates/veritas-api/src/task.rs:78",
+        "source": "crates/veritas-api/src/task.rs:83",
         "state": "mapped"
       },
       "path": "/api/migration-receipt",
@@ -11167,7 +10041,7 @@
       "method": "POST",
       "native": {
         "handler": "jobs::owner",
-        "source": "crates/veritas-api/src/task.rs:82",
+        "source": "crates/veritas-api/src/task.rs:87",
         "state": "additional"
       },
       "path": "/api/native/jobs",
@@ -11181,7 +10055,7 @@
       "method": "POST",
       "native": {
         "handler": "jobs::worker",
-        "source": "crates/veritas-api/src/task.rs:83",
+        "source": "crates/veritas-api/src/task.rs:88",
         "state": "additional"
       },
       "path": "/api/native/worker",
@@ -11196,7 +10070,7 @@
       "method": "GET",
       "native": {
         "handler": "operations",
-        "source": "crates/veritas-api/src/task.rs:79",
+        "source": "crates/veritas-api/src/task.rs:84",
         "state": "mapped"
       },
       "path": "/api/operations",
@@ -11219,7 +10093,7 @@
       "method": "POST",
       "native": {
         "handler": "auth::change_password",
-        "source": "crates/veritas-api/src/task.rs:88",
+        "source": "crates/veritas-api/src/task.rs:93",
         "state": "mapped"
       },
       "path": "/api/password",
@@ -11240,7 +10114,7 @@
       "method": "GET",
       "native": {
         "handler": "personal",
-        "source": "crates/veritas-api/src/task.rs:106",
+        "source": "crates/veritas-api/src/task.rs:111",
         "state": "mapped"
       },
       "path": "/api/personal",
@@ -11307,7 +10181,7 @@
       "method": "POST",
       "native": {
         "handler": "auth::recover",
-        "source": "crates/veritas-api/src/task.rs:87",
+        "source": "crates/veritas-api/src/task.rs:92",
         "state": "mapped"
       },
       "path": "/api/recover",
@@ -11353,7 +10227,7 @@
       "method": "POST",
       "native": {
         "handler": "admin::remove",
-        "source": "crates/veritas-api/src/task.rs:92",
+        "source": "crates/veritas-api/src/task.rs:97",
         "state": "mapped"
       },
       "path": "/api/remove",
@@ -11378,7 +10252,7 @@
       "method": "POST",
       "native": {
         "handler": "admin::reset",
-        "source": "crates/veritas-api/src/task.rs:93",
+        "source": "crates/veritas-api/src/task.rs:98",
         "state": "mapped"
       },
       "path": "/api/resetMember",
@@ -11402,7 +10276,7 @@
       "method": "POST",
       "native": {
         "handler": "restore::restore",
-        "source": "crates/veritas-api/src/task.rs:105",
+        "source": "crates/veritas-api/src/task.rs:110",
         "state": "mapped"
       },
       "path": "/api/restore-field",
@@ -11423,7 +10297,7 @@
       "method": "POST",
       "native": {
         "handler": "reviews::human",
-        "source": "crates/veritas-api/src/task.rs:80",
+        "source": "crates/veritas-api/src/task.rs:85",
         "state": "mapped"
       },
       "path": "/api/reviews",
@@ -11452,7 +10326,7 @@
       "method": "POST",
       "native": {
         "handler": "admin::revoke",
-        "source": "crates/veritas-api/src/task.rs:90",
+        "source": "crates/veritas-api/src/task.rs:95",
         "state": "mapped"
       },
       "path": "/api/revoke",
@@ -11476,7 +10350,7 @@
       "method": "POST",
       "native": {
         "handler": "admin::revoke_browser",
-        "source": "crates/veritas-api/src/task.rs:95",
+        "source": "crates/veritas-api/src/task.rs:100",
         "state": "mapped"
       },
       "path": "/api/revoke-browser",
@@ -11498,7 +10372,7 @@
       "method": "POST",
       "native": {
         "handler": "tokens::revoke",
-        "source": "crates/veritas-api/src/task.rs:98",
+        "source": "crates/veritas-api/src/task.rs:103",
         "state": "mapped"
       },
       "path": "/api/revokeToken",
@@ -11523,7 +10397,7 @@
       "method": "POST",
       "native": {
         "handler": "admin::role",
-        "source": "crates/veritas-api/src/task.rs:91",
+        "source": "crates/veritas-api/src/task.rs:96",
         "state": "mapped"
       },
       "path": "/api/role",
@@ -11548,7 +10422,7 @@
       "method": "POST",
       "native": {
         "handler": "room",
-        "source": "crates/veritas-api/src/task/collaboration.rs:13",
+        "source": "crates/veritas-api/src/task/collaboration.rs:19",
         "state": "mapped"
       },
       "path": "/api/room",
@@ -11572,7 +10446,7 @@
       "method": "POST",
       "native": {
         "handler": "save",
-        "source": "crates/veritas-api/src/task.rs:102",
+        "source": "crates/veritas-api/src/task.rs:107",
         "state": "mapped"
       },
       "path": "/api/save",
@@ -11593,7 +10467,7 @@
       "method": "POST",
       "native": {
         "handler": "save_inbox",
-        "source": "crates/veritas-api/src/task/collaboration.rs:14",
+        "source": "crates/veritas-api/src/task/collaboration.rs:20",
         "state": "mapped"
       },
       "path": "/api/save-inbox",
@@ -11617,7 +10491,7 @@
       "method": "POST",
       "native": {
         "handler": "auth::setup",
-        "source": "crates/veritas-api/src/task.rs:85",
+        "source": "crates/veritas-api/src/task.rs:90",
         "state": "mapped"
       },
       "path": "/api/setup",
@@ -11654,7 +10528,7 @@
       "method": "GET",
       "native": {
         "handler": "state",
-        "source": "crates/veritas-api/src/task.rs:84",
+        "source": "crates/veritas-api/src/task.rs:89",
         "state": "mapped"
       },
       "path": "/api/state",
@@ -11674,7 +10548,7 @@
       "method": "POST",
       "native": {
         "handler": "host::tailscale",
-        "source": "crates/veritas-api/src/task.rs:76",
+        "source": "crates/veritas-api/src/task.rs:81",
         "state": "mapped"
       },
       "path": "/api/tailscale",
@@ -12965,7 +11839,7 @@
       "method": "WS",
       "native": {
         "handler": "live::connect",
-        "source": "crates/veritas-api/src/task.rs:107",
+        "source": "crates/veritas-api/src/task.rs:112",
         "state": "mapped"
       },
       "path": "/live/{workspace}",

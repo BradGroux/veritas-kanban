@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod backup;
 mod coding;
 mod config;
 mod team;
@@ -17,7 +18,7 @@ use tokio::{
     signal::unix::{SignalKind, signal},
 };
 
-const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk reset USER\n       vk worker stdio\n       vk worker coding help\n       vk --version";
+const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY\n       vk reset USER\n       vk worker stdio\n       vk worker coding help\n       vk --version";
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = env::args_os().skip(1).collect();
@@ -29,6 +30,9 @@ fn main() -> ExitCode {
         [flag] if flag == "--help" || flag == "-h" => {
             println!("{HELP}");
             Ok(())
+        }
+        [command, ..] if matches!(command.to_str(), Some("backup" | "verify" | "restore")) => {
+            return report(backup::run(&arguments));
         }
         [command, transport, rest @ ..] if command == "worker" && transport == "coding" => {
             return report(coding::run(rest));

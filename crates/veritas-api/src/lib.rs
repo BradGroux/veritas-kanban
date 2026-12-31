@@ -62,8 +62,11 @@ pub async fn serve(
     let mut app = router(store.clone(), save_limit);
     if task_preview {
         let origin = format!("http://{}", listener.local_addr()?);
-        app = app
-            .merge(task::router(store, origin, save_limit.bytes(), team_origin))
+        let preview = app.merge(task::router(store, origin, save_limit.bytes(), team_origin));
+        // This layer runs after the inner router has finished setting
+        // method-specific headers, including its generated Allow value.
+        app = Router::new()
+            .fallback_service(preview)
             .layer(axum::middleware::from_fn(assets::headers));
     }
     serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await

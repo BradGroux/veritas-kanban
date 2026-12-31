@@ -36,7 +36,7 @@ async fn send(
         request.read_to_string(&mut response).await.unwrap();
         let (head, raw) = response.split_once("\r\n\r\n").unwrap();
         let status = head.split_whitespace().nth(1).unwrap().parse().unwrap();
-        let body = serde_json::from_str(raw).unwrap();
+        let body = if raw.is_empty() { Value::Null } else { serde_json::from_str(raw).unwrap() };
         (status, head.to_owned(), body)
     }).await.expect("the preview should answer each request promptly")
 }
@@ -50,8 +50,21 @@ async fn preview_binds_writes_to_origin_workspace_and_signed_in_actor() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let origin = format!("http://{address}");
-    let app = router(store, origin.clone(), SAVE_BYTES_FOR_TEST, None);
-    let service = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let service = tokio::spawn(crate::serve(
+        listener,
+        store,
+        veritas_core::SaveLimit::DEFAULT,
+        true,
+        None,
+        std::future::pending(),
+    ));
+    let health = send(address, "GET", "/health", &[], "").await;
+    assert_eq!(health.0, 200);
+    assert_eq!(health.2["status"], "ok");
+    assert!(health.1.contains("x-content-type-options: nosniff"));
+    let legacy = send(address, "GET", "/reports?personal", &[], "").await;
+    assert_eq!(legacy.0, 302);
+    assert!(legacy.1.contains("location: /?personal#reports"));
     let credentials = r#"{"username":"preview","name":"Preview Owner","password":"Fictional preview passphrase"}"#;
 
     let rejected = send(address, "POST", "/api/setup", &[], credentials).await;
@@ -94,6 +107,58 @@ async fn preview_binds_writes_to_origin_workspace_and_signed_in_actor() {
         ("cookie", cookie),
         ("x-veritas-user", "other-account"),
     ];
+    for path in [
+        "/api/migration-receipt",
+        "/api/restore-field",
+        "/api/reviews",
+        "/api/room",
+        "/api/save-inbox",
+    ] {
+        let response = send(address, "POST", path, &[("origin", &origin)], "{}").await;
+        assert_eq!(
+            (response.0, response.2["error"].as_str()),
+            (401, Some("Sign in again.")),
+            "{path}"
+        );
+    }
+    for (method, path, status) in [
+        ("GET", "/api/setup", 403),
+        ("HEAD", "/api/state", 403),
+        ("OPTIONS", "/api/changes", 403),
+        ("POST", "/api/state", 403),
+        ("POST", "/api/agent/summary", 401),
+        ("POST", "/reports", 404),
+        ("OPTIONS", "/live/fixture", 404),
+    ] {
+        let response = send(address, method, path, &identity, "{}").await;
+        assert_eq!(response.0, status, "{method} {path}");
+        assert!(
+            !response.1.to_lowercase().contains("\r\nallow:"),
+            "{method} {path}"
+        );
+    }
+    for (path, status, error) in [
+        ("/api/history", 400, "Could not process this request."),
+        (
+            "/api/issueToken",
+            409,
+            "Access or workspace changed. Refresh Settings.",
+        ),
+        ("/api/workspace", 400, "Could not process this request."),
+        ("/api/save-inbox", 403, "Access changed."),
+        (
+            "/api/restore-field",
+            409,
+            "A newer version is available. Reload before editing again.",
+        ),
+    ] {
+        let response = send(address, "POST", path, &identity, "{}").await;
+        assert_eq!(
+            (response.0, response.2["error"].as_str()),
+            (status, Some(error)),
+            "{path}"
+        );
+    }
     let other_workspace = [
         identity[0],
         identity[1],

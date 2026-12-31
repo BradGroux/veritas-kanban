@@ -133,7 +133,7 @@ fn password_field(raw: &Value) -> Result<String, ApiError> {
     if !(12..=256).contains(&password.encode_utf16().count()) {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,
-            "Use 12–256 characters for your password.",
+            "Use 12 to 256 characters.",
         ));
     }
     Ok(password.to_owned())

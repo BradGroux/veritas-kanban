@@ -13,3 +13,5 @@ uuid.workspace = true
 sha2.workspace = true
 serde.workspace = true
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
+base64.workspace = true
+ryu-js = "1"

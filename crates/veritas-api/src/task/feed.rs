@@ -166,6 +166,7 @@ mod tests {
             workspace: Arc::new(OnceCell::new()),
             save_limit: 8 * 1024 * 1024,
             presence: Default::default(),
+            backups: Default::default(),
             readers: Default::default(),
             auth: Default::default(),
             commits,

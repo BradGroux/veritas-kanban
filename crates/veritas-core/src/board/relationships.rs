@@ -99,7 +99,7 @@ pub(super) fn change_link(
     Ok(())
 }
 
-fn graph(board: &Value) -> Result<(), BoardError> {
+pub fn graph(board: &Value) -> Result<(), BoardError> {
     let tasks = tasks(board)?;
     let lookup: HashMap<_, _> = tasks
         .iter()

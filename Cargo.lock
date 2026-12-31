@@ -760,6 +760,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a0b8895c1ea5a2cc23198273983716ed391a85079b6e38dc29fcbe4a9e4afe94"
 
 [[package]]
+name = "ryu-js"
+version = "1.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1f232fd0249f55adbe7f15bee58bbbd3d40708000b84e6482066d2ba599e08a9"
+
+[[package]]
 name = "serde"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1166,8 +1172,10 @@ dependencies = [
 name = "veritas-core"
 version = "7.0.0"
 dependencies = [
+ "base64",
  "jiff",
  "regex",
+ "ryu-js",
  "serde",
  "serde_json",
  "sha2",
@@ -1178,6 +1186,7 @@ dependencies = [
 name = "veritas-storage"
 version = "7.0.0"
 dependencies = [
+ "base64",
  "libc",
  "rusqlite",
  "serde",

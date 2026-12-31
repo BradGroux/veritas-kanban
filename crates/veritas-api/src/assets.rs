@@ -38,7 +38,13 @@ pub async fn serve(request: Request) -> Response {
 }
 
 pub async fn headers(request: Request, next: Next) -> Response {
+    let path = request.uri().path();
+    let reference_route = (path.starts_with("/api/") && !path.starts_with("/api/native/"))
+        || path.starts_with("/live/");
     let mut response = next.run(request).await;
+    if reference_route {
+        response.headers_mut().remove(header::ALLOW);
+    }
     for (name, value) in [
         (
             header::CONTENT_SECURITY_POLICY,

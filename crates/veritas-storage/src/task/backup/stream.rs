@@ -1,0 +1,208 @@
+//! Data only. Table names, column lists and SQL always come from this binary.
+//! Compare the entire normalized stream a second time after loading a new store.
+use super::*;
+use base64::{Engine, engine::general_purpose::STANDARD};
+use rusqlite::types::{Value as Sql, ValueRef};
+use std::io::{BufRead, BufReader, Write};
+
+const FORMAT: &str = "veritas-native-5.1";
+const MAX_ROW: u64 = 256 * 1024 * 1024;
+// Order parents before children. Ignore only the explicitly ephemeral tables.
+const TABLES: &[&str] = &[
+    "preview_workspace",
+    "preview_team",
+    "preview_accounts",
+    "preview_reserved_names",
+    "preview_record_snapshots",
+    "preview_record_fields",
+    "preview_record_items",
+    "preview_identity_audit",
+    "preview_journal",
+    "preview_mutations",
+    "preview_room_messages",
+    "preview_room_reads",
+    "preview_rounds",
+    "native_workers",
+    "native_jobs",
+    "native_job_attempts",
+    "native_job_events",
+    "native_job_handoffs",
+];
+const OMIT: &[&str] = &[
+    "veritas_storage",
+    "preview_stream",
+    "preview_sessions",
+    "preview_invitations",
+    "preview_admission",
+    "preview_agent_tokens",
+    "preview_pending",
+    "native_worker_control",
+    "native_worker_consent",
+];
+
+fn projections(table: &str) -> &'static str {
+    match table {
+        "preview_workspace" => "singleton,id,revision,NULL",
+        "preview_accounts" => "slot,id,username,name,role,NULL,NULL,credential,prefs,version",
+        "native_workers" => {
+            "id,workspace,kind,CASE WHEN kind='remote' THEN 'retired-'||id END,CASE WHEN kind='remote' THEN 0 ELSE enabled END"
+        }
+        "native_jobs" => {
+            "seq,id,workspace,worker,actor,'retired',request,fingerprint,consent,work,destination,task,expires,available,status,attempt,generation,result,cents"
+        }
+        _ => "*",
+    }
+}
+
+fn check_tables(db: &Connection) -> Result<()> {
+    let names = db
+        .prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'")?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    if names.len() != TABLES.len() + OMIT.len()
+        || names
+            .iter()
+            .any(|s| !TABLES.contains(&s.as_str()) && !OMIT.contains(&s.as_str()))
+    {
+        return Err(INVALID);
+    }
+    Ok(())
+}
+fn field(v: ValueRef<'_>) -> Result<Value> {
+    Ok(match v {
+        ValueRef::Integer(n) => json!(n),
+        ValueRef::Null => Value::Null,
+        ValueRef::Text(s) => json!(std::str::from_utf8(s).map_err(|_| INVALID)?),
+        ValueRef::Blob(data) => json!([STANDARD.encode(data)]),
+        _ => return Err(INVALID),
+    })
+}
+fn value(v: Value) -> Result<Sql> {
+    Ok(match v {
+        Value::String(s) => Sql::Text(s),
+        Value::Number(n) => Sql::Integer(n.as_i64().ok_or(INVALID)?),
+        Value::Null => Sql::Null,
+        Value::Array(items) if items.len() == 1 => Sql::Blob(
+            STANDARD
+                .decode(items[0].as_str().ok_or(INVALID)?)
+                .map_err(|_| INVALID)?,
+        ),
+        _ => return Err(INVALID),
+    })
+}
+fn line(out: &mut impl Write, hash: &mut Sha256, doc: &Value) -> Result<()> {
+    let mut bytes = serde_json::to_vec(doc).map_err(|_| INVALID)?;
+    bytes.push(b'\n');
+    if bytes.len() as u64 > MAX_ROW {
+        return Err(INVALID);
+    }
+    hash.update(&bytes);
+    out.write_all(&bytes).map_err(|_| FAILED)
+}
+
+pub(super) fn dump(db: &Connection, mut out: impl Write) -> Result<String> {
+    check_tables(db)?;
+    let mut hash = Sha256::new();
+    line(&mut out, &mut hash, &json!([FORMAT, TABLES.len()]))?;
+    for &table in TABLES {
+        let count: i64 =
+            db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))?;
+        line(&mut out, &mut hash, &json!([table, count]))?;
+        let mut stmt = db.prepare(&format!(
+            "SELECT {} FROM {table} ORDER BY rowid",
+            projections(table)
+        ))?;
+        let width = stmt.column_count();
+        let mut cursor = stmt.query([])?;
+        while let Some(row) = cursor.next()? {
+            let items = (0..width)
+                .map(|i| field(row.get_ref(i)?))
+                .collect::<Result<Vec<_>>>()?;
+            line(&mut out, &mut hash, &Value::Array(items))?;
+        }
+    }
+    let digest = format!("{:x}", hash.finalize());
+    writeln!(out, "{digest}").map_err(|_| FAILED)?;
+    out.flush().map_err(|_| FAILED)?;
+    Ok(digest)
+}
+
+fn next(input: &mut impl BufRead, hash: &mut Sha256) -> Result<Value> {
+    let mut buf = Vec::new();
+    std::io::Read::take(input, MAX_ROW)
+        .read_until(b'\n', &mut buf)
+        .map_err(|_| FAILED)?;
+    if buf.last() != Some(&b'\n') {
+        return Err(INVALID);
+    }
+    hash.update(&buf);
+    serde_json::from_slice(&buf).map_err(|_| INVALID)
+}
+pub(super) fn load(db: &Connection, file: File) -> Result<String> {
+    let mut input = BufReader::new(file);
+    let mut hash = Sha256::new();
+    if next(&mut input, &mut hash)? != json!([FORMAT, TABLES.len()]) {
+        return Err(INVALID);
+    }
+    db.execute_batch("DELETE FROM preview_record_snapshots; DELETE FROM preview_workspace;")?;
+    for &table in TABLES {
+        let header = next(&mut input, &mut hash)?;
+        let count = header[1].as_u64().ok_or(INVALID)?;
+        if header != json!([table, count]) {
+            return Err(INVALID);
+        }
+        let width = db
+            .prepare(&format!("SELECT * FROM {table} LIMIT 0"))?
+            .column_count();
+        let slots = vec!["?"; width].join(",");
+        let mut insert = db.prepare(&format!("INSERT INTO {table} VALUES ({slots})"))?;
+        for _ in 0..count {
+            let Value::Array(row) = next(&mut input, &mut hash)? else {
+                return Err(INVALID);
+            };
+            if row.len() != width {
+                return Err(INVALID);
+            }
+            let values = row.into_iter().map(value).collect::<Result<Vec<_>>>()?;
+            insert.execute(rusqlite::params_from_iter(values))?;
+        }
+    }
+    let digest = format!("{:x}", hash.finalize());
+    let mut end = Vec::new();
+    std::io::Read::take(input, 66)
+        .read_to_end(&mut end)
+        .map_err(|_| FAILED)?;
+    if end != format!("{digest}\n").as_bytes() || dump(db, std::io::sink())? != digest {
+        return Err(INVALID);
+    }
+    Ok(digest)
+}
+
+#[test]
+fn full_destination_does_not_change_the_source() {
+    struct Limited(usize);
+    impl Write for Limited {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if self.0 == 0 {
+                return Err(std::io::Error::from_raw_os_error(libc::ENOSPC));
+            }
+            let n = bytes.len().min(self.0);
+            self.0 -= n;
+            Ok(n)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let store = Store::open(tmp.path()).unwrap();
+    store.preview_workspace().unwrap();
+    let db = store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .unwrap();
+    let digest = dump(&db, std::io::sink()).unwrap();
+    for n in [0, 25, 230] {
+        assert_eq!(dump(&db, Limited(n)), Err(FAILED))
+    }
+    assert_eq!(dump(&db, std::io::sink()).unwrap(), digest);
+}

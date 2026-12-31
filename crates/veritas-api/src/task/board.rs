@@ -45,6 +45,12 @@ async fn command(
     );
     let (actor, hash) = authorize_session(&preview, &headers, workspace, !reading).await?;
     let route = uri.path().strip_prefix("/api/").ok_or(INVALID)?.to_string();
+    if route != "workspace" && !reading && matches!(actor.role.as_str(), "viewer" | "reviewer") {
+        return Err(ApiError(StatusCode::FORBIDDEN, "Editing access required."));
+    }
+    if document.get("workspace").is_none() && document["action"] != "preview-plan" {
+        return Err(SCHEMA);
+    }
     let store = preview.store.clone();
     let result = tokio::task::spawn_blocking(move || {
         store.board_request(actor.id, &hash, now(), &route, document)
@@ -63,6 +69,7 @@ async fn command(
             Json(json!({"error":message})),
         )
             .into_response()),
+        Err(TaskError::InvalidInput("Invalid request.")) => Err(SCHEMA),
         Err(other) => Err(other.into()),
     }
 }

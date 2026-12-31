@@ -354,3 +354,111 @@ fn promotion_and_restore_cannot_revive_a_demoted_admin_exception() {
         assert_eq!(log[4]["permission"], permission.to_string());
     }
 }
+
+#[test]
+fn private_backup_roundtrip_rejects_damage_and_preserves_newer_writes() {
+    use std::fs;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let (dir, store, workspace, owner) = setup();
+    let mut initial = save(1, 0, "Original edition");
+    initial.data["draft"] = json!("Personal text");
+    initial.data["tasks"][0]["sources"] = json!([{"name":"fixture.bin","bytes":"AP+A"}]);
+    store.preview_save(owner, HASH, 1, initial).unwrap();
+    let before = evidence(&store, owner);
+    let copy = dir.path().join("first.vknative");
+    let meta = store.backup(&copy).unwrap();
+    assert_eq!(before, evidence(&store, owner));
+    assert_eq!(meta["workspace"], workspace.to_string());
+    assert_eq!(meta["inventory"]["attachments"]["bytes"], 3);
+    let data = fs::read_to_string(&copy).unwrap();
+    for secret in ["opaque password hash", HASH] {
+        assert!(!data.contains(secret));
+    }
+    for private in ["Original edition", "Personal text", "fixture.bin"] {
+        assert!(data.contains(private));
+        assert!(!meta.to_string().contains(private));
+    }
+    assert!(store.backup(&copy).is_err());
+    assert_eq!(backup::verify(&copy).unwrap(), meta);
+    assert!(backup::restore(&copy, dir.path(), 2).is_err());
+    let link = dir.path().join("link");
+    symlink(&copy, &link).unwrap();
+    assert!(backup::verify(&link).is_err());
+    let other = dir.path().join("bad");
+    let target = dir.path().join("restored");
+    for altered in [
+        data.replace("Original edition", "Altered edition"),
+        data[..data.len() - 1].to_owned(),
+        data.clone() + "x",
+    ] {
+        fs::write(&other, altered).unwrap();
+        fs::set_permissions(&other, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(backup::restore(&other, &target, 3).is_err());
+        assert!(!target.exists());
+    }
+    store
+        .preview_save(owner, HASH, 4, save(2, 1, "Later work"))
+        .unwrap();
+    let recent = evidence(&store, owner);
+    let report = backup::restore(&copy, &target, 5).unwrap();
+    assert_eq!(report["locked"], 1);
+    let restored = Store::open(&target).unwrap();
+    assert_eq!(restored.preview_workspace().unwrap(), workspace);
+    assert!(restored.preview_session(HASH, 6).unwrap().is_none());
+    assert!(restored.preview_login("owner").unwrap().is_none());
+    let after = evidence(&restored, owner);
+    for key in ["shared", "prefs", "version", "cursor"] {
+        assert_eq!(after[key], before[key], "{key}")
+    }
+    for table in [
+        "preview_journal",
+        "preview_mutations",
+        "preview_room_messages",
+        "preview_rounds",
+    ] {
+        assert_eq!(after["tables"][table], before["tables"][table], "{table}");
+    }
+    assert_ne!(
+        after["tables"]["preview_stream"],
+        before["tables"]["preview_stream"]
+    );
+    assert!(backup::restore(&copy, &target, 6).is_err());
+    assert_eq!(evidence(&store, owner), recent);
+    assert_eq!(fs::read_to_string(&copy).unwrap(), data);
+    let new_copy = dir.path().join("later.vknative");
+    store.backup(&new_copy).unwrap();
+    let later = dir.path().join("later");
+    backup::restore(&new_copy, &later, 7).unwrap();
+    assert_eq!(
+        evidence(&Store::open(&later).unwrap(), owner)["shared"],
+        recent["shared"]
+    );
+}
+
+#[test]
+fn daily_retention_rotates_only_after_verification_and_preserves_damage() {
+    use std::fs;
+    let (dir, store, _, _) = setup();
+    let daily = backup::Daily::default();
+    let folder = dir.path().join("automatic-backups");
+    let day = 86_400_000;
+    let now = 1_800_000_000_000;
+    let mut names = vec![];
+    for i in 0..8 {
+        let result = daily.check(&store, now + i * day, false).unwrap();
+        assert_eq!(result["error"], false);
+        names.push(folder.join(format!("{}.vknative", result["last"].as_str().unwrap())));
+    }
+    assert!(!names[0].exists());
+    for path in &names[1..] {
+        assert!(backup::verify(path).is_ok())
+    }
+    let newest = &names[7];
+    fs::write(newest, b"truncated").unwrap();
+    assert_eq!(
+        daily.check(&store, now + 7 * day, true).unwrap()["error"],
+        true
+    );
+    assert_eq!(fs::read(newest).unwrap(), b"truncated");
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 7);
+}

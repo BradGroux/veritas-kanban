@@ -36,9 +36,12 @@ pub(super) async fn restore(
     body: Input,
 ) -> Reply {
     let workspace = validate_request(&preview, &headers).await?;
-    let input: Restore =
-        serde_json::from_value(input(body, workspace, preview.save_limit)?).map_err(|_| INVALID)?;
+    let mut document = input(body, workspace, preview.save_limit)?;
     let (actor, hash) = authorize(&preview, &headers, workspace).await?;
+    let mutation = mutation(&document)?;
+    edit_counters(&document)?;
+    document["mutation"] = json!(mutation);
+    let input: Restore = serde_json::from_value(document).map_err(|_| SCHEMA)?;
     let store = preview.store.clone();
     let receipt = database(move || store.preview_restore(actor.id, &hash, now(), input)).await?;
     notify(&preview).await;
@@ -52,17 +55,20 @@ pub(super) async fn receipt(
 ) -> Reply {
     let workspace = validate_request(&preview, &headers).await?;
     let doc = input(body, workspace, preview.save_limit)?;
+    let (actor, hash) = authorize(&preview, &headers, workspace).await?;
     if doc["workspace"] != workspace.to_string() {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,
             "Choose the original workspace.",
         ));
     }
-    let (actor, hash) = authorize(&preview, &headers, workspace).await?;
+    if actor.role != "owner" {
+        return Err(OWNER_ACCESS);
+    }
     let mutation = doc["mutation"]
         .as_str()
         .and_then(|v| Uuid::parse_str(v).ok())
-        .ok_or(INVALID)?;
+        .ok_or(SCHEMA)?;
     let found = database(move || {
         preview
             .store

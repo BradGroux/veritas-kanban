@@ -7,14 +7,35 @@ pub(super) async fn list(preview: &Preview, id: Uuid, hash: &str) -> Result<Vec<
     database(move || store.agent_tokens(id, &hash, now())).await
 }
 
+const TOKEN_CHANGED: ApiError = ApiError(
+    StatusCode::CONFLICT,
+    "Access or workspace changed. Refresh Settings.",
+);
+
+async fn token_request(
+    preview: &Preview,
+    headers: &HeaderMap,
+    body: Input,
+) -> Result<(Actor, String, Value, i64), ApiError> {
+    let workspace = validate_request(preview, headers).await?;
+    let data = input(body, workspace, preview.save_limit)?;
+    let (actor, hash) = authorize(preview, headers, workspace).await?;
+    if !veritas_core::access::allowed(&actor.role, "issueToken") {
+        return Err(OWNER_ACCESS);
+    }
+    let revision = data["revision"].as_i64().ok_or(TOKEN_CHANGED)?;
+    if snapshot(preview, actor.id, &hash).await?.revision != revision {
+        return Err(TOKEN_CHANGED);
+    }
+    Ok((actor, hash, data, revision))
+}
+
 pub(super) async fn issue(
     State(preview): State<Preview>,
     headers: HeaderMap,
     body: Input,
 ) -> Reply {
-    let workspace = validate_request(&preview, &headers).await?;
-    let (actor, hash) = authorize(&preview, &headers, workspace).await?;
-    let data = input(body, workspace, preview.save_limit)?;
+    let (actor, hash, data, revision) = token_request(&preview, &headers, body).await?;
     if data.as_object().ok_or(INVALID)?.keys().any(|k| {
         !matches!(
             k.as_str(),
@@ -26,8 +47,12 @@ pub(super) async fn issue(
             "Agent tokens only read board totals. Send a label and the current revision.",
         ));
     }
-    let revision = data["revision"].as_i64().ok_or(INVALID)?;
-    let label = data["label"].as_str().ok_or(INVALID)?.to_owned();
+    let label = data["label"]
+        .as_str()
+        .map(str::trim)
+        .filter(|label| (1..=60).contains(&label.encode_utf16().count()))
+        .ok_or(SCHEMA)?
+        .to_owned();
     let (code, digest) = auth::new_token()?;
     database(move || {
         preview.store.change_agent_token(
@@ -51,11 +76,8 @@ pub(super) async fn revoke(
     headers: HeaderMap,
     body: Input,
 ) -> Reply {
-    let workspace = validate_request(&preview, &headers).await?;
-    let (actor, hash) = authorize(&preview, &headers, workspace).await?;
-    let data = input(body, workspace, preview.save_limit)?;
-    let revision = data["revision"].as_i64().ok_or(INVALID)?;
-    let id = Uuid::parse_str(data["id"].as_str().ok_or(INVALID)?).map_err(|_| INVALID)?;
+    let (actor, hash, data, revision) = token_request(&preview, &headers, body).await?;
+    let id = Uuid::parse_str(data["id"].as_str().ok_or(SCHEMA)?).map_err(|_| SCHEMA)?;
     database(move || {
         preview
             .store
@@ -77,7 +99,7 @@ pub(super) async fn summary(State(preview): State<Preview>, headers: HeaderMap) 
                 && s.bytes()
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
         })
-        .ok_or(ApiError(StatusCode::UNAUTHORIZED, "Agent token required."))?;
+        .ok_or(AGENT_TOKEN)?;
     let digest = auth::digest(code);
     database(move || preview.store.agent_summary(&digest, now()))
         .await

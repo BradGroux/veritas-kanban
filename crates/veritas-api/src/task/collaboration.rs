@@ -1,11 +1,17 @@
 //! Board Chat and inbox request adapters.
 
-use axum::{Json, Router, extract::State, http::HeaderMap, routing::post};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    routing::post,
+};
 use serde_json::json;
 use veritas_storage::task::collaboration::{InboxSave, RoomRequest};
 
 use super::{
-    INVALID, Input, Preview, Reply, authorize_session, database, input, now, validate_request,
+    ApiError, Input, Preview, Reply, SCHEMA, authorize_session, database, input, now,
+    validate_request,
 };
 
 pub(super) fn routes() -> Router<Preview> {
@@ -16,9 +22,10 @@ pub(super) fn routes() -> Router<Preview> {
 
 async fn room(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
     let workspace = validate_request(&preview, &headers).await?;
-    let command: RoomRequest =
-        serde_json::from_value(input(body, workspace, preview.save_limit)?).map_err(|_| INVALID)?;
-    let (actor, hash) = authorize_session(&preview, &headers, workspace, false).await?;
+    let document = input(body, workspace, preview.save_limit)?;
+    let (actor, hash) =
+        authorize_session(&preview, &headers, workspace, document["action"] == "send").await?;
+    let command: RoomRequest = serde_json::from_value(document).map_err(|_| SCHEMA)?;
     let store = preview.store.clone();
     let result = database(move || store.preview_room(actor.id, &hash, now(), command)).await?;
     if result.posted {
@@ -29,9 +36,12 @@ async fn room(State(preview): State<Preview>, headers: HeaderMap, body: Input) -
 
 async fn save_inbox(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
     let workspace = validate_request(&preview, &headers).await?;
-    let preferences: InboxSave =
-        serde_json::from_value(input(body, workspace, preview.save_limit)?).map_err(|_| INVALID)?;
-    let (actor, hash) = authorize_session(&preview, &headers, workspace, false).await?;
+    let document = input(body, workspace, preview.save_limit)?;
+    let (actor, hash) = authorize_session(&preview, &headers, workspace, true).await?;
+    if document["workspace"] != workspace.to_string() {
+        return Err(ApiError(StatusCode::FORBIDDEN, "Access changed."));
+    }
+    let preferences: InboxSave = serde_json::from_value(document).map_err(|_| SCHEMA)?;
     let store = preview.store.clone();
     let version =
         database(move || store.preview_save_inbox(actor.id, &hash, now(), preferences)).await?;

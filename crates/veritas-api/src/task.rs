@@ -2,6 +2,7 @@
 
 mod admin;
 mod auth;
+mod backups;
 mod board;
 mod collaboration;
 mod feed;
@@ -20,7 +21,7 @@ use std::{
 
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, Request, State, rejection::JsonRejection},
+    extract::{DefaultBodyLimit, FromRequest, Request, State, rejection::JsonRejection},
     http::{HeaderMap, Method, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -42,6 +43,7 @@ struct Preview {
     save_limit: usize,
     workspace: Arc<OnceCell<Uuid>>,
     commits: watch::Sender<()>,
+    backups: veritas_storage::task::backup::Daily,
     readers: feed::Readers,
     presence: live::Presence,
     auth: auth::Security,
@@ -62,10 +64,12 @@ pub fn router(
         save_limit,
         workspace: Arc::new(OnceCell::new()),
         commits,
+        backups: Default::default(),
         readers: feed::Readers::default(),
         presence: live::Presence::default(),
         auth: auth::Security::default(),
     };
+    backups::start(&preview);
     settings::start(preview.clone());
     Router::new()
         .merge(settings::routes())
@@ -73,6 +77,7 @@ pub fn router(
         .merge(board::routes())
         .route("/api/connections/capabilities", get(feed::capabilities))
         .route("/api/connections/reader", post(feed::reader))
+        .route("/api/backups", post(backups::check))
         .route("/api/tailscale", post(host::tailscale))
         .route("/api/git", post(host::git))
         .route("/api/migration-receipt", post(restore::receipt))
@@ -105,7 +110,8 @@ pub fn router(
         .route("/api/restore-field", post(restore::restore))
         .route("/api/personal", get(personal))
         .route("/live/{workspace}", get(live::connect))
-        .fallback(super::assets::serve)
+        .fallback(unmapped)
+        .method_not_allowed_fallback(wrong_method)
         .layer(DefaultBodyLimit::max(save_limit))
         .layer(middleware::from_fn_with_state(
             preview.clone(),
@@ -128,6 +134,10 @@ type Reply = Result<Json<Value>, ApiError>;
 type Input = Result<Json<Value>, JsonRejection>;
 
 const INVALID: ApiError = ApiError(StatusCode::BAD_REQUEST, "Invalid request.");
+const SCHEMA: ApiError = ApiError(StatusCode::BAD_REQUEST, "Could not process this request.");
+const LOCAL_REQUEST: ApiError = ApiError(StatusCode::FORBIDDEN, "Local request required.");
+const AGENT_TOKEN: ApiError = ApiError(StatusCode::UNAUTHORIZED, "Agent token required.");
+const OWNER_ACCESS: ApiError = ApiError(StatusCode::FORBIDDEN, "Owner access required.");
 const UNKNOWN: ApiError = ApiError(StatusCode::NOT_FOUND, "Unknown workspace.");
 const SIGN_IN: ApiError = ApiError(StatusCode::UNAUTHORIZED, "Sign in again.");
 const UNAVAILABLE: ApiError = ApiError(
@@ -233,7 +243,7 @@ fn validate_origin(
     match headers.get(header::ORIGIN) {
         Some(request_origin) if request_origin == origin => Ok(()),
         None if !mandatory => Ok(()),
-        None => Err(ApiError(StatusCode::FORBIDDEN, "Local request required.")),
+        None => Err(LOCAL_REQUEST),
         _ => Err(ApiError(StatusCode::FORBIDDEN, "Unrecognized origin.")),
     }
 }
@@ -251,11 +261,12 @@ async fn authorize_request(
             .strip_prefix("/api/automation/")
             .and_then(|s| s.strip_suffix("/complete"))
             .is_some_and(|id| !id.is_empty() && !id.contains('/'));
-    validate_origin(
-        &preview,
-        headers,
-        upgrade || (!retired && request.method() == Method::POST),
-    )?;
+    let origin_required = upgrade
+        || (path.starts_with("/api/")
+            && path != "/api/agent/summary"
+            && !retired
+            && request.method() == Method::POST);
+    validate_origin(&preview, headers, origin_required)?;
     let remote = remote(&preview, headers);
     if headers.contains_key(header::AUTHORIZATION)
         && (request.method() != Method::GET || path != "/api/agent/summary")
@@ -303,8 +314,17 @@ async fn authorize_request(
     if path.starts_with("/api/") && request.uri().query().is_some() && path != "/api/changes" {
         return Err(UNKNOWN);
     }
-    if retired {
+    let reference_api = path.starts_with("/api/") && !path.starts_with("/api/native/");
+    if reference_api && headers.contains_key("x-veritas-workspace") {
         validate_request(&preview, headers).await?;
+    }
+    if path == "/api/agent/summary" && request.method() != Method::GET {
+        return Err(AGENT_TOKEN);
+    }
+    if reference_api && !matches!(*request.method(), Method::GET | Method::POST) {
+        return Err(LOCAL_REQUEST);
+    }
+    if retired {
         return Err(ApiError(
             StatusCode::GONE,
             "VERITAS 7 retired task-only completion. Do not retry. Check the original attempt with agent/status or finish on the 6.4 host.",
@@ -331,6 +351,42 @@ async fn authorize_request(
         }
     }
     Ok(next.run(request).await)
+}
+
+async fn unmapped(request: Request) -> Response {
+    let path = request.uri().path();
+    if request.method() == Method::GET
+        && path.starts_with("/api/")
+        && !path.starts_with("/api/native/")
+    {
+        return LOCAL_REQUEST.into_response();
+    }
+    super::assets::serve(request).await
+}
+
+async fn wrong_method(
+    State(preview): State<Preview>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let path = request.uri().path();
+    if path.starts_with("/api/native/") {
+        return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
+    }
+    if !path.starts_with("/api/") {
+        return Ok(super::assets::serve(request).await);
+    }
+    if request.method() != Method::POST {
+        return Err(LOCAL_REQUEST);
+    }
+    let headers = request.headers().clone();
+    let workspace = validate_request(&preview, &headers).await?;
+    input(
+        Json::<Value>::from_request(request, &preview).await,
+        workspace,
+        preview.save_limit,
+    )?;
+    authorize(&preview, &headers, workspace).await?;
+    Err(OWNER_ACCESS)
 }
 
 async fn validate_request(preview: &Preview, headers: &HeaderMap) -> Result<Uuid, ApiError> {
@@ -521,6 +577,22 @@ async fn personal(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
     Ok(Json(json!({"available":true})))
 }
 
+// Previews retain receipt-less browser submissions while using an internal
+// request identity to share the transactional write path.
+fn mutation(body: &Value) -> Result<Uuid, ApiError> {
+    body.get("mutation").map_or_else(
+        || Ok(Uuid::new_v4()),
+        |value| Uuid::parse_str(value.as_str().ok_or(SCHEMA)?).map_err(|_| SCHEMA),
+    )
+}
+
+fn edit_counters(body: &Value) -> Result<(i64, i64), ApiError> {
+    body["revision"]
+        .as_i64()
+        .zip(body["version"].as_i64())
+        .ok_or_else(|| TaskError::Conflict.into())
+}
+
 async fn save(
     State(preview): State<Preview>,
     headers: HeaderMap,
@@ -529,18 +601,14 @@ async fn save(
     let workspace = validate_request(&preview, &headers).await?;
     let body = input(body, workspace, preview.save_limit)?;
     let (actor, hash) = authorize(&preview, &headers, workspace).await?;
+    let mutation = mutation(&body)?;
+    let (revision, version) = edit_counters(&body)?;
     let save = Save {
-        revision: body["revision"].as_i64().ok_or(INVALID)?,
-        version: body["version"].as_i64().ok_or(INVALID)?,
-        // Older browser clients post both counters without a replay key.
-        // Give each such submission a unique internal receipt. An explicit
-        // malformed key must still fail, and stale counters still conflict.
-        mutation: match body.get("mutation") {
-            Some(value) => Uuid::parse_str(value.as_str().ok_or(INVALID)?).map_err(|_| INVALID)?,
-            None => Uuid::new_v4(),
-        },
-        name: body["name"].as_str().ok_or(INVALID)?.to_owned(),
-        data: body.get("data").ok_or(INVALID)?.clone(),
+        revision,
+        version,
+        mutation,
+        name: body["name"].as_str().ok_or(SCHEMA)?.to_owned(),
+        data: body.get("data").ok_or(SCHEMA)?.clone(),
     };
     let store = preview.store.clone();
     let receipt =
@@ -566,11 +634,14 @@ async fn history(State(preview): State<Preview>, headers: HeaderMap, body: Input
     let workspace = validate_request(&preview, &headers).await?;
     let body = input(body, workspace, preview.save_limit)?;
     let (actor, hash) = authorize(&preview, &headers, workspace).await?;
-    let task = body["task"].as_i64().filter(|id| *id >= 0).ok_or(INVALID)?;
-    let before = body
-        .get("before")
-        .map(|v| v.as_i64().filter(|id| *id >= 0).ok_or(INVALID))
-        .transpose()?;
+    let index = |value: &Value| {
+        value
+            .as_i64()
+            .filter(|id| (0..=9007199254740991).contains(id))
+            .ok_or(SCHEMA)
+    };
+    let task = index(&body["task"])?;
+    let before = body.get("before").map(index).transpose()?;
     let result = database(move || {
         preview
             .store

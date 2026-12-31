@@ -8,13 +8,13 @@ pub(super) async fn human(
 ) -> Result<Response, ApiError> {
     let workspace = validate_request(&preview, &headers).await?;
     let doc = input(body, workspace, preview.save_limit)?;
-    if doc["workspace"] != workspace.to_string() || doc["apiVersion"] != 1 {
+    let (actor, hash) = authorize_session(&preview, &headers, workspace, false).await?;
+    if doc["workspace"] != workspace.to_string() || doc["apiVersion"].as_f64() != Some(1.0) {
         return Err(ApiError(
             StatusCode::CONFLICT,
             "Choose this workspace and review version 1.",
         ));
     }
-    let (actor, hash) = authorize_session(&preview, &headers, workspace, false).await?;
     run(preview, Some(actor.id), hash, doc).await
 }
 pub(super) async fn agent(

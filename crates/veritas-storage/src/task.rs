@@ -1,5 +1,6 @@
 //! Isolated native task preview. These tables do not open or migrate a Node workspace.
 
+pub mod backup;
 pub mod collaboration;
 mod commands;
 pub mod feed;

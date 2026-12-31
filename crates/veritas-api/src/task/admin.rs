@@ -1,11 +1,15 @@
-use axum::{Json, extract::State, http::HeaderMap};
+use axum::{
+    Json,
+    extract::State,
+    http::{HeaderMap, StatusCode},
+};
 use serde_json::{Value, json};
 use uuid::Uuid;
 use veritas_storage::task::Admin;
 
 use super::{
-    Actor, ApiError, INVALID, Input, Preview, Reply, auth, authorize, database, input, now,
-    validate_request,
+    Actor, ApiError, Input, OWNER_ACCESS, Preview, Reply, SCHEMA, auth, authorize, database, input,
+    now, validate_request,
 };
 
 async fn request(
@@ -19,13 +23,19 @@ async fn request(
     Ok((actor, session, document))
 }
 
+fn require_action(actor: &Actor, action: &str) -> Result<(), ApiError> {
+    veritas_core::access::allowed(&actor.role, action)
+        .then_some(())
+        .ok_or(OWNER_ACCESS)
+}
+
 fn uuid(value: &Value) -> Result<Uuid, ApiError> {
-    Uuid::parse_str(value.as_str().ok_or(INVALID)?).map_err(|_| INVALID)
+    Uuid::parse_str(value.as_str().ok_or(SCHEMA)?).map_err(|_| SCHEMA)
 }
 
 fn previous(body: &Value) -> Result<Option<String>, ApiError> {
     body.get("previous")
-        .map(|value| value.as_str().map(str::to_owned).ok_or(INVALID))
+        .map(|value| value.as_str().map(str::to_owned).ok_or(SCHEMA))
         .transpose()
 }
 
@@ -47,13 +57,14 @@ pub(super) async fn invite(
     body: Input,
 ) -> Reply {
     let (actor, session, body) = request(&preview, &headers, body).await?;
+    require_action(&actor, "invite")?;
     let (code, digest) = auth::new_token()?;
     let command = Admin::Invite {
-        label: auth::display_name(&body["label"])?,
+        label: auth::display_name(&body["label"]).map_err(|_| SCHEMA)?,
         username: body.get("username").map(auth::username).transpose()?,
         role: body
             .get("role")
-            .map(|value| value.as_str().map(str::to_owned).ok_or(INVALID))
+            .map(|value| value.as_str().map(str::to_owned).ok_or(SCHEMA))
             .transpose()?,
         verified: body["verified"].as_bool().unwrap_or_default(),
         replace: body.get("resend").map(uuid).transpose()?,
@@ -69,6 +80,7 @@ pub(super) async fn revoke(
     body: Input,
 ) -> Reply {
     let (actor, session, body) = request(&preview, &headers, body).await?;
+    require_action(&actor, "revoke")?;
     apply(
         &preview,
         actor,
@@ -83,9 +95,10 @@ pub(super) async fn revoke(
 
 pub(super) async fn role(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
     let (actor, session, body) = request(&preview, &headers, body).await?;
+    require_action(&actor, "role")?;
     let command = Admin::SetRole {
         id: uuid(&body["id"])?,
-        role: body["role"].as_str().ok_or(INVALID)?.to_owned(),
+        role: body["role"].as_str().ok_or(SCHEMA)?.to_owned(),
         previous: previous(&body)?,
     };
     apply(&preview, actor, session, command).await?;
@@ -98,6 +111,7 @@ pub(super) async fn remove(
     body: Input,
 ) -> Reply {
     let (actor, session, body) = request(&preview, &headers, body).await?;
+    require_action(&actor, "remove")?;
     let command = Admin::Remove {
         id: uuid(&body["id"])?,
         previous: previous(&body)?,
@@ -112,6 +126,7 @@ pub(super) async fn reset(
     body: Input,
 ) -> Reply {
     let (actor, session, body) = request(&preview, &headers, body).await?;
+    require_action(&actor, "resetMember")?;
     let (code, recovery_hash) = auth::new_token()?;
     let command = Admin::ResetMember {
         id: uuid(&body["id"])?,
@@ -142,6 +157,12 @@ pub(super) async fn revoke_browser(
     body: Input,
 ) -> Reply {
     let (actor, session, body) = request(&preview, &headers, body).await?;
+    if !body["id"].is_string() {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "Choose a browser session.",
+        ));
+    }
     apply(
         &preview,
         actor,
@@ -163,7 +184,7 @@ pub(super) async fn audit(
     let document = input(body, workspace, preview.save_limit)?;
     let (actor, session) = super::authorize_session(&preview, &headers, workspace, false).await?;
     let query: veritas_storage::task::AuditQuery =
-        serde_json::from_value(document).map_err(|_| INVALID)?;
+        serde_json::from_value(document).map_err(|_| SCHEMA)?;
     let page = database(move || {
         preview
             .store

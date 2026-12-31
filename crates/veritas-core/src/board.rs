@@ -15,7 +15,7 @@ use std::fmt;
 
 pub use merge::{ConflictChoice, ReconcilePlan, merge_selected, reconcile};
 pub use preferences::preferences;
-pub use relationships::{connections, prune_pins, visible_task};
+pub use relationships::{connections, graph as validate_graph, prune_pins, visible_task};
 
 const MAX_SAFE: i64 = 9_007_199_254_740_991;
 
