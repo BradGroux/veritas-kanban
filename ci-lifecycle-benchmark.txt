@@ -1,1 +1,1 @@
-CI lifecycle benchmark revision 1.
+CI lifecycle benchmark revision 2.
