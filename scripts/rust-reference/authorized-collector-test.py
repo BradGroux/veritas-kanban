@@ -1,0 +1,116 @@
+"""Tests for narrow automatic dispatch and transport collection."""
+
+from pathlib import Path
+import runpy
+import unittest
+from unittest.mock import patch
+
+HERE = Path(__file__).resolve().parent
+MODULE = runpy.run_path(str(HERE / "authorized-collect.py"))
+PLAN, ROWS = MODULE["plan_input"]()
+ROUTES = MODULE["ROUTES"]
+
+
+class AuthorizedCollectorTest(unittest.TestCase):
+    def exchange(self, slug, reply, owner=False):
+        case = PLAN["cases"][slug]
+        fixture = MODULE["Fixture"](2000)
+        if owner:
+            fixture.session = {"Cookie": "vk7=synthetic", "X-Veritas-User": "actor",
+                               "X-Veritas-Workspace": "workspace"}
+        with patch.dict(ROUTES, exchange=reply):
+            return fixture.exchange(case, ROWS[case["route"]])
+
+    def test_anonymous_and_owner_wrong_methods_remain_distinct(self):
+        calls = []
+
+        def reply(*args, **kw):
+            calls.append((args, kw))
+            return {"status": 403}, {}, None
+
+        for actor in ("anonymous", "owner"):
+            self.exchange(f"POST /api/history|{actor}|method-head", reply, owner=(actor == "owner"))
+        self.assertEqual([row[0] for row in calls], [(2000, "HEAD", "/api/history")] * 2)
+        self.assertNotIn("Cookie", calls[0][1]["headers"])
+        self.assertIn("Cookie", calls[1][1]["headers"])
+        self.assertTrue(all(row[1]["body"] is None for row in calls))
+
+    def test_forwarding_and_origin_probes_do_not_reuse_header_conventions(self):
+        calls = []
+
+        def reply(*_, headers, origin, **_kw):
+            calls.append((headers, origin))
+            return {"status": 403}, {}, None
+
+        for scenario in ("untrusted-forwarding", "untrusted-x-forwarding",
+                         "untrusted-tailscale-identity", "foreign-origin"):
+            self.exchange(f"GET /api/state|anonymous|{scenario}", reply)
+        self.assertEqual([list(headers) for headers, _ in calls],
+                         [["Forwarded"], ["X-Forwarded-Proto"], ["Tailscale-User-Login"], ["Origin"]])
+        self.exchange("POST /api/history|owner|no-origin", reply, owner=True)
+        self.assertEqual(calls[-1][1], False)
+
+    def test_websocket_handshake_is_a_distinct_case(self):
+        cases = PLAN["collectorCases"]
+        self.assertIn("WS /live/{workspace}|owner|upgrade", cases)
+        self.assertNotIn("WS /live/{workspace}|owner|valid", cases)
+        self.assertNotIn("WS /live/{workspace}|owner|oversize-message", cases)
+
+    def test_host_operations_require_a_dedicated_synthetic_fixture(self):
+        cases = PLAN["collectorCases"]
+        self.assertIn("POST /api/tailscale|anonymous|anonymous-empty-body", cases)
+        self.assertFalse(any(slug.startswith("POST /api/tailscale|owner|") for slug in cases))
+
+    def test_all_browser_roles_cover_shared_protected_post_guards(self):
+        cases = PLAN["collectorCases"]
+        for role in MODULE["ROLES"]:
+            for scene in ("foreign-workspace", "wrong-actor", "revoked-or-expired", "valid"):
+                with self.subTest(role=role, scene=scene):
+                    self.assertIn(f"POST /api/history|{role}|{scene}", cases)
+        self.assertIn("GET /api/changes|reader-grant|revoked-or-expired", cases)
+        self.assertIn("GET /api/agent/summary|totals-token|revoked-or-expired", cases)
+
+    def test_replay_after_logout_uses_revoked_role_cookie(self):
+        fixture = MODULE["Fixture"](2000)
+        fixture.session = {"Cookie": "vk7=owner", "X-Veritas-User": "owner", "X-Veritas-Workspace": "ws"}
+        viewer = {"Cookie": "vk7=viewer", "X-Veritas-User": "viewer", "X-Veritas-Workspace": "ws"}
+        fixture.sessions["viewer"] = viewer
+        requests = []
+
+        def reply(port, method, path, **kw):
+            requests.append((method, path, kw["headers"]["Cookie"]))
+            return {"status": 200 if path == "/api/logout" else 401}, {}, None
+
+        with patch.dict(ROUTES, exchange=reply):
+            for route in ("POST /api/history", "POST /api/tasks"):
+                case = PLAN["cases"][route + "|viewer|revoked-or-expired"]
+                self.assertEqual(fixture.exchange(case, ROWS[route])[0]["status"], 401)
+        self.assertEqual(requests, [("POST", "/api/logout", "vk7=viewer"),
+                                    ("POST", "/api/history", "vk7=viewer"),
+                                    ("POST", "/api/tasks", "vk7=viewer")])
+
+    def test_wrong_actor_uses_a_real_peer_identifier(self):
+        fixture = MODULE["Fixture"](2000)
+        fixture.session = {"Cookie": "vk7=owner", "X-Veritas-User": "owner", "X-Veritas-Workspace": "ws"}
+        fixture.sessions["reviewer"] = {"Cookie": "vk7=reviewer",
+                                        "X-Veritas-User": "reviewer", "X-Veritas-Workspace": "ws"}
+
+        def reply(port, method, path, **kw):
+            self.assertEqual(kw["headers"]["Cookie"], "vk7=reviewer")
+            self.assertEqual(kw["headers"]["X-Veritas-User"], "owner")
+            return {"status": 409}, {}, None
+
+        with patch.dict(ROUTES, exchange=reply):
+            case = PLAN["cases"]["POST /api/history|reviewer|wrong-actor"]
+            self.assertEqual(fixture.exchange(case, ROWS[case["route"]])[0]["status"], 409)
+
+    def test_wire_comparison_keeps_meaningful_errors(self):
+        shape = MODULE["wire_shape"]
+        one = ({"status": 403, "error": "Fixture one"}, {}, None)
+        two = ({"status": 403, "error": "Fixture two"}, {}, None)
+        self.assertNotEqual(shape(one), shape(two))
+        self.assertEqual(shape(one), shape((one[0], {}, "synthetic-cookie")))
+
+
+if __name__ == "__main__":
+    unittest.main()

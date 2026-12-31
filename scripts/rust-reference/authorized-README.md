@@ -1,0 +1,138 @@
+# RS08 authorized route coverage
+
+The ledger turns the route inventory into a list of checks for the unchanged
+Node service and the Rust candidate. It covers all 217 canonical route rows,
+including 87 HTTP API or service routes, the WebSocket upgrade, its plain HTTP
+fallback, redirects, and static and generated assets.
+
+```sh
+python3 scripts/rust-reference/authorized-test.py
+python3 scripts/rust-reference/authorized-collector-test.py
+python3 scripts/rust-reference/authorized-ledger.py --summary
+python3 scripts/rust-reference/authorized-ledger.py > "$VK_PRIVATE_EVIDENCE/authorized-plan.json"
+```
+
+Run these commands from the repository root. Use the complete ledger to filter
+by route, actual method, actor, scenario or category. The historical inventory
+has status observations for 988 cases. The fixture registry binds 170 cases to
+existing assertions. It records the source SHA-256 and preserves the engine
+scope of each fixture. The loopback collector supports 2,423 cases by default
+and two optional WASM asset cases. The summary identifies the 1,139 obligations
+that still need an automatic or named fixture.
+
+An empty owner request is a dispatch and validation probe. An HTTP 200 there
+does not prove the operation worked with valid input. A synthetic credential
+string likewise cannot prove that an issued grant was rejected. A saved status
+does not satisfy a current case. The 37 differing historical observations are
+leads for the next comparison. They include native additions, and some may
+already have changed since the recorded executable.
+
+## How to collect the integrated evidence
+
+1. Generate the plan after the final route inventory and fixture sources are
+   current. Record the artifact digest for each engine. Use a pinned reference
+   source archive or manifest and the exact candidate executable. Use temporary
+   workspaces, loopback ports and disposable browser profiles.
+2. Run the loopback collector for anonymous dispatch, wrong methods, and
+   transport checks. It verifies the owner, admin, member, reviewer and viewer
+   sessions on each engine before testing access. Shared POST guards use a
+   different real actor ID, an unknown workspace ID, or the original session
+   cookie after logout. Selected read and edit commands use real fixture records.
+   Reader pause, reader disconnect and token revocation happen before browser
+   logout so each failure can be tied to the intended event. The collector
+   reuses `routes.py` for isolated service startup and request exchange. It
+   records an upgrade separately from WebSocket frame and close checks.
+3. Follow the exact source anchors in `authorized-fixtures.json` for the
+   existing browser, storage and provider fixtures. Use the existing client
+   case manifest to select retained tests. Some source bindings cover one
+   engine. Keep the counterpart open until the same assertion runs on the other
+   engine. These fixtures do not emit ledger records automatically.
+4. Add parameterized fixtures for the remaining roles, actions and limits.
+   Exercise accepted and denied operations with valid fixtures for that
+   operation. A real grant case should use a grant issued inside the fixture.
+   For inclusive byte limits, run the exact-size and over-limit inputs on the
+   same route with the stated credential, and use a chunked body where listed.
+   For throttle cases, make the allowed attempts and the first rejected attempt
+   in a fresh process. Reset the environment between unrelated limits.
+5. Check status, response shape, stable error contract, and cookie behavior
+   where the case calls for them. Keep bodies and issued credentials in fixture
+   memory. Capture only the resulting status and assertion result. Use fixed
+   scenario labels for scope, fallback and lifecycle checks. For the WebSocket,
+   capture the status of the upgrade and include frame and close assertions in
+   the fixture contract.
+6. Use synthetic loopback providers and a private HTTPS fixture. Never point
+   these checks at existing accounts, service profiles, repositories or
+   credentials. For routes with an optional runtime, record either an observed
+   synthetic contract or a pending check. The WASM asset cases identify the
+   WASM-enabled candidate explicitly. Use separate evidence for a build without
+   WASM. Review the relevant worker asset list and cache revision for each build
+   without comparing different feature sets.
+7. Reconcile the traces in the private evidence directory. Retain each missing,
+   partial or differing case and its artifact identifiers. Decide whether a
+   difference requires an implementation fix or a narrowly documented product
+   expectation. Update the ledger for approved engine-specific contracts and
+   verify the cases against the new plan.
+
+```sh
+python3 scripts/rust-reference/authorized-ledger.py \
+  --observations "$VK_PRIVATE_EVIDENCE/authorized-observations.json" \
+  --require-complete \
+  > "$VK_PRIVATE_EVIDENCE/authorized-result.json"
+```
+
+Use `--list` to see the automatic case IDs without starting any processes.
+Repeat `--route` for a narrow smoke run. Include `--wasm-enabled` when checking
+a candidate that embeds the optional Personal core. The collector leaves
+authenticated status or operations for Tailscale, Git, Pi, and backups to
+dedicated synthetic fixtures.
+
+```sh
+python3 scripts/rust-reference/authorized-collect.py --list
+python3 scripts/rust-reference/authorized-collect.py \
+  --native /absolute/path/to/vk \
+  --route 'POST /api/history' --route 'GET /api/state' \
+  > "$VK_PRIVATE_EVIDENCE/authorized-smoke.json"
+python3 scripts/rust-reference/authorized-collect.py --all \
+  --native /absolute/path/to/vk \
+  > "$VK_PRIVATE_EVIDENCE/authorized-observations.json"
+```
+
+Run `--all` once during integrated verification. The collector writes a
+sanitized envelope for the cases it exercised. For additional fixtures using
+the same artifact digests and plan SHA-256, append their observations to the
+private envelope. The ledger rejects duplicates and outdated plans.
+
+The last command exits with status 1 for any unresolved case. Invalid trace
+input returns status 2 and omits the input contents from the error message.
+
+## Trace format
+
+One JSON object holds `format` (1), the `planSha256` from the generated plan,
+`artifacts` with exactly `node` and `native` SHA-256 strings, and an
+`observations` array. Each observation has these fields.
+
+| Field | Value |
+| --- | --- |
+| `case` | Exact generated case identifier, such as `POST /api/room\|viewer\|scoped-denied` |
+| `engine` | `node` or `native` |
+| `method` | Planned request method, which can differ from the route's canonical method |
+| `httpStatus` | Actual HTTP status from 100 through 599 |
+| `contract` | Boolean result of the case's assertions about the response and effects |
+| `fixture` | Bound fixture filename, `authorized-collect.py` for automatic probes, `routes.py` for a rerun of a mapped probe, or `authorized-fixture` for a new narrow fixture |
+
+Record one observation per case and engine, after checking the full case. Mark
+a failed assertion as `false` when a response was observed. Leave a missing
+response pending or partial. This format excludes captured bodies, error text,
+URLs, cookies, credentials, user-supplied identifiers, timestamps, and hashes
+of personal data. Placeholder route parameters come from the inventory. Keep
+the plan and trace tied to the same artifact and source digests.
+
+## Decision record
+
+| Decision | Alternatives and rationale |
+| --- | --- |
+| Generate the coverage matrix from the existing inventory | A second route list would drift. Generate the shared checks and keep a small list of action-specific fixture bindings. |
+| Keep saved and current results separate | Copying older matching statuses forward would hide a candidate change. Retain only their sanitized status projections as historical evidence. |
+| Use separate owner and peer cases | A single successful owner call cannot establish how another role or credential is constrained. Keep action-specific denials next to valid operations. |
+| Keep application data out of the trace | Raw exchanges and error messages can include private content. Check them inside each fixture and keep only controlled observations. |
+| Treat first-party native additions as engine-specific | A button or wire route that only exists on one engine has its own contract. An unexpected difference in a shared route still requires review. |
