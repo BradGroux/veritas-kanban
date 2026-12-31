@@ -13,6 +13,8 @@ Restart the server to load the configuration. In Chat, choose **Workspace model*
 
 With **Board tools**, enter **Create a task to check the launch checklist**. Choose **Review task**, check the project and title, then choose **Create task**.
 
+On a linked task in Personal Board Chat on the Mac, choose **Assign coding work** to open the task’s run controls. Repository selection and dispatch approval happen there.
+
 ## Save and reuse a workflow
 
 Open **Library → Workflows → New workflow**. Name the workflow, add steps in Map or List view and preview the workflow with example inputs. Choose **Save workflow** to keep the definition in the workspace. To update it, open it from Library and choose **Save new edition**. The previous definition stays in the workspace.

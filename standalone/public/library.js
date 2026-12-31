@@ -1,3 +1,6 @@
+function libraryRow(name, details, controls) {
+  return `<section class="library-row"><div><h2>${esc(name)}</h2>${details}</div><div class="wrap">${controls}</div></section>`;
+}
 // The action catalog is append-only. Published SOPs and task copies keep their slots.
 const actionFields = [
   ["inputs", "Inputs", "Which records or parameters are needed?"],
@@ -35,8 +38,10 @@ function actionRows() {
     .map((t, i) => {
       if (hidden.includes(i)) return "";
       const info = actionInfo(t);
-      return `<section class="library-row"><div><h2>${esc(t.name)}</h2><p>${esc(t.usage)}</p>${favoriteButton("readAction:" + i)}${info ? `<details><summary>Action details</summary>${info}</details>` : ""}</div>
-    ${cannotEditBoard() ? "" : `<div class="wrap">${btn("addAction:" + i, "Edit", "Pencil")}${btn("removeAction:" + i, "Remove", "", "muted")}</div>`}</section>`;
+      return libraryRow(t.name,
+        `<p>${esc(t.usage)}</p>${info ? `<details><summary>Action details</summary>${info}</details>` : ""}`,
+        favoriteButton("readAction:" + i) + (cannotEditBoard() ? "" :
+          btn("addAction:" + i, "Edit", "Pencil") + btn("removeAction:" + i, "Remove", "", "muted")));
     })
     .join("");
   return (
@@ -140,7 +145,11 @@ function resourceRows(kind) {
   const rows = resourcesOf(kind)
     .map(
       (r) =>
-        `<section class="library-row"><div><h2>${esc(r.name)}</h2><p>${esc(r.summary)}</p></div><div class="wrap">${btn("read" + kind + ":" + r.id, "Read " + kind.toLowerCase(), "", "border")}${favoriteButton("read" + kind + ":" + r.id)}${cannotEditBoard() ? "" : btn("edit" + kind + ":" + r.id, "Edit", "Pencil") + btn("remove" + kind + ":" + r.id, "Remove", "", "muted")}</div></section>`,
+        libraryRow(r.name, `<p>${esc(r.summary)}</p>`,
+          btn("read" + kind + ":" + r.id, "Read " + kind.toLowerCase(), "", "border") +
+          favoriteButton("read" + kind + ":" + r.id) +
+          (cannotEditBoard() ? "" : btn("edit" + kind + ":" + r.id, "Edit", "Pencil") +
+            btn("remove" + kind + ":" + r.id, "Remove", "", "muted"))),
     )
     .join("");
   const options =
@@ -509,6 +518,12 @@ function libraryEntries() {
             },
           ],
     ),
+    ...(db.workflows ?? []).filter((item) => !item.archived).map((item) => ({
+      name: item.editions.at(-1).name,
+      kind: "Workflow",
+      action: "openLibraryWorkflow:search:" + item.id,
+      terms: [],
+    })),
     ...(db.resources ?? []).map((r) => ({
       name: r.name,
       kind: r.kind,
@@ -553,9 +568,9 @@ function libraryWorkflowRows(source) {
   if (!rows.length) return empty("No workflows yet. Create one in Library.");
   return rows.map(item => {
     const current = item.editions.at(-1);
-    return `<section class="library-row"><div><h2>${esc(current.name)}</h2>
-      <p class="muted">Edition ${current.edition}${item.archived ? " · Archived" : ""}</p></div>
-      <div class="wrap">${btn("openLibraryWorkflow:" + source + ":" + item.id, management && !item.archived ? "Edit workflow" : "Open workflow", "", "border")}
-      ${management ? btn("toggleLibraryWorkflow:" + item.id, item.archived ? "Restore" : "Archive") : ""}</div></section>`;
+    return libraryRow(current.name,
+      `<p class="muted">Edition ${current.edition}${item.archived ? " · Archived" : ""}</p>`,
+      btn("openLibraryWorkflow:" + source + ":" + item.id, management && !item.archived ? "Edit workflow" : "Open workflow", "", "border") +
+      (management ? btn("toggleLibraryWorkflow:" + item.id, item.archived ? "Restore" : "Archive") : ""));
   }).join("");
 }

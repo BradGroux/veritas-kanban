@@ -894,22 +894,27 @@ function libraryContent() {
   if (view === 5) return top + libraryWorkflowRows("library");
   if (view >= 3) return top + resourceRows(view === 3 ? "Skill" : "Reference");
   if (view === 2) return top + actionRows();
-  if (view === 1)
-    return (
-      top +
-      `<div class="procedures">${sopDrafts()}${procedures()
-        .map(
-          (s, i) =>
-            `<section><h2>${esc(s.name)}</h2><p class="muted">${sopType(s)} · v${sopVersion(s)} · ${esc(db.people[s.owner] || "Unassigned")}</p><p>${esc(s.purpose)}</p><div class="wrap">${btn("readSop:" + i, "Read SOP", "", "border")}${favoriteButton("readSop:"+i)}${s.retired ? '<span class="muted">Retired</span>' : btn("sop:" + i, "Edit") + btn("startSop:" + i, s.agent ? "Prepare task" : "Start SOP", "", "blue")}</div></section>`,
-        )
-        .join("")}</div>`
-    );
-  return (
-    top +
-    (cannotEditBoard()?"":'<div class="wrap">'+btn("briefLibrary","Prepare a brief","FileText","border")+'</div>')+
+  if (view === 1) {
+    return top + sopDrafts() + procedures().map((procedure, index) =>
+      libraryRow(procedure.name,
+        `<p class="muted">${sopType(procedure)} · v${sopVersion(procedure)} · ${esc(db.people[procedure.owner] || "Unassigned")}</p><p>${esc(procedure.purpose)}</p>`,
+        btn("readSop:" + index, "Read SOP", "", "border") + favoriteButton("readSop:" + index) +
+        (procedure.retired ? '<span class="muted">Retired</span>' : cannotEditBoard() ? "" :
+          btn("sop:" + index, "Edit", "Pencil") +
+          btn("startSop:" + index, procedure.agent ? "Prepare task" : "Start SOP", "", "blue"))),
+    ).join("");
+  }
+  return top +
+    (cannotEditBoard() ? "" : '<div class="wrap">' + btn("briefLibrary", "Prepare a brief", "FileText", "border") + '</div>') +
     (db.templates.length ? "" : empty("No templates yet. Save repeatable steps as a template or restore one from Archive.")) +
-    `<div class="grid">${db.templates.map(([n, c, defaults], i) => `<div class="stack panel"><b>${I("ListChecks")}${esc(n)}</b><p class="muted" style="white-space:pre-wrap">${esc(c || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0])}</p><div class="wrap">${cannotEditBoard() ? "" : btn("use:" + i, "Use template", "", "border") + btn("template:" + i, "Edit")}<span class="row">${favoriteButton("template:"+encodeURIComponent(n))}${cannotEditBoard()?"":ib("archiveTemplate:"+i,"Archive template","Archive")}</span></div></div>`).join("")}</div>`
-  );
+    db.templates.map(([name, checks, defaults], index) =>
+      libraryRow(name,
+        `<p class="muted library-template-summary">${esc(checks || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0])}</p>`,
+        (cannotEditBoard() ? "" :
+          btn("use:" + index, "Use template", "", "border") + btn("template:" + index, "Edit", "Pencil")) +
+        favoriteButton("template:" + encodeURIComponent(name)) +
+        (cannotEditBoard() ? "" : ib("archiveTemplate:" + index, "Archive template", "Archive"))),
+    ).join("");
 }
 let reportProject = -1;
 const reportNames = ["Overview", "Decisions", "Time", "Trends"];
@@ -1921,6 +1926,7 @@ function action(str) {
       "toggleChat",
       "chatSop",
       "chatTaskDraft",
+      "chatCoding",
       "chatClose",
       "chatMini",
       "chatResume",

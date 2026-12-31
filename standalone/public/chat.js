@@ -321,7 +321,9 @@ function drawChat() {
  <div id="history" hidden data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
  <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
  ${taskChip()}
- ${btn("libraryWorkflows:chat", "Workflows", "GitBranch", "border")}
+ <div class="wrap">${btn("libraryWorkflows:chat", "Workflows", "GitBranch", "border")}${
+    ctx.linkedTask && browserBoard && !db.boardOnly && !cannotEditBoard() && window.webkit?.messageHandlers?.codingTask
+      ? btn("chatCoding", "Assign coding work", "GitBranch", "border") : ""}</div>
  <details class="chat-sources"><summary>Context · ${chatTaskCount(ctx.tasks.length)}</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
  <div class="chat-log" role="log">${messages || `<div class="chat-intro"><h2>What are we working on?</h2><p class="muted">${esc(ctx.name)} · ${chatTaskCount(ctx.tasks.filter((t) => t.status !== "Done").length, "open task")}</p>${btn("chatPrompt:0", "Summarize open work", "ListTodo", "border")}${btn("chatPrompt:1", "What's blocked?", "Flag", "border")}${btn("chatPrompt:2", "Draft an SOP", "BookOpen", "border")}</div>`}</div>
  ${turnStatus(c)}
@@ -616,6 +618,13 @@ function chatAction(a, b) {
     input.focus();
     if (b !== "2") input.form.requestSubmit();
     return;
+  }
+  if (a === "chatCoding") {
+    const linked = chatContext().linkedTask;
+    if (!linked || cannotEditBoard() || !browserBoard || db.boardOnly || !window.webkit?.messageHandlers?.codingTask) return;
+    minimizeChat();
+    openTask(linked.id);
+    return action("run");
   }
   if (a === "chatTaskDraft") {
     const title = c?.messages[Number(b)]?.proposedTask;

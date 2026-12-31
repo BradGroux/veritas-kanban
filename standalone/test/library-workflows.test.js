@@ -63,3 +63,27 @@ test('Board tools draft a task in Chat and wait for the normal create step', asy
   await synced(page);
   assert.deepEqual(await page.evaluate(() => db.tasks.map(task => task.title)), ['check the launch checklist']);
 });
+
+test('Task Chat opens the existing coding controls when the personal Mac action is available', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  await page.addInitScript(() => {
+    window.webkit = { messageHandlers: { codingTask: { postMessage() { throw Error('Unexpected agent call'); } } } };
+  });
+  await page.goto(server.url + '/?personal');
+  await page.waitForSelector('header');
+  await synced(page);
+  await page.evaluate(() => {
+    db.tasks.push({ id: 1, p: 0, title: 'Check build output', s: 0, owner: 0,
+      reviewer: -1, type: 0, bin: '', checks: [], events: [], date: '', minutes: 0, desc: '', output: '' });
+    commit();
+    openTask(1);
+  });
+  await page.locator('.chat-launch').click();
+  await page.getByRole('button', { name: 'Assign coding work', exact: true }).click();
+  await page.getByRole('heading', { name: 'Assign coding work', exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => task().id), 1);
+});

@@ -2576,6 +2576,7 @@ vk-artifact iframe { display:block; width:100%; height:clamp(200px,45dvh,520px);
 
 .library-row { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:var(--space-12); padding:var(--space-20) 0; border-bottom:1px solid var(--line) }
 .library-row > div:first-child { flex:1 1 22rem; min-width:0; display:grid; gap:var(--space-6); overflow-wrap:anywhere }
+.library-template-summary { white-space:pre-wrap }
 .library-row details { color:var(--sub); margin-top:6px }
 .library-row details p { color:var(--ink); margin-top:8px; white-space:pre-wrap }
 .library-form,.library-read { max-width:48rem; display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-18); overflow-wrap:anywhere }
