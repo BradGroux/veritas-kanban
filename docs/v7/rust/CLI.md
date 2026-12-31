@@ -28,6 +28,7 @@ Replace the leading `node vk.js` with `vk` for the following forms. The director
 | `add` or `remove` followed by `ID KIND TARGET REVISION VERSION [UUID]` | Change a task link. For assignments use `assign ID REVISION VERSION PATCH [UUID]` with one quoted JSON patch argument. |
 | `mcp [--tasks] [--assignments]` | Use newline-delimited JSON-RPC. Initialize, send the initialized notification, then list or call tools. Link tools are on by default. Errors appear in the protocol. Each input line is limited to 1 MiB. |
 | `extract FILE`, `compare-agents FILE`, `rehearse FILE [--confirm KEY]` | Return [excerpts](EXTRACT.md), a [recorded comparison](../examples/agent-comparison.json) or a [browser preview](../examples/browser-rehearsal.json). Review the exact step before using its one-use confirmation. Chrome uses an isolated profile. Preserve the private receipts under `$HOME/.veritas-browser-work`. |
+| `demo-capture SCENE THEME` | Rehearse and record a fictional example with Chrome and FFmpeg. Select `review` or `skills` and `light` or `dark`. Output is JSON with a base64 MP4 and a guide. Only the [owner-approved recording flow](../CONNECTION-CALLER.md#record-a-demo) can attach the result through a Caller request. |
 | `automation:complete` | Retired. Finish 6.4 jobs on the original host. For a 7.0 launch pipe the ticket to `vk api agent/status --stdin`. |
 
 Replace `node workspace.js` with `vk operator`. The same arguments work directly after `vk`. Existing `vk operator` scripts keep their prefix.

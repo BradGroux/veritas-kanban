@@ -116,6 +116,63 @@ fn task_id(board: &Value, value: &Value) -> Result<i64, TaskError> {
     board::task_fields(board, task)?;
     Ok(task)
 }
+pub(super) fn save_clip(
+    tx: &Connection,
+    directory: &Path,
+    task: i64,
+    input: &Value,
+) -> Result<(String, bool), TaskError> {
+    let encoded = input["data"].as_str().ok_or(INVALID)?;
+    if encoded.len() > 5_592_408 {
+        return Err(TaskError::Board(413, "Choose a video up to 4 MiB.".into()));
+    }
+    let bytes = STANDARD.decode(encoded).map_err(|_| INVALID)?;
+    if bytes.len() > 4194304 {
+        return Err(TaskError::Board(413, "Choose a video up to 4 MiB.".into()));
+    }
+    let mime = input["type"].as_str().ok_or(INVALID)?;
+    if !valid_clip(mime, &bytes) {
+        return Err(TaskError::InvalidInput("Choose an MP4 or WebM video."));
+    }
+    let id = format!("{:x}", Sha256::digest(&bytes));
+    let material = input
+        .get("guide")
+        .map(|v| guide(v, &id).map(|v| v.to_string()))
+        .transpose()?;
+    if !tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM preview_clips WHERE id=?)",
+        [&id],
+        |r| r.get::<_, bool>(0),
+    )? {
+        if available(tx, directory)? < bytes.len() as u64 {
+            return Err(TaskError::Board(
+                507,
+                "Free space on the server and try again.".into(),
+            ));
+        }
+        tx.execute(
+            "INSERT INTO preview_clips VALUES(?,?,?)",
+            params![id, mime, bytes],
+        )?;
+    }
+    let previous = linked(tx, task, &id)?;
+    if let Some(Some(prior)) = &previous
+        && material.as_ref().is_some_and(|m| m != prior)
+    {
+        return Err(TaskError::Board(
+            409,
+            "This recording already has a different guide.".into(),
+        ));
+    }
+    let changed = previous.is_none() || (previous == Some(None) && material.is_some());
+    if changed {
+        tx.execute(
+            "INSERT OR REPLACE INTO preview_clip_links VALUES(?,?,?)",
+            params![task, id, material],
+        )?;
+    }
+    Ok((id, changed))
+}
 impl Store {
     pub fn recording(
         &self,
@@ -226,58 +283,7 @@ impl Store {
                     (id.to_string(), true)
                 }
             }
-            "save" => {
-                let encoded = input["data"].as_str().ok_or(INVALID)?;
-                if encoded.len() > 5_592_408 {
-                    return Err(TaskError::Board(413, "Choose a video up to 4 MiB.".into()));
-                }
-                let bytes = STANDARD.decode(encoded).map_err(|_| INVALID)?;
-                if bytes.len() > 4194304 {
-                    return Err(TaskError::Board(413, "Choose a video up to 4 MiB.".into()));
-                }
-                let mime = input["type"].as_str().ok_or(INVALID)?;
-                if !valid_clip(mime, &bytes) {
-                    return Err(TaskError::InvalidInput("Choose an MP4 or WebM video."));
-                }
-                let id = format!("{:x}", Sha256::digest(&bytes));
-                let material = input
-                    .get("guide")
-                    .map(|v| guide(v, &id).map(|v| v.to_string()))
-                    .transpose()?;
-                if !tx.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM preview_clips WHERE id=?)",
-                    [&id],
-                    |r| r.get::<_, bool>(0),
-                )? {
-                    if available(&tx, &self.directory)? < bytes.len() as u64 {
-                        return Err(TaskError::Board(
-                            507,
-                            "Free space on the server and try again.".into(),
-                        ));
-                    }
-                    tx.execute(
-                        "INSERT INTO preview_clips VALUES(?,?,?)",
-                        params![id, mime, bytes],
-                    )?;
-                }
-                let previous = linked(&tx, task, &id)?;
-                if let Some(Some(prior)) = &previous
-                    && material.as_ref().is_some_and(|m| m != prior)
-                {
-                    return Err(TaskError::Board(
-                        409,
-                        "This recording already has a different guide.".into(),
-                    ));
-                }
-                let changed = previous.is_none() || (previous == Some(None) && material.is_some());
-                if changed {
-                    tx.execute(
-                        "INSERT OR REPLACE INTO preview_clip_links VALUES(?,?,?)",
-                        params![task, id, material],
-                    )?;
-                }
-                (id, changed)
-            }
+            "save" => save_clip(&tx, &self.directory, task, input)?,
             _ => return Err(INVALID),
         };
         if changed {
@@ -335,6 +341,20 @@ pub(super) fn verify(db: &Connection, board: &Value) -> Result<Value, TaskError>
         }
         links += 1;
     }
+    // Unlink can retire the last copy of a video. Keep its historical receipt
+    // bound to the original save even when the bytes no longer exist.
+    if db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM preview_clip_jobs c
+          LEFT JOIN preview_connection_jobs j ON j.id=c.job
+          WHERE j.status IS NOT 'succeeded'
+             OR json_extract(j.request,'$.action') IS NOT 'demo.record'
+             OR json_extract(j.request,'$.fields.task') IS NOT CAST(c.task AS TEXT)
+             OR json_extract(j.decision,'$.choice') IS NOT 'approve'
+             OR json_extract(j.decision,'$.actor') IS NOT json_extract(j.request,'$.approver')
+             OR length(c.id)<>64 OR c.id GLOB '*[^0-9a-f]*'
+             OR NOT EXISTS(SELECT 1 FROM preview_clip_history h WHERE h.action='save' AND h.id=c.id AND h.task=c.task))",
+        [], |r|r.get::<_,bool>(0)
+    )? {return Err(INVALID)}
     let history: i64 = db.query_row("SELECT count(*) FROM preview_clip_history", [], |r| {
         r.get(0)
     })?;

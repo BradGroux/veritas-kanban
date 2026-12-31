@@ -1,5 +1,6 @@
 //! Workspace-scoped connection policies, receipts and decisions.
 
+mod demo;
 mod events;
 mod executor;
 mod files;
@@ -228,10 +229,14 @@ impl Store {
         let actor = owner(&tx, identity, now)?;
         expire(&tx, now)?;
         let command = input["command"].as_str().ok_or(INVALID)?;
+        let demos = routes.iter().any(|name| name == "demo.record");
         let mut result = match command {
             "capabilities" => {
                 let board = records::read(&tx)?.unwrap_or(Value::Null);
                 let mut caller = model::ACTIONS.to_vec();
+                if demos {
+                    caller.push("demo.record");
+                }
                 if workflow::eligible(&board) {
                     caller.push("workflow.start");
                 }
@@ -252,6 +257,11 @@ impl Store {
             "create" => {
                 let mut policy: Policy = parse(input["policy"].clone())?;
                 policy.validate(now)?;
+                if policy.action == "demo.record" && !demos {
+                    return Err(TaskError::InvalidInput(
+                        "Enable local recording and review each demo request.",
+                    ));
+                }
                 if policy.extra.get("executor").is_some_and(|value| {
                     value
                         .as_str()
@@ -288,6 +298,7 @@ impl Store {
                 if command != "inspect" {
                     if matches!(command, "resume" | "rotate")
                         && existing.policy.action == "demo.record"
+                        && !demos
                     {
                         return Err(conflict("The local demo runner is unavailable."));
                     }
@@ -346,6 +357,9 @@ impl Store {
             }
             _ => return Err(TaskError::InvalidInput("Choose a connection action.")),
         };
+        if command == "list" && demos {
+            result["demoRunner"] = json!(true);
+        }
         tx.commit()?;
         let save = result
             .as_object_mut()

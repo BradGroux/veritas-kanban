@@ -18,6 +18,9 @@ const CHROME: &str =
     "Could not start local Chrome. Set VERITAS_CHROME to its absolute executable path.";
 const OFFLINE: &str = "Could not inspect the offline test page.";
 const INSPECT: &str = include_str!("inspect.js");
+const DEMO_ORIGIN: &str = "http://127.0.0.1:7831";
+const DEMO_ENTRY: &str = "http://127.0.0.1:7831/?personal";
+const DEMO_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 struct Chrome {
@@ -121,12 +124,17 @@ impl Chrome {
     }
 }
 
-pub(super) struct Browser {
+enum Fixture {
+    Single(Option<String>),
+    Demo,
+}
+
+pub(crate) struct Browser {
     socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
     next: u64,
     session: String,
     target_url: String,
-    snapshot: Option<String>,
+    fixture: Fixture,
     context: Option<i64>,
     blocked: bool,
     _chrome: Chrome,
@@ -134,14 +142,31 @@ pub(super) struct Browser {
 
 impl Browser {
     pub(super) async fn open(site: &str, snapshot: &str) -> Result<Self, String> {
+        Self::open_fixture(
+            format!("{site}/"),
+            Fixture::Single(Some(STANDARD.encode(snapshot))),
+            None,
+        )
+        .await
+    }
+
+    pub(crate) async fn open_demo(dark: bool) -> Result<Self, String> {
+        Self::open_fixture(DEMO_ENTRY.into(), Fixture::Demo, Some(dark)).await
+    }
+
+    async fn open_fixture(
+        target_url: String,
+        fixture: Fixture,
+        theme: Option<bool>,
+    ) -> Result<Self, String> {
         let (chrome, socket) = Chrome::launch().await?;
         let (socket, _) = connect_async(socket).await.map_err(|_| CHROME)?;
         let mut browser = Self {
             socket,
             next: 0,
             session: String::new(),
-            target_url: format!("{site}/"),
-            snapshot: Some(STANDARD.encode(snapshot)),
+            target_url,
+            fixture,
             context: None,
             blocked: false,
             _chrome: chrome,
@@ -204,6 +229,34 @@ impl Browser {
                 true,
             )
             .await?;
+        if let Some(dark) = theme {
+            // The packaged browser shell may have an optional WASM binding.
+            // Keep the fixed sample on its established offline fallback.
+            browser
+                .command(
+                    "Page.addScriptToEvaluateOnNewDocument",
+                    json!({"source":"Object.defineProperty(globalThis, 'WebAssembly', {value:undefined});"}),
+                    true,
+                )
+                .await?;
+            browser
+                .command(
+                    "Emulation.setDeviceMetricsOverride",
+                    json!({"width":1180,"height":820,"deviceScaleFactor":1,"mobile":false}),
+                    true,
+                )
+                .await?;
+            browser
+                .command(
+                    "Emulation.setEmulatedMedia",
+                    json!({"features":[
+                        {"name":"prefers-color-scheme","value":if dark { "dark" } else { "light" }},
+                        {"name":"prefers-reduced-motion","value":"reduce"},
+                    ]}),
+                    true,
+                )
+                .await?;
+        }
         let location = browser.target_url.clone();
         let nav = browser
             .command("Page.navigate", json!({"url":location}), true)
@@ -286,15 +339,10 @@ impl Browser {
         match event["method"].as_str().unwrap_or("") {
             "Fetch.requestPaused" => {
                 let id = &params["requestId"];
-                if self.snapshot.is_some()
-                    && params["request"]["url"] == self.target_url
-                    && params["request"]["method"] == "GET"
-                    && params["resourceType"] == "Document"
-                {
-                    let body = self.snapshot.take().ok_or(OFFLINE)?;
+                if let Some((body, mime, policy)) = self.fixture_response(params) {
                     self.send("Fetch.fulfillRequest",json!({"requestId":id,"responseCode":200,"body":body,
-                        "responseHeaders":[{"name":"Content-Type","value":"text/html; charset=utf-8"},
-                            {"name":"Content-Security-Policy","value":CSP},{"name":"Referrer-Policy","value":"no-referrer"},
+                        "responseHeaders":[{"name":"Content-Type","value":mime},
+                            {"name":"Content-Security-Policy","value":policy},{"name":"Referrer-Policy","value":"no-referrer"},
                             {"name":"Permissions-Policy","value":"microphone=(), camera=(), geolocation=(), clipboard-read=(), clipboard-write=()"}]
                     }),true).await?;
                 } else {
@@ -324,6 +372,74 @@ impl Browser {
             _ => {}
         }
         Ok(())
+    }
+
+    fn fixture_response(&mut self, params: &Value) -> Option<(String, &'static str, &'static str)> {
+        if params["request"]["method"] != "GET" {
+            return None;
+        }
+        let url = params["request"]["url"].as_str()?;
+        match &mut self.fixture {
+            Fixture::Single(snapshot)
+                if url == self.target_url && params["resourceType"] == "Document" =>
+            {
+                Some((snapshot.take()?, "text/html; charset=utf-8", CSP))
+            }
+            Fixture::Single(_) => None,
+            Fixture::Demo if url == DEMO_ENTRY && params["resourceType"] == "Document" => {
+                let (_, bytes) = veritas_api::demo_asset("/")?;
+                let html = std::str::from_utf8(bytes).ok()?.replacen(
+                    "<html lang=",
+                    "<html data-personal-offline lang=",
+                    1,
+                );
+                Some((STANDARD.encode(html), "text/html; charset=utf-8", DEMO_CSP))
+            }
+            Fixture::Demo if params["resourceType"] != "Document" => {
+                let path = url.strip_prefix(DEMO_ORIGIN)?.strip_prefix('/')?;
+                let (mime, bytes) = veritas_api::demo_asset(&format!("/{path}"))?;
+                Some((STANDARD.encode(bytes), mime, DEMO_CSP))
+            }
+            Fixture::Demo => None,
+        }
+    }
+
+    pub(crate) async fn evaluate_demo(&mut self, expression: &str) -> Result<Value, String> {
+        if !matches!(self.fixture, Fixture::Demo) || self.blocked {
+            return Err(DESTINATION.into());
+        }
+        let result = self
+            .command(
+                "Runtime.evaluate",
+                json!({"expression":expression,"returnByValue":true,"contextId":self.context}),
+                true,
+            )
+            .await?;
+        if self.blocked || result.get("exceptionDetails").is_some() {
+            return Err(OFFLINE.into());
+        }
+        Ok(result["result"]["value"].clone())
+    }
+
+    pub(crate) async fn capture_demo(&mut self) -> Result<Vec<u8>, String> {
+        if !matches!(self.fixture, Fixture::Demo) || self.blocked {
+            return Err(DESTINATION.into());
+        }
+        let result = self
+            .command(
+                "Page.captureScreenshot",
+                json!({"format":"jpeg","quality":82,"captureBeyondViewport":false}),
+                true,
+            )
+            .await?;
+        if self.blocked {
+            return Err(DESTINATION.into());
+        }
+        let data = result["data"]
+            .as_str()
+            .filter(|text| text.len() < 2_000_000)
+            .ok_or(OFFLINE)?;
+        STANDARD.decode(data).map_err(|_| OFFLINE.into())
     }
 
     async fn scan(

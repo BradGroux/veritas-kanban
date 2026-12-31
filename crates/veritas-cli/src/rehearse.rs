@@ -1,5 +1,5 @@
 //! Run one explicitly confirmed step against offline synthetic page snapshots.
-mod browser;
+pub(crate) mod browser;
 mod receipts;
 
 use std::{

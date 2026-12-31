@@ -340,7 +340,7 @@ Use this local exercise for the Meta Muse and Grok Bot cases. Give each case its
 
 ### Record a demo
 
-Use a local shared server with Playwright, Google Chrome, FFmpeg and ffprobe installed. Set `VERITAS_DEMO_RUNNER=1` when starting the server. In **Connect an app**, choose **Record a demo**, select the project and resume the connection. Give the caller only this connection code.
+Use a local shared server. For native recording, install Google Chrome and FFmpeg with libx264 on the server host. The minimal container has neither dependency. For the standalone reference, also install Playwright and ffprobe. Set `VERITAS_DEMO_RUNNER=1` when starting the server. In **Connect an app**, choose **Record a demo**, select the project and resume the connection. Give the caller only this connection code.
 
 Check that `discover` lists `demo.record`. Send a request to `POST /api/connections/caller/v1/demo.record` with the [named action headers](#use-named-actions-locally). Replace the workspace, project, task number and current revision.
 
@@ -358,7 +358,7 @@ Check that `discover` lists `demo.record`. Send a request to `POST /api/connecti
 }
 ```
 
-Choose `review` to send a sample task to review or `skills` to open Skills in the Library. Use `light` or `dark`. The owner checks the destination, enters a reason and selects **Record demo**. VERITAS rehearses in a sample workspace, records the scene and attaches the MP4 and its chapter to the selected task. It never records the owner’s desktop. This connection cannot download the video.
+Choose `review` to send a sample task to review or `skills` to open Skills in the Library. Use `light` or `dark`. The owner checks the destination, enters a reason and selects **Record demo**. VERITAS rehearses in a sample workspace, records the scene and attaches the MP4 and its chapter to the selected task. The native preview shows two captioned views of the example before and after the action. It never records the owner’s desktop. This connection cannot download the video.
 
 Check the receipt with `status`. If the connection drops, reuse the same key and fields. For an uncertain result, check the saved recording from the owner’s review before requesting another run. If the task changed, check the new revision and send a new request for approval.
 

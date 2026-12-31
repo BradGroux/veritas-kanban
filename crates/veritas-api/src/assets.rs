@@ -18,6 +18,19 @@ fn lookup(path: &str) -> Option<(&'static str, &'static [u8])> {
     include!(concat!(env!("OUT_DIR"), "/public.rs"))
 }
 
+/// Only the embedded client can be served inside the isolated demo browser.
+pub fn demo_asset(path: &str) -> Option<(&'static str, &'static [u8])> {
+    if path == "/personal-worker.js"
+        || !(path == "/"
+            || [".js", ".css", ".html", ".png", ".svg", ".woff2"]
+                .iter()
+                .any(|suffix| path.ends_with(suffix)))
+    {
+        return None;
+    }
+    lookup(path)
+}
+
 pub async fn serve(request: Request) -> Response {
     if request.method() == Method::GET
         && let Some(response) = super::legacy::redirect(request.uri())

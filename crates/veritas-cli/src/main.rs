@@ -5,6 +5,7 @@ mod client;
 mod coding;
 mod compare_agents;
 mod config;
+mod demo_capture;
 mod extract;
 mod health;
 mod migration;
@@ -24,7 +25,7 @@ use tokio::{
     signal::unix::{SignalKind, signal},
 };
 
-const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview [--container]]\n       vk health\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk extract FILE\n       vk compare-agents FILE\n       vk rehearse FILE [--confirm KEY]\n       vk migration --help\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY\n       vk reset USER\n       vk worker stdio\n       vk worker coding help\n       vk operator backup|verify|restore|plan-team|enroll-team|reset|check-tailnet [ARGS]\n       vk status | diagnostics | run | migrate --help\n       vk login USER | logout | api [NAME [--stdin | key=value ...]]\n       vk list | show ID | read RESOURCE | preview-plan ID\n       vk initialize | create | archive | restore | backlog | board | replace | apply-plan | undo-plan\n       vk update ID REVISION VERSION [UUID] | links ID | assignments ID\n       vk add|remove ID KIND TARGET REVISION VERSION [UUID]\n       vk assign ID REVISION VERSION PATCH [UUID]\n       vk mcp [--tasks] [--assignments]\n       vk --version\nSet VERITAS_LINK_SESSION to a private path and pipe passwords and JSON on stdin.";
+const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview [--container]]\n       vk health\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk extract FILE\n       vk compare-agents FILE\n       vk rehearse FILE [--confirm KEY]\n       vk demo-capture review|skills light|dark\n       vk migration --help\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY\n       vk reset USER\n       vk worker stdio\n       vk worker coding help\n       vk operator backup|verify|restore|plan-team|enroll-team|reset|check-tailnet [ARGS]\n       vk status | diagnostics | run | migrate --help\n       vk login USER | logout | api [NAME [--stdin | key=value ...]]\n       vk list | show ID | read RESOURCE | preview-plan ID\n       vk initialize | create | archive | restore | backlog | board | replace | apply-plan | undo-plan\n       vk update ID REVISION VERSION [UUID] | links ID | assignments ID\n       vk add|remove ID KIND TARGET REVISION VERSION [UUID]\n       vk assign ID REVISION VERSION PATCH [UUID]\n       vk mcp [--tasks] [--assignments]\n       vk --version\nSet VERITAS_LINK_SESSION to a private path and pipe passwords and JSON on stdin.";
 
 fn main() -> ExitCode {
     let mut arguments: Vec<_> = env::args_os().skip(1).collect();
@@ -81,6 +82,9 @@ fn main() -> ExitCode {
             Ok(())
         }
         [command, rest @ ..] if command == "rehearse" => return report(rehearse::run(rest)),
+        [command, rest @ ..] if command == "demo-capture" => {
+            return report(demo_capture::run(rest));
+        }
         [command, rest @ ..] if command == "compare-agents" => {
             return report(compare_agents::run(rest));
         }

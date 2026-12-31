@@ -105,11 +105,14 @@ impl Policy {
                         .all(|key| matches!(key.as_str(), "task" | "revision")),
                 "Choose task number or revision only.",
             ),
-            "demo.record" => {
-                return Err(TaskError::InvalidInput(
-                    "Enable local recording and review each demo request.",
-                ));
-            }
+            "demo.record" => (
+                self.approval
+                    && self.max_concurrent == 1
+                    && self.max_millis <= 120_000
+                    && fields.len() == 4
+                    && ["task", "revision", "scene", "theme"].into_iter().all(has),
+                "Enable local recording and review each demo request.",
+            ),
             "quorum.request" => (
                 self.approval
                     && fields.len() == super::quorum::FIELDS.len()
@@ -210,6 +213,21 @@ impl Proposal {
         let integer = |key: &str| self.fields.get(key).is_some_and(|v| safe_number(v).is_ok());
         let shape = integer("revision")
             && match self.action.as_str() {
+                #[cfg(test)]
+                super::tests::capacity::ACTION => self.fields.len() == 2 && has("text"),
+                "demo.record" => {
+                    self.fields.len() == 4
+                        && integer("task")
+                        && self.fields["task"] != "0"
+                        && matches!(
+                            self.fields.get("scene").map(String::as_str),
+                            Some("review" | "skills")
+                        )
+                        && matches!(
+                            self.fields.get("theme").map(String::as_str),
+                            Some("light" | "dark")
+                        )
+                }
                 "project.summary" => self.fields.len() == 1,
                 "brief.review" => self.fields.len() == 3 && integer("task") && integer("edition"),
                 "quorum.request" => self.fields.len() == 3 && integer("task") && has("question"),

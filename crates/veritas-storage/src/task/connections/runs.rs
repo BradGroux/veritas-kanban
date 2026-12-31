@@ -198,6 +198,8 @@ fn submit(
     let mut result = None;
     let mut deadline = None;
     let status = match proposal.action.as_str() {
+        #[cfg(test)]
+        super::tests::capacity::ACTION => "queued",
         "project.summary" => {
             let (mut open, mut done) = (0, 0);
             for task in tasks(board).filter(|task| {
@@ -212,6 +214,10 @@ fn submit(
             result = Some(format!("Open {open} · Done {done}"));
             deadline = Some((now + grant.policy.max_millis).min(grant.policy.expires));
             "succeeded"
+        }
+        "demo.record" => {
+            demo::task(board, &request)?;
+            "pending approval"
         }
         "quorum.request" => {
             selected_task(board, &request)
@@ -319,7 +325,7 @@ pub(super) fn stop_workers(tx: &Connection, grant: Option<Uuid>) -> Result<(), T
     tx.execute(
         "UPDATE preview_connection_jobs SET status='failed',result='Worker access ended'
         WHERE (?1 IS NULL OR grant_id=?1) AND status='running'
-          AND grant_id IN(SELECT id FROM preview_connection_grants WHERE json_extract(policy,'$.action')='brief.review')",
+          AND grant_id IN(SELECT id FROM preview_connection_grants WHERE json_extract(policy,'$.action') IN ('brief.review','demo.record'))",
         [grant.map(|id| id.to_string())],
     )?;
     Ok(())
@@ -348,7 +354,7 @@ fn field_number(request: &Value, name: &str) -> Option<i64> {
     safe_number(request["fields"][name].as_str()?).ok()
 }
 
-fn selected_task<'a>(board: &'a Value, request: &Value) -> Option<&'a Value> {
+pub(super) fn selected_task<'a>(board: &'a Value, request: &Value) -> Option<&'a Value> {
     let task_id = field_number(request, "task")?;
     let project_id = safe_number(request["project"].as_str()?).ok()?;
     tasks(board).find(|task| {
@@ -409,6 +415,13 @@ fn preview(
     let common = json!({"receipt":current.receipt,"caller":grant.policy.caller,"expires":grant.policy.expires,
         "destination":destination,"revision":expected,"stale":stale});
     let mut item = common;
+    if grant.policy.action == "demo.record" {
+        let task = demo::task(board, &current.request)?;
+        item["task"] = task["id"].clone();
+        item["title"] = task["title"].clone();
+        item["demo"] = demo::description(fields)?;
+        return Ok(item);
+    }
     if grant.policy.action == "brief.review" {
         let brief = brief(board, &current.request);
         item["stale"] = json!(stale || brief.is_none());
@@ -507,6 +520,9 @@ pub(super) fn owner_action(
     if command == "cancel" {
         return cancel(tx, grant_id, job_id, false);
     }
+    if command == "reconcile" && grant.policy.action == "demo.record" {
+        return demo::reconcile(tx, actor, grant_id, job_id, &current);
+    }
     if command == "reconcile" {
         if grant.policy.action == "brief.review" {
             if current.status() != "uncertain" {
@@ -536,7 +552,8 @@ pub(super) fn owner_action(
     }
     if command == "accept"
         && (current.status() == "succeeded"
-            || (grant.policy.action == "brief.review" && current.status() != "pending approval"))
+            || (matches!(grant.policy.action.as_str(), "brief.review" | "demo.record")
+                && current.status() != "pending approval"))
     {
         return Ok(current.receipt);
     }
@@ -583,6 +600,14 @@ pub(super) fn owner_action(
     } else {
         command
     };
+    if command == "accept" && grant.policy.action == "demo.record" {
+        if !routes.iter().any(|r| r == "demo.record") {
+            return Err(conflict("The local demo runner is unavailable."));
+        }
+        if tx.query_row("SELECT EXISTS(SELECT 1 FROM preview_connection_jobs WHERE status='running' AND json_extract(request,'$.action')='demo.record')",[],|row|row.get::<_,bool>(0))?{
+            return Err(conflict("Wait for the current recording to finish."));
+        }
+    }
     let decision = json!({"actor":actor,"at":now,"reason":reason,"choice":choice});
     if command == "accept" {
         if active(tx, Some(grant.id))? >= grant.policy.max_concurrent {
@@ -605,6 +630,9 @@ pub(super) fn owner_action(
         )?;
     }
     let mut result = job(tx, grant_id, job_id)?.receipt;
+    if command == "accept" && grant.policy.action == "demo.record" {
+        result["_capture"] = json!({"scene":item["demo"]["scene"],"theme":item["demo"]["theme"],"generation":grant.generation});
+    }
     if command == "accept" && grant.policy.action == "brief.review" {
         result["_workerStarted"] = json!(true);
     }

@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod assets;
+pub use assets::demo_asset;
 mod legacy;
 mod task;
 

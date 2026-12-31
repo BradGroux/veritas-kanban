@@ -26,6 +26,14 @@ node scripts/rust-reference/connections.mjs "$PWD/target/debug/vk"
 
 The fixtures use fresh directories, synthetic accounts and loopback listeners. The comparative fixture exercises receipts, Caller limits, approval, delivery retry, file withdrawal, brief and checklist workers, including the reviewed Python adapter, procedure approval, tutorial and PRD drafts, an independent quorum and restart.
 
+## Local demo recording
+
+Set `VERITAS_DEMO_RUNNER=1` on the native host after installing Chrome and FFmpeg with libx264. Follow the [owner and Caller example](../../../../../docs/v7/CONNECTION-CALLER.md#record-a-demo). The worker receives just a fixed scene and theme. It uses a fresh browser profile. Its captioned before and after views and chapter stay in the shared workspace. A Caller cannot download the clip.
+
+The owner approves the exact task revision. Ending the session, changing the task, pausing the grant or reaching the deadline prevents a late save. The video, guide, save history and receipt commit together. If the process stops, reconcile an uncertain receipt before deciding whether to record again. Restart with the option unset to disable new recordings. Existing clips remain available to workspace members.
+
+Run `node scripts/rust-reference/demo.mjs "$PWD/target/debug/vk"` from the repository root to check recording, access limits, revocation, restart and restored export with a disposable local workspace.
+
 ## Open compatibility work
 
-The demo Caller action still needs its native recording handler. The separate native worker contract handles external worker transports. Real provider and live third-party qualifications remain open under #2537.
+The separate native worker contract handles external worker transports. Real provider and live third-party qualifications remain open under #2537.

@@ -2,6 +2,9 @@ use super::*;
 use crate::task::Save;
 use serde_json::json;
 
+#[path = "capacity.rs"]
+pub(super) mod capacity;
+
 struct Fixture {
     dir: tempfile::TempDir,
     store: Store,
@@ -406,4 +409,113 @@ fn executor_needs_an_enrolled_route_and_one_receipt_bound_owner_approval() {
         .unwrap(),
         0
     );
+}
+
+#[test]
+fn recording_requires_current_approval_and_one_private_atomic_link() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use sha2::{Digest, Sha256};
+    let f = Fixture::new();
+    let manage = |v: Value, now| {
+        f.store
+            .preview_connection_owner_with_routes(&f.owner, v, now, &["demo.record".into()])
+    };
+    let policy = json!({"caller":"Fixture","project":"0","action":"demo.record","edition":"1","fields":["revision","task","scene","theme"],"expires":90_000,"maxRequests":10,"maxConcurrent":1,"maxMillis":15000,"maxCents":0,"approval":true});
+    let create = json!({"command":"create","policy":policy});
+    assert!(f.manage(create.clone(), 2).is_err());
+    let grant = id(&manage(create, 2).unwrap(), "grantId").unwrap();
+    manage(json!({"command":"resume","grantId":grant}), 3).unwrap();
+    let caller = Caller {
+        owner: f.owner.clone(),
+        grant,
+        generation: 1,
+        test_receipt: None,
+        pairing: None,
+        confirmed: true,
+    };
+    let list = || {
+        f.store
+            .recording(
+                f.owner.id,
+                &f.owner.session,
+                90000,
+                &json!({"workspace":f.workspace,"action":"list","task":1}),
+            )
+            .unwrap()["items"]
+            .clone()
+    };
+    let begin = |key: &str, t| {
+        let revision = f.revision();
+        let submit = json!({"command":"submit","request":{"project":"0","edition":"1","key":key,"action":"demo.record","fields":{"task":"1","revision":revision,"theme":"light","scene":"review"}}});
+        let mut unsafe_scene = submit.clone();
+        unsafe_scene["request"]["fields"]["scene"] = json!("other");
+        assert!(f.call(&caller, unsafe_scene, t).is_err());
+        let pending = f.call(&caller, submit.clone(), t).unwrap();
+        let job = id(&pending, "id").unwrap();
+        assert_eq!(pending["status"], "pending approval");
+        let plan = manage(
+            json!({"command":"preview","grantId":grant,"job":job}),
+            t + 1,
+        )
+        .unwrap();
+        assert_eq!(plan["demo"]["expected"], "In review");
+        let approve = json!({"command":"accept","grantId":grant,"job":job,"revision":plan["revision"],"reason":"Reviewed"});
+        let running = manage(approve.clone(), t + 2).unwrap();
+        assert_eq!(running["_capture"]["scene"], "review");
+        assert!(manage(approve, t + 3).unwrap().get("_capture").is_none());
+        assert_eq!(f.call(&caller, submit, t + 4).unwrap()["status"], "running");
+        assert!(f.store.demo_active(&f.owner, grant, job, 1, t + 5).unwrap());
+        job
+    };
+    let bytes = b"0000ftypfixture";
+    let clip = json!({"type":"video/mp4","data":STANDARD.encode(bytes),"guide":{"version":1,"video":format!("{:x}",Sha256::digest(bytes)),"title":"Send the example task to review.","audience":"Project members","steps":[{"time":0,"title":"Review","action":"Send","outcome":"In review","note":""}]}});
+    let finish = |job, now| {
+        f.store
+            .finish_demo(&f.owner, grant, job, 1, Some(&clip), now)
+            .unwrap()
+    };
+    let first = begin("changed", 10);
+    f.board(vec![task(1, "Changed")], 16);
+    finish(first, 17);
+    assert_eq!(list(), json!([]));
+    let timed = begin("expired", 20);
+    let stale = manage(
+        json!({"command":"reconcile","grantId":grant,"job":timed}),
+        16000,
+    )
+    .unwrap();
+    assert_eq!(stale["status"], "failed");
+    finish(timed, 16001);
+    assert_eq!(list(), json!([]));
+    let approved = begin("approved", 16010);
+    finish(approved, 16016);
+    finish(approved, 16017);
+    let saved = list();
+    assert_eq!(saved.as_array().unwrap().len(), 1);
+    let stopped = begin("revoked", 16020);
+    manage(json!({"command":"revoke","grantId":grant}), 16026).unwrap();
+    assert!(
+        !f.store
+            .demo_active(&f.owner, grant, stopped, 1, 16027)
+            .unwrap()
+    );
+    finish(stopped, 16028);
+    assert_eq!(list(), saved);
+    let db = f
+        .store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .unwrap();
+    for table in ["preview_clip_jobs", "preview_clip_history", "preview_clips"] {
+        assert_eq!(
+            db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+    }
+    assert_eq!(
+        runs::job(&db, grant, approved).unwrap().status(),
+        "succeeded"
+    );
+    assert_eq!(runs::job(&db, grant, stopped).unwrap().status(), "failed");
 }

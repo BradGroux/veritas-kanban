@@ -268,3 +268,20 @@ Save a Library workflow and select an edition. Owners, administrators and member
 Model calls are disabled by default. For isolated model tests, configure the [loopback adapter](../../../crates/veritas-api/src/task/providers/README.md) and set a positive `VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS` allowance. The workflow must explicitly request a model step. Only an owner or administrator can start one. The model receives the step instruction and selected input. A changed model policy prevents an old run from sending a request or saving a late reply. Reconcile uncertain results before starting new work.
 
 Run `node scripts/rust-reference/workflows.mjs "$PWD/target/debug/vk"` to compare the original server and the native preview in Chrome. The storage checks use a controlled clock for competing schedulers, approval expiry, an exhausted model allowance, lost replies and held copies.
+
+## Reproduce compatibility and load checks
+
+The [native package](../../../packaging/native/RUNTIME.md) includes the client and worker. The minimal image omits optional recording and provider tools. Use a native host for [local connections and recording](../../../crates/veritas-api/src/task/connections/README.md) and [provider qualification](../../../crates/veritas-api/src/task/providers/README.md).
+
+After installing the reference test dependencies, run `node scripts/rust-reference/client-cases.mjs` at the repository root. Save the inventory outside the checkout. It lists the exact source location, browser profile and prerequisites of each test and companion file. On a Mac, use the following commands with an absolute path to the local WebKit test executable and a clean candidate build.
+
+```sh
+umask 077
+evidence=$(mktemp -d)
+node scripts/rust-reference/client-cases-run.mjs --native "$PWD/target/debug/vk" --webkit "$TEST_WEBKIT" --scope paired --output "$evidence/paired.jsonl"
+node scripts/rust-reference/client-cases-run.mjs --webkit "$TEST_WEBKIT" --scope reference --output "$evidence/reference.jsonl"
+```
+
+The paired run executes both hosts. The reference run covers remaining local cases. An absent host marker, skip, missing nested case, interruption or changed binary invalidates the affected evidence. Account for installed tools, archive variants and companion programs separately. Compare authorized response bodies and event order with the reference traces before signing off.
+
+For connection storage on Darwin, build with `cargo test --release --locked -p veritas-storage --lib --no-run --message-format=json`. Use the executable reported for the veritas_storage test target. Run `python3 scripts/rust-reference/connection-capacity-native.py "$TEST_BINARY" 1 "$evidence/one.json"`. Repeat with 10, 100 and recovery, each with a new output name. Use the same idle host for the reference. Keep the raw latency files with the observer output. The optional `--preflight` checks just 12 requests and cannot establish capacity. Follow the [capacity contract](../../../standalone/CAPACITY.md) for the remaining browser, team and planning workloads.

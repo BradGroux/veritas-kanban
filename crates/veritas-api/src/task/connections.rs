@@ -1,5 +1,6 @@
 //! Local version-one Caller and brief worker adapters.
 
+mod demo;
 mod files;
 mod wire;
 
@@ -23,13 +24,17 @@ const RECONNECT: ApiError = ApiError(StatusCode::UNAUTHORIZED, "Reconnect the ca
 const WORKER_ENDED: ApiError = ApiError(StatusCode::FORBIDDEN, "Worker access ended.");
 
 #[derive(Clone)]
-pub(super) struct Codes(Arc<Mutex<Registry>>, bool);
+pub(super) struct Codes(Arc<Mutex<Registry>>, bool, bool);
 
 impl Default for Codes {
     fn default() -> Self {
         let installed = std::env::var_os("VERITAS_CHECKLIST_PY")
             .is_some_and(|path| approved_checklist_adapter(std::path::Path::new(&path)));
-        Self(Arc::new(Mutex::new(Registry::default())), installed)
+        Self(
+            Arc::new(Mutex::new(Registry::default())),
+            installed,
+            std::env::var("VERITAS_DEMO_RUNNER").as_deref() == Ok("1"),
+        )
     }
 }
 
@@ -252,6 +257,9 @@ fn owner_request(preview: &Preview, owner: &Owner, mut input: Value) -> Result<V
     } else {
         Vec::new()
     };
+    if preview.connections.2 {
+        routes.push("demo.record".into());
+    }
     if preview.connections.1 {
         routes.push(CHECKLIST_READER.to_owned());
     }
@@ -259,6 +267,25 @@ fn owner_request(preview: &Preview, owner: &Owner, mut input: Value) -> Result<V
         preview
             .store
             .preview_connection_owner_with_routes(owner, input.clone(), at, &routes)?;
+    if command == "accept"
+        && preview.connections.2
+        && let Some(capture) = result.as_object_mut().and_then(|v| v.remove("_capture"))
+    {
+        let grant = connection_id(&input, "grantId")?;
+        let job = connection_id(&result, "id")?;
+        let generation = capture["generation"].as_i64().ok_or(UNAVAILABLE)?;
+        let deadline = result["deadline"].as_i64().ok_or(UNAVAILABLE)?;
+        let run = demo::Run {
+            store: preview.store.clone(),
+            owner: owner.clone(),
+            grant,
+            job,
+            generation,
+            deadline,
+        };
+        tokio::spawn(run.execute(capture));
+        return Ok(result);
+    }
     if command == "previewWorker" {
         let grant = connection_id(&input, "grantId")?;
         let id = Uuid::new_v4();
