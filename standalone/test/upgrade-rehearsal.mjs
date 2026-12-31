@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { start, signup, synced, launch, credentials } from './support.js';
 import * as current from '../store.js';
 const version = 'b451d3025031ecdeec40b4167a4617c3797cf61a';
+const native = process.env.VERITAS_TEST_NATIVE;
 const root = process.cwd(),
   temp = await mkdtemp(join(tmpdir(), 'vk-upgrade-'));
 const browser = await launch();
@@ -35,10 +36,22 @@ try {
   );
   await symlink(join(root, 'node_modules'), join(temp, 'node_modules'));
   const old = await import(pathToFileURL(join(temp, 'store.js')));
-  process.chdir(temp);
-  const before = await start();
-  process.chdir(root);
-  const after = await start();
+  let before;
+  try {
+    process.chdir(temp);
+    delete process.env.VERITAS_TEST_NATIVE;
+    before = await start();
+  } finally {
+    process.chdir(root);
+    if (native) process.env.VERITAS_TEST_NATIVE = native;
+  }
+  let after;
+  try {
+    after = await start();
+  } catch (error) {
+    await before.close();
+    throw error;
+  }
   try {
     for (const personal of [true, false]) {
       const since = Date.now();
@@ -145,6 +158,13 @@ try {
             current.storage(dest).close();
             assert.deepEqual(inspect(dest), original);
           }
+        }
+        if (native) {
+          const { recoverBuild11 } = await import('../../scripts/rust-reference/build11-native.mjs');
+          const proof = await recoverBuild11({
+            binary: native, directory: temp, archive: file, original, credentials,
+          });
+          console.log('Native build 11 shared recovery', JSON.stringify(proof));
         }
       }
       console.log(

@@ -16,6 +16,12 @@ const image = process.env.VERITAS_TEST_64_IMAGE;
 test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal and team imports`, async (t) => {
   const temp = mkdtempSync(join(tmpdir(), "veritas-upgrade-"));
   let root = mkdtempSync(join(temp, "source-"));
+  const native = process.env.VERITAS_TEST_NATIVE;
+  const nativeRecovery = native ? await import("../../scripts/rust-reference/installed-64-native.mjs") : undefined;
+  const priorTrees = [];
+  let nativeBefore;
+  let oldNativeCookie;
+  const nativeBaseline = join(temp, "native-before-cutover");
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const fixture = async (base) => {
     const { SqliteDatabase } = await import(
@@ -137,6 +143,7 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       execFileSync("docker", args, { encoding: "utf8", timeout: 60000 }).trim();
     const id = docker(
       "create",
+      "--pull=never",
       "--network=none",
       "-v",
       "/app/data",
@@ -159,6 +166,14 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     assert.equal(docker("inspect", "--format", "{{.State.ExitCode}}", id), "0");
     for (const dir of ["tasks", "scope", "full", "restored", "fiction.sqlite.offline", "restore.sqlite.offline"])
       docker("cp", id + ":/app/data/" + dir, join(root, dir));
+    if (native) {
+      const preserved = join(temp, "container-extract");
+      const working = join(temp, "container-working");
+      cpSync(root, preserved, { recursive: true });
+      cpSync(preserved, working, { recursive: true });
+      priorTrees.push([root, preserved]);
+      root = working;
+    }
   } else {
     const app = execFileSync(
       "swift",
@@ -212,6 +227,7 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     const recovered = join(temp, "recovered");
     cpSync(root, backup, { recursive: true });
     cpSync(backup, recovered, { recursive: true });
+    priorTrees.push([root, backup]);
     const proof = execFileSync(process.execPath, [
       join(import.meta.dirname, "../../scripts/compare-64-restore.mjs"), root, recovered,
     ], { encoding: "utf8" });
@@ -481,13 +497,16 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       await p.waitForSelector(".board");
     }
     if (!personal) {
+      nativeRecovery?.backupInstalledNative(native, temp, host.dir, nativeBaseline);
       const env = {
         PATH: process.env.PATH,
         PORT: new URL(host.url).port,
         VERITAS_LINK_SESSION: join(root, "operator-session"),
       };
       const run = (args, input = "") =>
-        execFileSync(process.execPath, args, { env, input, encoding: "utf8", stdio: "pipe" });
+        execFileSync(native || process.execPath, native ? args.slice(1) : args, {
+          env, input, encoding: "utf8", stdio: "pipe",
+        });
       run(["vk.js", "login", credentials.username], credentials.password + "\n");
       const mcp = (calls, denied = false) => {
         const messages = [
@@ -562,12 +581,29 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       }
       assert.equal(show(tasks.find(row => row.legacyId === "task_article").id).title, "Verify keyboard navigation");
       run(["vk.js", "logout"]);
+      if (native) {
+        const state = await p.request.get(host.url + "/api/state");
+        assert.ok(state.ok());
+        nativeBefore = await state.json();
+        assert.equal(nativeBefore.shared.tasks.length, scoped.tasks);
+        const cookies = await p.context().cookies(host.url);
+        assert.ok(cookies.length);
+        oldNativeCookie = cookies.map(({ name, value }) => name + "=" + value).join("; ");
+      }
     }
     await p.context().close();
   }
 
   // Recover the actual imported workspace, including the new IDs and history.
   await host.stop();
+  if (native) {
+    const proof = await nativeRecovery.recoverInstalledNative({
+      binary: native, directory: temp, workspace: host.dir, credentials,
+      baseline: nativeBaseline, priorTrees, before: nativeBefore, cookie: oldNativeCookie, checkFiles,
+    });
+    t.diagnostic("Native post-cutover recovery " + JSON.stringify(proof));
+    return;
+  }
   const original = storage(host.dir);
   const login = await original.auth("login", credentials);
   const before = original.read(original.session(login.key));

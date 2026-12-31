@@ -67,3 +67,91 @@ Create a private JSON file with the report's `plan` value, a `decisions` array a
 | effect | `verified-outcome`, `confirmed-no-effect` or `retained-paused` |
 
 For each of `priorRestore`, `revocations` and `externalEffects` in `safeguards`, supply an object with `result` set to `verified` and an `evidence` string. Repeat the command with a new report filename and add `--decisions "$PRIVATE/decisions.json"`. Exit 0 means all required entries match the plan. The helper checks the records supplied by the operator. It cannot confirm external effects, transfer changes or authorize a switch. Leave dispatch paused until the restored copy and all dispositions have been independently checked.
+
+## Rehearse cutover with fictional work
+
+Use a local native `vk` build, Node 24 or later, and the installed dependencies
+under `standalone/`. The tests create their own workspaces and browser
+profiles. They stop the rehearsed services and remove their temporary copies.
+
+On macOS, use a private home and temporary directory for the tests. Set
+`VERITAS_TEST_NATIVE` to the absolute path of the native executable. This
+setup limits the test process to local connections.
+
+```sh
+cd /path/to/veritas-source
+checkout=$PWD
+vk="$checkout/target/debug/vk"
+review=$(mktemp -d)
+mkdir "$review/home" "$review/tmp"
+policy='(version 1)(allow default)(deny network-outbound)(allow network-outbound (remote ip "localhost:*"))'
+
+run_migration_test() {
+  env -i PATH="$PATH" HOME="$review/home" CFFIXED_USER_HOME="$review/home" \
+    TMPDIR="$review/tmp" XDG_CONFIG_HOME="$review/home" \
+    VERITAS_TEST_NATIVE="$vk" TEST_WEBKIT="${TEST_WEBKIT:-}" \
+    VERITAS_TEST_64_IMAGE="${VERITAS_TEST_64_IMAGE:-}" \
+    DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" DOCKER_CONTEXT="${DOCKER_CONTEXT:-}" \
+    /usr/bin/sandbox-exec -p "$policy" node "$@"
+}
+
+cd "$checkout/standalone"
+run_migration_test --test test/installed-64.js
+TEST_WEBKIT=$(node -p 'require("playwright").webkit.executablePath()') \
+  run_migration_test --test test/installed-64.js
+run_migration_test test/upgrade-rehearsal.mjs
+```
+
+The installed check locates the 6.4.0 Mac app and runs its exporter modules in
+the private workspace. It checks the complete prior recovery tree, all 40
+exported tables, both selected attachments and the Personal and server
+imports. The native server check saves a new edit through MCP, verifies
+receipt replay and restores the later archive into another workspace. It
+checks that the old session and password fail after restore. The resulting
+rollback draft stays blocked until the operator accounts for each change.
+The test invokes the exporter modules directly.
+
+The build 11 check uses the local Git commit
+`b451d3025031ecdeec40b4167a4617c3797cf61a`. It verifies an offline Personal
+backup and reload, restores the original shared archive in the earlier
+runtime, and checks every recovered task, account role and journal entry
+on the native server.
+
+### Rehearse the 6.4 Docker source
+
+Use a new [disposable Colima profile](../CONTAINERS.md) with no other services
+or data. Build from the original 6.4.0 tag. Building can download public base
+images and the tagged lockfile's dependencies. The test runs the old exporter
+inside a separate container with networking disabled and a new anonymous
+volume. It keeps the older container and the native server on separate data
+copies.
+
+From the same source checkout and shell, choose an unused profile name. The
+example allocates 4 GiB to the build. Confirm the resulting context and socket.
+On Apple silicon, build the Linux ARM64 image.
+
+```sh
+cd "$checkout"
+profile=vk64-rehearsal
+colima start "$profile" --activate=false --template=false --mount none --cpus 2 --memory 4
+export DOCKER_CONTEXT="colima-$profile"
+test "$(git rev-parse 'v6.4.0^{commit}')" = 206b89fa5ca35675a117c2de03b879c5774bd080 || exit 1
+mkdir "$review/source64"
+git archive v6.4.0 | tar -xf - -C "$review/source64"
+tag="vk64-rehearsal:$(node -p 'crypto.randomUUID()')"
+docker --context "$DOCKER_CONTEXT" build --platform linux/arm64 -t "$tag" "$review/source64"
+image=$(docker --context "$DOCKER_CONTEXT" image inspect --format '{{.Id}}' "$tag")
+socket=$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}')
+case "$socket" in unix://*) socket=${socket#unix://} ;; *) exit 1 ;; esac
+policy="$policy(allow network-outbound (remote unix-socket (literal \"$socket\")))"
+
+cd "$checkout/standalone"
+VERITAS_TEST_64_IMAGE="$image" run_migration_test --test test/installed-64.js
+TEST_WEBKIT=$(node -p 'require("playwright").webkit.executablePath()') \
+  VERITAS_TEST_64_IMAGE="$image" run_migration_test --test test/installed-64.js
+```
+
+Check the disposable context for leftover containers and volumes. Remove the
+rehearsal image from that context, then delete the disposable Colima profile
+and its data. Confirm its Docker context, disk and profile metadata are gone.
+Keep other profiles and services intact.
