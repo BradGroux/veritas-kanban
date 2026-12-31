@@ -992,4 +992,18 @@ test("Task preview matches the provider request and rejects changes to reviewed 
   await input.press("Enter");
   assert.equal((await rejection).status(), 409);
   assert.equal(received.length, 1);
+
+  const review = page.getByRole("button", { name: "Review as work product" });
+  await review.click();
+  const editor = page.locator('form[data-form="output"]');
+  const work = editor.locator("textarea");
+  assert.match(await work.inputValue(), /^Ready to review\n\nFrom My harness · Chat attempt /);
+  assert.equal(await page.evaluate(() => task().output ?? ""), "");
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(await page.evaluate(() => task().output ?? ""), "");
+  await page.locator(".chat-launch").click();
+  await review.click();
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await synced(page);
+  assert.match(await page.evaluate(() => task().output), /^Ready to review/);
 });

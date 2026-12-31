@@ -20,12 +20,13 @@ test('Team Chat uses its opt-in workspace model within the host limit', async (t
   const db = storage(board);
   const owner = await db.auth('recover', { ...credentials, code: (await readFile(keyFile, 'utf8')).trim() });
   const members = {};
-  for (const role of ['member', 'viewer']) {
-    const { code } = db.admin(db.session(owner.key), 'invite', { label: role, username: role, role, verified: true });
-    const user = { ...credentials, username: role, code };
+  for (const [username, role] of [['member', 'member'], ['second', 'member'], ['admin', 'member'], ['viewer', 'viewer']]) {
+    const { code } = db.admin(db.session(owner.key), 'invite', { label: username, username, role, verified: true });
+    const user = { ...credentials, username, code };
     assert.equal((await db.auth('join', user)).accepted, true);
-    members[role] = await db.auth('login', user);
+    members[username] = await db.auth('login', user);
   }
+  db.admin(db.session(owner.key), 'role', { id: members.admin.actor, role: 'admin' });
   db.close();
 
   const calls = [];
@@ -42,6 +43,7 @@ test('Team Chat uses its opt-in workspace model within the host limit', async (t
     VERITAS_DATA: board,
     VERITAS_TEAM_MODEL_URL: 'http://127.0.0.1:' + model.address().port + '/chat',
     VERITAS_TEAM_MODEL_NAME: 'fixture-model',
+    VERITAS_TEAM_MODEL_EXTRA_MODELS: 'fixture-fast,fixture-review',
     VERITAS_TEAM_MODEL_TOKEN: 'fixture-token',
     VERITAS_TEAM_MODEL_MONTHLY_REQUESTS: '1',
     VERITAS_TEAM_PERSONAL_OPENAI: '1',
@@ -55,8 +57,17 @@ test('Team Chat uses its opt-in workspace model within the host limit', async (t
   assert.equal(state.workspaceChatModel, 'fixture-model');
   assert.ok(!JSON.stringify(state).includes('fixture-token'));
   assert.deepEqual((await call(members.viewer, 'state'))[1].engines, []);
+  const settings = (await call(owner, 'state'))[1].workspaceChatSettings;
+  const update = { revision: settings.revision, models: ['fixture-model', 'fixture-fast'] };
+  assert.equal(state.workspaceChatSettings, undefined);
+  assert.equal((await call(members.member, 'chat/workspace-models', update))[0], 403);
+  assert.equal((await call(members.viewer, 'chat/workspace-models', update))[0], 403);
+  assert.equal((await call(members.admin, 'chat/workspace-models', { ...update, models: ['unlisted'] }))[0], 400);
+  assert.equal((await call(members.admin, 'chat/workspace-models', update))[0], 200);
+  assert.equal((await call(owner, 'chat/workspace-models', update))[0], 409);
+  assert.deepEqual((await call(members.second, 'state'))[1].engines, ['Workspace model', 'Workspace model:fixture-fast']);
   const base = {
-    engine: 'Workspace model',
+    engine: 'Workspace model:fixture-fast',
     requestId: randomUUID(),
     threadId: randomUUID(),
     messages: [{ role: 'user', content: 'Is the launch ready?' }],
@@ -66,7 +77,8 @@ test('Team Chat uses its opt-in workspace model within the host limit', async (t
   assert.equal((await call(members.member, 'agent/controls', { action: 'pause' }))[0], 403);
   const [previewStatus, preview] = await call(members.member, 'agent/controls', { action: 'preview', engine: base.engine });
   assert.equal(previewStatus, 200);
-  const [status] = await call(members.member, 'agent/launch', { ...base, previewRevision: preview.revision });
+  const reviewed = { previewRevision: preview.revision, providerRevision: preview.providerRevision };
+  const [status] = await call(members.member, 'agent/launch', { ...base, ...reviewed });
   assert.ok([200, 201].includes(status));
   let result;
   for (let step = 0; step < 30; step++) {
@@ -76,10 +88,16 @@ test('Team Chat uses its opt-in workspace model within the host limit', async (t
   }
   assert.equal(result.reply, 'Launch check complete.');
   assert.equal((await call(owner, 'agent/status', { requestId: base.requestId, threadId: base.threadId }))[0], 404);
-  assert.equal((await call(members.member, 'agent/launch', { ...base, requestId: randomUUID(), previewRevision: preview.revision }))[0], 429);
+  assert.equal((await call(members.second, 'agent/status', { requestId: base.requestId, threadId: base.threadId }))[0], 404);
+  const [, defaultPreview] = await call(members.second, 'agent/controls', { action: 'preview', engine: 'Workspace model' });
+  assert.equal((await call(members.second, 'agent/launch', { ...base, engine: 'Workspace model',
+    requestId: randomUUID(), previewRevision: defaultPreview.revision, providerRevision: defaultPreview.providerRevision }))[0], 429);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].authorization, 'Bearer fixture-token');
-  assert.equal(calls[0].body.model, 'fixture-model');
+  assert.equal(calls[0].body.model, 'fixture-fast');
+  const current = (await call(owner, 'state'))[1].workspaceChatSettings;
+  assert.equal((await call(owner, 'chat/workspace-models', { revision: current.revision, models: ['fixture-model'] }))[0], 200);
+  assert.equal((await call(members.member, 'agent/controls', { action: 'preview', engine: base.engine }))[0], 403);
   const personal = { action: 'connect', secret: 'sk-fixture_only_no_real_account' };
   assert.equal((await call(members.viewer, 'chat/connection', personal))[0], 403);
   assert.deepEqual((await call(members.member, 'chat/connection', personal)).slice(0, 2), [200, { connected: true }]);

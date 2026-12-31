@@ -28,6 +28,7 @@ const launch = z.object({
     .min(1)
     .max(60),
 });
+const managedEngine = "(engine = 'Workspace model' OR engine GLOB 'Workspace model:*')";
 const active = new Set(["queued", "running"]);
 function describe(row) {
   const info = {
@@ -61,6 +62,7 @@ export function admission(
   clock = Date.now,
   workspaceRunLimit = 0,
   personalProvider = () => undefined,
+  configuredEngine = name => Object.hasOwn(engines, name) ? engines[name] : undefined,
 ) {
   const db = new DatabaseSync(join(dir, "admission.sqlite"));
   db.exec(`PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;
@@ -126,7 +128,7 @@ export function admission(
   }
   const byId = (q) => get("SELECT * FROM requests WHERE queue=?", q);
   const resolveEngine = (name, binding) =>
-    Object.hasOwn(engines, name) ? engines[name] : personalProvider(name, binding);
+    configuredEngine(name) ?? personalProvider(name, binding);
   const profile = (name, binding) => {
     const engine = resolveEngine(name, binding);
     return engine ? digest(JSON.stringify([engine.target.href, engine.model, ...(engine.generation ? [engine.generation] : [])])) : null;
@@ -214,11 +216,11 @@ export function admission(
       get("SELECT value FROM controls WHERE id=1")?.value ??
         '{"paused":false,"approve":false,"limit":0,"hard":false,"profiles":{},"revision":0}',
     );
-  function used(engine = null) {
+  function used(managed = false) {
     const d = new Date(clock());
     return get(
-      "SELECT count(*) AS n FROM usage WHERE started>=? AND (? IS NULL OR engine=?)",
-      Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), engine, engine,
+      "SELECT count(*) AS n FROM usage WHERE started>=?" + (managed ? " AND " + managedEngine : ""),
+      Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1),
     ).n;
   }
   function oversight(key, input) {
@@ -230,7 +232,7 @@ export function admission(
       const provider = resolveEngine(input.engine, binding);
       check(provider, "Provider unavailable.", 409);
       return { revision: config.revision, instructions: config.profiles[input.engine] || "",
-        ...(provider.apiKey ? { providerRevision: profile(input.engine, binding) } : {}) };
+        ...((provider.apiKey || provider.managed) ? { providerRevision: profile(input.engine, binding) } : {}) };
     }
     sweep();
     if (input.action === "approve" || input.action === "reject") {
@@ -322,7 +324,7 @@ export function admission(
         Number(config.approve),
       );
       if (!row) return;
-      if (row.engine === "Workspace model" && used(row.engine) >= workspaceRunLimit) {
+      if (resolveEngine(row.engine, row.binding)?.managed && used(true) >= workspaceRunLimit) {
         transition(row, "cancelled");
         continue;
       }
@@ -468,19 +470,19 @@ export function admission(
     const controls = policy();
     check((!store.team && data.previewRevision === undefined) || data.previewRevision === controls.revision,
       "Agent settings changed. Review the message again.", 409);
-    if (resolveEngine(engine, binding)?.apiKey)
-      check(data.providerRevision === profile(engine, binding), "The API key changed. Review the message again.", 409);
+    const selectedProvider = resolveEngine(engine, binding);
+    if (selectedProvider?.apiKey || selectedProvider?.managed)
+      check(data.providerRevision === profile(engine, binding), "Provider settings changed. Review the message again.", 409);
     check(!controls.paused, "Agents paused in Settings → Automation.", 409);
     check(
       !legacy || !controls.approve,
       "Use the approval-aware launch endpoint.",
       409,
     );
-    const managed = engine === "Workspace model";
+    const managed = !!selectedProvider?.managed;
     const limit = managed ? workspaceRunLimit : !store.team && controls.hard ? controls.limit : 0;
-    const usageEngine = managed ? engine : null;
-    check(!limit || used(usageEngine) +
-      get("SELECT count(*) AS n FROM requests WHERE status='queued' AND (? IS NULL OR engine=?)", usageEngine, usageEngine).n < limit,
+    check(!limit || used(managed) +
+      get("SELECT count(*) AS n FROM requests WHERE status='queued'" + (managed ? " AND " + managedEngine : "")).n < limit,
       "Monthly run limit reached.", 429);
     if (controls.profiles[engine])
       messages.unshift({ role: "user", content: controls.profiles[engine] });
@@ -508,10 +510,12 @@ export function admission(
         board,
         task,
         [],
-        [...Object.keys(engines), ...(personalProvider(engine, binding) ? [engine] : [])],
+        [...Object.keys(engines), ...(selectedProvider ? [engine] : [])],
       ).find((c) => c.key === engine);
       check(
-        !workflowStop(task) && provider && !provider.limits.length,
+        !workflowStop(task) && (store.team
+          ? selectedProvider && !task.bin && !task.block && task.s !== 3 && !task.procedure?.allowed?.length
+          : provider && !provider.limits.length),
         "Resolve task or provider restrictions before sending.",
         409,
       );
@@ -706,7 +710,7 @@ export function admission(
         status: row.status,
         model:
           profile(row.engine, row.binding) === row.profile
-            ? engines[row.engine].model
+            ? resolveEngine(row.engine, row.binding)?.model
             : undefined,
       }));
       const i =

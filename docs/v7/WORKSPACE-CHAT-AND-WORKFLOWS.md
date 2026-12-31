@@ -5,13 +5,17 @@
 A team server can offer a model to signed-in owners, admins and members. Configure an OpenAI-compatible Chat Completions endpoint reachable on the server's loopback interface. If the server runs in a container, loopback means that container.
 
 - Set `VERITAS_TEAM_MODEL_URL` to the full endpoint URL.
-- Set `VERITAS_TEAM_MODEL_NAME` to the model identifier.
+- Set `VERITAS_TEAM_MODEL_NAME` to the primary model identifier. To offer more models through the same provider, list their IDs in `VERITAS_TEAM_MODEL_EXTRA_MODELS`, separated by commas.
 - Set `VERITAS_TEAM_MODEL_TOKEN` through the server's secret configuration if the endpoint requires a token.
 - Set `VERITAS_TEAM_MODEL_MONTHLY_REQUESTS` to the maximum number of started requests per UTC month. Failed attempts count toward the limit. The endpoint also receives an output limit of 1,024 tokens per request. Use a provider-side budget for spending limits.
 
-Restart the server to load the configuration. In Chat, choose **Workspace model**, review the message and context, then send. Usage goes through the workspace connection. Each private chat and its pending replies belong to the signed-in account. The model returns a text reply. Choose **Agent skill** to add a saved Library skill’s instructions to the preview. Examples, test cases and linked references stay in Library.
+Restart the server to load the provider and available model IDs. The primary model is approved initially. As an owner or admin, open **Settings → Access → Workspace models**, choose the models members can use and select **Save model access**. Clear all selections to suspend managed Chat. The host keeps the endpoint and token private. Back up the host policy file `team-chat.sqlite` with the operator's configuration if you need to preserve these selections.
+
+In Chat, choose a **Workspace model** by name, review the message, workspace request limit and context, then send. Usage goes through the workspace connection. Each private chat and its pending replies belong to the signed-in account. The model returns a text reply. Choose **Agent skill** to add a saved Library skill’s instructions to the preview. Examples, test cases and linked references stay in Library.
 
 With **Board tools**, enter **Create a task to check the launch checklist**. Choose **Review task**, check the project and title, then choose **Create task**.
+
+For a text task, open Chat from the task and ask the selected provider for the work. **Review as work product** opens the existing Results editor with the reply and its attempt reference. Edit it before saving and use the task's normal review controls. Software evidence still uses the separate build and test fields. Cancel a pending request from Chat. If the connection drops, check the original request before sending again.
 
 On a linked task in Personal Board Chat on the Mac, choose **Assign coding work** to open the task’s run controls. Repository selection and dispatch approval happen there.
 

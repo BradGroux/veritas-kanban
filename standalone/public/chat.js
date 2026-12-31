@@ -264,7 +264,7 @@ function addProviderPreview(form) {
     const scope = ctx.linkedTask ? "this task" : chatProject() === -1 ? "workspace" : "project";
     const native = macAgent();
     const skill = selectedSkill(form);
-    preview.firstChild.textContent = engine + " · " + scope + " and chat" + (skill ? " + skill" : "");
+    preview.firstChild.textContent = (workspaceModelLabel(engine) || engine) + " · " + scope + " and chat" + (skill ? " + skill" : "");
     if (!preview.open) return;
     const messages = outgoingMessages(ctx, [...(selectedChat()?.messages || []),
       { role: "user", body: form.elements.text.value.trim() }], native ? "" : skill);
@@ -291,6 +291,7 @@ function addProviderPreview(form) {
       const [reference, ...conversation] = messages;
       const instructions = skill ? conversation.splice(-2, 1)[0].content : "";
       output.textContent = [
+        workspaceModelLabel(engine) && "Uses the workspace account. Up to " + session.workspaceChatLimit + " requests a month across approved models.",
         policy.instructions && "Provider instructions\n" + policy.instructions,
         readableContext(reference),
         instructions,
@@ -325,6 +326,10 @@ function chatProviders() {
     : session.engines;
   return piModel() && chatTask != null ? [...providers, "Pi"] : providers;
 }
+function workspaceModelLabel(name) {
+  const model = session.workspaceChatModels?.find(model => model.engine === name);
+  return model && "Workspace model · " + model.model;
+}
 function chatTaskCount(count, label = "task") {
   return count + " " + label + (count === 1 ? "" : "s");
 }
@@ -345,11 +350,14 @@ function drawChat() {
         : "",
     )
     .join("");
+  const linked = ctx.linkedTask && db.tasks.find(row => row.id === ctx.linkedTask.id);
+  const canReviewReply = linked && !linked.bin && linked.s < 2 &&
+    !archivedChats && !cannotEditBoard() && !gates.softwareEvidence(linked);
   const messages = (c?.messages || [])
     .map((m, i) => {
       const mine =
         m.role === "user" || (!m.role && !m.draft && m.author !== "Veritas");
-      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${m.proposedProcedure && !archivedChats && !cannotEditBoard() ? btn("chatProcedure:" + i, "Review procedure task", "BookOpen", "border") : ""}${m.proposedTitle && !archivedChats && !cannotEditBoard() ? btn("chatRename:" + i, "Review title change", "Pencil", "border") : ""}${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
+      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${canReviewReply && m.attemptId ? btn("chatResult:" + i, "Review as work product", "FileText", "border") : ""}${m.proposedProcedure && !archivedChats && !cannotEditBoard() ? btn("chatProcedure:" + i, "Review procedure task", "BookOpen", "border") : ""}${m.proposedTitle && !archivedChats && !cannotEditBoard() ? btn("chatRename:" + i, "Review title change", "Pencil", "border") : ""}${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
     })
     .join("");
   dock.innerHTML = `<section class="chat-panel" aria-label="Chat">
@@ -364,7 +372,7 @@ function drawChat() {
  <details class="chat-sources"><summary>Context · ${chatTaskCount(ctx.tasks.length)}</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
  <div class="chat-log" role="log">${messages || `<div class="chat-intro"><h2>What are we working on?</h2><p class="muted">${esc(ctx.name)} · ${chatTaskCount(ctx.tasks.filter((t) => t.status !== "Done").length, "open task")}</p>${btn("chatPrompt:0", "Summarize open work", "ListTodo", "border")}${btn("chatPrompt:1", "What's blocked?", "Flag", "border")}${btn("chatPrompt:2", "Draft an SOP", "BookOpen", "border")}</div>`}</div>
  ${turnStatus(c)}
- ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${chatProviders().length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${chatProviders().map((n) => `<option value="${esc(n)}" ${engine === n ? "selected" : ""}>${esc(n === "Workspace model" ? n + " · " + session.workspaceChatModel : n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
+ ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${chatProviders().length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${chatProviders().map((n) => `<option value="${esc(n)}" ${engine === n ? "selected" : ""}>${esc(workspaceModelLabel(n) || n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
  </section>`;
   const picker = dock.querySelector(".agent-choice");
   if (picker && piModel() && chatTask != null) {
@@ -397,7 +405,7 @@ function drawChat() {
           picker.form.querySelector(".setup-cloud")?.remove();
         }
       } else if (engine)
-        toast("Sending shares this thread and its context with " + engine);
+        toast("Sending shares this thread and its context with " + (workspaceModelLabel(engine) || engine));
     };
   if (picker && !c?.pending) addProviderPreview(picker.form);
   const log = dock.querySelector(".chat-log");
@@ -471,7 +479,7 @@ async function sendChat(text) {
   if (engine === "Pi" && (!piModel() || !context.linkedTask))
     return toast("Check Pi and open a task before sending.");
   const instructions = engine ? selectedSkill(form) : "";
-  if ((["Pi", "Workspace model", "My OpenAI", "My Gemini", "My Gemini API"].includes(engine) || (!macAgent() && instructions)) &&
+  if ((workspaceModelLabel(engine) || ["Pi", "My OpenAI", "My Gemini", "My Gemini API"].includes(engine) || (!macAgent() && instructions)) &&
       !form?.querySelector(".cloud-preview[open]")) {
     const preview = form?.querySelector(".cloud-preview");
     if (preview) preview.open = true;
@@ -781,6 +789,22 @@ function chatAction(a, b) {
     return;
   }
   if (a === "chatConnection") return openChatConnection();
+  if (a === "chatResult") {
+    const linked = chatContext().linkedTask;
+    const message = c?.messages[Number(b)];
+    const row = linked && db.tasks.find(task => task.id === linked.id);
+    if (!row || row.bin || row.s === 3 || row.s === 2 || cannotEditBoard() ||
+        c?.archived || !message?.attemptId || !message.body?.trim() || gates.softwareEvidence(row)) return;
+    minimizeChat();
+    if (page !== "task" || task()?.id !== row.id) openTask(row.id);
+    action("output");
+    const editor = screens.at(-1)?.content.querySelector('form[data-form="output"] textarea');
+    if (editor) {
+      editor.value = message.body + "\n\nFrom " + message.author + " · Chat attempt " + message.attemptId;
+      editor.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    return;
+  }
   if (a === "chatCoding") {
     const linked = chatContext().linkedTask;
     if (!linked || cannotEditBoard() || !browserBoard || db.boardOnly || !window.webkit?.messageHandlers?.codingTask) return;
@@ -984,7 +1008,7 @@ function acceptTurn(id, requestId, result) {
   if (result.status === "completed") {
     c.messages.push({
       role: "assistant",
-      author: result.agent,
+      author: workspaceModelLabel(result.agent) || result.agent,
       time: now(),
       body: result.reply,
       attemptId: result.attemptId,

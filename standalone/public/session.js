@@ -472,6 +472,21 @@ async function refresh(savedControl) {
     state.accounts[state.slot].id !== session.accounts[me].id
   )
     return leaveSession();
+  // Provider availability is independent of board edits and can change while Chat is open.
+  if (session.team && state.accounts[me].role === session.accounts[me].role &&
+    (JSON.stringify(state.engines) !== JSON.stringify(session.engines) ||
+     JSON.stringify(state.workspaceChatModels) !== JSON.stringify(session.workspaceChatModels))) {
+    session.engines = state.engines;
+    session.workspaceChatModels = state.workspaceChatModels;
+    session.workspaceChatLimit = state.workspaceChatLimit;
+    if (chatOpen && !roomOpen && !squadOpen) {
+      if (engine && !session.engines.includes(engine) && !selectedChat()?.pending) {
+        engine = "";
+        drawChat();
+        toast("That model is unavailable. Choose a provider before sending.");
+      } else drawChat();
+    }
+  }
   if (state.holders && state.accounts[me].role === session.accounts[me].role)
     updateHolders(state.holders);
   if (screens.length && state.revision !== session.revision)
@@ -554,7 +569,9 @@ async function refresh(savedControl) {
     state.revision === rev &&
     state.version === version &&
     JSON.stringify(state.agentTokens) === JSON.stringify(session.agentTokens) &&
-    JSON.stringify(state.invites) === JSON.stringify(session.invites)
+    JSON.stringify(state.invites) === JSON.stringify(session.invites) &&
+    JSON.stringify(state.engines) === JSON.stringify(session.engines) &&
+    state.workspaceChatSettings?.revision === session.workspaceChatSettings?.revision
   )
     return;
   const wasVisible = page === "task" && taskLinks.visibleTask(db, task());

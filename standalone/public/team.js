@@ -103,6 +103,44 @@ function peoplePage(includePolicy = false) {
      : ""
  }</div>`;
 }
+class WorkspaceChatModels extends HTMLElement {
+  connectedCallback() {
+    let settings = session.workspaceChatSettings;
+    if (!settings) return;
+    this.innerHTML = `<form class="section stack" aria-label="Workspace models">
+      <h2>Workspace models</h2>
+      <p>Choose which models members can use in Chat. Approved models share a limit of ${settings.monthlyLimit} requests per month.</p>
+      <div class="stack" role="group" aria-label="Approved models">${settings.models.map(({ model, approved }) =>
+        `<label class="check"><input type="checkbox" name="model" value="${esc(model)}" ${approved ? "checked" : ""}>${esc(model)}</label>`).join("")}</div>
+      <div class="wrap"><button type="submit" class="border">Save model access</button><span role="status"></span></div>
+    </form>`;
+    const form = this.firstElementChild;
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const button = form.querySelector("button");
+      const status = form.querySelector('[role="status"]');
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const models = new FormData(form).getAll("model");
+        const updated = await api("chat/workspace-models", { models, revision: settings.revision });
+        settings = updated;
+        session.workspaceChatSettings = updated;
+        status.textContent = "Model access saved.";
+      } catch (error) {
+        if (error.status === 409) {
+          status.textContent = "Model access changed. Reload Settings to review the current choices.";
+          return;
+        }
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+}
+customElements.define("vk-workspace-chat-models", WorkspaceChatModels);
+
 function accessSettings() {
   if (session.personal)
     return (
@@ -117,6 +155,7 @@ function accessSettings() {
   return `<div class="stack access"><div class="bar"><h2>${session.team ? "Team account" : "Local account"}</h2><div class="wrap">${btn("workspaces", "Switch workspace", "", "border")}${btn("logout", "Sign out", "", "border")}</div></div><p>${esc(db.people[me])} · @${esc(user.username)}</p><small>Member ID · ${esc(user.id)}</small><p>Changing your display name keeps your username and member ID.</p>
  ${tokenManager() ? "<vk-audit-log></vk-audit-log>" : ""}
  <vk-browsers></vk-browsers>
+ ${session.workspaceChatSettings ? "<vk-workspace-chat-models></vk-workspace-chat-models>" : ""}
  ${localProviderOwner() ? "<vk-local-readers></vk-local-readers><vk-callers></vk-callers>" : ""}
  <h2 class="sectionhead">Sign-in and recovery</h2><p>Each team member signs in with a username and password.</p>
  ${btn("password", "Change password", "", "border")}<details><summary>Forgot your password?</summary><p>Sign out, select Forgot password and use your single-use recovery key. Resetting signs you out on every device and replaces your old key. Save the new key offline.</p><p>Lost your key? Ask the owner for a reset. The server operator can reset the owner’s access locally. Recovery does not use email.</p></details>

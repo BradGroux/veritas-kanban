@@ -1,3 +1,4 @@
+import { teamChatModels } from "./team-chat-models.js";
 import { googleChatOAuth } from './chat-oauth.js';
 import { workflowSchedule } from './workflow-schedule.js';
 let scheduledWorkflows;
@@ -119,7 +120,7 @@ if (workspaceModel && (!Number.isSafeInteger(workspaceRunLimit) || workspaceRunL
   throw Error("Set VERITAS_TEAM_MODEL_MONTHLY_REQUESTS to a positive integer.");
 const personalTeamChat = !!store.team && process.env.VERITAS_TEAM_PERSONAL_OPENAI === "1";
 const teamChatAccess = (user) => ["owner", "admin", "member"].includes(user?.role);
-const managedChat = (user) => !!workspaceModel && teamChatAccess(user);
+const managesTeamChat = (user) => ["owner", "admin"].includes(user?.role);
 const personalConnections = new Map();
 const googleClient = store.team && domain && process.env.VERITAS_TEAM_GOOGLE_CLIENT_ID;
 const googleProject = process.env.VERITAS_TEAM_GOOGLE_PROJECT;
@@ -174,6 +175,11 @@ for (const [name, key] of [
     secret: process.env["VERITAS_" + key + "_TOKEN"],
   };
 }
+const teamModels = workspaceModel ? teamChatModels(
+  dir, engines["Workspace model"], process.env.VERITAS_TEAM_MODEL_EXTRA_MODELS ?? "", workspaceRunLimit,
+) : null;
+const approvedModels = (user) => teamChatAccess(user) ? teamModels?.approvedModels() ?? [] : [];
+const chatEngine = (name) => store.team ? teamModels?.resolve(name) : Object.hasOwn(engines, name) ? engines[name] : undefined;
 // Optional, local, owner-only task review. A restart invalidates queued
 // reviews rather than forwarding them to a newly configured endpoint.
 if (pi && !domain && process.argv[2] !== "--container" && process.env.VERITAS_PI_REVIEW) {
@@ -659,7 +665,12 @@ async function handle(req, res) {
       ...(!remote && u.role === "owner" && dispatcher
         ? { holders: dispatcher.holders(u, key) }
         : {}),
-      ...(managedChat(u) ? { workspaceChatModel: engines["Workspace model"].model } : {}),
+      ...(teamModels && teamChatAccess(u) ? {
+        workspaceChatModel: teamModels.resolve("Workspace model")?.model,
+        workspaceChatModels: approvedModels(u),
+        workspaceChatLimit: workspaceRunLimit,
+      } : {}),
+      ...(teamModels && managesTeamChat(u) ? { workspaceChatSettings: teamModels.settings() } : {}),
       personalChatConnection: personalTeamChat && teamChatAccess(u),
       ...(personalGeminiKey && teamChatAccess(u) ? { geminiKeyConnection: { model: geminiKeyModel, cloud: !!geminiCloudProject } } : {}),
       workflowAgentModel: ["owner", "admin"].includes(u.role) && workflowProvider ? workflowEngine.model : null,
@@ -667,7 +678,7 @@ async function handle(req, res) {
       ...(googleOAuth && teamChatAccess(u) ? { googleChatProject: googleProject } : {}),
       engines:
         store.team ? [
-          ...(managedChat(u) ? ["Workspace model"] : []),
+          ...approvedModels(u).map(model => model.engine),
           ...personalProviders.filter(name => teamChatAccess(u) && personalProvider(name, digest(key))),
         ] : !remote && u.role === "owner"
           ? Object.keys(engines).filter(name => name !== "Pi")
@@ -899,6 +910,13 @@ async function handle(req, res) {
       check(false, "Viewer unavailable. Check the Rex session and current attempt.", 409);
     }
   }
+  if (action === "chat/workspace-models") {
+    check(teamModels && managesTeamChat(u), "Workspace administrator required.", 403);
+    limit("chat-model-settings:" + u.id, 20);
+    const result = teamModels.update(data);
+    notify(true);
+    return json(result);
+  }
   if (action === "chat/oauth") {
     check(googleOAuth && remote && teamChatAccess(u), "Google sign-in unavailable.", 403);
     limit("chat-oauth:" + u.id, 10);
@@ -936,7 +954,7 @@ async function handle(req, res) {
   }
   if (action === "agent/controls") {
     if (teamChatAccess(u) && data.action === "preview" &&
-      ((managedChat(u) && data.engine === "Workspace model") || personalProvider(data.engine, digest(key))))
+      (teamModels?.resolve(data.engine) || personalProvider(data.engine, digest(key))))
       return json(dispatcher.oversight(key, data));
     check(
       !remote && !store.team && u.role === "owner" && dispatcher,
@@ -1109,7 +1127,7 @@ if (process.argv[2] === "reset") {
       teamChatEnabled || (!store.team &&
       (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite"))))
     )
-      dispatcher = admission(dir, store, engines, complete, () => notify(true), Date.now, workspaceRunLimit, personalProvider);
+      dispatcher = admission(dir, store, engines, complete, () => notify(true), Date.now, workspaceRunLimit, personalProvider, chatEngine);
     if (dispatcher && !domain && process.argv[2] !== "--container" && process.env.VERITAS_REX_VIEWER) {
       try {
         const { rexHost } = await import("./rex-host.js");

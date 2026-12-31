@@ -1930,6 +1930,7 @@ function action(str) {
       "chatCoding",
       "chatConnection",
       "chatRename",
+      "chatResult",
       "chatProcedure",
       "chatClose",
       "chatMini",
