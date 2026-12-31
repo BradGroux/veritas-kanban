@@ -49,3 +49,16 @@ python3 -B scripts/rust-reference/documentation-ledger.py --candidate "$revision
 The link inventory uses Pandoc with the GitHub Markdown reader in sandbox mode. It reads HTML directly. Every page has a row, including pages with no links. Check each external destination independently, including the expected revision, comment or heading. Compare ambiguous heading IDs with the GitHub renderer, especially headings with emoji. Review any manual attributes, scripted navigation, stylesheet URLs and absolute paths in their deployed context. A local line check confirms the range exists. Read the cited lines to check the claim. The inventory does not contact linked sites or certify a page.
 
 Keep the original observations. Append the remaining file and channel findings to a copy of the findings array. Give each entry the ledger path, check, result and evidence reference. Omit the path for channel checks. Reconcile with the same pinned tree. Keep the audit incomplete until every item is resolved. A file that parses can still contain outdated references. Decoding all frames does not establish accessibility or that the footage shows the candidate.
+
+### Reconcile link evidence
+
+Keep external checks in a private JSON object with the original `inventoryId` and a `destinations` object. Use each exact external URL as a key. Give it a `result` of `pass`, `fail` or `blocked` and an `evidence` string identifying the check, time or pinned revision, and outcome. Check the destination on the intended branch as well as in the local tree. Leave a release-tag link blocked while the tag is absent. Do not publish a tag or change the target branch to make a link pass.
+
+```sh
+python3 -B scripts/rust-reference/documentation-links.py "$evidence/files.json" \
+  --receipts "$evidence/destinations.json" > "$evidence/page-findings.json"
+```
+
+This command renders the pinned pages again, including social preview images. It applies each destination check to every page that uses it. It rejects duplicate and unrelated entries and leaves unverified destinations or manual attributes blocked. A missing local file fails its page. The command writes the results before returning status 1 for any failed or blocked page. Append its `findings` to the other file checks for the same inventory before reconciling the ledger. Keep the destination evidence with that ledger.
+
+At implementation revision `7d3ee745` the link review covered 283 pages, 2,368 local destinations and anchors including repeated uses, and 1,241 distinct external destinations. The links on 280 pages passed. Both site indexes reference two planning guides that exist in the candidate but were absent from `main` at `b526f3dc`. The draft release notes reference the future release tag. Check those three pages again at the appropriate publication stage. This interim record leaves the release on hold.

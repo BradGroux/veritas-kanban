@@ -20,6 +20,14 @@ class Page(HTMLParser):
         self.manual = []
 
     def handle_starttag(self, tag, attrs):
+        if tag == "meta":
+            fields = dict(attrs)
+            name = (fields.get("property") or fields.get("name") or "").lower()
+            if name in {"og:image", "og:image:url", "og:image:secure_url", "og:url",
+                        "og:video", "og:audio", "twitter:image", "twitter:player"}:
+                self.links.append(fields.get("content") or "")
+            if (fields.get("http-equiv") or "").lower() == "refresh":
+                self.manual.append("refresh")
         for key, value in attrs:
             if key == "id" or (key == "name" and tag == "a"):
                 self.ids.add(value)
@@ -109,7 +117,56 @@ def inventory(ledger):
             "counts": counts, "pages": rows}
 
 
+def findings(report, receipts):
+    """Join one independent decision per destination to every use of it."""
+    if receipts["inventoryId"] != report["inventoryId"]:
+        raise ValueError("Link evidence belongs to a different inventory")
+    targets = {entry["url"] for page in report["pages"] for entry in page["links"]
+               if entry["status"] == "external"}
+    decisions = receipts["destinations"]
+    if set(decisions) - targets:
+        raise ValueError("Unknown destination in external evidence")
+    for decision in decisions.values():
+        if (decision["result"] not in {"pass", "fail", "blocked"}
+                or not isinstance(decision["evidence"], str) or not decision["evidence"].strip()):
+            raise ValueError("Expected a result and evidence for each destination")
+    receipt_id = hashlib.sha256(json.dumps(receipts, sort_keys=True).encode()).hexdigest()
+    records = []
+    for page in report["pages"]:
+        counts = Counter()
+        for link in page["links"]:
+            status = link["status"]
+            if status == "external":
+                outcome = decisions.get(link["url"], {}).get("result", "blocked")
+            elif status == "local":
+                outcome = "pass"
+            else:
+                outcome = "fail" if status == "missing" else "blocked"
+            counts[outcome] += 1
+        manual = len(page["manualAttributes"])
+        verdict = "fail" if counts["fail"] else "blocked" if counts["blocked"] or manual else "pass"
+        records.append({"path": page["path"], "check": "links-and-anchors", "result": verdict,
+                        "evidence": f'{report["revision"]} {report["renderer"]} {dict(counts)} '
+                                    f'manual={manual} destinations sha256={receipt_id}'})
+    return {"inventoryId": report["inventoryId"], "findings": records,
+            "counts": dict(Counter(row["result"] for row in records))}
+
+
+def unique(pairs):
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError("Duplicate key in link evidence")
+    return value
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path)
-    print(json.dumps(inventory(json.loads(parser.parse_args().inventory.read_bytes())), indent=2))
+    parser.add_argument("--receipts", type=Path, help="join private evidence to freshly rendered pages")
+    args = parser.parse_args()
+    report = inventory(json.loads(args.inventory.read_bytes(), object_pairs_hook=unique))
+    if args.receipts:
+        report = findings(report, json.loads(args.receipts.read_bytes(), object_pairs_hook=unique))
+    print(json.dumps(report, indent=2))
+    if args.receipts and set(report["counts"]) - {"pass"}:
+        raise SystemExit(1)
