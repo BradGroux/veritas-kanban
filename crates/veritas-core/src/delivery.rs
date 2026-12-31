@@ -13,8 +13,9 @@ use crate::{
     planning::{product_version, review_evidence},
 };
 
-pub use gallery::{approved_edition, current_task};
+pub use gallery::{approved_edition, current_task, valid_entry};
 pub use manual::{received, snapshot, valid_history};
+pub use notes::valid_note;
 
 const MAX_SAFE: i64 = 9_007_199_254_740_991;
 const MAX_RECORDS: usize = 5_000;

@@ -208,7 +208,7 @@ fn consent_is_exact_and_quota_and_duplicate_denials_precede_dispatch() {
     ));
     request.context = "x".repeat(16_000);
     assert_eq!(catalog.preview(who, &request), Err(Error::Invalid));
-    request.context.truncate(0);
+    request.context.clear();
     let preview = catalog.preview(who, &request).unwrap();
     request.purpose = Use::Coding;
     assert_eq!(catalog.preview(who, &request), Err(Error::Denied));

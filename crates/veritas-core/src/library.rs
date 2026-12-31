@@ -4,7 +4,8 @@ mod procedures;
 mod resources;
 pub mod trial;
 
-pub use automation::{compile_workflow, workflow_edition};
+pub(crate) use automation::workflow_label;
+pub use automation::{compile_workflow, valid_workflow_record, workflow_edition};
 pub use procedures::{
     fill_recipe, import_procedure, procedure_snapshot, recipe_fields, recipe_from, restore_action,
 };

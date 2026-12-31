@@ -5,7 +5,9 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use rusqlite::types::{Value as Sql, ValueRef};
 use std::io::{BufRead, BufReader, Write};
 
-const FORMAT: &str = "veritas-native-5.1";
+const FORMAT: &str = "veritas-native-6.1";
+const PRIOR: &str = "veritas-native-5.1";
+const PRIOR_TABLES: usize = 18;
 const MAX_ROW: u64 = 256 * 1024 * 1024;
 // Order parents before children. Ignore only the explicitly ephemeral tables.
 const TABLES: &[&str] = &[
@@ -27,6 +29,18 @@ const TABLES: &[&str] = &[
     "native_job_attempts",
     "native_job_events",
     "native_job_handoffs",
+    "preview_import_audit",
+    "preview_import_manifest",
+    "preview_workflow_runs",
+    "preview_clips",
+    "preview_clip_links",
+    "preview_clip_history",
+    "preview_clip_jobs",
+    "native_provider_usage",
+    "native_provider_models",
+    "preview_connection_control",
+    "preview_connection_grants",
+    "preview_connection_jobs",
 ];
 const OMIT: &[&str] = &[
     "veritas_storage",
@@ -38,6 +52,7 @@ const OMIT: &[&str] = &[
     "preview_pending",
     "native_worker_control",
     "native_worker_consent",
+    "native_provider_attempts",
 ];
 
 fn projections(table: &str) -> &'static str {
@@ -56,7 +71,7 @@ fn projections(table: &str) -> &'static str {
 
 fn check_tables(db: &Connection) -> Result<()> {
     let names = db
-        .prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'")?
+        .prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'")?
         .query_map([], |r| r.get::<_, String>(0))?
         .collect::<std::result::Result<Vec<_>, _>>()?;
     if names.len() != TABLES.len() + OMIT.len()
@@ -100,11 +115,19 @@ fn line(out: &mut impl Write, hash: &mut Sha256, doc: &Value) -> Result<()> {
     out.write_all(&bytes).map_err(|_| FAILED)
 }
 
-pub(super) fn dump(db: &Connection, mut out: impl Write) -> Result<String> {
+pub(super) fn dump(db: &Connection, out: impl Write) -> Result<String> {
+    write_format(db, out, FORMAT, TABLES)
+}
+fn write_format(
+    db: &Connection,
+    mut out: impl Write,
+    format: &str,
+    tables: &[&str],
+) -> Result<String> {
     check_tables(db)?;
     let mut hash = Sha256::new();
-    line(&mut out, &mut hash, &json!([FORMAT, TABLES.len()]))?;
-    for &table in TABLES {
+    line(&mut out, &mut hash, &json!([format, tables.len()]))?;
+    for &table in tables {
         let count: i64 =
             db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))?;
         line(&mut out, &mut hash, &json!([table, count]))?;
@@ -138,14 +161,22 @@ fn next(input: &mut impl BufRead, hash: &mut Sha256) -> Result<Value> {
     hash.update(&buf);
     serde_json::from_slice(&buf).map_err(|_| INVALID)
 }
-pub(super) fn load(db: &Connection, file: File) -> Result<String> {
+pub(super) fn load(db: &Connection, file: File) -> Result<(String, &'static str)> {
     let mut input = BufReader::new(file);
     let mut hash = Sha256::new();
-    if next(&mut input, &mut hash)? != json!([FORMAT, TABLES.len()]) {
+    let head = next(&mut input, &mut hash)?;
+    let (format, tables) = if head == json!([PRIOR, PRIOR_TABLES]) {
+        (PRIOR, &TABLES[..PRIOR_TABLES])
+    } else if head == json!([FORMAT, TABLES.len()]) {
+        (FORMAT, TABLES)
+    } else {
         return Err(INVALID);
-    }
+    };
     db.execute_batch("DELETE FROM preview_record_snapshots; DELETE FROM preview_workspace;")?;
-    for &table in TABLES {
+    if format == FORMAT {
+        db.execute("DELETE FROM preview_connection_control", [])?;
+    }
+    for &table in tables {
         let header = next(&mut input, &mut hash)?;
         let count = header[1].as_u64().ok_or(INVALID)?;
         if header != json!([table, count]) {
@@ -172,10 +203,12 @@ pub(super) fn load(db: &Connection, file: File) -> Result<String> {
     std::io::Read::take(input, 66)
         .read_to_end(&mut end)
         .map_err(|_| FAILED)?;
-    if end != format!("{digest}\n").as_bytes() || dump(db, std::io::sink())? != digest {
+    if end != format!("{digest}\n").as_bytes()
+        || write_format(db, std::io::sink(), format, tables)? != digest
+    {
         return Err(INVALID);
     }
-    Ok(digest)
+    Ok((digest, format))
 }
 
 #[test]
@@ -205,4 +238,79 @@ fn full_destination_does_not_change_the_source() {
         assert_eq!(dump(&db, Limited(n)), Err(FAILED))
     }
     assert_eq!(dump(&db, std::io::sink()).unwrap(), digest);
+}
+
+#[test]
+fn prior_archive_preserves_identity_and_reports_original_format() {
+    let source = tempfile::tempdir().unwrap();
+    let store = Store::open(source.path()).unwrap();
+    let original = store.preview_workspace().unwrap();
+    let db = store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .unwrap();
+    let file = tempfile::NamedTempFile::new().unwrap();
+    let expected = write_format(&db, file.as_file(), PRIOR, &TABLES[..PRIOR_TABLES]).unwrap();
+    let target = tempfile::tempdir().unwrap();
+    let copy = Store::open(target.path()).unwrap();
+    copy.preview_workspace().unwrap();
+    let mut db = copy
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+    let tx = db.transaction().unwrap();
+    let result = load(&tx, file.reopen().unwrap()).unwrap();
+    assert_eq!(result, (expected, PRIOR));
+    tx.commit().unwrap();
+    assert_eq!(copy.preview_workspace().unwrap(), original);
+}
+
+/// Report a fingerprint for every exported record without copying body text,
+/// request keys, credentials or binary data into diagnostic output.
+pub(super) fn inventory(db: &Connection) -> Result<Value> {
+    check_tables(db)?;
+    let mut all = json!({});
+    for &table in TABLES {
+        let mut stmt = db.prepare(&format!(
+            "SELECT {} FROM {table} ORDER BY rowid",
+            projections(table)
+        ))?;
+        let columns = stmt.column_names().map(str::to_owned).collect::<Vec<_>>();
+        let mut rows = stmt.query([])?;
+        let mut records = Vec::new();
+        while let Some(row) = rows.next()? {
+            let mut keys = json!({});
+            let mut digest = Sha256::new();
+            for (i, name) in columns.iter().enumerate() {
+                let value = field(row.get_ref(i)?)?;
+                if matches!(
+                    name.as_str(),
+                    "id" | "seq"
+                        | "actor"
+                        | "task"
+                        | "workspace"
+                        | "original_id"
+                        | "slot"
+                        | "revision"
+                        | "ordinal"
+                        | "grant_id"
+                        | "job"
+                        | "project"
+                        | "worker"
+                        | "attempt"
+                        | "edition"
+                        | "generation"
+                        | "version"
+                        | "field"
+                        | "item_id"
+                ) {
+                    keys[name] = value.clone();
+                }
+                let encoded = serde_json::to_vec(&value).map_err(|_| INVALID)?;
+                digest.update((encoded.len() as u64).to_be_bytes());
+                digest.update(encoded);
+            }
+            records.push(json!({"keys":keys,"sha256":format!("{:x}",digest.finalize())}));
+        }
+        all[table] = json!({"columns":columns,"records":records});
+    }
+    Ok(all)
 }

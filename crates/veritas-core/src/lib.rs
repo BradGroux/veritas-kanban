@@ -4,11 +4,14 @@
 pub mod access;
 pub mod board;
 pub mod delivery;
+pub mod extract;
 pub mod library;
+pub mod migration;
 pub mod planning;
 pub mod review;
 pub mod settings;
 pub mod task;
+pub mod workflow;
 
 /// The request limit follows the reference service's 8–64 MiB save envelope.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

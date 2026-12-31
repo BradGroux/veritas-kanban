@@ -78,6 +78,34 @@ fn entries(history: &[Value], project: &Value, collection: &Value) -> BTreeMap<i
     active
 }
 
+/// Validate the persisted entry without replaying historical authorization.
+pub fn valid_entry(entry: &Value) -> bool {
+    let fields = [
+        "actor",
+        "at",
+        "audience",
+        "collection",
+        "edition",
+        "project",
+        "task",
+        "withdraw",
+    ];
+    allowed_fields(entry, &fields, &["replaces"])
+        && fields.iter().all(|key| entry.get(key).is_some())
+        && ["at", "edition", "task", "project"]
+            .iter()
+            .all(|key| index(&entry[key]).is_some())
+        && entry["actor"].is_string()
+        && entry["withdraw"].is_boolean()
+        && entry["collection"]
+            .as_str()
+            .is_some_and(|value| COLLECTIONS.contains(&value))
+        && text(&entry["audience"], 120, false)
+        && entry
+            .get("replaces")
+            .is_none_or(|value| entry["withdraw"] == false && index(value).is_some())
+}
+
 pub(super) fn validate(
     old: Option<&Value>,
     board: &Value,
@@ -91,30 +119,11 @@ pub(super) fn validate(
     };
     let denied = "Only the project owner can change this collection.";
     let old = old.ok_or_else(|| invalid(denied))?;
-    let fields = [
-        "actor",
-        "at",
-        "audience",
-        "collection",
-        "edition",
-        "project",
-        "task",
-        "withdraw",
-    ];
     let project = index(&entry["project"]).ok_or_else(|| invalid(denied))?;
     let task = index(&entry["task"]).ok_or_else(|| invalid(denied))? as i64;
     let withdraw = entry["withdraw"].as_bool().ok_or_else(|| invalid(denied))?;
     let replaces = entry.get("replaces").map(index);
-    if !allowed_fields(entry, &fields, &["replaces"])
-        || fields.iter().any(|key| entry.get(key).is_none())
-        || ![&entry["at"], &entry["edition"]]
-            .iter()
-            .all(|value| index(value).is_some())
-        || !entry["collection"]
-            .as_str()
-            .is_some_and(|value| COLLECTIONS.contains(&value))
-        || !text(&entry["audience"], 120, false)
-        || replaces.is_some_and(|slot| withdraw || slot.is_none())
+    if !valid_entry(entry)
         || entry["actor"] != actor
         || !curator(old, project, accounts, actor)
         || !curator(board, project, accounts, actor)

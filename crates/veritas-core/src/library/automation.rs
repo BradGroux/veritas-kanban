@@ -14,7 +14,7 @@ fn exact(object: &Value, names: &[&str]) -> bool {
     })
 }
 
-fn label(value: &Value) -> bool {
+pub(crate) fn workflow_label(value: &Value) -> bool {
     value.as_str().is_some_and(|text| {
         !trim(text).is_empty() && length(text, 120) && !text.contains(['\r', '\n'])
     })
@@ -26,7 +26,7 @@ fn step_error(index: usize, message: &str) -> Error {
 
 pub fn compile_workflow(def: &Value) -> Result<Vec<Value>, Error> {
     if !exact(def, &["name", "edition", "trigger", "steps"])
-        || !label(&def["name"])
+        || !workflow_label(&def["name"])
         || !at(&def["edition"]).is_some_and(|edition| (1..=1_000_000).contains(&edition))
         || !matches!(
             def["trigger"].as_str(),
@@ -73,13 +73,13 @@ pub fn compile_workflow(def: &Value) -> Result<Vec<Value>, Error> {
         } else {
             ""
         };
-        if fields.contains(&"label") && !label(&step["label"]) {
+        if fields.contains(&"label") && !workflow_label(&step["label"]) {
             return Err(step_error(index, "needs a name."));
         }
         match kind {
             "condition" => {
                 let match_type = match field_type {
-                    "text" => label(&step["equals"]),
+                    "text" => workflow_label(&step["equals"]),
                     "number" => step["equals"].as_f64().is_some_and(f64::is_finite),
                     "boolean" => step["equals"].is_boolean(),
                     _ => false,
@@ -130,11 +130,28 @@ fn route(
 
 fn record_id(record: &Value) -> Option<Uuid> {
     let id = uuid(&record["id"])?;
-    if id.get_version_num() == 4 && record["id"].as_str() == Some(id.to_string().as_str()) {
+    if id.get_version_num() == 4
+        && id.get_variant() == uuid::Variant::RFC4122
+        && record["id"].as_str() == Some(id.to_string().as_str())
+    {
         Some(id)
     } else {
         None
     }
+}
+
+/// Check the same saved definition format at every Library and backup entry point.
+pub fn valid_workflow_record(record: &Value) -> bool {
+    exact(record, &["id", "archived", "editions"])
+        && record["archived"].is_boolean()
+        && record_id(record).is_some()
+        && record["editions"].as_array().is_some_and(|editions| {
+            (1..=50).contains(&editions.len())
+                && editions.iter().enumerate().all(|(i, definition)| {
+                    at(&definition["edition"]) == Some(i + 1)
+                        && compile_workflow(definition).is_ok()
+                })
+        })
 }
 
 pub(super) fn validate(old: &Value, next: &Value) -> Result<(), Error> {

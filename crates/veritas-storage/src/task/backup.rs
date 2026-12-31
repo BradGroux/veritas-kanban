@@ -1,6 +1,7 @@
 //! Native recovery copies contain private work. Never export login credentials,
 //! live sessions, outstanding invitations, reader codes or worker keys.
 mod daily;
+mod standalone;
 mod stream;
 use super::*;
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -13,10 +14,15 @@ use std::{
     path::Path,
 };
 type Result<T> = std::result::Result<T, TaskError>;
-const INVALID: TaskError = TaskError::InvalidInput("Invalid or incomplete native backup.");
+const INVALID: TaskError = TaskError::InvalidInput("Invalid or incomplete workspace backup.");
 const FAILED: TaskError = TaskError::InvalidInput("Cannot save or verify this private backup.");
 const EXISTS: TaskError = TaskError::InvalidInput("Choose a new destination.");
 
+pub(super) fn initialize(db: &Connection) -> Result<()> {
+    db.execute_batch("CREATE TABLE IF NOT EXISTS preview_import_audit(seq INTEGER PRIMARY KEY REFERENCES preview_identity_audit(seq),original_id TEXT NOT NULL UNIQUE,pending INTEGER NOT NULL CHECK(pending IN (0,1))) STRICT;
+    CREATE TABLE IF NOT EXISTS preview_import_manifest(workspace TEXT PRIMARY KEY REFERENCES preview_workspace(id),digest TEXT NOT NULL,report TEXT NOT NULL CHECK(json_valid(report))) STRICT;")?;
+    Ok(())
+}
 fn ensure(ok: bool) -> Result<()> {
     if ok { Ok(()) } else { Err(INVALID) }
 }
@@ -50,7 +56,7 @@ fn checked(tx: &Transaction<'_>, digest: &str) -> Result<Value> {
         tx.query_row("SELECT id, revision FROM preview_workspace", [], |r| {
             Ok((r.get(0)?, r.get(1)?))
         })?;
-    read_uuid(id.clone())?;
+    providers::approved_snapshot(tx, read_uuid(id.clone())?)?;
     ensure((0..=MAX_NUMBER).contains(&revision))?;
     let users = identity::accounts(tx)?;
     ensure(
@@ -93,17 +99,18 @@ fn checked(tx: &Transaction<'_>, digest: &str) -> Result<Value> {
             }
         }
     }
+    let recordings = media::verify(tx, &board)?;
     let count = |table: &str| -> Result<i64> {
         Ok(tx.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))?)
     };
     ensure(!tx.query_row("SELECT EXISTS(SELECT 1 FROM preview_journal WHERE revision>?1 OR NOT json_valid(delta)) OR EXISTS(SELECT 1 FROM preview_mutations WHERE revision>?1) OR EXISTS(SELECT 1 FROM preview_rounds WHERE workspace<>?2 OR json_type(data,'$.id') IS NOT 'text' OR json_extract(data,'$.mode') NOT IN ('choice','result','advice')) OR EXISTS(SELECT 1 FROM native_jobs WHERE workspace<>?2)", params![revision,id],|r|r.get::<_,bool>(0))?)?;
     Ok(
-        json!({"format":"veritas-native-5.1","workspace":id,"revision":revision,"sha256":digest,
+        json!({"format":"veritas-native-6.1","recordings":recordings,"workspace":id,"revision":revision,"sha256":digest,
       "counts":{"accounts":accounts,"tasks":tasks.len(),"audit":count("preview_identity_audit")?,"pending":0},
       "inventory":{"projects":rows(&board["projects"]).len(),"attachments":{"files":files,"bytes":bytes,"archivedFiles":archived},
         "procedures":rows(&board["sops"]).len(),"privateDrafts":drafts,"privateChats":chats,
         "boardMessages":count("preview_room_messages")?,"privateReviews":count("preview_rounds")?,
-        "historyEntries":count("preview_journal")?,"workerJobs":count("native_jobs")?,
+        "historyEntries":count("preview_journal")?,"workerJobs":count("native_jobs")?,"connectionRequests":count("preview_connection_jobs")?,"workflowRuns":count("preview_workflow_runs")?,
         "schedulesToPause":rows(&board["recurring"]).iter().filter(|r|r["paused"]!=true).count()}}),
     )
 }
@@ -116,8 +123,26 @@ fn load(file: File, path: &Path) -> Result<(Store, Value)> {
     store.preview_workspace()?;
     let mut db = store.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     let tx = db.transaction()?;
-    let digest = stream::load(&tx, file)?;
-    let report = checked(&tx, &digest)?;
+    use std::os::unix::fs::FileExt;
+    let mut start = [0u8; 1];
+    file.read_exact_at(&mut start, 0).map_err(|_| INVALID)?;
+    let mut report = if start[0] == b'{' {
+        standalone::load(&tx, file)?
+    } else {
+        let (digest, format) = stream::load(&tx, file)?;
+        let mut report = checked(&tx, &digest)?;
+        report["format"] = json!(format);
+        report
+    };
+    report["counts"]["pending"] = json!(tx.query_row(
+        "SELECT count(*) FROM preview_import_audit WHERE pending=1",
+        [],
+        |r| r.get::<_, i64>(0)
+    )?);
+    report["counts"]["audit"] = json!(
+        report["counts"]["audit"].as_i64().ok_or(INVALID)?
+            - report["counts"]["pending"].as_i64().ok_or(INVALID)?
+    );
     tx.commit()?;
     Ok((store, report))
 }
@@ -182,7 +207,9 @@ fn lock_copy(store: &Store, now: i64) -> Result<String> {
         tx.execute("UPDATE preview_workspace SET revision=?1", [revision])?;
         records::commit(&tx, revision, &data)?;
     }
+    workflows::hold(&tx)?;
     jobs::pause_restored(&tx, now)?;
+    connections::pause_restored(&tx, now)?;
     identity::audit(&tx, "operator", "restore", None, now)?;
     let digest = stream::dump(&tx, std::io::sink())?;
     tx.commit()?;
@@ -232,4 +259,39 @@ pub fn restore(file: &Path, destination: &Path, now: i64) -> Result<Value> {
     sync(destination)?;
     sync(parent)?;
     Ok(report)
+}
+
+/// This private report describes the verified copy before access is reset.
+/// A later native backup can be inspected independently to identify changes.
+pub fn inventory(file: &Path) -> Result<Value> {
+    let tmp = tempfile::tempdir().map_err(|_| FAILED)?;
+    let (store, report) = load(source(file)?, tmp.path())?;
+    let mut db = store.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let tx = db.transaction()?;
+    let board = records::read(&tx)?.unwrap_or(Value::Null);
+    let mut collections = json!({});
+    if let Some(map) = board.as_object() {
+        for (name, values) in map {
+            let mut items = vec![];
+            for (index, item) in rows(values).iter().enumerate() {
+                let editions=rows(&item["editions"]).iter().map(|edition| json!({"edition":edition["edition"],"sha256":veritas_core::migration::personal::digest_json(edition)})).collect::<Vec<_>>();
+                items.push(json!({"index":index,"id":item["id"],"editions":editions,"sha256":veritas_core::migration::personal::digest_json(item)}));
+            }
+            collections[name] = json!({"sha256":veritas_core::migration::personal::digest_json(values),"items":items});
+        }
+    }
+    let mut current = standalone::board_inventory(&board)?;
+    current["collections"] = collections;
+    let original = tx
+        .query_row("SELECT report FROM preview_import_manifest", [], |r| {
+            r.get::<_, String>(0)
+        })
+        .optional()?
+        .map(|raw| decode_json(&raw))
+        .transpose()?;
+    let records = stream::inventory(&tx)?;
+    Ok(
+        json!({"verified":report,"board":current,"records":records,"originalImport":original,
+       "requiresReview":["Roles and grants reset on restore","Review changes after cutover before switching writers","Credentials, sessions, invitations and in-flight provider requests excluded"]}),
+    )
 }

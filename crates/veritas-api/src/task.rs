@@ -5,14 +5,18 @@ mod auth;
 mod backups;
 mod board;
 mod collaboration;
+mod connections;
 mod feed;
 mod host;
 mod jobs;
 mod live;
+mod media;
+mod providers;
 mod restore;
 mod reviews;
 mod settings;
 mod tokens;
+mod workflows;
 
 use std::{
     sync::Arc,
@@ -37,6 +41,8 @@ use veritas_storage::{
 
 #[derive(Clone)]
 struct Preview {
+    connections: connections::Codes,
+    providers: providers::Service,
     store: Store,
     origin: String,
     team_origin: Option<String>,
@@ -58,6 +64,8 @@ pub fn router(
     let (commits, _) = watch::channel(());
     restore::recover(store.clone(), commits.clone());
     let preview = Preview {
+        connections: Default::default(),
+        providers: providers::Service::from_environment(),
         store,
         origin,
         team_origin,
@@ -70,13 +78,18 @@ pub fn router(
         auth: auth::Security::default(),
     };
     backups::start(&preview);
+    workflows::start(&preview);
     settings::start(preview.clone());
     Router::new()
         .merge(settings::routes())
+        .merge(providers::routes())
+        .merge(connections::routes())
         .merge(collaboration::routes())
         .merge(board::routes())
         .route("/api/connections/capabilities", get(feed::capabilities))
         .route("/api/connections/reader", post(feed::reader))
+        .route("/api/workflow/runs", post(workflows::command))
+        .route("/api/recordings", post(media::recordings))
         .route("/api/backups", post(backups::check))
         .route("/api/tailscale", post(host::tailscale))
         .route("/api/git", post(host::git))
@@ -284,7 +297,10 @@ async fn authorize_request(
             "Caller grants require the local caller endpoint.",
         ),
     ] {
-        if ((name == "x-veritas-worker" && path == "/api/native/worker")
+        if ((name == "x-veritas-worker"
+            && matches!(path, "/api/native/worker" | "/api/connections/worker"))
+            || (name == "x-veritas-caller"
+                && (path == "/api/connections/caller" || connections::caller_path(path)))
             || (name == "x-veritas-reviewer" && path == "/api/connections/reviewer"))
             && !remote
             && request.method() == Method::POST
@@ -529,7 +545,25 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
                 "engines": [], "personalChatConnection": false,
                 "workflowAgentModel": null, "googleChatConnection": false
             });
+            let extra = providers::provider_state(
+                &preview,
+                &actor,
+                workspace,
+                hash,
+                !state["team"].is_null(),
+            )
+            .await?;
+            if let (Some(fields), Some(extra)) = (state.as_object_mut(), extra.as_object()) {
+                fields.extend(extra.clone());
+            }
             if can_manage {
+                if let Some(endpoint) =
+                    workflows::endpoint(&preview.providers, !state["team"].is_null()).filter(|p| {
+                        state["team"].is_null() || state["workspaceChatModel"] == p.model()
+                    })
+                {
+                    state["workflowAgentModel"] = json!(endpoint.model());
+                }
                 state["agentTokens"] = json!(tokens::list(&preview, actor.id, hash).await?);
             }
             return Ok(Json(state));

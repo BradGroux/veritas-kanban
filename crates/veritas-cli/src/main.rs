@@ -3,6 +3,8 @@
 mod backup;
 mod coding;
 mod config;
+mod extract;
+mod migration;
 mod team;
 
 use std::{
@@ -18,7 +20,7 @@ use tokio::{
     signal::unix::{SignalKind, signal},
 };
 
-const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY\n       vk reset USER\n       vk worker stdio\n       vk worker coding help\n       vk --version";
+const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk extract FILE\n       vk migration --help\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY\n       vk reset USER\n       vk worker stdio\n       vk worker coding help\n       vk --version";
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = env::args_os().skip(1).collect();
@@ -31,6 +33,8 @@ fn main() -> ExitCode {
             println!("{HELP}");
             Ok(())
         }
+        [command, rest @ ..] if command == "extract" => return report(extract::run(rest)),
+        [command, rest @ ..] if command == "migration" => return report(migration::run(rest)),
         [command, ..] if matches!(command.to_str(), Some("backup" | "verify" | "restore")) => {
             return report(backup::run(&arguments));
         }
@@ -98,9 +102,12 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
         store
             .snapshot_before_upgrade()
             .map_err(|_| "Cannot save the original database before upgrade.")?;
-        store
+        let workspace = store
             .preview_workspace()
             .map_err(|_| "Cannot initialize the native workspace.")?;
+        store
+            .provider_interrupt_pending(workspace, 0)
+            .map_err(|_| "Cannot reconcile interrupted private provider attempts.")?;
         let team = store
             .registered_team()
             .map_err(|_| "Cannot verify enrollment.")?;

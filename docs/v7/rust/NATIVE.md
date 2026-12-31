@@ -119,7 +119,7 @@ The older-copy rehearsal uses the current identity and audit record to invalidat
 
 ## Compare board work and collaboration
 
-[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences to the task preview. Use disposable data. The first preview start upgrades older native copies to schema 5 after saving the original database. Keep the original file with its matching binary. Never downgrade an upgraded file in place.
+[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences to the task preview. Use disposable data. The first preview start upgrades older native copies to schema 6 after saving the original database. Keep the original file with its matching binary. Never downgrade an upgraded file in place.
 
 The existing browser and typed commands share the same revision, private version and mutation receipts. Board saves preserve omitted fields for older clients. A valid date must exist on the calendar. The task owner and reviewer are workspace members. Neither assignment enrolls a worker. Room messages have their own sequence. Live frames include the latest chat sequence once the first message exists. Session settings store coarse browser and platform labels.
 
@@ -232,10 +232,35 @@ target/debug/vk restore "$copies/before.vknative" "$copies/recovered"
 
 The backup command reads one committed snapshot and refuses to replace a file. Verification loads every record into an isolated database and compares the complete export digest. It checks SQLite integrity, foreign keys, workspace identity, tasks and links. Keep the original digest separately. The digest detects corruption. It does not authenticate an untrusted file.
 
-A native archive contains shared work, private preferences, discussions, review history and job records in clear text. It excludes authentication credentials, live sessions, invitations and worker grants. Keep it private with owner-only permissions. The current format covers native database records. Keep personal browser data, operator settings, coding scratch directories, original server archives and media separately. This rehearsal alone cannot authorize cutover.
+A native archive contains shared work, private preferences, discussions, review history and job records in clear text. It excludes authentication credentials, live sessions, invitations and worker grants. Keep it private with owner-only permissions. The 6.1 archive includes private recordings, guide links, connection history, model allowances and workflow records. The reader also accepts the 5.1 format. Keep personal browser data, operator settings, coding scratch directories, original server archives and external media separately. This rehearsal alone cannot authorize cutover.
 
 Restore creates a new directory. A directory with a `.restoring` marker is incomplete. Preserve it for investigation and retry to another new directory. A successful restore locks accounts, resets active non-owners to Viewer, pauses schedules and dispatch, and starts a fresh change feed. A running job may require manual reconciliation. The restore report identifies the owner for the local `reset` command. Use the restored directory as `VERITAS_DATA` for that command, then sign in through recovery and reissue access individually. Never reuse an old login or worker key.
 
 The task preview checks daily backups on startup and every 15 minutes. Once the workspace has an owner, the first check of a UTC day writes or verifies that day's copy. The server retains seven dated copies under `automatic-backups`. The owner's verification action checks the current copy again. A damaged file stays in place and the check reports an error.
 
 Run `node scripts/rust-reference/recovery.mjs "$PWD/target/debug/vk"` to create two test accounts, compare automatic and manual backups, verify without the source directory, restore to a new destination and recover the owner. The test checks that prior access fails and that the original migration receipt survives. The storage fixtures separately inject a full destination and compare both editions after a later source write.
+
+## Compare an existing server archive
+
+Use only a trusted backup on an isolated host. The reader accepts pre-release 7.0 operator archives in versions 1 and 2. It streams video rows separately and limits the remaining JSON to 256 MiB. A recording can occupy up to 4 MiB, with a total of 1 GiB. Allow space for the source, the temporary database, the retained copy and a new independent backup. Verification needs owner-only file permissions.
+
+```sh
+target/debug/vk migration server "$copies/original.json" "$copies/before-report.json"
+target/debug/vk restore "$copies/original.json" "$copies/trial"
+VERITAS_DATA="$copies/trial" target/debug/vk backup "$copies/trial.vknative"
+target/debug/vk migration server "$copies/trial.vknative" "$copies/trial-report.json"
+```
+
+Compare the private reports before switching writers. Match workspace, task IDs, links, file digests, editions, journal entries and recording links. Account locks, a new revision, access changes and a restore audit entry are expected. Imported pending audit IDs remain local. Old server mutation receipts are absent from the source archive. Reconcile pending work with the original operator before repeating any request. Keep the original application, its data directory and a copy of subsequent writes. A native backup cannot be loaded directly by the older application. Stop the switch if later work has no verified path back.
+
+Run `node scripts/rust-reference/recovery.mjs "$PWD/target/debug/vk" --standalone` to generate both pre-release formats with the existing server, check its verifier and restore into disposable directories. The rehearsal includes a shared video, private draft, room message, binary attachment, damaged input and a later task edit. It compares the later native backup with an independent second restore. See [other migration commands](MIGRATION.md) for 6.4, personal and portable copies.
+
+See [document extraction](EXTRACT.md) for local source excerpts and [connection controls](../../../crates/veritas-api/src/task/connections/README.md) for Caller approvals and delivery receipts.
+
+## Schedule a workflow in the preview
+
+Save a Library workflow and select an edition. Owners, administrators and members can schedule runs. Members see their own runs. Approval steps require an assigned owner or administrator. A schedule can be up to 30 days ahead. A task watch expires after 30 days and a started run has one hour to finish. The scheduler checks up to 50 due records every 15 seconds. The workspace permits 200 active runs. A restart checks overdue records. Runs recovered from an archive stay on hold.
+
+Model calls are disabled by default. For isolated model tests, configure the [loopback adapter](../../../crates/veritas-api/src/task/providers/README.md) and set a positive `VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS` allowance. The workflow must explicitly request a model step. Only an owner or administrator can start one. The model receives the step instruction and selected input. A changed model policy prevents an old run from sending a request or saving a late reply. Reconcile uncertain results before starting new work.
+
+Run `node scripts/rust-reference/workflows.mjs "$PWD/target/debug/vk"` to compare the original server and the native preview in Chrome. The storage checks use a controlled clock for competing schedulers, approval expiry, an exhausted model allowance, lost replies and held copies.

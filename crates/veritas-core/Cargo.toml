@@ -7,7 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 regex.workspace = true
 uuid.workspace = true
 sha2.workspace = true
@@ -15,3 +15,6 @@ serde.workspace = true
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 base64.workspace = true
 ryu-js = "1"
+lopdf = { version = "0.48", default-features = false }
+roxmltree = { version = "0.21", default-features = false, features = ["std"] }
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }

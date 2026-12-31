@@ -160,6 +160,8 @@ mod tests {
         let digest = format!("{:x}", Sha256::digest(token.as_bytes()));
         let (commits, _) = watch::channel(());
         let preview = Preview {
+            connections: Default::default(),
+            providers: crate::task::providers::Service::from_environment(),
             origin: "http://127.0.0.1:7030".to_owned(),
             team_origin: None,
             store: store.clone(),

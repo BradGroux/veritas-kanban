@@ -1,0 +1,324 @@
+use super::*;
+use crate::task::Save;
+use serde_json::json;
+
+struct Fixture {
+    dir: tempfile::TempDir,
+    store: Store,
+    workspace: Uuid,
+    owner: Owner,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("workspace")).unwrap();
+        let workspace = store.preview_workspace().unwrap();
+        let owner = store
+            .preview_setup_with_recovery(
+                "owner",
+                "Owner",
+                "fixture-password",
+                "fixture-recovery",
+                "fixture-session",
+                0,
+                10_000_000,
+            )
+            .unwrap();
+        let fixture = Self {
+            dir,
+            store,
+            workspace,
+            owner: Owner {
+                id: owner.id,
+                session: "fixture-session".to_owned(),
+            },
+        };
+        fixture.board(vec![task(1, "Existing task")], 1);
+        fixture
+    }
+
+    fn board(&self, tasks: Vec<Value>, now: i64) {
+        let state = self.store.preview_state(self.owner.id).unwrap();
+        self.store.preview_save(self.owner.id,&self.owner.session,now,Save {
+            revision:state.revision,version:state.version,mutation:Uuid::new_v4(),name:"Owner".into(),
+            data:json!({"projects":["Fixture"],"types":["Task"],"tasks":tasks,"templates":[],"messages":[]}),
+        }).unwrap();
+    }
+
+    fn manage(&self, body: Value, now: i64) -> Result<Value, TaskError> {
+        self.store.preview_connection_owner(&self.owner, body, now)
+    }
+
+    fn caller(&self, action: &str, fields: &[&str], source: Option<Value>) -> Caller {
+        let mut policy = json!({"caller":"Fixture caller","project":"0","action":action,"edition":"1","fields":fields,
+            "expires":600_000,"maxRequests":10,"maxConcurrent":1,"maxMillis":15000,"maxCents":0,"approval":action!="project.summary"});
+        if let Some(source) = source {
+            policy["source"] = source;
+        }
+        let grant = self
+            .manage(
+                json!({"command":"create","policy":policy,"events":["task.created"]}),
+                2,
+            )
+            .unwrap();
+        let id = super::id(&grant, "grantId").unwrap();
+        self.manage(json!({"command":"resume","grantId":id}), 2)
+            .unwrap();
+        Caller {
+            owner: self.owner.clone(),
+            grant: id,
+            generation: 1,
+            test_receipt: None,
+            pairing: None,
+            confirmed: true,
+        }
+    }
+
+    fn call(&self, caller: &Caller, body: Value, now: i64) -> Result<Value, TaskError> {
+        self.store
+            .preview_connection_call(caller, body, "synthetic signing key", now)
+    }
+
+    fn revision(&self) -> String {
+        self.store
+            .preview_state(self.owner.id)
+            .unwrap()
+            .revision
+            .to_string()
+    }
+}
+
+fn task(id: i64, title: &str) -> Value {
+    json!({"id":id,"p":0,"title":title,"desc":"","owner":-1,"reviewer":-1,"s":0,"type":0,"minutes":0,
+        "date":"","bin":"","priority":2,"checks":[],"events":[]})
+}
+
+#[test]
+fn receipt_replay_and_owner_approval_bind_one_board_mutation() {
+    let fixture = Fixture::new();
+    let caller = fixture.caller("task.create", &["revision", "title", "desc"], None);
+    let revision = fixture.revision();
+    let proposal = json!({"command":"submit","request":{"key":"fixture","project":"0","edition":"1","action":"task.create",
+        "fields":{"revision":revision,"title":"Reviewed fixture","desc":"Shared work"}}});
+    let original = fixture.call(&caller, proposal.clone(), 3).unwrap();
+    assert_eq!(original["status"], "pending approval");
+    let job = original["id"].clone();
+    assert_eq!(
+        fixture.call(&caller, proposal.clone(), 4).unwrap(),
+        original
+    );
+    let mut changed = proposal.clone();
+    changed["request"]["fields"]["desc"] = json!("Unexpected change");
+    assert_eq!(
+        fixture.call(&caller, changed, 5).unwrap_err(),
+        conflict("Use a new request key for changed input.")
+    );
+    let preview = fixture
+        .manage(
+            json!({"command":"preview","grantId":caller.grant,"job":job}),
+            6,
+        )
+        .unwrap();
+    assert_eq!(preview["title"], "Reviewed fixture");
+    let approval = json!({"command":"accept","grantId":caller.grant,"job":job,"revision":preview["revision"],"reason":"Approved fixture"});
+    let finished = fixture.manage(approval.clone(), 7).unwrap();
+    assert_eq!(finished["status"], "succeeded");
+    assert!(finished["result"].as_str().unwrap().starts_with("VK-"));
+    assert_eq!(fixture.manage(approval, 8).unwrap(), finished);
+    assert_eq!(fixture.call(&caller, proposal, 9).unwrap(), finished);
+    let reopened = Store::open(&fixture.dir.path().join("workspace")).unwrap();
+    let count = reopened
+        .preview_state(fixture.owner.id)
+        .unwrap()
+        .shared
+        .unwrap()["tasks"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert_eq!(count, 2);
+    let replacement = fixture
+        .manage(json!({"command":"rotate","grantId":caller.grant}), 10)
+        .unwrap();
+    assert_eq!(replacement["generation"], 2);
+    assert_eq!(
+        fixture
+            .call(&caller, json!({"command":"status","job":job}), 11)
+            .unwrap_err(),
+        PAUSED
+    );
+}
+
+#[test]
+fn event_retry_keeps_receipt_signature_and_current_attempt() {
+    use hmac::{Hmac, Mac};
+    use sha2::Sha256;
+
+    let fixture = Fixture::new();
+    let caller = fixture.caller("events.read", &["task", "revision"], None);
+    fixture.board(vec![task(1, "Existing task"), task(2, "Notification")], 3);
+    let waiting = fixture.call(&caller, json!({"command":"next"}), 4).unwrap();
+    let body = waiting["body"].as_str().unwrap();
+    let event: Value = serde_json::from_str(body).unwrap();
+    assert_eq!(event["types"], json!(["task.created"]));
+    assert_eq!(event["fields"]["task"], 2);
+    let mut mac = Hmac::<Sha256>::new_from_slice(b"synthetic signing key").unwrap();
+    mac.update(body.as_bytes());
+    let expected = mac
+        .finalize()
+        .into_bytes()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    assert_eq!(waiting["signature"], expected);
+    assert_eq!(
+        fixture.call(&caller, json!({"command":"next"}), 5).unwrap()["retryAfterMs"],
+        14999
+    );
+    let deferral = json!({"command":"ack","event":event["id"],"attempt":1,"retryAfterMs":2500});
+    fixture.call(&caller, deferral.clone(), 5).unwrap();
+    fixture.call(&caller, deferral, 7).unwrap();
+    let retried: Value = serde_json::from_str(
+        fixture
+            .call(&caller, json!({"command":"next"}), 2505)
+            .unwrap()["body"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(retried["receipt"], event["receipt"]);
+    assert_eq!(retried["attempt"], 2);
+    let ack = json!({"command":"ack","event":event["id"],"attempt":2});
+    let delivered = fixture.call(&caller, ack.clone(), 2506).unwrap();
+    assert_eq!(delivered["status"], "delivered");
+    assert_eq!(fixture.call(&caller, ack, 2507).unwrap(), delivered);
+    assert_eq!(
+        fixture
+            .call(
+                &caller,
+                json!({"command":"next","cursor":delivered["cursor"]}),
+                2508
+            )
+            .unwrap()["more"],
+        false
+    );
+}
+
+#[test]
+fn registered_event_maps_only_approved_fields_and_deduplicates_original_id() {
+    let fixture = Fixture::new();
+    let caller = fixture.caller(
+        "task.create",
+        &["title", "revision"],
+        Some(json!({
+            "type":"request","map":{"title":"subject","revision":"boardRevision"}
+        })),
+    );
+    let request = json!({"command":"event","event":{"id":"relay-1","originalId":"fixture-1","at":100,
+        "type":"request","fields":{"subject":"Incoming fixture","boardRevision":fixture.revision()}}});
+    let result = fixture.call(&caller, request.clone(), 100).unwrap();
+    assert_eq!(result["status"], "pending approval");
+    let mut replay = request.clone();
+    replay["event"]["id"] = json!("relay-2");
+    assert_eq!(fixture.call(&caller, replay, 101).unwrap(), result);
+    let mut bad = request;
+    bad["event"]["fields"]["extra"] = json!("ignore me");
+    assert!(matches!(
+        fixture.call(&caller, bad, 102),
+        Err(TaskError::Board(400, _))
+    ));
+}
+
+#[test]
+fn legacy_hydration_keeps_ids_and_counters_without_enabling_running_work() {
+    let fixture = Fixture::new();
+    let grant = Uuid::new_v4();
+    let job = Uuid::new_v4();
+    let payload = json!({"project":"0","action":"task.create","edition":"1","key":"legacy","fields":{"title":"Old task","revision":"2"}});
+    let fields = serde_json::from_value(payload["fields"].clone()).unwrap();
+    let digest = model::fingerprint("0", "task.create", "1", &fields)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let policy = json!({"caller":"Legacy","project":"0","action":"task.create","edition":"1","fields":["title","revision"],
+        "expires":60000,"maxRequests":10,"maxConcurrent":1,"maxMillis":15000,"maxCents":0,"approval":true});
+    let backup = json!({"connection_stop":[{"paused":0}],
+        "connection_policies":[{"id":grant,"policy":policy.to_string(),"state":"active","generation":2,"used":1,"cents":0}],
+        "connection_jobs":[{"seq":5,"id":job,"grantId":grant,"requestKey":"legacy","edition":"1","fingerprint":digest,
+            "status":"running","created":1,"deadline":10,"cents":0,"result":null}],
+        "connection_inputs":[{"job":job,"payload":payload.to_string()}]});
+    let mut db = fixture
+        .store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+    let tx = db.transaction().unwrap();
+    import(&tx, &fixture.workspace.to_string(), &backup).unwrap();
+    tx.commit().unwrap();
+    let status = fixture
+        .manage(json!({"command":"inspect","grantId":grant}), 3)
+        .unwrap();
+    assert_eq!(status["generation"], 2);
+    assert_eq!(status["used"], 1);
+    assert_eq!(status["state"], "paused");
+    assert_eq!(status["pausedAll"], true);
+    let jobs = fixture
+        .manage(json!({"command":"requests","grantId":grant}), 3)
+        .unwrap();
+    assert_eq!(jobs["entries"][0]["status"], "uncertain");
+    assert_eq!(jobs["entries"][0]["id"], job.to_string());
+    assert_eq!(jobs["entries"][0]["seq"], 5);
+}
+
+#[test]
+fn pinned_procedure_produces_one_checked_task_without_invoking_tools() {
+    let fixture = Fixture::new();
+    let sop = json!({"name":"Review the launch","author":fixture.owner.id,"change":"First edition",
+        "steps":["Check the description","Confirm the result"],"owner":0,"kind":0,"version":1,
+        "history":[],"tools":[],"allowed":[]});
+    let state = fixture.store.preview_state(fixture.owner.id).unwrap();
+    fixture.store.board_request(fixture.owner.id,&fixture.owner.session,2,"workspace",json!({
+        "workspace":fixture.workspace,"action":"replace","resource":"procedures","patch":{"sops":[sop]},
+        "revision":state.revision,"version":state.version,"mutation":Uuid::new_v4()
+    })).unwrap();
+    let state = fixture.store.preview_state(fixture.owner.id).unwrap();
+    let grant=fixture.manage(json!({"command":"create","workflow":0,"workflowVersion":1,
+        "workflowName":"Review the launch","revision":state.revision,
+        "policy":{"caller":"Fixture","project":"0","action":"workflow.start","edition":"1","fields":["title","revision"],
+        "expires":30000,"maxRequests":2,"maxConcurrent":1,"maxMillis":15000,"maxCents":0,"approval":true}}),3).unwrap();
+    let grant_id = id(&grant, "grantId").unwrap();
+    fixture
+        .manage(json!({"command":"resume","grantId":grant_id}), 4)
+        .unwrap();
+    let caller = Caller {
+        owner: fixture.owner.clone(),
+        grant: grant_id,
+        generation: 1,
+        test_receipt: None,
+        pairing: None,
+        confirmed: false,
+    };
+    let proposal = json!({"command":"submit","request":{"key":"approved procedure","project":"0",
+        "action":"workflow.start","edition":"1","fields":{"title":"Confirm launch","revision":state.revision.to_string()}}});
+    let receipt = fixture.call(&caller, proposal.clone(), 5).unwrap();
+    let job = id(&receipt, "id").unwrap();
+    let preview = fixture
+        .manage(json!({"command":"preview","grantId":grant_id,"job":job}), 6)
+        .unwrap();
+    assert_eq!(preview["workflow"]["steps"], sop["steps"]);
+    let approve = json!({"command":"accept","grantId":grant_id,"job":job,"revision":preview["revision"],"reason":"Approved exact steps"});
+    let done = fixture.manage(approve.clone(), 7).unwrap();
+    assert_eq!(done["status"], "succeeded");
+    assert_eq!(fixture.manage(approve, 8).unwrap(), done);
+    assert_eq!(fixture.call(&caller, proposal, 9).unwrap(), done);
+    let state = fixture.store.preview_state(fixture.owner.id).unwrap();
+    let tasks = state.shared.unwrap()["tasks"].as_array().unwrap().clone();
+    assert_eq!(tasks.len(), 2);
+    assert_eq!(tasks[0]["procedure"]["version"], 1);
+    assert_eq!(
+        tasks[0]["checks"],
+        json!([
+            ["Check the description", false],
+            ["Confirm the result", false]
+        ])
+    );
+}

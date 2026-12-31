@@ -1,0 +1,372 @@
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
+import { createServer, request as httpRequest } from 'node:http';
+
+const binary = resolve(process.argv[2] ?? fileURLToPath(new URL('../../../../../target/debug/vk', import.meta.url)));
+const directory = await mkdtemp(join(tmpdir(), 'vk-providers-'));
+const children = new Set();
+const account = {};
+const synthetic = { VERITAS_SYNTHETIC_CHAT: '1', VERITAS_SYNTHETIC_CHAT_MONTHLY_REQUESTS: '3' };
+let model;
+
+function callTeam(url, path, data, headers) {
+  return new Promise((resolveReply, reject) => {
+    const body = data ? JSON.stringify(data) : undefined;
+    const exchange = httpRequest(new URL('/api/' + path, url), {
+      method: body ? 'POST' : 'GET',
+      headers: { ...headers, ...(body ? { 'content-length': Buffer.byteLength(body) } : {}) },
+      signal: AbortSignal.timeout(4_000),
+    }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.once('error', reject);
+      response.once('end', () => resolveReply({
+        status: response.statusCode,
+        data: JSON.parse(Buffer.concat(chunks)),
+        cookie: response.headers['set-cookie']?.[0]?.split(';', 1)[0],
+      }));
+    });
+    exchange.once('error', reject);
+    exchange.end(body);
+  });
+}
+
+async function start(environment, { data = directory, identity = account, host } = {}) {
+  const process = spawn(binary, ['serve', '--task-preview', '--data', data, '--port', '0'], {
+    env: { PATH: '/usr/bin:/bin', ...environment, ...(host ? { VERITAS_TEAM_HOST: host } : {}) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  children.add(process);
+  const closed = new Promise((done) => process.once('close', () => {
+    children.delete(process);
+    done();
+  }));
+  let output = '';
+  let errors = '';
+  process.stdout.on('data', (chunk) => { output += chunk; });
+  process.stderr.on('data', (chunk) => { errors += chunk; });
+  const deadline = Date.now() + 5_000;
+  let url;
+  while (Date.now() < deadline) {
+    const endpoint = /VERITAS listening at (http:\/\/127\.0\.0\.1:\d+)/.exec(output)?.[1];
+    if (endpoint) {
+      url = endpoint;
+      break;
+    }
+    assert.equal(process.exitCode, null, errors);
+    await pause(20);
+  }
+  assert.ok(url, 'Expected a local listener');
+  return {
+    async call(path, body, status = 200, headers = {}, caller = identity) {
+      const requestHeaders = {
+        ...(body ? { origin: url, 'content-type': 'application/json' } : {}),
+        ...(host ? { host, origin: 'https://' + host, 'x-forwarded-proto': 'https' } : {}),
+        ...(caller.cookie ? { cookie: caller.cookie, 'x-veritas-user': caller.actor } : {}),
+        ...(caller.workspace ? { 'x-veritas-workspace': caller.workspace } : {}),
+        ...headers,
+      };
+      let reply;
+      if (host) {
+        reply = await callTeam(url, path, body, requestHeaders);
+      } else {
+        const response = await fetch(url + '/api/' + path, {
+          method: body ? 'POST' : 'GET',
+          signal: AbortSignal.timeout(4_000),
+          headers: requestHeaders,
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        reply = {
+          status: response.status,
+          data: await response.json(),
+          cookie: response.headers.get('set-cookie')?.split(';', 1)[0],
+        };
+      }
+      assert.equal(reply.status, status, path + ': ' + (reply.data.error ?? ''));
+      return reply;
+    },
+    async stop(signal = 'SIGTERM') {
+      process.kill(signal);
+      await closed;
+    },
+  };
+}
+
+function sample(thread = randomUUID()) {
+  return {
+    requestId: randomUUID(),
+    threadId: thread,
+    mode: 'start',
+    engine: 'Veritas',
+    messages: [{ role: 'user', content: 'Fictional private conversation' }],
+  };
+}
+
+async function reviewed(server, request, isSynthetic = true, caller) {
+  const { data } = await server.call('agent/controls', { action: 'preview', engine: request.engine }, 200, {}, caller);
+  assert.equal(data.synthetic, isSynthetic);
+  return { ...request, previewRevision: data.revision, providerRevision: data.providerRevision };
+}
+
+function lookup(request, current) {
+  const { requestId, threadId } = request;
+  const { attemptId, queueId } = current;
+  return { requestId, threadId, attemptId, queueId };
+}
+
+async function settled(server, key, caller) {
+  for (let count = 0; count < 20; count++) {
+    const { data } = await server.call('agent/status', key, 200, {}, caller);
+    if (data.status !== 'running') return data;
+    await pause(25);
+  }
+  assert.fail('Expected a terminal fixture receipt');
+}
+
+try {
+  const plain = await start({});
+  const { data: setup, cookie } = await plain.call('setup', {
+    username: 'local-fixture', name: 'Fixture Owner', password: 'Fictional fixture phrase 71',
+  });
+  Object.assign(account, { cookie, actor: setup.actor });
+  const { data: state } = await plain.call('state');
+  account.workspace = state.workspace;
+  assert.deepEqual(state.engines, []);
+  assert.equal(state.syntheticChat, undefined);
+  await plain.call('agent/launch', sample(), 503);
+  await plain.stop();
+
+  let server = await start(synthetic);
+  const { data: enabled } = await server.call('state');
+  assert.deepEqual(enabled.engines, ['Veritas']);
+  assert.equal(enabled.syntheticChat, true);
+  const thread = randomUUID();
+  const { data: saved } = await server.call('save', {
+    name: 'Fixture Owner', mutation: randomUUID(), revision: enabled.revision, version: enabled.version,
+    data: {
+      ...(enabled.shared ?? {}), ...enabled.prefs, projects: ['Fixture project'], types: ['Work'], templates: [], messages: [],
+      tasks: [{ id: 7, p: 0, s: 0, type: 0, bin: '', title: 'Fixture task', desc: '', date: '',
+        priority: 2, owner: -1, reviewer: -1, events: [], checks: [], minutes: 0, output: '' }],
+      chats: [{ id: thread, task: 7, project: 0, title: 'Fixture chat', messages: [] }],
+    },
+  });
+  const request = { ...sample(thread), task: 7 };
+  await server.call('agent/launch', request, 409);
+  const approved = await reviewed(server, request);
+  const { data: first } = await server.call('agent/launch', approved);
+  assert.equal(first.status, 'running');
+  const key = lookup(approved, first);
+  const completed = await settled(server, key);
+  assert.equal(completed.status, 'completed');
+  assert.equal(completed.reply, 'Fixture reply for review.');
+  assert.equal(completed.synthetic, true);
+  assert.deepEqual((await server.call('agent/launch', approved)).data, completed);
+  await server.call('agent/launch', { ...approved, messages: [{ role: 'user', content: 'Changed fixture' }] }, 409);
+  const { data: afterReply } = await server.call('state');
+  assert.equal(afterReply.revision, saved.revision);
+  assert.equal(afterReply.shared.tasks[0].title, 'Fixture task');
+  await server.stop();
+
+  server = await start({ ...synthetic, VERITAS_SYNTHETIC_CHAT_MODE: 'slow' });
+  const cancelled = await reviewed(server, sample());
+  const { data: queued } = await server.call('agent/launch', cancelled);
+  const queuedKey = lookup(cancelled, queued);
+  await server.call('agent/cancel', { ...queuedKey, attemptId: randomUUID() }, 404);
+  const { data: stopped } = await server.call('agent/cancel', queuedKey);
+  assert.equal(stopped.status, 'cancelled');
+  assert.deepEqual((await server.call('agent/status', queuedKey)).data, stopped);
+  const interrupted = await reviewed(server, sample());
+  const { data: launched } = await server.call('agent/launch', interrupted);
+  const launchedKey = lookup(interrupted, launched);
+  await server.stop('SIGKILL');
+
+  server = await start(synthetic);
+  const { data: recovered } = await server.call('agent/status', launchedKey);
+  assert.equal(recovered.status, 'interrupted');
+  assert.equal(recovered.attemptId, launched.attemptId);
+  assert.deepEqual((await server.call('agent/launch', interrupted)).data, recovered);
+  const limited = await reviewed(server, sample());
+  const { data: refusal } = await server.call('agent/launch', limited, 429);
+  assert.equal(refusal.error, 'Monthly run limit reached.');
+  await server.stop();
+
+  const observed = [];
+  let stalled = 0;
+  model = createServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const packet = JSON.parse(Buffer.concat(chunks));
+    assert.equal(request.method, 'POST');
+    assert.equal(request.url, '/v1/chat/completions');
+    assert.equal(request.headers.authorization, undefined);
+    assert.ok(['fixture-model', 'fixture-fast'].includes(packet.model));
+    assert.equal(packet.stream, false);
+    assert.equal(packet.max_tokens, 1024);
+    const text = packet.messages.at(-1).content;
+    observed.push(text);
+    if (text === 'stall') {
+      response.once('close', () => { stalled++; });
+      return;
+    }
+    if (text === 'quota') {
+      response.writeHead(429).end();
+      return;
+    }
+    if (text === 'unavailable') {
+      response.writeHead(404).end();
+      return;
+    }
+    if (text === 'timeout') {
+      response.writeHead(504).end();
+      return;
+    }
+    if (text === 'oversize') {
+      response.writeHead(200).end('x'.repeat(128_001));
+      return;
+    }
+    if (text === 'redirect') {
+      response.writeHead(307, { location: '/unexpected' }).end();
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.write('{"choices":[{"message":{"content":');
+    response.end('"Loopback work product."}}]}');
+  });
+  await new Promise((ready) => model.listen(0, '127.0.0.1', ready));
+  const endpoint = `http://127.0.0.1:${model.address().port}/v1/chat/completions`;
+  const configured = {
+    VERITAS_NATIVE_LOOPBACK_CHAT: '1',
+    VERITAS_MODEL_URL: endpoint,
+    VERITAS_MODEL_NAME: 'fixture-model',
+    VERITAS_HARNESS_URL: endpoint,
+    VERITAS_HARNESS_NAME: 'fixture-model',
+  };
+  server = await start(configured);
+  assert.deepEqual((await server.call('state')).data.engines, ['Veritas', 'My harness']);
+  async function useLoopback(text, options = {}) {
+    const request = await reviewed(server, {
+      ...sample(), ...options, messages: [{ role: 'user', content: text }],
+    }, false);
+    const { data } = await server.call('agent/launch', request);
+    return lookup(request, data);
+  }
+  const actual = await useLoopback('review fixture', { task: 7, threadId: thread, engine: 'My harness' });
+  const work = await settled(server, actual);
+  assert.equal(work.status, 'completed');
+  assert.equal(work.synthetic, false);
+  assert.equal(work.reply, 'Loopback work product.');
+  const { data: reviewState } = await server.call('state');
+  assert.equal(reviewState.revision, saved.revision);
+  const output = work.reply + '\n\nFrom My harness · Chat attempt ' + work.attemptId;
+  const { data: reviewedSave } = await server.call('save', {
+    name: 'Fixture Owner', mutation: randomUUID(), revision: reviewState.revision, version: reviewState.version,
+    data: { ...reviewState.shared, ...reviewState.prefs, tasks: [{ ...reviewState.shared.tasks[0], output }] },
+  });
+  const { data: reviewedState } = await server.call('state');
+  assert.equal(reviewedState.revision, reviewedSave.revision);
+  assert.equal(reviewedState.shared.tasks[0].output, output);
+  for (const [mode, notice] of [
+    ['quota', 'The provider reported a quota or rate limit.'],
+    ['unavailable', 'Agent unavailable. Check the connection and try again.'],
+    ['timeout', 'Agent request timed out.'],
+    ['oversize', 'Agent unavailable. Check the connection and try again.'],
+    ['redirect', 'Agent unavailable. Check the connection and try again.'],
+  ]) {
+    const result = await settled(server, await useLoopback(mode));
+    assert.equal(result.status, 'failed');
+    assert.equal(result.notice, notice);
+    assert.equal(result.reply, undefined);
+  }
+  const pending = await useLoopback('stall');
+  for (let count = 0; count < 20 && !observed.includes('stall'); count++) await pause(20);
+  assert.equal(observed.at(-1), 'stall');
+  assert.equal((await server.call('agent/cancel', pending)).data.status, 'cancelled');
+  for (let count = 0; count < 25 && stalled === 0; count++) await pause(20);
+  assert.equal(stalled, 1, 'Cancellation closes the loopback connection');
+  assert.deepEqual(observed, ['review fixture', 'quota', 'unavailable', 'timeout', 'oversize', 'redirect', 'stall']);
+  await server.stop();
+
+  const teamDirectory = join(directory, 'team');
+  const host = 'board-providers.fixture.ts.net';
+  const teamOwner = { username: 'fixture-owner', name: 'Fixture Team Owner', password: 'Fictional team owner phrase 23' };
+  const names = [teamDirectory, host, 'Fixture team', teamOwner.username];
+  const invoke = (action, args) => JSON.parse(execFileSync(binary, [action, ...args], {
+    env: { PATH: '/usr/bin:/bin' }, timeout: 10_000,
+  }));
+  const plan = invoke('plan-team', names);
+  const enrolled = invoke('enroll-team', [...names, plan.workspace]);
+  const activation = (await readFile(enrolled.keyFile, 'utf8')).trim();
+  const owner = {};
+  const teamOptions = { data: teamDirectory, identity: owner, host };
+  const teamConfiguration = {
+    VERITAS_NATIVE_LOOPBACK_CHAT: '1',
+    VERITAS_TEAM_MODEL_URL: endpoint,
+    VERITAS_TEAM_MODEL_NAME: 'fixture-model',
+    VERITAS_TEAM_MODEL_EXTRA_MODELS: 'fixture-fast',
+    VERITAS_TEAM_MODEL_MONTHLY_REQUESTS: '2',
+  };
+  server = await start(teamConfiguration, teamOptions);
+  const claimed = await server.call('recover', { ...teamOwner, code: activation });
+  Object.assign(owner, { cookie: claimed.cookie, actor: claimed.data.actor, workspace: plan.workspace });
+  const { data: originalModels } = await server.call('state');
+  const initialSettings = originalModels.workspaceChatSettings;
+  assert.deepEqual(originalModels.engines, ['Workspace model']);
+  assert.deepEqual(initialSettings.models, [
+    { model: 'fixture-model', approved: true }, { model: 'fixture-fast', approved: false },
+  ]);
+  const memberData = { username: 'fixture-member', name: 'Fixture Member', password: 'Fictional team member phrase 11' };
+  const { data: invitation } = await server.call('invite', {
+    username: memberData.username, label: memberData.name, role: 'member', verified: true,
+  });
+  await server.call('join', { ...memberData, code: invitation.code }, 200, {}, {});
+  const signedIn = await server.call('login', memberData, 200, {}, {});
+  const member = { cookie: signedIn.cookie, actor: signedIn.data.actor, workspace: plan.workspace };
+  assert.equal((await server.call('state', undefined, 200, {}, member)).data.workspaceChatSettings, undefined);
+  await server.call('chat/workspace-models', { revision: initialSettings.revision, models: ['fixture-fast'] }, 403, {}, member);
+  await server.call('agent/controls', { action: 'preview', engine: 'Workspace model:fixture-fast' }, 409, {}, member);
+  await server.call('chat/workspace-models', { revision: initialSettings.revision, models: ['wrong-model'] }, 400);
+  const active = await reviewed(server, {
+    ...sample(), engine: 'Workspace model', messages: [{ role: 'user', content: 'stall' }],
+  }, false);
+  const { data: activeReceipt } = await server.call('agent/launch', active);
+  const activeKey = lookup(active, activeReceipt);
+  for (let count = 0; count < 20 && observed.length < 8; count++) await pause(20);
+  assert.equal(observed.length, 8);
+  await server.call('agent/status', activeKey, 404, {}, member);
+  const { data: updated } = await server.call('chat/workspace-models', {
+    revision: initialSettings.revision, models: ['fixture-fast'],
+  });
+  assert.notEqual(updated.revision, initialSettings.revision);
+  assert.equal((await settled(server, activeKey)).status, 'cancelled');
+  await server.call('chat/workspace-models', { revision: initialSettings.revision, models: ['fixture-model'] }, 409);
+  const { data: memberState } = await server.call('state', undefined, 200, {}, member);
+  assert.deepEqual(memberState.engines, ['Workspace model:fixture-fast']);
+  assert.equal(memberState.workspaceChatModel, undefined);
+  const memberRequest = await reviewed(server, { ...sample(), engine: 'Workspace model:fixture-fast' }, false, member);
+  const memberResponse = await server.call('agent/launch', memberRequest, 200, {}, member);
+  assert.equal((await settled(server, lookup(memberRequest, memberResponse.data), member)).status, 'completed');
+  const denied = await reviewed(server, { ...sample(), engine: 'Workspace model:fixture-fast' }, false);
+  await server.call('agent/launch', denied, 429);
+  await server.stop();
+  server = await start(teamConfiguration, teamOptions);
+  assert.equal((await server.call('state')).data.workspaceChatSettings.revision, updated.revision);
+  assert.deepEqual((await server.call('state', undefined, 200, {}, member)).data.engines, ['Workspace model:fixture-fast']);
+  await server.stop();
+  console.log('RS12 native HTTP passed reviewed work product, cancellation, restart, replay, quotas, bounded loopback replies and team model approval.');
+} finally {
+  await Promise.all([...children].map((child) => new Promise((closed) => {
+    child.once('close', closed);
+    child.kill('SIGKILL');
+  })));
+  if (model) {
+    model.closeAllConnections();
+    await new Promise((closed) => model.close(closed));
+  }
+  await rm(directory, { recursive: true, force: true });
+}

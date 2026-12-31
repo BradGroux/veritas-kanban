@@ -2,11 +2,15 @@
 
 pub mod backup;
 pub mod collaboration;
+pub mod connections;
 mod commands;
 pub mod feed;
 pub mod git;
 pub mod jobs;
+pub mod media;
 mod plans;
+pub mod providers;
+pub mod workflows;
 mod reports;
 pub mod reviews;
 pub mod settings;
@@ -180,6 +184,11 @@ impl Store {
         collaboration::initialize(&tx)?;
         jobs::initialize(&tx)?;
         reviews::initialize(&tx)?;
+        media::initialize(&tx)?;
+        connections::initialize(&tx)?;
+        workflows::initialize(&tx)?;
+        providers::initialize(&tx)?;
+        backup::initialize(&tx)?;
         if tx.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))? < VERSION {
             tx.pragma_update(None, "user_version", VERSION)?;
         }
@@ -606,6 +615,7 @@ fn split_board(old_prefs: &Value, data: Value) -> Result<(Value, Value), TaskErr
 #[cfg(test)]
 mod tests {
     mod recovery;
+    mod scheduling;
     use super::*;
     use std::sync::Barrier;
     use std::thread;

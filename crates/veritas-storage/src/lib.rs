@@ -15,7 +15,7 @@ use rusqlite::{Connection, ErrorCode, OpenFlags};
 const DATABASE: &str = "veritas-rust.sqlite";
 const LEGACY_MARKERS: [&str; 3] = ["veritas.sqlite", "team-plan.json", ".restoring"];
 const APPLICATION_ID: i64 = 0x5652_4b53;
-const VERSION: i64 = 5;
+const VERSION: i64 = 6;
 const BUSY_TIMEOUT: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

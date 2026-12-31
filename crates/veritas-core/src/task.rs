@@ -126,7 +126,50 @@ const FIELDS: &[&str] = &[
     "sources",
 ];
 
+/// Imported journal entries go directly to the shared feed. Require the
+/// same field list and redaction rules as entries created here.
+pub fn valid_history_delta(delta: &Value) -> bool {
+    delta.as_object().is_some_and(|map| {
+        map.iter().all(|(key, pair)| {
+            (FIELDS.contains(&key.as_str())
+                || matches!(
+                    key.as_str(),
+                    "goalResult"
+                        | "delivery"
+                        | "galleryEntry"
+                        | "newlyBlocked"
+                        | "agentStatus"
+                        | "briefSubmission"
+                ))
+                && pair.as_array().is_some_and(|values| {
+                    values.len() == 2 && values.iter().all(|v| visible(key, Some(v)) == *v)
+                })
+        })
+    })
+}
+
 fn visible(key: &str, v: Option<&Value>) -> Value {
+    static GOAL: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^#[1-9][0-9]* · (Passed|Failed|Cancelled)( · Session [a-f0-9]{10})?$")
+            .expect("static goal label")
+    });
+    let Some(value) = v else { return Value::Null };
+    let valid = match key {
+        "galleryEntry" | "briefSubmission" => {
+            value.as_i64().is_some_and(|n| (1..=MAX_SAFE).contains(&n))
+        }
+        "agentStatus" => matches!(value.as_str(), Some("completed" | "failed")),
+        "newlyBlocked" => value == 1,
+        "goalResult" => value.as_str().is_some_and(|label| GOAL.is_match(label)),
+        _ => true,
+    };
+    if !valid {
+        return Value::Null;
+    }
+    if key == "goalResult" {
+        return value.clone();
+    }
+
     if matches!(
         key,
         "checks"
@@ -197,6 +240,23 @@ pub fn changes(
         }
     }
     let mut rows = Vec::new();
+    let prior_len = |field: &str| old.and_then(|b| b[field].as_array()).map_or(0, Vec::len);
+    let goal_index = prior_len("goalEvents");
+    let goal = &new["goalEvents"][goal_index];
+    let gallery_index = prior_len("gallery");
+    let entry = &new["gallery"][gallery_index];
+    let delivery = &new["deliveries"][prior_len("deliveries")];
+    let planned: HashSet<i64> = new["deliveries"]
+        .as_array()
+        .and_then(|all| {
+            all.iter()
+                .find(|r| r["kind"] == "preview" && r["id"] == delivery["delivery"])
+        })
+        .and_then(|plan| plan["items"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|item| item["id"].as_i64())
+        .collect();
     for task in tasks(new)? {
         let key = id(task)?;
         let before = prior.get(&key).copied();
@@ -206,6 +266,48 @@ pub fn changes(
             let b = field(task, name);
             if a != b {
                 delta[name] = json!([visible(name, a), visible(name, b)]);
+            }
+        }
+        if goal["kind"] == "record" && goal["task"] == key && goal["actor"] == actor {
+            let suffix = goal["run"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map(|run| format!(" · Session {}", run.chars().take(10).collect::<String>()))
+                .unwrap_or_default();
+            let label = json!(format!(
+                "#{} · {}{}",
+                goal_index + 1,
+                goal["outcome"].as_str().ok_or(TaskError)?,
+                suffix
+            ));
+            if visible("goalResult", Some(&label)) != label {
+                return Err(TaskError);
+            }
+            delta["goalResult"] = json!([null, label]);
+        }
+        if delivery["actor"] == actor && planned.contains(&key) {
+            delta["delivery"] = json!([null, visible("delivery", delivery.get("kind"))]);
+        }
+        if entry["actor"] == actor
+            && entry["withdraw"] != true
+            && entry["task"] == key
+            && entry["project"] == task["p"]
+        {
+            delta["galleryEntry"] = json!([null, gallery_index + 1]);
+        }
+        for (field, source, dest) in [
+            ("agentNotices", "status", "agentStatus"),
+            ("briefs", "edition", "briefSubmission"),
+        ] {
+            let start = before.and_then(|t| t[field].as_array()).map_or(0, Vec::len);
+            if let Some(items) = task[field].as_array()
+                && items.len() == start + 1
+                && (field != "briefs" || items[start]["kind"] == "submit")
+            {
+                let value = visible(dest, items[start].get(source));
+                if !value.is_null() {
+                    delta[dest] = json!([null, value]);
+                }
             }
         }
         let blocked = |t: &Value| t["block"].as_str().is_some_and(|s| !s.is_empty()) && t["s"] != 3;
@@ -222,6 +324,34 @@ pub fn changes(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn derived_history_checks_actor_edition_and_redaction() {
+        let old = json!({"tasks":[{"id":7,"p":1}]});
+        let board = json!({"tasks":[{"id":7,"p":1,"briefs":[{"kind":"submit","edition":2}],"agentNotices":[{"status":"completed"}],"block":"private"}],
+        "deliveries":[{"id":"one","actor":"a","kind":"preview","delivery":"one","items":[{"id":7}]}],
+        "gallery":[{"task":7,"project":1,"actor":"a"}],
+        "goalEvents":[{"actor":"a","task":7,"kind":"record","outcome":"Passed","run":"abcdef1234567890"}]});
+        let row = &changes(Some(&old), &board, "a", 2, 1).unwrap()[0];
+        let d = &row["delta"];
+        assert!(valid_history_delta(d));
+        assert_eq!(d["goalResult"][1], "#1 · Passed · Session abcdef1234");
+        for (key, value) in [
+            ("galleryEntry", json!(1)),
+            ("agentStatus", json!("completed")),
+            ("briefSubmission", json!(2)),
+            ("newlyBlocked", json!(1)),
+            ("delivery", json!("preview")),
+        ] {
+            assert_eq!(d[key][1], value);
+        }
+        assert!(changes(Some(&board), &board, "a", 3, 2).unwrap().is_empty());
+        assert!(!valid_history_delta(
+            &json!({"agentStatus":[null,"private"]})
+        ));
+        assert!(!valid_history_delta(
+            &json!({"goalResult":[null,"#1 · Passed · Session abcdef123456"]})
+        ));
+    }
     #[test]
     fn empty_boards_still_need_valid_lookups() {
         let board =

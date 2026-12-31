@@ -79,6 +79,11 @@ fn valid(note: &Value, kind: &str) -> bool {
     }
 }
 
+/// Validate an existing note's shape without treating it as a new write.
+pub fn valid_note(note: &Value) -> bool {
+    note["kind"].as_str().is_some_and(|kind| valid(note, kind))
+}
+
 pub(super) fn validate(
     old: Option<&Value>,
     board: &Value,

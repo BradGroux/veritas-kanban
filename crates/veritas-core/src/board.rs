@@ -285,6 +285,7 @@ pub fn validate(
         .map_err(|_| invalid("Check the task and board fields."))?;
     project::validate(old, next)?;
     imports::validate(old, next)?;
+    crate::migration::validate_provenance(old, next)?;
     relationships::validate(old, next)?;
     let role = usize::try_from(actor_slot)
         .ok()
