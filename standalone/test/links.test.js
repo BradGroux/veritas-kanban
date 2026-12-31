@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { storage, backupWorkspace, restoreWorkspace } from "../store.js";
-import { start, credentials, signup, synced } from "./support.js";
+import { start, credentials, synced, openBoard } from "./support.js";
 import { linkError } from "../public/links.js";
 
 const edge = (target, kind = "dependsOn") => ({ v: 1, kind, target });
@@ -215,11 +215,7 @@ for (const personal of [false, true])
         viewport: { width: personal ? 320 : 1280, height: 860 },
       });
       page.setDefaultTimeout(4500);
-      if (personal) {
-        await page.goto(server.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, server.url);
+      await openBoard(page, server.url, personal);
       const click = async (a) => {
         await page.click('[data-a="' + a + '"]:visible');
         await synced(page);

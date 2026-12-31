@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import { webkit } from "playwright";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { start, signup, synced } from "./support.js";
+import { start, signup, synced, watchPage } from "./support.js";
 
 async function setup(t, personal = true) {
   const server = await start();
@@ -10,9 +10,7 @@ async function setup(t, personal = true) {
   const browser = await browserFor(t, process.env.TEST_WEBKIT && webkit);
   const page = await (await browser.newContext()).newPage();
   page.setDefaultTimeout(4000);
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  t.after(() => assert.deepEqual(errors, []));
+  watchPage(t, page);
   if (personal) await page.goto(server.url + "/?personal");
   else await signup(page, server.url);
   await page.waitForSelector("header");

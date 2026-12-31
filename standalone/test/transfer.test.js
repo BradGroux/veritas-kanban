@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { mkdir, readFile } from "node:fs/promises";
-import { start, signup, synced, credentials } from "./support.js";
+import { start, synced, credentials, openBoard } from "./support.js";
 import { storage } from "../store.js";
 import { snapshot, validate } from "../public/transfer.js";
 
@@ -145,11 +145,7 @@ for (const personal of [false, true])
       page.setDefaultTimeout(6500);
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
-      if (personal) {
-        await page.goto(host.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, host.url);
+      await openBoard(page, host.url, personal);
       await page.keyboard.press("n");
       await page.fill(".screen [name=title]", "Original");
       await page.click(".screen button.primary");

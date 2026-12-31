@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { credentials, signup, start, synced } from "./support.js";
+import { credentials, signup, start, synced, openBoard } from "./support.js";
 
 async function capture(page, file) {
   if (!process.env.DIAGNOSTICS_DIR) return;
@@ -63,11 +63,7 @@ for (const personal of [false, true])
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       page.setDefaultTimeout(8000);
-      if (personal) {
-        await page.goto(host.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, host.url);
+      await openBoard(page, host.url, personal);
       await addTasks(page, 1);
       await inspect(page);
       const cursor = page.locator("vk-diagnostics [readonly]");

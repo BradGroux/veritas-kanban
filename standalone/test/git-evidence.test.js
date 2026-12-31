@@ -77,7 +77,7 @@ test("Exact commit, original committer offset, ambiguity, wrong type and moved c
   assert.match(failed.error, /unavailable/);
   assert.ok(!failed.error.includes(root));
 });
-import { launch, signup, start, synced } from "./support.js";
+import { launch, signup, start, synced, watchPage } from "./support.js";
 import { mkdir, readFile } from "node:fs/promises";
 test("Local link, inspect, copy and audited unlink with no status or path disclosure", async (t) => {
   const { root, hash } = repository(t);
@@ -92,9 +92,7 @@ test("Local link, inspect, copy and audited unlink with no status or path disclo
   const page = await browser.newPage({
     permissions: ["clipboard-read", "clipboard-write"],
   });
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  t.after(() => assert.deepEqual(errors, []));
+  watchPage(t, page);
   await signup(page, server.url);
   await page.click("header [data-a=new]");
   await page.fill(".screen [name=title]", "Check release notes");

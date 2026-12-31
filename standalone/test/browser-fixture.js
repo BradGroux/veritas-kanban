@@ -16,6 +16,16 @@ after(async () => {
   await browser?.close();
 });
 
+function observe(context) {
+  if (!process.env.VK_TEST_OBSERVE) return;
+  context.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.protocol === "file:") process.emit("veritas:test-input", url);
+    else if (url.hostname === "127.0.0.1" && /^\/[\w.-]*$/.test(url.pathname))
+      process.emit("veritas:test-input", "public" + (url.pathname === "/" ? "/index.html" : url.pathname));
+  });
+}
+
 export async function browserFor(t, webkit) {
   if (webkit) {
     const browser = await webkit.launch({ executablePath: process.env.TEST_WEBKIT });
@@ -32,12 +42,14 @@ export async function browserFor(t, webkit) {
     async newContext(options) {
       const context = await browser.newContext(options);
       owned.add(context);
+      observe(context);
       return context;
     },
     async newPage(options) {
       // Preserve Playwright's one-context-per-page and page.close() semantics.
       const page = await browser.newPage(options);
       owned.add(page.context());
+      observe(page.context());
       return page;
     },
   };

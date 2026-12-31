@@ -4,13 +4,7 @@ import assert from "node:assert/strict";
 import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import {
-  joinAsEli,
-  legacyRoomReads,
-  signup,
-  start,
-  synced,
-} from "./support.js";
+import { joinAsEli, legacyRoomReads, start, synced, watchPage, openBoard } from "./support.js";
 import { storage, restoreWorkspace } from "../store.js";
 
 async function fixture(t, personal = false) {
@@ -24,14 +18,8 @@ async function fixture(t, personal = false) {
     colorScheme: personal ? "dark" : "light",
   });
   page.setDefaultTimeout(8000);
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  t.after(() => assert.deepEqual(errors, []));
-  if (personal) {
-    await page.goto(host.url + "/?personal");
-    await page.waitForSelector("header");
-    await synced(page);
-  } else await signup(page, host.url);
+  watchPage(t, page);
+  await openBoard(page, host.url, personal);
   await page.evaluate(() => {
     for (let id = 1; id <= 54; id++)
       db.tasks.push({
