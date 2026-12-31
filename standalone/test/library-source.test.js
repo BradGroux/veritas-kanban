@@ -166,3 +166,38 @@ test('Workflow import rejects invalid JSON, then requires confirmation to replac
   await page.getByRole('heading', { name: 'Imported workflow', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => db.workflows[0].editions[0].edition), 1);
 });
+
+test('An agentic SOP draft preserves shared fields and requires fresh action approval', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  await page.goto(server.url + '/?personal');
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.evaluate(() => go('library', 1));
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  await click('New SOP');
+  await click('Start from scratch');
+  const fields = page.locator('fieldset:not([hidden])');
+  await fields.getByLabel('Procedure name').fill('Check the launch handoff');
+  await fields.locator('[name=text]').fill('Check the handoff date.');
+  await page.locator('select[name=format]').selectOption('agent');
+  assert.equal(await fields.getByLabel('Procedure name').inputValue(), 'Check the launch handoff');
+  assert.equal(await fields.locator('[name=text]').inputValue(), 'Check the handoff date.');
+  await fields.locator('[name=schema]').fill('{"type":"object","properties":{}}');
+  await fields.locator('[name=tools]').first().check();
+  const consent = page.getByLabel('Allow these actions in this edition');
+  await consent.check();
+  await click('Save SOP');
+  await click('Save private draft');
+  await click('Resume draft');
+  assert.equal(await fields.locator('[name=text]').inputValue(), 'Check the handoff date.');
+  await click('Publish SOP');
+  assert.equal(await consent.isChecked(), false);
+  await page.getByText('Review the added actions before publishing.', { exact: true }).waitFor();
+  await consent.check();
+  await click('Publish SOP');
+  await page.waitForFunction(() => procedures().some(sop =>
+    sop.name === 'Check the launch handoff' && sop.agent && sop.tools.length === 1));
+});
