@@ -65,6 +65,8 @@ See [the review record](https://github.com/BradGroux/veritas-kanban/issues/2565)
 
 ## Pull request lifecycle
 
+If several commits are ready for the same review, publish them together in one push. Each intermediate PR head can start CodeQL and Gitleaks, and cancellation still consumes runner time. Publish a separate revision whenever you need its check result, reviewer feedback or a checkpoint before proceeding. Verify the required checks on the exact final head before merging. See the [matched cancellation benchmarks](https://github.com/BradGroux/veritas-kanban/issues/2583).
+
 Use `hosted.mjs` for a closed interval of Security Gates workflow activity. It also reports provisioned vCPU-seconds for known public runner classes. This measures allocated capacity. Its feedback clock uses the last workflow update. GitHub can change that timestamp after completion. Use `lifecycle.mjs` to reconcile a repository inventory that spans the lifetime of each PR.
 
 ```sh
