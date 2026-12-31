@@ -222,12 +222,12 @@ export function setupSession(root, button, status, config) {
     video.width = 768;
     video.style.maxHeight = '65vh';
     video.style.maxWidth = '100%';
-    video.src = '/' + take.name + '.mp4';
+    video.src = take.videoURL ?? '/' + take.name + '.mp4';
     const track = document.createElement('track');
     track.kind = 'captions';
     track.srclang = 'en';
     track.label = 'English';
-    track.src = '/' + take.name + '.vtt';
+    track.src = take.captionsURL ?? '/' + take.name + '.vtt';
     video.append(track);
     const heading = document.createElement('h2');
     heading.textContent = 'Review browser recording · ' + Math.ceil(take.duration) + ' seconds';

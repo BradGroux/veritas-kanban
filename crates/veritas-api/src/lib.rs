@@ -4,6 +4,11 @@
 
 mod assets;
 pub use assets::demo_asset;
+
+/// Bind rehearsals to this exact edition of the embedded Personal shell.
+pub fn demo_asset_revision() -> &'static str {
+    env!("VK_DEMO_REVISION")
+}
 mod legacy;
 mod task;
 pub use task::run_rex_viewer;

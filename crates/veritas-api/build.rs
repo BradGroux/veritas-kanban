@@ -80,6 +80,7 @@ fn main() {
     )
     .unwrap();
     let revision = digest.finalize();
+    println!("cargo:rustc-env=VK_DEMO_REVISION={revision:x}");
     // Approved asset names contain only ASCII letters, digits, dash and dot.
     let assets = assets
         .iter()

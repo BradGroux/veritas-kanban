@@ -16,7 +16,7 @@ To prepare a plan in VERITAS, choose **Record demo** under **Project options**, 
 
 Use Tab and Shift+Tab to move between controls. Press Enter on a button or to expand **Test setup**. After adding or moving a step, type in **Button or field name**. During a run, press Enter on **Stop** to interrupt it. After a successful rehearsal, focus moves to **Record**.
 
-1. From the source checkout, open `standalone` with the project dependencies installed. You need Chrome, Playwright, FFmpeg and ffprobe. Run `npm run demo`.
+1. For the [Rust preview](rust/NATIVE.md), install Chrome, FFmpeg with libx264 and ffprobe. From the checkout root, run `cargo run --locked -p veritas-cli -- studio`. With a built binary, run `vk studio`. Keep the terminal open while recording. To compare with the earlier Node implementation, open `standalone` with Playwright and the project dependencies installed and run `npm run demo`.
 2. In **Test setup**, select a downloaded plan or use the fields to plan a walkthrough. Use `local` for the environment and `example` for the data set. Choose `project`, `library` or `task` for the start. The task is “Check launch pricing”.
 3. **Suggest steps** inspects a fresh copy of the selected starting page. Name visible controls in your goal. If you need to choose Next twice, include it twice and give each step its own expected result. Suggestions leave existing steps alone. Use **Add step** to extend a plan. If two labels overlap, name each action separately. If a control is unavailable, check the starting page before trying again. Review the captions and enter the result you expect after each action. To propose several steps, include the exact text you expect on screen. Try “Choose New task to see Create task, then fill in Task title to see Launch schedule, then choose Create task to see Add subtask”. The first control must be visible. Rehearsal checks controls that appear later. For a first run, use `project` and 1280 × 800. Enter a goal and audience. If you used **Suggest steps**, compare the steps with the three rows below and change the input name to `title`. If the plan is empty, choose **Add step** for each row. Use the exact labels shown in the app.
 
@@ -34,7 +34,7 @@ Use Tab and Shift+Tab to move between controls. Press Enter on a button or to ex
 
 ### Recover an interrupted take
 
-Reopen Studio with `npm run demo`. Under **Unsaved recordings**, check the time and number of verified steps. If you see **No readable checkpoint**, you can only delete that copy and record a new take.
+Reopen Studio with `vk studio` or the same source command you used earlier. Under **Unsaved recordings**, check the time and number of verified steps. If you see **No readable checkpoint**, you can only delete that copy and record a new take.
 
 If Studio verified at least one step, choose **Recover draft**. Open the new `recovered-draft-…` folder in your home directory. It contains `draft.mp4`, `captions.vtt`, a timed list of verified steps in `steps.txt` and a note in `README.txt`. The note lists the step count and, when available, the fingerprint of the recorded app files, plan edition and screen settings. Older recovery notes call this app fingerprint “Browser build”. Studio removes the working copy after a successful recovery. If saving fails, you can retry. Rehearse and record again to create a guide and completion receipt.
 
@@ -60,9 +60,9 @@ If a personal restore stops, reopen VERITAS in the same browser profile. VERITAS
 
 ## Try a form from a different web app
 
-From `standalone`, run `npm run demo -- examples/request/app.json`. The studio opens a disposable copy of a request form. It lists visible controls without submitting the form.
+From the checkout root, run `vk studio standalone/examples/request/app.json`. For the Node comparison, run `npm run demo -- examples/request/app.json` from `standalone`. The studio opens a disposable copy of a request form. It lists visible controls without submitting the form.
 
-1. Open **Test setup** and load `examples/request/plan.json`.
+1. Open **Test setup** and load `standalone/examples/request/plan.json` from the checkout root.
 2. Enter **Delivery** for method and **12 Example Lane** for address.
 3. Choose **Rehearse**. The address appears only when you choose delivery. Choosing pickup instead stops the rehearsal because the expected field never appears.
 4. Record the three steps, play the result and check that the last frame shows **Request saved**. Nothing goes to a supplier.

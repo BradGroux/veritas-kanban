@@ -291,3 +291,11 @@ For connection storage on Darwin, build with `cargo test --release --locked -p v
 The default JSON limit is 8 MiB. `VERITAS_SAVE_MIB` accepts whole numbers from 8 through 64. Only `POST /api/save` and `POST /api/workspace` with a current session can use the higher limit. Caller requests, including named operations, are limited to 128 KiB. Oversized bodies return HTTP 413.
 
 Run `node scripts/rust-reference/body-limits.mjs "$PWD/target/debug/vk"` after the local build. The fixture compares both hosts with a 9 MiB allowance, exact and over-limit bodies, fixed lengths and streamed input. It checks that a rejected write leaves the revision unchanged and a replay returns the same receipt.
+
+## Record a local walkthrough
+
+The [Studio guide](../LOCAL-DEMO-STUDIO.md) covers the editable launch plan and a separate fictional form. Run `vk studio` with Chrome, FFmpeg and ffprobe available locally. The planner and player use separate temporary browser profiles. The planner runs only the embedded app. The player can load a declared local fixture. Neither needs a listening VERITAS server. The team capture command remains limited to its two fixed scenes.
+
+The native preview accepts up to 100 steps. It stops at 30,000 images, one hour of encoded playback or a 512 MiB video. Keep free disk space for the JPEG frames as well as the movie. Each encoder or duration check has a three-minute timeout. Verified frames live in `~/.veritas-demo-recovery` until saved, recovered or discarded. A forced process termination can leave hidden staging files. Keep the original plan and check recovery before removing any files.
+
+For the desktop fixture run `cargo test --locked --offline -j 2 -p veritas-cli --bin vk studio:: -- --include-ignored --test-threads=1`. The launch-plan test checks three caption cues in the player, the exported video and repeat save. The dark form test stops after one verified step and checks the recovered video and caption. These use disposable destinations. They do not certify a signed Mac app or a recording of the desktop.

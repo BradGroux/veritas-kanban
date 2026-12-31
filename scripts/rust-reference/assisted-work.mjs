@@ -99,7 +99,7 @@ console.log(JSON.stringify({
   companions: commands,
   unverifiedCoverage: [
     { criteria: ['PRD-3', 'M02-A', 'M02-B', 'M02-C', 'M03-C', 'M04-A', 'M04-B', 'M05-A', 'P06-2', 'P06-3'],
-      gap: 'Native fixed-sample capture and native one-step rehearsal do not expose the adjustable local Studio recording and export flow.' },
+      gap: 'Compare every retained Studio fixture against the configurable native player on the candidate. The local launch and interruption checks cover only the named journeys.' },
     { criteria: ['P04-3'], gap: 'External report delivery is manual. Automatic delivery is outside the qualified local route.' },
     { criteria: ['P08-1', 'P08-2', 'P08-3'], gap: 'Browser controls and permission denial do not qualify live native audio or speech hardware.' },
     { criteria: ['Q01-C'], gap: 'Obtain exact signed direct and Store Mac builds and accessible media evidence before closing the original case.' },

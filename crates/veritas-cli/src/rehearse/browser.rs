@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     env, fs,
     net::{Ipv4Addr, TcpListener},
     path::{Path, PathBuf},
@@ -18,9 +19,10 @@ const CHROME: &str =
     "Could not start local Chrome. Set VERITAS_CHROME to its absolute executable path.";
 const OFFLINE: &str = "Could not inspect the offline test page.";
 const INSPECT: &str = include_str!("inspect.js");
-const DEMO_ORIGIN: &str = "http://127.0.0.1:7831";
+pub(crate) const DEMO_ORIGIN: &str = "http://127.0.0.1:7831";
 const DEMO_ENTRY: &str = "http://127.0.0.1:7831/?personal";
 const DEMO_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const STUDIO_CSP: &str = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 struct Chrome {
@@ -58,7 +60,7 @@ fn executable() -> Result<PathBuf, String> {
 }
 
 impl Chrome {
-    async fn launch() -> Result<(Self, String), String> {
+    async fn launch(headless: bool) -> Result<(Self, String), String> {
         let profile = tempfile::tempdir().map_err(|_| CHROME)?;
         // Holding a listening socket with no handler makes every proxy request
         // fail closed. DevTools only connects to the browser's separate port.
@@ -68,9 +70,14 @@ impl Chrome {
             sink.local_addr().map_err(|_| CHROME)?
         );
         let path = profile.path().to_str().ok_or(CHROME)?;
-        let child = Command::new(executable()?)
+        let mut command = Command::new(executable()?);
+        command.arg(if headless {
+            "--headless=new"
+        } else {
+            "--no-startup-window"
+        });
+        command
             .args([
-                "--headless=new",
                 "--disable-gpu",
                 "--disable-background-networking",
                 "--disable-component-update",
@@ -87,8 +94,11 @@ impl Chrome {
                 "--disable-dev-shm-usage",
             ])
             .arg(proxy)
-            .arg(format!("--user-data-dir={path}"))
-            .arg("about:blank")
+            .arg(format!("--user-data-dir={path}"));
+        if headless {
+            command.arg("about:blank");
+        }
+        let child = command
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -127,6 +137,8 @@ impl Chrome {
 enum Fixture {
     Single(Option<String>),
     Demo,
+    Planner,
+    Studio(Option<BTreeMap<String, Vec<u8>>>),
 }
 
 pub(crate) struct Browser {
@@ -137,6 +149,7 @@ pub(crate) struct Browser {
     fixture: Fixture,
     context: Option<i64>,
     blocked: bool,
+    closed: bool,
     _chrome: Chrome,
 }
 
@@ -151,15 +164,63 @@ impl Browser {
     }
 
     pub(crate) async fn open_demo(dark: bool) -> Result<Self, String> {
-        Self::open_fixture(DEMO_ENTRY.into(), Fixture::Demo, Some(dark)).await
+        Self::open_fixture(DEMO_ENTRY.into(), Fixture::Demo, Some((1180, 820, dark))).await
+    }
+
+    pub(crate) async fn open_planner() -> Result<Self, String> {
+        Self::open_fixture(
+            DEMO_ENTRY.into(),
+            Fixture::Planner,
+            Some((1280, 800, false)),
+        )
+        .await
+    }
+
+    pub(crate) fn planner_closed(&mut self) -> bool {
+        self.closed
+            || self
+                ._chrome
+                .child
+                .try_wait()
+                .is_ok_and(|exit| exit.is_some())
+    }
+
+    pub(crate) async fn open_studio(
+        entry: &str,
+        files: Option<&BTreeMap<String, Vec<u8>>>,
+        width: u32,
+        height: u32,
+        dark: bool,
+    ) -> Result<Self, String> {
+        let entry_url = if let Some(files) = files {
+            let total = files.values().map(Vec::len).sum::<usize>();
+            if files.is_empty()
+                || files.len() > 100
+                || total > 20 * 1024 * 1024
+                || !entry.ends_with(".html")
+                || !files.contains_key(entry)
+                || files.keys().any(|name| !studio_file(name))
+            {
+                return Err(DESTINATION.into());
+            }
+            format!("{DEMO_ORIGIN}/{entry}")
+        } else {
+            DEMO_ENTRY.to_owned()
+        };
+        Self::open_fixture(
+            entry_url,
+            Fixture::Studio(files.cloned()),
+            Some((width, height, dark)),
+        )
+        .await
     }
 
     async fn open_fixture(
         target_url: String,
         fixture: Fixture,
-        theme: Option<bool>,
+        display: Option<(u32, u32, bool)>,
     ) -> Result<Self, String> {
-        let (chrome, socket) = Chrome::launch().await?;
+        let (chrome, socket) = Chrome::launch(!matches!(fixture, Fixture::Planner)).await?;
         let (socket, _) = connect_async(socket).await.map_err(|_| CHROME)?;
         let mut browser = Self {
             socket,
@@ -169,6 +230,7 @@ impl Browser {
             fixture,
             context: None,
             blocked: false,
+            closed: false,
             _chrome: chrome,
         };
         let isolated = browser
@@ -186,13 +248,11 @@ impl Browser {
                 false,
             )
             .await?;
-        let created = browser
-            .command(
-                "Target.createTarget",
-                json!({"url":"about:blank","browserContextId":context}),
-                false,
-            )
-            .await?;
+        let mut destination = json!({"url":"about:blank","browserContextId":context});
+        if matches!(browser.fixture, Fixture::Planner) {
+            destination["newWindow"] = json!(true);
+        }
+        let created = browser.command("Target.createTarget", destination, false).await?;
         let target = created["targetId"].as_str().ok_or(OFFLINE)?;
         let attached = browser
             .command(
@@ -229,20 +289,25 @@ impl Browser {
                 true,
             )
             .await?;
-        if let Some(dark) = theme {
-            // The packaged browser shell may have an optional WASM binding.
-            // Keep the fixed sample on its established offline fallback.
-            browser
-                .command(
-                    "Page.addScriptToEvaluateOnNewDocument",
-                    json!({"source":"Object.defineProperty(globalThis, 'WebAssembly', {value:undefined});"}),
-                    true,
-                )
-                .await?;
+        if let Some((width, height, dark)) = display {
+            if matches!(
+                browser.fixture,
+                Fixture::Demo | Fixture::Planner | Fixture::Studio(None)
+            ) {
+                // The packaged sample stays on its established offline fallback
+                // even if the build also embeds the optional WASM binding.
+                browser
+                    .command(
+                        "Page.addScriptToEvaluateOnNewDocument",
+                        json!({"source":"Object.defineProperty(globalThis, 'WebAssembly', {value:undefined});"}),
+                        true,
+                    )
+                    .await?;
+            }
             browser
                 .command(
                     "Emulation.setDeviceMetricsOverride",
-                    json!({"width":1180,"height":820,"deviceScaleFactor":1,"mobile":false}),
+                    json!({"width":width,"height":height,"deviceScaleFactor":1,"mobile":false}),
                     true,
                 )
                 .await?;
@@ -324,6 +389,8 @@ impl Browser {
                 let value: Value = serde_json::from_str(&text).map_err(|_| OFFLINE)?;
                 if value["id"] == id {
                     if value.get("error").is_some() {
+                        #[cfg(test)]
+                        eprintln!("CDP {method}: {}", value["error"]);
                         return Err(OFFLINE.into());
                     }
                     return Ok(value["result"].clone());
@@ -331,12 +398,17 @@ impl Browser {
                 self.event(&value).await?;
             }
         }
+        self.closed = true;
         Err(OFFLINE.into())
     }
 
     async fn event(&mut self, event: &Value) -> Result<(), String> {
         let params = &event["params"];
         match event["method"].as_str().unwrap_or("") {
+            "Target.detachedFromTarget" if params["sessionId"] == self.session => {
+                self.closed = true;
+            }
+            "Inspector.detached" if event["sessionId"] == self.session => self.closed = true,
             "Fetch.requestPaused" => {
                 let id = &params["requestId"];
                 if let Some((body, mime, policy)) = self.fixture_response(params) {
@@ -346,7 +418,13 @@ impl Browser {
                             {"name":"Permissions-Policy","value":"microphone=(), camera=(), geolocation=(), clipboard-read=(), clipboard-write=()"}]
                     }),true).await?;
                 } else {
-                    self.blocked = true;
+                    // Chrome may request the optional site icon on a fictional page.
+                    // It still gets no response and never leaves the browser.
+                    if !matches!(self.fixture, Fixture::Studio(_))
+                        || params["request"]["url"] != format!("{DEMO_ORIGIN}/favicon.ico")
+                    {
+                        self.blocked = true;
+                    }
                     self.send(
                         "Fetch.failRequest",
                         json!({"requestId":id,"errorReason":"BlockedByClient"}),
@@ -367,7 +445,15 @@ impl Browser {
             | "Page.downloadWillBegin" => self.blocked = true,
             "Log.entryAdded" if params["entry"]["source"] == "security" => self.blocked = true,
             "Page.frameRequestedNavigation" if params["url"] != self.target_url => {
-                self.blocked = true
+                let allowed = matches!(&self.fixture, Fixture::Studio(Some(files))
+                    if params["url"].as_str().and_then(studio_path)
+                        .is_some_and(|name| name.ends_with(".html") && files.contains_key(name)));
+                if !allowed {
+                    self.blocked = true;
+                }
+            }
+            "Page.frameAttached" if matches!(self.fixture, Fixture::Studio(_)) => {
+                self.blocked = true;
             }
             _ => {}
         }
@@ -386,7 +472,9 @@ impl Browser {
                 Some((snapshot.take()?, "text/html; charset=utf-8", CSP))
             }
             Fixture::Single(_) => None,
-            Fixture::Demo if url == DEMO_ENTRY && params["resourceType"] == "Document" => {
+            Fixture::Demo | Fixture::Planner | Fixture::Studio(None)
+                if url == DEMO_ENTRY && params["resourceType"] == "Document" =>
+            {
                 let (_, bytes) = veritas_api::demo_asset("/")?;
                 let html = std::str::from_utf8(bytes).ok()?.replacen(
                     "<html lang=",
@@ -395,34 +483,92 @@ impl Browser {
                 );
                 Some((STANDARD.encode(html), "text/html; charset=utf-8", DEMO_CSP))
             }
-            Fixture::Demo if params["resourceType"] != "Document" => {
+            Fixture::Demo | Fixture::Planner | Fixture::Studio(None)
+                if params["resourceType"] != "Document" =>
+            {
                 let path = url.strip_prefix(DEMO_ORIGIN)?.strip_prefix('/')?;
                 let (mime, bytes) = veritas_api::demo_asset(&format!("/{path}"))?;
                 Some((STANDARD.encode(bytes), mime, DEMO_CSP))
             }
-            Fixture::Demo => None,
+            Fixture::Demo | Fixture::Planner | Fixture::Studio(None) => None,
+            Fixture::Studio(Some(files)) => {
+                let name = studio_path(url)?;
+                if params["resourceType"] == "Document" && !name.ends_with(".html") {
+                    return None;
+                }
+                Some((
+                    STANDARD.encode(files.get(name)?),
+                    studio_mime(name)?,
+                    STUDIO_CSP,
+                ))
+            }
         }
     }
 
-    pub(crate) async fn evaluate_demo(&mut self, expression: &str) -> Result<Value, String> {
-        if !matches!(self.fixture, Fixture::Demo) || self.blocked {
-            return Err(DESTINATION.into());
-        }
-        let result = self
+    pub(crate) async fn studio_evaluate(&mut self, expression: &str) -> Result<Value, String> {
+        self.require_studio()?;
+        let tree = self.command("Page.getFrameTree", json!({}), true).await?;
+        let frame = tree["frameTree"]["frame"]["id"].as_str().ok_or(OFFLINE)?;
+        let world = self
             .command(
-                "Runtime.evaluate",
-                json!({"expression":expression,"returnByValue":true,"contextId":self.context}),
+                "Page.createIsolatedWorld",
+                json!({"frameId":frame,"worldName":"veritas-studio"}),
                 true,
             )
             .await?;
-        if self.blocked || result.get("exceptionDetails").is_some() {
+        let id = world["executionContextId"].as_i64().ok_or(OFFLINE)?;
+        let response = self
+            .command(
+                "Runtime.evaluate",
+                json!({"expression":expression,"returnByValue":true,"contextId":id}),
+                true,
+            )
+            .await?;
+        self.require_studio()?;
+        if response.get("exceptionDetails").is_some() {
+            #[cfg(test)]
+            eprintln!("Studio evaluation: {}", response["exceptionDetails"]);
+            return Err(OFFLINE.into());
+        }
+        Ok(response["result"]["value"].clone())
+    }
+
+    pub(crate) async fn studio_pointer(&mut self, x: f64, y: f64) -> Result<(), String> {
+        self.require_studio()?;
+        self.command(
+            "Input.dispatchMouseEvent",
+            json!({"type":"mouseMoved","x":x,"y":y}),
+            true,
+        )
+        .await?;
+        self.require_studio()
+    }
+
+    fn require_studio(&self) -> Result<(), String> {
+        if !matches!(self.fixture, Fixture::Studio(_)) || self.blocked {
+            return Err(DESTINATION.into());
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn evaluate_demo(&mut self, expression: &str) -> Result<Value, String> {
+        if !matches!(self.fixture, Fixture::Demo | Fixture::Planner) || self.blocked || self.closed
+        {
+            return Err(DESTINATION.into());
+        }
+        let mut arguments = json!({"expression":expression,"returnByValue":true});
+        if matches!(self.fixture, Fixture::Demo) {
+            arguments["contextId"] = json!(self.context);
+        }
+        let result = self.command("Runtime.evaluate", arguments, true).await?;
+        if self.blocked || self.closed || result.get("exceptionDetails").is_some() {
             return Err(OFFLINE.into());
         }
         Ok(result["result"]["value"].clone())
     }
 
     pub(crate) async fn capture_demo(&mut self) -> Result<Vec<u8>, String> {
-        if !matches!(self.fixture, Fixture::Demo) || self.blocked {
+        if !matches!(self.fixture, Fixture::Demo | Fixture::Studio(_)) || self.blocked {
             return Err(DESTINATION.into());
         }
         let result = self
@@ -519,5 +665,33 @@ impl Browser {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         Err("Check the destination receipt.".into())
+    }
+}
+
+fn studio_path(url: &str) -> Option<&str> {
+    let name = url.strip_prefix(DEMO_ORIGIN)?.strip_prefix('/')?;
+    let name = name.split(['?', '#']).next()?;
+    studio_file(name).then_some(name)
+}
+
+fn studio_file(name: &str) -> bool {
+    name.as_bytes()
+        .first()
+        .is_some_and(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+        && studio_mime(name).is_some()
+}
+
+fn studio_mime(name: &str) -> Option<&'static str> {
+    match name.rsplit_once('.')?.1 {
+        "html" => Some("text/html; charset=utf-8"),
+        "js" => Some("text/javascript; charset=utf-8"),
+        "css" => Some("text/css; charset=utf-8"),
+        "svg" => Some("image/svg+xml"),
+        "png" => Some("image/png"),
+        "woff2" => Some("font/woff2"),
+        _ => None,
     }
 }

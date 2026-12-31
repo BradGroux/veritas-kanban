@@ -27,7 +27,7 @@ rusqlite.workspace = true
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
-rustix = { version = "1", features = ["process"] }
+rustix = { version = "1", features = ["process", "fs"] }
 form_urlencoded.workspace = true
 serde.workspace = true
 time.workspace = true
