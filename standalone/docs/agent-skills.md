@@ -18,7 +18,7 @@ flowchart LR
 
 Following [Anthropic’s skill authoring guidance](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices), start with a real request and a measurable result. Use up to 64 lowercase letters and digits, including any single hyphens between words. The name cannot contain `anthropic` or `claude`. Write a third-person description of what the skill does and when to use it. Keep it within 1,024 characters and leave out angle brackets.
 
-VERITAS allows 32,000 characters for instructions. Aim for fewer than 500 lines. Include only context the agent needs, state what evidence counts and show a short worked example. Put long policies in References and tell the reader when to consult each one. Use exact steps where mistakes are costly and leave room for judgment in writing tasks.
+VERITAS allows 32,000 characters for instructions and 8,000 each for examples and test cases. Aim for fewer than 500 lines. Include only context the agent needs, state what evidence counts and show a short worked example. Put long policies in References and tell the reader when to consult each one. Use exact steps where mistakes are costly and leave room for judgment in writing tasks.
 
 ## Example SKILL.md
 

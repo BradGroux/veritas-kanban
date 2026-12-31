@@ -47,6 +47,8 @@ Open **Library → Workflows → New workflow**. Name the workflow, add steps in
 
 Open **Workflows** from a task's **Task actions** menu, a project's options menu or Chat. In Settings → Automation, choose **Library workflows**. These entries read the same workspace definitions. Archive a workflow to remove it from the pickers. Restore it from Library when needed again.
 
+Use **Open workflow** to import a workflow JSON file up to 64 KiB. Review the name before replacing the current draft. **Download workflow** exports the definition, including its steps and trigger. Example values, run records and credentials stay in VERITAS.
+
 Choose **Copy workflow link** to share the saved workflow with someone who can sign in to the same workspace.
 
 ## Run or schedule a saved workflow

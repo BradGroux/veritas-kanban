@@ -495,8 +495,11 @@ export function openAutomation(webhook, library) {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
+    if (f.size > 65536) {
+      status.textContent = 'Choose a workflow file up to 64 KiB. The current draft is unchanged.';
+      return;
+    }
     try {
-      if (f.size > 65536) throw Error('Choose a workflow under 64 KiB.');
       const next = JSON.parse(await f.text());
       compile(next);
       if (!root.isConnected) return;

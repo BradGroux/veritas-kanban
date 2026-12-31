@@ -4,7 +4,7 @@ export function referenceSource(root) {
   const box = document.createElement('details');
   box.className = 'project-guide';
   box.innerHTML = `<summary>Add source excerpts ${I('ChevronDown')}</summary><div class="stack">
- <p>Select a text file or a local JSON preview from <code>vk extract</code>. Save only material everyone on this board may read.</p>
+ <p>Choose a UTF-8 text file or a JSON preview from <code>vk extract</code>, up to 2 MiB and 1,000 excerpts. Save only material everyone on this board may read.</p>
  <label class="field">Source preview<input type="file" accept=".txt,.md,.json"></label>
  <div data-parts class="stack"></div><p role="status"></p>
  <div class="wrap"><button class="border" type="button" hidden>Add selected excerpts</button><button type="button">Clear preview</button></div></div>`;

@@ -183,6 +183,9 @@ test('Workflow import rejects invalid JSON, then requires confirmation to replac
   const name = page.getByLabel('Workflow name');
   await name.fill('Current draft');
   const file = page.locator('[data-file]');
+  await file.setInputFiles({ name: 'oversized.json', mimeType: 'application/json', buffer: Buffer.alloc(65537, 32) });
+  await page.getByText('Choose a workflow file up to 64 KiB. The current draft is unchanged.').waitFor();
+  assert.equal(await name.inputValue(), 'Current draft');
   await file.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"steps":[]}') });
   await page.getByText('Choose a valid workflow file. The current draft is unchanged.').waitFor();
   assert.equal(await name.inputValue(), 'Current draft');
