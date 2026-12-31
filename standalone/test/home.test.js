@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { start, launch, signup, synced, credentials } from "./support.js";
+import { start, signup, synced, credentials } from "./support.js";
 
 for (const personal of [false, true])
   test(
@@ -250,12 +250,9 @@ for (const personal of [true, false])
     "Home opens the next check, results and optional guide at " +
       (personal ? 320 : 1440),
     async (t) => {
-      const host = await start(),
-        browser = await launch();
-      t.after(async () => {
-        await browser.close();
-        await host.close();
-      });
+      const host = await start();
+      t.after(() => host.close());
+      const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 320 : 1440, height: 900 },
         colorScheme: personal ? "dark" : "light",

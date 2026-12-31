@@ -1,7 +1,8 @@
+import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webkit } from "playwright";
-import { submitLogin, start, launch, signup, synced, credentials } from "./support.js";
+import { submitLogin, start, signup, synced, credentials } from "./support.js";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -13,11 +14,7 @@ for (const engine of process.env.TEST_WEBKIT
     async (t) => {
       const server = await start({ NODE_ENV: "production" });
       t.after(() => server.close());
-      const browser =
-        engine === "chrome"
-          ? await launch()
-          : await webkit.launch({ executablePath: process.env.TEST_WEBKIT });
-      t.after(() => browser.close());
+      const browser = await browserFor(t, engine === "webkit" && webkit);
       const owner = await browser.newPage();
       await signup(owner, server.url);
       await owner.close();
@@ -119,8 +116,7 @@ for (const engine of process.env.TEST_WEBKIT
 test("Personal HTML reading view works offline and closes with the task", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const browser = await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t);
   const page = await browser.newPage({ colorScheme: "dark" });
   page.setDefaultTimeout(6000);
   await page.goto(server.url + "/?personal");

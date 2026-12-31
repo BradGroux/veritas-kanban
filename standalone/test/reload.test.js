@@ -1,15 +1,13 @@
+import { browserFor } from "./browser-fixture.js";
 import { webkit } from "playwright";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { launch, start, signup, synced } from "./support.js";
+import { start, signup, synced } from "./support.js";
 
 async function setup(t, personal = true) {
   const server = await start();
   t.after(() => server.close());
-  const browser = process.env.TEST_WEBKIT
-    ? await webkit.launch({ executablePath: process.env.TEST_WEBKIT })
-    : await launch();
-  t.after(() => browser.close());
+  const browser = await browserFor(t, process.env.TEST_WEBKIT && webkit);
   const page = await (await browser.newContext()).newPage();
   page.setDefaultTimeout(4000);
   const errors = [];

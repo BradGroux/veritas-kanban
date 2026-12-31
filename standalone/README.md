@@ -282,7 +282,7 @@ Launch `node link-client.js mcp --assignments` to also expose `get_task_assignme
 
 ## Verification
 
-For repeated Chrome cases in a Node test file, use `await browserFor(t)` from `test/browser-fixture.js`. Each call to `newPage()` gets its own profile. Use `newContext()` when several tabs need the same profile. Open additional profiles through the fixture so the test closes them on exit. Only the Chrome process survives between cases, and Node closes it at the end of the file. Keep `launch()` from `test/support.js` for process restarts, dedicated browsers and engine comparisons. Keep the default file isolation enabled.
+For repeated Chrome cases in a Node test file, use `await browserFor(t)` from `test/browser-fixture.js`. Each call to `newPage()` gets its own profile. Use `newContext()` when several tabs need the same profile. Open additional profiles through the fixture so the test closes them on exit. Only the Chrome process survives between cases, and Node closes it at the end of the file. Use `browserFor(t, webkit)` for a dedicated WebKit run with `TEST_WEBKIT` set. Keep `launch()` from `test/support.js` for process restarts and other cases that need their own Chrome process. Keep the default file isolation enabled.
 
 Run the complete suite when a change affects shared setup or its dependencies are unclear. The [verification measurements](https://github.com/BradGroux/veritas-kanban/issues/2551) separate local browser setup from hosted check times.
 
