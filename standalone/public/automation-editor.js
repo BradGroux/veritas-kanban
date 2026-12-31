@@ -16,13 +16,18 @@ const starter = () => ({
 });
 export function openAutomation(webhook, library) {
   const saved = library?.record;
-  const editable = library?.source === 'library' && !cannotEditBoard() && !saved?.archived;
+  const historical = library?.edition;
+  const editable = !historical && library?.source === 'library' && !cannotEditBoard() && !saved?.archived;
 
   show(
-    library ? (saved ? saved.editions.at(-1).name : 'New workflow') : 'Workflow preview',
+    library ? (historical ? historical.name + ' · Edition ' + historical.edition : saved ? saved.editions.at(-1).name : 'New workflow') : 'Workflow preview',
     `<div class="library-form stack">
  <p>Preview the steps locally. This does not change tasks or contact an agent.</p>
- <div class="wrap"><button class="border" data-open>Open workflow</button><input hidden type="file" accept=".json" data-file><button class="border" data-save>Download workflow</button>${saved && !saved.archived ? '<button class="border" data-copy-link>Copy workflow link</button>' : ""}${editable ? `<button class="primary" data-store>${saved ? "Save new edition" : "Save workflow"}</button>` : ""}</div>
+ <div class="wrap"><button class="border" data-open>Open workflow</button><input hidden type="file" accept=".json" data-file><button class="border" data-save>Download workflow</button>${saved && !saved.archived && !historical ? '<button class="border" data-copy-link>Copy workflow link</button>' : ""}${editable ? `<button class="primary" data-store>${saved ? "Save new edition" : "Save workflow"}</button>` : ""}</div>
+ ${saved && !historical && saved.editions.length > 1
+    ? `<details class="project-guide"><summary>Previous editions</summary><div class="wrap">${saved.editions.slice(0,-1).map(item =>
+      btn("openLibraryWorkflow:history:" + saved.id + ":" + item.edition, "Edition " + item.edition, "", "border")
+    ).join("")}</div></details>` : ""}
  <label class="field">Workflow name<input maxlength="120" data-name></label>
  <div class="wrap"><label class="field">Start<select data-trigger></select></label><label class="field">Edition<input type="number" min="1" max="1000000" data-edition></label></div>
  <div class="bar"><h2>Steps</h2><div class="tabs" aria-label="Workflow view"><button data-view="map">Map</button><button data-view="list">List</button></div></div>
@@ -34,7 +39,7 @@ export function openAutomation(webhook, library) {
  <label class="check"><input type="checkbox" data-ready>Ready for review</label>
  <div class="wrap"><button class="primary" data-test>Preview workflow</button><button data-clear>Clear preview</button></div>
  <small>Preview progress stays in this tab. Download the workflow to keep its steps without example values.</small>
- <p role="status"></p><div data-report class="stack"></div></section><section hidden class="section stack" data-exercise></section>${saved && !browserBoard && !cannotEditBoard() ? '<section class="section stack" data-schedules></section>' : ''}</div>`
+ <p role="status"></p><div data-report class="stack"></div></section><section hidden class="section stack" data-exercise></section>${saved && !historical && !browserBoard && !cannotEditBoard() ? '<section class="section stack" data-schedules></section>' : ''}</div>`
   );
   const root = screens.at(-1).content;
   const find = (q) => root.querySelector(q);
@@ -42,11 +47,11 @@ export function openAutomation(webhook, library) {
     report = find('[data-report]'),
     status = find('[role=status]');
   const workspaceKey = homeKey('workflow-preview');
-  const key = library ? workspaceKey + ':' + JSON.stringify([library.source, saved?.id, saved?.editions.length, library.task, library.project]) : workspaceKey;
+  const key = library ? workspaceKey + ':' + JSON.stringify([library.source, saved?.id, saved?.editions.length, historical?.edition, library.task, library.project]) : workspaceKey;
   const access = () => [homeKey('workflow-preview') === workspaceKey ? key : '', db.accounts[me].role, db.boardOnly === true];
   const selectedTask = activeTasks().find(task => task.id === library?.task && !task.bin);
   const taskSample = selectedTask && workflowInput(db, 'task', selectedTask, selectedTask.p);
-  let flow = saved ? structuredClone(saved.editions.at(-1)) : starter(),
+  let flow = saved ? structuredClone(historical ?? saved.editions.at(-1)) : starter(),
     sample = taskSample || {
       title: db.projects[library?.project]?.slice(0, 120) || 'Review launch pricing',
       units: 12,
@@ -449,7 +454,7 @@ export function openAutomation(webhook, library) {
       if (root.isConnected) action('close');
     });
   };
-  if (saved && !saved.archived) find('[data-copy-link]').onclick = async () => {
+  if (saved && !saved.archived && !historical) find('[data-copy-link]').onclick = async () => {
     const link = new URL(location.href);
     link.hash = 'library/workflows/' + saved.id;
     try {

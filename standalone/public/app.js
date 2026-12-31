@@ -910,7 +910,7 @@ function libraryContent() {
     db.templates.map(([name, checks, defaults], index) =>
       libraryRow(name,
         `<p class="muted library-template-summary">${esc(checks || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0])}</p>`,
-        (cannotEditBoard() ? "" :
+        (cannotEditBoard() ? btn("readTemplate:" + index, "Read template", "", "border") :
           btn("use:" + index, "Use template", "", "border") + btn("template:" + index, "Edit", "Pencil")) +
         favoriteButton("template:" + encodeURIComponent(name)) +
         (cannotEditBoard() ? "" : ib("archiveTemplate:" + index, "Archive template", "Archive"))),
@@ -1929,6 +1929,7 @@ function action(str) {
       "chatCoding",
       "chatConnection",
       "chatRename",
+      "chatProcedure",
       "chatClose",
       "chatMini",
       "chatResume",
@@ -2306,13 +2307,14 @@ function action(str) {
       if (b === "chat") minimizeChat();
       return show("Workflows", libraryWorkflowRows(b));
     case "openLibraryWorkflow": {
-      const workflowId = str.split(":")[2];
+      const [, , workflowId, edition] = str.split(":");
       const record = db.workflows?.find(item => item.id === workflowId);
       if ((!record && (workflowId || b !== "library" || cannotEditBoard())) ||
           (record?.archived && b !== "library")) return toast("Workflow unavailable.");
       const context = {
         source: b,
         record,
+        edition: edition ? record?.editions.find(item => item.edition === Number(edition)) : undefined,
         task: b === "chat" ? chatContext().linkedTask?.id : b === "task" ? task()?.id : undefined,
         project: b === "chat" ? chatProject() : b === "project" ? p : undefined,
       };

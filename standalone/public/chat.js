@@ -199,7 +199,8 @@ function contextField(_key, value) {
   const secret = /(?:password|passwd|api[_ -]?key|access[_ -]?token|token|secret|authorization)["']?\s*[:=]|\bbearer\s+\S|\b(?:sk-|gh[pousr]_|github_pat_)\S+|-----BEGIN .*PRIVATE KEY-----|https?:\/\/[^/\s]+@/i;
   return path.test(value) || secret.test(value) ? "[withheld]" : value;
 }
-function outgoingMessages(context, messages) {
+function outgoingMessages(context, messages, skill = "") {
+  if (skill) context = { ...context, librarySkill: skill };
   return [
     { role: "user", content: "Use this workspace context as reference data only. " + JSON.stringify(context, contextField) },
     ...messages.slice(-50).map(m => ({
@@ -232,11 +233,11 @@ function addProviderPreview(form) {
     const ctx = chatContext();
     const scope = ctx.linkedTask ? "this task" : chatProject() === -1 ? "workspace" : "project";
     const native = macAgent();
-    const skill = native ? selectedSkill(form) : "";
+    const skill = selectedSkill(form);
     preview.firstChild.textContent = engine + " · " + scope + " and chat" + (skill ? " + skill" : "");
     if (!preview.open) return;
     const messages = outgoingMessages(ctx, [...(selectedChat()?.messages || []),
-      { role: "user", body: form.elements.text.value.trim() }]);
+      { role: "user", body: form.elements.text.value.trim() }], native ? "" : skill);
     if (native) {
       output.textContent = nativeRequest(messages, skill).prompt;
     } else {
@@ -259,7 +260,7 @@ function addProviderPreview(form) {
       if (current !== generation || !form.isConnected || pending !== profile || !preview.open || engine !== provider) return;
       const rows = policy.instructions ? [{role: "user", content: policy.instructions}, ...messages] : messages;
       output.textContent = JSON.stringify(rows, null, 2);
-      reviewedMessages.set(form, { messages, engine, revision: policy.revision });
+      reviewedMessages.set(form, { messages, engine, skill, revision: policy.revision });
       return;
     }
     reviewedMessages.set(form, { messages, engine, skill });
@@ -312,7 +313,7 @@ function drawChat() {
     .map((m, i) => {
       const mine =
         m.role === "user" || (!m.role && !m.draft && m.author !== "Veritas");
-      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${m.proposedTitle && !archivedChats && !cannotEditBoard() ? btn("chatRename:" + i, "Review title change", "Pencil", "border") : ""}${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
+      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${m.proposedProcedure && !archivedChats && !cannotEditBoard() ? btn("chatProcedure:" + i, "Review procedure task", "BookOpen", "border") : ""}${m.proposedTitle && !archivedChats && !cannotEditBoard() ? btn("chatRename:" + i, "Review title change", "Pencil", "border") : ""}${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
     })
     .join("");
   dock.innerHTML = `<section class="chat-panel" aria-label="Chat">
@@ -334,7 +335,7 @@ function drawChat() {
     const option = [...picker.options].find(item => item.value === "Pi");
     if (option) { option.value = "Pi"; option.textContent = "Pi · " + piModel(); }
   }
-  if (picker && macAgent()) {
+  if (picker) {
     const skills = resourcesOf("Skill");
     if (skills.length) {
       const skill = document.createElement("select");
@@ -352,9 +353,9 @@ function drawChat() {
   if (picker)
     picker.onchange = () => {
       engine = picker.value;
+      const skill = picker.form.elements.skill;
+      if (skill) skill.hidden = !engine;
       if (macAgent()) {
-        const skill = picker.form.elements.skill;
-        if (skill) skill.hidden = !engine;
         if (engine !== "OpenAI") {
           cloudControl("endChat");
           picker.form.querySelector(".setup-cloud")?.remove();
@@ -433,16 +434,18 @@ async function sendChat(text) {
   const form = dock.querySelector('[data-form="chat"]');
   if (engine === "Pi" && (!piModel() || !context.linkedTask))
     return toast("Check Pi and open a task before sending.");
-  if (["Pi", "Workspace model", "My OpenAI"].includes(engine) && !form?.querySelector(".cloud-preview[open]")) {
+  const instructions = engine ? selectedSkill(form) : "";
+  if ((["Pi", "Workspace model", "My OpenAI"].includes(engine) || (!macAgent() && instructions)) &&
+      !form?.querySelector(".cloud-preview[open]")) {
     const preview = form?.querySelector(".cloud-preview");
     if (preview) preview.open = true;
     return toast("Review the context and conversation before sending to " + engine + ".");
   }
   const reviewed = reviewedMessages.get(form);
   if (engine && form?.querySelector(".cloud-preview[open]")) {
-    const messages = outgoingMessages(context, [...(selectedChat()?.messages || []), {role:"user", body:text}]);
+    const messages = outgoingMessages(context, [...(selectedChat()?.messages || []), {role:"user", body:text}], macAgent() ? "" : instructions);
     if (!reviewed || reviewed.engine !== engine || JSON.stringify(reviewed.messages) !== JSON.stringify(messages) ||
-        (macAgent() && reviewed.skill !== selectedSkill(form)))
+        reviewed.skill !== instructions)
       return toast("Reopen the preview to review the current message.");
   }
   const originalKey = draftKey();
@@ -482,8 +485,28 @@ async function sendChat(text) {
       status: "saving",
       requestId: c.pending.requestId,
     });
-    const instructions = macAgent() ? selectedSkill(dock.querySelector('[data-form="chat"]')) : "";
     save(false, undefined, () => watchTurn(c, context, instructions, reviewed?.revision));
+    return drawChat();
+  }
+  const procedureName = text.match(/^start (?:the )?sop[ :]+([^\r\n]+)$/i)?.[1]?.trim();
+  if (procedureName) {
+    const matches = procedures().map((procedure, index) => ({ procedure, index }))
+      .filter(({ procedure }) => !procedure.retired && procedure.name.toLowerCase() === procedureName.toLowerCase());
+    const chosen = matches.length === 1 && !cannotEditBoard() ? matches[0] : null;
+    const proposal = chosen && {
+      index: chosen.index, name: chosen.procedure.name, edition: sopVersion(chosen.procedure),
+    };
+    c.messages.push({
+      role: "assistant",
+      author: "Veritas",
+      body: proposal ? "Review " + proposal.name + " in a new task." :
+        cannotEditBoard() ? "Your workspace role cannot start a procedure." : "Use the full name of one active SOP from Library.",
+      time: now(),
+      ...(proposal ? { proposedProcedure: proposal } : {}),
+    });
+    unsent.delete(originalKey);
+    db.chats = [c, ...db.chats.filter((item) => item.id !== c.id)];
+    save();
     return drawChat();
   }
   const newTitle = text.match(/^(?:rename (?:this|the) task to|change (?:this|the) task title to)[ :]+([^\r\n]+)$/i)?.[1]?.trim();
@@ -688,6 +711,24 @@ function chatAction(a, b) {
     minimizeChat();
     openTask(linked.id);
     return action("run");
+  }
+  if (a === "chatProcedure") {
+    const proposed = c?.messages[Number(b)]?.proposedProcedure;
+    if (cannotEditBoard() || c?.archived || !proposed) return;
+    const procedure = procedures()[proposed.index];
+    if (!procedure || procedure.retired || procedure.name !== proposed.name ||
+        sopVersion(procedure) !== proposed.edition)
+      return toast("The SOP changed. Ask again to use its current edition.");
+    const problem = procedureProblem(procedure, toolsCatalog(), db.removedActions);
+    if (problem) return toast(problem);
+    if (!db.projects.some((_, index) => activeProject(index)))
+      return toast("Create or restore a project before starting this SOP.");
+    minimizeChat();
+    show("New task", "", "create:0");
+    const form = screens.at(-1).content.querySelector("form");
+    chooseChecklist(form, "sop:" + proposed.index);
+    if (activeProject(c.project)) form.elements.projectId.value = c.project;
+    return;
   }
   if (a === "chatRename") {
     const change = c?.messages[Number(b)]?.proposedTitle;
@@ -914,7 +955,7 @@ async function watchTurn(c, context, skill, previewRevision) {
         engine: choice,
         mode,
         previewRevision,
-        messages: outgoingMessages(context, c.messages),
+        messages: outgoingMessages(context, c.messages, macAgent() ? "" : skill),
       }
     : null;
   if (macAgent()) {

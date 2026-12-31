@@ -271,7 +271,7 @@ function openResource(a, id, version) {
        ${multiline("summary", "What it does and when to use it", 1024, true)}
        ${starter ? '<small>Draft skill. Test it with fictional work first. Check the answer against your records.</small>' : ''}
        ${multiline("body", "Instructions", 32000, true)}
-       <small>Mac chat and provider profiles use the instructions only. The SKILL.md download includes examples and tests.</small>
+       <small>Chat and provider profiles use the instructions only. The SKILL.md download includes examples and tests.</small>
        <div class="library-pair">${multiline("examples", "Examples", 8000)}${multiline("tests", "Test cases", 8000)}</div>`
     : `${field("Reference name", inp("title", r?.name, "Reference name", "required maxlength=120"))}
        ${field("Summary", `<textarea name="summary" required maxlength="1024" placeholder="When should someone use this reference?">${esc(r?.summary)}</textarea>`)}
@@ -446,16 +446,20 @@ function libraryArchive() {
 function changeArchive(a, i) {
   if (cannotEditBoard()) return;
   if (a === "archiveTemplate") {
+    if (!db.templates[i]) return toast("Template unavailable.");
     (db.templateArchive ??= []).push(...db.templates.splice(i, 1));
     return commit("Template archived");
   }
   const duplicate = () =>
     toast("An active item already uses this name. Rename it first.");
   if (view === 0) {
-    if (db.templates.some((t) => t[0] === db.templateArchive[i][0]))
+    const saved = db.templateArchive?.[i];
+    if (!saved) return toast("Archived template unavailable.");
+    if (db.templates.some((t) => t[0] === saved[0]))
       return duplicate();
     db.templates.push(...db.templateArchive.splice(i, 1));
   } else if (view === 2) {
+    if (!db.actions?.[i] || !db.removedActions?.includes(i)) return toast("Archived action unavailable.");
     if (
       db.actions.some(
         (t, j) =>
@@ -466,7 +470,9 @@ function changeArchive(a, i) {
       return duplicate();
     db.removedActions = db.removedActions.filter((j) => j !== i);
   } else {
-    const { item, links } = db.resourceArchive[i];
+    const entry = db.resourceArchive?.[i];
+    if (!entry || entry.item.kind !== (view === 3 ? "Skill" : "Reference")) return toast("Archived item unavailable.");
+    const { item, links } = entry;
     if (
       resourcesOf(item.kind).some(
         (r) => r.name.toLowerCase() === item.name.toLowerCase(),
@@ -521,6 +527,7 @@ function libraryEntries() {
     ...(db.workflows ?? []).filter((item) => !item.archived).map((item) => ({
       name: item.editions.at(-1).name,
       kind: "Workflow",
+      key: "workflow:" + item.id,
       action: "openLibraryWorkflow:search:" + item.id,
       terms: [],
     })),
@@ -564,13 +571,18 @@ function libraryFavorites() {
 
 function libraryWorkflowRows(source) {
   const management = source === "library" && !cannotEditBoard();
-  const rows = (db.workflows ?? []).filter(item => !item.archived || management);
-  if (!rows.length) return empty("No workflows yet. Create one in Library.");
-  return rows.map(item => {
+  const records = db.workflows ?? [];
+  const row = (item) => {
     const current = item.editions.at(-1);
+    const action = "openLibraryWorkflow:" + source + ":" + item.id;
     return libraryRow(current.name,
       `<p class="muted">Edition ${current.edition}${item.archived ? " · Archived" : ""}</p>`,
-      btn("openLibraryWorkflow:" + source + ":" + item.id, management && !item.archived ? "Edit workflow" : "Open workflow", "", "border") +
+      btn(action, management && !item.archived ? "Edit workflow" : "Open workflow", "", "border") +
+      (item.archived ? "" : favoriteButton("workflow:" + item.id)) +
       (management ? btn("toggleLibraryWorkflow:" + item.id, item.archived ? "Restore" : "Archive") : ""));
-  }).join("");
+  };
+  const active = records.filter(item => !item.archived).map(row).join("");
+  const archive = management ? records.filter(item => item.archived) : [];
+  return (active || empty("No workflows yet. Create one in Library.")) +
+    (archive.length ? `<details class="project-guide"><summary>Archive (${archive.length})</summary>${archive.map(row).join("")}</details>` : "");
 }

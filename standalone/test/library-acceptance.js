@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { start, signup, synced, launch } from "./support.js";
 import { webkit } from "playwright";
 import { guidance, starters } from "../public/catalog.js";
-for (const engine of ["Chrome", "WebKit"])
+const engines = ["Chrome", "WebKit"];
+if (process.env.LIBRARY_BROWSER) {
+  assert.ok(engines.includes(process.env.LIBRARY_BROWSER), "Choose Chrome or WebKit.");
+  engines.splice(0, engines.length, process.env.LIBRARY_BROWSER);
+}
+for (const engine of engines)
   for (const width of [320, 1440]) {
     const s = await start(),
       browser = engine === "Chrome" ? await launch() : await webkit.launch();

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { browserFor } from './browser-fixture.js';
 import { signup, start, synced } from './support.js';
 
@@ -40,6 +42,7 @@ test('Library saves workflow editions and reopens them from each workspace surfa
   await page.evaluate(() => action('libraryWorkflows:automation'));
   await page.getByText('No workflows yet. Create one in Library.').waitFor();
   await page.evaluate(() => action('close'));
+  await page.getByText("Archive (1)", { exact: true }).click();
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await synced(page);
   await page.getByRole('button', { name: 'Edit workflow' }).waitFor();
@@ -145,4 +148,66 @@ test('A saved workflow runs from the Automation picker and keeps a server receip
   const workflowId = await page.evaluate(() => db.workflows[0].id);
   await page.goto(server.url + '/#library/workflows/' + workflowId);
   await page.getByText('Check rollout · Edition 1 · complete', { exact: true }).waitFor();
+});
+
+test('Chat starts a task using the reviewed published SOP edition', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  await signup(page, server.url);
+  const procedure = await page.evaluate(() => ({ name: procedures()[0].name, edition: sopVersion(procedures()[0]) }));
+  await page.locator('.chat-launch').click();
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Start SOP ' + procedure.name);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Review procedure task', exact: true }).click();
+  const form = page.locator('.screen form[data-form="create:0"]');
+  assert.equal(await form.locator('[name=title]').inputValue(), procedure.name);
+  await form.getByRole('button', { name: 'Create task', exact: true }).click();
+  await synced(page);
+  const saved = await page.evaluate(() => db.tasks[0].procedure);
+  assert.equal(saved.name, procedure.name);
+  assert.equal(saved.version ?? 1, procedure.edition);
+});
+
+
+test('A Library skill is previewed and sent with the exact local harness request', async (t) => {
+  let request;
+  const model = createServer(async (req, res) => {
+    let body = '';
+    for await (const part of req) body += part;
+    request = JSON.parse(body);
+    res.end(JSON.stringify({ choices: [{ message: { content: 'Checked with the selected skill.' } }] }));
+  }).listen(0, '127.0.0.1');
+  t.after(() => model.close());
+  await once(model, 'listening');
+  const server = await start({ VERITAS_HARNESS_URL: 'http://127.0.0.1:' + model.address().port + '/chat' });
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  await signup(page, server.url);
+  await page.evaluate(() => {
+    db.resources = [{
+      id: crypto.randomUUID(), kind: 'Skill', name: 'check-launch', summary: 'Launch check',
+      body: 'Read the rollout notes.', examples: 'Private example', tests: 'Private test',
+      references: [], sops: [],
+    }];
+    commit();
+  });
+  await synced(page);
+  await page.locator('.chat-launch').click();
+  await page.getByLabel('Agent', { exact: true }).selectOption('My harness');
+  await page.getByLabel('Agent skill', { exact: true }).selectOption({ label: 'check-launch' });
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Check rollout');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const preview = page.locator('.cloud-preview pre');
+  await preview.filter({ hasText: 'Read the rollout notes.' }).waitFor();
+  const expected = JSON.parse(await preview.innerText());
+  assert.equal(request, undefined);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByText('Checked with the selected skill.', { exact: true }).waitFor();
+  assert.deepEqual(request.messages, expected);
+  assert.doesNotMatch(JSON.stringify(request), /Private example|Private test/);
 });

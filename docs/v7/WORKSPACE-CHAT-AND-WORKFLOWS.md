@@ -9,7 +9,7 @@ A team server can offer a model to signed-in owners, admins and members. Configu
 - Set `VERITAS_TEAM_MODEL_TOKEN` through the server's secret configuration if the endpoint requires a token.
 - Set `VERITAS_TEAM_MODEL_MONTHLY_REQUESTS` to the maximum number of started requests per UTC month. Failed attempts count toward the limit. The endpoint also receives an output limit of 1,024 tokens per request. Use a provider-side budget for spending limits.
 
-Restart the server to load the configuration. In Chat, choose **Workspace model**, review the message and context, then send. Usage goes through the workspace connection. Each private chat and its pending replies belong to the signed-in account. The model returns a text reply.
+Restart the server to load the configuration. In Chat, choose **Workspace model**, review the message and context, then send. Usage goes through the workspace connection. Each private chat and its pending replies belong to the signed-in account. The model returns a text reply. Choose **Agent skill** to add a saved Library skill’s instructions to the preview. Examples, test cases and linked references stay in Library.
 
 With **Board tools**, enter **Create a task to check the launch checklist**. Choose **Review task**, check the project and title, then choose **Create task**.
 
@@ -20,6 +20,8 @@ On a linked task in Personal Board Chat on the Mac, choose **Assign coding work*
 On an HTTPS team server, the host can enable **My provider** with `VERITAS_TEAM_PERSONAL_OPENAI=1`. Team owners, admins and members can enter their own OpenAI API key. Choose **My OpenAI** and review the outgoing context before sending. This uses GPT-4.1 mini and your API account. The server keeps the key in memory for the signed-in session, up to eight hours. Disconnect, sign out or restart the server to clear it. Subscription sign-in uses the existing personal Mac paths.
 
 Open a task in Chat and enter **Rename this task to Verify launch checklist**. Choose **Review title change** and confirm it. VERITAS checks the previous title and workspace revision before saving.
+
+Enter **Start SOP** followed by the exact name of an active procedure. Review the proposed task and choose **Create task**. The task keeps the procedure steps from that edition.
 
 ## Save and reuse a workflow
 

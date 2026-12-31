@@ -2504,8 +2504,6 @@ vk-task-voice small:empty { display:none }
 
 .review-fields { padding:0 2px; font-size:var(--type-caption); min-height:32px; margin-block:-6px; gap:var(--space-4) }
 .review-fields[aria-expanded=true] svg { transform:rotate(180deg) }
-.sop-source .item { flex-wrap:nowrap; text-align:left }
-.sop-source .item:last-child { border-bottom:0 }
 .sop-review[hidden] { display:none }
 .sop-review:not([hidden]) { padding-bottom:var(--space-20); border-bottom:1px solid var(--line) }
 .sop-review[hidden] + section { padding-top:0 }
