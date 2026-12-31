@@ -104,6 +104,9 @@ async fn handle(
     {
         result["rex"] = json!(true);
     }
+    if action == "handoff" {
+        live::invalidate(&preview.attempts);
+    }
     if matches!(action, "handoff" | "defaultAgent") {
         preview.commits.send_replace(());
     }

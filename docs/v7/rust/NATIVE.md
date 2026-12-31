@@ -299,3 +299,15 @@ The [Studio guide](../LOCAL-DEMO-STUDIO.md) covers the editable launch plan and 
 The native preview accepts up to 100 steps. It stops at 30,000 images, one hour of encoded playback or a 512 MiB video. Keep free disk space for the JPEG frames as well as the movie. Each encoder or duration check has a three-minute timeout. Verified frames live in `~/.veritas-demo-recovery` until saved, recovered or discarded. A forced process termination can leave hidden staging files. Keep the original plan and check recovery before removing any files.
 
 For the desktop fixture run `cargo test --locked --offline -j 2 -p veritas-cli --bin vk studio:: -- --include-ignored --test-threads=1`. The launch-plan test checks three caption cues in the player, the exported video and repeat save. The dark form test stops after one verified step and checks the recovered video and caption. These use disposable destinations. They do not certify a signed Mac app or a recording of the desktop.
+
+## Check live access and recovery
+
+Run these comparisons with a local executable. Both servers use disposable workspaces and synthetic accounts.
+
+```sh
+node scripts/rust-reference/live-wire.mjs "$PWD/target/debug/vk"
+node scripts/rust-reference/live-attempts.mjs "$PWD/target/debug/vk"
+node scripts/rust-reference/live-recovery.mjs "$PWD/target/debug/vk"
+```
+
+The wire check covers the exact workspace path, account, origin, protocol versions 8 and 13, malformed requests and the 128-byte message boundary including fragments. The attempt check uses a loopback provider. A task launch, completion or cancellation tells owner tabs to refresh without broadcasting task details. Detached chat stays private. The recovery check compares two clients after a forced restart and verifies that restore expires the old cursor and preserves the private draft. Use the capacity rehearsal for sustained slow-reader measurements.

@@ -172,6 +172,7 @@ mod tests {
             readers: Default::default(),
             auth: Default::default(),
             commits,
+            attempts: watch::channel(0).0,
         };
         store
             .preview_setup_with_recovery(

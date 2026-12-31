@@ -4,9 +4,9 @@ pub(crate) mod loopback;
 mod models;
 mod pi_adapter;
 mod rex_adapter;
+use super::*;
 pub use rex_adapter::native::run_viewer as run_rex_viewer;
 pub(super) use rex_adapter::native::start as start_rex;
-use super::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::time::Duration;
@@ -195,7 +195,11 @@ impl Service {
     }
 
     pub(super) fn rex_available(&self) -> bool {
-        self.rex_fixture || self.native_rex.as_ref().is_some_and(|host| host.available())
+        self.rex_fixture
+            || self
+                .native_rex
+                .as_ref()
+                .is_some_and(|host| host.available())
     }
 
     fn backend(&self, team: bool, engine: &str) -> Option<Backend> {
@@ -866,7 +870,13 @@ async fn start(
     if let Some(authorized) = authorized {
         let store = preview.store.clone();
         let service = preview.providers.clone();
-        tokio::spawn(async move { run(store, who, key, authorized, backend, service).await });
+        let attempts = task.is_some().then(|| preview.attempts.clone());
+        if let Some(attempts) = &attempts {
+            live::invalidate(attempts);
+        }
+        tokio::spawn(
+            async move { run(store, who, key, authorized, backend, service, attempts).await },
+        );
     }
     Ok((key, receipt))
 }
@@ -888,6 +898,9 @@ async fn inspect(preview: Preview, headers: HeaderMap, body: Input, cancel: bool
         move || store.provider_status(&who.claim(), key, cancel)
     })
     .await?;
+    if cancel && receipt.task.is_some() {
+        live::invalidate(&preview.attempts);
+    }
     let mut response = json!(receipt);
     if receipt.agent == "Pi"
         && let Some(progress) = preview.providers.pi_progress.read(&who, receipt.attempt_id)
@@ -904,11 +917,17 @@ async fn run(
     authorized: Authorized,
     backend: Backend,
     service: Service,
+    attempts: Option<watch::Sender<u64>>,
 ) {
     if !backend.still_connected(&service, &who) || !is_running(&store, &who, key).await {
-        let _ = provider_db(move || {
-            store.provider_complete(&who.claim(), key, storage::Outcome::Cancelled, None)
-        })
+        finish_attempt(
+            store,
+            who,
+            key,
+            storage::Outcome::Cancelled,
+            None,
+            attempts.as_ref(),
+        )
         .await;
         return;
     }
@@ -937,9 +956,25 @@ async fn run(
     if outcome == storage::Outcome::Completed && !backend.still_connected(&service, &who) {
         outcome = storage::Outcome::Cancelled;
     }
-    let _ =
+    finish_attempt(store, who, key, outcome, reply, attempts.as_ref()).await;
+}
+
+async fn finish_attempt(
+    store: Store,
+    who: Caller,
+    key: storage::Lookup,
+    outcome: storage::Outcome,
+    reply: Option<String>,
+    attempts: Option<&watch::Sender<u64>>,
+) {
+    let completed =
         provider_db(move || store.provider_complete(&who.claim(), key, outcome, reply.as_deref()))
             .await;
+    if completed.is_ok()
+        && let Some(attempts) = attempts
+    {
+        live::invalidate(attempts);
+    }
 }
 
 async fn is_running(store: &Store, who: &Caller, key: storage::Lookup) -> bool {

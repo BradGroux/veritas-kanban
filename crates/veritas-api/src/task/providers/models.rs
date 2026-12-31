@@ -137,5 +137,6 @@ pub(super) async fn update(
         store.provider_approve_models(&who.claim(), policy.revision, &model_ids, approved)
     })
     .await?;
+    live::invalidate(&preview.attempts);
     Ok(Json(settings(&preview.providers, &policy)))
 }

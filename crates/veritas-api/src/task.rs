@@ -52,6 +52,7 @@ struct Preview {
     save_limit: usize,
     workspace: Arc<OnceCell<Uuid>>,
     commits: watch::Sender<()>,
+    attempts: watch::Sender<u64>,
     backups: veritas_storage::task::backup::Daily,
     readers: feed::Readers,
     presence: live::Presence,
@@ -75,6 +76,7 @@ pub fn router(
         save_limit,
         workspace: Arc::new(OnceCell::new()),
         commits,
+        attempts: watch::channel(0).0,
         backups: Default::default(),
         readers: feed::Readers::default(),
         presence: live::Presence::default(),
@@ -127,7 +129,10 @@ pub fn router(
         .route("/api/changes", get(feed::changes))
         .route("/api/restore-field", post(restore::restore))
         .route("/api/personal", get(personal))
-        .route("/live/{workspace}", get(live::connect))
+        .route(
+            "/live/{workspace}",
+            get(live::connect).fallback(live::connect),
+        )
         .fallback(unmapped)
         .method_not_allowed_fallback(wrong_method)
         .layer(DefaultBodyLimit::max(save_limit))
@@ -273,7 +278,7 @@ async fn authorize_request(
 ) -> Result<Response, ApiError> {
     let headers = request.headers();
     let path = request.uri().path();
-    let upgrade = path.starts_with("/live/") && headers.contains_key(header::UPGRADE);
+    let upgrade = live::upgrade_requested(headers);
     let retired = request.method() == Method::POST
         && path
             .strip_prefix("/api/automation/")
@@ -285,6 +290,13 @@ async fn authorize_request(
             && !retired
             && request.method() == Method::POST);
     validate_origin(&preview, headers, origin_required)?;
+    if upgrade
+        && !path
+            .strip_prefix("/live/")
+            .is_some_and(|scope| !scope.is_empty() && !scope.contains('/'))
+    {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
     let remote = remote(&preview, headers);
     if headers.contains_key(header::AUTHORIZATION)
         && (request.method() != Method::GET || path != "/api/agent/summary")

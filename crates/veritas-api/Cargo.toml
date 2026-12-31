@@ -15,6 +15,7 @@ getrandom.workspace = true
 axum.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+tungstenite = { version = "0.29", default-features = false }
 veritas-storage.workspace = true
 veritas-core.workspace = true
 serde.workspace = true

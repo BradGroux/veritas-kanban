@@ -1715,6 +1715,7 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tokio",
+ "tungstenite",
  "uuid",
  "veritas-core",
  "veritas-storage",
