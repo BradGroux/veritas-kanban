@@ -38,6 +38,43 @@ def structure(path, data):
     raise ValueError("No structural check for this format")
 
 
+def rendered(ledger, preview):
+    """Validate both viewport runs and their local rendering inputs."""
+    if preview["errors"]:
+        raise ValueError("Resolve preview failures first")
+    styles = {row["candidatePath"] for row in ledger["rows"]
+              if "rendered-site" in row["checks"] and (row["candidatePath"] or "").endswith(".css")}
+    if styles != {path for path in preview["files"] if path.endswith(".css")}:
+        raise ValueError("Review omitted or removed stylesheet dependencies")
+    covered = {}
+    for row in ledger["rows"]:
+        path = row["candidatePath"]
+        if not path:
+            continue
+        if "rendered-site" in row["checks"] and path.endswith((".html", ".htm")):
+            covered[path] = set()
+        # Markdown destinations are checked separately by the link ledger.
+        if path in covered or path in styles:
+            if preview["files"].get(path) != row["candidateFile"]["sha256"]:
+                raise ValueError(f"{path}: page or stylesheet changed, refresh the preview")
+    for sample in preview["pages"]:
+        path = sample["path"]
+        profile = sample["width"], sample["colorScheme"]
+        if path not in covered or profile in covered[path]:
+            raise ValueError("Unexpected or repeated browser observation")
+        if (not sample["title"].strip() or sample["h1"] != 1 or sample["overflow"] is not False
+                or sample["keyboardLinks"] != len(sample["links"])
+                or any(not link["text"].strip() for link in sample["links"])
+                or any(not image["ok"] or not image["alt"].strip() for image in sample["images"])
+                or any(not (video["controls"] and video["label"] and video["details"])
+                       for video in sample["videos"])):
+            raise ValueError(f"{path}: incomplete browser outcome")
+        covered[path].add(profile)
+    if any(profiles != {(1440, "light"), (320, "dark")} for profiles in covered.values()):
+        raise ValueError("Missing desktop or phone browser observation")
+    return set(covered)
+
+
 def collect(ledger, preview):
     identity = ledger.pop("inventoryId")
     current = ledger.pop("checksByResult")
@@ -47,9 +84,10 @@ def collect(ledger, preview):
     if identity != expected or set(current) != {"pending"} or not re.fullmatch("[0-9a-f]{40}", revision or ""):
         raise ValueError("Use an unmodified, pinned inventory before adding findings")
     footage = {}
+    pages = set()
     if preview:
-        if preview["errors"]:
-            raise ValueError("Resolve preview failures first")
+        pages = rendered(ledger, preview)
+        preview_id = hashlib.sha256(json.dumps(preview, sort_keys=True).encode()).hexdigest()
         for item in preview["media"]:
             if item["path"] in footage:
                 raise ValueError("Repeated media observation")
@@ -66,6 +104,8 @@ def collect(ledger, preview):
             continue
         fingerprint = row["candidateFile"]["sha256"]
         checks = row["checks"]
+        if path in pages:
+            record("rendered-site", True, f"Chrome 1440 light and 320 dark, focus and layout, preview {preview_id}")
         if "history-preservation" in checks:
             record("history-preservation", row["baselineFile"] == row["candidateFile"],
                    "Compared SHA-256, size and Git mode with the pinned baseline")
