@@ -29,7 +29,7 @@ export function findSecurityWorkflowViolations(content) {
     /^on:\s*$/m.test(content) &&
     /^\s{2}pull_request:\s*$/m.test(content) &&
     /^\s{2}push:\s*$/m.test(content) &&
-    /^\s{4}branches:\s*\[main\]\s*$/m.test(content) &&
+    /^\s{4}branches:\s*\[main(?:, 'perf\/cancel-bench-target\/\*\*')?\]\s*$/m.test(content) &&
     /^\s{2}schedule:\s*$/m.test(content) &&
     /^\s{4}- cron:\s*['"][^'"]+['"]\s*$/m.test(content);
   if (!hasRequiredEvents) {
