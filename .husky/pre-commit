@@ -5,4 +5,5 @@ node --run check:actions-pinned
 node --run check:tracked-ignore
 node scripts/check-delivery-cadence.mjs
 node scripts/check-public-docs.mjs
+node scripts/verify/review.mjs --staged
 git diff --cached --check

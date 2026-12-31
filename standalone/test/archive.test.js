@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { start, synced, signup, credentials } from "./support.js";
+import { start, synced, credentials, watchPage, openBoard } from "./support.js";
 import { storage } from "../store.js";
 import { recoveryLabel } from "../public/archive.js";
 
@@ -88,14 +88,8 @@ for (const personal of [true, false])
         colorScheme: personal ? "dark" : "light",
       });
       page.setDefaultTimeout(5000);
-      const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      t.after(() => assert.deepEqual(errors, []));
-      if (personal) {
-        await page.goto(server.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, server.url);
+      watchPage(t, page);
+      await openBoard(page, server.url, personal);
       await page.evaluate((item) => {
         db.systemTheme = true;
         db.projects.push("Publication");

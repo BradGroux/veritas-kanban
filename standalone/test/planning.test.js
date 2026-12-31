@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { start, synced, signup } from "./support.js";
+import { start, synced, signup, watchPage } from "./support.js";
 
 for (const width of [320, 1440])
   test(
@@ -15,9 +15,7 @@ for (const width of [320, 1440])
         viewport: { width, height: 800 },
         colorScheme: width === 320 ? "dark" : "light",
       });
-      const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      t.after(() => assert.deepEqual(errors, []));
+      watchPage(t, page);
       await signup(page, server.url);
       await page.evaluate(() => {
         db.systemTheme = true;

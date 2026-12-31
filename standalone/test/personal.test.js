@@ -1,7 +1,7 @@
 import { browserFor } from "./browser-fixture.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { credentials, start, signup, submitLogin, synced } from "./support.js";
+import { credentials, start, signup, submitLogin, synced, inviteEditor } from "./support.js";
 
 test("Personal work stays in this browser through reload, offline edits and workspace changes", async (t) => {
   const server = await start();
@@ -201,15 +201,9 @@ test("Personal Settings and shell offer the same optional team switch offline", 
 });
 
 test("Shared device deep links clear task names and counts on logout, removal and reload", async (t) => {
-  const { storage } = await import("../store.js");
   const server = await start();
   t.after(() => server.close());
-  const store = storage(server.dir);
-  t.after(() => store.close());
-  const owner = await store.auth("setup", credentials);
-  const user = () => store.session(owner.key);
-  const { code } = store.admin(user(), "invite", { label: "Editor" });
-  const editor = await store.auth("join", { ...credentials, username: "editor", code });
+  const { store, user, editor } = await inviteEditor(t, server);
   const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(9000);

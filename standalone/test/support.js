@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { constants, openSync, fstatSync, readFileSync, closeSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -79,6 +80,33 @@ export const credentials = {
   password: "test passphrase 52",
 };
 
+export function watchPage(t, page) {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+}
+
+export async function openBoard(page, url, personal) {
+  if (!personal) {
+    await signup(page, url);
+    return;
+  }
+  await page.goto(url + "/?personal");
+  await page.waitForSelector("header");
+  await synced(page);
+}
+
+export async function inviteEditor(t, server) {
+  const { storage } = await import("../store.js");
+  const store = storage(server.dir);
+  t.after(() => store.close());
+  const owner = await store.auth("setup", credentials);
+  const user = () => store.session(owner.key);
+  const { code } = store.admin(user(), "invite", { label: "Editor" });
+  const editor = await store.auth("join", { ...credentials, username: "editor", code });
+  return { store, user, editor };
+}
+
 export async function joinAsEli(page, url, code) {
   await page.goto(url);
   await page.click("[data-mode=join]");
@@ -112,7 +140,11 @@ export async function signup(page, url) {
   }))
     await page.fill("[name=" + key + "]", val);
   await page.click(".gate .primary");
-  const recovery = await page.textContent(".gate code");
+  // The server creates the key asynchronously. Observe its arrival on the
+  // next frame instead of backing off while waiting for the selector.
+  const key = await page.waitForFunction(() => document.querySelector(".gate code")?.textContent);
+  const recovery = await key.jsonValue();
+  await key.dispose();
   await page.click(".gate .primary");
   await page.waitForSelector("header");
   await synced(page);
