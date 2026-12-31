@@ -11,7 +11,7 @@ import { dispatch } from './providers.mjs';
 test('Codex SDK preserves checkout isolation, streaming, failure, cancellation and test evidence', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'vk-sdk-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const job = { ...fixture(), profile: 'codex-sdk' };
+  const job = { ...fixture(), profile: 'codex-sdk', attempt: crypto.randomUUID() };
   t.after(() => rm(job.repository, { recursive: true, force: true }));
   const original = await readFile(join(job.repository, 'price.cjs'), 'utf8');
   const program = `#!${process.execPath}
@@ -54,6 +54,7 @@ if(process.env.CASE==='success'){
     );
     if (scenario === 'success') {
       const result = await run;
+      assert.equal(result.attempt, job.attempt);
       assert.equal(result.exit, 0);
       assert.equal(result.command, 'node --test');
       assert.match(result.log, /multiple units/);

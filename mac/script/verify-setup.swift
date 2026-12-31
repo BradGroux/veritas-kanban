@@ -7,6 +7,23 @@ enum Rehearsal { static let codingCheck = false }
 @main @MainActor
 struct VerifySetup {
   static func main() async throws {
+    #if VERITAS_RUST_CORE
+      let attempt = UUID().uuidString
+      let revision = String(repeating: "a", count: 40)
+      func verify(_ returned: String, _ command: String, _ commit: String) throws -> Data? {
+        let reply = try JSONSerialization.data(withJSONObject: ["result": [
+          "attempt": returned, "profile": "codex-sdk", "revision": commit, "command": command,
+          "diff": "diff --git a/example b/example\n", "exit": 1, "log": "Test failed",
+        ]])
+        return RustPersonalCore.codingEvidence(reply: reply, attempt: attempt, bound: true,
+          profile: "codex-sdk", command: "node --test", revision: revision, rehearsal: false)
+      }
+      let accepted = try verify(attempt, "node --test", revision)
+      let otherAttempt = try verify(UUID().uuidString, "node --test", revision)
+      let otherTest = try verify(attempt, "npm test", revision)
+      let otherRevision = try verify(attempt, "node --test", String(repeating: "c", count: 40))
+      precondition(accepted != nil && otherAttempt == nil && otherTest == nil && otherRevision == nil)
+    #endif
     let approval = CodingTask()
     let request = CodingTask.Review(agent: "Custom ACP", repository: "Fixture",
       revision: "test", command: "node --test", task: "Fix order total")

@@ -76,6 +76,27 @@
       }
     }
 
+    /// Only the application supplies the reviewed parameters. Return the
+    /// allowlisted evidence fields to the page after checking the action reply.
+    nonisolated static func codingEvidence(
+      reply: Data, attempt: String, bound: Bool, profile: String, command: String,
+      revision: String?, rehearsal: Bool
+    ) -> Data? {
+      guard let text = String(data: reply, encoding: .utf8) else { return nil }
+      var review: [String: Any] = [
+        "version": 1, "action": "coding.evidence", "attempt": attempt, "bound": bound,
+        "profile": profile, "command": command, "rehearsal": rehearsal, "reply": text,
+      ]
+      review["revision"] = revision
+      guard let packet = try? JSONSerialization.data(withJSONObject: review),
+        packet.count <= limit else { return nil }
+      let response = Data(dispatch(packet).utf8)
+      guard let parsed = try? JSONSerialization.jsonObject(with: response) as? [String: Any],
+        parsed["ok"] as? Bool == true, let evidence = parsed["result"] as? [String: Any]
+      else { return nil }
+      return try? JSONSerialization.data(withJSONObject: evidence)
+    }
+
     private nonisolated static func dispatch(_ packet: Data) -> String {
       guard vk_core_bridge_version() == 1 else { return unavailable }
       return packet.withUnsafeBytes { buffer in

@@ -1,6 +1,8 @@
 //! The versioned C boundary for VeritasMac. Shared domain operations never
 //! receive a Swift object, file path, credential or network callback.
 
+mod coding;
+
 use std::{panic, ptr, slice};
 
 use serde_json::{Value, json};
@@ -63,6 +65,7 @@ pub unsafe extern "C" fn vk_core_call_v1(data: *const u8, len: usize) -> VkCoreR
 
 fn call(bytes: &[u8]) -> Option<Vec<u8>> {
     let response = match serde_json::from_slice::<Value>(bytes) {
+        Ok(request) if request["action"] == "coding.evidence" => coding::check(&request),
         Ok(request) => veritas_core::personal::dispatch(&request),
         Err(_) => json!({
             "version":1, "ok":false,

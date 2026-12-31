@@ -9,3 +9,9 @@ The result records the exact patch, checked source commit, index fingerprint, se
 An explicit approval identifies the exact result and the authorized reviewer. A separate apply operation rechecks the clean destination and the approved evidence before staging the patch. It leaves the original commit and branch in place. An apply intent is recorded before changing the index. After interruption, reconciliation can recognize the exact staged result. If the destination is untouched, start a fresh reviewed apply. If the result is uncertain, inspect the checkout before proceeding.
 
 The local tests use disposable primary and linked Git worktrees, fictional patches and the fixed verifier. Actual provider execution, signed Mac installations, the browser and native confirmation surfaces and Linux packaging require separate verification.
+
+## Mac provider results
+
+Both Mac builds check the selected Git revision, provider, verification command, patch size and test result through the [Rust bridge](../../../veritas-mac-bridge/src/coding.rs). The optional user action advertises `attempt-v1` during setup. When advertised, its final evidence must echo the same attempt UUID. Older setup-v1 actions still use one private pipe per invocation and the other checks apply. The app drops unexpected result fields and ignores cancelled attempts. A nonzero test exit stays visible to the reviewer. Receiving a result cannot stage changes or approve the patch.
+
+Run `bash mac/script/test-setup.sh` at the repository root for the Swift and Rust checks. Run `node --test mac/runner/sdk-contract.test.mjs` with the optional adapter dependencies installed for a local SDK rehearsal. The fixture uses a disposable executable, requires no account and sends no requests to a provider.

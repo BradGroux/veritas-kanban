@@ -98,7 +98,7 @@ The walkthrough cancels before sending. Verify a live request on both signed cha
 
 ### Check the setup protocol
 
-From the repository root, run `bash mac/script/test-setup.sh`. The check uses temporary local actions. It verifies the four request fields, rejects an outdated action and a mismatched provider, cancels a check and waits for the 20-second timeout. It never calls an agent.
+From the repository root, run `bash mac/script/test-setup.sh`. The check builds the Rust bridge and uses temporary local actions. It rejects results from a different attempt, test command or commit and keeps failed test output available for review. It verifies the four request fields, rejects an outdated action and a mismatched provider, cancels a check and waits for the 20-second timeout. It never calls an agent.
 
 ### Check the local action pipes
 

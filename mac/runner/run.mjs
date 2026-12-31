@@ -186,6 +186,7 @@ export async function setup(job, searchPath = env.PATH, storage = statfs) {
     throw Error('Invalid assignment.');
   const result = {
     protocol: 'setup-v1',
+    evidence: 'attempt-v1',
     profile,
     test,
     agent: 'missing',
@@ -230,6 +231,8 @@ export async function execute(input, progress, signal, provider = dispatch) {
     !isAbsolute(repository) ||
     typeof title !== 'string' ||
     typeof description !== 'string' ||
+    (input.attempt !== undefined && (typeof input.attempt !== 'string' ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(input.attempt))) ||
     !title.trim() ||
     title.length + description.length > 16000
   )
@@ -330,6 +333,7 @@ export async function execute(input, progress, signal, provider = dispatch) {
     await recheck();
     return {
       profile,
+      ...(input.attempt === undefined ? {} : { attempt: input.attempt }),
       revision,
       diff,
       command: tests[test].join(' '),
