@@ -108,6 +108,26 @@ test('Library archive and recovery preserve each item and its required links', a
   await synced(page);
   assert.equal(await page.evaluate(id => db.resources.find(item => item.id === id).name, ids.skill), 'review-release');
 
+  const tabs = { Skill: 3, Reference: 4 };
+  const resourceIds = { Skill: ids.skill, Reference: ids.reference };
+  const readLinks = () => page.evaluate(id => db.resources.find(item => item.id === id).references, ids.skill);
+  for (const archiveOrder of [['Skill', 'Reference'], ['Reference', 'Skill']]) {
+    for (const restoreOrder of [['Skill', 'Reference'], ['Reference', 'Skill']]) {
+      for (const kind of archiveOrder) {
+        await open(tabs[kind]);
+        await operate('remove' + kind + ':' + resourceIds[kind]);
+        await confirm();
+      }
+      for (const kind of restoreOrder) {
+        await open(tabs[kind]);
+        await openArchive();
+        await page.getByRole('button', { name: 'Restore', exact: true }).click();
+        await synced(page);
+      }
+      assert.deepEqual(await readLinks(), [ids.reference], archiveOrder.join(',') + ' → ' + restoreOrder.join(','));
+    }
+  }
+
   await open(5);
   await operate('toggleLibraryWorkflow:' + ids.workflow);
   await synced(page);

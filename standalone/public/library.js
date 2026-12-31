@@ -488,13 +488,17 @@ function changeArchive(a, i) {
     )
       return duplicate();
     db.resourceArchive.splice(i, 1);
-    item.references = item.references.filter((id) =>
-      resourcesOf("Reference").some((r) => r.id === id),
-    );
+    if (item.kind === "Skill") {
+      for (const archived of db.resourceArchive)
+        if (archived.item.kind === "Reference" && item.references.includes(archived.item.id) &&
+            !archived.links.includes(item.id)) archived.links.push(item.id);
+      item.references = item.references.filter(id => resourcesOf("Reference").some(r => r.id === id));
+    } else {
+      const archivedSkills = db.resourceArchive.map(entry => entry.item).filter(entry => entry.kind === "Skill");
+      for (const skill of [...resourcesOf("Skill"), ...archivedSkills])
+        if (links.includes(skill.id) && !skill.references.includes(item.id)) skill.references.push(item.id);
+    }
     db.resources.push(item);
-    for (const r of resourcesOf("Skill"))
-      if (links.includes(r.id) && !r.references.includes(item.id))
-        r.references.push(item.id);
   }
   commit("Restored to Library");
 }
