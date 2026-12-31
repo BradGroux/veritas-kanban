@@ -1,5 +1,11 @@
 //! Isolated native task preview. These tables do not open or migrate a Node workspace.
 
+pub mod feed;
+mod records;
+pub use records::{StandaloneSnapshot, read_standalone_snapshot};
+mod edits;
+use edits::Edit;
+pub use edits::Restore;
 use std::fmt;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
@@ -23,6 +29,7 @@ CREATE TABLE IF NOT EXISTS preview_workspace (
     revision INTEGER NOT NULL,
     board TEXT
 ) STRICT;
+CREATE TABLE IF NOT EXISTS preview_stream (epoch TEXT PRIMARY KEY) STRICT;
 CREATE TABLE IF NOT EXISTS preview_owner (
     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
     id TEXT NOT NULL UNIQUE,
@@ -47,6 +54,17 @@ CREATE TABLE IF NOT EXISTS preview_journal (
     delta TEXT NOT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS preview_journal_task ON preview_journal(task, seq);
+CREATE TRIGGER IF NOT EXISTS journal_update BEFORE UPDATE ON preview_journal
+BEGIN SELECT RAISE(ABORT, 'immutable journal'); END;
+CREATE TRIGGER IF NOT EXISTS journal_delete BEFORE DELETE ON preview_journal
+BEGIN SELECT RAISE(ABORT, 'immutable journal'); END;
+CREATE TABLE IF NOT EXISTS preview_pending (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor TEXT NOT NULL,
+    request TEXT NOT NULL,
+    UNIQUE(actor,request),
+    FOREIGN KEY(actor,request) REFERENCES preview_mutations(actor,request)
+) STRICT;
 CREATE TABLE IF NOT EXISTS preview_mutations (
     actor TEXT NOT NULL REFERENCES preview_owner(id),
     request TEXT NOT NULL,
@@ -148,6 +166,14 @@ impl Store {
             "INSERT OR IGNORE INTO preview_workspace VALUES (1, ?1, 0, NULL)",
             [Uuid::new_v4().to_string()],
         )?;
+        tx.execute(
+            "INSERT INTO preview_stream SELECT ?1 WHERE NOT EXISTS(SELECT 1 FROM preview_stream)",
+            [Uuid::new_v4().to_string()],
+        )?;
+        records::initialize(&tx)?;
+        if tx.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))? < VERSION {
+            tx.pragma_update(None, "user_version", VERSION)?;
+        }
         let workspace =
             read_uuid(tx.query_row("SELECT id FROM preview_workspace", [], |row| row.get(0))?)?;
         tx.commit()?;
@@ -259,28 +285,27 @@ impl Store {
     }
 
     pub fn preview_state(&self, actor: Uuid) -> Result<Snapshot, TaskError> {
-        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        let row = db
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let tx = db.transaction()?;
+        let (revision, version, username, name, prefs, cursor) = tx
             .query_row(
-                "SELECT w.revision, u.version, w.board, u.username, u.name, u.prefs,
+                "SELECT w.revision, u.version, u.username, u.name, u.prefs,
                 (SELECT coalesce(max(seq), 0) FROM preview_journal)
              FROM preview_workspace w CROSS JOIN preview_owner u WHERE u.id = ?1",
                 [actor.to_string()],
-                |row| {
+                |r| {
                     Ok((
-                        row.get(0)?,
-                        row.get(1)?,
-                        row.get::<_, Option<String>>(2)?,
-                        row.get(3)?,
-                        row.get(4)?,
-                        row.get::<_, String>(5)?,
-                        row.get(6)?,
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get::<_, String>(4)?,
+                        r.get(5)?,
                     ))
                 },
             )
-            .optional()?;
-        let (revision, version, board, username, name, prefs, cursor) =
-            row.ok_or(TaskError::Unauthenticated)?;
+            .optional()?
+            .ok_or(TaskError::Unauthenticated)?;
         Ok(Snapshot {
             revision,
             version,
@@ -290,7 +315,7 @@ impl Store {
                 username,
                 name,
             },
-            shared: board.as_deref().map(decode_json).transpose()?,
+            shared: records::read(&tx)?,
             prefs: decode_json(&prefs)?,
         })
     }
@@ -302,10 +327,31 @@ impl Store {
         now: i64,
         input: Save,
     ) -> Result<Receipt, TaskError> {
-        let bytes = serde_json::to_vec(&input).map_err(|_| Error::StoreUnavailable)?;
-        let fingerprint = Sha256::digest(bytes);
+        self.apply_edit(actor, session_hash, now, Edit::Save(input), |_| Ok(()))
+    }
+
+    pub fn preview_restore(
+        &self,
+        actor: Uuid,
+        session_hash: &str,
+        now: i64,
+        input: Restore,
+    ) -> Result<Receipt, TaskError> {
+        self.apply_edit(actor, session_hash, now, Edit::Restore(input), |_| Ok(()))
+    }
+
+    fn apply_edit(
+        &self,
+        actor: Uuid,
+        session_hash: &str,
+        now: i64,
+        input: Edit,
+        checkpoint: impl Fn(bool) -> Result<(), TaskError>,
+    ) -> Result<Receipt, TaskError> {
+        let fingerprint = input.fingerprint()?;
         let actor_id = actor.to_string();
-        let request_id = input.mutation.to_string();
+        let (base_revision, base_version, mutation) = input.base();
+        let request_id = mutation.to_string();
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
@@ -324,27 +370,35 @@ impl Store {
             return Ok(receipt);
         }
 
-        let (revision, version, board, name, prefs) = tx.query_row(
-            "SELECT w.revision, u.version, w.board, u.name, u.prefs
+        let (revision, version, name, prefs) = tx.query_row(
+            "SELECT w.revision, u.version, u.name, u.prefs
              FROM preview_workspace w CROSS JOIN preview_owner u WHERE u.id = ?1",
             [&actor_id],
-            |row| {
+            |r| {
                 Ok((
-                    row.get::<_, i64>(0)?,
-                    row.get::<_, i64>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, String>(4)?,
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
                 ))
             },
         )?;
-        if input.revision != revision || input.version != version {
+        if base_revision != revision || base_version != version {
             return Err(TaskError::Conflict);
         }
-        let next_name = display_name(&input.name)?;
-        let old_board = board.as_deref().map(decode_json).transpose()?;
+        let old_board = records::read(&tx)?;
         let old_prefs = decode_json(&prefs)?;
-        let (board, prefs) = split_board(&old_prefs, input.data)?;
+        let (board, prefs, next_name) = match input {
+            Edit::Save(save) => {
+                let (board, prefs) = split_board(&old_prefs, save.data)?;
+                (board, prefs, display_name(&save.name)?.to_owned())
+            }
+            Edit::Restore(restore) => (
+                restore.apply(&tx, old_board.as_ref())?,
+                old_prefs,
+                name.clone(),
+            ),
+        };
         validate_board_change(old_board.as_ref(), &board)
             .map_err(|_| TaskError::InvalidInput("Check the task and board fields."))?;
         let next_version = increment(version)?;
@@ -352,9 +406,10 @@ impl Store {
         if old_board.as_ref() != Some(&board) || name != next_name {
             next_revision = increment(revision)?;
             tx.execute(
-                "UPDATE preview_workspace SET revision = ?1, board = ?2",
-                params![next_revision, board.to_string()],
+                "UPDATE preview_workspace SET revision = ?1",
+                [next_revision],
             )?;
+            records::commit(&tx, next_revision, &board)?;
             for change in changes(old_board.as_ref(), &board, &actor_id, next_revision, now)
                 .map_err(|_| Error::StoreUnavailable)?
             {
@@ -393,8 +448,27 @@ impl Store {
                 receipt.version
             ],
         )?;
+        tx.execute(
+            "INSERT INTO preview_pending(actor, request) VALUES (?1,?2)",
+            params![actor_id, request_id],
+        )?;
+        checkpoint(false)?;
         tx.commit()?;
+        checkpoint(true)?;
         Ok(receipt)
+    }
+
+    /// Publish a coalesced wake-up. Readers always re-read authorized state.
+    /// A crash before acknowledgement can repeat the wake-up, never the edit.
+    pub fn publish_pending(&self, wake: impl FnOnce()) -> Result<(), TaskError> {
+        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let through: Option<i64> =
+            db.query_row("SELECT max(seq) FROM preview_pending", [], |r| r.get(0))?;
+        if let Some(seq) = through {
+            wake();
+            db.execute("DELETE FROM preview_pending WHERE seq<=?1", [seq])?;
+        }
+        Ok(())
     }
 
     pub fn preview_history(
@@ -456,7 +530,7 @@ impl Store {
             return Err(Error::InvalidIdentity.into());
         }
         let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if version != VERSION {
+        if !(1..=VERSION).contains(&version) {
             return Err(Error::UnsupportedVersion.into());
         }
         connection.pragma_update(None, "foreign_keys", "ON")?;
@@ -575,6 +649,7 @@ fn split_board(old_prefs: &Value, data: Value) -> Result<(Value, Value), TaskErr
 
 #[cfg(test)]
 mod tests {
+    mod recovery;
     use super::*;
     use std::sync::Barrier;
     use std::thread;

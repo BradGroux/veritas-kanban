@@ -143,6 +143,27 @@ fn visible(key: &str, v: Option<&Value>) -> Value {
     }
 }
 
+/// Only allow the same scalar fields the browser offers for recovery.
+/// A missing, private or redacted value cannot be recreated.
+pub fn proposed(delta: &Value, field: &str) -> Option<Value> {
+    if !matches!(
+        field,
+        "title" | "desc" | "date" | "owner" | "reviewer" | "type" | "priority" | "points"
+    ) {
+        return None;
+    }
+    let before = visible(field, delta.get(field)?.as_array()?.first());
+    if before.is_string()
+        || before
+            .as_i64()
+            .is_some_and(|n| (-MAX_SAFE..=MAX_SAFE).contains(&n))
+    {
+        Some(before)
+    } else {
+        None
+    }
+}
+
 pub fn changes(
     old: Option<&Value>,
     new: &Value,

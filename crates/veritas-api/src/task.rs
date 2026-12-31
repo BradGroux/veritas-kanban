@@ -1,7 +1,9 @@
 //! The loopback-only task preview used to compare the native and Node services.
 
 mod auth;
+mod feed;
 mod live;
+mod restore;
 
 use std::{
     sync::Arc,
@@ -35,6 +37,7 @@ struct Preview {
 
 pub fn router(store: Store, origin: String, save_limit: usize) -> Router {
     let (commits, _) = watch::channel(());
+    restore::recover(store.clone(), commits.clone());
     Router::new()
         .route("/api/state", get(state))
         .route("/api/setup", post(auth::setup))
@@ -42,6 +45,8 @@ pub fn router(store: Store, origin: String, save_limit: usize) -> Router {
         .route("/api/logout", post(auth::logout))
         .route("/api/save", post(save))
         .route("/api/history", post(history))
+        .route("/api/changes", get(feed::changes))
+        .route("/api/restore-field", post(restore::restore))
         .route("/api/personal", get(personal))
         .route("/live/{workspace}", get(live::connect))
         .layer(DefaultBodyLimit::max(save_limit))
@@ -267,7 +272,7 @@ async fn save(State(preview): State<Preview>, headers: HeaderMap, body: Input) -
     };
     let store = preview.store.clone();
     let receipt = database(move || store.preview_save(actor.id, &hash, now(), save)).await?;
-    preview.commits.send_replace(());
+    restore::notify(&preview).await;
     Ok(Json(
         json!({"revision":receipt.revision,"version":receipt.version}),
     ))

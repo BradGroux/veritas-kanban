@@ -14,7 +14,7 @@ use rusqlite::{Connection, ErrorCode, OpenFlags};
 const DATABASE: &str = "veritas-rust.sqlite";
 const LEGACY_MARKERS: [&str; 2] = ["veritas.sqlite", "team-plan.json"];
 const APPLICATION_ID: i64 = 0x5652_4b53;
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 const BUSY_TIMEOUT: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -92,7 +92,7 @@ impl Store {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .map_err(sqlite_error)?;
-        if version != VERSION {
+        if !(1..=VERSION).contains(&version) {
             return Err(Error::UnsupportedVersion);
         }
         let singleton: i64 = connection
@@ -291,7 +291,9 @@ mod tests {
             OpenFlags::SQLITE_OPEN_READ_WRITE,
         )
         .unwrap();
-        connection.pragma_update(None, "user_version", 2).unwrap();
+        connection
+            .pragma_update(None, "user_version", VERSION + 1)
+            .unwrap();
         assert_eq!(store.health(), Err(Error::UnsupportedVersion));
         assert_eq!(
             Store::open(directory.path()).err(),
@@ -300,7 +302,7 @@ mod tests {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 2);
+        assert_eq!(version, VERSION + 1);
     }
 
     #[test]

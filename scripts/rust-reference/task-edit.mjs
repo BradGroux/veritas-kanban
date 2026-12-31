@@ -408,6 +408,64 @@ async function capture(browser, root, binary) {
       raceWinner: results[accepted].ms, raceLoser: results[rejected].ms, replay: replay.ms,
     };
 
+    // Let another client change an independent field between submission and
+    // commit. The unchanged browser must fetch the new base and merge once.
+    const page = winner.page;
+    const mergedTitle = 'Approve the revised note';
+    const due = '2030-06-04';
+    const outcomes = [];
+    page.on('response', response => {
+      if (new URL(response.url()).pathname === '/api/save') outcomes.push(response.status());
+    });
+    const prior = (await api('state')).body;
+    await page.route(savePath, async route => {
+      const change = route.request().postDataJSON();
+      change.mutation = crypto.randomUUID();
+      change.data.tasks = structuredClone(prior.shared.tasks);
+      change.data.tasks[0].date = due;
+      const other = await api('save', { data: change, headers: {
+        'X-Veritas-User': actor, 'X-Veritas-Workspace': workspace,
+      } });
+      assert.equal(other.status, 200);
+      await route.continue();
+    }, { times: 1 });
+    await editTitle(page, mergedTitle);
+    const merged = await saveResponse(page, () => submitTitle(page),
+      request => titleOf(request) === mergedTitle && request.data.tasks[0].date === due);
+    assert.equal(merged.status, 200);
+    await settled(page);
+    assert.deepEqual(outcomes, [409, 200]);
+    const combined = await read();
+    assert.equal(combined.tasks[0].date, due);
+    assert.equal(combined.tasks[0].title, mergedTitle);
+    assert.equal(combined.revision, committed.revision + 2);
+
+    const panel = page.locator('[data-field-history]');
+    async function compare() {
+      await page.locator('[data-a=fieldHistory]').click();
+      await panel.getByText('Compare title', { exact: true }).first().click();
+      await panel.getByText('Restore field', { exact: true }).waitFor();
+      const preview = await panel.innerText();
+      assert.ok(preview.includes(mergedTitle) && preview.includes(winningTitle));
+      assert.ok(await panel.getByText('Cancel', { exact: true }).evaluate(button => button === document.activeElement));
+    }
+    await compare();
+    await page.keyboard.press('Enter');
+    await panel.waitFor({ state: 'detached' });
+    assert.deepEqual(await read(), combined);
+    await compare();
+    const restored = page.waitForResponse(reply => new URL(reply.url()).pathname === '/api/restore-field');
+    await panel.getByText('Restore field', { exact: true }).click();
+    assert.equal((await restored).status(), 200);
+    await panel.waitFor({ state: 'detached' });
+    const restoredState = await read();
+    assert.equal(restoredState.revision, combined.revision + 1);
+    assert.equal(restoredState.tasks[0].title, winningTitle);
+    assert.equal(restoredState.tasks[0].date, due);
+    const restoredHistory = await history(task.id);
+    assert.equal(restoredHistory.rows.length, 6);
+    assert.deepEqual(restoredHistory.rows[0].delta, { title: [mergedTitle, winningTitle] });
+
     const receipt = ({ status, body }) => ({ status, body });
     // Either concurrent request can win. Compare both exact title candidates by
     // their observed roles. The raw winner and loser remain in the report.
@@ -421,6 +479,8 @@ async function capture(browser, root, binary) {
     });
     return {
       contracts: {
+        independent: { outcomes, merged: receipt(merged), combined: normalizedState(combined),
+          cancelledWithoutChange: true, restored: normalizedState(restoredState), history: normalizedHistory(restoredHistory) },
         setup: { status: setup.status, issuedActor: true },
         initial: { status: initial.status, revision: initial.body.revision, version: initial.body.version,
           shared: initial.body.shared, live: connection },
@@ -472,7 +532,7 @@ async function main() {
     }
     await writeFile(output, JSON.stringify({ reference, ...(native ? { native } : {}) }, null, 2) + '\n', { flag: 'wx' });
     if (native) assert.deepEqual(native.contracts, reference.contracts, 'Native task contract differs from the Node reference');
-    console.log(binary ? 'RS02 Chrome task contracts matched' : 'RS02 Chrome reference captured');
+    console.log(binary ? 'RS02–03 Chrome task contracts matched' : 'RS02–03 Chrome reference captured');
   } finally {
     await browser?.close();
     await rm(root, { recursive: true, force: true, maxRetries: 3 });

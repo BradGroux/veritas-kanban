@@ -69,3 +69,17 @@ On Apple silicon running macOS 27.2.1, Node 26.15.1 and a Rust 1.100.1 debug bui
 | Native | 352.4 | 8.1 | 47.4 | 61.2 | 32.4 | 31536 |
 
 The first comparison covered the draft receipt. Review then found the native store discarded the private task draft. The storage fix separates that draft from the board and clears it on creation. The test also checks that execution identifiers supplied inside task data never become authoritative.
+
+## Transactions and recovery
+
+[RS03](https://github.com/BradGroux/veritas-kanban/issues/2610) reads an existing native board in a single transaction on first preview startup. It stores ordered fields and collection items with workspace and revision indexes. Unchanged records retain their content revision when moved. Schema 2 blocks a schema 1 executable from writing an outdated snapshot. Stop the old process and keep an independent copy before testing this upgrade. Restore that copy with the matching old binary to reverse the upgrade. Do not use a frozen snapshot to recover later writes.
+
+The standalone reader accepts only a closed, checkpointed schema 9 copy named `veritas.sqlite` at an absolute path. It refuses journal sidecars. It reads workspace identity, revision and shared board without enrolling accounts or converting data. [Migration](PLAN.md#cutover-and-reversal) remains a separate release requirement.
+
+A save checks the session and the actor's prior mutation receipt inside a write transaction. A changed payload with the same mutation ID fails. An exact retry returns the original counters. A stale new request returns 409. The existing browser can reapply independent changes against a fresh snapshot. A shared update advances revision and personal version. A private draft only advances personal version. A 250 ms SQLite lock wait can return a retryable failure without recording a partial edit.
+
+The same commit stores the changed records, append-only task history, receipt and a pending wake-up. Delivery can combine wake-ups because subscribers fetch current authorized state. Reconnect sends current counters. Recovery retries pending notifications on startup and on later writes. Duplicate wake-ups cannot reapply a mutation. This mechanism is for state notifications only. External effects need separate delivery receipts.
+
+With an active session, `GET /api/changes` returns the workspace, ordered events, a next cursor and a flag for more pages. Each event carries sequence, revision, task, actor, time in milliseconds, creation or update kind and changed field names. Values stay out of the feed. The default page size is 50 and the maximum is 200. Use an inclusive `since` timestamp in milliseconds or ISO format for the first read, then the opaque cursor. A cursor belongs to one workspace and journal generation. Refresh the snapshot on 410. An ETag can avoid retransmitting an unchanged page. Recheck authorization on every request. Reader grants and team access have separate gates.
+
+The Chrome comparison also races a title against an independent date edit, requires the automatic retry, cancels a field restore by keyboard and confirms another restore. Both edits must survive the merge. Only the selected field may change on restore. Run the focused storage tests with `cargo test --locked -p veritas-storage task::`. The recovery fixtures compare every application table after failure before and after commit, including replay and reopening. They also verify schema rollback, lock exhaustion and immutable history.
