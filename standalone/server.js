@@ -716,8 +716,18 @@ async function handle(req, res) {
     check(data.workspace === store.workspace, "Unknown workspace.", 404);
     limit("workflow-runs:" + u.id, 60);
     const service = workflowService();
-    const result = service.handle(u, data);
-    if (data.action === "schedule" || data.action === "arm") service.tick();
+    let source;
+    if (data.action === "webhook") {
+      check(!remote && u.role === "owner", "Check the receipt from the host as owner.", 403);
+      check(data.webhook && typeof data.webhook.grantId === "string" && typeof data.webhook.job === "string",
+        "Choose an approved webhook receipt.");
+      localConnections ??= connectionHost(dir, store, Object.keys(engines), () => dispatcher?.capacity() ?? { unverified: true });
+      source = await localConnections.owner(u, key, {
+        command: "workflowInput", grantId: data.webhook.grantId, job: data.webhook.job, includeSource: true,
+      });
+    }
+    const result = service.handle(u, data, source);
+    if (["schedule", "arm", "webhook"].includes(data.action)) service.tick();
     void service.dispatch().catch(() => console.error("Workflow model step could not be recorded."));
     return json(result);
   }
@@ -804,6 +814,7 @@ async function handle(req, res) {
     return json(store.browsers(key, data.id));
   }
   if (action === "logout") {
+    googleOAuth?.cancel(digest(key));
     for (const name of personalProviders) personalConnections.delete(name + ":" + digest(key));
     store.logout(key);
     cookie("");
@@ -858,6 +869,7 @@ async function handle(req, res) {
     check(googleOAuth && remote && teamChatAccess(u), "Google sign-in unavailable.", 403);
     limit("chat-oauth:" + u.id, 10);
     if (data.action === "disconnect") {
+      googleOAuth.cancel(digest(key));
       personalConnections.delete("My Gemini:" + digest(key));
       return json({ connected: false });
     }

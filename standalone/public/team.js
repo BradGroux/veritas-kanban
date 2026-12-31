@@ -1119,11 +1119,31 @@ customElements.define("vk-callers", class extends HTMLElement {
           }
           continue;
         }
-        if (receipt && row.status==="succeeded" && app.source)
+        if (receipt && row.status==="succeeded" && app.source) {
+          const webhook = {
+            task: Number(receipt[1]),
+            read: () => call("workflowInput", { grantId, job: row.id }),
+            grantId, job: row.id,
+          };
           button(line,"Preview workflow",async()=>{
             const {openAutomation}=await import("./automation-editor.js");
-            if(ready()) openAutomation({task:Number(receipt[1]),read:()=>call("workflowInput",{grantId,job:row.id})});
+            if(ready()) openAutomation(webhook);
           });
+          if (db.workflows?.some(item => !item.archived && item.editions.at(-1).trigger === "webhook"))
+            button(line, "Choose saved workflow", async () => {
+              const { openAutomation } = await import("./automation-editor.js");
+              if (!ready()) return;
+              const rows = db.workflows.filter(item => !item.archived && item.editions.at(-1).trigger === "webhook");
+              show("Webhook workflows", `<div class="library-form">${rows.map(item =>
+                `<button type="button" class="border" data-receipt-workflow="${esc(item.id)}">${esc(item.editions.at(-1).name)}</button>`
+              ).join("")}</div>`);
+              const panel = screens.at(-1).content;
+              for (const control of panel.querySelectorAll("[data-receipt-workflow]")) control.onclick = () => {
+                const record = db.workflows.find(item => item.id === control.dataset.receiptWorkflow && !item.archived);
+                if (record?.editions.at(-1).trigger === "webhook") openAutomation(webhook, { source: "receipt", task: webhook.task, record });
+              };
+            });
+        }
         if (row.status==="succeeded" && /^VK-/.test(row.result))
           button(line,"Manage file access",()=>shareFile(parent,grantId,row.id,reload));
         if (kind !== "work.run" && ["running","uncertain"].includes(row.status))

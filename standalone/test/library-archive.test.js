@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { browserFor } from './browser-fixture.js';
+import { start, signup, synced } from './support.js';
+
+test('Library archive and recovery preserve each item and its required links', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  await signup(page, server.url);
+  const ids = await page.evaluate(() => {
+    const [skill, reference, workflow] = Array.from({ length: 3 }, () => crypto.randomUUID());
+    db.resources = [
+      { id: skill, kind: 'Skill', name: 'review-release', body: 'Check the release.', summary: 'Release check', examples: '', tests: '', sops: [], references: [reference] },
+      { id: reference, kind: 'Reference', name: 'Release checklist', body: 'Review launch.', summary: 'Release checklist', examples: '', tests: '', sops: [], references: [] },
+    ];
+    db.workflows = [{ id: workflow, archived: false, editions: [{
+      name: 'Review launch', edition: 1, trigger: 'manual', steps: [{ kind: 'result', label: 'Ready', field: 'title' }],
+    }] }];
+    commit();
+    return { skill, reference, workflow };
+  });
+  await synced(page);
+
+  async function open(tab) { await page.evaluate(index => go('library', index), tab); }
+  async function operate(action) { await page.locator('[data-a="' + action + '"]').first().click(); }
+  async function confirm() { await page.locator('.screen button.primary').click(); await synced(page); }
+  async function openArchive() { await page.getByText('Archive (1)', { exact: true }).click(); }
+
+  // Template accepts a single restore, preserving the original content.
+  await open(0);
+  const template = await page.evaluate(() => JSON.stringify(db.templates[0]));
+  await operate('archiveTemplate:0');
+  await synced(page);
+  await openArchive();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await synced(page);
+  assert.equal(await page.evaluate(() => JSON.stringify(db.templates.at(-1))), template);
+  await page.evaluate(() => action('restoreLibrary:99'));
+  await page.getByText('Archived template unavailable.', { exact: true }).waitFor();
+
+  // SOP retirement and restore are separate editions.
+  await open(1);
+  await page.evaluate(() => action('retireSop:0'));
+  await confirm();
+  assert.equal(await page.evaluate(() => procedures()[0].retired), true);
+  await page.evaluate(() => action('retireSop:0'));
+  await confirm();
+  assert.equal(await page.evaluate(() => procedures()[0].retired), false);
+
+  await open(2);
+  await operate('removeAction:0');
+  await confirm();
+  await openArchive();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await synced(page);
+  assert.ok(!(await page.evaluate(() => db.removedActions.includes(0))));
+
+  // Restoring a reference also restores the saved incoming skill link.
+  await open(4);
+  await operate('removeReference:' + ids.reference);
+  await confirm();
+  assert.deepEqual(await page.evaluate(id => db.resources.find(item => item.id === id).references, ids.skill), []);
+  await openArchive();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await synced(page);
+  assert.deepEqual(await page.evaluate(id => db.resources.find(item => item.id === id).references, ids.skill), [ids.reference]);
+
+  await open(3);
+  await operate('removeSkill:' + ids.skill);
+  await confirm();
+  await openArchive();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await synced(page);
+  assert.equal(await page.evaluate(id => db.resources.find(item => item.id === id).name, ids.skill), 'review-release');
+
+  await open(5);
+  await operate('toggleLibraryWorkflow:' + ids.workflow);
+  await synced(page);
+  await openArchive();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await synced(page);
+  assert.equal(await page.evaluate(id => db.workflows.find(item => item.id === id).archived, ids.workflow), false);
+});

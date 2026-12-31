@@ -71,7 +71,8 @@ export function openAutomation(webhook, library) {
     task: selectedTask,
     project: library.project,
     sample,
-    confirmed: run?.state.status === 'complete' &&
+    webhook: webhook && { grantId: webhook.grantId, job: webhook.job },
+    confirmed: (!webhook || selected?.trigger === "webhook") && run?.state.status === 'complete' &&
       JSON.stringify(flow) === JSON.stringify(saved.editions.at(-1)),
   }));
   const options = (map, value) =>

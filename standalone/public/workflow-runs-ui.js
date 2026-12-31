@@ -3,7 +3,8 @@ export function scheduledRunPanel(root, workflow, context) {
   const edition = workflow.editions.at(-1);
   const timed = edition.trigger === 'manual';
   const eventTrigger = ['task', 'agent'].includes(edition.trigger);
-  const eligible = !workflow.archived && (timed || eventTrigger);
+  const fromWebhook = edition.trigger === 'webhook' && !!context().webhook;
+  const eligible = !workflow.archived && (timed || eventTrigger || fromWebhook);
   const canUseModel = session.workflowAgentModel && edition.steps.some(step => step.kind === "agent");
   const needsApproval = edition.steps.some(step => step.kind === "approval");
   const eligibleApprovers = db.accounts.filter(account => ["owner", "admin"].includes(account.role));
@@ -13,7 +14,8 @@ export function scheduledRunPanel(root, workflow, context) {
       eligibleApprovers.map(account => `<option value="${esc(account.id)}">${esc(account.username || db.people[account.slot])}</option>`).join('') +
       '</select></label>' : '') + (timed ? '<label class="field">Run at<input type="datetime-local"></label>' +
       '<div class="wrap"><button type="button" class="border" data-start>Run now</button>' +
-      '<button type="button" class="border" data-schedule>Schedule run</button></div>' :
+      '<button type="button" class="border" data-schedule>Schedule run</button></div>' : fromWebhook ?
+      '<div><button type="button" class="border" data-start>Run from approved receipt</button></div>' :
       '<p class="muted">From a task, arm the workflow for the next matching change within 30 days.</p>' +
       '<div><button type="button" class="border" data-arm>Watch this task</button></div>') : '') +
     '<p role="status"></p><div data-runs class="stack"></div><div><button type="button" class="border" data-refresh>Refresh runs</button></div>';
@@ -61,7 +63,7 @@ export function scheduledRunPanel(root, workflow, context) {
   }
   function start(useTime, arm = false) {
     return perform(async () => {
-      const { confirmed, task, project, sample } = context();
+      const { confirmed, task, project, sample, webhook } = context();
       if (!confirmed) throw Error('Finish the preview of this saved edition first.');
       if (arm && !task) throw Error('Open the workflow from the task you want to watch.');
       const approver = root.querySelector('[data-approver]')?.value;
@@ -69,9 +71,10 @@ export function scheduledRunPanel(root, workflow, context) {
       const due = useTime ? new Date(root.querySelector('input').value).getTime() : Date.now();
       if (!Number.isFinite(due)) throw Error('Choose a run time.');
       const request = {
-        action: arm ? 'arm' : 'schedule', workflow: workflow.id, edition: edition.edition,
+        action: fromWebhook ? 'webhook' : arm ? 'arm' : 'schedule', workflow: workflow.id, edition: edition.edition,
         due, event: sample,
         ...(approver ? { approver } : {}),
+        ...(fromWebhook ? { webhook } : {}),
         ...(root.querySelector('[data-live-agent]')?.checked ? { liveAgent: true } : {}),
         ...(task ? { task: task.id, project: task.p } : project >= 0 ? { project } : {}),
       };

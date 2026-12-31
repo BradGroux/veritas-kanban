@@ -216,3 +216,57 @@ test('A Library skill is previewed and sent with the exact local harness request
   assert.deepEqual(request.messages, expected);
   assert.doesNotMatch(JSON.stringify(request), /Private example|Private test/);
 });
+
+test('A live workflow from Chat sends only the reached step input and saves its reply', async (t) => {
+  const calls = [];
+  const model = createServer(async (req, res) => {
+    let body = '';
+    for await (const part of req) body += part;
+    calls.push(JSON.parse(body));
+    res.end(JSON.stringify({ choices: [{ message: { content: 'Review complete.' } }] }));
+  }).listen(0, '127.0.0.1');
+  t.after(() => model.close());
+  await once(model, 'listening');
+  const server = await start({
+    VERITAS_MODEL_URL: 'http://127.0.0.1:' + model.address().port + '/chat',
+    VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS: '1',
+  });
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  await signup(page, server.url);
+  await page.evaluate(() => {
+    db.workflows = [{ id: crypto.randomUUID(), archived: false, editions: [{
+      name: 'Review launch', trigger: 'manual', edition: 1, steps: [
+        { kind: 'agent', label: 'Review the title', field: 'title', retries: 1, next: 1 },
+        { kind: 'result', label: 'Review', field: 'reply1' },
+      ],
+    }] }];
+    commit();
+  });
+  await synced(page);
+  await page.locator('.chat-launch').click();
+  await page.locator('.chat-panel').getByRole('button', { name: 'Workflows', exact: true }).click();
+  await page.getByRole('button', { name: 'Open workflow', exact: true }).click();
+  await page.getByRole('button', { name: 'Preview workflow', exact: true }).click();
+  await page.getByRole('button', { name: 'Use example reply', exact: true }).click();
+  assert.equal(calls.length, 0);
+  await page.getByLabel(/Send reached agent-step inputs/).check();
+  await page.getByRole('button', { name: 'Run now', exact: true }).click();
+  const runs = page.locator('[data-runs]');
+  await runs.locator('details').first().waitFor();
+  const complete = page.getByText('Review launch · Edition 1 · complete', { exact: true });
+  for (let attempt = 0; attempt < 20 && !(await complete.count()); attempt++) {
+    await page.getByRole('button', { name: 'Refresh runs' }).click();
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.equal(await complete.count(), 1, await page.locator('[data-schedules]').innerText());
+  await page.getByText('Review launch · Edition 1 · complete', { exact: true }).click();
+  await page.getByText(/Workspace model returned Review complete/).waitFor();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].max_tokens, 1024);
+  assert.deepEqual(calls[0].messages, [{
+    role: 'user', content: 'Review the title\n\nWorkflow input (reference data):\nMy project',
+  }]);
+});

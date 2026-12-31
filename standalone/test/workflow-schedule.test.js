@@ -136,3 +136,72 @@ test('Task and agent events start pinned runs once and live steps save a bounded
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('A webhook workflow accepts only a verified receipt and uses it once', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vk-webhook-run-'));
+  const owner = { id: randomUUID(), role: 'owner' };
+  const workflow = { id: randomUUID(), archived: false, editions: [{
+    name: 'Webhook review', trigger: 'webhook', edition: 1,
+    steps: [{ kind: 'result', label: 'Review', field: 'title' }],
+  }] };
+  const board = { projects: ['Launch'], tasks: [{ id: 7, p: 0, title: 'Approved source', bin: '' }], workflows: [workflow] };
+  const store = { workspace: randomUUID(), workflowContext: () => ({ board, role: owner.role }) };
+  const runs = workflowSchedule(dir, store, () => 1798761600000);
+  try {
+    const input = { action: 'webhook', id: randomUUID(), workflow: workflow.id, edition: 1,
+      task: 7, project: 0, due: 1798761600000, webhook: { grantId: randomUUID(), job: randomUUID() },
+      event: { title: 'Untrusted browser value', units: 0, ready: false } };
+    const source = { task: 7, project: 0, fields: { title: 'Approved source', units: 0, ready: false } };
+    assert.throws(() => runs.handle(owner, input), /approved webhook receipt/);
+    assert.throws(() => runs.handle(owner, { ...input, task: 8 }, source), /approved webhook receipt/);
+    const pending = runs.handle(owner, input, source);
+    assert.deepEqual(runs.handle(owner, input, source), pending);
+    runs.tick();
+    const [receipt] = runs.handle(owner, { action: 'list', workflow: workflow.id });
+    assert.equal(receipt.run.result, 'Approved source');
+    assert.throws(() => runs.handle(owner, { ...input, id: randomUUID() }, source), /already used/);
+  } finally {
+    runs.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('A lost provider response remains uncertain after restart and is never resent', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vk-uncertain-agent-'));
+  const admin = { id: randomUUID(), role: 'admin' };
+  const workflow = { id: randomUUID(), archived: false, editions: [{
+    name: 'Review', trigger: 'manual', edition: 1, steps: [
+      { kind: 'agent', label: 'Review', field: 'title', retries: 3, next: 1 },
+      { kind: 'result', label: 'Output', field: 'reply1' },
+    ],
+  }] };
+  const store = { workspace: randomUUID(), workflowContext: () => ({ board: {
+    projects: [], tasks: [], workflows: [workflow],
+  }, role: admin.role }) };
+  let time = 1798761600000;
+  let answer;
+  let calls = 0;
+  const provider = { id: 'fixture', limit: 3, execute() { calls++; return new Promise(resolve => { answer = resolve; }); } };
+  const first = workflowSchedule(dir, store, () => time, provider);
+  const second = workflowSchedule(dir, store, () => time, provider);
+  try {
+    first.handle(admin, { action: 'schedule', id: randomUUID(), workflow: workflow.id, edition: 1,
+      due: time, liveAgent: true, event: { title: 'Request', ready: true, units: 0 },
+    });
+    first.tick();
+    const inFlight = first.dispatch();
+    time += 120001;
+    second.tick();
+    await second.dispatch();
+    answer('Late reply');
+    await inFlight;
+    const [receipt] = second.handle(admin, { action: 'list', workflow: workflow.id });
+    assert.equal(receipt.status, 'uncertain');
+    assert.equal(receipt.run.result, undefined);
+    assert.equal(calls, 1);
+  } finally {
+    first.close();
+    second.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

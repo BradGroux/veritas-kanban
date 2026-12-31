@@ -11,14 +11,19 @@ const scopes = [
 export function googleChatOAuth({ origin, client, secret, project, model }, request = fetch, now = Date.now) {
   const redirect = origin + callbackPath;
   const pending = new Map();
+  const exchanging = new Map();
   function sweep() {
     for (const [state, attempt] of pending) if (attempt.expires <= now()) pending.delete(state);
   }
+  function cancel(binding) {
+    for (const [state, attempt] of pending) if (attempt.binding === binding) pending.delete(state);
+    exchanging.delete(binding);
+  }
   return {
-    sweep,
+    sweep, cancel,
     begin(binding) {
       sweep();
-      for (const [state, attempt] of pending) if (attempt.binding === binding) pending.delete(state);
+      cancel(binding);
       if (pending.size >= 1000) throw Error('Too many sign-in attempts. Try again later.');
       const state = randomBytes(32).toString('base64url');
       const verifier = randomBytes(32).toString('base64url');
@@ -45,30 +50,36 @@ export function googleChatOAuth({ origin, client, secret, project, model }, requ
       pending.delete(state);
       const code = query.get('code');
       if (query.has('error') || !code || code.length > 2048) throw Error('Google sign-in was cancelled.');
-      const response = await request(tokenEndpoint, {
-        method: 'POST',
-        redirect: 'error',
-        signal: AbortSignal.timeout(10000),
-        body: new URLSearchParams({
-          client_id: client, client_secret: secret, code,
-          code_verifier: attempt.verifier, redirect_uri: redirect, grant_type: 'authorization_code',
-        }),
-      });
-      if (!response.ok) throw Error('Google could not complete sign-in.');
-      const result = await response.json();
-      const grantedScopes = new Set((typeof result.scope === 'string' ? result.scope : '').split(/\s+/));
-      if (!scopes.every(scope => grantedScopes.has(scope)) ||
-          typeof result.token_type !== 'string' || result.token_type.toLowerCase() !== 'bearer' ||
-          typeof result.access_token !== 'string' || !/^[\x21-\x7e]{16,4096}$/.test(result.access_token) ||
-          !Number.isFinite(result.expires_in) || result.expires_in <= 0)
-        throw Error('Google did not grant the permissions required for Gemini.');
-      return {
-        target: new URL('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent'),
-        model, project, format: 'gemini',
-        secret: result.access_token,
-        generation: randomBytes(16).toString('hex'),
-        expires: now() + Math.min(result.expires_in, 3600) * 1000,
-      };
+      exchanging.set(binding, attempt);
+      try {
+        const response = await request(tokenEndpoint, {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000),
+          body: new URLSearchParams({
+            client_id: client, client_secret: secret, code,
+            code_verifier: attempt.verifier, redirect_uri: redirect, grant_type: 'authorization_code',
+          }),
+        });
+        if (!response.ok) throw Error('Google could not complete sign-in.');
+        const result = await response.json();
+        if (exchanging.get(binding) !== attempt) throw Error('This sign-in was cancelled.');
+        const grantedScopes = new Set((typeof result.scope === 'string' ? result.scope : '').split(/\s+/));
+        if (!scopes.every(scope => grantedScopes.has(scope)) ||
+            typeof result.token_type !== 'string' || result.token_type.toLowerCase() !== 'bearer' ||
+            typeof result.access_token !== 'string' || !/^[\x21-\x7e]{16,4096}$/.test(result.access_token) ||
+            !Number.isFinite(result.expires_in) || result.expires_in <= 0)
+          throw Error('Google did not grant the permissions required for Gemini.');
+        return {
+          target: new URL('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent'),
+          model, project, format: 'gemini',
+          secret: result.access_token,
+          generation: randomBytes(16).toString('hex'),
+          expires: now() + Math.min(result.expires_in, 3600) * 1000,
+        };
+      } finally {
+        if (exchanging.get(binding) === attempt) exchanging.delete(binding);
+      }
     },
   };
 }

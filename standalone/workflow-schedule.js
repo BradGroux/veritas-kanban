@@ -13,12 +13,13 @@ function check(condition, message, status = 400) {
 
 const id = z.uuid();
 const schedule = z.object({
-  action: z.enum(['schedule', 'arm']), id, workflow: id, edition: z.int().positive(),
+  action: z.enum(['schedule', 'arm', 'webhook']), id, workflow: id, edition: z.int().positive(),
   due: z.int().nonnegative(),
   task: z.int().nonnegative().optional(),
   project: z.int().nonnegative().optional(),
   approver: id.optional(),
   liveAgent: z.literal(true).optional(),
+  webhook: z.strictObject({ grantId: id, job: id }).optional(),
   event: z.strictObject({ title: z.string(), units: z.number(), ready: z.boolean() }),
 });
 const runStates = ['scheduled', 'armed', 'wait', 'approval', 'complete', 'cancelled', 'expired', 'rejected', 'failed', 'agent', 'dispatching', 'uncertain'];
@@ -67,6 +68,8 @@ export function workflowSchedule(dir, store, now = Date.now, provider) {
   const insert = db.prepare('INSERT INTO runs (id,workspace,workflow,actor,due,status,record) VALUES (?,?,?,?,?,?,?)');
   const countActive = db.prepare("SELECT count(*) AS count FROM runs WHERE workspace=? AND status IN ('scheduled','armed','wait','approval','agent','dispatching')");
   const readyAgent = db.prepare("SELECT record FROM runs WHERE workspace=? AND status='agent' ORDER BY rowid LIMIT 1");
+  const usedReceipt = db.prepare(`SELECT 1 FROM runs WHERE workspace=? AND workflow=?
+    AND json_extract(record,'$.webhook.grantId')=? AND json_extract(record,'$.webhook.job')=? LIMIT 1`);
   const dailyCalls = db.prepare(`SELECT count(*) AS count FROM runs, json_each(runs.record,'$.events') AS events
     WHERE workspace=? AND json_extract(events.value,'$.action')='Workspace model request started'
       AND json_extract(events.value,'$.at')>=?`);
@@ -181,7 +184,7 @@ export function workflowSchedule(dir, store, now = Date.now, provider) {
       }
     });
   }
-  function handle(user, input) {
+  function handle(user, input, verifiedWebhook) {
     check(canRun(user.role), 'Workflow run access required.', 403);
     if (input.action === 'list') {
       const actor = canManage(user.role) ? null : user.id;
@@ -191,7 +194,7 @@ export function workflowSchedule(dir, store, now = Date.now, provider) {
       const time = now();
       const { board, role } = store.workflowContext(user.id);
       check(canRun(role), 'Workflow run access changed.', 403);
-      if (input.action === 'schedule' || input.action === 'arm') {
+      if (['schedule', 'arm', 'webhook'].includes(input.action)) {
         const raw = schedule.parse(input);
         const { action, ...request } = raw;
         const prior = load(raw.id);
@@ -203,10 +206,16 @@ export function workflowSchedule(dir, store, now = Date.now, provider) {
         const item = board.workflows?.find(item => item.id === raw.workflow && !item.archived);
         const definition = item?.editions.at(-1);
         check(definition?.edition === raw.edition, 'The saved edition changed. Reopen the workflow.', 409);
-        check(action === 'arm'
-          ? ['task', 'agent'].includes(definition.trigger) && raw.task !== undefined && raw.project !== undefined
-          : definition.trigger === 'manual',
-          'Select a task to watch for this trigger, or use a manual workflow to schedule a time.');
+        if (action === 'webhook') {
+          check(definition.trigger === 'webhook' && verifiedWebhook && raw.webhook && raw.task === verifiedWebhook.task &&
+            raw.project === verifiedWebhook.project, 'Choose an approved webhook receipt.', 403);
+          check(!usedReceipt.get(store.workspace, raw.workflow, raw.webhook.grantId, raw.webhook.job),
+            'This workflow already used that webhook receipt.', 409);
+        } else {
+          check(!raw.webhook && (action === 'arm'
+            ? ['task', 'agent'].includes(definition.trigger) && raw.task !== undefined && raw.project !== undefined
+            : definition.trigger === 'manual'), 'Select a task to watch or use a manual workflow to schedule a time.');
+        }
         if (raw.liveAgent)
           check(provider && canManage(role) && definition.steps.some(step => step.kind === 'agent'),
             'Live model steps require an enabled workspace model and an owner or admin.', 403);
@@ -218,14 +227,14 @@ export function workflowSchedule(dir, store, now = Date.now, provider) {
         check(raw.due <= time + 30 * 86400000 && raw.due >= time - 60000, 'Choose a time in the next 30 days.');
         check(hasSource(raw, board), 'The task or project is unavailable.', 409);
         check(countActive.get(store.workspace).count < 200, 'The workspace has too many active runs.', 429);
-        const event = pinEvent(raw, board);
+        const event = verifiedWebhook?.fields ?? pinEvent(raw, board);
         try { simulate(definition, event, []); }
         catch (error) { check(false, error.message); }
         const record = {
           ...request, request, event, actor: user.id, definition, initiation: action,
           ...(raw.liveAgent ? { providerId: provider.id } : {}),
           status: action === 'arm' ? 'armed' : 'scheduled', revision: 1,
-          events: [{ at: time, actor: user.id, action: action === 'arm' ? 'Watching task' : 'Scheduled' }],
+          events: [{ at: time, actor: user.id, action: action === 'arm' ? 'Watching task' : action === 'webhook' ? 'Approved webhook receipt used' : 'Scheduled' }],
         };
         if (action === 'arm') {
           record.baseline = observe(record, board).fingerprint;

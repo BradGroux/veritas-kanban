@@ -121,7 +121,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
       const task = board.tasks.find(t => t.id === Number(match[1]));
       const fields = workflowInput(board,'webhook',task,Number(grant.project));
       check(fields,'The task is no longer available in this project.',409);
-      return fields;
+      return data.includeSource === true ? { fields, task: task.id, project: task.p } : fields;
     }
     if (['accept', 'preview', 'reconcile', 'reject', 'return'].includes(command) &&
         runs.manage(u, 'inspect', grantId).action === 'brief.review') {
