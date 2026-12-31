@@ -322,7 +322,7 @@ function drawChat() {
  <div id="history" hidden data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
  <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
  ${taskChip()}
- <div class="wrap">${btn("libraryWorkflows:chat", "Workflows", "GitBranch", "border")}${session.personalChatConnection ? btn("chatConnection", "My provider", "", "border") : ""}${
+ <div class="wrap">${btn("libraryWorkflows:chat", "Workflows", "GitBranch", "border")}${(session.personalChatConnection || session.googleChatConnection) ? btn("chatConnection", "My provider", "", "border") : ""}${
     ctx.linkedTask && browserBoard && !db.boardOnly && !cannotEditBoard() && window.webkit?.messageHandlers?.codingTask
       ? btn("chatCoding", "Assign coding work", "GitBranch", "border") : ""}</div>
  <details class="chat-sources"><summary>Context · ${chatTaskCount(ctx.tasks.length)}</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
@@ -435,7 +435,7 @@ async function sendChat(text) {
   if (engine === "Pi" && (!piModel() || !context.linkedTask))
     return toast("Check Pi and open a task before sending.");
   const instructions = engine ? selectedSkill(form) : "";
-  if ((["Pi", "Workspace model", "My OpenAI"].includes(engine) || (!macAgent() && instructions)) &&
+  if ((["Pi", "Workspace model", "My OpenAI", "My Gemini"].includes(engine) || (!macAgent() && instructions)) &&
       !form?.querySelector(".cloud-preview[open]")) {
     const preview = form?.querySelector(".cloud-preview");
     if (preview) preview.open = true;
@@ -623,18 +623,51 @@ async function sendChat(text) {
   drawChat();
 }
 function openChatConnection() {
-  if (!session.personalChatConnection) return;
+  if (!session.personalChatConnection && !session.googleChatConnection) return;
   const connected = session.engines.includes("My OpenAI");
+  const googleConnected = session.engines.includes("My Gemini");
   minimizeChat();
-  show("My OpenAI",
-    `<form class="library-form" data-personal-provider>
+  show("My providers", `<div class="library-form">
+    ${session.googleChatConnection ? `<section class="section stack">
+      <h2>Google Gemini</h2>
+      <p>Sign in to Google for this VERITAS session. Usage is charged to the configured Google Cloud quota project ${esc(session.googleChatProject)}.</p>
+      <p class="muted">Google asks for Cloud Platform and Gemini permissions. VERITAS uses them to request model replies.</p>
+      <div class="wrap"><button type="button" class="border" data-google>${googleConnected ? "Disconnect Google" : "Connect Google"}</button></div>
+      <p role="status" data-google-status></p>
+    </section>` : ""}
+    ${session.personalChatConnection ? `<form class="stack" data-personal-provider><h2>OpenAI</h2>
       <p>Use your OpenAI API account for this session. Requests selected as My OpenAI use your key and can incur charges.</p>
       <label class="field">OpenAI API key<input type="password" name="providerKey" autocomplete="off" required></label>
       <div class="wrap"><button class="primary">${connected ? "Replace key" : "Connect"}</button>
-      ${connected ? '<button type="button" class="border" data-disconnect>Disconnect</button>' : ""}
-      ${btn("close", "Cancel")}</div><p role="status"></p>
-    </form>`);
-  const form = screens.at(-1).content.querySelector("[data-personal-provider]");
+      ${connected ? '<button type="button" class="border" data-disconnect>Disconnect</button>' : ""}</div><p role="status"></p>
+    </form>` : ""}
+    <div>${btn("close", "Done", "", "border")}</div>
+  </div>`);
+  const root = screens.at(-1).content;
+  const google = root.querySelector("[data-google]");
+  if (google) google.onclick = async () => {
+    google.disabled = true;
+    try {
+      const result = await api("chat/oauth", { action: googleConnected ? "disconnect" : "begin" });
+      if (!root.isConnected) return;
+      if (result.url) {
+        const url = new URL(result.url);
+        if (url.origin !== "https://accounts.google.com" || url.pathname !== "/o/oauth2/v2/auth") throw Error("Google sign-in address changed.");
+        location.assign(url.href);
+        return;
+      }
+      session.engines = session.engines.filter(name => name !== "My Gemini");
+      action("close");
+      drawChat();
+      toast("Disconnected My Gemini.");
+    } catch (error) {
+      root.querySelector("[data-google-status]").textContent = error.message;
+    } finally {
+      google.disabled = false;
+    }
+  };
+  const form = root.querySelector("[data-personal-provider]");
+  if (!form) return;
   const submit = async (operation) => {
     const field = form.elements.providerKey;
     const secret = operation === "connect" ? field.value.trim() : "";

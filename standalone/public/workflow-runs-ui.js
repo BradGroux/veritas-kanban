@@ -1,15 +1,21 @@
 export function scheduledRunPanel(root, workflow, context) {
   const activeWorkspace = session.workspace;
   const edition = workflow.editions.at(-1);
-  const eligible = !workflow.archived && edition.trigger === 'manual';
+  const timed = edition.trigger === 'manual';
+  const eventTrigger = ['task', 'agent'].includes(edition.trigger);
+  const eligible = !workflow.archived && (timed || eventTrigger);
+  const canUseModel = session.workflowAgentModel && edition.steps.some(step => step.kind === "agent");
   const needsApproval = edition.steps.some(step => step.kind === "approval");
   const eligibleApprovers = db.accounts.filter(account => ["owner", "admin"].includes(account.role));
   root.innerHTML = '<h2>Scheduled runs</h2><p class="muted">Runs use the saved edition and the built-in Open items action. An admin can approve or reject a waiting step.</p>' +
+    (eligible && canUseModel ? `<label class="check"><input type="checkbox" data-live-agent><span>Send reached agent-step inputs to the workspace model · ${esc(session.workflowAgentModel)}. Charges may apply.</span></label>` : "") +
     (eligible ? (needsApproval ? '<label class="field">Approver<select data-approver><option value="">Choose an owner or admin</option>' +
       eligibleApprovers.map(account => `<option value="${esc(account.id)}">${esc(account.username || db.people[account.slot])}</option>`).join('') +
-      '</select></label>' : '') + '<label class="field">Run at<input type="datetime-local"></label>' +
+      '</select></label>' : '') + (timed ? '<label class="field">Run at<input type="datetime-local"></label>' +
       '<div class="wrap"><button type="button" class="border" data-start>Run now</button>' +
-      '<button type="button" class="border" data-schedule>Schedule run</button></div>' : '') +
+      '<button type="button" class="border" data-schedule>Schedule run</button></div>' :
+      '<p class="muted">From a task, arm the workflow for the next matching change within 30 days.</p>' +
+      '<div><button type="button" class="border" data-arm>Watch this task</button></div>') : '') +
     '<p role="status"></p><div data-runs class="stack"></div><div><button type="button" class="border" data-refresh>Refresh runs</button></div>';
   const output = root.querySelector('[data-runs]');
   const status = root.querySelector('[role=status]');
@@ -26,7 +32,7 @@ export function scheduledRunPanel(root, workflow, context) {
       const approver = db.accounts.find(account => account.id === record.approver);
       const review = record.status === 'approval' && ['owner', 'admin'].includes(db.accounts[me].role) &&
         (!record.approver || record.approver === db.accounts[me].id);
-      const ongoing = ['scheduled', 'wait', 'approval'].includes(record.status);
+      const ongoing = ['scheduled', 'armed', 'wait', 'approval', 'agent', 'dispatching'].includes(record.status);
       return `<details class="project-guide"><summary>${esc(record.definition.name)} · Edition ${record.definition.edition} · ${esc(record.status)}</summary>
         <p>${esc(new Date(record.due).toLocaleString())} · ${esc(source)} · ${esc(actor ? db.people[actor.slot] || actor.username : 'Workspace member')}</p>
         <p>${esc(record.event.title)}</p>
@@ -53,18 +59,20 @@ export function scheduledRunPanel(root, workflow, context) {
     catch (error) { if (valid()) status.textContent = error.message; }
     finally { busy = false; }
   }
-  function start(useTime) {
+  function start(useTime, arm = false) {
     return perform(async () => {
       const { confirmed, task, project, sample } = context();
       if (!confirmed) throw Error('Finish the preview of this saved edition first.');
+      if (arm && !task) throw Error('Open the workflow from the task you want to watch.');
       const approver = root.querySelector('[data-approver]')?.value;
       if (needsApproval && !approver) throw Error('Choose an approver first.');
       const due = useTime ? new Date(root.querySelector('input').value).getTime() : Date.now();
       if (!Number.isFinite(due)) throw Error('Choose a run time.');
       const request = {
-        action: 'schedule', workflow: workflow.id, edition: edition.edition,
+        action: arm ? 'arm' : 'schedule', workflow: workflow.id, edition: edition.edition,
         due, event: sample,
         ...(approver ? { approver } : {}),
+        ...(root.querySelector('[data-live-agent]')?.checked ? { liveAgent: true } : {}),
         ...(task ? { task: task.id, project: task.p } : project >= 0 ? { project } : {}),
       };
       // Reuse an unresolved submission for the same input to avoid duplicate runs.
@@ -77,9 +85,11 @@ export function scheduledRunPanel(root, workflow, context) {
     });
   }
   root.querySelector('[data-refresh]').onclick = () => perform(refresh);
-  if (eligible) {
-    root.querySelector('[data-start]').onclick = () => start(false);
-    root.querySelector('[data-schedule]').onclick = () => start(true);
-  }
+  const startButton = root.querySelector('[data-start]');
+  const scheduleButton = root.querySelector('[data-schedule]');
+  const armButton = root.querySelector('[data-arm]');
+  if (startButton) startButton.onclick = () => start(false);
+  if (scheduleButton) scheduleButton.onclick = () => start(true);
+  if (armButton) armButton.onclick = () => start(false, true);
   void perform(refresh);
 }

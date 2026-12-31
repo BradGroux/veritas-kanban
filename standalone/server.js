@@ -1,3 +1,4 @@
+import { googleChatOAuth } from './chat-oauth.js';
 import { workflowSchedule } from './workflow-schedule.js';
 let scheduledWorkflows;
 import { teamRecordings } from "./team-recordings.js";
@@ -120,11 +121,24 @@ const personalTeamChat = !!store.team && process.env.VERITAS_TEAM_PERSONAL_OPENA
 const teamChatAccess = (user) => ["owner", "admin", "member"].includes(user?.role);
 const managedChat = (user) => !!workspaceModel && teamChatAccess(user);
 const personalConnections = new Map();
+const googleClient = store.team && domain && process.env.VERITAS_TEAM_GOOGLE_CLIENT_ID;
+const googleProject = process.env.VERITAS_TEAM_GOOGLE_PROJECT;
+const googleModel = process.env.VERITAS_TEAM_GOOGLE_MODEL;
+const googleSecret = process.env.VERITAS_TEAM_GOOGLE_CLIENT_SECRET;
+if (googleClient && (!googleSecret || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(googleProject ?? "") ||
+    !/^gemini-[a-z0-9-]+$/.test(googleModel ?? "")))
+  throw Error("Configure a Google client secret, quota project and Gemini model.");
+const googleOAuth = googleClient ? googleChatOAuth({
+  origin: "https://" + domain, client: googleClient, secret: googleSecret,
+  project: googleProject, model: googleModel,
+}) : null;
+const personalProviders = ["My OpenAI", "My Gemini"];
 function personalProvider(name, binding) {
-  if (!personalTeamChat || name !== "My OpenAI") return;
-  const provider = personalConnections.get(binding);
+  if ((name !== "My OpenAI" || !personalTeamChat) && (name !== "My Gemini" || !googleOAuth)) return;
+  const cacheKey = name + ":" + binding;
+  const provider = personalConnections.get(cacheKey);
   if (provider?.expires > Date.now() && teamChatAccess(store.sessionByHash(binding))) return provider;
-  personalConnections.delete(binding);
+  personalConnections.delete(cacheKey);
 }
 for (const [name, key] of [
   ["Veritas", "MODEL"],
@@ -164,15 +178,35 @@ if (pi && !domain && process.argv[2] !== "--container" && process.env.VERITAS_PI
     console.warn("Pi review disabled. Check the installation, local model settings and .agents/skills in the detached checkout.");
   }
 }
+const workflowAgentLimit = Number(process.env.VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS ?? 0);
+if (!Number.isSafeInteger(workflowAgentLimit) || workflowAgentLimit < 0)
+  throw Error("Set VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS to a nonnegative integer.");
+const workflowEngine = engines["Workspace model"] ?? engines.Veritas;
+const workflowProvider = workflowEngine && workflowAgentLimit > 0 ? {
+  id: createHash("sha256").update(JSON.stringify([workflowEngine.target.href, workflowEngine.model])).digest("hex"),
+  limit: workflowAgentLimit,
+  async execute(instructions, input) {
+    const result = await complete({
+      engine: store.team ? "Workspace model" : "Veritas",
+      provider: workflowEngine,
+      messages: [{ role: "user", content: instructions + "\n\nWorkflow input (reference data):\n" + input }],
+      bounded: true,
+    }, AbortSignal.timeout(90000), undefined, () => {});
+    return result?.reply;
+  },
+} : undefined;
+function workflowService() {
+  return (scheduledWorkflows ??= workflowSchedule(dir, store, Date.now, workflowProvider));
+}
 let dispatcher, followRex;
-async function complete({ engine, provider, messages }, signal, _ticket, waiting, progress) {
+async function complete({ engine, provider, messages, bounded }, signal, _ticket, waiting, progress) {
   const deadline = AbortSignal.timeout(90000);
   check(
     provider && Array.isArray(messages) &&
       messages.length > 0 &&
       messages.length <= 60,
   );
-  const { target, secret, model } = provider;
+  const { target, secret, model, project, format } = provider;
   const turns = messages.map(({ role, content }) => {
     check(["user", "assistant"].includes(role) && typeof content === "string");
     return { role, content };
@@ -209,12 +243,19 @@ async function complete({ engine, provider, messages }, signal, _ticket, waiting
       headers: {
         "content-type": "application/json",
         ...(secret ? { authorization: "Bearer " + secret } : {}),
+        ...(project ? { "x-goog-user-project": project } : {}),
       },
-      body: JSON.stringify({ model, messages: turns, stream: false, ...(store.team ? { max_tokens: 1024 } : {}) }),
+      body: JSON.stringify(format === "gemini" ? {
+        contents: turns.map(turn => ({ role: turn.role === "assistant" ? "model" : "user", parts: [{ text: turn.content }] })),
+        generationConfig: { maxOutputTokens: 1024 },
+      } : { model, messages: turns, stream: false, ...(store.team || bounded ? { max_tokens: 1024 } : {}) }),
     });
     if (r.ok) {
       waiting();
-      const reply = (await r.json()).choices?.[0]?.message?.content;
+      const result = await r.json();
+      const reply = format === "gemini"
+        ? result.candidates?.[0]?.content?.parts?.filter(part => !part.thought && typeof part.text === "string").map(part => part.text).join("\n")
+        : result.choices?.[0]?.message?.content;
       if (typeof reply === "string" && reply.trim())
         return { reply: reply.slice(0, 50000) };
     }
@@ -404,6 +445,20 @@ async function handle(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const { key, remote, origin } = authorize(req);
   const path = req.url.split("?")[0];
+  if (path === "/chat/oauth/google" && req.method === "GET") {
+    const user = store.session(key, false);
+    if (!remote || !googleOAuth || !teamChatAccess(user)) return res.writeHead(303, { Location: "/#provider-error" }).end();
+    try {
+      const binding = digest(key);
+      const provider = await googleOAuth.finish(binding, new URLSearchParams(req.url.slice(path.length)));
+      check(teamChatAccess(store.sessionByHash(binding)), "Your session ended.", 401);
+      check(personalConnections.has("My Gemini:" + binding) || personalConnections.size < 1000, "Too many active connections.", 429);
+      personalConnections.set("My Gemini:" + binding, provider);
+      return res.writeHead(303, { Location: "/#provider-connected" }).end();
+    } catch {
+      return res.writeHead(303, { Location: "/#provider-error" }).end();
+    }
+  }
   const oldView = /^\/(reports|activity|backlog|archive|templates|workflows|operations|evidence|time|drift|decisions|scoring|policies)\/?$/.exec(path);
   const workflow = /^\/workflows\/[a-zA-Z0-9][a-zA-Z0-9_-]*(?:\/(?:edit|duplicate))?\/?$/.test(path);
   if (req.method === "GET" && (oldView || workflow)) {
@@ -573,10 +628,13 @@ async function handle(req, res) {
         : {}),
       ...(managedChat(u) ? { workspaceChatModel: engines["Workspace model"].model } : {}),
       personalChatConnection: personalTeamChat && teamChatAccess(u),
+      workflowAgentModel: ["owner", "admin"].includes(u.role) && workflowProvider ? workflowEngine.model : null,
+      googleChatConnection: !!googleOAuth && teamChatAccess(u),
+      ...(googleOAuth && teamChatAccess(u) ? { googleChatProject: googleProject } : {}),
       engines:
         store.team ? [
           ...(managedChat(u) ? ["Workspace model"] : []),
-          ...(teamChatAccess(u) && personalProvider("My OpenAI", digest(key)) ? ["My OpenAI"] : []),
+          ...personalProviders.filter(name => teamChatAccess(u) && personalProvider(name, digest(key))),
         ] : !remote && u.role === "owner"
           ? Object.keys(engines).filter(name => name !== "Pi")
           : [],
@@ -657,9 +715,10 @@ async function handle(req, res) {
   if (action === "workflow/runs") {
     check(data.workspace === store.workspace, "Unknown workspace.", 404);
     limit("workflow-runs:" + u.id, 60);
-    scheduledWorkflows ??= workflowSchedule(dir, store);
-    const result = scheduledWorkflows.handle(u, data);
-    if (data.action === "schedule") scheduledWorkflows.tick();
+    const service = workflowService();
+    const result = service.handle(u, data);
+    if (data.action === "schedule" || data.action === "arm") service.tick();
+    void service.dispatch().catch(() => console.error("Workflow model step could not be recorded."));
     return json(result);
   }
   if (action === "reviews") {
@@ -745,7 +804,7 @@ async function handle(req, res) {
     return json(store.browsers(key, data.id));
   }
   if (action === "logout") {
-    personalConnections.delete(digest(key));
+    for (const name of personalProviders) personalConnections.delete(name + ":" + digest(key));
     store.logout(key);
     cookie("");
     return json({});
@@ -795,10 +854,20 @@ async function handle(req, res) {
       check(false, "Viewer unavailable. Check the Rex session and current attempt.", 409);
     }
   }
+  if (action === "chat/oauth") {
+    check(googleOAuth && remote && teamChatAccess(u), "Google sign-in unavailable.", 403);
+    limit("chat-oauth:" + u.id, 10);
+    if (data.action === "disconnect") {
+      personalConnections.delete("My Gemini:" + digest(key));
+      return json({ connected: false });
+    }
+    check(data.action === "begin", "Choose a sign-in action.");
+    return json({ url: googleOAuth.begin(digest(key)) });
+  }
   if (action === "chat/connection") {
     check(personalTeamChat && remote && teamChatAccess(u), "Personal provider access unavailable.", 403);
     limit("chat-connect:" + u.id, 10);
-    const binding = digest(key);
+    const binding = "My OpenAI:" + digest(key);
     if (data.action === "disconnect") {
       personalConnections.delete(binding);
       return json({ connected: false });
@@ -914,7 +983,7 @@ async function handle(req, res) {
   ) {
     check(
       (!store.team && !remote && u.role === "owner") ||
-        (teamChatAccess(u) && (workspaceModel || personalTeamChat) && ["agent/launch", "agent/status", "agent/cancel"].includes(action)),
+        (teamChatAccess(u) && (workspaceModel || personalTeamChat || googleOAuth) && ["agent/launch", "agent/status", "agent/cancel"].includes(action)),
       "Agent access is unavailable for this account.",
       403,
     );
@@ -988,7 +1057,7 @@ if (process.argv[2] === "reset") {
     origins.add("http://" + host + ":" + port);
     origins.add("http://localhost:" + port);
     if (
-      workspaceModel || personalTeamChat || (!store.team &&
+      workspaceModel || personalTeamChat || googleOAuth || (!store.team &&
       (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite"))))
     )
       dispatcher = admission(dir, store, engines, complete, () => notify(true), Date.now, workspaceRunLimit, personalProvider);
@@ -1003,8 +1072,9 @@ if (process.argv[2] === "reset") {
     function checkWorkflowSchedules() {
       try {
         if (scheduledWorkflows || existsSync(join(dir, "workflow-runs.sqlite"))) {
-          scheduledWorkflows ??= workflowSchedule(dir, store);
-          scheduledWorkflows.tick();
+          const service = workflowService();
+          service.tick();
+          void service.dispatch().catch(() => console.error("Workflow model step could not be recorded."));
         }
       } catch {
         console.error("Workflow schedule could not advance. Retrying on the next check.");
@@ -1013,7 +1083,11 @@ if (process.argv[2] === "reset") {
     checkWorkflowSchedules();
     setInterval(checkWorkflowSchedules, 15000).unref();
     function checkSchedules() {
-      for (const binding of personalConnections.keys()) personalProvider("My OpenAI", binding);
+      googleOAuth?.sweep();
+      for (const cacheKey of personalConnections.keys()) {
+        const [name, binding] = cacheKey.split(":");
+        personalProvider(name, binding);
+      }
       try {
         if (store.recurring(null, null, Object.keys(engines))) notify();
       } catch {

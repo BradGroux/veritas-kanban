@@ -147,7 +147,7 @@ function scanPrivate(dir, workspace, visit) {
 }
 // Never resume work automatically or change the original backup.
 function restoredRow(k, row) {
-  if (k === 'runs' && ['scheduled', 'wait', 'approval'].includes(row.status)) {
+  if (k === 'runs' && ['scheduled', 'armed', 'wait', 'approval', 'agent', 'dispatching'].includes(row.status)) {
     const record = JSON.parse(row.record);
     record.status = 'cancelled';
     record.revision++;

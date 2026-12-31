@@ -19,6 +19,12 @@ On a linked task in Personal Board Chat on the Mac, choose **Assign coding work*
 
 On an HTTPS team server, the host can enable **My provider** with `VERITAS_TEAM_PERSONAL_OPENAI=1`. Team owners, admins and members can enter their own OpenAI API key. Choose **My OpenAI** and review the outgoing context before sending. This uses GPT-4.1 mini and your API account. The server keeps the key in memory for the signed-in session, up to eight hours. Disconnect, sign out or restart the server to clear it. Subscription sign-in uses the existing personal Mac paths.
 
+### Connect Google for Gemini
+
+Register the web callback `https://<team-host>/chat/oauth/google` in a Google OAuth web client. On the team server set `VERITAS_TEAM_GOOGLE_CLIENT_ID`, `VERITAS_TEAM_GOOGLE_CLIENT_SECRET`, `VERITAS_TEAM_GOOGLE_PROJECT` and `VERITAS_TEAM_GOOGLE_MODEL`. Enable the Gemini API for the configured quota project. Each Google user must have permission to use that project for requests. Usage is charged to that project.
+
+In a regular browser, sign in to VERITAS and choose **My provider → Connect Google**. Review Google's Cloud Platform and Gemini permissions. Return to Chat and select **My Gemini** for replies. This is a session connection. VERITAS keeps the access token in memory until disconnect, sign-out, expiry or host restart. Follow [Google's Gemini OAuth setup](https://ai.google.dev/gemini-api/docs/oauth).
+
 Open a task in Chat and enter **Rename this task to Verify launch checklist**. Choose **Review title change** and confirm it. VERITAS checks the previous title and workspace revision before saving.
 
 Enter **Start SOP** followed by the exact name of an active procedure. Review the proposed task and choose **Create task**. The task keeps the procedure steps from that edition.
@@ -38,3 +44,10 @@ On a web workspace served by a VERITAS host, open a saved manual workflow from a
 Scheduled steps run while the host is available. The existing Open items action handles agent steps locally. Choose a workspace owner or admin for workflows that contain an approval. That person records any required decision. Open **Scheduled runs** in the workflow to refresh the result, inspect step output and see who made decisions. The Personal Board can still use the local rehearsal when the host is unavailable.
 
 Operator workspace backups include scheduled run records. A restore keeps completed receipts and cancels pending runs. Review them before scheduling again.
+
+
+### Watch a task or use the workspace model
+
+Open a saved **Task changed** or **Agent finished** workflow from a task. Finish a preview and choose **Watch this task**. The host checks about every 15 seconds. It runs once when the projected task changes or a new shared agent result appears, within 30 days. Changes that happen and are reverted between checks may be missed. The watch keeps the edition you armed. Archive the workflow or cancel the watch to stop it. Webhook connections use their separate caller approval flow.
+
+The host can enable live model steps by setting `VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS` to a positive daily request limit and configuring its workspace model. An owner or admin must opt in when scheduling or arming a run. Only the reached step's configured instruction and selected input go to the model. The run records the reply or an uncertain outcome. An uncertain call never retries automatically. Without the live option, workflow steps keep using the local Open items action.

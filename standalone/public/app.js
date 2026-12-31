@@ -3538,6 +3538,16 @@ function projectForm(editing) {
 window.addEventListener("pagehide", saveProjectScroll);
 
 function openWorkspaceLink() {
+  if (["#provider-connected", "#provider-error"].includes(location.hash)) {
+    const connected = location.hash === "#provider-connected";
+    history.replaceState(history.state, "", location.pathname + location.search);
+    if (connected && session.engines.includes("My Gemini")) {
+      openChat();
+      toast("Google connected for this session. Choose My Gemini in Chat.");
+    } else toast("Google sign-in could not finish. Reopen My provider and try again.");
+    return;
+  }
+
   const workflowId = /^#library\/workflows\/([0-9a-f-]{36})$/.exec(location.hash)?.[1];
   if (workflowId) {
     if (screens.length || document.querySelector("dialog[open]"))

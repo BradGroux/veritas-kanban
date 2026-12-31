@@ -1,9 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
+import { workflowInput } from './public/workflow-input.js';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { visibleTask } from './public/links.js';
 import { simulate } from './public/automation.js';
-import { actOnExercise, finished, startWorkflowRun } from './public/workflow-exercise.js';
+import { actOnExercise, startWorkflowRun } from './public/workflow-exercise.js';
 
 function check(condition, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), { status });
@@ -11,14 +13,15 @@ function check(condition, message, status = 400) {
 
 const id = z.uuid();
 const schedule = z.object({
-  action: z.literal('schedule'), id, workflow: id, edition: z.int().positive(),
+  action: z.enum(['schedule', 'arm']), id, workflow: id, edition: z.int().positive(),
   due: z.int().nonnegative(),
   task: z.int().nonnegative().optional(),
   project: z.int().nonnegative().optional(),
   approver: id.optional(),
+  liveAgent: z.literal(true).optional(),
   event: z.strictObject({ title: z.string(), units: z.number(), ready: z.boolean() }),
 });
-const runStates = ['scheduled', 'wait', 'approval', 'complete', 'cancelled', 'expired', 'rejected'];
+const runStates = ['scheduled', 'armed', 'wait', 'approval', 'complete', 'cancelled', 'expired', 'rejected', 'failed', 'agent', 'dispatching', 'uncertain'];
 export const workflowRunRow = {
   id, workflow: id, actor: id, due: z.int().nonnegative(),
   status: z.enum(runStates), record: z.string(),
@@ -30,7 +33,7 @@ export function validWorkflowRun(row, accounts) {
     if (row.id !== record.id || row.actor !== record.actor || row.workflow !== record.workflow ||
         row.status !== record.status || request.id !== record.id || request.workflow !== record.workflow ||
         record.definition.edition !== request.edition || record.approver !== request.approver ||
-        record.project !== request.project || record.task !== request.task ||
+        record.project !== request.project || record.task !== request.task || record.liveAgent !== request.liveAgent ||
         !accounts.has(record.actor) || (record.approver && !accounts.has(record.approver))) return false;
     simulate(record.definition, record.event, []);
     return Number.isSafeInteger(record.revision) && record.revision > 0 &&
@@ -44,7 +47,7 @@ const decision = z.object({
 const canRun = (role) => ['owner', 'admin', 'member'].includes(role);
 const canManage = (role) => ['owner', 'admin'].includes(role);
 
-export function workflowSchedule(dir, store, now = Date.now) {
+export function workflowSchedule(dir, store, now = Date.now, provider) {
   const db = new DatabaseSync(join(dir, 'workflow-runs.sqlite'));
   db.exec(`PRAGMA busy_timeout=2000;
     CREATE TABLE IF NOT EXISTS runs (
@@ -59,17 +62,21 @@ export function workflowSchedule(dir, store, now = Date.now) {
   }
   const lookup = db.prepare('SELECT record FROM runs WHERE workspace=? AND id=?');
   const save = db.prepare('UPDATE runs SET status=?,due=?,record=? WHERE workspace=? AND id=?');
-  const active = db.prepare("SELECT record FROM runs WHERE workspace=? AND status IN ('scheduled','wait','approval') AND due<=? ORDER BY due LIMIT 50");
+  const active = db.prepare("SELECT record FROM runs WHERE workspace=? AND status IN ('scheduled','armed','wait','approval','dispatching') AND due<=? ORDER BY due LIMIT 50");
   const records = db.prepare('SELECT record FROM runs WHERE workspace=? AND workflow=? AND (? IS NULL OR actor=?) ORDER BY rowid DESC LIMIT 100');
   const insert = db.prepare('INSERT INTO runs (id,workspace,workflow,actor,due,status,record) VALUES (?,?,?,?,?,?,?)');
-  const countActive = db.prepare("SELECT count(*) AS count FROM runs WHERE workspace=? AND status IN ('scheduled','wait','approval')");
+  const countActive = db.prepare("SELECT count(*) AS count FROM runs WHERE workspace=? AND status IN ('scheduled','armed','wait','approval','agent','dispatching')");
+  const readyAgent = db.prepare("SELECT record FROM runs WHERE workspace=? AND status='agent' ORDER BY rowid LIMIT 1");
+  const dailyCalls = db.prepare(`SELECT count(*) AS count FROM runs, json_each(runs.record,'$.events') AS events
+    WHERE workspace=? AND json_extract(events.value,'$.action')='Workspace model request started'
+      AND json_extract(events.value,'$.at')>=?`);
   const read = (row) => JSON.parse(row.record);
   const load = (runId) => {
     const row = lookup.get(store.workspace, runId);
     return row && read(row);
   };
   function persist(record) {
-    const next = record.status === 'approval' ? record.run.started + 3600000 :
+    const next = ['armed', 'dispatching'].includes(record.status) ? record.checkAfter : record.status === 'approval' ? record.run.started + 3600000 :
       record.status === 'wait' ? Math.min(record.run.due, record.run.started + 3600000) : record.due;
     save.run(record.status, next, JSON.stringify(record), store.workspace, record.id);
   }
@@ -97,8 +104,29 @@ export function workflowSchedule(dir, store, now = Date.now) {
     const task = board.tasks.find(item => item.id === raw.task);
     return { title: task.title, units: (task.checks ?? []).filter(item => !item[1]).length, ready: task.s === 2 };
   }
+  function observe(record, board) {
+    const task = board.tasks.find(item => item.id === record.task);
+    const trigger = record.definition.trigger;
+    const event = workflowInput(board, trigger, task, record.project);
+    if (trigger === 'agent') return {
+      event, fingerprint: task.agentNotices?.at(-1)?.ref ?? null,
+    };
+    const source = [event, task.desc, task.checks, task.date, task.priority, task.owner, task.reviewer];
+    return { event, fingerprint: createHash('sha256').update(JSON.stringify(source)).digest('hex') };
+  }
+  function startRecord(record, time, event = record.event) {
+    try {
+      record.run = startWorkflowRun(record.definition, event, [store.workspace, record.actor], time, record.id);
+      record.event = event;
+      record.events.push({ at: time, action: 'Started' });
+      advance(record, time);
+    } catch {
+      record.status = 'failed';
+      record.events.push({ at: time, action: 'Workflow inputs are unavailable or invalid' });
+    }
+  }
   function advance(record, time) {
-    while (record.run.status === 'agent') {
+    while (record.run.status === 'agent' && !record.liveAgent) {
       record.run = actOnExercise(record.run, record.run.access, 'run', time);
     }
     record.status = record.run.status;
@@ -109,9 +137,30 @@ export function workflowSchedule(dir, store, now = Date.now) {
       for (const row of active.all(store.workspace, time)) {
         const record = read(row);
         const { board, role } = store.workflowContext(record.actor);
-        if (!canRun(role) || !hasSource(record, board)) {
+        if (record.status === 'dispatching') {
+          record.status = 'uncertain';
+          record.events.push({ at: time, action: 'Provider outcome unknown. No automatic retry.' });
+        } else if (!canRun(role) || !hasSource(record, board)) {
           record.status = 'cancelled';
           record.events.push({ at: time, action: 'Source or access unavailable' });
+        } else if (record.status === 'armed') {
+          const current = board.workflows?.find(item => item.id === record.workflow);
+          if (!current || current.archived) {
+            record.status = 'cancelled';
+            record.events.push({ at: time, action: 'Workflow archived or unavailable' });
+          } else if (time >= record.due + 30 * 86400000) {
+            record.status = 'expired';
+            record.events.push({ at: time, action: 'Event watch expired' });
+          } else {
+            const observed = observe(record, board);
+            if (!observed.event || observed.fingerprint === record.baseline) {
+              record.checkAfter = time + 15000;
+              persist(record);
+              continue;
+            }
+            record.events.push({ at: time, action: record.definition.trigger === 'agent' ? 'Agent result observed' : 'Task change observed' });
+            startRecord(record, time, observed.event);
+          }
         } else if (record.status !== 'scheduled' && time >= record.run.started + 3600000) {
           record.status = 'expired';
           record.events.push({ at: time, action: 'Expired' });
@@ -121,9 +170,7 @@ export function workflowSchedule(dir, store, now = Date.now) {
             record.status = 'cancelled';
             record.events.push({ at: time, action: 'Workflow archived or unavailable' });
           } else {
-            record.run = startWorkflowRun(record.definition, record.event, [store.workspace, record.actor], time, record.id);
-            record.events.push({ at: time, action: 'Started' });
-            advance(record, time);
+            startRecord(record, time);
           }
         } else if (record.status === 'wait') {
           record.run = actOnExercise(record.run, record.run.access, 'continue', time);
@@ -144,19 +191,25 @@ export function workflowSchedule(dir, store, now = Date.now) {
       const time = now();
       const { board, role } = store.workflowContext(user.id);
       check(canRun(role), 'Workflow run access changed.', 403);
-      if (input.action === 'schedule') {
+      if (input.action === 'schedule' || input.action === 'arm') {
         const raw = schedule.parse(input);
         const { action, ...request } = raw;
         const prior = load(raw.id);
         if (prior) {
-          check(prior.actor === user.id && JSON.stringify(prior.request) === JSON.stringify(request),
+          check(prior.actor === user.id && (prior.initiation ?? 'schedule') === action && JSON.stringify(prior.request) === JSON.stringify(request),
             'This request ID is already in use.', 409);
           return prior;
         }
         const item = board.workflows?.find(item => item.id === raw.workflow && !item.archived);
         const definition = item?.editions.at(-1);
         check(definition?.edition === raw.edition, 'The saved edition changed. Reopen the workflow.', 409);
-        check(definition.trigger === 'manual', 'Choose a manual workflow for a scheduled run.');
+        check(action === 'arm'
+          ? ['task', 'agent'].includes(definition.trigger) && raw.task !== undefined && raw.project !== undefined
+          : definition.trigger === 'manual',
+          'Select a task to watch for this trigger, or use a manual workflow to schedule a time.');
+        if (raw.liveAgent)
+          check(provider && canManage(role) && definition.steps.some(step => step.kind === 'agent'),
+            'Live model steps require an enabled workspace model and an owner or admin.', 403);
         const requiresApproval = definition.steps.some(step => step.kind === 'approval');
         check(requiresApproval
           ? raw.approver && canManage(store.workflowContext(raw.approver).role)
@@ -169,10 +222,16 @@ export function workflowSchedule(dir, store, now = Date.now) {
         try { simulate(definition, event, []); }
         catch (error) { check(false, error.message); }
         const record = {
-          ...request, request, event, actor: user.id, definition, status: 'scheduled', revision: 1,
-          events: [{ at: time, actor: user.id, action: 'Scheduled' }],
+          ...request, request, event, actor: user.id, definition, initiation: action,
+          ...(raw.liveAgent ? { providerId: provider.id } : {}),
+          status: action === 'arm' ? 'armed' : 'scheduled', revision: 1,
+          events: [{ at: time, actor: user.id, action: action === 'arm' ? 'Watching task' : 'Scheduled' }],
         };
-        insert.run(record.id, store.workspace, record.workflow, record.actor, record.due, record.status, JSON.stringify(record));
+        if (action === 'arm') {
+          record.baseline = observe(record, board).fingerprint;
+          record.checkAfter = time;
+        }
+        insert.run(record.id, store.workspace, record.workflow, record.actor, record.checkAfter ?? record.due, record.status, JSON.stringify(record));
         return record;
       }
       const change = decision.parse(input);
@@ -180,7 +239,7 @@ export function workflowSchedule(dir, store, now = Date.now) {
       check(record && (record.actor === user.id || canManage(role)), 'Run unavailable.', 404);
       check(change.revision === record.revision, 'The run changed. Reload before deciding.', 409);
       if (change.action === 'cancel') {
-        check(!finished(record), 'This run has ended.', 409);
+        check(['armed', 'scheduled', 'wait', 'approval', 'agent', 'dispatching'].includes(record.status), 'This run has ended.', 409);
         record.status = 'cancelled';
       } else {
         check(canManage(role) && (!record.approver || record.approver === user.id),
@@ -198,5 +257,60 @@ export function workflowSchedule(dir, store, now = Date.now) {
       return record;
     });
   }
-  return { handle, tick, close: () => db.close() };
+  let running = false;
+  async function dispatch() {
+    if (running) return;
+    running = true;
+    try {
+      const job = transaction(() => {
+        const row = readyAgent.get(store.workspace);
+        if (!row) return;
+        const record = read(row);
+        const { board, role } = store.workflowContext(record.actor);
+        const time = now();
+        const midnight = Math.floor(time / 86400000) * 86400000;
+        if (!provider || provider.id !== record.providerId || !canManage(role) || !hasSource(record, board) ||
+            time >= record.run.started + 3600000 || dailyCalls.get(store.workspace, midnight).count >= provider.limit) {
+          record.status = 'failed';
+          record.events.push({ at: time, action: 'Workspace model, permission or run budget unavailable' });
+          record.revision++;
+          persist(record);
+          return;
+        }
+        const step = record.definition.steps[record.run.step];
+        record.status = 'dispatching';
+        record.checkAfter = time + 120000;
+        record.events.push({ at: time, action: 'Workspace model request started' });
+        record.revision++;
+        persist(record);
+        return { id: record.id, revision: record.revision, instructions: step.label, input: String(record.run.values[step.field]) };
+      });
+      if (!job) return;
+      let reply;
+      try { reply = await provider.execute(job.instructions, job.input); }
+      catch { /* A network error can occur after the provider receives the request. */ }
+      transaction(() => {
+        const record = load(job.id);
+        if (record?.status !== 'dispatching' || record.revision !== job.revision) return;
+        const time = now();
+        const { role, board } = store.workflowContext(record.actor);
+        if (!canManage(role) || !hasSource(record, board)) {
+          record.status = 'cancelled';
+          record.events.push({ at: time, action: 'Access changed before the reply was saved' });
+        } else if (typeof reply !== 'string' || !reply.trim()) {
+          record.status = 'uncertain';
+          record.events.push({ at: time, action: 'Workspace model did not return a reply. No automatic retry.' });
+        } else {
+          record.run = actOnExercise(record.run, record.run.access, 'run', time, reply.trim().slice(0, 12000));
+          record.status = record.run.status;
+          record.events.push({ at: time, action: 'Workspace model reply saved' });
+        }
+        record.revision++;
+        persist(record);
+      });
+    } finally {
+      running = false;
+    }
+  }
+  return { handle, tick, dispatch, close: () => db.close() };
 }

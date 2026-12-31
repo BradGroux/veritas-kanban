@@ -74,3 +74,65 @@ test('A scheduled edition resumes after restart and records the human decision o
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('Task and agent events start pinned runs once and live steps save a bounded provider receipt', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vk-event-run-'));
+  const owner = { id: randomUUID(), role: 'owner' };
+  const task = { id: 7, p: 0, title: 'Check rollout', s: 0, checks: [], bin: '',
+    agentNotices: [{ ref: 'older', project: 0, status: 'completed' }] };
+  const workflow = trigger => ({
+    id: randomUUID(), archived: false, editions: [{ name: trigger, trigger, edition: 1, steps: [
+      { kind: 'agent', label: 'Summarize the task title', field: 'title', retries: 1, next: 1 },
+      { kind: 'result', label: 'Summary', field: 'reply1' },
+    ] }],
+  });
+  const taskReview = workflow('task');
+  const agentReview = workflow('agent');
+  const board = { projects: ['Launch'], tasks: [task], workflows: [taskReview, agentReview] };
+  const store = { workspace: randomUUID(), workflowContext: () => ({ board, role: owner.role }) };
+  const calls = [];
+  const provider = {
+    id: 'fixture', limit: 2,
+    async execute(instructions, input) { calls.push([instructions, input]); return 'Model summary'; },
+  };
+  let time = 1798761600000;
+  const runs = workflowSchedule(dir, store, () => time, provider);
+  const arm = workflow => runs.handle(owner, {
+    action: 'arm', id: randomUUID(), workflow: workflow.id, edition: 1, liveAgent: true,
+    due: time, project: 0, task: 7, event: { title: 'Example', units: 0, ready: true },
+  });
+  const receipt = workflow => runs.handle(owner, { action: 'list', workflow: workflow.id })[0];
+  try {
+    arm(taskReview);
+    arm(agentReview);
+    runs.tick();
+    assert.equal(receipt(taskReview).status, 'armed');
+    assert.equal(receipt(agentReview).status, 'armed');
+    task.title = 'Verify launch checklist';
+    time += 15000;
+    runs.tick();
+    assert.equal(receipt(taskReview).status, 'agent');
+    assert.equal(receipt(agentReview).status, 'armed');
+    await runs.dispatch();
+    assert.equal(receipt(taskReview).run.result, 'Model summary');
+    task.agentNotices.push({ ref: 'newer', project: 0, status: 'completed' });
+    time += 15000;
+    runs.tick();
+    await runs.dispatch();
+    await runs.dispatch();
+    assert.equal(receipt(agentReview).status, 'complete');
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0], ['Summarize the task title', 'Verify launch checklist']);
+    arm(taskReview);
+    time += 15000;
+    task.title = 'Check budget limit';
+    runs.tick();
+    await runs.dispatch();
+    assert.equal(receipt(taskReview).status, 'failed');
+    assert.equal(calls.length, 2);
+    validatePrivate(readPrivate(dir, store.workspace), [owner]);
+  } finally {
+    runs.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
