@@ -2310,18 +2310,7 @@ function action(str) {
       return show("Workflows", libraryWorkflowRows(b));
     case "openLibraryWorkflow": {
       const [, , workflowId, edition] = str.split(":");
-      const record = db.workflows?.find(item => item.id === workflowId);
-      const historical = edition ? record?.editions.find(item => item.edition === Number(edition)) : undefined;
-      if ((!record && (workflowId || b !== "library" || cannotEditBoard())) ||
-          (record?.archived && b !== "library") || (edition && !historical)) return toast("Workflow unavailable.");
-      const context = {
-        source: b,
-        record,
-        edition: historical,
-        task: b === "chat" ? chatContext().linkedTask?.id : b === "task" ? task()?.id : undefined,
-        project: b === "chat" ? chatProject() : b === "project" ? p : undefined,
-      };
-      return import("./automation-editor.js").then(module => module.openAutomation(false, context));
+      return openLibraryWorkflow(b, workflowId, edition);
     }
     case "toggleLibraryWorkflow": {
       if (cannotEditBoard()) return;
@@ -3540,6 +3529,21 @@ function projectForm(editing) {
 }
 window.addEventListener("pagehide", saveProjectScroll);
 
+function openLibraryWorkflow(source, workflowId, edition) {
+  const record = db.workflows?.find(item => item.id === workflowId);
+  const historical = edition ? record?.editions.find(item => item.edition === Number(edition)) : undefined;
+  if ((!record && (workflowId || source !== "library" || cannotEditBoard())) ||
+      (record?.archived && source !== "library") || (edition && !historical)) return toast("Workflow unavailable.");
+  const context = {
+    source,
+    record,
+    edition: historical,
+    task: source === "chat" ? chatContext().linkedTask?.id : source === "task" ? task()?.id : undefined,
+    project: source === "chat" ? chatProject() : source === "project" ? p : undefined,
+  };
+  return import("./automation-editor.js").then(module => module.openAutomation(false, context));
+}
+
 function openWorkspaceLink() {
   if (["#provider-connected", "#provider-error"].includes(location.hash)) {
     const connected = location.hash === "#provider-connected";
@@ -3551,12 +3555,12 @@ function openWorkspaceLink() {
     return;
   }
 
-  const workflowId = /^#library\/workflows\/([0-9a-f-]{36})$/.exec(location.hash)?.[1];
+  const workflowId = /^#library\/workflows\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(location.hash)?.[1];
   if (workflowId) {
     if (screens.length || document.querySelector("dialog[open]"))
       return toast("Finish your edit before opening a workspace link.");
     go("library", 5);
-    return action("openLibraryWorkflow:link:" + workflowId);
+    return openLibraryWorkflow("link", workflowId);
   }
 
   const destinations = {
