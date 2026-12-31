@@ -106,7 +106,11 @@ test('Team Chat uses its opt-in workspace model within the host limit', async (t
   assert.ok(!JSON.stringify(updated).includes(personal.secret));
   assert.deepEqual((await call(owner, 'state'))[1].engines, ['Workspace model']);
   assert.equal((await call(owner, 'agent/controls', { action: 'preview', engine: 'My OpenAI' }))[0], 403);
-  assert.equal((await call(members.member, 'agent/controls', { action: 'preview', engine: 'My OpenAI' }))[0], 200);
+  const [personalStatus, personalPreview] = await call(members.member, 'agent/controls', { action: 'preview', engine: 'My OpenAI' });
+  assert.equal(personalStatus, 200);
+  assert.equal((await call(members.member, 'chat/connection', { ...personal, secret: personal.secret + '_next' }))[0], 200);
+  assert.equal((await call(members.member, 'agent/launch', { ...base, engine: 'My OpenAI', requestId: randomUUID(),
+    previewRevision: personalPreview.revision, providerRevision: personalPreview.providerRevision }))[0], 409);
   assert.equal((await call(members.member, 'chat/connection', { action: 'disconnect' }))[0], 200);
   assert.deepEqual((await call(members.member, 'state'))[1].engines, ['Workspace model']);
   const [, beforeRestart] = await call(members.second, 'agent/controls', { action: 'preview', engine: 'Workspace model' });
@@ -201,7 +205,7 @@ test('Team OAuth callback binds Gemini to the initiating session and routes only
   const [previewStatus, preview] = await call(user, 'agent/controls', { action: 'preview', engine });
   assert.equal(previewStatus, 200);
   const requestId = randomUUID(), threadId = randomUUID();
-  const launch = { engine, requestId, threadId, previewRevision: preview.revision, messages: [
+  const launch = { engine, requestId, threadId, previewRevision: preview.revision, providerRevision: preview.providerRevision, messages: [
     { role: 'user', content: 'Check the launch.' },
     { role: 'assistant', content: 'Which part?' },
     { role: 'user', content: 'The checklist.' },
@@ -230,6 +234,13 @@ test('Team OAuth callback binds Gemini to the initiating session and routes only
   assert.equal((await call(user, 'chat/oauth', { action: 'disconnect' }))[0], 200);
   assert.deepEqual((await call(user, 'state'))[1].engines, []);
   assert.equal((await call(user, 'agent/controls', { action: 'preview', engine }))[0], 403);
+  const [, reconnected] = await call(user, 'chat/oauth', { action: 'begin' });
+  const fresh = new URL(reconnected.url);
+  const newCallback = '/chat/oauth/google?' + new URLSearchParams({
+    state: fresh.searchParams.get('state'), code: 'approved-fixture-code',
+  });
+  assert.equal((await call(user, newCallback))[2].location, '/#provider-connected');
+  assert.equal((await call(user, 'agent/launch', { ...launch, requestId: randomUUID() }))[0], 409);
 });
 
 

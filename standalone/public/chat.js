@@ -291,7 +291,7 @@ function addProviderPreview(form) {
       const [reference, ...conversation] = messages;
       const instructions = skill ? conversation.splice(-2, 1)[0].content : "";
       output.textContent = [
-        workspaceModelLabel(engine) && "Uses the workspace account. Up to " + session.workspaceChatLimit + " requests a month across approved models.",
+        chatAllowance(engine),
         policy.instructions && "Provider instructions\n" + policy.instructions,
         readableContext(reference),
         instructions,
@@ -329,6 +329,19 @@ function chatProviders() {
 function workspaceModelLabel(name) {
   const model = session.workspaceChatModels?.find(model => model.engine === name);
   return model && "Workspace model · " + model.model;
+}
+function chatAllowance(name) {
+  if (workspaceModelLabel(name))
+    return "Uses the workspace account. Up to " + session.workspaceChatLimit + " requests a month across approved models.";
+  if (name === "My Gemini")
+    return "Uses your Google sign-in. " + session.googleChatProject + " provides the quota and pays for requests.";
+  if (name === "My Gemini API")
+    return session.geminiKeyConnection?.cloud
+      ? "Uses your Gemini API key with the Google Cloud project configured on this host. Google Cloud billing and limits apply."
+      : "Uses your Gemini API key. Your key’s project sets the quota and pays for requests.";
+  if (name === "My OpenAI")
+    return "Uses your OpenAI API key. Your API account’s limits and charges apply.";
+  return "";
 }
 function chatTaskCount(count, label = "task") {
   return count + " " + label + (count === 1 ? "" : "s");

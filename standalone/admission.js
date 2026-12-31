@@ -232,7 +232,7 @@ export function admission(
       const provider = resolveEngine(input.engine, binding);
       check(provider, "Provider unavailable.", 409);
       return { revision: config.revision, instructions: config.profiles[input.engine] || "",
-        ...((provider.apiKey || provider.managed) ? { providerRevision: profile(input.engine, binding) } : {}) };
+        ...(provider.generation ? { providerRevision: profile(input.engine, binding) } : {}) };
     }
     sweep();
     if (input.action === "approve" || input.action === "reject") {
@@ -471,7 +471,7 @@ export function admission(
     check((!store.team && data.previewRevision === undefined) || data.previewRevision === controls.revision,
       "Agent settings changed. Review the message again.", 409);
     const selectedProvider = resolveEngine(engine, binding);
-    if (selectedProvider?.apiKey || selectedProvider?.managed)
+    if (selectedProvider?.generation)
       check(data.providerRevision === profile(engine, binding), "Provider settings changed. Review the message again.", 409);
     check(!controls.paused, "Agents paused in Settings → Automation.", 409);
     check(
