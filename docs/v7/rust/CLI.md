@@ -1,0 +1,60 @@
+# Use the native command line in a disposable workspace
+
+This is the [RS16](https://github.com/BradGroux/veritas-kanban/issues/2623) preview. Keep existing hosts and their data intact. Build the [native preview](NATIVE.md) and use an absolute path to the resulting `vk`. Use a separate terminal for the client. Choose a new directory for each test.
+
+```sh
+export VK="$PWD/target/debug/vk"
+umask 077
+export VERITAS_DATA="$(mktemp -d)"
+export PORT=7030
+export VERITAS_LINK_SESSION="$VERITAS_DATA/client"
+"$VK" serve --task-preview --data "$VERITAS_DATA" --port "$PORT"
+```
+
+In the second terminal, set the same variables to the existing paths and port. Create the first account through the local browser. Pipe a password from a private source into `"$VK" login USER`. Check `"$VK" status`, `"$VK" diagnostics` and `"$VK" list`. Run `"$VK" logout` before deleting the test workspace. Never share the session, password, setup or recovery response, backup, API payload or private report.
+
+## Move an existing script
+
+Replace the leading `node vk.js` with `vk` for the following forms. The directory comes from `vk api`. Use JSON objects on standard input for writes unless the table specifies a different input. Parse JSON on standard output. Read human errors and mutation IDs on standard error. Match the revision and version from the latest read. On a lost reply check state, then retry with the identical mutation and payload if necessary.
+
+| Command or option | Input and result |
+| --- | --- |
+| No arguments, `help`, `-h`, `--help` | Print text. `--version` prints `vk 7.0.0`. Scripts expecting a bare version should strip the leading `vk `. |
+| `login USER`, `logout` | Login takes a password on stdin. Both are silent on success. Choose a new private session path per origin and account. Sign in again when switching servers. |
+| `api NAME`, `api NAME --stdin` | GET or POST. Only `changes` accepts query arguments such as `since=0 limit=10` or `cursor=VALUE`. Pipe a raw scoped token for `api agent/summary --stdin`. Pipe a JSON object with code and request for scoped connection calls. Setup, join, recover and password changes handle the session file. |
+| `list`, `read RESOURCE`, `show ID`, `links ID`, `assignments ID` | Print the requested resource or task data. `task` aliases `show`. |
+| `initialize`, `create`, `archive`, `restore`, `backlog`, `board`, `replace`, `apply-plan`, `undo-plan` | Pipe versioned workspace input with mutation ID. A bare restore acts on board content. `preview-plan ID` reads the proposed change. |
+| `update ID REVISION VERSION [UUID]` | Pipe a task patch. `edit` is an alias. Use an explicit UUID for retryable automation. |
+| `add` or `remove` followed by `ID KIND TARGET REVISION VERSION [UUID]` | Change a task link. For assignments use `assign ID REVISION VERSION PATCH [UUID]` with one quoted JSON patch argument. |
+| `mcp [--tasks] [--assignments]` | Use newline-delimited JSON-RPC. Initialize, send the initialized notification, then list or call tools. Link tools are on by default. Errors appear in the protocol. Each input line is limited to 1 MiB. |
+| `extract FILE`, `compare-agents FILE`, `rehearse FILE [--confirm KEY]` | Return [excerpts](EXTRACT.md), a [recorded comparison](../examples/agent-comparison.json) or a [browser preview](../examples/browser-rehearsal.json). Review the exact step before using its one-use confirmation. Chrome uses an isolated profile. Preserve the private receipts under `$HOME/.veritas-browser-work`. |
+| `automation:complete` | Retired. Finish 6.4 jobs on the original host. For a 7.0 launch pipe the ticket to `vk api agent/status --stdin`. |
+
+Replace `node workspace.js` with `vk operator`. The same arguments work directly after `vk`. Existing `vk operator` scripts keep their prefix.
+
+| Old arguments | Native behavior |
+| --- | --- |
+| `backup FILE`, `verify FILE`, `restore FILE NEW_DIRECTORY` | Return JSON metadata. A restored copy starts locked. Use [archive recovery](NATIVE.md#compare-an-existing-server-archive) for the formats and rollback limits. |
+| `plan-team DIRECTORY HOST NAME USER`, `enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID` | Review the plan before enrollment. Preserve the workspace ID and protect the recovery key file. |
+| `node server.js reset USER` | Use `vk operator reset USER`. Read the key file path from the private JSON result. |
+| `node server.js check-tailnet` | Use `vk operator check-tailnet`. Read the diagnostic text. Check connectivity separately. |
+| `node server.js` | Use the explicit preview command above. Plain `vk serve` starts the limited foundation service. Use the printed port when choosing `--port 0`. |
+| `node server.js --container` | Keep the previous image isolated until the native image, volume restore and both Linux architectures pass [RS19](https://github.com/BradGroux/veritas-kanban/issues/2626). |
+
+Successful processes exit 0. HTTP client conflicts exit 3. Other command failures exit 1. A successful diagnostics command can report an unavailable server. Use `status` for health. Treat any unexpected exit during a write as an unknown outcome.
+
+## Additional native commands
+
+- Pipe a schedule, arm or webhook object to `vk run`. The client supplies the authenticated workspace and refuses mismatches. Read status and decide approvals through `vk api workflow/runs --stdin`.
+- Pipe one worker packet such as `{"command":"discover"}` to `vk worker stdio`. See `vk worker coding help` for the separate, reviewed Git workflow.
+- Use `vk migrate --help` or `vk migration --help` for read-only [migration reports](MIGRATION.md). Choose a new private output path. Success prints a text acknowledgment.
+
+## Settings and limits
+
+- Explicit server `--data` and `--port` win over `VERITAS_DATA` and `PORT`. Defaults are `.data` under the working directory and 7030. The preview requires explicit `--data`. Set `VERITAS_SAVE_MIB` from 8 through 64. Remove `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` and `VERITAS_AUTH_LOCALHOST_BYPASS` before startup.
+- `VERITAS_TEAM_HOST` selects an enrolled private host and takes precedence over loopback in the client. Protect `VERITAS_LINK_SESSION` with owner-only permissions. The client refuses links, redirects and inherited proxies. Its request timeout is ten seconds. Use `VERITAS_REVIEWERS` for the review registry and `VERITAS_GIT_REPOSITORIES` for local Git evidence.
+- [Model settings](../../../crates/veritas-api/src/task/providers/README.md) cover the URL and NAME suffixes of `VERITAS_MODEL`, `VERITAS_HARNESS` and `VERITAS_TEAM_MODEL`, plus `VERITAS_TEAM_MODEL_EXTRA_MODELS` and `VERITAS_TEAM_MODEL_MONTHLY_REQUESTS`. Only explicitly enabled loopback endpoints work. Token suffixes and remote services remain unavailable. Workflows need their own `VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS` allowance.
+- Keep `VERITAS_TEAM_PERSONAL_OPENAI`, `VERITAS_TEAM_PERSONAL_GEMINI`, `VERITAS_TEAM_GEMINI_CLOUD_PROJECT`, `VERITAS_TEAM_GOOGLE_CLIENT_ID`, `VERITAS_TEAM_GOOGLE_CLIENT_SECRET`, `VERITAS_TEAM_GOOGLE_PROJECT`, `VERITAS_TEAM_GOOGLE_MODEL`, `VERITAS_PI_REVIEW` and `VERITAS_REX_VIEWER` off the preview. The synthetic tests cannot establish real access. Keep external providers on their existing approved path.
+- Ordinary operations can run with an empty `PATH`. Optional tools have separate requirements. Set `VERITAS_CHROME` to an absolute Chrome executable when needed. See [connections](../../../crates/veritas-api/src/task/connections/README.md) for `VERITAS_CHECKLIST_PY`.
+
+Run `node scripts/rust-reference/cli.mjs "$PWD/target/debug/vk"` for the isolated client and server rehearsal. Node drives the checks. Both native processes run with an empty executable search path.

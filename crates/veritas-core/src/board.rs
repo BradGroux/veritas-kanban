@@ -279,6 +279,26 @@ pub fn validate(
     actor_slot: i64,
     now: i64,
 ) -> Result<(), BoardError> {
+    validate_with_connection(old, next, people, actor_slot, now, None)
+}
+
+/// Scope of one trusted Caller approval. This is never deserialized from a
+/// browser save or from a Caller request.
+#[derive(Clone, Copy)]
+pub struct ConnectionExecutor<'a> {
+    pub task: i64,
+    pub project: i64,
+    pub name: &'a str,
+}
+
+pub fn validate_with_connection(
+    old: Option<&Value>,
+    next: &mut Value,
+    people: &[Person],
+    actor_slot: i64,
+    now: i64,
+    connection: Option<ConnectionExecutor<'_>>,
+) -> Result<(), BoardError> {
     let members =
         i64::try_from(people.len()).map_err(|_| invalid("Check the workspace members."))?;
     crate::task::validate_workspace_change(old, next, members)
@@ -291,7 +311,11 @@ pub fn validate(
         .ok()
         .and_then(|slot| people.get(slot))
         .map_or("", |person| person.role.as_str());
-    assignments::validate(old, next, people, role)?;
+    if let Some(connection) = connection {
+        assignments::validate_connection(old, next, people, role, Some(connection))?;
+    } else {
+        assignments::validate(old, next, people, role)?;
+    }
     commands::validate_completion(old, next, people, actor_slot)?;
     archive::validate(old, next, now)?;
     Ok(())

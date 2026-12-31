@@ -148,27 +148,7 @@ pub(super) fn state(state: &Value) -> Result<(), BoardError> {
             .iter()
             .all(|key| list(&board[key], Value::is_string))
         || !library(board)
-        || !optional(board, "projectInfo", |row| {
-            row.get("color").is_none_or(|color| {
-                matches!(
-                    color.as_str(),
-                    Some(
-                        "Blue"
-                            | "Purple"
-                            | "Green"
-                            | "Amber"
-                            | "Rose"
-                            | "Cyan"
-                            | "Indigo"
-                            | "Coral"
-                            | "Teal"
-                            | "Lime"
-                            | "Gold"
-                            | "Slate"
-                    )
-                )
-            })
-        })
+        || !optional(board, "projectInfo", crate::task::project_style)
     {
         return Err(invalid(INVALID));
     }
@@ -291,8 +271,8 @@ pub(super) fn guide(value: &Value, digest: &str) -> bool {
 }
 
 fn schedule(rule: &Value) -> bool {
-    const DATE_MAX: usize = 8_639_999_999_999_999;
-    let ranged = |value: &Value, min, max| index(value).is_some_and(|n| (min..=max).contains(&n));
+    const DATE_MAX: u64 = 8_639_999_999_999_999;
+    let ranged = |value: &Value, min, max| value.as_u64().is_some_and(|n| (min..=max).contains(&n));
     let limits = |key: &str, min, max| rule.get(key).is_none_or(|value| ranged(value, min, max));
     let receipt = |value: &Value| {
         ranged(&value["due"], 0, DATE_MAX)

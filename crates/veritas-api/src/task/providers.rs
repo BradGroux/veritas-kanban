@@ -1,6 +1,9 @@
 //! Compatibility endpoints for private Chat attempts. Model adapters are opt-in.
+mod connections;
 pub(crate) mod loopback;
 mod models;
+mod pi_adapter;
+mod rex_adapter;
 use super::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -38,12 +41,20 @@ pub(super) struct Service {
     workspace: Option<loopback::Endpoint>,
     workspace_extras: Vec<loopback::Endpoint>,
     workspace_monthly_limit: Option<u32>,
+    personal_fixtures: bool,
+    connections: connections::Connections,
+    pi_mode: pi_adapter::ProbeMode,
+    pi_progress: pi_adapter::Progresses,
+    rex_fixture: bool,
+    monitors: rex_adapter::Monitors,
 }
 
 #[derive(Clone)]
 enum Backend {
     Fixture(Fixture, Duration),
     Loopback(loopback::Endpoint),
+    Personal(connections::Provider, Uuid, Fixture, Duration),
+    Pi(pi_adapter::ProbeMode, Fixture, Duration),
 }
 
 impl Backend {
@@ -51,11 +62,25 @@ impl Backend {
         match self {
             Self::Fixture(..) => MODEL,
             Self::Loopback(endpoint) => endpoint.model(),
+            Self::Personal(provider, ..) => provider.model(),
+            Self::Pi(..) => pi_adapter::MODEL,
         }
     }
 
     fn synthetic(&self) -> bool {
-        matches!(self, Self::Fixture(..))
+        matches!(self, Self::Fixture(..) | Self::Personal(..) | Self::Pi(..))
+    }
+
+    fn still_connected(&self, service: &Service, who: &Caller) -> bool {
+        match self {
+            Self::Personal(provider, generation, ..) => {
+                service
+                    .connections
+                    .generation(who.principal, *provider, now())
+                    == Some(*generation)
+            }
+            _ => true,
+        }
     }
 }
 
@@ -76,6 +101,10 @@ impl Service {
             &mode,
             fixture_limit.unwrap_or(20),
         );
+        service.personal_fixtures = service.fixture.is_some()
+            && std::env::var("VERITAS_SYNTHETIC_CHAT_CONNECTIONS").as_deref() == Ok("1");
+        service.pi_mode = pi_adapter::ProbeMode::from_environment(service.fixture.is_some());
+        service.rex_fixture = std::env::var("VERITAS_SYNTHETIC_REX").as_deref() == Ok("1");
         if !fixture_enabled && std::env::var("VERITAS_NATIVE_LOOPBACK_CHAT").as_deref() == Ok("1") {
             service.personal = configured_endpoint("MODEL");
             service.harness = configured_endpoint("HARNESS");
@@ -125,6 +154,12 @@ impl Service {
             workspace: None,
             workspace_extras: Vec::new(),
             workspace_monthly_limit: None,
+            personal_fixtures: false,
+            connections: connections::Connections::default(),
+            pi_mode: pi_adapter::ProbeMode::Disabled,
+            pi_progress: pi_adapter::Progresses::default(),
+            rex_fixture: false,
+            monitors: rex_adapter::Monitors::default(),
         }
     }
 
@@ -134,6 +169,10 @@ impl Service {
         } else {
             self.personal.clone()
         }
+    }
+
+    pub(super) fn rex_available(&self) -> bool {
+        self.rex_fixture
     }
 
     fn backend(&self, team: bool, engine: &str) -> Option<Backend> {
@@ -176,6 +215,42 @@ impl Service {
             .collect()
     }
 
+    fn selected(&self, who: &Caller, engine: &str) -> Option<Backend> {
+        let team = team(who);
+        if team
+            && who.remote
+            && self.personal_fixtures
+            && let Some(provider) = connections::Provider::ALL
+                .into_iter()
+                .find(|provider| provider.name() == engine)
+        {
+            let generation = self
+                .connections
+                .generation(who.principal, provider, now())?;
+            return Some(Backend::Personal(
+                provider,
+                generation,
+                self.fixture?,
+                self.fixture_timeout,
+            ));
+        }
+        if !team && !who.remote && engine == "Pi" && self.pi_mode.available() {
+            return Some(Backend::Pi(
+                self.pi_mode,
+                self.fixture?,
+                self.fixture_timeout,
+            ));
+        }
+        self.backend(team, engine)
+    }
+
+    fn private_engines(&self, who: &Caller) -> Vec<&'static str> {
+        connections::Provider::ALL
+            .into_iter()
+            .filter_map(|provider| self.selected(who, provider.name()).map(|_| provider.name()))
+            .collect()
+    }
+
     fn limit(&self, team: bool) -> u32 {
         if team {
             self.workspace_monthly_limit.unwrap_or(self.monthly_limit)
@@ -184,13 +259,10 @@ impl Service {
         }
     }
 
-    fn catalog(
-        &self,
-        principal: Principal,
-        policy: &storage::ApprovedModels,
-    ) -> Result<Catalog, ApiError> {
+    fn catalog(&self, who: &Caller, policy: &storage::ApprovedModels) -> Result<Catalog, ApiError> {
         let mut catalog = Catalog::default();
-        let team = principal.surface == Surface::TeamWeb;
+        let principal = who.principal;
+        let team = team(who);
         for engine in self.engines(team) {
             let backend = self.backend(team, &engine).ok_or(UNAVAILABLE_AGENT)?;
             if team && !models::approved(policy, &engine, backend.model()) {
@@ -215,15 +287,57 @@ impl Service {
                 })
                 .map_err(map_worker)?;
         }
+        for engine in self.private_engines(who) {
+            let Some(Backend::Personal(provider, generation, ..)) = self.selected(who, engine)
+            else {
+                continue;
+            };
+            catalog
+                .register(Registration {
+                    kind: provider.kind(),
+                    model: provider.model().to_owned(),
+                    generation,
+                    readiness: Readiness::Ready,
+                    uses: vec![Use::Chat],
+                    primary: true,
+                    workspace: principal.workspace,
+                    owner: Some((principal.actor, principal.session)),
+                    monthly_limit: Some(self.limit(false).into()),
+                })
+                .map_err(map_worker)?;
+        }
+        if let Some(Backend::Pi(..)) = self.selected(who, "Pi") {
+            catalog
+                .register(Registration {
+                    kind: Kind::Pi,
+                    model: pi_adapter::MODEL.to_owned(),
+                    generation: self.generation,
+                    readiness: Readiness::Ready,
+                    uses: vec![Use::Review],
+                    primary: true,
+                    workspace: principal.workspace,
+                    owner: None,
+                    monthly_limit: Some(self.limit(false).into()),
+                })
+                .map_err(map_worker)?;
+        }
         Ok(catalog)
     }
 
-    fn revision(&self, identity: Principal, engine: &str, model_revision: i64) -> String {
+    fn revision(
+        &self,
+        identity: Principal,
+        engine: &str,
+        backend: &Backend,
+        model_revision: i64,
+    ) -> String {
         let team = identity.surface == Surface::TeamWeb;
-        let target = self.backend(team, engine).map(|backend| match backend {
+        let target = match backend {
             Backend::Loopback(endpoint) => endpoint.id(),
             Backend::Fixture(..) => MODEL.to_owned(),
-        });
+            Backend::Personal(_, generation, ..) => generation.to_string(),
+            Backend::Pi(..) => pi_adapter::MODEL.to_owned(),
+        };
         let values = (
             self.generation,
             identity.workspace,
@@ -253,6 +367,11 @@ pub(super) fn routes() -> Router<Preview> {
         .route("/api/agent/status", post(status))
         .route("/api/agent/cancel", post(cancel))
         .route("/api/chat/workspace-models", post(models::update))
+        .route("/api/chat/connection", post(connections::connection))
+        .route("/api/chat/oauth", post(connections::oauth))
+        .route("/chat/oauth/google", get(connections::callback))
+        .route("/api/pi/check", post(pi_adapter::check))
+        .route("/api/agent/monitor", post(rex_adapter::monitor))
 }
 
 pub(super) async fn provider_state(
@@ -261,6 +380,7 @@ pub(super) async fn provider_state(
     workspace: Uuid,
     hash: &str,
     team: bool,
+    private_proxy: bool,
 ) -> Result<Value, ApiError> {
     let service = &preview.providers;
     let engines = service.engines(team);
@@ -271,10 +391,35 @@ pub(super) async fn provider_state(
     if service.fixture.is_some() {
         view["syntheticChat"] = json!(true);
     }
+    if !team && !private_proxy && service.pi_mode.available() {
+        view["piReview"] = json!(pi_adapter::MODEL);
+        view["syntheticPi"] = json!(true);
+    }
     if team {
         let policy = models::read(&preview.store, workspace, actor.id, hash).await?;
         let visible = models::visible(service, &policy);
-        view["engines"] = json!(visible.iter().map(|(engine, _)| engine).collect::<Vec<_>>());
+        let mut engines: Vec<_> = visible.iter().map(|(engine, _)| engine.clone()).collect();
+        if service.personal_fixtures && private_proxy {
+            let session = browser_id(&preview.store, workspace, actor.id, hash).await?;
+            let who = Caller {
+                principal: Principal {
+                    workspace,
+                    actor: actor.id,
+                    session,
+                    role: member_role(actor)?,
+                    surface: Surface::TeamWeb,
+                },
+                hash: hash.to_owned(),
+                remote: true,
+            };
+            engines.extend(service.private_engines(&who).into_iter().map(str::to_owned));
+            view["personalChatConnection"] = json!(true);
+            view["googleChatConnection"] = json!(true);
+            view["geminiKeyConnection"] = json!({"model":"fixture-gemini-api","cloud":false});
+            view["googleChatProject"] = json!("fixture-quota-project");
+            view["syntheticChatConnections"] = json!(true);
+        }
+        view["engines"] = json!(engines);
         view["workspaceChatModels"] = json!(
             visible
                 .iter()
@@ -301,6 +446,7 @@ pub(super) async fn provider_state(
 struct Caller {
     principal: Principal,
     hash: String,
+    remote: bool,
 }
 
 impl Caller {
@@ -341,23 +487,8 @@ async fn caller(
     if !allows(&actor, team) || (!team && remote(preview, headers)) {
         return Err(AGENT_ACCESS);
     }
-    let role = match actor.role.as_str() {
-        "owner" => MemberRole::Owner,
-        "admin" => MemberRole::Admin,
-        "member" => MemberRole::Member,
-        _ => return Err(AGENT_ACCESS),
-    };
-    let store = preview.store.clone();
-    let claim_hash = hash.clone();
-    let session = provider_db(move || {
-        store.provider_session(&storage::Access {
-            workspace,
-            actor: actor.id,
-            hash: &claim_hash,
-            now: now(),
-        })
-    })
-    .await?;
+    let role = member_role(&actor)?;
+    let session = browser_id(&preview.store, workspace, actor.id, &hash).await?;
     Ok((
         Caller {
             principal: Principal {
@@ -372,13 +503,50 @@ async fn caller(
                 },
             },
             hash,
+            remote: remote(preview, headers),
         },
         data,
     ))
 }
 
+fn member_role(actor: &Actor) -> Result<MemberRole, ApiError> {
+    Ok(match actor.role.as_str() {
+        "owner" => MemberRole::Owner,
+        "admin" => MemberRole::Admin,
+        "member" => MemberRole::Member,
+        _ => return Err(AGENT_ACCESS),
+    })
+}
+
+async fn browser_id(
+    store: &Store,
+    workspace: Uuid,
+    actor: Uuid,
+    hash: &str,
+) -> Result<Uuid, ApiError> {
+    let store = store.clone();
+    let claim_hash = hash.to_owned();
+    provider_db(move || {
+        store.provider_session(&storage::Access {
+            workspace,
+            actor,
+            hash: &claim_hash,
+            now: now(),
+        })
+    })
+    .await
+}
+
 fn team(who: &Caller) -> bool {
     who.principal.surface == Surface::TeamWeb
+}
+
+fn managed(engine: &str) -> bool {
+    engine == "Workspace model" || engine.starts_with("Workspace model:")
+}
+
+fn model_revision(engine: &str, policy: &storage::ApprovedModels) -> i64 {
+    if managed(engine) { policy.revision } else { 0 }
 }
 
 async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
@@ -393,9 +561,9 @@ async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Inpu
     let policy = models::current(&preview.store, &who).await?;
     let backend = preview
         .providers
-        .backend(team(&who), engine)
+        .selected(&who, engine)
         .ok_or(ApiError(StatusCode::CONFLICT, "Provider unavailable."))?;
-    if team(&who) && !models::approved(&policy, engine, backend.model()) {
+    if managed(engine) && !models::approved(&policy, engine, backend.model()) {
         return Err(ApiError(StatusCode::CONFLICT, "Provider unavailable."));
     }
     let instructions = if backend.synthetic() {
@@ -406,7 +574,7 @@ async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Inpu
     Ok(Json(json!({
         "revision": 0,
         "instructions": instructions,
-        "providerRevision": preview.providers.revision(who.principal, engine, policy.revision),
+        "providerRevision": preview.providers.revision(who.principal, engine, &backend, model_revision(engine, &policy)),
         "synthetic": backend.synthetic()
     })))
 }
@@ -554,15 +722,19 @@ async fn start(
     }
     let backend = preview
         .providers
-        .backend(is_team, &launch.engine)
+        .selected(&who, &launch.engine)
         .ok_or(ApiError(StatusCode::CONFLICT, "Choose an available agent."))?;
     let policy = models::current(&preview.store, &who).await?;
-    if is_team && !models::approved(&policy, &launch.engine, backend.model()) {
+    let managed = managed(&launch.engine);
+    if managed && !models::approved(&policy, &launch.engine, backend.model()) {
         return Err(ApiError(StatusCode::CONFLICT, "Choose an available agent."));
     }
-    let revision = preview
-        .providers
-        .revision(who.principal, &launch.engine, policy.revision);
+    let revision = preview.providers.revision(
+        who.principal,
+        &launch.engine,
+        &backend,
+        model_revision(&launch.engine, &policy),
+    );
     if launch.preview_revision != Some(0) || launch.provider_revision.as_deref() != Some(&revision)
     {
         return Err(UPDATE_REVIEW);
@@ -579,6 +751,13 @@ async fn start(
     {
         return Err(ApiError(StatusCode::CONFLICT, "Task chat unavailable."));
     }
+    let pi = matches!(backend, Backend::Pi(..));
+    if pi && task.is_none() {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Open a task and keep the Pi review under 16,000 characters.",
+        ));
+    }
     let request = worker::Request {
         binding: Attempt {
             workspace: who.principal.workspace,
@@ -588,18 +767,18 @@ async fn start(
         },
         thread: launch.thread_id,
         engine: launch.engine,
-        purpose: Use::Chat,
+        purpose: if pi { Use::Review } else { Use::Chat },
         messages: launch.messages,
         context: String::new(),
     };
-    let catalog = preview.providers.catalog(who.principal, &policy)?;
+    let catalog = preview.providers.catalog(&who, &policy)?;
     let reviewed = catalog
         .preview(who.principal, &request)
         .map_err(map_worker)?;
     let store = preview.store.clone();
     let (receipt, authorized) = provider_db({
         let who = who.clone();
-        let monthly_limit = preview.providers.limit(is_team);
+        let monthly_limit = preview.providers.limit(managed);
         let synthetic = backend.synthetic();
         move || {
             let authorized = catalog
@@ -617,8 +796,8 @@ async fn start(
                     signature,
                     monthly_limit,
                     synthetic,
-                    model_revision: is_team.then_some(policy.revision),
-                    billing: if is_team {
+                    model_revision: managed.then_some(policy.revision),
+                    billing: if managed {
                         storage::Billing::Workspace
                     } else {
                         storage::Billing::Actor
@@ -632,7 +811,8 @@ async fn start(
     let key = receipt.lookup(key.request_id);
     if let Some(authorized) = authorized {
         let store = preview.store.clone();
-        tokio::spawn(async move { run(store, who, key, authorized, backend).await });
+        let service = preview.providers.clone();
+        tokio::spawn(async move { run(store, who, key, authorized, backend, service).await });
     }
     Ok((key, receipt))
 }
@@ -649,8 +829,18 @@ async fn inspect(preview: Preview, headers: HeaderMap, body: Input, cancel: bool
     let (who, input) = caller(&preview, &headers, body).await?;
     let key = serde_json::from_value(input).map_err(|_| INVALID)?;
     let store = preview.store;
-    let receipt = provider_db(move || store.provider_status(&who.claim(), key, cancel)).await?;
-    Ok(Json(json!(receipt)))
+    let receipt = provider_db({
+        let who = who.clone();
+        move || store.provider_status(&who.claim(), key, cancel)
+    })
+    .await?;
+    let mut response = json!(receipt);
+    if receipt.agent == "Pi"
+        && let Some(progress) = preview.providers.pi_progress.read(&who, receipt.attempt_id)
+    {
+        response["progress"] = progress;
+    }
+    Ok(Json(response))
 }
 
 async fn run(
@@ -659,44 +849,62 @@ async fn run(
     key: storage::Lookup,
     authorized: Authorized,
     backend: Backend,
+    service: Service,
 ) {
-    if !is_running(&store, &who, key).await {
+    if !backend.still_connected(&service, &who) || !is_running(&store, &who, key).await {
         let _ = provider_db(move || {
-            store.provider_finish(&who.claim(), key, storage::Outcome::Cancelled, None)
+            store.provider_complete(&who.claim(), key, storage::Outcome::Cancelled, None)
         })
         .await;
         return;
     }
-    let job = complete(authorized, backend);
+    let (stop, cancel) = watch::channel(false);
+    let job = complete(
+        authorized,
+        backend.clone(),
+        cancel,
+        service.pi_progress.clone(),
+    );
     tokio::pin!(job);
-    let (outcome, reply) = loop {
+    let (mut outcome, reply) = loop {
         tokio::select! {
             done = &mut job => break done,
             _ = tokio::time::sleep(Duration::from_millis(70)) => {
-                if !is_running(&store, &who, key).await {
+                if !backend.still_connected(&service, &who) || !is_running(&store, &who, key).await {
+                    if matches!(backend, Backend::Pi(..)) {
+                        let _ = stop.send(true);
+                        let _ = tokio::time::timeout(Duration::from_millis(500), &mut job).await;
+                    }
                     break (storage::Outcome::Cancelled, None);
                 }
             }
         }
     };
+    if !backend.still_connected(&service, &who) {
+        outcome = storage::Outcome::Cancelled;
+    }
     let _ =
-        provider_db(move || store.provider_finish(&who.claim(), key, outcome, reply.as_deref()))
+        provider_db(move || store.provider_complete(&who.claim(), key, outcome, reply.as_deref()))
             .await;
 }
 
 async fn is_running(store: &Store, who: &Caller, key: storage::Lookup) -> bool {
     let store = store.clone();
     let who = who.clone();
-    provider_db(move || store.provider_status(&who.claim(), key, false))
+    provider_db(move || store.provider_executing(&who.claim(), key))
         .await
-        .is_ok_and(|receipt| receipt.status == "running")
+        .unwrap_or(false)
 }
 
-async fn complete(authorized: Authorized, backend: Backend) -> (storage::Outcome, Option<String>) {
+async fn complete(
+    authorized: Authorized,
+    backend: Backend,
+    cancel: watch::Receiver<bool>,
+    progress: pi_adapter::Progresses,
+) -> (storage::Outcome, Option<String>) {
     use storage::Outcome;
     match backend {
-        Backend::Fixture(fixture, timeout) => {
-            let (_signal, cancel) = watch::channel(false);
+        Backend::Fixture(fixture, timeout) | Backend::Personal(_, _, fixture, timeout) => {
             let result = worker::run_fixture(authorized, fixture, timeout, cancel).await;
             let outcome = match result.evidence.outcome {
                 worker::Outcome::Review => Outcome::Completed,
@@ -707,6 +915,9 @@ async fn complete(authorized: Authorized, backend: Backend) -> (storage::Outcome
                 worker::Outcome::Failed => Outcome::Failed,
             };
             (outcome, result.reply)
+        }
+        Backend::Pi(mode, fixture, timeout) => {
+            pi_adapter::turn(mode, authorized, fixture, timeout, cancel, progress).await
         }
         Backend::Loopback(endpoint) => {
             match complete_loopback(&endpoint, authorized.payload()).await {
@@ -761,7 +972,7 @@ fn map_worker(error: worker::Error) -> ApiError {
     }
 }
 
-async fn provider_db<T: Send + 'static>(
+pub(super) async fn provider_db<T: Send + 'static>(
     operation: impl FnOnce() -> storage::Result<T> + Send + 'static,
 ) -> Result<T, ApiError> {
     tokio::task::spawn_blocking(operation)

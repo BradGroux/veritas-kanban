@@ -154,6 +154,9 @@ pub(super) fn proposal(
             "desc" => value.encode_utf16().count() <= 12000,
             "task" => safe_number(value).is_ok() && *value != "0",
             "revision" => safe_number(value).is_ok(),
+            "executor" => {
+                grant.policy.extra.get("executor").and_then(Value::as_str) == Some(*value)
+            }
             _ => false,
         });
         if let Some(value) = value {

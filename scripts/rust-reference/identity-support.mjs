@@ -63,12 +63,17 @@ export async function workspaceFixture(root, tag, binary) {
       for (const socket of sockets) socket.terminate();
     }
   };
-  async function start({ teamMode = true, hostname = host } = {}) {
+  async function start({ teamMode = true, hostname = host, checklist = undefined, harness = undefined } = {}) {
     const command = binary ?? process.execPath;
     const args = binary ? ['serve', '--task-preview', '--data', dir, '--port', port] : ['server.js'];
     child = spawn(command, args, {
       cwd: binary ? root : standalone,
-      env: { ...env, ...(binary ? {} : { PORT: port }), ...(teamMode ? { VERITAS_TEAM_HOST: hostname } : {}) },
+      env: {
+        ...env, ...(binary ? {} : { PORT: port }),
+        ...(teamMode ? { VERITAS_TEAM_HOST: hostname } : {}),
+        ...(checklist ? { VERITAS_CHECKLIST_PY: checklist } : {}),
+        ...(harness ? { VERITAS_HARNESS_URL: harness, VERITAS_NATIVE_LOOPBACK_CHAT: '1' } : {}),
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     closed = ended(child);

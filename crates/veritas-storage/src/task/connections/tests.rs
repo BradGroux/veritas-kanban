@@ -322,3 +322,88 @@ fn pinned_procedure_produces_one_checked_task_without_invoking_tools() {
         ])
     );
 }
+
+#[test]
+fn executor_needs_an_enrolled_route_and_one_receipt_bound_owner_approval() {
+    let fixture = Fixture::new();
+    let state = fixture.store.preview_state(fixture.owner.id).unwrap();
+    let mut unauthorized = task(2, "Unapproved routing");
+    unauthorized["executor"] = json!("My harness");
+    let browser_save = Save {
+        revision: state.revision,
+        version: state.version,
+        mutation: Uuid::new_v4(),
+        name: "Owner".into(),
+        data: json!({"projects":["Fixture"],"types":["Task"],"tasks":[task(1,"Existing task"),unauthorized],
+            "templates":[],"messages":[]}),
+    };
+    assert!(matches!(
+        fixture
+            .store
+            .preview_save(fixture.owner.id, &fixture.owner.session, 2, browser_save),
+        Err(TaskError::Board(400, _))
+    ));
+    let policy = json!({"caller":"Fixture","project":"0","action":"task.create","edition":"1",
+        "fields":["title","revision","executor"],"expires":60_000,"maxRequests":3,"maxConcurrent":1,
+        "maxMillis":15000,"maxCents":0,"approval":true,"executor":"My harness"});
+    let create = json!({"command":"create","policy":policy});
+    assert_eq!(
+        fixture.manage(create.clone(), 3).unwrap_err(),
+        TaskError::InvalidInput("Choose an available task agent for direct creation requests.")
+    );
+    let routes = ["My harness".to_owned()];
+    let grant = fixture
+        .store
+        .preview_connection_owner_with_routes(&fixture.owner, create, 3, &routes)
+        .unwrap();
+    let grant_id = id(&grant, "grantId").unwrap();
+    fixture
+        .manage(json!({"command":"resume","grantId":grant_id}), 4)
+        .unwrap();
+    let caller = Caller {
+        owner: fixture.owner.clone(),
+        grant: grant_id,
+        generation: 1,
+        test_receipt: None,
+        pairing: None,
+        confirmed: false,
+    };
+    let mut submission = json!({"command":"submit","request":{"key":"attempt","project":"0","edition":"1","action":"task.create",
+        "fields":{"title":"Scoped fixture","revision":state.revision.to_string(),"executor":"Veritas"}}});
+    assert_eq!(
+        fixture.call(&caller, submission.clone(), 5).unwrap_err(),
+        conflict("Review the project, edition, action and fields.")
+    );
+    submission["request"]["fields"]["executor"] = json!("My harness");
+    let job = fixture.call(&caller, submission, 5).unwrap()["id"].clone();
+    let accept = json!({"command":"accept","grantId":grant_id,"job":job,"revision":state.revision,"reason":"Owner approved the task route"});
+    assert_eq!(
+        fixture.manage(accept.clone(), 6).unwrap_err(),
+        conflict("Agent unavailable. Check its workload and project settings.")
+    );
+    let result = fixture
+        .store
+        .preview_connection_owner_with_routes(&fixture.owner, accept.clone(), 6, &routes)
+        .unwrap();
+    assert_eq!(result["status"], "succeeded");
+    assert_eq!(
+        fixture
+            .store
+            .preview_connection_owner_with_routes(&fixture.owner, accept, 7, &routes)
+            .unwrap(),
+        result
+    );
+    let state = fixture.store.preview_state(fixture.owner.id).unwrap();
+    assert_eq!(state.shared.unwrap()["tasks"][0]["executor"], "My harness");
+    let db = fixture
+        .store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .unwrap();
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM native_provider_attempts", [], |row| {
+            row.get::<_, i64>(0)
+        })
+        .unwrap(),
+        0
+    );
+}

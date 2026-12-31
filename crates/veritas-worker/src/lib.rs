@@ -211,15 +211,62 @@ async fn monitor(store: &Store, auth: WorkerAuth<'_>, packet: &Packet) -> TaskEr
 }
 
 async fn exchange(child: &mut Child, packet: &Packet) -> Option<Outcome> {
+    exchange_answer(
+        child,
+        packet.lease.attempt,
+        packet.request.input.clone(),
+        packet.request.limits.max_bytes,
+    )
+    .await
+    .map(|output| Outcome::Succeeded { output, cents: 0 })
+}
+
+/// Execute only the bundled checklist adapter, with bounded input, output and time.
+/// The connection transport owns consent, cancellation and its durable receipt.
+pub async fn run_reviewed_checklist(
+    attempt: Uuid,
+    input: Input,
+    deadline: i64,
+    cancel: impl std::future::Future<Output = ()>,
+) -> Option<String> {
+    if !(1..=MAX_INPUT_UNITS).contains(&input.text.encode_utf16().count()) {
+        return None;
+    }
+    let time_left = deadline.saturating_sub(now()).clamp(0, 5_000) as u64;
+    if time_left == 0 {
+        return None;
+    }
+    let mut child = Command::new(PYTHON)
+        .args(["-I", "-S", "-c", CHECKLIST_ADAPTER])
+        .env_clear()
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .ok()?;
+    let output = tokio::select! {
+        result=exchange_answer(&mut child,attempt,input,MAX_OUTPUT_BYTES)=>result,
+        _=tokio::time::sleep(Duration::from_millis(time_left))=>None,
+        _=cancel=>None,
+    };
+    if output.is_none() {
+        let _ = child.kill().await;
+    }
+    output
+}
+
+async fn exchange_answer(
+    child: &mut Child,
+    attempt: Uuid,
+    input: Input,
+    max_bytes: u32,
+) -> Option<String> {
     let mut send = child.stdin.take()?;
     let stdout = child.stdout.take()?;
-    let json = serde_json::to_vec(&CommandV1::Execute {
-        attempt: packet.lease.attempt,
-        input: packet.request.input.clone(),
-    })
-    .ok()?;
-    // Worst-case JSON escaping uses six bytes for one raw output byte.
-    let cap = u64::from(packet.request.limits.max_bytes) * 6 + 256;
+    let json = serde_json::to_vec(&CommandV1::Execute { attempt, input }).ok()?;
+    // JSON escapes use up to six encoded bytes for each raw output byte.
+    let cap = u64::from(max_bytes) * 6 + 256;
     let receive = async {
         let mut bytes = Vec::new();
         stdout.take(cap + 1).read_to_end(&mut bytes).await?;
@@ -234,15 +281,10 @@ async fn exchange(child: &mut Child, packet: &Packet) -> Option<Outcome> {
         return None;
     }
     let answer: Answer = serde_json::from_slice(&bytes).ok()?;
-    if answer.attempt != packet.lease.attempt
-        || answer.output.len() > packet.request.limits.max_bytes as usize
-    {
+    if answer.attempt != attempt || answer.output.len() > max_bytes as usize {
         return None;
     }
-    Some(Outcome::Succeeded {
-        output: answer.output,
-        cents: 0,
-    })
+    Some(answer.output)
 }
 
 #[cfg(test)]

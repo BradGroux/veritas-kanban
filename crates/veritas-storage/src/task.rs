@@ -2,18 +2,18 @@
 
 pub mod backup;
 pub mod collaboration;
-pub mod connections;
 mod commands;
+pub mod connections;
 pub mod feed;
 pub mod git;
 pub mod jobs;
 pub mod media;
 mod plans;
 pub mod providers;
-pub mod workflows;
 mod reports;
 pub mod reviews;
 pub mod settings;
+pub mod workflows;
 pub use commands::Command;
 use veritas_core::board;
 mod records;
@@ -322,6 +322,13 @@ impl Store {
             return Err(TaskError::Conflict);
         }
         let old_board = records::read(&tx)?;
+        let connection_scope = if let Edit::ConnectionSave(_, scope) = &input {
+            let board = old_board.as_ref().ok_or(TaskError::Conflict)?;
+            connections::ensure_approved(&tx, &current, scope, mutation, board, now)?;
+            Some(scope.clone())
+        } else {
+            None
+        };
         let old_prefs = decode_json(&prefs)?;
         let users = identity::accounts(&tx)?;
         let people = commands::people(&users);
@@ -352,7 +359,7 @@ impl Store {
                 };
                 (board, old_prefs, name.clone())
             }
-            Edit::Save(save) => {
+            Edit::Save(save) | Edit::ConnectionSave(save, _) => {
                 let (mut board, mut prefs) = split_board(&old_prefs, save.data.clone())?;
                 board::preserve_omitted(old_board.as_ref(), &mut board, &current.role)?;
                 collaboration::save_preferences(
@@ -378,9 +385,30 @@ impl Store {
             reviews::check(&tx, previous, &board, &users, &actor_id, now)?;
         }
         if !validated_by_command {
-            board::validate(old_board.as_ref(), &mut board, &people, current.slot, now)?;
+            let executor = connection_scope
+                .as_ref()
+                .and_then(|scope| match &scope.change {
+                    edits::ConnectionChange::Executor(name) => Some(board::ConnectionExecutor {
+                        task: scope.task,
+                        project: scope.project,
+                        name,
+                    }),
+                    edits::ConnectionChange::InitialBrief => None,
+                });
+            board::validate_with_connection(
+                old_board.as_ref(),
+                &mut board,
+                &people,
+                current.slot,
+                now,
+                executor,
+            )?;
         }
-        scope.validate(&current, now, old_board.as_ref(), &mut board)?;
+        let initial_brief = connection_scope
+            .as_ref()
+            .filter(|scope| matches!(scope.change, edits::ConnectionChange::InitialBrief))
+            .map(|scope| scope.task);
+        scope.validate(&current, now, old_board.as_ref(), &mut board, initial_brief)?;
         board::prune_pins(&mut prefs, &board);
         identity::authorize_board(&current, old_board.as_ref(), &board)?;
         let next_version = increment(version)?;

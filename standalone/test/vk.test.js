@@ -11,9 +11,11 @@ test('vk shares the HTTP directory, permissions and optimistic workspace transac
   t.after(() => s.close());
   const session = join(s.dir, 'vk');
   async function vk(command, body = '', expected = 0) {
-    const p = spawn(process.execPath, ['vk.js', ...command.split(' ')], {
+    const native = process.env.VERITAS_TEST_CLI;
+    const argv = command.split(' ');
+    const p = spawn(native || process.execPath, native ? argv : ['vk.js', ...argv], {
       env: {
-        PATH: process.env.PATH,
+        PATH: native ? '' : process.env.PATH,
         PORT: new URL(s.url).port,
         VERITAS_LINK_SESSION: session,
       },

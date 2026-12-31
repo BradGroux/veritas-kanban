@@ -71,6 +71,16 @@ pub(super) fn validate(
     people: &[Person],
     role: &str,
 ) -> Result<(), BoardError> {
+    validate_connection(old, new, people, role, None)
+}
+
+pub(super) fn validate_connection(
+    old: Option<&Value>,
+    new: &Value,
+    people: &[Person],
+    role: &str,
+    connection: Option<super::ConnectionExecutor<'_>>,
+) -> Result<(), BoardError> {
     profiles(old, new, people, role)?;
     let previous: HashMap<_, _> = old
         .into_iter()
@@ -123,12 +133,18 @@ pub(super) fn validate(
         {
             return Err(denied("Only the owner can clear the task agent."));
         }
-        // This core slice receives no enrolled execution routes. Keep already
-        // stored assignments but require separate routing authority for changes.
+        let approved_executor = connection.is_some_and(|grant| {
+            role == "owner"
+                && before.is_none()
+                && task["id"] == grant.task
+                && task["p"] == grant.project
+                && task["executor"] == grant.name
+        });
         if !task["executor"].is_null()
             && before.is_none_or(|before| {
                 before["executor"] != task["executor"] || before["p"] != task["p"]
             })
+            && !approved_executor
         {
             return Err(invalid("Choose an available task agent."));
         }

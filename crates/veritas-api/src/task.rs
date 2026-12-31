@@ -7,10 +7,11 @@ mod board;
 mod collaboration;
 mod connections;
 mod feed;
-mod host;
+pub(crate) mod host;
 mod jobs;
 mod live;
 mod media;
+mod oversight;
 mod providers;
 mod restore;
 mod reviews;
@@ -83,6 +84,7 @@ pub fn router(
     Router::new()
         .merge(settings::routes())
         .merge(providers::routes())
+        .merge(oversight::routes())
         .merge(connections::routes())
         .merge(collaboration::routes())
         .merge(board::routes())
@@ -551,10 +553,17 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
                 workspace,
                 hash,
                 !state["team"].is_null(),
+                remote(&preview, &headers),
             )
             .await?;
             if let (Some(fields), Some(extra)) = (state.as_object_mut(), extra.as_object()) {
                 fields.extend(extra.clone());
+            }
+            if actor.role == "owner"
+                && state["local"] == true
+                && !preview.providers.engines(false).is_empty()
+            {
+                state["holders"] = oversight::holders(&preview, workspace, actor.id, hash).await?;
             }
             if can_manage {
                 if let Some(endpoint) =

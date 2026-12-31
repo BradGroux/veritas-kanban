@@ -5,7 +5,9 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use rusqlite::types::{Value as Sql, ValueRef};
 use std::io::{BufRead, BufReader, Write};
 
-const FORMAT: &str = "veritas-native-6.1";
+const FORMAT: &str = "veritas-native-7.1";
+const SIX: &str = "veritas-native-6.1";
+const SIX_TABLES: usize = 30;
 const PRIOR: &str = "veritas-native-5.1";
 const PRIOR_TABLES: usize = 18;
 const MAX_ROW: u64 = 256 * 1024 * 1024;
@@ -41,6 +43,7 @@ const TABLES: &[&str] = &[
     "preview_connection_control",
     "preview_connection_grants",
     "preview_connection_jobs",
+    "native_provider_transfers",
 ];
 const OMIT: &[&str] = &[
     "veritas_storage",
@@ -53,10 +56,14 @@ const OMIT: &[&str] = &[
     "native_worker_control",
     "native_worker_consent",
     "native_provider_attempts",
+    "native_provider_monitors",
 ];
 
 fn projections(table: &str) -> &'static str {
     match table {
+        "native_provider_transfers" => {
+            "id,actor,task,attempt,holder,requester,NULL,created,CASE WHEN status='Pending' THEN 'Expired' ELSE status END,resolved,successor"
+        }
         "preview_workspace" => "singleton,id,revision,NULL",
         "preview_accounts" => "slot,id,username,name,role,NULL,NULL,credential,prefs,version",
         "native_workers" => {
@@ -167,13 +174,15 @@ pub(super) fn load(db: &Connection, file: File) -> Result<(String, &'static str)
     let head = next(&mut input, &mut hash)?;
     let (format, tables) = if head == json!([PRIOR, PRIOR_TABLES]) {
         (PRIOR, &TABLES[..PRIOR_TABLES])
+    } else if head == json!([SIX, SIX_TABLES]) {
+        (SIX, &TABLES[..SIX_TABLES])
     } else if head == json!([FORMAT, TABLES.len()]) {
         (FORMAT, TABLES)
     } else {
         return Err(INVALID);
     };
     db.execute_batch("DELETE FROM preview_record_snapshots; DELETE FROM preview_workspace;")?;
-    if format == FORMAT {
+    if format != PRIOR {
         db.execute("DELETE FROM preview_connection_control", [])?;
     }
     for &table in tables {
@@ -248,19 +257,21 @@ fn prior_archive_preserves_identity_and_reports_original_format() {
     let db = store
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap();
-    let file = tempfile::NamedTempFile::new().unwrap();
-    let expected = write_format(&db, file.as_file(), PRIOR, &TABLES[..PRIOR_TABLES]).unwrap();
-    let target = tempfile::tempdir().unwrap();
-    let copy = Store::open(target.path()).unwrap();
-    copy.preview_workspace().unwrap();
-    let mut db = copy
-        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
-        .unwrap();
-    let tx = db.transaction().unwrap();
-    let result = load(&tx, file.reopen().unwrap()).unwrap();
-    assert_eq!(result, (expected, PRIOR));
-    tx.commit().unwrap();
-    assert_eq!(copy.preview_workspace().unwrap(), original);
+    for (format, count) in [(PRIOR, PRIOR_TABLES), (SIX, SIX_TABLES)] {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let expected = write_format(&db, file.as_file(), format, &TABLES[..count]).unwrap();
+        let target = tempfile::tempdir().unwrap();
+        let copy = Store::open(target.path()).unwrap();
+        copy.preview_workspace().unwrap();
+        let mut db = copy
+            .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .unwrap();
+        let tx = db.transaction().unwrap();
+        let result = load(&tx, file.reopen().unwrap()).unwrap();
+        assert_eq!(result, (expected, format));
+        tx.commit().unwrap();
+        assert_eq!(copy.preview_workspace().unwrap(), original);
+    }
 }
 
 /// Report a fingerprint for every exported record without copying body text,

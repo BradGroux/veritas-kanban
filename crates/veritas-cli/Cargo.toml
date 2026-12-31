@@ -15,7 +15,7 @@ veritas-worker.workspace = true
 base64.workspace = true
 getrandom.workspace = true
 veritas-api.workspace = true
-veritas-core.workspace = true
+veritas-core = { workspace = true, features = ["extract"] }
 veritas-storage.workspace = true
 tokio.workspace = true
 uuid.workspace = true
@@ -23,3 +23,11 @@ serde_json.workspace = true
 sha2.workspace = true
 libc.workspace = true
 tempfile.workspace = true
+rusqlite.workspace = true
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+rustix = { version = "1", features = ["process"] }
+form_urlencoded.workspace = true
+serde.workspace = true
+time.workspace = true

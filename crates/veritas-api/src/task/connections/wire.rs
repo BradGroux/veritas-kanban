@@ -4,10 +4,22 @@ const PREFIX: &str = "/api/connections/caller/v1/";
 const BASE: &str = "/api/connections/caller";
 const DOWNLOAD: &str = "attachment.download";
 
+fn canonical_id(value: &str) -> Option<Uuid> {
+    (value.len() == 36)
+        .then(|| Uuid::parse_str(value).ok())
+        .flatten()
+}
+
+fn integer(input: &Value, min: i64, max: i64) -> bool {
+    input
+        .as_f64()
+        .is_some_and(|value| value.fract() == 0.0 && value >= min as f64 && value <= max as f64)
+}
+
 fn named(path: &str) -> Option<(&str, Option<Uuid>)> {
     let name = path.strip_prefix(PREFIX)?;
     if let Some(id) = name.strip_prefix("attachment.download/") {
-        return Some((DOWNLOAD, Some(Uuid::parse_str(id).ok()?)));
+        return Some((DOWNLOAD, Some(canonical_id(id)?)));
     }
     match name {
         "testReceipt" | "discover" | "project.summary" | "task.create" | "task.update"
@@ -76,9 +88,31 @@ pub(super) fn envelope(path: &str, input: Value) -> Result<Value, ApiError> {
             && input
                 .get("job")
                 .and_then(Value::as_str)
-                .and_then(|v| Uuid::parse_str(v).ok())
+                .and_then(canonical_id)
                 .is_none()
         {
+            return Err(SCHEMA);
+        }
+        let valid = match name {
+            "history" => {
+                input
+                    .get("before")
+                    .is_none_or(|v| integer(v, 0, 9007199254740991))
+                    && input.get("limit").is_none_or(|v| integer(v, 1, 200))
+            }
+            "next" => input.get("cursor").is_none_or(Value::is_string),
+            "ack" => {
+                input.get("event").is_some_and(Value::is_string)
+                    && input
+                        .get("attempt")
+                        .is_some_and(|v| integer(v, 1, 9007199254740991))
+                    && input
+                        .get("retryAfterMs")
+                        .is_none_or(|v| integer(v, 0, 900000))
+            }
+            _ => true,
+        };
+        if !valid {
             return Err(SCHEMA);
         }
         for field in allowed {

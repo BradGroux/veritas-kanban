@@ -4,6 +4,7 @@
 pub mod access;
 pub mod board;
 pub mod delivery;
+#[cfg(feature = "extract")]
 pub mod extract;
 pub mod library;
 pub mod migration;

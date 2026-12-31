@@ -84,9 +84,33 @@ pub(super) fn save(
     actor: Uuid,
     job: Uuid,
     item: &Value,
-    mut board: Value,
+    board: Value,
 ) -> Result<Value, TaskError> {
     let procedure = current(&board, grant).ok_or_else(|| conflict(CHANGE))?;
+    let steps = procedure["steps"].as_array().ok_or(INVALID)?;
+    let checks = steps
+        .iter()
+        .map(|step| json!([step, false]))
+        .collect::<Vec<_>>();
+    let kind = procedure["kind"].as_i64().unwrap_or_default();
+    new_task_save(
+        tx,
+        actor,
+        job,
+        item,
+        board,
+        &json!({"type":kind,"checks":checks,"procedure":procedure}),
+    )
+}
+
+pub(super) fn new_task_save(
+    tx: &Transaction<'_>,
+    actor: Uuid,
+    job: Uuid,
+    item: &Value,
+    mut board: Value,
+    fields: &Value,
+) -> Result<Value, TaskError> {
     let index = board["tasks"]
         .as_array()
         .into_iter()
@@ -97,15 +121,12 @@ pub(super) fn save(
         .checked_add(1)
         .filter(|id| *id <= MAX_NUMBER)
         .ok_or(TaskError::InvalidInput("Task IDs exhausted."))?;
-    let steps = procedure["steps"].as_array().ok_or(INVALID)?;
-    let checks = steps
-        .iter()
-        .map(|step| json!([step, false]))
-        .collect::<Vec<_>>();
-    let kind = procedure["kind"].as_i64().unwrap_or_default();
-    let task = json!({"id":index,"title":item["title"],"p":item["project"],"type":kind,
-       "priority":2,"date":"","desc":item["desc"],"checks":checks,"procedure":procedure,"bin":"",
-       "s":0,"owner":-1,"reviewer":-1,"events":[],"minutes":0,"output":""});
+    let mut task = json!({"id":index,"title":item["title"],"p":item["project"],"type":0,
+        "priority":2,"date":"","desc":item["desc"],"checks":[],"bin":"","s":0,
+        "owner":-1,"reviewer":-1,"events":[],"minutes":0,"output":""});
+    task.as_object_mut()
+        .ok_or(INVALID)?
+        .extend(fields.as_object().ok_or(INVALID)?.clone());
     board["tasks"]
         .as_array_mut()
         .ok_or(INVALID)?

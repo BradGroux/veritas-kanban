@@ -1,13 +1,42 @@
 //! Connection Settings adapter for the installed read-only checklist runner.
 
 use sha2::{Digest, Sha256};
+use std::{io::Read, os::unix::fs::OpenOptionsExt, path::Path};
 
 use super::*;
 use crate::task::jobs::{Input, MAX_INPUT_UNITS, MAX_OUTPUT_BYTES, MAX_RUN_MILLIS};
 
-const NAME: &str = "Open items";
+const BUILTIN: &str = "Open items";
+pub const CHECKLIST_READER: &str = "Checklist reader";
 const ACTION: &str = "work.run";
 const CHANGED: &str = "Preview the current checklist again.";
+
+pub fn approved_checklist_adapter(path: &Path) -> bool {
+    if !path.is_absolute() {
+        return false;
+    }
+    let Ok(file) = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+    else {
+        return false;
+    };
+    if file
+        .metadata()
+        .ok()
+        .is_none_or(|meta| !meta.is_file() || meta.len() > 16_000)
+    {
+        return false;
+    }
+    let mut bytes = Vec::new();
+    file.take(16_001).read_to_end(&mut bytes).is_ok()
+        && bytes == include_bytes!("../../../../../docs/v7/examples/open_items.py").as_slice()
+}
+
+fn installed(name: &str, routes: &[String]) -> bool {
+    name == BUILTIN || (name == CHECKLIST_READER && routes.iter().any(|route| route == name))
+}
 
 pub(super) fn hash(value: &Value) -> String {
     format!("{:x}", Sha256::digest(value.to_string()))
@@ -49,6 +78,7 @@ pub(super) fn owner(
     owner: &Owner,
     input: &Value,
     now: i64,
+    routes: &[String],
 ) -> Result<Value, TaskError> {
     let board = records::read(tx)?.unwrap_or(Value::Null);
     let command = input["command"].as_str().ok_or(INVALID)?;
@@ -63,18 +93,23 @@ pub(super) fn owner(
                 Some(json!({"slot":slot,"name":name}))
             })
             .collect::<Vec<_>>();
-        return Ok(json!({"names":[NAME],"actions":actions}));
+        let names = [BUILTIN, CHECKLIST_READER]
+            .into_iter()
+            .filter(|name| installed(name, routes))
+            .collect::<Vec<_>>();
+        return Ok(json!({"names":names,"actions":actions}));
     }
     if command == "addWorker" {
-        if input["worker"] != NAME {
-            return Err(conflict("Choose an installed checklist worker."));
-        }
+        let worker = input["worker"]
+            .as_str()
+            .filter(|name| installed(name, routes))
+            .ok_or_else(|| conflict("Choose an installed checklist worker."))?;
         let p = input["project"].as_i64().ok_or(INVALID)?;
         let label = project(&board, p).ok_or_else(|| conflict("Choose an active project."))?;
         if input["label"] != label {
             return Err(conflict("Check the project name again."));
         }
-        let mut policy = json!({"caller":NAME,"project":p.to_string(),"action":ACTION,"edition":"1",
+        let mut policy = json!({"caller":worker,"project":p.to_string(),"action":ACTION,"edition":"1",
             "fields":["text","consent"],"expires":now+900_000,"maxRequests":10,"maxConcurrent":1,
             "maxMillis":MAX_RUN_MILLIS,"maxCents":0,"approval":false});
         if let Some(slot) = input.get("libraryAction") {
@@ -88,7 +123,7 @@ pub(super) fn owner(
         return grant_status(tx, &grant(tx, grant_id)?);
     }
     let grant = grant(tx, id(input, "grantId")?)?;
-    if grant.policy.action != ACTION || grant.policy.caller != NAME {
+    if grant.policy.action != ACTION || !installed(&grant.policy.caller, routes) {
         return Err(conflict("Choose an installed checklist worker."));
     }
     if grant.state != "active"
@@ -106,8 +141,8 @@ pub(super) fn owner(
     if !(1..=MAX_INPUT_UNITS).contains(&work.text.encode_utf16().count()) {
         return Err(conflict(CHANGED));
     }
-    let mut preview = json!({"input":work,"identity":{"grantId":grant.id,"caller":NAME,"generation":grant.generation,"project":grant.policy.project},
-        "profile":{"name":NAME,"version":1,"actions":["checklist.open"],"cancel":true,"maxBytes":MAX_OUTPUT_BYTES,"cents":0},
+    let mut preview = json!({"input":work,"identity":{"grantId":grant.id,"caller":grant.policy.caller,"generation":grant.generation,"project":grant.policy.project},
+        "profile":{"name":grant.policy.caller,"version":1,"actions":["checklist.open"],"cancel":true,"maxBytes":MAX_OUTPUT_BYTES,"cents":0},
         "edition":"1","expires":grant.policy.expires,"limit":grant.policy.max_millis});
     let consent = hash(&preview);
     if command == "previewWorker" {
@@ -145,7 +180,7 @@ pub(super) fn owner(
         [grant_id],
     )?;
     Ok(
-        json!({"job":runs::job(tx,grant.id,job)?.receipt,"_workerPayload":work,"_generation":grant.generation}),
+        json!({"job":runs::job(tx,grant.id,job)?.receipt,"_workerPayload":work,"_generation":grant.generation,"_workerName":grant.policy.caller}),
     )
 }
 

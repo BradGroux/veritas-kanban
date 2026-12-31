@@ -11,6 +11,9 @@ pub(crate) const ACTIONS: &[&str] = &[
     "task.create",
     "task.update",
     "brief.review",
+    "guide.generate",
+    "prd.generate",
+    "quorum.request",
 ];
 
 #[derive(Clone)]
@@ -49,23 +52,33 @@ pub(super) struct Policy {
 
 impl Policy {
     pub fn validate(&self, now: i64) -> Result<(), TaskError> {
-        if self.extra.iter().any(|(key, value)| {
-            key != "source"
-                || !matches!(
+        if self.extra.iter().any(|(key, value)| match key.as_str() {
+            "source" => {
+                !matches!(
                     self.action.as_str(),
                     "task.create" | "task.update" | "workflow.start"
-                )
-                || !super::inbound::validate(value, &self.fields)
+                ) || !super::inbound::validate(value, &self.fields)
+            }
+            "executor" => {
+                self.action != "task.create"
+                    || !matches!(value.as_str(), Some("Veritas" | "My harness"))
+                    || !self.fields.iter().any(|field| field == "executor")
+            }
+            _ => true,
         }) {
-            return Err(TaskError::Board(
-                503,
-                "This connection action is unavailable.".into(),
+            return Err(TaskError::InvalidInput(
+                "Choose an available task agent for direct creation requests.",
             ));
         }
         let fields = &self.fields;
         let has = |key: &str| fields.iter().any(|field| field == key);
         if self.expires <= now {
             return Err(super::conflict("Set a future expiry."));
+        }
+        if has("executor") && !self.extra.contains_key("executor") {
+            return Err(TaskError::InvalidInput(
+                "Choose an available task agent for direct creation requests.",
+            ));
         }
         let common = self.edition == "1"
             && self.max_cents == 0
@@ -92,6 +105,27 @@ impl Policy {
                         .all(|key| matches!(key.as_str(), "task" | "revision")),
                 "Choose task number or revision only.",
             ),
+            "demo.record" => {
+                return Err(TaskError::InvalidInput(
+                    "Enable local recording and review each demo request.",
+                ));
+            }
+            "quorum.request" => (
+                self.approval
+                    && fields.len() == super::quorum::FIELDS.len()
+                    && super::quorum::FIELDS.iter().copied().all(has),
+                "Allow only the task, revision and review question.",
+            ),
+            "prd.generate" => (
+                self.approval && super::prd::grant(fields),
+                "Allow only the fields for this draft type and review each request.",
+            ),
+            "guide.generate" => (
+                self.approval
+                    && fields.len() == super::guide::FIELDS.len()
+                    && super::guide::FIELDS.iter().copied().all(has),
+                "Allow only the fields for this draft type and review each request.",
+            ),
             "brief.review" => (
                 self.approval
                     && self.max_concurrent == 1
@@ -105,9 +139,9 @@ impl Policy {
                     && has("revision")
                     && if self.action != "task.update" {
                         has("title")
-                            && fields
-                                .iter()
-                                .all(|key| matches!(key.as_str(), "title" | "desc" | "revision"))
+                            && fields.iter().all(|key| {
+                                matches!(key.as_str(), "title" | "desc" | "revision" | "executor")
+                            })
                     } else {
                         has("task")
                             && (has("title") || has("desc"))
@@ -163,23 +197,45 @@ impl Proposal {
         {
             return Err(INVALID);
         }
+        if self.action == "quorum.request" {
+            super::quorum::normalize(&mut self.fields)?;
+        }
+        if self.action == "prd.generate" {
+            super::prd::normalize(&mut self.fields)?;
+        }
+        if self.action == "guide.generate" {
+            super::guide::normalize(&mut self.fields)?;
+        }
         let has = |key: &str| self.fields.contains_key(key);
         let integer = |key: &str| self.fields.get(key).is_some_and(|v| safe_number(v).is_ok());
         let shape = integer("revision")
             && match self.action.as_str() {
                 "project.summary" => self.fields.len() == 1,
                 "brief.review" => self.fields.len() == 3 && integer("task") && integer("edition"),
-                "task.create" | "workflow.start" => has("title"),
+                "quorum.request" => self.fields.len() == 3 && integer("task") && has("question"),
+                "task.create" | "workflow.start" | "guide.generate" | "prd.generate" => {
+                    has("title")
+                }
                 "task.update" => integer("task") && (has("title") || has("desc")),
                 _ => false,
             };
         if !shape {
             return Err(INVALID);
         }
+        if let Some(title) = self.fields.get_mut("title") {
+            let trimmed = title.trim();
+            if trimmed.is_empty() || trimmed.encode_utf16().count() > 500 {
+                return Err(INVALID);
+            }
+            *title = trimmed.to_owned();
+        }
         if self.project != policy.project
             || self.action != policy.action
             || self.edition != policy.edition
             || self.fields.keys().any(|key| !policy.fields.contains(key))
+            || self.fields.get("executor").is_some_and(|value| {
+                policy.extra.get("executor").and_then(Value::as_str) != Some(value.as_str())
+            })
         {
             return Err(super::conflict(
                 "Review the project, edition, action and fields.",

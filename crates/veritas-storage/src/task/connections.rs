@@ -1,11 +1,15 @@
 //! Workspace-scoped connection policies, receipts and decisions.
 
 mod events;
+mod executor;
 mod files;
+mod guide;
 mod inbound;
 mod legacy;
 mod local_worker;
 mod model;
+mod prd;
+mod quorum;
 mod runs;
 mod workflow;
 
@@ -17,8 +21,10 @@ use uuid::Uuid;
 
 use super::{Actor, MAX_NUMBER, TaskError, records, session};
 use crate::Store;
+pub(super) use executor::ensure_approved;
 pub use files::ConnectionFiles;
 pub(crate) use legacy::import;
+pub use local_worker::{CHECKLIST_READER, approved_checklist_adapter};
 pub use model::{Caller, Owner};
 pub(crate) use runs::{workflow_input, workflow_watch};
 
@@ -207,6 +213,16 @@ impl Store {
         input: Value,
         now: i64,
     ) -> Result<Value, TaskError> {
+        self.preview_connection_owner_with_routes(identity, input, now, &[])
+    }
+
+    pub fn preview_connection_owner_with_routes(
+        &self,
+        identity: &Owner,
+        input: Value,
+        now: i64,
+        routes: &[String],
+    ) -> Result<Value, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let actor = owner(&tx, identity, now)?;
@@ -222,7 +238,7 @@ impl Store {
                 json!({"version":1,"caller":caller,"subscriber":["events.read"],"worker":[],"reviewer":[]})
             }
             "workers" | "addWorker" | "previewWorker" | "runWorker" => {
-                local_worker::owner(&tx, identity, &input, now)?
+                local_worker::owner(&tx, identity, &input, now, routes)?
             }
             "pauseAll" | "resumeAll" => {
                 let paused = command == "pauseAll";
@@ -236,6 +252,15 @@ impl Store {
             "create" => {
                 let mut policy: Policy = parse(input["policy"].clone())?;
                 policy.validate(now)?;
+                if policy.extra.get("executor").is_some_and(|value| {
+                    value
+                        .as_str()
+                        .is_none_or(|executor| !routes.iter().any(|route| route == executor))
+                }) {
+                    return Err(TaskError::InvalidInput(
+                        "Choose an available task agent for direct creation requests.",
+                    ));
+                }
                 if policy.action == "events.read" {
                     policy
                         .extra
@@ -261,6 +286,11 @@ impl Store {
                 let grant_id = id(&input, "grantId")?;
                 let existing = grant(&tx, grant_id)?;
                 if command != "inspect" {
+                    if matches!(command, "resume" | "rotate")
+                        && existing.policy.action == "demo.record"
+                    {
+                        return Err(conflict("The local demo runner is unavailable."));
+                    }
                     if command == "rotate" && existing.policy.action == "work.run" {
                         return Err(conflict("Workers have no connection code."));
                     }
@@ -312,7 +342,7 @@ impl Store {
             "requests" => runs::requests(&tx, id(&input, "grantId")?, page_before(&input)?)?,
             "approvals" => runs::approvals(&tx, &input, actor.id, now)?,
             "preview" | "accept" | "reject" | "return" | "cancel" | "reconcile" => {
-                runs::owner_action(&tx, actor.id, command, &input, now)?
+                runs::owner_action(&tx, actor.id, command, &input, now, routes)?
             }
             _ => return Err(TaskError::InvalidInput("Choose a connection action.")),
         };
@@ -343,9 +373,22 @@ impl Store {
         if let Some(save) = save {
             let grant = id(&input, "grantId")?;
             let job = id(&input, "job")?;
-            let write = self
-                .preview_save(identity.id, &identity.session, now, parse(save)?)
-                .map(|receipt| json!(receipt));
+            let save: super::Save = parse(save)?;
+            let write = if let Some(scope) = result
+                .as_object_mut()
+                .and_then(|result| result.remove("_executorScope"))
+            {
+                self.apply_edit(
+                    identity.id,
+                    &identity.session,
+                    now,
+                    super::Edit::ConnectionSave(save, parse(scope)?),
+                    |_| Ok(()),
+                )
+            } else {
+                self.preview_save(identity.id, &identity.session, now, save)
+            }
+            .map(|receipt| json!(receipt));
             let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
             let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let outcome = runs::finish_task(&tx, grant, job, identity.id, write);
@@ -353,6 +396,32 @@ impl Store {
             return outcome;
         }
         Ok(result)
+    }
+
+    pub fn preview_connection_worker_active(
+        &self,
+        identity: &Owner,
+        grant_id: Uuid,
+        job_id: Uuid,
+        generation: i64,
+        now: i64,
+    ) -> Result<bool, TaskError> {
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let tx = db.transaction()?;
+        let authorized = session(&tx, &identity.session, now)?
+            .is_some_and(|actor| actor.id == identity.id && actor.role == "owner");
+        let grant = grant(&tx, grant_id)?;
+        let job = runs::job(&tx, grant_id, job_id)?;
+        Ok(authorized
+            && grant.state == "active"
+            && !paused(&tx)?
+            && grant.generation == generation
+            && grant.policy.expires > now
+            && job.status() == "running"
+            && job.receipt["deadline"]
+                .as_i64()
+                .is_some_and(|deadline| deadline > now)
+            && job.request["owner"] == identity.id.to_string())
     }
 
     pub fn preview_connection_worker_finish(
@@ -447,6 +516,9 @@ impl Store {
                 });
                 if let Some(source) = grant.policy.extra.get("source") {
                     result["source"] = source.clone();
+                }
+                if let Some(executor) = grant.policy.extra.get("executor") {
+                    result["executor"] = executor.clone();
                 }
                 if let Some(pin) = grant.policy.extra.get("workflow") {
                     result["workflow"] = json!({"name":pin["name"],"version":pin["version"]});

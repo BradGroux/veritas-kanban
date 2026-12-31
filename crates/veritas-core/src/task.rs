@@ -30,12 +30,88 @@ pub fn validate_board_change(old: Option<&Value>, new: &Value) -> Result<(), Tas
     validate_workspace_change(old, new, 1)
 }
 
+const PROJECT_ICONS: &[&str] = &[
+    "FolderKanban",
+    "Folder",
+    "Kanban",
+    "LayoutGrid",
+    "Layers",
+    "Boxes",
+    "ClipboardCheck",
+    "ListTodo",
+    "Flag",
+    "CodeXml",
+    "GitBranch",
+    "Bot",
+    "Laptop",
+    "Globe",
+    "ShieldCheck",
+    "LockKeyhole",
+    "Zap",
+    "Activity",
+    "Users",
+    "UserRound",
+    "MessageSquare",
+    "BookOpen",
+    "NotebookText",
+    "FileText",
+    "Pencil",
+    "Tags",
+    "Paperclip",
+    "ChartColumn",
+    "ChartNoAxesCombined",
+    "CalendarDays",
+    "Clock",
+    "Timer",
+    "Pin",
+    "Inbox",
+    "Coffee",
+    "Sparkles",
+];
+const PROJECT_COLORS: &[&str] = &[
+    "Blue", "Purple", "Green", "Amber", "Rose", "Cyan", "Indigo", "Coral", "Teal", "Lime", "Gold",
+    "Slate",
+];
+
+pub(crate) fn project_style(row: &Value) -> bool {
+    [("icon", PROJECT_ICONS), ("color", PROJECT_COLORS)]
+        .iter()
+        .all(|(key, presets)| {
+            row.get(*key)
+                .is_none_or(|v| v.as_str().is_some_and(|v| presets.contains(&v)))
+        })
+}
+fn project_info(row: &Value) -> bool {
+    row.is_null()
+        || (row.is_object()
+            && project_style(row)
+            && number(&row["manager"], -1, MAX_SAFE).is_ok()
+            && number(&row["landing"], 0, 4).is_ok()
+            && row
+                .get("owner")
+                .is_none_or(|v| number(v, -1, MAX_SAFE).is_ok())
+            && [
+                "repository",
+                "environment",
+                "components",
+                "dependencies",
+                "runbooks",
+                "dataHandling",
+                "guide",
+            ]
+            .iter()
+            .all(|k| row.get(*k).is_none_or(Value::is_string)))
+}
 pub fn validate_workspace_change(
     old: Option<&Value>,
     new: &Value,
     members: i64,
 ) -> Result<(), TaskError> {
-    if !(1..=MAX_SAFE).contains(&members) {
+    if !(1..=MAX_SAFE).contains(&members)
+        || new
+            .get("projectInfo")
+            .is_some_and(|v| !v.as_array().is_some_and(|a| a.iter().all(project_info)))
+    {
         return Err(TaskError);
     }
     for field in ["projects", "types"] {
@@ -351,6 +427,40 @@ mod tests {
         assert!(!valid_history_delta(
             &json!({"goalResult":[null,"#1 · Passed · Session abcdef123456"]})
         ));
+    }
+    #[test]
+    fn project_metadata_matches_every_browser_preset() {
+        let source = include_str!("../../../standalone/public/project-icons.js");
+        let key = Regex::new(r"([A-Za-z0-9]+):").unwrap();
+        for (name, field, presets) in [
+            ("projectIcons", "icon", PROJECT_ICONS),
+            ("projectPalette", "color", PROJECT_COLORS),
+        ] {
+            let definition = source
+                .split_once(&format!("const {name} = Object.freeze({{"))
+                .unwrap()
+                .1
+                .split_once("});")
+                .unwrap()
+                .0;
+            assert_eq!(
+                key.captures_iter(definition)
+                    .map(|m| m.get(1).unwrap().as_str())
+                    .collect::<Vec<_>>(),
+                presets
+            );
+            for value in presets {
+                assert!(project_info(
+                    &json!({"manager":-1,"landing":4,(field):value})
+                ));
+            }
+            for value in [json!(null), json!("Unknown"), json!("#123456"), json!(0)] {
+                assert!(!project_info(
+                    &json!({"manager":-1,"landing":0,(field):value})
+                ));
+            }
+        }
+        assert!(!project_info(&json!({"manager":-1,"landing":5})));
     }
     #[test]
     fn empty_boards_still_need_valid_lookups() {

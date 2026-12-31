@@ -92,6 +92,7 @@ impl Scope {
         now: i64,
         old: Option<&Value>,
         board: &mut Value,
+        initial_brief: Option<i64>,
     ) -> Result<(), TaskError> {
         let id = actor.id.to_string();
         if old.and_then(|v| v.get("recurring")) != board.get("recurring") {
@@ -109,7 +110,12 @@ impl Scope {
         .map_err(|e| TaskError::Board(e.status(), e.to_string()))?;
         delivery::invalidate_decisions(old, board);
         delivery::validate_at(old, board, &self.directory, &id, now)?;
-        planning::validate(old, board, &self.context(actor, now))?;
+        planning::validate_with_initial_brief(
+            old,
+            board,
+            &self.context(actor, now),
+            initial_brief,
+        )?;
         let previous = old
             .and_then(|b| b["goalEvents"].as_array())
             .map_or(0, Vec::len);

@@ -1,5 +1,7 @@
 # Run the native 7.0 development service
 
+See the [command migration guide](CLI.md) for native scripts, environment settings and remaining limits.
+
 [RS01](https://github.com/BradGroux/veritas-kanban/issues/2608) provides an isolated service for contributors. It exposes a storage health check. Continue to use the [reference application](../../../standalone/README.md) for boards until migration and compatibility are verified. Never point the development service at a real workspace.
 
 ## Build and start
@@ -119,7 +121,7 @@ The older-copy rehearsal uses the current identity and audit record to invalidat
 
 ## Compare board work and collaboration
 
-[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences to the task preview. Use disposable data. The first preview start upgrades older native copies to schema 6 after saving the original database. Keep the original file with its matching binary. Never downgrade an upgraded file in place.
+[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences to the task preview. Use disposable data. The first preview start upgrades older native copies to schema 7 after saving the original database. Keep the original file with its matching binary. Never downgrade an upgraded file in place.
 
 The existing browser and typed commands share the same revision, private version and mutation receipts. Board saves preserve omitted fields for older clients. A valid date must exist on the calendar. The task owner and reviewer are workspace members. Neither assignment enrolls a worker. Room messages have their own sequence. Live frames include the latest chat sequence once the first message exists. Session settings store coarse browser and platform labels.
 
@@ -232,7 +234,7 @@ target/debug/vk restore "$copies/before.vknative" "$copies/recovered"
 
 The backup command reads one committed snapshot and refuses to replace a file. Verification loads every record into an isolated database and compares the complete export digest. It checks SQLite integrity, foreign keys, workspace identity, tasks and links. Keep the original digest separately. The digest detects corruption. It does not authenticate an untrusted file.
 
-A native archive contains shared work, private preferences, discussions, review history and job records in clear text. It excludes authentication credentials, live sessions, invitations and worker grants. Keep it private with owner-only permissions. The 6.1 archive includes private recordings, guide links, connection history, model allowances and workflow records. The reader also accepts the 5.1 format. Keep personal browser data, operator settings, coding scratch directories, original server archives and external media separately. This rehearsal alone cannot authorize cutover.
+A native archive contains shared work, private preferences, discussions, review history and job records in clear text. It excludes authentication credentials, live sessions, invitations and worker grants. Keep it private with owner-only permissions. The 7.1 archive retains handoff history without active control or pending provider replies. It includes private recordings, guide links, connection history, model allowances and workflow records. The reader also accepts the 5.1 and 6.1 formats. Keep personal browser data, operator settings, coding scratch directories, original server archives and external media separately. This rehearsal alone cannot authorize cutover.
 
 Restore creates a new directory. A directory with a `.restoring` marker is incomplete. Preserve it for investigation and retry to another new directory. A successful restore locks accounts, resets active non-owners to Viewer, pauses schedules and dispatch, and starts a fresh change feed. A running job may require manual reconciliation. The restore report identifies the owner for the local `reset` command. Use the restored directory as `VERITAS_DATA` for that command, then sign in through recovery and reissue access individually. Never reuse an old login or worker key.
 

@@ -196,6 +196,16 @@ pub fn preview(
 /// Reconstruct every new planning action from the last committed board.
 /// Never accept a client-produced receipt, approval or evidence mutation by shape alone.
 pub fn validate(old: Option<&Value>, new: &Value, ctx: &Context<'_>) -> Result<(), BoardError> {
+    validate_with_initial_brief(old, new, ctx, None)
+}
+
+/// Validate the first draft of one new task from a trusted owner approval.
+pub fn validate_with_initial_brief(
+    old: Option<&Value>,
+    new: &Value,
+    ctx: &Context<'_>,
+    initial_brief: Option<i64>,
+) -> Result<(), BoardError> {
     let empty = json!({"tasks":[]});
     let previous = old.unwrap_or(&empty);
     let prior: HashMap<_, _> = rows(&previous["tasks"])
@@ -225,7 +235,17 @@ pub fn validate(old: Option<&Value>, new: &Value, ctx: &Context<'_>) -> Result<(
             }
         }
         if before.and_then(|task| task.get("briefs")) != candidate.get("briefs") {
+            let initial = json!({});
             let prior = before
+                .or_else(|| {
+                    (initial_brief.is_some()
+                        && id(&candidate["id"]) == initial_brief
+                        && ctx.role() == "owner"
+                        && !ctx.personal
+                        && rows(&candidate["briefs"]).len() == 1
+                        && candidate["briefs"][0]["kind"] == "draft")
+                        .then_some(&initial)
+                })
                 .ok_or_else(|| conflict("Review the latest brief and check your assignment."))?;
             brief::validate(prior, candidate, new, ctx)?;
         }

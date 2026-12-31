@@ -1,10 +1,13 @@
 #![forbid(unsafe_code)]
 
 mod backup;
+mod client;
 mod coding;
+mod compare_agents;
 mod config;
 mod extract;
 mod migration;
+mod rehearse;
 mod team;
 
 use std::{
@@ -20,11 +23,53 @@ use tokio::{
     signal::unix::{SignalKind, signal},
 };
 
-const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk extract FILE\n       vk migration --help\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY\n       vk reset USER\n       vk worker stdio\n       vk worker coding help\n       vk --version";
+const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk extract FILE\n       vk compare-agents FILE\n       vk rehearse FILE [--confirm KEY]\n       vk migration --help\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY\n       vk reset USER\n       vk worker stdio\n       vk worker coding help\n       vk operator backup|verify|restore|plan-team|enroll-team|reset|check-tailnet [ARGS]\n       vk status | diagnostics | run | migrate --help\n       vk login USER | logout | api [NAME [--stdin | key=value ...]]\n       vk list | show ID | read RESOURCE | preview-plan ID\n       vk initialize | create | archive | restore | backlog | board | replace | apply-plan | undo-plan\n       vk update ID REVISION VERSION [UUID] | links ID | assignments ID\n       vk add|remove ID KIND TARGET REVISION VERSION [UUID]\n       vk assign ID REVISION VERSION PATCH [UUID]\n       vk mcp [--tasks] [--assignments]\n       vk --version\nSet VERITAS_LINK_SESSION to a private path and pipe passwords and JSON on stdin.";
 
 fn main() -> ExitCode {
-    let arguments: Vec<_> = env::args_os().skip(1).collect();
+    let mut arguments: Vec<_> = env::args_os().skip(1).collect();
+    if arguments.first().is_some_and(|arg| arg == "operator") {
+        arguments.remove(0);
+        if !matches!(
+            arguments.first().and_then(|v| v.to_str()),
+            Some(
+                "backup"
+                    | "verify"
+                    | "restore"
+                    | "plan-team"
+                    | "enroll-team"
+                    | "reset"
+                    | "check-tailnet"
+            )
+        ) || arguments.len() < 2 && arguments.first().is_none_or(|arg| arg != "check-tailnet")
+        {
+            return report(Err(HELP));
+        }
+    }
     let result = match arguments.as_slice() {
+        [] => {
+            println!("{HELP}");
+            Ok(())
+        }
+        [cmd] if cmd == "help" => {
+            println!("{HELP}");
+            Ok(())
+        }
+        [cmd] if cmd == "check-tailnet" => {
+            let port = env::var("PORT")
+                .unwrap_or_else(|_| "7030".into())
+                .parse::<u16>();
+            match port {
+                Ok(port) if port > 0 => Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(|_| "Runtime unavailable.")
+                    .map(|runtime| {
+                        println!("{}", runtime.block_on(veritas_api::tailnet_status(port)))
+                    }),
+                _ => Err("Invalid port."),
+            }
+        }
+        [cmd] if cmd == "restore" => return client::main(&arguments),
         [flag] if flag == "--version" || flag == "version" => {
             println!("vk {}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -33,8 +78,14 @@ fn main() -> ExitCode {
             println!("{HELP}");
             Ok(())
         }
+        [command, rest @ ..] if command == "rehearse" => return report(rehearse::run(rest)),
+        [command, rest @ ..] if command == "compare-agents" => {
+            return report(compare_agents::run(rest));
+        }
         [command, rest @ ..] if command == "extract" => return report(extract::run(rest)),
-        [command, rest @ ..] if command == "migration" => return report(migration::run(rest)),
+        [command, rest @ ..] if command == "migration" || command == "migrate" => {
+            return report(migration::run(rest));
+        }
         [command, ..] if matches!(command.to_str(), Some("backup" | "verify" | "restore")) => {
             return report(backup::run(&arguments));
         }
@@ -56,7 +107,7 @@ fn main() -> ExitCode {
         {
             team::run(&arguments)
         }
-        _ => Err(HELP),
+        _ => return client::main(&arguments),
     };
     report(result)
 }

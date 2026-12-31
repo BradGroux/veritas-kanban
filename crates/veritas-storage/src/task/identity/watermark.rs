@@ -210,6 +210,8 @@ impl Store {
         crate::task::workflows::hold(&tx)?;
         crate::task::jobs::pause_restored(&tx, now)?;
         crate::task::connections::pause_restored(&tx, now)?;
+        tx.execute("DELETE FROM native_provider_monitors", [])?;
+        tx.execute("UPDATE native_provider_transfers SET status='Expired',binding=NULL WHERE binding IS NOT NULL", [])?;
         tx.execute("DELETE FROM native_provider_attempts", [])?;
         for event in &current.audit[older.audit.len()..] {
             tx.execute("INSERT INTO preview_identity_audit(seq,actor,action,target,at) VALUES (?1,?2,?3,?4,?5)",

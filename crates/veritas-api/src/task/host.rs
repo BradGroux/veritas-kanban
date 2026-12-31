@@ -166,7 +166,7 @@ async fn read(binary: &str, args: &[&str]) -> Option<Value> {
     .ok()
     .flatten()
 }
-async fn status(origin: &str) -> &'static str {
+pub(crate) async fn status(origin: &str) -> &'static str {
     let Some(binary) = [
         "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
         "/opt/homebrew/bin/tailscale",

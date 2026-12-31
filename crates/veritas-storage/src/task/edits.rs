@@ -10,8 +10,25 @@ pub struct Restore {
     pub field: String,
 }
 
+#[derive(Clone, Deserialize, Serialize)]
+pub(super) struct ConnectionScope {
+    pub grant: Uuid,
+    pub generation: i64,
+    pub task: i64,
+    pub project: i64,
+    pub change: ConnectionChange,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum ConnectionChange {
+    Executor(String),
+    InitialBrief,
+}
+
 pub(super) enum Edit {
     Save(Save),
+    ConnectionSave(Save, ConnectionScope),
     Command(Command),
     Restore(Restore),
     Git(git::GitEdit, Uuid),
@@ -21,7 +38,7 @@ impl Edit {
     pub(super) fn base(&self) -> (i64, i64, Uuid) {
         match self {
             Self::Command(v) => (v.revision, v.version, v.mutation),
-            Self::Save(v) => (v.revision, v.version, v.mutation),
+            Self::Save(v) | Self::ConnectionSave(v, _) => (v.revision, v.version, v.mutation),
             Self::Git(v, id) => (v.revision, v.version, *id),
             Self::Restore(v) => (v.revision, v.version, v.mutation),
         }
@@ -34,6 +51,11 @@ impl Edit {
                 let mut normalized = input.clone();
                 normalized.data.sort_all_objects();
                 serde_json::to_vec(&normalized)
+            }
+            Self::ConnectionSave(input, scope) => {
+                let mut normalized = input.clone();
+                normalized.data.sort_all_objects();
+                serde_json::to_vec(&("connection-save", normalized, scope))
             }
             Self::Command(input) => {
                 let mut normalized = input.body.clone();

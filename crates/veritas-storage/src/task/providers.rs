@@ -1,6 +1,7 @@
 //! Private provider attempt receipts. Prompts never enter this store. Only the
 //! content-free usage and model settings tables belong to the portable backup.
 mod models;
+mod oversight;
 #[cfg(test)]
 mod tests;
 use super::*;
@@ -25,11 +26,18 @@ CREATE TABLE IF NOT EXISTS native_provider_usage (
     used INTEGER NOT NULL CHECK(used > 0 AND used <= 9007199254740991),
     PRIMARY KEY(workspace,actor,month,billing)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS native_provider_monitors (
+    attempt TEXT PRIMARY KEY, terminal_session TEXT NOT NULL, window TEXT NOT NULL, block TEXT NOT NULL
+) STRICT;
 ";
 
 pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError> {
     tx.execute_batch(SCHEMA)?;
     tx.execute_batch(models::SCHEMA)?;
+    tx.execute_batch(oversight::SCHEMA)?;
+    if !tx.prepare("SELECT 1 FROM pragma_table_info('native_provider_attempts') WHERE name='executor_attempt'")?.exists([])?{
+        tx.execute_batch("ALTER TABLE native_provider_attempts ADD COLUMN executor_attempt TEXT;ALTER TABLE native_provider_attempts ADD COLUMN executor_session TEXT;")?;
+    }
     if !tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM pragma_table_info('native_provider_attempts') WHERE name='synthetic')",
         [],
@@ -157,6 +165,8 @@ pub struct Receipt {
     pub attempt_id: Uuid,
     pub agent: String,
     pub thread_id: Uuid,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task: Option<i64>,
     pub mode: String,
     pub status: &'static str,
     pub synthetic: bool,
@@ -291,6 +301,7 @@ impl Row {
         Ok(Receipt {
             queue_id: read_uuid(self.queue)?,
             attempt_id: read_uuid(self.attempt)?,
+            task: self.task.filter(|_| self.engine == "Pi"),
             agent: self.engine,
             thread_id: read_uuid(self.thread)?,
             mode: self.mode,
@@ -347,6 +358,91 @@ fn refresh(db: &Connection, now: i64) -> Result<()> {
 }
 
 impl Store {
+    pub fn provider_monitor(
+        &self,
+        claim: &Access<'_>,
+        task: i64,
+        reference: &str,
+        terminal_session: Uuid,
+        expected_pane: Option<(Uuid, Uuid)>,
+    ) -> Result<Monitor> {
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let user = access(&tx, claim)?;
+        if user.actor.role != "owner"
+            || tx.prepare("SELECT 1 FROM preview_team")?.exists([])?
+            || !(1..=MAX_NUMBER).contains(&task)
+            || terminal_session.is_nil()
+        {
+            return Err(TaskError::Denied("Local viewer unavailable.").into());
+        }
+        refresh(&tx, claim.now)?;
+        let row = tx
+            .query_row(
+                "SELECT attempt,thread,session,status FROM native_provider_attempts
+             WHERE workspace=?1 AND actor=?2 AND task=?3 ORDER BY rowid DESC LIMIT 1",
+                params![claim.workspace.to_string(), claim.actor.to_string(), task],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let unavailable =
+            || Error::Conflict("Viewer unavailable. Check the Rex session and current attempt.");
+        let (attempt, thread, session, status) = row.ok_or_else(unavailable)?;
+        if session != user.session
+            || reference != format!("{:x}", Sha256::digest(attempt.as_bytes()))
+        {
+            return Err(unavailable());
+        }
+        check_task(&tx, claim.actor, read_uuid(thread)?, task)?;
+        let saved = tx.query_row(
+            "SELECT terminal_session,window,block FROM native_provider_monitors WHERE attempt=?1",
+            [&attempt],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?)),
+        ).optional()?;
+        let (window, block) = match saved {
+            Some((terminal, window, block)) => {
+                let pane = (read_uuid(window)?, read_uuid(block)?);
+                if terminal != terminal_session.to_string()
+                    || expected_pane.is_some_and(|expected| expected != pane)
+                {
+                    return Err(unavailable());
+                }
+                pane
+            }
+            None => {
+                if expected_pane.is_some() {
+                    return Err(unavailable());
+                }
+                let pane = (Uuid::new_v4(), Uuid::new_v4());
+                tx.execute(
+                    "INSERT INTO native_provider_monitors VALUES (?1, ?2, ?3, ?4)",
+                    params![
+                        attempt,
+                        terminal_session.to_string(),
+                        pane.0.to_string(),
+                        pane.1.to_string()
+                    ],
+                )?;
+                pane
+            }
+        };
+        let monitor = Monitor {
+            attempt: read_uuid(attempt)?,
+            window,
+            block,
+            status,
+        };
+        tx.commit()?;
+        Ok(monitor)
+    }
+
     pub fn provider_interrupt_pending(
         &self,
         workspace: Uuid,
@@ -373,6 +469,24 @@ impl Store {
         let task = linked_task(&tx, claim.actor, thread)?;
         tx.commit()?;
         Ok(task)
+    }
+
+    pub fn provider_cancel_route(&self, claim: &Access<'_>, engine: &str) -> Result<()> {
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let user = access(&tx, claim)?;
+        tx.execute(
+            "UPDATE native_provider_attempts SET status='cancelled',reply=NULL,revision=revision+1
+             WHERE workspace=?1 AND actor=?2 AND session=?3 AND engine=?4 AND status='running'",
+            params![
+                claim.workspace.to_string(),
+                claim.actor.to_string(),
+                user.session,
+                engine
+            ],
+        )?;
+        tx.commit()?;
+        Ok(())
     }
 
     /// Exact retry has priority over model configuration and quota changes.
@@ -579,6 +693,13 @@ impl Store {
         tx.commit()?;
         Ok(())
     }
+}
+
+pub struct Monitor {
+    pub attempt: Uuid,
+    pub window: Uuid,
+    pub block: Uuid,
+    pub status: String,
 }
 
 fn finish(

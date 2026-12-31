@@ -6,6 +6,11 @@ mod assets;
 mod legacy;
 mod task;
 
+/// Read the host configuration. The command never changes network settings.
+pub async fn tailnet_status(port: u16) -> &'static str {
+    task::host::status(&format!("http://127.0.0.1:{port}")).await
+}
+
 use std::{
     future::{Future, IntoFuture},
     io,

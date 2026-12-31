@@ -213,6 +213,11 @@ fn submit(
             deadline = Some((now + grant.policy.max_millis).min(grant.policy.expires));
             "succeeded"
         }
+        "quorum.request" => {
+            selected_task(board, &request)
+                .ok_or_else(|| conflict("Task unavailable in this project."))?;
+            "pending approval"
+        }
         "task.update" => {
             let prior = selected_task(board, &request)
                 .ok_or_else(|| conflict("Task unavailable in this project."))?;
@@ -387,6 +392,7 @@ fn preview(
     current: &Job,
     board: &Value,
     actor: Uuid,
+    now: i64,
 ) -> Result<Value, TaskError> {
     let id = actor.to_string();
     if current.request["approver"] != id {
@@ -416,7 +422,12 @@ fn preview(
         item["worker"] = json!("Brief checker");
     } else if matches!(
         grant.policy.action.as_str(),
-        "task.create" | "task.update" | "workflow.start"
+        "task.create"
+            | "task.update"
+            | "workflow.start"
+            | "guide.generate"
+            | "prd.generate"
+            | "quorum.request"
     ) {
         item["project"] = json!(project_id);
         item["version"] = json!(tx.query_row(
@@ -425,6 +436,11 @@ fn preview(
             |row| row.get::<_, i64>(0)
         )?);
         let prior = selected_task(board, &current.request);
+        if grant.policy.action == "quorum.request" {
+            let prior = prior.ok_or_else(|| conflict("Task unavailable in this project."))?;
+            item["task"] = prior["id"].clone();
+            item["quorum"] = quorum::preview(tx, board, prior, actor, &fields["question"], now)?;
+        }
         if grant.policy.action == "task.update" {
             let prior = prior.ok_or_else(|| conflict("Task unavailable in this project."))?;
             item["task"] = prior["id"].clone();
@@ -451,6 +467,15 @@ fn preview(
                 item["stale"] = json!(true);
             }
         }
+        if let Some(value) = fields.get("executor") {
+            item["executor"] = value.clone();
+        }
+        if grant.policy.action == "prd.generate" {
+            item["prd"] = prd::preview(fields);
+        }
+        if grant.policy.action == "guide.generate" {
+            item["guide"] = guide::preview(fields);
+        }
         item["title"] = fields
             .get("title")
             .cloned()
@@ -473,6 +498,7 @@ pub(super) fn owner_action(
     command: &str,
     input: &Value,
     now: i64,
+    routes: &[String],
 ) -> Result<Value, TaskError> {
     let grant_id = id(input, "grantId")?;
     let job_id = id(input, "job")?;
@@ -492,10 +518,19 @@ pub(super) fn owner_action(
         if !matches!(current.status(), "running" | "uncertain") {
             return Err(conflict("Choose a run that needs reconciliation."));
         }
+        if grant.policy.action == "quorum.request" {
+            let board = records::read(tx)?.unwrap_or(Value::Null);
+            let result = quorum::reconcile(tx, &board, actor, job_id, &current.request, now)?;
+            tx.execute(
+                "UPDATE preview_connection_jobs SET status='succeeded',result=?2 WHERE id=?1",
+                params![job_id.to_string(), result],
+            )?;
+            return Ok(job(tx, grant_id, job_id)?.receipt);
+        }
         return settle_task(tx, grant_id, job_id, actor);
     }
     let board = records::read(tx)?.unwrap_or(Value::Null);
-    let item = preview(tx, &grant, &current, &board, actor)?;
+    let item = preview(tx, &grant, &current, &board, actor, now)?;
     if command == "preview" {
         return Ok(item);
     }
@@ -534,6 +569,15 @@ pub(super) fn owner_action(
     if !matches!(command, "accept" | "reject" | "return") {
         return Err(conflict("Reconcile the effect with evidence."));
     }
+    let approved_executor = item["executor"].as_str().filter(|_| command == "accept");
+    if let Some(engine) = approved_executor {
+        if !routes.iter().any(|route| route == engine) {
+            return Err(conflict(
+                "Agent unavailable. Check its workload and project settings.",
+            ));
+        }
+        executor::available(tx, &board, safe_number(&grant.policy.project)?, engine, now)?;
+    }
     let choice = if command == "accept" {
         "approve"
     } else {
@@ -553,14 +597,54 @@ pub(super) fn owner_action(
             params![job_id.to_string(), decision.to_string()],
         )?;
     }
+    if command == "accept" && grant.policy.action == "quorum.request" {
+        let receipt = quorum::open(tx, &board, actor, job_id, &item, &input["quorum"], now)?;
+        tx.execute(
+            "UPDATE preview_connection_jobs SET status='succeeded',result=?2 WHERE id=?1",
+            params![job_id.to_string(), receipt],
+        )?;
+    }
     let mut result = job(tx, grant_id, job_id)?.receipt;
     if command == "accept" && grant.policy.action == "brief.review" {
         result["_workerStarted"] = json!(true);
     }
-    if command == "accept" && grant.policy.action == "workflow.start" {
-        result["_workspaceSave"] = workflow::save(tx, &grant, actor, job_id, &item, board)?;
+    if command == "accept" && grant.policy.action == "prd.generate" {
+        let briefs = prd::initial(tx, actor, &item["prd"])?;
+        let save = workflow::new_task_save(
+            tx,
+            actor,
+            job_id,
+            &item,
+            board.clone(),
+            &json!({"briefs":briefs}),
+        )?;
+        result["_executorScope"] = json!({"grant":grant.id,"generation":grant.generation,"project":item["project"],
+            "task":save["data"]["tasks"][0]["id"],"change":"initialBrief"});
+        result["_workspaceSave"] = save;
     }
-    if command == "accept" && matches!(grant.policy.action.as_str(), "task.create" | "task.update")
+    if command == "accept" && grant.policy.action == "guide.generate" {
+        result["_workspaceSave"] = workflow::new_task_save(
+            tx,
+            actor,
+            job_id,
+            &item,
+            board.clone(),
+            &json!({"output":item["guide"]["text"]}),
+        )?;
+    }
+    if command == "accept" && grant.policy.action == "workflow.start" {
+        result["_workspaceSave"] = workflow::save(tx, &grant, actor, job_id, &item, board.clone())?;
+    }
+    if let Some(engine) = approved_executor {
+        let save =
+            workflow::new_task_save(tx, actor, job_id, &item, board, &json!({"executor":engine}))?;
+        result["_executorScope"] = json!({"grant":grant.id,"generation":grant.generation,"project":item["project"],
+            "task":save["data"]["tasks"][0]["id"],"change":{"executor":engine}});
+        result["_workspaceSave"] = save;
+    }
+    if command == "accept"
+        && approved_executor.is_none()
+        && matches!(grant.policy.action.as_str(), "task.create" | "task.update")
     {
         let mut edit = json!({"workspace":workspace(tx)?,"mutation":job_id,
             "revision":item["revision"],"version":item["version"]});

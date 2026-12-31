@@ -18,7 +18,7 @@ let model;
 function callTeam(url, path, data, headers) {
   return new Promise((resolveReply, reject) => {
     const body = data ? JSON.stringify(data) : undefined;
-    const exchange = httpRequest(new URL('/api/' + path, url), {
+    const exchange = httpRequest(new URL(path.startsWith('/') ? path : '/api/' + path, url), {
       method: body ? 'POST' : 'GET',
       headers: { ...headers, ...(body ? { 'content-length': Buffer.byteLength(body) } : {}) },
       signal: AbortSignal.timeout(4_000),
@@ -28,8 +28,9 @@ function callTeam(url, path, data, headers) {
       response.once('error', reject);
       response.once('end', () => resolveReply({
         status: response.statusCode,
-        data: JSON.parse(Buffer.concat(chunks)),
+        data: chunks.length ? JSON.parse(Buffer.concat(chunks)) : {},
         cookie: response.headers['set-cookie']?.[0]?.split(';', 1)[0],
+        location: response.headers.location,
       }));
     });
     exchange.once('error', reject);
@@ -139,6 +140,10 @@ try {
   account.workspace = state.workspace;
   assert.deepEqual(state.engines, []);
   assert.equal(state.syntheticChat, undefined);
+  const { data: absentPi } = await plain.call('pi/check', {});
+  assert.equal(absentPi.enabled, false);
+  assert.equal(absentPi.executable, 'missing');
+  await plain.call('pi/check', { arguments: [] }, 400);
   await plain.call('agent/launch', sample(), 503);
   await plain.stop();
 
@@ -292,6 +297,98 @@ try {
   assert.deepEqual(observed, ['review fixture', 'quota', 'unavailable', 'timeout', 'oversize', 'redirect', 'stall']);
   await server.stop();
 
+  const monitors = {
+    VERITAS_SYNTHETIC_CHAT: '1',
+    VERITAS_SYNTHETIC_CHAT_MONTHLY_REQUESTS: '20',
+    VERITAS_SYNTHETIC_PI: '1',
+    VERITAS_SYNTHETIC_REX: '1',
+  };
+  server = await start({ ...monitors, VERITAS_SYNTHETIC_PI_MODE: 'missing-model' });
+  const { data: missingPi } = await server.call('pi/check', {});
+  assert.equal(missingPi.protocol, 'compatible');
+  assert.equal(missingPi.model, 'missing');
+  assert.equal((await server.call('state')).data.piReview, undefined);
+  await server.stop();
+
+  server = await start({ ...monitors, VERITAS_SYNTHETIC_CHAT_MODE: 'slow' });
+  const { data: readyPi } = await server.call('pi/check', {});
+  assert.equal(readyPi.protocol, 'compatible');
+  assert.equal(readyPi.model, 'available');
+  assert.equal(readyPi.version, '1.12.0');
+  const { data: piState } = await server.call('state');
+  assert.deepEqual(piState.engines, ['Veritas']);
+  assert.equal(piState.piReview, 'fixture-pi');
+  const secondThread = randomUUID();
+  await server.call('save', {
+    name: 'Fixture Owner', mutation: randomUUID(), revision: piState.revision, version: piState.version,
+    data: {
+      ...piState.shared, ...piState.prefs,
+      tasks: [...piState.shared.tasks, { ...piState.shared.tasks[0], id: 8, title: 'Second fixture task', output: '' }],
+      chats: [...piState.prefs.chats, { id: secondThread, task: 8, project: 0, title: 'Second chat', messages: [] }],
+    },
+  });
+  const unlinkedPi = await reviewed(server, { ...sample(), engine: 'Pi' });
+  await server.call('agent/launch', unlinkedPi, 409);
+  async function startPi(task, threadId) {
+    const request = await reviewed(server, { ...sample(threadId), task, engine: 'Pi' });
+    const { data } = await server.call('agent/launch', request);
+    assert.equal(data.task, task);
+    return { request, ref: lookup(request, data) };
+  }
+  const piA = await startPi(7, thread);
+  const piB = await startPi(8, secondThread);
+  async function streaming(key) {
+    for (let count = 0; count < 30; count++) {
+      const { data } = await server.call('agent/status', key);
+      if (data.progress?.phase === 'streaming') return data;
+      await pause(20);
+    }
+    assert.fail('Expected Pi streaming progress');
+  }
+  assert.equal((await streaming(piA.ref)).attemptId, piA.ref.attemptId);
+  assert.equal((await streaming(piB.ref)).attemptId, piB.ref.attemptId);
+  const firstPick = (await server.call('agent/attempts', { task: 7 })).data.current.ref;
+  const secondPick = (await server.call('agent/attempts', { task: 8 })).data.current.ref;
+  const firstMonitor = { task: 7, ref: firstPick, session: 'session:10000000-0000-4000-8000-000000000001' };
+  const secondMonitor = { task: 8, ref: secondPick, session: 'session:10000000-0000-4000-8000-000000000002' };
+  await server.call('agent/monitor', { ...firstMonitor, session: 'session:' + randomUUID() }, 409);
+  const { data: firstViewer } = await server.call('agent/monitor', firstMonitor);
+  const { data: secondViewer } = await server.call('agent/monitor', secondMonitor);
+  assert.notEqual(firstViewer.block, secondViewer.block);
+  assert.equal(firstViewer.status, 'working');
+  const viewerA = { ...firstMonitor, window: firstViewer.window, block: firstViewer.block };
+  const viewerB = { ...secondMonitor, window: secondViewer.window, block: secondViewer.block };
+  await server.call('agent/monitor', { ...viewerA, action: 'poll', block: 'block:' + randomUUID() }, 409);
+  await server.call('agent/monitor', { ...viewerA, action: 'disconnect' });
+  await server.call('agent/monitor', { ...viewerA, action: 'poll' }, 409);
+  assert.equal((await server.call('agent/monitor', { ...viewerA, action: 'resume' })).data.block, firstViewer.block);
+  const alternate = await server.call('login', {
+    username: 'local-fixture', password: 'Fictional fixture phrase 71',
+  }, 200, {}, {});
+  const otherLocalBrowser = { ...account, cookie: alternate.cookie };
+  await server.call('agent/status', piA.ref, 404, {}, otherLocalBrowser);
+  await server.call('agent/monitor', { ...viewerA, action: 'resume' }, 409, {}, otherLocalBrowser);
+  assert.equal((await server.call('agent/cancel', piA.ref)).data.status, 'cancelled');
+  assert.equal((await server.call('agent/monitor', { ...viewerA, action: 'poll' })).data.status, 'failed');
+  assert.equal((await server.call('agent/monitor', { ...viewerB, action: 'poll' })).data.status, 'working');
+  await server.stop('SIGKILL');
+
+  server = await start(monitors);
+  const stoppedPi = (await server.call('agent/status', piB.ref)).data;
+  assert.equal(stoppedPi.status, 'interrupted');
+  assert.equal((await server.call('agent/launch', piB.request)).data.attemptId, piB.ref.attemptId);
+  const resumed = (await server.call('agent/monitor', { ...viewerB, action: 'resume' })).data;
+  assert.equal(resumed.block, secondViewer.block);
+  assert.equal(resumed.status, 'failed');
+  assert.equal((await server.call('agent/attempts', { task: 8 })).data.items.length, 1);
+  const reviewPi = await startPi(7, thread);
+  const settledPi = await settled(server, reviewPi.ref);
+  assert.equal(settledPi.reply, 'Pi fixture reply for review.');
+  assert.equal(settledPi.progress.phase, 'review');
+  assert.deepEqual(settledPi.progress.usage, { input: 12, output: 8 });
+  await server.call('agent/monitor', { ...viewerA, action: 'resume' }, 409);
+  await server.stop();
+
   const teamDirectory = join(directory, 'team');
   const host = 'board-providers.fixture.ts.net';
   const teamOwner = { username: 'fixture-owner', name: 'Fixture Team Owner', password: 'Fictional team owner phrase 23' };
@@ -358,7 +455,45 @@ try {
   assert.equal((await server.call('state')).data.workspaceChatSettings.revision, updated.revision);
   assert.deepEqual((await server.call('state', undefined, 200, {}, member)).data.engines, ['Workspace model:fixture-fast']);
   await server.stop();
-  console.log('RS12 native HTTP passed reviewed work product, cancellation, restart, replay, quotas, bounded loopback replies and team model approval.');
+
+  const connections = { VERITAS_SYNTHETIC_CHAT: '1', VERITAS_SYNTHETIC_CHAT_CONNECTIONS: '1' };
+  server = await start(connections, teamOptions);
+  await server.call('chat/connection', { action: 'connect', secret: 'invalid' }, 400, {}, member);
+  const openAi = { action: 'connect', secret: 'sk-veritas-fixture-only-openai-key' };
+  const gemini = { action: 'connect', provider: 'gemini', secret: 'veritas-fixture-only-gemini-api-key' };
+  assert.deepEqual((await server.call('chat/connection', openAi, 200, {}, member)).data, { connected: true });
+  assert.deepEqual((await server.call('chat/connection', gemini, 200, {}, member)).data, { connected: true });
+  const otherLogin = await server.call('login', memberData, 200, {}, {});
+  const otherBrowser = { ...member, cookie: otherLogin.cookie };
+  assert.deepEqual((await server.call('state', undefined, 200, {}, member)).data.engines, ['My OpenAI', 'My Gemini API']);
+  assert.deepEqual((await server.call('state', undefined, 200, {}, otherBrowser)).data.engines, []);
+  assert.deepEqual((await server.call('state')).data.engines, []);
+  const outdated = await reviewed(server, { ...sample(), engine: 'My OpenAI' }, true, member);
+  await server.call('chat/connection', openAi, 200, {}, member);
+  await server.call('agent/launch', outdated, 409, {}, member);
+  const personal = await reviewed(server, { ...sample(), engine: 'My OpenAI' }, true, member);
+  const privateReply = await server.call('agent/launch', personal, 200, {}, member);
+  const privateRef = lookup(personal, privateReply.data);
+  await server.call('agent/status', privateRef, 404, {}, otherBrowser);
+  assert.equal((await settled(server, privateRef, member)).status, 'completed');
+  const startedOAuth = await server.call('chat/oauth', { action: 'begin' }, 200, {}, member);
+  const redirect = new URL(startedOAuth.data.url);
+  assert.equal(redirect.origin, 'https://' + host);
+  assert.equal(redirect.pathname, '/chat/oauth/google');
+  assert.equal(startedOAuth.data.synthetic, true);
+  const callback = redirect.pathname + redirect.search;
+  assert.equal((await server.call(callback, undefined, 303, {}, otherBrowser)).location, '/#provider-error');
+  assert.equal((await server.call(callback, undefined, 303, {}, member)).location, '/#provider-connected');
+  assert.equal((await server.call(callback, undefined, 303, {}, member)).location, '/#provider-error');
+  assert.deepEqual((await server.call('state', undefined, 200, {}, member)).data.engines, ['My OpenAI', 'My Gemini', 'My Gemini API']);
+  await server.call('chat/oauth', { action: 'disconnect' }, 200, {}, member);
+  await server.call('chat/connection', { action: 'disconnect', provider: 'gemini' }, 200, {}, member);
+  assert.deepEqual((await server.call('state', undefined, 200, {}, member)).data.engines, ['My OpenAI']);
+  await server.stop();
+  server = await start(connections, teamOptions);
+  assert.deepEqual((await server.call('state', undefined, 200, {}, member)).data.engines, []);
+  await server.stop();
+  console.log('RS12 native HTTP passed reviewed work product, cancellation, restart, replay, quotas, bounded loopback replies, managed approval, private connections and Pi/Rex fixtures.');
 } finally {
   await Promise.all([...children].map((child) => new Promise((closed) => {
     child.once('close', closed);

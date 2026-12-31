@@ -9,7 +9,9 @@ use std::{
 };
 
 use axum::body::to_bytes;
-use veritas_storage::task::connections::{Caller, Owner};
+use veritas_storage::task::connections::{
+    CHECKLIST_READER, Caller, Owner, approved_checklist_adapter,
+};
 
 use super::*;
 
@@ -20,8 +22,16 @@ const MAX_CODES: usize = 32;
 const RECONNECT: ApiError = ApiError(StatusCode::UNAUTHORIZED, "Reconnect the caller.");
 const WORKER_ENDED: ApiError = ApiError(StatusCode::FORBIDDEN, "Worker access ended.");
 
-#[derive(Clone, Default)]
-pub(super) struct Codes(Arc<Mutex<Registry>>);
+#[derive(Clone)]
+pub(super) struct Codes(Arc<Mutex<Registry>>, bool);
+
+impl Default for Codes {
+    fn default() -> Self {
+        let installed = std::env::var_os("VERITAS_CHECKLIST_PY")
+            .is_some_and(|path| approved_checklist_adapter(std::path::Path::new(&path)));
+        Self(Arc::new(Mutex::new(Registry::default())), installed)
+    }
+}
 
 #[derive(Default)]
 struct Registry {
@@ -235,9 +245,20 @@ fn owner_request(preview: &Preview, owner: &Owner, mut input: Value) -> Result<V
             ));
         }
     }
-    let mut result = preview
-        .store
-        .preview_connection_owner(owner, input.clone(), at)?;
+    let mut routes = if matches!(command, "create" | "accept") {
+        preview
+            .providers
+            .engines(preview.store.preview_team()?.is_some())
+    } else {
+        Vec::new()
+    };
+    if preview.connections.1 {
+        routes.push(CHECKLIST_READER.to_owned());
+    }
+    let mut result =
+        preview
+            .store
+            .preview_connection_owner_with_routes(owner, input.clone(), at, &routes)?;
     if command == "previewWorker" {
         let grant = connection_id(&input, "grantId")?;
         let id = Uuid::new_v4();
@@ -258,13 +279,48 @@ fn owner_request(preview: &Preview, owner: &Owner, mut input: Value) -> Result<V
         let grant = connection_id(&input, "grantId")?;
         let job = connection_id(&result["job"], "id")?;
         let generation = result["_generation"].as_i64().ok_or(UNAVAILABLE)?;
-        let request = json!({"command":"execute","attempt":job,"input":result["_workerPayload"]});
-        let mut output = Vec::new();
-        let answer = veritas_worker::run_stdio(request.to_string().as_bytes(), &mut output)
-            .ok()
-            .and_then(|()| serde_json::from_slice::<Value>(&output).ok())
-            .filter(|answer| answer["attempt"] == job.to_string())
-            .and_then(|answer| answer["output"].as_str().map(str::to_owned));
+        let input = result["_workerPayload"].clone();
+        let use_python = result["_workerName"] == CHECKLIST_READER;
+        let deadline = result["job"]["deadline"].as_i64().ok_or(UNAVAILABLE)?;
+        // Durable admission already consumed the one-use consent. Let pause or
+        // revoke proceed while an installed adapter is running.
+        drop(codes);
+        let answer = if use_python {
+            let work = serde_json::from_value(input).map_err(|_| UNAVAILABLE)?;
+            let store = preview.store.clone();
+            let principal = owner.clone();
+            let monitor = async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                    let store = store.clone();
+                    let owner = principal.clone();
+                    let active = tokio::task::spawn_blocking(move || {
+                        store.preview_connection_worker_active(
+                            &owner,
+                            grant,
+                            job,
+                            generation,
+                            now(),
+                        )
+                    })
+                    .await;
+                    if !matches!(active, Ok(Ok(true))) {
+                        break;
+                    }
+                }
+            };
+            tokio::runtime::Handle::current().block_on(veritas_worker::run_reviewed_checklist(
+                job, work, deadline, monitor,
+            ))
+        } else {
+            let request = json!({"command":"execute","attempt":job,"input":input});
+            let mut output = Vec::new();
+            veritas_worker::run_stdio(request.to_string().as_bytes(), &mut output)
+                .ok()
+                .and_then(|()| serde_json::from_slice::<Value>(&output).ok())
+                .filter(|answer| answer["attempt"] == job.to_string())
+                .and_then(|answer| answer["output"].as_str().map(str::to_owned))
+        };
         return preview
             .store
             .preview_connection_worker_finish(owner, grant, job, generation, answer, now())

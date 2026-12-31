@@ -9,7 +9,7 @@ The Rust worker starts without a model, SDK or provider connection. The host reg
 3. Confirm consent, then reserve the attempt in one durable transaction. The transaction rechecks access, rejects conflicting retries, records the attempt and enforces quota across all workspace-billed models. The caller can return a prior identical receipt without starting another request.
 4. Recheck the launch binding in the host before using an adapter. Keep credentials in the separately scoped host or native account store. Return the reply only to its authenticated conversation. Shared evidence records the attempt, adapter kind, purpose and outcome. Add a task change through the ordinary task or reviewed coding contract, with current authority and revision checks.
 
-The only supplied executor is an in-process synthetic fixture. It returns a fixed reply and exercises timing, cancellation and target failure. It opens no connection and loads no SDK. The opt-in native Chat transport integrates this fixture with private SQLite receipts and durable quotas. This crate does not select credentials, fall back to another billing source, repeat a prompt or write a task.
+This crate supplies an in-process executor fixture for timing, cancellation and failure checks. It opens no connection and loads no SDK. The opt-in native Chat transport supports it and a separate host-selected loopback model endpoint. Both use private SQLite receipts and durable quotas. This crate does not select credentials, fall back to another billing source, repeat a prompt or write a task.
 
 ## Pi and Rex
 

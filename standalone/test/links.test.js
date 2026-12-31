@@ -281,7 +281,11 @@ test("Command line and initialized MCP process share the web revision, access ch
     VERITAS_LINK_SESSION: join(server.dir, "local-session"),
   };
   async function run(args, input = "", code = 0) {
-    const proc = spawn(process.execPath, ["link-client.js", ...args], { env });
+    const native = process.env.VERITAS_TEST_CLI;
+    const argv = args[0] === "list" ? ["links", ...args.slice(1)] : args;
+    const proc = native
+      ? spawn(native, argv, { env: { ...env, PATH: "" } })
+      : spawn(process.execPath, ["link-client.js", ...args], { env });
     let out = "",
       err = "";
     proc.stdout.on("data", (b) => (out += b));
