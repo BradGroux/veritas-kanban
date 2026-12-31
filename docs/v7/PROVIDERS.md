@@ -207,6 +207,8 @@ If the task or original checkout changes, retry against the latest revision. Spl
 
 ## Chat, built-in tools and server connections
 
+To offer an opt-in model to team members, see [Workspace Chat and Library workflows](WORKSPACE-CHAT-AND-WORKFLOWS.md).
+
 | Choice | Setup and scope |
 | --- | --- |
 | Board tools | Built-in summaries and procedure drafts. No model account. |

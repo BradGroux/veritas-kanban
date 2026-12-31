@@ -1,3 +1,4 @@
+import { validWorkflowRecord } from './automation.js';
 import {validRule} from "./recurrence.js";
 import {validNote} from './work-notes.js';
 import {validEntry} from './collection.js';
@@ -85,6 +86,7 @@ function validateLibrary(board) {
     optionalList(board.procedureDrafts, (draft) => validProcedure(draft) &&
       (draft.base == null || (index(draft.base.index) && index(draft.base.version)))) &&
     optionalList(board.resources, validResource) &&
+    optionalList(board.workflows, validWorkflowRecord) &&
     optionalList(board.resourceArchive, (entry) =>
       validResource(entry?.item) && list(entry.links, resourceId)));
 }

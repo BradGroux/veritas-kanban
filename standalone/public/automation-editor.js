@@ -13,12 +13,15 @@ const starter = () => ({
     { kind: 'result', label: 'Incomplete request', field: 'title' },
   ],
 });
-export function openAutomation(webhook) {
+export function openAutomation(webhook, library) {
+  const saved = library?.record;
+  const editable = library?.source === 'library' && !cannotEditBoard() && !saved?.archived;
+
   show(
-    'Workflow preview',
+    library ? (saved ? saved.editions.at(-1).name : 'New workflow') : 'Workflow preview',
     `<div class="library-form stack">
  <p>Preview the steps locally. This does not change tasks or contact an agent.</p>
- <div class="wrap"><button class="border" data-open>Open workflow</button><input hidden type="file" accept=".json" data-file><button class="border" data-save>Download workflow</button></div>
+ <div class="wrap"><button class="border" data-open>Open workflow</button><input hidden type="file" accept=".json" data-file><button class="border" data-save>Download workflow</button>${editable ? `<button class="primary" data-store>${saved ? "Save new edition" : "Save workflow"}</button>` : ""}</div>
  <label class="field">Workflow name<input maxlength="120" data-name></label>
  <div class="wrap"><label class="field">Start<select data-trigger></select></label><label class="field">Edition<input type="number" min="1" max="1000000" data-edition></label></div>
  <div class="bar"><h2>Steps</h2><div class="tabs" aria-label="Workflow view"><button data-view="map">Map</button><button data-view="list">List</button></div></div>
@@ -37,10 +40,17 @@ export function openAutomation(webhook) {
   const steps = find('[data-steps]'),
     report = find('[data-report]'),
     status = find('[role=status]');
-  const key = homeKey('workflow-preview');
-  const access = () => [homeKey('workflow-preview'), db.accounts[me].role, db.boardOnly === true];
-  let flow = starter(),
-    sample = { title: 'Review launch pricing', units: 12, ready: true },
+  const workspaceKey = homeKey('workflow-preview');
+  const key = library ? workspaceKey + ':' + JSON.stringify([library.source, saved?.id, saved?.editions.length, library.task, library.project]) : workspaceKey;
+  const access = () => [homeKey('workflow-preview') === workspaceKey ? key : '', db.accounts[me].role, db.boardOnly === true];
+  const selectedTask = activeTasks().find(task => task.id === library?.task && !task.bin);
+  const taskSample = selectedTask && workflowInput(db, 'task', selectedTask, selectedTask.p);
+  let flow = saved ? structuredClone(saved.editions.at(-1)) : starter(),
+    sample = taskSample || {
+      title: db.projects[library?.project]?.slice(0, 120) || 'Review launch pricing',
+      units: 12,
+      ready: true,
+    },
     mode = 'map',
     selected, run;
   const displayExercise = exercisePanel(find('[data-exercise]'), key, () => ({
@@ -309,7 +319,7 @@ export function openAutomation(webhook) {
         } finally { use.disabled = picker.disabled = false; }
         if (!use.isConnected || flow.trigger !== trigger) return;
       } else next = workflowInput(db,trigger,current,source.get(id));
-      if (!next || key !== homeKey('workflow-preview') ||
+      if (!next || workspaceKey !== homeKey('workflow-preview') ||
           (trigger === 'webhook' && !localProviderOwner())) {
         sourcePicker();
         status.textContent = 'The task is unavailable. Choose another task.';
@@ -351,6 +361,7 @@ export function openAutomation(webhook) {
   }
   function load() {
     sourcePicker();
+    find('[data-edition]').readOnly = !!library;
     for (const [k, source] of Object.entries({
       name: flow,
       trigger: flow,
@@ -400,6 +411,34 @@ export function openAutomation(webhook) {
     displayExercise();
     status.textContent = 'Preview cleared.';
     persist();
+  };
+  if (editable) find('[data-store]').onclick = () => {
+    if (cannotEditBoard() || access()[0] !== key) return;
+    const current = (db.workflows ?? []).find(workflow => workflow.id === saved?.id);
+    if (saved && (!current || current.archived || current.editions.length !== saved.editions.length)) {
+      status.textContent = 'The workflow changed. Reopen it to continue editing.';
+      return;
+    }
+    const definition = { ...structuredClone(flow), edition: 1 + (current?.editions.length ?? 0) };
+    try {
+      compile(definition);
+    } catch (error) {
+      status.textContent = error.message;
+      return;
+    }
+    if ((current?.editions.length ?? 0) >= 50 || (!current && (db.workflows?.length ?? 0) >= 100)) {
+      status.textContent = 'The workflow limit has been reached.';
+      return;
+    }
+    const record = current
+      ? { ...current, editions: [...current.editions, definition] }
+      : { id: crypto.randomUUID(), archived: false, editions: [definition] };
+    db.workflows = [...(db.workflows ?? []).filter(item => item.id !== record.id), record];
+    find('[data-store]').disabled = true;
+    save(false, undefined, () => {
+      try { sessionStorage.removeItem(key); } catch {}
+      if (root.isConnected) action('close');
+    });
   };
   find('[data-save]').onclick = () => {
     try {

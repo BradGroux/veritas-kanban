@@ -264,7 +264,7 @@ function openResource(a, id, version) {
        ${multiline("body", "Instructions", 32000, true)}
        <small>Mac chat and provider profiles use the instructions only. The SKILL.md download includes examples and tests.</small>
        <div class="library-pair">${multiline("examples", "Examples", 8000)}${multiline("tests", "Test cases", 8000)}</div>`
-    : `<input class="compose-title" name="title" aria-label="Reference name" placeholder="Reference name" value="${esc(r?.name)}" required maxlength="120">
+    : `${field("Reference name", inp("title", r?.name, "Reference name", "required maxlength=120"))}
        ${field("Summary", `<textarea name="summary" required maxlength="1024" placeholder="When should someone use this reference?">${esc(r?.summary)}</textarea>`)}
        ${field("Reference material", `<textarea name="body" required maxlength="32000" placeholder="Write or paste your guidelines, definitions or notes…">${esc(r?.body)}</textarea>`)}`;
   show(
@@ -402,7 +402,7 @@ function skillHistory(r) {
 }
 
 function libraryArchive() {
-  if (view === 1 || cannotEditBoard()) return "";
+  if (view === 1 || view === 5 || cannotEditBoard()) return "";
   const labels =
     view === 0
       ? (db.templateArchive ?? []).map((t) => t[0])
@@ -545,4 +545,17 @@ function libraryFavorites() {
     .map((r) => btn(r.action, esc(r.name), "", "border"))
     .join("");
   return links ? '<div class="wrap"><b>Favorites</b>' + links + "</div>" : "";
+}
+
+function libraryWorkflowRows(source) {
+  const management = source === "library" && !cannotEditBoard();
+  const rows = (db.workflows ?? []).filter(item => !item.archived || management);
+  if (!rows.length) return empty("No workflows yet. Create one in Library.");
+  return rows.map(item => {
+    const current = item.editions.at(-1);
+    return `<section class="library-row"><div><h2>${esc(current.name)}</h2>
+      <p class="muted">Edition ${current.edition}${item.archived ? " · Archived" : ""}</p></div>
+      <div class="wrap">${btn("openLibraryWorkflow:" + source + ":" + item.id, management && !item.archived ? "Edit workflow" : "Open workflow", "", "border")}
+      ${management ? btn("toggleLibraryWorkflow:" + item.id, item.archived ? "Restore" : "Archive") : ""}</div></section>`;
+  }).join("");
 }

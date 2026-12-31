@@ -312,7 +312,7 @@ function drawChat() {
     .map((m, i) => {
       const mine =
         m.role === "user" || (!m.role && !m.draft && m.author !== "Veritas");
-      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
+      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
     })
     .join("");
   dock.innerHTML = `<section class="chat-panel" aria-label="Chat">
@@ -321,10 +321,11 @@ function drawChat() {
  <div id="history" hidden data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
  <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
  ${taskChip()}
+ ${btn("libraryWorkflows:chat", "Workflows", "GitBranch", "border")}
  <details class="chat-sources"><summary>Context · ${chatTaskCount(ctx.tasks.length)}</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
  <div class="chat-log" role="log">${messages || `<div class="chat-intro"><h2>What are we working on?</h2><p class="muted">${esc(ctx.name)} · ${chatTaskCount(ctx.tasks.filter((t) => t.status !== "Done").length, "open task")}</p>${btn("chatPrompt:0", "Summarize open work", "ListTodo", "border")}${btn("chatPrompt:1", "What's blocked?", "Flag", "border")}${btn("chatPrompt:2", "Draft an SOP", "BookOpen", "border")}</div>`}</div>
  ${turnStatus(c)}
- ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${chatProviders().length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${chatProviders().map((n) => `<option ${engine === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
+ ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${chatProviders().length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${chatProviders().map((n) => `<option value="${esc(n)}" ${engine === n ? "selected" : ""}>${esc(n === "Workspace model" ? n + " · " + session.workspaceChatModel : n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
  </section>`;
   const picker = dock.querySelector(".agent-choice");
   if (picker && piModel() && chatTask != null) {
@@ -430,10 +431,10 @@ async function sendChat(text) {
   const form = dock.querySelector('[data-form="chat"]');
   if (engine === "Pi" && (!piModel() || !context.linkedTask))
     return toast("Check Pi and open a task before sending.");
-  if (engine === "Pi" && !form?.querySelector(".cloud-preview[open]")) {
+  if (["Pi", "Workspace model"].includes(engine) && !form?.querySelector(".cloud-preview[open]")) {
     const preview = form?.querySelector(".cloud-preview");
     if (preview) preview.open = true;
-    return toast("Review the task and conversation before sending to Pi.");
+    return toast("Review the context and conversation before sending to " + engine + ".");
   }
   const reviewed = reviewedMessages.get(form);
   if (engine && form?.querySelector(".cloud-preview[open]")) {
@@ -481,6 +482,22 @@ async function sendChat(text) {
     });
     const instructions = macAgent() ? selectedSkill(dock.querySelector('[data-form="chat"]')) : "";
     save(false, undefined, () => watchTurn(c, context, instructions, reviewed?.revision));
+    return drawChat();
+  }
+  const proposedTask = text.match(/^(?:create|add|draft) (?:a )?task(?: for| to)?[ :]+([^\r\n]+)$/i)?.[1]?.trim();
+  if (proposedTask) {
+    const canDraft = !cannotEditBoard() && proposedTask.length <= 120;
+    c.messages.push({
+      role: "assistant",
+      author: "Veritas",
+      body: canDraft ? "Review the title and choose a project before you save."
+        : cannotEditBoard() ? "Your workspace role cannot create tasks." : "Use a task title of up to 120 characters.",
+      time: now(),
+      ...(canDraft ? { proposedTask } : {}),
+    });
+    unsent.delete(originalKey);
+    db.chats = [c, ...db.chats.filter((item) => item.id !== c.id)];
+    save();
     return drawChat();
   }
   const intent = text.match(
@@ -555,7 +572,7 @@ async function sendChat(text) {
     else
       reply.body = macAgent()
         ? "Select " + chatProviders().join(" or ") + " below to ask an AI agent."
-        : "I can summarize open work, find blockers or start an SOP from this board. Other questions need a connected agent. Choose an agent in Chat when the server has one configured.";
+        : "I can summarize open work, find blockers, draft a task or start an SOP from this board. Other questions need a connected agent. Choose an agent in Chat when the server has one configured.";
     c.messages.push(reply);
   }
   unsent.delete(originalKey);
@@ -598,6 +615,16 @@ function chatAction(a, b) {
     input.oninput();
     input.focus();
     if (b !== "2") input.form.requestSubmit();
+    return;
+  }
+  if (a === "chatTaskDraft") {
+    const title = c?.messages[Number(b)]?.proposedTask;
+    if (cannotEditBoard() || c?.archived || typeof title !== "string" || !title.trim() ||
+        title.length > 120 || !db.projects.some((_, index) => activeProject(index))) return;
+    const projectId = activeProject(c.project) ? c.project : db.projects.findIndex((_, index) => activeProject(index));
+    minimizeChat();
+    show("New task", taskFields([title, "", { projectId }]), "create:0");
+    bindChecklist(screens.at(-1).content.querySelector("form"));
     return;
   }
   if (a === "chatSop") {

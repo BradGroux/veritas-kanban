@@ -57,6 +57,7 @@ export function admission(
   execute,
   changed = () => {},
   clock = Date.now,
+  workspaceRunLimit = 0,
 ) {
   const db = new DatabaseSync(join(dir, "admission.sqlite"));
   db.exec(`PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;
@@ -125,10 +126,13 @@ export function admission(
     Object.hasOwn(engines, name)
       ? digest(JSON.stringify([engines[name].target.href, engines[name].model]))
       : null;
+  const authorizedUser = (user) => store.team
+    ? workspaceRunLimit > 0 && ["owner", "admin", "member"].includes(user?.role)
+    : user?.role === "owner";
   function authorized(row) {
-    if (store.team || row.workspace !== store.workspace) return false;
+    if (row.workspace !== store.workspace) return false;
     const u = store.sessionByHash(row.binding);
-    return u?.role === "owner" && row.actor === u.id;
+    return authorizedUser(u) && row.actor === u.id;
   }
   function attached(row) {
     if (row.task == null) return true;
@@ -214,7 +218,7 @@ export function admission(
   }
   function oversight(key, input) {
     const user = store.session(key);
-    check(!store.team && user?.role === "owner", "Local owner required.", 403);
+    check(authorizedUser(user) && (!store.team || input.action === "preview"), "Agent controls unavailable.", 403);
     const config = policy();
     if (input.action === "preview") {
       check(Object.hasOwn(engines, input.engine), "Provider unavailable.", 409);
@@ -301,7 +305,7 @@ export function admission(
       closed ||
       worker ||
       config.paused ||
-      (config.hard && config.limit && used() >= config.limit)
+      ((workspaceRunLimit || (config.hard && config.limit)) && used() >= (workspaceRunLimit || config.limit))
     )
       return;
     for (;;) {
@@ -429,7 +433,7 @@ export function admission(
   }
   function submit(key, body, legacy = false) {
     const u = store.session(key);
-    check(!store.team && u?.role === "owner", "Personal owner required.", 403);
+    check(authorizedUser(u) && (!store.team || !legacy), "Agent access is unavailable for this account.", 403);
     const data = launch.parse(body);
     const { requestId, threadId, mode, engine, messages } = data,
       request = digest(requestId);
@@ -445,7 +449,7 @@ export function admission(
     }
     sweep();
     const controls = policy();
-    check(data.previewRevision === undefined || data.previewRevision === controls.revision,
+    check((!store.team && data.previewRevision === undefined) || data.previewRevision === controls.revision,
       "Agent settings changed. Review the message again.", 409);
     check(!controls.paused, "Agents paused in Settings → Automation.", 409);
     check(
@@ -454,11 +458,10 @@ export function admission(
       409,
     );
     check(
-      !controls.hard ||
-        !controls.limit ||
+      !(workspaceRunLimit || (controls.hard && controls.limit)) ||
         used() +
           get("SELECT count(*) AS n FROM requests WHERE status='queued'").n <
-          controls.limit,
+          (workspaceRunLimit || controls.limit),
       "Monthly run limit reached.",
       429,
     );

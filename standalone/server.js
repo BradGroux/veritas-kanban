@@ -110,12 +110,19 @@ const types = {
 };
 const pi = store.team ? null : piProfile();
 const engines = {};
+const workspaceModel = store.team && process.env.VERITAS_TEAM_MODEL_URL;
+const workspaceRunLimit = workspaceModel ? Number(process.env.VERITAS_TEAM_MODEL_MONTHLY_REQUESTS) : 0;
+if (workspaceModel && (!Number.isSafeInteger(workspaceRunLimit) || workspaceRunLimit < 1))
+  throw Error("Set VERITAS_TEAM_MODEL_MONTHLY_REQUESTS to a positive integer.");
+const managedChat = (user) =>
+  !!workspaceModel && ["owner", "admin", "member"].includes(user?.role);
 for (const [name, key] of [
   ["Veritas", "MODEL"],
   ["My harness", "HARNESS"],
+  ["Workspace model", "TEAM_MODEL"],
 ]) {
   const url = process.env["VERITAS_" + key + "_URL"];
-  if (!url || store.team) continue;
+  if (!url || Boolean(store.team) !== (key === "TEAM_MODEL")) continue;
   const target = new URL(url);
   if (
     !["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) ||
@@ -194,7 +201,7 @@ async function complete({ engine, messages }, signal, _ticket, waiting, progress
         "content-type": "application/json",
         ...(secret ? { authorization: "Bearer " + secret } : {}),
       },
-      body: JSON.stringify({ model, messages: turns, stream: false }),
+      body: JSON.stringify({ model, messages: turns, stream: false, ...(store.team ? { max_tokens: 1024 } : {}) }),
     });
     if (r.ok) {
       waiting();
@@ -555,8 +562,9 @@ async function handle(req, res) {
       ...(!remote && u.role === "owner" && dispatcher
         ? { holders: dispatcher.holders(u, key) }
         : {}),
+      ...(managedChat(u) ? { workspaceChatModel: engines["Workspace model"].model } : {}),
       engines:
-        !remote && !store.team && u.role === "owner"
+        managedChat(u) ? ["Workspace model"] : !remote && !store.team && u.role === "owner"
           ? Object.keys(engines).filter(name => name !== "Pi")
           : [],
       ...(!remote && !store.team && u.role === "owner" && engines.Pi
@@ -766,6 +774,8 @@ async function handle(req, res) {
     }
   }
   if (action === "agent/controls") {
+    if (managedChat(u) && data.action === "preview" && data.engine === "Workspace model")
+      return json(dispatcher.oversight(key, data));
     check(
       !remote && !store.team && u.role === "owner" && dispatcher,
       "Local owner required.",
@@ -859,8 +869,9 @@ async function handle(req, res) {
     ].includes(action)
   ) {
     check(
-      !store.team && !remote && u.role === "owner",
-      "Personal owner required.",
+      (!store.team && !remote && u.role === "owner") ||
+        (managedChat(u) && ["agent/launch", "agent/status", "agent/cancel"].includes(action)),
+      "Agent access is unavailable for this account.",
       403,
     );
     check(dispatcher, "No local agent configured.", 503);
@@ -933,10 +944,10 @@ if (process.argv[2] === "reset") {
     origins.add("http://" + host + ":" + port);
     origins.add("http://localhost:" + port);
     if (
-      !store.team &&
-      (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite")))
+      workspaceModel || (!store.team &&
+      (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite"))))
     )
-      dispatcher = admission(dir, store, engines, complete, () => notify(true));
+      dispatcher = admission(dir, store, engines, complete, () => notify(true), Date.now, workspaceRunLimit);
     if (dispatcher && !domain && process.argv[2] !== "--container" && process.env.VERITAS_REX_VIEWER) {
       try {
         const { rexHost } = await import("./rex-host.js");

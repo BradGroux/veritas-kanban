@@ -882,8 +882,8 @@ function briefActions(t) {
 function library(){return libraryContent()+libraryArchive()}
 function libraryContent() {
   const top = tabs(
-    ["Tasks", "SOPs", "Actions", "Skills", "References"],
-    view >= 3 ? (cannotEditBoard() ? "" : view === 3 ? `<button type="button" class="border" aria-controls="skill-options" aria-expanded="false">${I("Plus")}New skill${I("ChevronDown")}</button>` : btn("editReference","New reference","Plus","border")) : view === 2
+    ["Tasks", "SOPs", "Actions", "Skills", "References", "Workflows"],
+    view === 5 ? (cannotEditBoard() ? "" : btn("openLibraryWorkflow:library", "New workflow", "Plus", "border")) : view >= 3 ? (cannotEditBoard() ? "" : view === 3 ? `<button type="button" class="border" aria-controls="skill-options" aria-expanded="false">${I("Plus")}New skill${I("ChevronDown")}</button>` : btn("editReference","New reference","Plus","border")) : view === 2
       ? cannotEditBoard() ? "" : btn("addAction", "Add action", "Plus", "border")
       : view
         ? cannotEditBoard()
@@ -891,6 +891,7 @@ function libraryContent() {
           : btn("newSop", "New SOP", "Plus", "border")
         : cannotEditBoard() ? "" : btn("template", "New template", "Plus", "border"),
   )+libraryFavorites();
+  if (view === 5) return top + libraryWorkflowRows("library");
   if (view >= 3) return top + resourceRows(view === 3 ? "Skill" : "Reference");
   if (view === 2) return top + actionRows();
   if (view === 1)
@@ -1099,7 +1100,7 @@ function settings() {
       `<div class="stack"><div class="bar"><h2>Profile</h2><div class="wrap">${session.personal ? btn("settingsTab:4", "Backups", "", "border") : ""}${btn("directory", "Find settings", "Search", "border")}</div></div>${profileControls()}<div class="bar sectionhead"><h2>Appearance</h2>${btn("theme", isDark(db) ? "Use light appearance" : "Use dark appearance", isDark(db) ? "Sun" : "Moon", "border")}</div><label class="check"><input type="checkbox" role="switch" data-change="systemTheme" ${db.systemTheme ? "checked" : ""}>Use system appearance</label>${highlightPicker()}<h2 class="sectionhead">Sidebar</h2><label class="check"><input type="checkbox" role="switch" data-change="showDemos" ${db.hideDemos ? "" : "checked"}>Show Demo Projects</label><label class="check"><input type="checkbox" role="switch" data-change="showHelp" ${db.hideHelp ? "" : "checked"}>Show Help</label><label class="check"><input type="checkbox" role="switch" data-change="notify" ${db.notify ? "checked" : ""}>Show unread count in the sidebar</label></div>`,
       typeList(),
       peoplePage(),
-      `<div class="stack"><div class="bar"><h2>Workflows</h2>${btn("automationEditor","Preview a workflow","ListChecks","border")}</div>${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "You can use board tools in Chat. On a server, ask the administrator about agent access."}</p></div>`,
+      `<div class="stack"><div class="bar"><h2>Workflows</h2>${btn("libraryWorkflows:automation","Library workflows","BookOpen","border")}${btn("automationEditor","Preview a workflow","ListChecks","border")}</div>${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "You can use board tools in Chat. On a server, ask the administrator about agent access."}</p></div>`,
       `<div class="stack">${session.personal && view === 4 ? "<vk-backup></vk-backup>" : ""}<h2>Workspace data</h2>${!session.personal&&db.accounts[me].role==="owner"&&view===4?"<vk-backups></vk-backups>":""}<p>${session.personal ? "Download my copy saves a partial export. Use Download personal backup above to restore your board later." : "Download shared work and your private conversations as JSON."} Store the file privately.</p>${btn("export", "Download my copy", "FileText", "border")}${session.personal ? btn("workspaces", "Switch workspace", "", "border") : btn("logout", "Sign out", "", "border")}</div>`,
       view === 5 ? helpPage() : "",
       view === 6 ? about(true) : "",
@@ -1919,6 +1920,7 @@ function action(str) {
       "chatArchive",
       "toggleChat",
       "chatSop",
+      "chatTaskDraft",
       "chatClose",
       "chatMini",
       "chatResume",
@@ -2248,6 +2250,7 @@ function action(str) {
             projectPrefs().tasks || 0,
             "Filter tasks",
           ) +
+          btn("libraryWorkflows:project", "Workflows", "GitBranch") +
           btn("inventory", "Document this project", "FileText") +
           btn("checkDocs", "Check documentation", "Check") +
           btn("demoPlan", "Record demo", "Play") +
@@ -2291,6 +2294,29 @@ function action(str) {
       const body = steps || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0];
       return show("Task template", `<h2>${esc(title)}</h2><p class="muted" style="white-space:pre-wrap">${esc(body)}</p>`);
     }
+    case "libraryWorkflows":
+      if (b === "chat") minimizeChat();
+      return show("Workflows", libraryWorkflowRows(b));
+    case "openLibraryWorkflow": {
+      const workflowId = str.split(":")[2];
+      const record = db.workflows?.find(item => item.id === workflowId);
+      if ((!record && (workflowId || b !== "library" || cannotEditBoard())) ||
+          (record?.archived && b !== "library")) return toast("Workflow unavailable.");
+      const context = {
+        source: b,
+        record,
+        task: b === "chat" ? chatContext().linkedTask?.id : b === "task" ? task()?.id : undefined,
+        project: b === "chat" ? chatProject() : b === "project" ? p : undefined,
+      };
+      return import("./automation-editor.js").then(module => module.openAutomation(false, context));
+    }
+    case "toggleLibraryWorkflow": {
+      if (cannotEditBoard()) return;
+      const record = db.workflows?.find(item => item.id === b);
+      if (!record) return;
+      db.workflows = db.workflows.map(item => item === record ? { ...item, archived: !item.archived } : item);
+      return commit();
+    }
     case "automationEditor":
       return import("./automation-editor.js").then(module=>module.openAutomation());
     case "fromCompleted":
@@ -2323,7 +2349,7 @@ function action(str) {
     case "sop":
       return show(
         b ? "Edit SOP" : "New SOP",
-        sopForm(procedures()[n]),
+        `<div class="library-form">${sopForm(procedures()[n])}</div>`,
         str,
         "Save SOP",
         true,
@@ -2458,7 +2484,7 @@ function action(str) {
     case "template":
       return show(
         b ? "Edit template" : "New template",
-        taskFields(db.templates[n], true),
+        `<div class="library-form">${taskFields(db.templates[n], true)}</div>`,
         str,
       );
     case "invite":
@@ -2565,6 +2591,7 @@ function action(str) {
           db.tasks.some((x) => x.id !== t.id && taskLinks.visibleTask(db, x))
             ? btn("linkTask", "Link task", "GitBranch")
             : "") +
+          btn("libraryWorkflows:task", "Workflows", "GitBranch") +
           btn("inventory", "Document this project", "FileText") +
           btn("demoPlan", "Record demo", "Play") +
           btn("gallery", "Project gallery", "BookOpen") +
