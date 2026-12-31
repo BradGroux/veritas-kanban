@@ -215,6 +215,43 @@ fn lock_copy(store: &Store, now: i64) -> Result<String> {
     tx.commit()?;
     Ok(digest)
 }
+/// Check that a separately reopened restore cannot resume work or reuse access.
+fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
+    let active: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM preview_accounts WHERE password_hash IS NOT NULL OR recovery_hash IS NOT NULL
+                           OR (slot>0 AND role NOT IN ('viewer','removed')))
+          OR EXISTS(SELECT 1 FROM preview_sessions)
+          OR EXISTS(SELECT 1 FROM preview_invitations)
+          OR EXISTS(SELECT 1 FROM preview_agent_tokens)
+          OR EXISTS(SELECT 1 FROM preview_admission)
+          OR EXISTS(SELECT 1 FROM preview_pending)
+          OR NOT EXISTS(SELECT 1 FROM native_worker_control WHERE singleton=1 AND paused=1)
+          OR EXISTS(SELECT 1 FROM native_workers WHERE kind='remote' AND enabled<>0)
+          OR EXISTS(SELECT 1 FROM native_worker_consent)
+          OR EXISTS(SELECT 1 FROM native_jobs WHERE status IN ('leased','running'))
+          OR EXISTS(SELECT 1 FROM native_job_attempts WHERE status IN ('leased','running'))
+          OR EXISTS(SELECT 1 FROM native_job_handoffs WHERE state='pending')
+          OR NOT EXISTS(SELECT 1 FROM preview_connection_control WHERE singleton=1 AND paused=1)
+          OR EXISTS(SELECT 1 FROM preview_connection_grants WHERE state NOT IN ('paused','revoked'))
+          OR EXISTS(SELECT 1 FROM preview_connection_jobs WHERE status='running')
+          OR EXISTS(SELECT 1 FROM preview_workflow_runs WHERE held<>1)
+          OR EXISTS(SELECT 1 FROM native_provider_attempts)
+          OR EXISTS(SELECT 1 FROM native_provider_monitors)
+          OR EXISTS(SELECT 1 FROM native_provider_transfers WHERE binding IS NOT NULL OR status='Pending')",
+        [],
+        |row| row.get(0),
+    )?;
+    ensure(!active)?;
+    if let Some(board) = records::read(tx)? {
+        ensure(
+            rows(&board["recurring"])
+                .iter()
+                .all(|rule| rule["paused"] == true),
+        )?;
+    }
+    Ok(())
+}
+
 pub fn restore(file: &Path, destination: &Path, now: i64) -> Result<Value> {
     let parent = directory(destination)?;
     if destination.try_exists().map_err(|_| FAILED)? {
@@ -229,7 +266,7 @@ pub fn restore(file: &Path, destination: &Path, now: i64) -> Result<Value> {
         ensure(stream::dump(&tx, std::io::sink())? == expected)?;
         let reopened = checked(&tx, &expected)?;
         ensure(reopened["workspace"] == report["workspace"])?;
-        ensure(!tx.query_row("SELECT EXISTS(SELECT 1 FROM preview_accounts WHERE password_hash IS NOT NULL OR recovery_hash IS NOT NULL OR (slot>0 AND role NOT IN ('viewer','removed'))) OR EXISTS(SELECT 1 FROM native_worker_control WHERE paused<>1) OR EXISTS(SELECT 1 FROM native_workers WHERE kind='remote' AND enabled<>0)",[],|r|r.get::<_,bool>(0))?)?;
+        verify_lockdown(&tx)?;
         report["owner"] = json!(tx.query_row(
             "SELECT username FROM preview_accounts WHERE slot=0",
             [],
@@ -292,6 +329,7 @@ pub fn inventory(file: &Path) -> Result<Value> {
     let records = stream::inventory(&tx)?;
     Ok(
         json!({"verified":report,"board":current,"records":records,"originalImport":original,
+       "inventoryVersion":2,
        "requiresReview":["Roles and grants reset on restore","Review changes after cutover before switching writers","Credentials, sessions, invitations and in-flight provider requests excluded"]}),
     )
 }

@@ -43,3 +43,27 @@ Use a snapshot from the isolated destination before any preview. Supply its real
 For issue imports, use `jira`, `linear`, or `github` as the origin. Project and column numbers start at zero. Override a CSV header mapping with `--columns ID TITLE`. For GitHub exports without a repository field, pass `--repository OWNER/REPO`. Preview uses the repository and destination project to detect repeated issues.
 
 Reopen the browser preview if the workspace ID, revision, account version or source files change. If a write was interrupted, check the original receipt and reconcile existing IDs before retrying. A saved preview only records what was proposed. The browser holds the confirmation and applies any changes.
+
+## Reconcile changes before rollback
+
+Stop new writes and dispatch. Preserve the original deployment and its offline data trees. Keep two private native archives for the same workspace. Take the first just before opening native access and the second after stopping all writers. Make an independent copy of every frozen prior tree. Compare the copies before opening them. Rehearse startup and access changes on a separate working copy so the compared trees stay unchanged.
+
+From a source checkout with Node and a native `vk` build, run the offline review helper. Supply real paths through the variables below. Use owner-only files in a private directory outside the repository. Repeat `--tree` for each additional pair.
+
+```sh
+umask 077
+node scripts/rust-reference/rollback-reconcile.mjs "$PWD/target/debug/vk" \
+  "$BASELINE" "$POST_CUTOVER" "$PRIVATE/plan.json" --tree "$FROZEN" "$COPY"
+```
+
+Exit 2 means decisions or evidence are missing. Exit 1 means verification failed. Keep the switch blocked in either case. Inspect each difference and its record ID. Reapply revocations before restoring access. Verify external results separately and keep uncertain jobs paused. Preserve work that the previous edition cannot read in an independently restored native copy.
+
+Create a private JSON file with the report's `plan` value, a `decisions` array and a `safeguards` object. Each decision needs the exact change `id`, an `outcome` from the table and an `evidence` string pointing to the private verification record.
+
+| Review | Allowed outcomes |
+| --- | --- |
+| work | `verified-transfer` or `reviewed-archive` |
+| access | `verified-access` |
+| effect | `verified-outcome`, `confirmed-no-effect` or `retained-paused` |
+
+For each of `priorRestore`, `revocations` and `externalEffects` in `safeguards`, supply an object with `result` set to `verified` and an `evidence` string. Repeat the command with a new report filename and add `--decisions "$PRIVATE/decisions.json"`. Exit 0 means all required entries match the plan. The helper checks the records supplied by the operator. It cannot confirm external effects, transfer changes or authorize a switch. Leave dispatch paused until the restored copy and all dispositions have been independently checked.

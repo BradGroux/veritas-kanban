@@ -285,6 +285,14 @@ pub(super) fn inventory(db: &Connection) -> Result<Value> {
             projections(table)
         ))?;
         let columns = stmt.column_names().map(str::to_owned).collect::<Vec<_>>();
+        let primary_key = db
+            .prepare("SELECT name FROM pragma_table_info(?1) WHERE pk>0 ORDER BY pk")?
+            .query_map([table], |row| row.get::<_, String>(0))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let key_offsets = primary_key
+            .iter()
+            .map(|key| columns.iter().position(|name| name == key).ok_or(INVALID))
+            .collect::<Result<Vec<_>>>()?;
         let mut rows = stmt.query([])?;
         let mut records = Vec::new();
         while let Some(row) = rows.next()? {
@@ -312,16 +320,26 @@ pub(super) fn inventory(db: &Connection) -> Result<Value> {
                         | "version"
                         | "field"
                         | "item_id"
-                ) {
+                ) || (table == "preview_record_fields" && name == "name")
+                    || matches!(name.as_str(), "status" | "held" | "state")
+                {
                     keys[name] = value.clone();
                 }
                 let encoded = serde_json::to_vec(&value).map_err(|_| INVALID)?;
                 digest.update((encoded.len() as u64).to_be_bytes());
                 digest.update(encoded);
             }
-            records.push(json!({"keys":keys,"sha256":format!("{:x}",digest.finalize())}));
+            let record_key = key_offsets
+                .iter()
+                .map(|&offset| field(row.get_ref(offset)?))
+                .collect::<Result<Vec<_>>>()?;
+            records.push(json!({
+                "keys": keys,
+                "recordKey": if record_key.is_empty() { None } else { Some(json!(record_key).to_string()) },
+                "sha256": format!("{:x}", digest.finalize()),
+            }));
         }
-        all[table] = json!({"columns":columns,"records":records});
+        all[table] = json!({"columns": columns, "primaryKey": primary_key, "records": records});
     }
     Ok(all)
 }
