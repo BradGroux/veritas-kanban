@@ -75,3 +75,61 @@ test('Library imports an SOP as a reviewable draft and rejects an invalid file',
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   assert.equal(await page.evaluate(() => procedures().length), count);
 });
+
+test('Skill restore opens an editable draft and preserves the current edition until save', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  await page.goto(server.url + '/?personal');
+  await page.waitForSelector('header');
+  await page.evaluate(() => {
+    const shared = { name: 'check-release', summary: 'Check the release', examples: '', tests: '', references: [] };
+    db.resources = [{
+      ...shared, id: crypto.randomUUID(), kind: 'Skill', sops: [], body: 'Current instructions.',
+      versions: [{ ...shared, body: 'Prior instructions.', at: Date.now() }],
+    }];
+    go('library', 3);
+  });
+  await page.getByRole('button', { name: 'Read skill' }).click();
+  await page.getByText('Compare version 1', { exact: true }).click();
+  await page.getByRole('button', { name: 'Restore as draft', exact: true }).click();
+  assert.equal(await page.locator('.screen [name=body]').inputValue(), 'Prior instructions.');
+  assert.equal(await page.evaluate(() => db.resources[0].body), 'Current instructions.');
+  await page.getByRole('button', { name: 'Save skill', exact: true }).click();
+  await page.waitForFunction(() => db.resources[0].versions.length === 2);
+  assert.equal(await page.evaluate(() => db.resources[0].versions[1].body), 'Current instructions.');
+});
+
+test('Workflow import rejects invalid JSON, then requires confirmation to replace a draft', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  await page.goto(server.url + '/?personal');
+  await page.waitForSelector('header');
+  await page.evaluate(() => go('library', 5));
+  await page.getByRole('button', { name: 'New workflow' }).click();
+  const name = page.getByLabel('Workflow name');
+  await name.fill('Current draft');
+  const file = page.locator('[data-file]');
+  await file.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"steps":[]}') });
+  await page.getByText('Choose a valid workflow file. The current draft is unchanged.').waitFor();
+  assert.equal(await name.inputValue(), 'Current draft');
+  const definition = { name: 'Imported workflow', trigger: 'manual', edition: 7, steps: [
+    { kind: 'result', label: 'Result', field: 'title' },
+  ] };
+  await file.setInputFiles({ name: 'workflow.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(definition)) });
+  await page.getByRole('button', { name: 'Replace draft with Imported workflow' }).waitFor();
+  assert.equal(await name.inputValue(), 'Current draft');
+  await page.getByRole('button', { name: 'Replace draft with Imported workflow' }).click();
+  assert.equal(await name.inputValue(), 'Imported workflow');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download workflow' }).click();
+  assert.equal((await download).suggestedFilename(), 'workflow.json');
+  await page.getByRole('button', { name: 'Save workflow', exact: true }).click();
+  await page.getByRole('heading', { name: 'Imported workflow', exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => db.workflows[0].editions[0].edition), 1);
+});
