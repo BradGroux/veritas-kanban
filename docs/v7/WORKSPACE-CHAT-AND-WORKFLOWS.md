@@ -23,7 +23,7 @@ On an HTTPS team server, the host can enable **My provider** with `VERITAS_TEAM_
 
 Register the web callback `https://<team-host>/chat/oauth/google` in a Google OAuth web client. On the team server set `VERITAS_TEAM_GOOGLE_CLIENT_ID`, `VERITAS_TEAM_GOOGLE_CLIENT_SECRET`, `VERITAS_TEAM_GOOGLE_PROJECT` and `VERITAS_TEAM_GOOGLE_MODEL`. Enable the Gemini API for the configured quota project. Each Google user must have permission to use that project for requests. Usage is charged to that project.
 
-In a regular browser, sign in to VERITAS and choose **My provider → Connect Google**. Review Google's Cloud Platform and Gemini permissions. Return to Chat and select **My Gemini** for replies. This is a session connection. VERITAS keeps the access token in memory until disconnect, sign-out, expiry or host restart. Follow [Google's Gemini OAuth setup](https://ai.google.dev/gemini-api/docs/oauth).
+In a regular browser, sign in to VERITAS and choose **My provider → Connect Google**. Review Google's Cloud Platform and Gemini permissions. Return to Chat and select **My Gemini** for replies. This is a session connection. VERITAS keeps the access token in memory until disconnect, sign-out, expiry or host restart. For a test deployment, use a separate project and OAuth client, keep the consent screen in testing and add only the accounts taking part. Follow [Google's Gemini OAuth setup](https://ai.google.dev/gemini-api/docs/oauth).
 
 Open a task in Chat and enter **Rename this task to Verify launch checklist**. Choose **Review title change** and confirm it. VERITAS checks the previous title and workspace revision before saving.
 
@@ -33,7 +33,7 @@ Enter **Start SOP** followed by the exact name of an active procedure. Review th
 
 Open **Library → Workflows → New workflow**. Name the workflow, add steps in Map or List view and preview the workflow with example inputs. Choose **Save workflow** to keep the definition in the workspace. To update it, open it from Library and choose **Save new edition**. The previous definition stays in the workspace.
 
-Open **Workflows** from a task's More menu, a project's options menu or Chat. In Settings → Automation, choose **Library workflows**. These entries read the same workspace definitions. Archive a workflow to remove it from the pickers. Restore it from Library when needed again.
+Open **Workflows** from a task's **Task actions** menu, a project's options menu or Chat. In Settings → Automation, choose **Library workflows**. These entries read the same workspace definitions. Archive a workflow to remove it from the pickers. Restore it from Library when needed again.
 
 Choose **Copy workflow link** to share the saved workflow with someone who can sign in to the same workspace.
 

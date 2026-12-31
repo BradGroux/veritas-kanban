@@ -127,14 +127,13 @@ test('Team OAuth callback binds Gemini to the initiating session and routes only
   const db = storage(board);
   const owner = await db.auth('recover', { ...credentials, code: (await readFile(keyFile, 'utf8')).trim() });
   const members = {};
-  for (const role of ['member', 'viewer']) {
-    const { code } = db.admin(db.session(owner.key), 'invite', { label: role, username: role, role, verified: true });
-    const user = { ...credentials, username: role, code };
+  for (const [username, role] of [['member', 'member'], ['second', 'member'], ['viewer', 'viewer']]) {
+    const { code } = db.admin(db.session(owner.key), 'invite', { label: username, username, role, verified: true });
+    const user = { ...credentials, username, code };
     assert.equal((await db.auth('join', user)).accepted, true);
-    members[role] = await db.auth('login', user);
+    members[username] = await db.auth('login', user);
   }
   db.close();
-
 
   const server = await start({
     VERITAS_TEAM_HOST: host,
@@ -159,6 +158,7 @@ test('Team OAuth callback binds Gemini to the initiating session and routes only
     state: grant.searchParams.get('state'), code: 'approved-fixture-code',
   });
   assert.equal((await call(owner, callback))[2].location, '/#provider-error');
+  assert.equal((await call(members.second, callback))[2].location, '/#provider-error');
   assert.equal((await call(user, callback))[2].location, '/#provider-connected');
   assert.equal((await call(user, callback))[2].location, '/#provider-error');
   const [, connected] = await call(user, 'state');
@@ -166,6 +166,7 @@ test('Team OAuth callback binds Gemini to the initiating session and routes only
   assert.equal(connected.googleChatProject, 'fixture-project');
   assert.ok(!JSON.stringify(connected).includes('fixture-only-google-access-token'));
   assert.deepEqual((await call(owner, 'state'))[1].engines, []);
+  assert.deepEqual((await call(members.second, 'state'))[1].engines, []);
 
   const engine = 'My Gemini';
   const [previewStatus, preview] = await call(user, 'agent/controls', { action: 'preview', engine });
@@ -185,6 +186,7 @@ test('Team OAuth callback binds Gemini to the initiating session and routes only
   }
   assert.equal(result.reply, 'Checklist verified.');
   assert.equal((await call(owner, 'agent/status', { requestId, threadId }))[0], 404);
+  assert.equal((await call(members.second, 'agent/status', { requestId, threadId }))[0], 404);
   assert.equal((await call(user, 'chat/oauth', { action: 'disconnect' }))[0], 200);
   assert.deepEqual((await call(user, 'state'))[1].engines, []);
   assert.equal((await call(user, 'agent/controls', { action: 'preview', engine }))[0], 403);

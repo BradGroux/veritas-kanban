@@ -692,6 +692,7 @@ function prepareRevision(index, version, data) {
     draft.correction=true;
   }else draft.change="Restored version "+sopVersion(selected);
   (db.procedureDrafts??=[]).push(draft);
+  screens.length = 0;
   save();
   go("library",1);
   toast("Private draft saved");

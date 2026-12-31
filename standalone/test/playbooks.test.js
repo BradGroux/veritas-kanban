@@ -361,7 +361,7 @@ for (const personal of [false, true])
         assert.match(await page.innerText("#toast"),/two different tasks/);
         await pick("second",b);
         await submit();
-        await open();
+        await page.getByRole("button", { name: "Reject suggestion", exact: true }).waitFor();
         assert.equal(await page.evaluate(()=>db.sops[3].version),5);
         if(!publish){
           await click("discardCorrection:1");
