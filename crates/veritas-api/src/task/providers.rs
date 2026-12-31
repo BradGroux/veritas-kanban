@@ -44,6 +44,8 @@ pub(super) struct Service {
     personal_fixtures: bool,
     connections: connections::Connections,
     pi_mode: pi_adapter::ProbeMode,
+    native_pi_configured: bool,
+    native_pi: Option<Arc<pi_adapter::native::Native>>,
     pi_progress: pi_adapter::Progresses,
     rex_fixture: bool,
     monitors: rex_adapter::Monitors,
@@ -55,6 +57,10 @@ enum Backend {
     Loopback(loopback::Endpoint),
     Personal(connections::Provider, Uuid, Fixture, Duration),
     Pi(pi_adapter::ProbeMode, Fixture, Duration),
+    NativePi(
+        Arc<pi_adapter::native::Native>,
+        pi_adapter::native::Qualification,
+    ),
 }
 
 impl Backend {
@@ -64,6 +70,7 @@ impl Backend {
             Self::Loopback(endpoint) => endpoint.model(),
             Self::Personal(provider, ..) => provider.model(),
             Self::Pi(..) => pi_adapter::MODEL,
+            Self::NativePi(_, qualified) => &qualified.model.id,
         }
     }
 
@@ -79,8 +86,13 @@ impl Backend {
                     .generation(who.principal, *provider, now())
                     == Some(*generation)
             }
+            Self::NativePi(adapter, qualified) => adapter.current().as_ref() == Some(qualified),
             _ => true,
         }
+    }
+
+    fn is_pi(&self) -> bool {
+        matches!(self, Self::Pi(..) | Self::NativePi(..))
     }
 }
 
@@ -104,6 +116,10 @@ impl Service {
         service.personal_fixtures = service.fixture.is_some()
             && std::env::var("VERITAS_SYNTHETIC_CHAT_CONNECTIONS").as_deref() == Ok("1");
         service.pi_mode = pi_adapter::ProbeMode::from_environment(service.fixture.is_some());
+        service.native_pi_configured = std::env::var("VERITAS_NATIVE_PI").as_deref() == Ok("1");
+        if service.native_pi_configured {
+            service.native_pi = pi_adapter::native::Native::from_environment();
+        }
         service.rex_fixture = std::env::var("VERITAS_SYNTHETIC_REX").as_deref() == Ok("1");
         if !fixture_enabled && std::env::var("VERITAS_NATIVE_LOOPBACK_CHAT").as_deref() == Ok("1") {
             service.personal = configured_endpoint("MODEL");
@@ -157,6 +173,8 @@ impl Service {
             personal_fixtures: false,
             connections: connections::Connections::default(),
             pi_mode: pi_adapter::ProbeMode::Disabled,
+            native_pi_configured: false,
+            native_pi: None,
             pi_progress: pi_adapter::Progresses::default(),
             rex_fixture: false,
             monitors: rex_adapter::Monitors::default(),
@@ -212,7 +230,20 @@ impl Service {
             .into_iter()
             .filter(|engine| self.backend(false, engine).is_some())
             .map(str::to_owned)
+            .chain(self.pi_backend().map(|_| "Pi".to_owned()))
             .collect()
+    }
+
+    fn pi_backend(&self) -> Option<Backend> {
+        if self.native_pi_configured {
+            let adapter = self.native_pi.as_ref()?;
+            return Some(Backend::NativePi(adapter.clone(), adapter.current()?));
+        }
+        self.pi_mode.available().then_some(Backend::Pi(
+            self.pi_mode,
+            self.fixture?,
+            self.fixture_timeout,
+        ))
     }
 
     fn selected(&self, who: &Caller, engine: &str) -> Option<Backend> {
@@ -234,12 +265,8 @@ impl Service {
                 self.fixture_timeout,
             ));
         }
-        if !team && !who.remote && engine == "Pi" && self.pi_mode.available() {
-            return Some(Backend::Pi(
-                self.pi_mode,
-                self.fixture?,
-                self.fixture_timeout,
-            ));
+        if !team && !who.remote && engine == "Pi" {
+            return self.pi_backend();
         }
         self.backend(team, engine)
     }
@@ -264,6 +291,9 @@ impl Service {
         let principal = who.principal;
         let team = team(who);
         for engine in self.engines(team) {
+            if engine == "Pi" {
+                continue;
+            }
             let backend = self.backend(team, &engine).ok_or(UNAVAILABLE_AGENT)?;
             if team && !models::approved(policy, &engine, backend.model()) {
                 continue;
@@ -306,12 +336,16 @@ impl Service {
                 })
                 .map_err(map_worker)?;
         }
-        if let Some(Backend::Pi(..)) = self.selected(who, "Pi") {
+        if let Some(backend) = self.selected(who, "Pi") {
+            let generation = match &backend {
+                Backend::NativePi(_, qualified) => qualified.generation,
+                _ => self.generation,
+            };
             catalog
                 .register(Registration {
                     kind: Kind::Pi,
-                    model: pi_adapter::MODEL.to_owned(),
-                    generation: self.generation,
+                    model: backend.model().to_owned(),
+                    generation,
                     readiness: Readiness::Ready,
                     uses: vec![Use::Review],
                     primary: true,
@@ -337,6 +371,7 @@ impl Service {
             Backend::Fixture(..) => MODEL.to_owned(),
             Backend::Personal(_, generation, ..) => generation.to_string(),
             Backend::Pi(..) => pi_adapter::MODEL.to_owned(),
+            Backend::NativePi(_, qualified) => qualified.generation.to_string(),
         };
         let values = (
             self.generation,
@@ -383,17 +418,26 @@ pub(super) async fn provider_state(
     private_proxy: bool,
 ) -> Result<Value, ApiError> {
     let service = &preview.providers;
-    let engines = service.engines(team);
-    if engines.is_empty() || !allows(actor, team) {
+    let available = service.engines(team);
+    if available.is_empty() || !allows(actor, team) {
         return Ok(json!({}));
     }
+    let engines: Vec<_> = available
+        .into_iter()
+        .filter(|engine| engine != "Pi")
+        .collect();
     let mut view = json!({"engines":engines});
     if service.fixture.is_some() {
         view["syntheticChat"] = json!(true);
     }
-    if !team && !private_proxy && service.pi_mode.available() {
-        view["piReview"] = json!(pi_adapter::MODEL);
-        view["syntheticPi"] = json!(true);
+    if !team
+        && !private_proxy
+        && let Some(backend) = service.pi_backend()
+    {
+        view["piReview"] = json!(backend.model());
+        if backend.synthetic() {
+            view["syntheticPi"] = json!(true);
+        }
     }
     if team {
         let policy = models::read(&preview.store, workspace, actor.id, hash).await?;
@@ -675,14 +719,16 @@ async fn start(
     input: Value,
 ) -> Result<(storage::Lookup, storage::Receipt), ApiError> {
     let is_team = team(&who);
-    if preview.providers.engines(is_team).is_empty() {
-        return Err(if is_team {
+    let configured = !preview.providers.engines(is_team).is_empty();
+    let unavailable = || {
+        if is_team {
             AGENT_ACCESS
         } else {
             UNAVAILABLE_AGENT
-        });
-    }
-    let launch: Launch = serde_json::from_value(input.clone()).map_err(|_| INVALID)?;
+        }
+    };
+    let launch: Launch = serde_json::from_value(input.clone())
+        .map_err(|_| if configured { INVALID } else { unavailable() })?;
     if launch.request_id.is_nil()
         || launch.thread_id.is_nil()
         || launch.task.is_some_and(|id| id > 9_007_199_254_740_991)
@@ -716,6 +762,9 @@ async fn start(
     .await?;
     if let Some(receipt) = previous {
         return Ok((receipt.lookup(launch.request_id), receipt));
+    }
+    if !configured {
+        return Err(unavailable());
     }
     if matches!(launch.mode, Mode::Resume | Mode::Acp) {
         return Err(ApiError(StatusCode::CONFLICT, "Choose an available agent."));
@@ -751,7 +800,7 @@ async fn start(
     {
         return Err(ApiError(StatusCode::CONFLICT, "Task chat unavailable."));
     }
-    let pi = matches!(backend, Backend::Pi(..));
+    let pi = backend.is_pi();
     if pi && task.is_none() {
         return Err(ApiError(
             StatusCode::CONFLICT,
@@ -871,7 +920,7 @@ async fn run(
             done = &mut job => break done,
             _ = tokio::time::sleep(Duration::from_millis(70)) => {
                 if !backend.still_connected(&service, &who) || !is_running(&store, &who, key).await {
-                    if matches!(backend, Backend::Pi(..)) {
+                    if backend.is_pi() {
                         let _ = stop.send(true);
                         let _ = tokio::time::timeout(Duration::from_millis(500), &mut job).await;
                     }
@@ -880,7 +929,7 @@ async fn run(
             }
         }
     };
-    if !backend.still_connected(&service, &who) {
+    if outcome == storage::Outcome::Completed && !backend.still_connected(&service, &who) {
         outcome = storage::Outcome::Cancelled;
     }
     let _ =
@@ -918,6 +967,9 @@ async fn complete(
         }
         Backend::Pi(mode, fixture, timeout) => {
             pi_adapter::turn(mode, authorized, fixture, timeout, cancel, progress).await
+        }
+        Backend::NativePi(adapter, qualified) => {
+            adapter.turn(qualified, authorized, cancel, progress).await
         }
         Backend::Loopback(endpoint) => {
             match complete_loopback(&endpoint, authorized.payload()).await {

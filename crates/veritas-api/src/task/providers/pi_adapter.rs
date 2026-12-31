@@ -1,8 +1,9 @@
-//! Optional local Pi RPC fixture. Requests and responses use the worker's
-//! exact turn protocol. No installed bundle, shell, provider or tool is run.
+//! The in-memory Pi fixture and optional native adapter share the worker turn protocol.
+//! Only the explicitly configured native adapter launches an executable.
 use super::*;
 use std::{collections::BTreeMap, sync::Mutex};
 use veritas_worker::providers::pi;
+pub(super) mod native;
 
 pub(super) const MODEL: &str = "fixture-pi";
 
@@ -119,7 +120,28 @@ pub(super) async fn check(
             "No probe parameters allowed.",
         ));
     }
-    Ok(Json(preview.providers.pi_mode.report()))
+    if preview.providers.native_pi_configured {
+        let report = if let Some(adapter) = &preview.providers.native_pi {
+            adapter.probe().await
+        } else {
+            json!({"enabled":false,"executable":"invalid","version":null,
+                "protocol":"unchecked","model":"unchecked","policy":"disabled","synthetic":false})
+        };
+        if browser_id(
+            &preview.store,
+            who.principal.workspace,
+            who.principal.actor,
+            &who.hash,
+        )
+        .await?
+            != who.principal.session
+        {
+            return Err(SIGN_IN);
+        }
+        Ok(Json(report))
+    } else {
+        Ok(Json(preview.providers.pi_mode.report()))
+    }
 }
 
 #[derive(Clone, Default)]

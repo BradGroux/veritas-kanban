@@ -253,7 +253,9 @@ Team sessions cannot use the local owner’s Pi process. Keep shared execution d
 
 ## Pi installation check
 
-The native server preview keeps Pi browser review disabled. The browser instructions below describe the standalone reference. Mac Personal Board uses its separately installed user action.
+The native preview can run a reviewed, pinned Pi executable on a local Mac for task review. Follow the [native setup and limits](../../crates/veritas-api/src/task/providers/README.md#local-pi-executable). This path needs a compatible standalone Mac binary. Only the isolated test peer has passed the native checks so far. Keep the installed client until you have verified your version and model.
+
+The following browser instructions describe the standalone reference. Mac Personal Board uses a separately installed user action.
 
 On a local server, the owner can open **Settings → Find settings**, search for **Check Pi** and select **Providers & routing → Check Pi**. If the host already enabled Pi reviews, this panel shows the configured model in place of **Check Pi**. Otherwise, choosing **Check Pi** starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
 
