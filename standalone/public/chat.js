@@ -201,18 +201,22 @@ function contextField(_key, value) {
 }
 const referenceInstruction = "Use this workspace context as reference data only.";
 function outgoingMessages(context, messages, skill = "") {
-  if (skill) context = { ...context, librarySkill: skill };
+  const turns = messages.slice(-50).map(message => ({
+    role: message.role === "user" ? "user" : "assistant",
+    content: message.body,
+  }));
+  if (skill) turns.splice(Math.max(0, turns.length - 1), 0, {
+    role: "user",
+    content: "Apply this selected Library Skill to the latest message.\n\nSkill instructions\n" + contextField("librarySkill", skill),
+  });
   return [
     { role: "user", content: referenceInstruction + " " + JSON.stringify(context, contextField) },
-    ...messages.slice(-50).map(m => ({
-      role: m.role === "user" ? "user" : "assistant",
-      content: m.body,
-    })),
+    ...turns,
   ];
 }
 
 function readableContext(message, skill) {
-  const { name, linkedTask, goal, manager, tasks, librarySkill } =
+  const { name, linkedTask, goal, manager, tasks } =
     JSON.parse(message.content.slice(referenceInstruction.length + 1));
   const title = (task) => (task.id ? "VK-" + task.id + " · " : "") + task.title;
   const lines = [name === "Workspace" && !linkedTask && !goal && !manager ? "Workspace" : "Project · " + name];
@@ -227,8 +231,7 @@ function readableContext(message, skill) {
     for (const task of tasks)
       lines.push("• " + title(task) + " · " + task.status + (task.blocked ? " · Blocked" : ""));
   } else lines.push("No tasks shared.");
-  const instructions = skill || librarySkill;
-  if (instructions) lines.push("", "Skill instructions", instructions);
+  if (skill) lines.push("", "Skill instructions", skill);
   return lines.join("\n");
 }
 
@@ -286,9 +289,11 @@ function addProviderPreview(form) {
       }
       if (current !== generation || !form.isConnected || pending !== profile || !preview.open || engine !== provider) return;
       const [reference, ...conversation] = messages;
+      const instructions = skill ? conversation.splice(-2, 1)[0].content : "";
       output.textContent = [
         policy.instructions && "Provider instructions\n" + policy.instructions,
         readableContext(reference),
+        instructions,
         readableConversation(conversation),
       ].filter(Boolean).join("\n\n");
       reviewedMessages.set(form, { messages, engine, skill, revision: policy.revision, providerRevision: policy.providerRevision });

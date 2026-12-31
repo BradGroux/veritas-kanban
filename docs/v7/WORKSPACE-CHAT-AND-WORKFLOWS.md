@@ -25,6 +25,8 @@ Register the web callback `https://<team-host>/chat/oauth/google` in a Google OA
 
 In a regular browser, sign in to VERITAS and choose **My provider → Connect Google**. Review Google's Cloud Platform and Gemini permissions. Return to Chat and select **My Gemini** for replies. This is a session connection. VERITAS keeps the access token in memory until disconnect, sign-out, expiry or host restart. For a test deployment, use a separate project and OAuth client, keep the consent screen in testing and add only the accounts taking part. Follow [Google's Gemini OAuth setup](https://ai.google.dev/gemini-api/docs/oauth).
 
+When you select a Library Skill in Chat, VERITAS sends its instructions with the message. The preview shows those instructions and the workspace context separately. Examples and test cases stay in the Library.
+
 ### Use a Gemini API key
 
 On an HTTPS team server, set `VERITAS_TEAM_PERSONAL_GEMINI=1`. In Chat, open **My provider**, enter your key under **Gemini**, then choose **My Gemini API**. Review what VERITAS will send before you send it. The key stays in server memory for your signed-in session for up to eight hours. Disconnect, sign out or restart the server to clear it.

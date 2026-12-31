@@ -239,7 +239,10 @@ test('A Library skill is previewed and sent with the exact local harness request
   assert.equal(request, undefined);
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await page.getByText('Checked with the selected skill.', { exact: true }).waitFor();
-  assert.match(request.messages[0].content, /Read the rollout notes\./);
+  assert.doesNotMatch(request.messages[0].content, /Read the rollout notes\./);
+  assert.deepEqual(request.messages.at(-2), { role: 'user',
+    content: 'Apply this selected Library Skill to the latest message.\n\nSkill instructions\nRead the rollout notes.',
+  });
   assert.deepEqual(request.messages.at(-1), { role: 'user', content: 'Check rollout' });
   assert.doesNotMatch(JSON.stringify(request), /Private example|Private test/);
 });
