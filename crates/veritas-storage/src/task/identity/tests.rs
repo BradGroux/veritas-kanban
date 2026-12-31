@@ -212,3 +212,76 @@ fn reviewer_can_comment_and_decide_only_their_assigned_active_review() {
         Err(TaskError::Denied(_))
     ));
 }
+
+#[test]
+fn loss_of_reviewer_authority_withdraws_only_the_last_deciders_approval_atomically() {
+    for remove in [false, true] {
+        let (_dir, store, owner) = fixture();
+        let id = Uuid::new_v4();
+        let mut db = store
+            .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .unwrap();
+        let tx = db.transaction().unwrap();
+        tx.execute("INSERT INTO preview_accounts(slot,id,username,name,role,prefs) VALUES(1,?1,'peer','Peer','reviewer','{}')",[id.to_string()]).unwrap();
+        let original = json!({"projects":["Lab"],"types":["Task"],"tasks":[
+            {"id":1,"reviewer":0,"decision":"Approved","events":[[1,1,"","decision"],[0,2,"Note","comment"]]},
+            {"id":2,"reviewer":1,"decision":"Approved","events":[[1,1,"","decision"],[0,2,"","decision"]]}
+        ]});
+        let rev: i64 = tx
+            .query_row(
+                "UPDATE preview_workspace SET revision=revision+1 RETURNING revision",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        records::commit(&tx, rev, &original).unwrap();
+        tx.execute_batch("CREATE TRIGGER stop_journal BEFORE INSERT ON preview_journal BEGIN SELECT RAISE(ABORT,'full'); END;").unwrap();
+        tx.commit().unwrap();
+        let revoke = || {
+            store.preview_admin(
+                owner.id,
+                OWNER_SESSION,
+                3,
+                if remove {
+                    Admin::Remove { id, previous: None }
+                } else {
+                    Admin::SetRole {
+                        id,
+                        previous: None,
+                        role: "viewer".into(),
+                    }
+                },
+            )
+        };
+        assert!(revoke().is_err());
+        assert_eq!(account_by_id(&db, id).unwrap().unwrap().role, "reviewer");
+        assert_eq!(
+            records::read(&db.transaction().unwrap()).unwrap(),
+            Some(original.clone())
+        );
+        db.execute_batch("DROP TRIGGER stop_journal").unwrap();
+        revoke().unwrap();
+        if !remove {
+            store
+                .preview_admin(
+                    owner.id,
+                    OWNER_SESSION,
+                    4,
+                    Admin::SetRole {
+                        id,
+                        previous: None,
+                        role: "reviewer".into(),
+                    },
+                )
+                .unwrap();
+        }
+        let mut expected = original;
+        expected["tasks"][0]["decision"] = json!("Earlier decision · review updated work");
+        assert_eq!(
+            records::read(&db.transaction().unwrap()).unwrap(),
+            Some(expected)
+        );
+        let rows:i64=db.query_row("SELECT count(*) FROM preview_journal WHERE task=1 AND revision=?1 AND actor=?2 AND json_extract(delta,'$.decision[0]')='Approved'",params![rev+1,owner.id.to_string()],|r|r.get(0)).unwrap();
+        assert_eq!(rows, 1);
+    }
+}

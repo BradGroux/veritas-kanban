@@ -61,3 +61,27 @@ try again when the other writer finishes. If the connection drops after a
 write, check the saved round before repeating it. These limits apply to the
 local workload above. They do not predict performance on other machines or
 with more simultaneous reviews.
+
+## Compare the native host
+
+Build the [native preview](../docs/v7/rust/NATIVE.md) and install the standalone test dependencies. Use the same idle host, Node executable, checkout and power settings for both measurements. Record the executable digest, revision and working tree status before each run. Keep the raw output outside the checkout.
+
+From the repository root, run the reference and native measurements separately. Remove `VERITAS_TEST_NATIVE` for the reference runs. A test driver still uses Node to send requests. The native server and stdio workers run with an empty executable search path.
+
+```sh
+export VERITAS_CAPACITY_RAW=1
+unset VERITAS_TEST_NATIVE
+(cd standalone && node test/capacity.js && node test/planning-capacity.js)
+node scripts/rust-reference/scale.mjs --reference
+export VERITAS_TEST_NATIVE="$PWD/target/debug/vk"
+(cd standalone && node test/capacity.js && node test/planning-capacity.js)
+node scripts/rust-reference/scale.mjs "$VERITAS_TEST_NATIVE"
+```
+
+The native enrollment rehearsal closes the command's output pipe before the result can reach the operator. It must find the private key and one committed owner and audit event. A retry must preserve the workspace. The planning rehearsal checks every saved review row against the archive, then checks that the locked copy preserves the decision and records loss of live review authority. It compares the recovered tasks after owner reset.
+
+The scale driver isolates board size, concurrent HTTP reads under a single principal and worker demand. It samples process CPU time and resident memory, measures contention during a controlled write lock, kills the service, reopens the workspace and checks every task and the replayed message. A rejected size remains unsupported. An unexpected failure blocks the run. The separate team test uses distinct accounts and live connections.
+
+For 1, 5, 10 and 25 workers, the driver starts independent native processes and verifies every attempt and output. It separately queues requests through the workspace API. Two simultaneous leases and 32 pending jobs are the workspace limits. At the largest tier, the next submission must fail. Compare the event sequence, durable result and one successful attempt per job after restart. This measures local synthetic work only. Record provider timings separately.
+
+The `--fixture-check` option exercises the test harness during development. Its timings are ineligible for qualification. A release needs every tier, the full ten-minute connection runs, restore-only checks and the remaining [release plan](../docs/v7/rust/PLAN.md#local-verification-and-capacity).

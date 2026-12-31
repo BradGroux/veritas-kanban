@@ -285,7 +285,7 @@ impl Store {
                     crate::task::collaboration::prune_member_inbox(&tx, id)?;
                     crate::task::reviews::withdraw(&tx, &id.to_string())?;
                 }
-                if current.role == "admin" && role != "admin" {
+                if role != "admin" && role != current.role {
                     super::bump_after_revocations(
                         &tx,
                         [(id.to_string().as_str(), actor.id.to_string().as_str(), now)],

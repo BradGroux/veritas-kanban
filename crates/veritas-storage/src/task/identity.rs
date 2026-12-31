@@ -15,6 +15,7 @@ use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
 };
 use serde::Serialize;
+use serde_json::json;
 use uuid::Uuid;
 
 use super::{DEFAULT_PREFS, Edit, TaskError, display_name, increment, read_uuid, records};
@@ -321,6 +322,37 @@ fn bump_after_revocations<'a>(
             veritas_core::settings::pause(&mut board, None);
         }
         for (former_grantor, changed_by, at) in changes {
+            // Retire the latest verdict by the actual decision maker, even if
+            // the assigned reviewer subsequently changed. Preserve the evidence.
+            let affected = tx
+                .query_row(
+                    "SELECT slot,role FROM preview_accounts WHERE id=?1",
+                    [former_grantor],
+                    |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+                )
+                .optional()?;
+            if let Some((slot, role)) = affected
+                && (restoring || matches!(role.as_str(), "viewer" | "removed"))
+            {
+                for task in board["tasks"]
+                    .as_array_mut()
+                    .ok_or(crate::Error::InvalidIdentity)?
+                {
+                    let last = task["events"]
+                        .as_array()
+                        .and_then(|events| events.iter().rev().find(|e| e[3] == "decision"));
+                    if task["decision"] == "Approved" && last.is_some_and(|e| e[0] == slot) {
+                        let retired = "Earlier decision · review updated work";
+                        task["decision"] = json!(retired);
+                        // A watermark may name a moderator who did not exist
+                        // in the older copy. Restore has a separate audit event.
+                        if !restoring {
+                            tx.execute("INSERT INTO preview_journal(task,revision,actor,at,created,delta) VALUES(?1,?2,?3,?4,0,?5)",
+                                params![task["id"].as_i64(),next,changed_by,at,json!({"decision":["Approved",retired]}).to_string()])?;
+                        }
+                    }
+                }
+            }
             super::settings::pause_actor(tx, &mut board, former_grantor)?;
             veritas_core::planning::revoke_grants(&mut board, changed_by, former_grantor, at)?;
         }

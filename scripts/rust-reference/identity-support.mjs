@@ -194,6 +194,7 @@ export async function workspaceFixture(root, tag, binary) {
   }
   return {
     tag, dir, host, login, planArgs, binary, invoke, start, stop, client,
+    get pid() { return child?.pid; },
     get origin() { return 'http://127.0.0.1:' + port; },
   };
 }

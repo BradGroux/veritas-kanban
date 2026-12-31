@@ -1,3 +1,4 @@
+import { nativeTier } from "./native-capacity.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -68,7 +69,8 @@ function interruptEnrollment(dir, workspace) {
   try {
     assert.equal(
       sql.prepare("SELECT owner FROM installation").get().owner,
-      sql.prepare("SELECT id FROM users WHERE role='owner' AND slot=0").get().id,
+      sql.prepare("SELECT id FROM users WHERE role='owner' AND slot=0").get()
+        .id,
     );
     assert.equal(sql.prepare("SELECT count(*) AS n FROM users").get().n, 1);
     assert.equal(sql.prepare("SELECT count(*) AS n FROM audit").get().n, 1);
@@ -92,74 +94,82 @@ async function tier(n) {
     sent = new Set();
   const disconnect = () => clients.forEach((c) => c.ws?.terminate());
   try {
-    const plan = (id) =>
-      prepareTeam(dir, host, "Studio", credentials.username, id);
-    const { workspace } = plan();
-    const delivered = interruptEnrollment(dir, workspace);
-    assert.equal(plan().workspace, workspace);
-
-    assert.equal(plan(workspace).status, "already enrolled");
-    db = storage(dir);
-    const owner = await db.auth("recover", { ...credentials, code: delivered });
-    await assert.rejects(
-      db.auth("recover", { ...credentials, code: delivered }),
-      { status: 403 },
-    );
-    clients.push(owner);
-    const current = () => db.session(owner.key);
-    for (let i = 1; i < n; i++) {
-      const name = "user" + i;
-      const { code } = db.admin(current(), "invite", {
-        username: name,
-        label: name,
-        verified: true,
-        role: i === 2 || i === 3 ? "reviewer" : "member",
-      });
-      const user = { ...credentials, username: name, name };
-      await db.auth("join", { ...user, code });
-      clients.push(await db.auth("login", user));
-    }
     const reviewerSlots = n === 2 ? [0, 1] : [2, 3];
-    const state = db.read(current());
-    db.write(current(), {
-      ...state,
-      name: credentials.name,
-      data: {
-        ...state.prefs,
-        projects: ["Workshop"],
-        types: ["Content"],
-        templates: [],
-        messages: [],
-        tasks: Array.from({ length: 100 }, (_, i) => ({
-          id: i + 1,
-          p: 0,
-          type: 0,
-          title: "Assignment " + i,
-          s: i === 1 || i === 2 ? 2 : 0,
-          owner: i === 2 ? 0 : 1,
-          reviewer: reviewerSlots[i - 1] ?? 0,
-          checks: [],
-          minutes: 0,
-          events: [],
-          bin: "",
-          date: "",
-        })),
-      },
+    const board = (prefs) => ({
+      ...prefs,
+      projects: ["Workshop"],
+      types: ["Content"],
+      templates: [],
+      messages: [],
+      tasks: Array.from({ length: 100 }, (_, i) => ({
+        id: i + 1,
+        p: 0,
+        type: 0,
+        title: "Assignment " + i,
+        s: i === 1 || i === 2 ? 2 : 0,
+        owner: i === 2 ? 0 : 1,
+        reviewer: reviewerSlots[i - 1] ?? 0,
+        checks: [],
+        minutes: 0,
+        events: [],
+        bin: "",
+        date: "",
+      })),
     });
-    for (let i = 0; i < 2; i++)
-      agents.push(
-        db.admin(current(), "issueToken", {
-          label: "Counts " + i,
-          revision: db.read(current()).revision,
-        }).code,
+    let workspace, owner, native;
+    if (process.env.VERITAS_TEST_NATIVE) {
+      native = await nativeTier(root, n, clients, agents, board);
+      ({ workspace, server } = native);
+      owner = clients[0];
+    } else {
+      const plan = (id) =>
+        prepareTeam(dir, host, "Studio", credentials.username, id);
+      ({ workspace } = plan());
+      const delivered = interruptEnrollment(dir, workspace);
+      assert.equal(plan().workspace, workspace);
+
+      assert.equal(plan(workspace).status, "already enrolled");
+      db = storage(dir);
+      owner = await db.auth("recover", { ...credentials, code: delivered });
+      await assert.rejects(
+        db.auth("recover", { ...credentials, code: delivered }),
+        { status: 403 },
       );
-    db.close();
-    db = null;
-    server = await start({ VERITAS_DATA: dir, VERITAS_TEAM_HOST: host });
+      clients.push(owner);
+      const current = () => db.session(owner.key);
+      for (let i = 1; i < n; i++) {
+        const name = "user" + i;
+        const { code } = db.admin(current(), "invite", {
+          username: name,
+          label: name,
+          verified: true,
+          role: i === 2 || i === 3 ? "reviewer" : "member",
+        });
+        const user = { ...credentials, username: name, name };
+        await db.auth("join", { ...user, code });
+        clients.push(await db.auth("login", user));
+      }
+      const state = db.read(current());
+      db.write(current(), {
+        ...state,
+        name: credentials.name,
+        data: board(state.prefs),
+      });
+      for (let i = 0; i < 2; i++)
+        agents.push(
+          db.admin(current(), "issueToken", {
+            label: "Counts " + i,
+            revision: db.read(current()).revision,
+          }).code,
+        );
+      db.close();
+      db = null;
+      server = await start({ VERITAS_DATA: dir, VERITAS_TEAM_HOST: host });
+    }
     const url = server.url;
     const headers = (c) => ({
       origin: url,
-      cookie: "vk7_" + workspace + "=" + c.key,
+      cookie: c.cookie ?? "vk7_" + workspace + "=" + c.key,
       "x-veritas-user": c.actor,
       "content-type": "application/json",
     });
@@ -316,8 +326,12 @@ async function tier(n) {
       for (const [i, review] of pendingReviews.entries()) {
         const task = tasks[i + 1];
         assert.equal(task.s, 3);
-        assert.equal(task.decision, retired.includes(task.reviewer)
-          ? "Earlier decision · review updated work" : "Approved");
+        assert.equal(
+          task.decision,
+          retired.includes(task.reviewer)
+            ? "Earlier decision · review updated work"
+            : "Approved",
+        );
         assert.deepEqual(task.events, review.data.tasks[i + 1].events);
       }
     };
@@ -364,43 +378,64 @@ async function tier(n) {
     await server.stop();
     const file = join(root, "backup.json"),
       dest = join(root, "restored");
-    backupWorkspace(dir, file);
-    restoreWorkspace(file, dest);
-    db = storage(dest);
-    for (const c of clients) assert.equal(db.session(c.key), undefined);
-    const renewed = await db.auth("recover", {
-      ...credentials,
-      password: "replacement test phrase 52",
-      code: db.operatorReset(credentials.username),
-    });
-    const actor = db.session(renewed.key);
-    const restored = db.read(actor);
-    assert.equal(restored.shared.tasks[0].title, "Pending review");
-    assert.throws(() => db.write(actor, unsent), { status: 409 });
-    assert.equal(unsent.data.tasks[0].title, "Unsent draft across recovery");
-    const latest = db.read(actor);
-    assert.equal(latest.revision, restored.revision);
-    assert.deepEqual(latest.shared, restored.shared);
-    db.close();
-    db = null;
-    for (const location of [dir, dest]) {
-      const sql = new DatabaseSync(join(location, "veritas.sqlite"), {
-        readOnly: true,
+    const sizes = native
+      ? await native.recover(file, unsent, verifyReviews, reviewerSlots, sent)
+      : {};
+    if (!native) {
+      backupWorkspace(dir, file);
+      restoreWorkspace(file, dest);
+      db = storage(dest);
+      for (const c of clients) assert.equal(db.session(c.key), undefined);
+      const renewed = await db.auth("recover", {
+        ...credentials,
+        password: "replacement test phrase 52",
+        code: db.operatorReset(credentials.username),
       });
-      const tasks = JSON.parse(
-        sql.prepare("SELECT data FROM board").get().data,
-      ).tasks;
-      verifyReviews(tasks, location === dest ? reviewerSlots.filter(Boolean) : [1]);
-      assert.equal(tasks[0].title, "Pending review");
-      const ids = sql
-        .prepare("SELECT request FROM room_messages")
-        .all()
-        .map((r) => r.request);
-      sql.close();
-      assert.equal(ids.length, sent.size);
-      assert.deepEqual(new Set(ids), sent);
+      const actor = db.session(renewed.key);
+      const restored = db.read(actor);
+      assert.equal(restored.shared.tasks[0].title, "Pending review");
+      assert.throws(() => db.write(actor, unsent), { status: 409 });
+      assert.equal(unsent.data.tasks[0].title, "Unsent draft across recovery");
+      const latest = db.read(actor);
+      assert.equal(latest.revision, restored.revision);
+      assert.deepEqual(latest.shared, restored.shared);
+      db.close();
+      db = null;
+      for (const location of [dir, dest]) {
+        const sql = new DatabaseSync(join(location, "veritas.sqlite"), {
+          readOnly: true,
+        });
+        const tasks = JSON.parse(
+          sql.prepare("SELECT data FROM board").get().data,
+        ).tasks;
+        verifyReviews(
+          tasks,
+          location === dest ? reviewerSlots.filter(Boolean) : [1],
+        );
+        assert.equal(tasks[0].title, "Pending review");
+        const ids = sql
+          .prepare("SELECT request FROM room_messages")
+          .all()
+          .map((r) => r.request);
+        sql.close();
+        assert.equal(ids.length, sent.size);
+        assert.deepEqual(new Set(ids), sent);
+      }
     }
     const metrics = {
+      ...sizes,
+      ...(process.env.VERITAS_CAPACITY_RAW === "1"
+        ? {
+            samples: {
+              reads,
+              agentReads,
+              reviewWrites,
+              writes,
+              lag,
+              reconnect,
+            },
+          }
+        : {}),
       clients: n,
       interruptedEnrollmentRecovered: true,
       staleDraftRejectedAfterRestore: true,
@@ -449,7 +484,9 @@ console.log(
     node: process.version,
   }),
 );
-for (const n of [2, 10, 25]) {
+const smoke = process.argv[2] === "--fixture-check";
+if (smoke) console.log(JSON.stringify({ timings: "fixture check only" }));
+for (const n of smoke ? [2] : [2, 10, 25]) {
   const result = await tier(n);
   console.log(JSON.stringify(result));
   if (!result.pass) process.exitCode = 1;

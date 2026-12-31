@@ -1,4 +1,5 @@
 // Local synthetic load. The case texts are inputs, not simulated human judgments.
+import { nativeRounds, planningRecovery } from './native-capacity.js';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
 import os from 'node:os';
@@ -29,7 +30,9 @@ console.log(
 );
 const budgets = { preview: 500, inboxDelay: 500, decisionDelay: 500, decision: 750, restore: 5000 };
 const overruns = [];
-for (const scale of [1, 10, 100]) {
+const smoke = process.argv[2] === '--fixture-check';
+if (smoke) console.log(JSON.stringify({ timings: 'fixture check only' }));
+for (const scale of smoke ? [1] : [1, 10, 100]) {
   const server = await start();
   try {
     const owner = client(server),
@@ -103,7 +106,7 @@ for (const scale of [1, 10, 100]) {
     await save(before, before.shared);
     const current = await peer('state');
     assert.equal(current.shared.tasks.length, tasks.length);
-    assert.equal(current.shared.tasks.filter(t => t.briefs).length, 5 * scale);
+    assert.equal(current.shared.tasks.filter((t) => t.briefs).length, 5 * scale);
     const timings = {};
     async function measure(key, fn) {
       const start = performance.now();
@@ -135,7 +138,10 @@ for (const scale of [1, 10, 100]) {
       ids.push(id);
       // Measure acknowledged invitation to first verified visibility, including one HTTP poll.
       const invitation = await measure('inboxDelay', () => inbox(reader));
-      assert.deepEqual(invitation.entries.map(({ task, action }) => [task, action]), [[task.id, 'Respond']]);
+      assert.deepEqual(
+        invitation.entries.map(({ task, action }) => [task, action]),
+        [[task.id, 'Respond']]
+      );
       const body = round.edition.checks.map(({ key }) => ({
         check: key,
         finding: 'supported',
@@ -149,7 +155,10 @@ for (const scale of [1, 10, 100]) {
         )
       );
       const ready = await measure('decisionDelay', () => inbox(peer));
-      assert.deepEqual(ready.entries.map(({ task, action }) => [task, action]), [[task.id, 'Review responses']]);
+      assert.deepEqual(
+        ready.entries.map(({ task, action }) => [task, action]),
+        [[task.id, 'Review responses']]
+      );
       const decision = await measure('decision', () =>
         review(peer, 'approve', { id, reason: 'Synthetic load only' })
       );
@@ -181,26 +190,40 @@ for (const scale of [1, 10, 100]) {
     const final = await owner('state');
     assert.equal(final.shared.tasks.length, tasks.length + 1);
     const disk = size(server.dir);
-    const privateData = readPrivate(server.dir, workspace);
+    const native = process.env.VERITAS_TEST_NATIVE;
+    const file = join(server.dir, 'snapshot');
+    const privateData = native
+      ? { rounds: nativeRounds(server.dir, workspace) }
+      : readPrivate(server.dir, workspace);
     assert.deepEqual(
       privateData.rounds.map((r) => r.id),
       ids
     );
-    const file = join(server.dir, 'snapshot'),
-      dest = join(server.dir, 'restored');
-    await measure('backup', () => backupWorkspace(server.dir, file));
-    await measure('restore', () => restoreWorkspace(file, dest));
-    assert.deepEqual(readPrivate(dest, workspace).rounds, privateData.rounds);
-    const restored = storage(dest);
-    try {
-      const { key } = await restored.auth('recover', {
-        ...credentials,
-        password: crypto.randomUUID(),
-        code: restored.operatorReset(credentials.username),
-      });
-      assert.deepEqual(restored.read(restored.session(key)).shared.tasks, final.shared.tasks);
-    } finally {
-      restored.close();
+    if (native) {
+      await planningRecovery(
+        server,
+        credentials,
+        workspace,
+        measure,
+        final.shared.tasks,
+        privateData.rounds
+      );
+    } else {
+      const dest = join(server.dir, 'restored');
+      await measure('backup', () => backupWorkspace(server.dir, file));
+      await measure('restore', () => restoreWorkspace(file, dest));
+      assert.deepEqual(readPrivate(dest, workspace).rounds, privateData.rounds);
+      const restored = storage(dest);
+      try {
+        const { key } = await restored.auth('recover', {
+          ...credentials,
+          password: crypto.randomUUID(),
+          code: restored.operatorReset(credentials.username),
+        });
+        assert.deepEqual(restored.read(restored.session(key)).shared.tasks, final.shared.tasks);
+      } finally {
+        restored.close();
+      }
     }
     assert(size(server.dir) < 100000000);
     const metrics = Object.fromEntries(
@@ -218,11 +241,13 @@ for (const scale of [1, 10, 100]) {
     );
     for (const [operation, limit] of Object.entries(budgets)) {
       const times = timings[operation];
-      const actual = operation === 'restore' ? times.at(-1) : times[Math.ceil(times.length * 0.95) - 1];
+      const actual =
+        operation === 'restore' ? times.at(-1) : times[Math.ceil(times.length * 0.95) - 1];
       if (actual > limit) overruns.push({ scale, operation, actual, limit });
     }
     console.log(
       JSON.stringify({
+        ...(process.env.VERITAS_CAPACITY_RAW === '1' ? { samples: timings } : {}),
         budgets,
         scale,
         tasks: tasks.length,
@@ -237,4 +262,8 @@ for (const scale of [1, 10, 100]) {
     await server.close();
   }
 }
-assert.deepEqual(overruns, [], 'Planning response or restore budget exceeded. Check each tier above.');
+assert.deepEqual(
+  overruns,
+  [],
+  'Planning response or restore budget exceeded. Check each tier above.'
+);

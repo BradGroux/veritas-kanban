@@ -97,8 +97,8 @@ pub fn run(args: &[OsString]) -> Result<()> {
         )?,
         _ => return Err(super::HELP),
     };
-    println!("{result}");
-    Ok(())
+    writeln!(std::io::stdout().lock(), "{result}")
+        .map_err(|_| "Could not report the operator result. Check the workspace and key file before retrying.")
 }
 
 fn prepare(
