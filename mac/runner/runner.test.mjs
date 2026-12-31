@@ -240,8 +240,12 @@ function acpFixture(mode, seen) {
     dispatch({
       ...ctx,
       progress: (message) => seen.push(message),
-      launch: () =>
-        ctx.launch(process.execPath, [
+      launch: (command, args) => {
+        if (ctx.profile === 'antigravity') {
+          assert.equal(command, 'agy');
+          assert.deepEqual(args, ['acp', '--process-per-session', '--sandbox', '--disable-telemetry']);
+        }
+        return ctx.launch(process.execPath, [
           '-e',
           `
       const send = msg => console.log(JSON.stringify({jsonrpc: "2.0", ...msg}));
@@ -263,7 +267,8 @@ function acpFixture(mode, seen) {
       });
     `,
           mode,
-        ]),
+        ]);
+      },
     });
 }
 
@@ -277,6 +282,15 @@ test('A disconnect after prompt dispatch is a run failure', async (t) => {
   const { job, run } = sample(t);
   job.profile = 'acp-stdio';
   await assert.rejects(run(acpFixture('disconnect', [])), /Provider disconnected during the run/);
+});
+
+test('Antigravity uses the official sandboxed ACP CLI and returns a checked patch', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'antigravity';
+  const seen = [];
+  const result = await run(acpFixture('antigravity', seen));
+  assert.equal(result.exit, 0);
+  assert.equal(seen.length, 1);
 });
 
 test('Each ACP profile ignores foreign progress and late acknowledgements', async (t) => {

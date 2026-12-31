@@ -110,6 +110,14 @@ Install the Claude Code CLI and sign in with `claude` on your Mac. Check `claude
 
 VERITAS passes the task to the installed client through standard input. Claude can read, search and edit files in a disposable checkout. Shell tools, hooks and MCP servers are disabled. VERITAS runs the selected verification command separately and records the patch and test output in Results. The client uses its own login and account limits.
 
+### Google Antigravity
+
+Install the [official Antigravity CLI](https://antigravity.google/docs/getting-started/) and sign into your Google account in `agy`. On the Mac, update the VERITAS coding action and choose **Google Antigravity** under **Assign coding work**. The action starts the CLI using its existing sign-in. It does not supply a Gemini API key. Use the setup check to confirm the CLI and verification command are installed. The sign-in is checked by the CLI when the assignment runs.
+
+VERITAS hands the assignment to Antigravity over the [Agent Client Protocol](https://antigravity.google/docs/ide/extensions/acp/). It prepares a separate checkout and runs the selected verification command after the agent finishes. Use a trusted CLI installation and review the outgoing assignment before approving it. Results include the patch and test output.
+
+For direct Gemini API chat in a shared workspace, see [Connect Google for Gemini](WORKSPACE-CHAT-AND-WORKFLOWS.md#connect-google-for-gemini).
+
 ### Updating and checking the installed action
 
 If you use a Node version manager, select the version you want and check `node -v`, `npm -v` and `command -v node` before installing. Choose an absolute executable path without spaces or colons. The installation records the Node path. Changing versions in a new Terminal window won’t update that path. Reinstall the action before removing the old version. For a project with its own Node requirement, make sure the selected version also supports the project.

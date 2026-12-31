@@ -15,6 +15,7 @@ const acp = {
     '--no-experimental',
   ],
   'grok-build': ['grok', 'agent', '--no-leader', 'stdio'],
+  antigravity: ['agy', 'acp', '--process-per-session', '--sandbox', '--disable-telemetry'],
   'buzz-agent': ['buzz-agent'],
   'buzz-goose': [
     '/Applications/Buzz.app/Contents/Resources/bin/goose-acp',

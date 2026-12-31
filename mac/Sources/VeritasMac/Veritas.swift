@@ -372,8 +372,8 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
               panel.innerHTML = codingControls(db.tasks[0], false);
               const menu = panel.querySelector("#coding-provider");
               const options = Array.from(menu.options, option => option.value);
-              // Builds 8–14 omitted Claude Code. Check the full current picker before comparing defaults.
-              const shared = id => !["claude-code", "pi-cli"].includes(id);
+              // Compare only providers available to the previous build.
+              const shared = id => !["claude-code", "pi-cli", "antigravity"].includes(id);
               const profiles = options.filter(shared);
               const expected = previous ? supported.filter(shared) : supported;
               const actual = previous ? profiles : options;

@@ -116,3 +116,64 @@ test('Library archive and recovery preserve each item and its required links', a
   await synced(page);
   assert.equal(await page.evaluate(id => db.workflows.find(item => item.id === id).archived, ids.workflow), false);
 });
+
+test('Library brief, unavailable template destination and duplicate Action recover in context', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  await signup(page, server.url);
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  await click('Library');
+  await click('Prepare a brief');
+  await page.getByText('Create a task first.', { exact: true }).waitFor();
+  await page.evaluate(() => action('close'));
+
+  await click('My project');
+  await click('New task');
+  await page.locator('.screen [name=title]').fill('Review launch');
+  await click('Create task');
+  await synced(page);
+  await click('Library');
+  await click('Prepare a brief');
+  await page.getByRole('button', { name: /^Review launch · VK-/ }).click();
+  await page.locator('.screen [name=audience]').waitFor();
+  assert.equal(await page.evaluate(() => db.tasks.length), 1);
+  await page.evaluate(() => {
+    action('close');
+    action('close');
+    db.projects.push('Archived launch');
+    const archived = db.projects.length - 1;
+    db.archived = [...(db.archived ?? []), archived];
+    db.templates.push(['Launch checklist', 'Check the launch.', {
+      taskTitle: 'Run the checklist', projectId: archived, kind: 0,
+      assignee: -1, reviewBy: -1, description: '', days: '',
+    }]);
+    commit();
+  });
+  await synced(page);
+  const row = page.locator('.library-row').filter({ hasText: 'Launch checklist' });
+  await row.getByRole('button', { name: 'Use template' }).click();
+  await page.getByText('The template project is unavailable. Choose another project.', { exact: true }).waitFor();
+  const project = page.locator('.screen [name=projectId]');
+  assert.equal(await project.inputValue(), '');
+  assert.equal(await project.evaluate(field => document.activeElement === field), true);
+  await project.selectOption({ label: 'My project' });
+  await click('Create task');
+  await synced(page);
+  assert.equal(await page.evaluate(() => db.tasks.length), 2);
+
+  await click('Library');
+  await click('Actions');
+  await click('Add action');
+  const form = page.locator('.screen form');
+  await form.getByRole('textbox', { name: 'Action name' }).fill('Project records');
+  await form.locator('[name=text]').fill('Read the permitted launch.');
+  await form.getByRole('button', { name: 'Add action', exact: true }).click();
+  await page.getByText('Choose a different action name.', { exact: true }).waitFor();
+  assert.equal(await form.locator('[name=text]').inputValue(), 'Read the permitted launch.');
+  await form.getByRole('textbox', { name: 'Action name' }).fill('Check launch status');
+  await form.getByRole('button', { name: 'Add action', exact: true }).click();
+  await page.getByRole('heading', { name: 'Check launch status', exact: true }).waitFor();
+});
