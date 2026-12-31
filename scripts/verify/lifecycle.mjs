@@ -154,7 +154,7 @@ export function lifecycle({ pulls, runs, pushes = [], readAttempts = () => null,
     index(byBranch, label(pr.headRepository?.nameWithOwner, pr.headRefName), item);
     for (const event of summary.branchActivities) {
       if (event.node_id && ['branch_creation', 'push', 'force_push'].includes(event.kind))
-        index(prByPushId, event.node_id, item);
+        index(prByPushId, event.node_id, { item, event });
     }
   }
 
@@ -217,7 +217,12 @@ export function lifecycle({ pulls, runs, pushes = [], readAttempts = () => null,
           .filter(({ pr }) => during(pr, run.created_at));
         evidence = 'head repository, branch and PR lifetime';
         const exactPush = (prByPushId.get(suite?.push?.id) ?? [])
-          .filter(({ pr }) => during(pr, run.created_at));
+          .filter(({ item, event }) => event.head === run.head_sha &&
+            item.pr.headRefName === run.head_branch && time(event.at) <= time(run.created_at) &&
+            (during(item.pr, event.at) ||
+              (event.kind === 'branch_creation' && time(event.at) <= time(item.pr.createdAt) &&
+                during(item.pr, run.created_at))))
+          .map(({ item }) => item);
         if (exactPush.length) {
           candidates = exactPush;
           evidence = 'check suite push ID and PR branch activity';
@@ -240,6 +245,20 @@ export function lifecycle({ pulls, runs, pushes = [], readAttempts = () => null,
           const revisionMatches = candidates.filter(({ revisions }) => revisions.has(run.head_sha));
           if (revisionMatches.length) candidates = revisionMatches;
         }
+      }
+    }
+    if (!candidates.length && !run.pull_requests?.length && (review || run.event.startsWith('pull_request'))) {
+      const refNumber = /^refs\/pull\/(\d+)\/(?:head|merge)$/.exec(run.head_branch)?.[1];
+      const found = refNumber && byNumber.get(Number(refNumber));
+      if (found && run.repository?.id === found.pr.baseRepository?.databaseId &&
+          run.repository?.id && during(found.pr, run.created_at)) {
+        candidates = [found];
+        evidence = 'GitHub pull request ref';
+      } else if (review) {
+        candidates = (mergeByHead.get(run.head_sha) ?? []).filter(({ pr }) =>
+          run.repository?.id && pr.baseRepository?.databaseId === run.repository.id &&
+          pr.baseRefName === run.head_branch && time(pr.mergedAt) <= time(run.created_at));
+        if (candidates.length) evidence = 'review of exact merge commit';
       }
     }
     if (candidates.length === 1) {

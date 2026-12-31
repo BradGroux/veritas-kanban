@@ -10,6 +10,7 @@ const pull = (number, branch = 'topic') => ({
   headRefOid: 'final',
   headRepository: { nameWithOwner: repo },
   baseRefName: 'main',
+  baseRepository: { databaseId: 123 },
   createdAt: at(5),
   closedAt: at(45),
   mergedAt: at(45),
@@ -104,7 +105,7 @@ test('handles reused branches and SHAs without charging two PRs for the same run
 test('joins the check suite push to the known branch lifetime and keeps incomplete jobs visible', () => {
   const first = pull(1);
   const second = pull(2);
-  const publication = { node_id: 'PSH_ABC', kind: 'branch_creation', at: at(2) };
+  const publication = { node_id: 'PSH_ABC', kind: 'branch_creation', at: at(2), head: 'earlier' };
   const result = lifecycle({
     pulls: [first, second],
     runs: [workflow(7, { status: 'in_progress', run_attempt: 2 })],
@@ -126,4 +127,23 @@ test('joins the check suite push to the known branch lifetime and keeps incomple
   assert.equal(row.activities[0].firstJobStarted, at(15));
   assert.equal(row.activities[0].associatedChecks[0].id, 8);
   assert.equal(other.activities.length, 0);
+});
+
+test('attaches exact GitHub PR refs, merge reviews and delivery delayed beyond close', () => {
+  const pr = pull(17);
+  const activity = { node_id: 'PSH_late', kind: 'push', at: at(13), head: 'earlier' };
+  const { pullRequests: [row], unattributed } = lifecycle({
+    pulls: [pr],
+    runs: [
+      workflow(1, { event: 'dynamic', name: 'Copilot code review', head_branch: 'refs/pull/17/head' }),
+      workflow(2, { event: 'dynamic', name: 'Copilot code review', head_branch: 'main', head_sha: 'merge17', created_at: at(46), updated_at: at(58) }),
+      workflow(3, { created_at: at(47), updated_at: at(58), head_sha: 'earlier' }),
+    ],
+    pushesByNumber: new Map([[17, { candidateActivity: [activity] }]]),
+    readSuite: (run) => run.id === 3 ? { push: { id: activity.node_id } } : null,
+  });
+  assert.deepEqual(row.activities.map(({ association }) => association), [
+    'GitHub pull request ref', 'review of exact merge commit', 'check suite push ID and PR branch activity',
+  ]);
+  assert.equal(unattributed.length, 0);
 });
