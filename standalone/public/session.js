@@ -570,7 +570,6 @@ async function refresh(savedControl) {
     state.version === version &&
     JSON.stringify(state.agentTokens) === JSON.stringify(session.agentTokens) &&
     JSON.stringify(state.invites) === JSON.stringify(session.invites) &&
-    JSON.stringify(state.engines) === JSON.stringify(session.engines) &&
     state.workspaceChatSettings?.revision === session.workspaceChatSettings?.revision
   )
     return;
