@@ -8,7 +8,7 @@ mod watermark;
 pub(super) use admin::invitations;
 pub use admin::{Admin, BrowserSession, Invitation};
 pub use audit_page::{AuditCursor, AuditPage, AuditQuery};
-pub(super) use policy::authorize_board;
+pub(super) use policy::{authorize_board, command_edit_denial};
 pub use watermark::{AccountFence, AuditOutcome, AuthorityWatermark};
 
 use rusqlite::{

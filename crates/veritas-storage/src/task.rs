@@ -344,7 +344,10 @@ impl Store {
             ),
             Edit::Command(command) => {
                 if !veritas_core::access::allowed(&current.role, "edit") {
-                    return Err(TaskError::Denied("Editing access required."));
+                    return Err(identity::command_edit_denial(
+                        &current.role,
+                        command.body["action"].as_str(),
+                    ));
                 }
                 let board = if planning {
                     scope.change(&current, now, old_board.as_ref(), &command)?

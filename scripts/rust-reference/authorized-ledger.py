@@ -116,6 +116,7 @@ SCOPED_OPERATIONS = {"/api/browsers", "/api/revoke-browser", "/api/transfer-sett
 EDIT_DENIALS = {"/api/tasks", "/api/assignments", "/api/links", "/api/room"}
 REVOKED_READS = {"/api/state", "/api/operations", "/api/changes", "/api/connections/capabilities"}
 MACHINE = runpy.run_path(str(HERE / "authorized-grants.py"))
+SCOPED_ROLES = runpy.run_path(str(HERE / "authorized-roles.py"))
 
 
 def body_case(case, route_row):
@@ -132,7 +133,7 @@ def collectible_case(case, route_row):
         return False
     if actor == "team-owner":
         return scenario in {"team-scope", "team-cookie", "team-denied"}
-    if MACHINE["collectible"](case, path):
+    if MACHINE["collectible"](case, path) or SCOPED_ROLES["supported"](case):
         return True
     if actor in ROLES and route_row["auth"] in SESSION_AUTH:
         if scenario == "valid" and path in PEER_READS | ROLE_OPERATIONS | {"/api/logout"}:
@@ -543,7 +544,7 @@ def build_plan(inventory_path=INVENTORY, bindings_path=BINDINGS):
     plans = {
         name: {"sha256": digest((HERE / name).read_bytes()), "engines": ["node", "native"]}
         for name in ("routes.py", "authorized-collect.py", "authorized-grants.py",
-                     "authorized-bodies.py", "authorized-team.mjs", "identity-support.mjs")
+                     "authorized-bodies.py", "authorized-roles.py", "authorized-team.mjs", "identity-support.mjs")
     }
     for row in inventory["routes"]:
         route = key(row)

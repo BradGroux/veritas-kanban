@@ -6,6 +6,22 @@ const REVIEWER: TaskError =
     TaskError::Denied("Reviewers can comment and decide their assigned reviews.");
 const READ_ONLY: TaskError = TaskError::Denied("Viewer access is read-only.");
 
+pub(in crate::task) fn command_edit_denial(role: &str, action: Option<&str>) -> TaskError {
+    // Ordinary workspace commands use the same role messages as board saves.
+    // Task, relationship and plan commands have their own editing boundary.
+    match (
+        role,
+        matches!(
+            action,
+            Some("create" | "replace" | "archive" | "restore" | "backlog" | "board")
+        ),
+    ) {
+        ("viewer", true) => READ_ONLY,
+        ("reviewer", true) => REVIEWER,
+        _ => TaskError::Denied("Editing access required."),
+    }
+}
+
 fn events(value: &Value) -> &[Value] {
     value.as_array().map(Vec::as_slice).unwrap_or(&[])
 }
@@ -128,4 +144,34 @@ pub(in crate::task) fn authorize_board(
         timeline(&prior["events"], &task["events"], actor.slot)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn workspace_command_denials_keep_the_role_message() {
+        for (role, expected) in [
+            (
+                "reviewer",
+                "Reviewers can comment and decide their assigned reviews.",
+            ),
+            ("viewer", "Viewer access is read-only."),
+        ] {
+            for action in [
+                "create", "replace", "archive", "restore", "backlog", "board",
+            ] {
+                assert!(
+                    matches!(command_edit_denial(role, Some(action)), TaskError::Denied(message) if message == expected)
+                );
+            }
+            for action in ["edit", "assign", "add", "remove", "apply-plan", "undo-plan"] {
+                assert!(matches!(
+                    command_edit_denial(role, Some(action)),
+                    TaskError::Denied("Editing access required.")
+                ));
+            }
+        }
+    }
 }

@@ -9,6 +9,7 @@ fallback, redirects, and static and generated assets.
 python3 scripts/rust-reference/authorized-test.py
 python3 scripts/rust-reference/authorized-bodies-test.py
 python3 scripts/rust-reference/authorized-collector-test.py
+python3 scripts/rust-reference/authorized-roles-test.py
 python3 scripts/rust-reference/authorized-ledger.py --summary
 python3 scripts/rust-reference/authorized-ledger.py > "$VK_PRIVATE_EVIDENCE/authorized-plan.json"
 ```
@@ -17,8 +18,8 @@ Run these commands from the repository root. Use the complete ledger to filter
 by route, actual method, actor, scenario or category. The historical inventory
 has status observations for 988 cases. The fixture registry binds 190 cases to
 existing assertions. It records the source SHA-256 and preserves the engine
-scope of each fixture. The loopback collector supports 3,154 cases by default
-and four optional WASM asset cases. The summary identifies the 428 obligations
+scope of each fixture. The loopback collector supports 3,196 cases by default
+and four optional WASM asset cases. The summary identifies the 391 obligations
 that still need an automatic or named fixture.
 
 An empty owner request is a dispatch and validation probe. An HTTP 200 there
@@ -42,7 +43,10 @@ already have changed since the recorded executable.
    The collector checks that authorized changes took effect and that issued
    invites, tokens and browser sessions stop working after revocation. It also
    checks each role's own inbox and settings and separates access to review and
-   recurring work.
+   recurring work. Role denials use real disposable records. The scoped checks
+   cover archived tasks and projects, private notices, unrelated review seats,
+   cross-task history receipts, workflow ownership, and native worker settings.
+   The fixture checks that denied operations leave those records unchanged.
    Reader pause, reader disconnect and token revocation happen before browser
    logout so each failure can be tied to the intended event. The collector
    reuses `routes.py` for isolated service startup and request exchange. It
@@ -158,6 +162,7 @@ the plan and trace tied to the same artifact and source digests.
 | --- | --- |
 | Generate the coverage matrix from the existing inventory | A second route list would drift. Generate the shared checks and keep a small list of action-specific fixture bindings. |
 | Keep saved and current results separate | Copying older matching statuses forward would hide a candidate change. Retain only their sanitized status projections as historical evidence. |
+| Use the existing board messages for workspace role denials | Ordinary workspace changes use the viewer read-only message or the reviewer assignment message. Task, assignment, link and plan commands use their own editing denial. The collector compares the status and error text and checks that denied writes leave the board unchanged. |
 | Distinguish a missing Caller grant from mixed credentials | A browser cookie alone cannot authorize a Caller operation. After scope and version checks, a missing grant returns 401. Combining a Caller grant with a browser cookie is rejected at ingress with 403. This matches standalone and keeps the credential boundary in place. |
 | Use separate owner and peer cases | A single successful owner call cannot establish how another role or credential is constrained. Keep action-specific denials next to valid operations. |
 | Keep application data out of the trace | Raw exchanges and error messages can include private content. Check them inside each fixture and keep only controlled observations. |

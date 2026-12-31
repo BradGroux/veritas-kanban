@@ -28,6 +28,7 @@ LIMITS = LEDGER["LIMITS"]
 SESSION_CHECKS = LEDGER["SESSION_CHECKS"]
 ROLES = LEDGER["ROLES"]
 MACHINE = LEDGER["MACHINE"]
+SCOPED_ROLES = LEDGER["SCOPED_ROLES"]
 TRANSFER_FILE = {
     "format": "veritas-settings", "version": 1,
     "settings": {
@@ -87,6 +88,7 @@ class Fixture:
     def __init__(self, port, reviewer_registry=None):
         self.port = port
         self.machine = MACHINE["MachineGrants"](self, reviewer_registry)
+        self.scoped = SCOPED_ROLES["ScopedRoles"](self)
         self.session = None
         self.setup = None
         self.state = None
@@ -500,6 +502,8 @@ class Fixture:
     def exchange(self, case, row):
         route, actor, scene, method = (case[name] for name in ("route", "actor", "scenario", "actual_method"))
         kind = row["kind"]
+        if SCOPED_ROLES["supported"](case):
+            return self.scoped.exercise(case)
         if MACHINE["collectible"](case, row["path"]):
             self.start_owner()
             return self.machine.exchange(case, row) if self.session else None
@@ -607,6 +611,8 @@ def check_contract(case, current, engine):
         expected = MACHINE["status_contract"](case)
         if expected is not None and status != expected:
             return False
+    if SCOPED_ROLES["supported"](case):
+        return summary.get("scopedRole") is True
     if "effect" in summary:
         if case["route"] == "POST /api/revoke-browser":
             return summary["effect"] and status == (404 if scene == "scoped-denied" else 200)
