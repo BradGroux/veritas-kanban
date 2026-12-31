@@ -11,7 +11,7 @@ const monitorPath = '/api/connections/caller/v1/status';
 const monitor = '<' + monitorPath + '>; rel="monitor"';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { start, credentials } from './support.js';
+import { start, launch, credentials } from './support.js';
 
 test('an independent local caller can propose but only an owner creates the exact task once', async (t) => {
   const s = await start({ VERITAS_DEMO_RUNNER: '1', VERITAS_HARNESS_URL: 'http://127.0.0.1:1' });
@@ -1050,6 +1050,64 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     { event: { ...event, fields: { ...event.fields, subject: 'changed' } } },
     409
   );
+  const watch = { workspace, action: 'arm', id: crypto.randomUUID(), workflow,
+    edition: 1, due: Date.now(), project: 0, watchGrant: grantId,
+    event: { title: 'Preview example', units: 0, ready: false } };
+  const listRuns = () => member('workflow/runs', { workspace, action: 'list', workflow });
+  await member('workflow/runs', { ...watch, watchGrant: receiver.grantId }, 409);
+  await member('workflow/runs', { ...watch, task: 1 }, 403);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const [cookieName, cookieValue] = cookie.split(/=(.*)/s);
+  async function armFromRequests(width, dark) {
+    const context = await browser.newContext({ viewport: { width, height: 820 }, colorScheme: dark ? 'dark' : 'light' });
+    try {
+      await context.addCookies([{ name: cookieName, value: cookieValue, url: s.url }]);
+      const page = await context.newPage();
+      page.setDefaultTimeout(7500);
+      await page.goto(s.url);
+      await page.waitForSelector('header');
+      await page.evaluate(dark => {
+        if (isDark(db) !== dark) action('theme');
+        go('settings');
+      }, dark);
+      await page.getByRole('button', { name: 'Access', exact: true }).click();
+      const connections = page.locator('vk-callers:not([data-inbox])');
+      await connections.getByRole('button', { name: 'View connections', exact: true }).press('Enter');
+      await connections.getByRole('button', { name: 'View requests', exact: true }).last().press('Enter');
+      await connections.getByRole('button', { name: 'Watch for approved webhook', exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Review approved order', exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Preview workflow', exact: true }).press('Enter');
+      await page.locator('[data-schedules]').getByRole('button', { name: 'Watch for approved webhook', exact: true }).press('Enter');
+      await page.getByText('Review approved order · Edition 1 · armed', { exact: true }).first().waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const [record] = await listRuns();
+      assert.equal(record.status, 'armed');
+      return record.id;
+    } finally { await context.close(); }
+  }
+  const watchId = await armFromRequests(1280, false);
+  const duplicateWatchId = await armFromRequests(390, true);
+  const followUp = { ...event, id: 'new-order-2', at: Date.now(),
+    fields: { ...event.fields, subject: 'Follow-up order', rev } };
+  const proposed = await caller('event', { event: followUp });
+  assert.equal((await listRuns()).find(row => row.id === watchId).status, 'armed');
+  const followUpPreview = await owner('preview', { grantId, job: proposed.id });
+  await owner('accept', { reason: 'Verified the follow-up', grantId, job: proposed.id, revision: followUpPreview.revision });
+  await s.restart();
+  let runRows;
+  for (let attempt = 0; attempt < 18; attempt++) {
+    runRows = await listRuns();
+    if (runRows.some(row => row.id === watchId && row.status === 'complete')) break;
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  const triggered = runRows.find(row => row.id === watchId);
+  assert.equal(triggered.status, 'complete');
+  assert.deepEqual(triggered.webhook, { grantId, job: proposed.id });
+  assert.equal(triggered.run.result, 'Follow-up order');
+  assert.equal(runRows.find(row => row.id === duplicateWatchId).status, 'armed');
+  await member('workflow/runs', { ...run, id: crypto.randomUUID(), task: triggered.task,
+    due: Date.now(), webhook: triggered.webhook }, 409);
   await owner('revoke', { grantId });
   await owner('workflowInput',inputs,403);
   await caller('event', { event }, 401);

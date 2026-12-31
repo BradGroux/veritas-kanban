@@ -47,7 +47,9 @@ export function openAutomation(webhook, library) {
     report = find('[data-report]'),
     status = find('[role=status]');
   const workspaceKey = homeKey('workflow-preview');
-  const key = library ? workspaceKey + ':' + JSON.stringify([library.source, saved?.id, saved?.editions.length, historical?.edition, library.task, library.project]) : workspaceKey;
+  const previewScope = library && [library.source, saved?.id, saved?.editions.length, historical?.edition, library.task, library.project];
+  if (library?.watchGrant) previewScope.push(library.watchGrant);
+  const key = previewScope ? workspaceKey + ':' + JSON.stringify(previewScope) : workspaceKey;
   const access = () => [homeKey('workflow-preview') === workspaceKey ? key : '', db.accounts[me].role, db.boardOnly === true];
   const selectedTask = activeTasks().find(task => task.id === library?.task && !task.bin);
   const taskSample = selectedTask && workflowInput(db, 'task', selectedTask, selectedTask.p);
@@ -71,6 +73,7 @@ export function openAutomation(webhook, library) {
     task: selectedTask,
     project: library.project,
     sample,
+    watchGrant: library.watchGrant,
     webhook: webhook && { grantId: webhook.grantId, job: webhook.job },
     confirmed: (!webhook || selected?.trigger === "webhook") && run?.state.status === 'complete' &&
       JSON.stringify(flow) === JSON.stringify(saved.editions.at(-1)),
@@ -286,7 +289,8 @@ export function openAutomation(webhook, library) {
     box.hidden = trigger === 'manual';
     if (box.hidden) return;
     if (trigger === 'webhook' && (!webhook || !localProviderOwner())) {
-      text(box, 'Open a completed webhook request in Settings → Access to use its task. You can also enter example values below.');
+      text(box, library?.watchGrant ? 'Use example values to preview the saved edition. The live run will use the approved task.' :
+        'Open a completed webhook request in Settings → Access to use its task. You can also enter example values below.');
       return;
     }
     const label = document.createElement('label');

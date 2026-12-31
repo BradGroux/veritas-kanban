@@ -494,5 +494,28 @@ export function connectionHost(dir, store, engines = [], capacity) {
     check(result, 'Receipt unavailable.', 404);
     return result;
   }
-  return { owner, caller, worker: briefs.exchange, close: runs.close };
+  function webhookWatch(actor, grantId, project, board, watch, used) {
+    if (actor.role !== 'owner') return { unavailable: true };
+    let grant;
+    try { grant = runs.manage(actor, 'inspect', grantId); }
+    catch (error) {
+      if (error.status === 409) return { unavailable: true };
+      throw error;
+    }
+    if (!grant.source || !grant.approval || Number(grant.project) !== project ||
+        grant.state === 'revoked' || grant.expires <= Date.now() ||
+        (watch && watch.watchGeneration !== grant.generation)) return { unavailable: true };
+    if (!watch) return grant.state === 'active' && !grant.pausedAll
+      ? { generation: grant.generation } : { unavailable: true };
+    if (grant.state !== 'active' || grant.pausedAll) return {};
+    for (const receipt of runs.workflowReceipts(grantId, actor.id, watch.due)) {
+      const match = /^VK-(\d+)@\d+$/.exec(receipt.result);
+      if (!match || used(receipt.id)) continue;
+      const task = board.tasks.find(item => item.id === Number(match[1]));
+      const event = workflowInput(board, 'webhook', task, project);
+      if (event) return { event, task: task.id, job: receipt.id };
+    }
+    return {};
+  }
+  return { owner, caller, webhookWatch, worker: briefs.exchange, close: runs.close };
 }

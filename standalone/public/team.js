@@ -1069,6 +1069,27 @@ customElements.define("vk-callers", class extends HTMLElement {
       parent.replaceChildren();
       message.textContent = entries.length ? "Requests for this connection" : "No requests yet.";
       const reload=()=>requests(parent,grantId,before,app);
+      const webhookWorkflows = () => (db.workflows ?? []).filter(item => !item.archived && item.editions.at(-1).trigger === "webhook");
+      if (!before && app.source && app.state === "active" && !app.pausedAll && webhookWorkflows().length) {
+        button(controls(parent), "Watch for approved webhook", async () => {
+          const { openAutomation } = await import("./automation-editor.js");
+          if (!ready()) return;
+          show("Webhook workflows", '<div class="library-form stack"><p>Choose a saved workflow for the next request you approve from this connection.</p><div data-watch-workflows class="wrap"></div></div>');
+          const choices = screens.at(-1).content.querySelector("[data-watch-workflows]");
+          for (const record of webhookWorkflows()) {
+            const choice = document.createElement("button");
+            choice.type = "button";
+            choice.className = "border";
+            choice.textContent = record.editions.at(-1).name;
+            choice.onclick = () => {
+              const latest = webhookWorkflows().find(item => item.id === record.id);
+              if (latest) openAutomation(undefined, { source: "webhook-watch", record: latest, project: Number(app.project), watchGrant: grantId });
+              else toast("This workflow is unavailable.");
+            };
+            choices.append(choice);
+          }
+        });
+      }
       for (const row of entries) {
         const line = controls(parent);
         const label = document.createElement("span");
@@ -1129,11 +1150,11 @@ customElements.define("vk-callers", class extends HTMLElement {
             const {openAutomation}=await import("./automation-editor.js");
             if(ready()) openAutomation(webhook);
           });
-          if (db.workflows?.some(item => !item.archived && item.editions.at(-1).trigger === "webhook"))
+          if (webhookWorkflows().length)
             button(line, "Choose saved workflow", async () => {
               const { openAutomation } = await import("./automation-editor.js");
               if (!ready()) return;
-              const rows = db.workflows.filter(item => !item.archived && item.editions.at(-1).trigger === "webhook");
+              const rows = webhookWorkflows();
               show("Webhook workflows", `<div class="library-form">${rows.map(item =>
                 `<button type="button" class="border" data-receipt-workflow="${esc(item.id)}">${esc(item.editions.at(-1).name)}</button>`
               ).join("")}</div>`);

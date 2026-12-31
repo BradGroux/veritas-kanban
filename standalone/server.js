@@ -195,8 +195,12 @@ const workflowProvider = workflowEngine && workflowAgentLimit > 0 ? {
     return result?.reply;
   },
 } : undefined;
+function connectionsService() {
+  return (localConnections ??= connectionHost(dir, store, Object.keys(engines), () => dispatcher?.capacity() ?? { unverified: true }));
+}
 function workflowService() {
-  return (scheduledWorkflows ??= workflowSchedule(dir, store, Date.now, workflowProvider));
+  return (scheduledWorkflows ??= workflowSchedule(dir, store, Date.now, workflowProvider,
+    (...args) => connectionsService().webhookWatch(...args)));
 }
 let dispatcher, followRex;
 async function complete({ engine, provider, messages, bounded }, signal, _ticket, waiting, progress) {
@@ -733,11 +737,12 @@ async function handle(req, res) {
       check(!remote && u.role === "owner", "Check the receipt from the host as owner.", 403);
       check(data.webhook && typeof data.webhook.grantId === "string" && typeof data.webhook.job === "string",
         "Choose an approved webhook receipt.");
-      localConnections ??= connectionHost(dir, store, Object.keys(engines), () => dispatcher?.capacity() ?? { unverified: true });
-      source = await localConnections.owner(u, key, {
+      source = await connectionsService().owner(u, key, {
         command: "workflowInput", grantId: data.webhook.grantId, job: data.webhook.job, includeSource: true,
       });
     }
+    if (data.watchGrant !== undefined)
+      check(!remote && u.role === "owner", "Watch a webhook from the host as owner.", 403);
     const result = service.handle(u, data, source);
     if (["schedule", "arm", "webhook"].includes(data.action)) service.tick();
     void service.dispatch().catch(() => console.error("Workflow model step could not be recorded."));
@@ -756,8 +761,7 @@ async function handle(req, res) {
   }
   if (action === "connections/owner") {
     check(!remote && u.role === "owner" && data.workspace === store.workspace && data.version === 1, "Local owner and version 1 required.", 403);
-    localConnections ??= connectionHost(dir,store,Object.keys(engines),()=>dispatcher?.capacity() ?? {unverified:true});
-    const result = await localConnections.owner(u,key,data);
+    const result = await connectionsService().owner(u,key,data);
     if (data.command === "accept" && result.status === "succeeded") notify();
     return json(result);
   }

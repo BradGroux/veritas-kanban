@@ -20,6 +20,7 @@ const schedule = z.object({
   approver: id.optional(),
   liveAgent: z.literal(true).optional(),
   webhook: z.strictObject({ grantId: id, job: id }).optional(),
+  watchGrant: id.optional(),
   event: z.strictObject({ title: z.string(), units: z.number(), ready: z.boolean() }),
 });
 const runStates = ['scheduled', 'armed', 'wait', 'approval', 'complete', 'cancelled', 'expired', 'rejected', 'failed', 'agent', 'dispatching', 'uncertain'];
@@ -34,8 +35,18 @@ export function validWorkflowRun(row, accounts) {
     if (row.id !== record.id || row.actor !== record.actor || row.workflow !== record.workflow ||
         row.status !== record.status || request.id !== record.id || request.workflow !== record.workflow ||
         record.definition.edition !== request.edition || record.approver !== request.approver ||
-        record.project !== request.project || record.task !== request.task || record.liveAgent !== request.liveAgent ||
+        record.project !== request.project || record.liveAgent !== request.liveAgent ||
         !accounts.has(record.actor) || (record.approver && !accounts.has(record.approver))) return false;
+    if (request.watchGrant) {
+      if (record.initiation !== 'arm' || record.definition.trigger !== 'webhook' ||
+          request.task !== undefined || request.project === undefined || request.webhook ||
+          record.watchGrant !== request.watchGrant || !Number.isSafeInteger(record.watchGeneration) || record.watchGeneration < 1)
+        return false;
+      if (record.webhook) {
+        if (record.webhook.grantId !== request.watchGrant || !id.safeParse(record.webhook.job).success ||
+            !Number.isSafeInteger(record.task) || record.task < 0) return false;
+      } else if (record.task !== undefined) return false;
+    } else if (record.task !== request.task || record.watchGrant) return false;
     simulate(record.definition, record.event, []);
     return Number.isSafeInteger(record.revision) && record.revision > 0 &&
       Array.isArray(record.events) && record.events.length > 0;
@@ -48,7 +59,7 @@ const decision = z.object({
 const canRun = (role) => ['owner', 'admin', 'member'].includes(role);
 const canManage = (role) => ['owner', 'admin'].includes(role);
 
-export function workflowSchedule(dir, store, now = Date.now, provider) {
+export function workflowSchedule(dir, store, now = Date.now, provider, webhookWatch) {
   const db = new DatabaseSync(join(dir, 'workflow-runs.sqlite'));
   db.exec(`PRAGMA busy_timeout=2000;
     CREATE TABLE IF NOT EXISTS runs (
@@ -155,13 +166,30 @@ export function workflowSchedule(dir, store, now = Date.now, provider) {
             record.status = 'expired';
             record.events.push({ at: time, action: 'Event watch expired' });
           } else {
-            const observed = observe(record, board);
-            if (!observed.event || observed.fingerprint === record.baseline) {
+            const watched = record.watchGrant && webhookWatch?.(
+              { id: record.actor, role }, record.watchGrant, record.project, board, record,
+              job => usedReceipt.get(store.workspace, record.workflow, record.watchGrant, job),
+            );
+            if (record.watchGrant && (!watched || watched.unavailable)) {
+              record.status = 'cancelled';
+              record.events.push({ at: time, action: 'Webhook connection no longer available' });
+              record.revision++;
+              persist(record);
+              continue;
+            }
+            const observed = watched || observe(record, board);
+            if (!observed.event || (!watched && observed.fingerprint === record.baseline)) {
               record.checkAfter = time + 15000;
               persist(record);
               continue;
             }
-            record.events.push({ at: time, action: record.definition.trigger === 'agent' ? 'Agent result observed' : 'Task change observed' });
+            if (watched) {
+              record.task = watched.task;
+              record.webhook = { grantId: record.watchGrant, job: watched.job };
+              record.events.push({ at: time, action: 'Approved webhook receipt used' });
+            } else {
+              record.events.push({ at: time, action: record.definition.trigger === 'agent' ? 'Agent result observed' : 'Task change observed' });
+            }
             startRecord(record, time, observed.event);
           }
         } else if (record.status !== 'scheduled' && time >= record.run.started + 3600000) {
@@ -206,7 +234,15 @@ export function workflowSchedule(dir, store, now = Date.now, provider) {
         const item = board.workflows?.find(item => item.id === raw.workflow && !item.archived);
         const definition = item?.editions.at(-1);
         check(definition?.edition === raw.edition, 'The saved edition changed. Reopen the workflow.', 409);
-        if (action === 'webhook') {
+        let watchGeneration;
+        if (raw.watchGrant) {
+          check(action === 'arm' && role === 'owner' && definition.trigger === 'webhook' &&
+            raw.project !== undefined && raw.task === undefined && !raw.webhook,
+            'Choose a saved webhook workflow and an active connection as owner.', 403);
+          const watch = webhookWatch?.({ id: user.id, role }, raw.watchGrant, raw.project, board);
+          check(watch && Number.isSafeInteger(watch.generation), 'Resume the webhook connection first.', 409);
+          watchGeneration = watch.generation;
+        } else if (action === 'webhook') {
           check(definition.trigger === 'webhook' && verifiedWebhook && raw.webhook && raw.task === verifiedWebhook.task &&
             raw.project === verifiedWebhook.project, 'Choose an approved webhook receipt.', 403);
           check(!usedReceipt.get(store.workspace, raw.workflow, raw.webhook.grantId, raw.webhook.job),
@@ -233,13 +269,13 @@ export function workflowSchedule(dir, store, now = Date.now, provider) {
         try { simulate(definition, event, []); }
         catch (error) { check(false, error.message); }
         const record = {
-          ...request, request, event, actor: user.id, definition, initiation: action,
+          ...request, request, ...(watchGeneration ? { watchGeneration, due: time } : {}), event, actor: user.id, definition, initiation: action,
           ...(raw.liveAgent ? { providerId: provider.id } : {}),
           status: action === 'arm' ? 'armed' : 'scheduled', revision: 1,
-          events: [{ at: time, actor: user.id, action: action === 'arm' ? 'Watching task' : action === 'webhook' ? 'Approved webhook receipt used' : 'Scheduled' }],
+          events: [{ at: time, actor: user.id, action: action === 'arm' ? (watchGeneration ? 'Watching for an approved webhook' : 'Watching task') : action === 'webhook' ? 'Approved webhook receipt used' : 'Scheduled' }],
         };
         if (action === 'arm') {
-          record.baseline = observe(record, board).fingerprint;
+          if (!watchGeneration) record.baseline = observe(record, board).fingerprint;
           record.checkAfter = time;
         }
         insert.run(record.id, store.workspace, record.workflow, record.actor, record.checkAfter ?? record.due, record.status, JSON.stringify(record));
