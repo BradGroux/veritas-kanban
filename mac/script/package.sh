@@ -5,6 +5,13 @@ cd "$(dirname "$0")/.."
 channel="${1:?Specify direct or store}"
 app="${2:?Supply the full path from build_and_run.sh --release}"
 [[ "$app" == "$PWD"/dist/release.*/VERITAS.app && -d "$app" ]]
+# An explicit request keeps the default Store workflow unchanged.
+timestamp=
+if (( $# > 2 )); then
+  [[ $# == 3 && "$channel" == store && "$3" == --timestamp ]] ||
+    { echo "Only store accepts an optional --timestamp." >&2; exit 2; }
+  timestamp=--timestamp
+fi
 out="$(dirname "$app")"
 [[ ! -e "$out/submission.zip" && ! -e "$out/VERITAS.pkg" && ! -e "$app/Contents/embedded.provisionprofile" ]] ||
   { echo "Use a fresh release build for each channel." >&2; exit 1; }
@@ -61,11 +68,20 @@ store)
     echo "Store staging contains download metadata (91109)" >&2
     exit 1
   fi
-  codesign --force --options runtime --entitlements "$out/store.plist" --sign "$STORE_APPLICATION" "$app"
+  codesign --force --options runtime ${timestamp:+"$timestamp"} --entitlements "$out/store.plist" --sign "$STORE_APPLICATION" "$app"
   codesign --verify --strict "$app"
   check_readable
-  productbuild --component "$app" /Applications --sign "$STORE_INSTALLER" "$out/VERITAS.pkg"
-  pkgutil --check-signature "$out/VERITAS.pkg"
+  if [[ -n "$timestamp" ]]; then
+    for arch in arm64 x86_64; do
+      LC_ALL=C codesign -dvvv --arch "$arch" "$app" 2>&1 | grep '^Timestamp=.'
+    done
+  fi
+  productbuild ${timestamp:+"$timestamp"} --component "$app" /Applications --sign "$STORE_INSTALLER" "$out/VERITAS.pkg"
+  signature=$(LC_ALL=C pkgutil --check-signature "$out/VERITAS.pkg")
+  printf '%s\n' "$signature"
+  if [[ -n "$timestamp" ]]; then
+    grep -F 'Signed with a trusted timestamp on:' <<< "$signature"
+  fi
   ;;
 *) exit 2 ;;
 esac
