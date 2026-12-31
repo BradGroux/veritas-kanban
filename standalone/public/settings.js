@@ -1353,19 +1353,20 @@ customElements.define(
           plan = await browserBoard.preview(input.files[0], session);
           if (plan.sourceWorkspace === session.workspace)
             this.parentElement.querySelector("vk-storage-status")?.checked(plan.created);
-          note.textContent =
-            "Backup checked · " +
-            new Date(plan.created).toLocaleString() +
-            " · " +
-            plan.projects +
-            " projects · " +
-            plan.tasks +
-            " tasks · " +
-            plan.changes +
-            " history entries · " + plan.recordings + " recordings. ";
+          const count = (n, one, many = one + "s") =>
+            n + " " + (n === 1 ? one : many);
+          note.textContent = [
+            "Backup checked",
+            new Date(plan.created).toLocaleString(),
+            count(plan.projects, "project"),
+            count(plan.tasks, "task"),
+            count(plan.changes, "history entry", "history entries"),
+            count(plan.recordings, "recording"),
+          ].join(" · ") + ". ";
           if (session.revision !== 1 || session.restoredAt)
-            note.textContent +=
-              "Use a new browser profile or a fresh personal installation to restore.";
+            note.textContent += window.veritasBuild
+              ? "This board already has saved data. Restore the backup on a fresh personal board."
+              : "Use a new browser profile to restore the backup on a fresh personal board.";
           else {
             note.textContent +=
               "Restore only a file you trust. This replaces the starter board and reloads the app.";

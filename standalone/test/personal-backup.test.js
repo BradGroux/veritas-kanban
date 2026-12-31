@@ -108,6 +108,15 @@ test("personal backup restores saved work offline, preserves history and protect
     "vk-backup [role=status]:has-text('Use a new browser')",
   );
   await p.waitForSelector("vk-storage-status:has-text('Last checked backup')");
+  const summary = p.locator("vk-backup [role=status]");
+  assert.match(await summary.innerText(), /1 task · \d+ history entries · 0 recordings\./);
+  await p.evaluate(() => {
+    window.veritasBuild = { channel: "direct", number: 20 };
+  });
+  await p.setInputFiles("vk-backup input", file);
+  await p.waitForSelector("vk-backup [role=status]:has-text('already has saved data')");
+  assert.doesNotMatch(await summary.innerText(), /browser profile/);
+  assert.equal(await p.locator("vk-backup button.primary").isVisible(), false);
   const dest = await fresh();
   await settings(dest);
   await dest.context().setOffline(true);
