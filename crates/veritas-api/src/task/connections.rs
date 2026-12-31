@@ -463,7 +463,9 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
     let path = parts.uri.path();
     let headers = &parts.headers;
     let workspace = validate_request(&preview, headers).await?;
-    if remote(&preview, headers) || headers.contains_key(header::COOKIE) {
+    if remote(&preview, headers)
+        || (headers.contains_key(header::COOKIE) && headers.contains_key(CALLER_CODE))
+    {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
             "Caller grants require the local caller endpoint.",
@@ -476,6 +478,9 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
         )
     })?;
     let doc: Value = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
+    if !doc.is_object() {
+        return Err(INVALID);
+    }
     let doc = wire::envelope(path, doc)?;
     scope(&doc, workspace)?;
     if doc["workspace"] != workspace.to_string() || doc["version"].as_f64() != Some(1.0) {

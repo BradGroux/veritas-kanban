@@ -427,3 +427,5 @@ export async function capture() {
     await rm(dir, { recursive: true, force: true });
   }
 }
+
+export { certificate, connection, proxy, transport };

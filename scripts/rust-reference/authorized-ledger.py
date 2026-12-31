@@ -7,10 +7,12 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import runpy
 import sys
 from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
+BODIES = runpy.run_path(str(HERE / "authorized-bodies.py"))
 INVENTORY = HERE.parents[1] / "docs/v7/rust/routes.json"
 BINDINGS = HERE / "authorized-fixtures.json"
 ROLES = ("owner", "admin", "member", "reviewer", "viewer")
@@ -113,6 +115,13 @@ ROLE_DENIALS = ROLE_WRITES | {"/api/audit", "/api/connections/owner", "/api/conn
 SCOPED_OPERATIONS = {"/api/browsers", "/api/revoke-browser", "/api/transfer-settings"}
 EDIT_DENIALS = {"/api/tasks", "/api/assignments", "/api/links", "/api/room"}
 REVOKED_READS = {"/api/state", "/api/operations", "/api/changes", "/api/connections/capabilities"}
+MACHINE = runpy.run_path(str(HERE / "authorized-grants.py"))
+
+
+def body_case(case, route_row):
+    return (case["route"].split(" ", 1)[1] not in HOST_ACTIONS
+            and (case["route"], case["actor"], case["scenario"]) not in LIMITS
+            and BODIES["supported"](case, route_row))
 
 
 def collectible_case(case, route_row):
@@ -121,6 +130,10 @@ def collectible_case(case, route_row):
     path = route.split(" ", 1)[1]
     if actor != "anonymous" and path in HOST_ACTIONS:
         return False
+    if actor == "team-owner":
+        return scenario in {"team-scope", "team-cookie", "team-denied"}
+    if MACHINE["collectible"](case, path):
+        return True
     if actor in ROLES and route_row["auth"] in SESSION_AUTH:
         if scenario == "valid" and path in PEER_READS | ROLE_OPERATIONS | {"/api/logout"}:
             return path != "/api/reviews" or actor != "viewer"
@@ -529,7 +542,8 @@ def build_plan(inventory_path=INVENTORY, bindings_path=BINDINGS):
     probes = inventory["localProbes"]
     plans = {
         name: {"sha256": digest((HERE / name).read_bytes()), "engines": ["node", "native"]}
-        for name in ("routes.py", "authorized-collect.py")
+        for name in ("routes.py", "authorized-collect.py", "authorized-grants.py",
+                     "authorized-bodies.py", "authorized-team.mjs", "identity-support.mjs")
     }
     for row in inventory["routes"]:
         route = key(row)
@@ -606,7 +620,7 @@ def build_plan(inventory_path=INVENTORY, bindings_path=BINDINGS):
     historical(plan, probes)
     plan["collectorCases"] = {
         slug: True for slug, case in cases.items()
-        if collectible_case(case, routes[case["route"]])
+        if collectible_case(case, routes[case["route"]]) or body_case(case, routes[case["route"]])
     }
     plan["planSha256"] = digest(json.dumps(plan, sort_keys=True, separators=(",", ":")).encode())
     return plan

@@ -7,6 +7,7 @@ fallback, redirects, and static and generated assets.
 
 ```sh
 python3 scripts/rust-reference/authorized-test.py
+python3 scripts/rust-reference/authorized-bodies-test.py
 python3 scripts/rust-reference/authorized-collector-test.py
 python3 scripts/rust-reference/authorized-ledger.py --summary
 python3 scripts/rust-reference/authorized-ledger.py > "$VK_PRIVATE_EVIDENCE/authorized-plan.json"
@@ -16,8 +17,8 @@ Run these commands from the repository root. Use the complete ledger to filter
 by route, actual method, actor, scenario or category. The historical inventory
 has status observations for 988 cases. The fixture registry binds 190 cases to
 existing assertions. It records the source SHA-256 and preserves the engine
-scope of each fixture. The loopback collector supports 2,476 cases by default
-and two optional WASM asset cases. The summary identifies the 1,074 obligations
+scope of each fixture. The loopback collector supports 3,154 cases by default
+and four optional WASM asset cases. The summary identifies the 428 obligations
 that still need an automatic or named fixture.
 
 An empty owner request is a dispatch and validation probe. An HTTP 200 there
@@ -46,6 +47,24 @@ already have changed since the recorded executable.
    logout so each failure can be tied to the intended event. The collector
    reuses `routes.py` for isolated service startup and request exchange. It
    records an upgrade separately from WebSocket frame and close checks.
+   For machine access it issues local Caller grants, claims an owner-approved
+   brief worker ticket, and opens a review round against a temporary registry.
+   It checks named Caller operations, approval prerequisites, signed event
+   delivery, and explicitly shared attachments. Stale or revoked grant tests
+   replay the original credential after invalidation.
+   Request size checks use separate servers with 8 MiB and 9 MiB settings.
+   A padded JSON array must reach object validation at the exact limit.
+   One byte over must fail with the size error, including chunked transfers.
+   Keep the valid full-size object tests in `body-limits.mjs` as a separate
+   positive check. The Caller budget is 128 KiB. The higher save limit only
+   applies to authenticated save and workspace requests.
+   For team requests the collector uses the existing private HTTPS proxy,
+   a one-day certificate trusted by that client alone and two fresh team
+   installations. It checks secure cookies, a signed-in owner read, and the
+   rejection of foreign workspace IDs without changing the board revision.
+   The team-scope observation records the rejection status. Agent, Personal
+   and owner connection cases also require denial on the correct team.
+   Supply OpenSSL on the local system path for this fixture.
 3. Follow the exact source anchors in `authorized-fixtures.json` for the
    existing browser, storage and provider fixtures. Use the existing client
    case manifest to select retained tests. Some source bindings cover one
@@ -77,13 +96,6 @@ already have changed since the recorded executable.
    expectation. Update the ledger for approved engine-specific contracts and
    verify the cases against the new plan.
 
-```sh
-python3 scripts/rust-reference/authorized-ledger.py \
-  --observations "$VK_PRIVATE_EVIDENCE/authorized-observations.json" \
-  --require-complete \
-  > "$VK_PRIVATE_EVIDENCE/authorized-result.json"
-```
-
 Use `--list` to see the automatic case IDs without starting any processes.
 Repeat `--route` for a route smoke run or `--case` for specific operations.
 Include `--wasm-enabled` when checking
@@ -95,8 +107,8 @@ dedicated synthetic fixtures.
 python3 scripts/rust-reference/authorized-collect.py --list
 python3 scripts/rust-reference/authorized-collect.py \
   --native /absolute/path/to/vk \
-  --case 'POST /api/recurring|admin|valid' \
-  --case 'POST /api/recurring|member|role-denied' \
+  --case 'POST /api/connections/caller|owner|wrong-credential-class' \
+  --case 'POST /api/connections/caller|caller-grant|mixed-browser-credential' \
   > "$VK_PRIVATE_EVIDENCE/authorized-smoke.json"
 python3 scripts/rust-reference/authorized-collect.py --all \
   --native /absolute/path/to/vk \
@@ -108,7 +120,14 @@ sanitized envelope for the cases it exercised. For additional fixtures using
 the same artifact digests and plan SHA-256, append their observations to the
 private envelope. The ledger rejects duplicates and outdated plans.
 
-The last command exits with status 1 for any unresolved case. Invalid trace
+```sh
+python3 scripts/rust-reference/authorized-ledger.py \
+  --observations "$VK_PRIVATE_EVIDENCE/authorized-observations.json" \
+  --require-complete \
+  > "$VK_PRIVATE_EVIDENCE/authorized-result.json"
+```
+
+The reconciliation command exits with status 1 for any unresolved case. Invalid trace
 input returns status 2 and omits the input contents from the error message.
 
 ## Trace format
@@ -139,6 +158,9 @@ the plan and trace tied to the same artifact and source digests.
 | --- | --- |
 | Generate the coverage matrix from the existing inventory | A second route list would drift. Generate the shared checks and keep a small list of action-specific fixture bindings. |
 | Keep saved and current results separate | Copying older matching statuses forward would hide a candidate change. Retain only their sanitized status projections as historical evidence. |
+| Distinguish a missing Caller grant from mixed credentials | A browser cookie alone cannot authorize a Caller operation. After scope and version checks, a missing grant returns 401. Combining a Caller grant with a browser cookie is rejected at ingress with 403. This matches standalone and keeps the credential boundary in place. |
 | Use separate owner and peer cases | A single successful owner call cannot establish how another role or credential is constrained. Keep action-specific denials next to valid operations. |
 | Keep application data out of the trace | Raw exchanges and error messages can include private content. Check them inside each fixture and keep only controlled observations. |
 | Treat first-party native additions as engine-specific | A button or wire route that only exists on one engine has its own contract. An unexpected difference in a shared route still requires review. |
+| Check request parsing on separate temporary hosts | Sending full-size action objects could change the workspace. A rejected array tests the inclusive parser boundary without triggering actions or invalidating later sessions. Keep separate tests for successful full-size saves. |
+| Reuse the reference HTTPS proxy for both team hosts | Forwarded headers alone cannot establish TLS. Verify the local TLS connection and secure cookies while limiting trust to one disposable client. |

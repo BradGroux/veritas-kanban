@@ -16,6 +16,7 @@ from uuid import uuid4
 
 HERE = Path(__file__).resolve().parent
 LEDGER = runpy.run_path(str(HERE / "authorized-ledger.py"))
+BODIES = LEDGER["BODIES"]
 ROUTES = runpy.run_path(str(HERE / "routes.py"))
 ROOT = HERE.parents[1]
 INVENTORY = LEDGER["INVENTORY"]
@@ -26,6 +27,7 @@ MEMBER = {"username": "route-peer", "name": "Route Peer",
 LIMITS = LEDGER["LIMITS"]
 SESSION_CHECKS = LEDGER["SESSION_CHECKS"]
 ROLES = LEDGER["ROLES"]
+MACHINE = LEDGER["MACHINE"]
 TRANSFER_FILE = {
     "format": "veritas-settings", "version": 1,
     "settings": {
@@ -82,8 +84,9 @@ def need_owner(case):
 
 
 class Fixture:
-    def __init__(self, port):
+    def __init__(self, port, reviewer_registry=None):
         self.port = port
+        self.machine = MACHINE["MachineGrants"](self, reviewer_registry)
         self.session = None
         self.setup = None
         self.state = None
@@ -119,6 +122,9 @@ class Fixture:
             actor = state["accounts"][slot]["id"]
         if isinstance(actor, str) and isinstance(workspace := state.get("workspace"), str):
             self.session = {**headers, "X-Veritas-User": actor, "X-Veritas-Workspace": workspace}
+
+    def request(self, *args, **fields):
+        return ROUTES["exchange"](*args, **fields)
 
     def call(self, path, body=None, headers=None):
         return ROUTES["exchange"](
@@ -494,6 +500,9 @@ class Fixture:
     def exchange(self, case, row):
         route, actor, scene, method = (case[name] for name in ("route", "actor", "scenario", "actual_method"))
         kind = row["kind"]
+        if MACHINE["collectible"](case, row["path"]):
+            self.start_owner()
+            return self.machine.exchange(case, row) if self.session else None
         if need_owner(case):
             self.start_owner()
         if (route, actor, scene) in SESSION_CHECKS and route == "POST /api/setup":
@@ -592,6 +601,12 @@ def check_contract(case, current, engine):
     summary, payload, cookie = current
     status = summary["status"]
     scene = case["scenario"]
+    if case["actor"] in MACHINE["MACHINE_ACTORS"] or scene == "wrong-credential-class" and (
+        MACHINE["machine_path"](case["route"].split(" ", 1)[1])
+    ):
+        expected = MACHINE["status_contract"](case)
+        if expected is not None and status != expected:
+            return False
     if "effect" in summary:
         if case["route"] == "POST /api/revoke-browser":
             return summary["effect"] and status == (404 if scene == "scoped-denied" else 200)
@@ -661,16 +676,36 @@ def collect(plan, rows, selected, node, native):
         binary = temp / "vk"
         shutil.copy2(native, binary)
         artifacts = {"node": reference_digest(node), "native": sha256(binary.read_bytes()).hexdigest()}
-        fixtures = {
-            "node": Fixture(stack.enter_context(ROUTES["local_server"](ROOT, node, False))),
-            "native": Fixture(stack.enter_context(ROUTES["local_server"](ROOT, binary, True))),
-        }
+        team = sorted(slug for slug, case in selected.items() if case["actor"] == "team-owner")
+        if team:
+            result = subprocess.run(
+                [node, HERE / "authorized-team.mjs", binary, json.dumps(team)],
+                cwd=temp, env={"HOME": str(temp), "PATH": "/usr/bin:/bin", "LANG": "C"},
+                capture_output=True, check=True,
+            )
+            output.extend(json.loads(result.stdout))
+            selected = {slug: case for slug, case in selected.items() if slug not in team}
+        fixtures = {}
+        needs_registry = any(
+            case["route"] == "POST " + MACHINE["REVIEWER"]
+            and MACHINE["collectible"](case, MACHINE["REVIEWER"]) for case in selected.values()
+        )
+        regular = any(not LEDGER["body_case"](case, plan["routes"][case["route"]])
+                      for case in selected.values())
+        for engine, executable in (("node", node), ("native", binary)) if regular else ():
+            registry = None
+            if needs_registry:
+                executable, registry = MACHINE["registry_launcher"](temp, engine, executable)
+            port = stack.enter_context(ROUTES["local_server"](ROOT, executable, engine == "native"))
+            fixtures[engine] = Fixture(port, registry)
 
         def order(slug):
             case = selected[slug]
             route, actor, scene = case["route"], case["actor"], case["scenario"]
             if actor == "bootstrap" and scene not in {"valid", "local-cookie"}:
                 return 0
+            if actor in MACHINE["MACHINE_ACTORS"]:
+                return 4 if scene == "revoked-or-expired" else 2
             if not need_owner(case) and actor != "bootstrap":
                 return 1
             if actor in {"reader-grant", "totals-token"}:
@@ -683,12 +718,27 @@ def collect(plan, rows, selected, node, native):
                 return 5
             return 2
 
+        body_fixtures = {}
+
+        def parser_fixture(engine, case):
+            size = BODIES["CONFIGURED_MIB"] if case["scenario"] in BODIES["CONFIGURED"] else 8
+            key = engine, size
+            if key not in body_fixtures:
+                executable = node if engine == "node" else binary
+                launcher, registry = MACHINE["registry_launcher"](temp, f"{engine}-parser-{size}", executable)
+                port = stack.enter_context(ROUTES["local_server"](ROOT, launcher, engine == "native", str(size)))
+                body_fixtures[key] = Fixture(port, registry)
+            return body_fixtures[key]
+
         for slug in sorted(selected, key=order):
             case = selected[slug]
             row = rows[case["route"]]
             outcomes = {}
             for engine in expected_engines(case, row):
-                result = fixtures[engine].exchange(case, row)
+                if LEDGER["body_case"](case, plan["routes"][case["route"]]):
+                    result = BODIES["exercise"](parser_fixture(engine, case), case, row)
+                else:
+                    result = fixtures[engine].exchange(case, row)
                 if result is not None:
                     outcomes[engine] = result
             pair = list(outcomes.values())
@@ -698,7 +748,7 @@ def collect(plan, rows, selected, node, native):
                 output.append({
                     "case": slug, "engine": engine, "method": case["actual_method"],
                     "httpStatus": result[0]["status"],
-                    "contract": contract_matches and check_contract(case, result, engine),
+                    "contract": contract_matches and result[0].get("parser", True) and check_contract(case, result, engine),
                     "fixture": "authorized-collect.py",
                 })
 
@@ -729,7 +779,7 @@ def main():
             if (not args.route or case["route"] in args.route) and (not args.case or slug in args.case)
             and slug in plan["collectorCases"]
             and (args.wasm_enabled or rows[case["route"]]["kind"] != "optional-asset"
-                 or case["scenario"] != "public")
+                 or case["scenario"] not in {"public", "team-denied"})
         }
         if args.case and set(args.case) - selection.keys():
             raise ValueError("Unknown case or fixture unavailable for this profile")

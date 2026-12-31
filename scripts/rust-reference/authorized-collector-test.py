@@ -127,6 +127,46 @@ class AuthorizedCollectorTest(unittest.TestCase):
         self.assertFalse(contract(boundary, ({"status": 200, "effect": True}, {}, None), "node"))
         self.assertTrue(contract(boundary, ({"status": 404, "effect": True}, {}, None), "node"))
 
+    def test_caller_distinguishes_missing_grant_from_mixed_credentials(self):
+        route = "POST /api/connections/caller"
+        browser = PLAN["cases"][route + "|owner|wrong-credential-class"]
+        mixed = PLAN["cases"][route + "|caller-grant|mixed-browser-credential"]
+        for case, status in ((browser, 401), (mixed, 403)):
+            with self.subTest(status=status):
+                self.assertTrue(MODULE["check_contract"](case, ({"status": status}, {}, None), "native"))
+                other = 403 if status == 401 else 401
+                self.assertFalse(MODULE["check_contract"](case, ({"status": other}, {}, None), "native"))
+
+    def test_caller_body_material_has_a_real_grant_envelope_and_does_not_dispatch(self):
+        route = "POST /api/connections/caller"
+        case = PLAN["cases"][route + "|caller-grant|body-exact"]
+        fixture = MODULE["Fixture"](2000)
+        fixture.session = {"Cookie": "vk7=owner", "X-Veritas-User": "owner", "X-Veritas-Workspace": "ws"}
+        with patch.object(fixture, "create_task", return_value=1), patch.object(
+            fixture.machine, "grant", return_value={"code": "fixture-caller", "grantId": "fixture-grant"},
+        ), patch.object(fixture, "request", side_effect=AssertionError("Must not dispatch")):
+            path, headers, body = fixture.machine.material(case, ROWS[route])
+        self.assertEqual(path, "/api/connections/caller")
+        self.assertEqual(headers, {"X-Veritas-Caller": "fixture-caller"})
+        self.assertEqual(body, {"workspace": "ws", "version": 1, "command": "discover"})
+
+    def test_machine_material_keeps_real_credentials_for_wrong_scope_checks(self):
+        route = "POST /api/connections/caller/v1/discover"
+        fixture = MODULE["Fixture"](2000)
+        fixture.session = {"Cookie": "vk7=owner", "X-Veritas-User": "owner", "X-Veritas-Workspace": "ws"}
+        caller = PLAN["cases"][route + "|caller-grant|mixed-browser-credential"]
+        wrong_version = PLAN["cases"][route + "|caller-grant|unknown-path-version"]
+        with patch.object(fixture, "create_task", return_value=1), patch.object(
+            fixture.machine, "grant", return_value={"code": "fixture-caller", "grantId": "fixture-grant"},
+        ):
+            path, headers, body = fixture.machine.material(caller, ROWS[route])
+            self.assertEqual(path, "/api/connections/caller/v1/discover")
+            self.assertEqual(headers, {"X-Veritas-Caller": "fixture-caller", "Cookie": "vk7=owner"})
+            self.assertEqual(body, {"workspace": "ws"})
+            unknown, headers, _ = fixture.machine.material(wrong_version, ROWS[route])
+            self.assertEqual(unknown, "/api/connections/caller/v2/discover")
+            self.assertEqual(headers, {"X-Veritas-Caller": "fixture-caller"})
+
     def test_wire_comparison_keeps_meaningful_errors(self):
         shape = MODULE["wire_shape"]
         one = ({"status": 403, "error": "Fixture one"}, {}, None)
