@@ -231,7 +231,10 @@ struct WorkspaceInspector: View {
       actions("Save key") { review.saveKey() }
     case .send:
       let usesCodex = review.title == "ChatGPT via Codex"
-      Text(usesCodex ? "Codex will send this message and the details below to OpenAI using your ChatGPT plan." : "OpenAI will receive this message and any included task details. API charges may apply.").foregroundStyle(muted)
+      let usesAntigravity = review.title == "Google Antigravity"
+      Text(usesAntigravity ? "Antigravity will send this message and the details below to Google using your signed-in account." :
+        usesCodex ? "Codex will send this message and the details below to OpenAI using your ChatGPT plan." :
+        "OpenAI will receive this message and any included task details. API charges may apply.").foregroundStyle(muted)
       Text(verbatim: review.detail).textSelection(.enabled)
         .frame(maxWidth: .infinity, alignment: .leading).padding(DesignTokens.space12)
         .background(DesignTokens.soft(dark), in: RoundedRectangle(cornerRadius: DesignTokens.controlRadius))
@@ -239,7 +242,7 @@ struct WorkspaceInspector: View {
         option("Allow follow-ups in this chat", value: $review.follow)
         Text("Review again if you close the chat or change the shared details or instructions.").foregroundStyle(muted)
       }
-      actions(usesCodex ? "Send via Codex" : "Send to OpenAI") { review.consent() }
+      actions(usesAntigravity ? "Send via Antigravity" : usesCodex ? "Send via Codex" : "Send to OpenAI") { review.consent() }
     case .backup:
       Text("Export a backup from Settings, then restore it in a separate workspace to check it before you erase this board.").foregroundStyle(muted)
       actions("I checked my backup") { review.show(.erase) }

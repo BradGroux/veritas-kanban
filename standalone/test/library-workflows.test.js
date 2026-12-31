@@ -225,11 +225,15 @@ test('A Library skill is previewed and sent with the exact local harness request
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const preview = page.locator('.cloud-preview pre');
   await preview.filter({ hasText: 'Read the rollout notes.' }).waitFor();
-  const expected = JSON.parse(await preview.innerText());
+  const inspected = await preview.innerText();
+  assert.match(inspected, /Skill instructions\nRead the rollout notes\./);
+  assert.match(inspected, /You\nCheck rollout$/);
+  assert.doesNotMatch(inspected, /"role"|Private example|Private test/);
   assert.equal(request, undefined);
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await page.getByText('Checked with the selected skill.', { exact: true }).waitFor();
-  assert.deepEqual(request.messages, expected);
+  assert.match(request.messages[0].content, /Read the rollout notes\./);
+  assert.deepEqual(request.messages.at(-1), { role: 'user', content: 'Check rollout' });
   assert.doesNotMatch(JSON.stringify(request), /Private example|Private test/);
 });
 

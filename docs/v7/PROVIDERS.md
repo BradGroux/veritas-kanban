@@ -116,6 +116,8 @@ Install the [official Antigravity CLI](https://antigravity.google/docs/getting-s
 
 VERITAS hands the assignment to Antigravity over the [Agent Client Protocol](https://antigravity.google/docs/ide/extensions/acp/). It prepares a separate checkout and runs the selected verification command after the agent finishes. Use a trusted CLI installation and review the outgoing assignment before approving it. Results include the patch and test output.
 
+In Personal Board Chat, choose **Google Antigravity**, review the message and select **Send via Antigravity**. Chat starts a new CLI turn in an empty temporary directory. It shares the reviewed context and conversation with the signed-in Google account.
+
 For direct Gemini API chat in a shared workspace, see [Connect Google for Gemini](WORKSPACE-CHAT-AND-WORKFLOWS.md#connect-google-for-gemini).
 
 ### Updating and checking the installed action

@@ -250,6 +250,17 @@ async function complete({ engine, provider, messages, bounded }, signal, _ticket
         generationConfig: { maxOutputTokens: 1024 },
       } : { model, messages: turns, stream: false, ...(store.team || bounded ? { max_tokens: 1024 } : {}) }),
     });
+    if (!r.ok && format === "gemini") {
+      const notice = {
+        400: "Gemini rejected this request (400). Check the model and request settings.",
+        401: "Google rejected this sign-in (401). Disconnect Google and sign in again.",
+        402: "The Gemini quota project has no available API credits (402). Ask the host operator to check billing.",
+        403: "Google denied Gemini access (403). Check API access and quota project permissions.",
+        404: "The configured Gemini model is unavailable (404). Ask the host operator to check it.",
+        429: "Gemini rejected this request because of quota or rate limits (429). Check the quota project.",
+      }[r.status];
+      if (notice) return { notice };
+    }
     if (r.ok) {
       waiting();
       const result = await r.json();
@@ -258,6 +269,7 @@ async function complete({ engine, provider, messages, bounded }, signal, _ticket
         : result.choices?.[0]?.message?.content;
       if (typeof reply === "string" && reply.trim())
         return { reply: reply.slice(0, 50000) };
+      if (format === "gemini") return { notice: "Gemini returned no text. Try a shorter message." };
     }
   } catch {
     deadline.throwIfAborted();

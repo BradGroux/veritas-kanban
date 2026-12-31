@@ -21,7 +21,10 @@ globalThis.fetch = async (resource, options) => {
     assert.equal(url.pathname, '/v1beta/models/gemini-3.5-flash-lite:generateContent');
     assert.equal(options.headers.authorization, 'Bearer ' + accessToken);
     assert.equal(options.headers['x-goog-user-project'], 'fixture-project');
-    assert.deepEqual(JSON.parse(options.body), {
+    const body = JSON.parse(options.body);
+    if (body.contents.at(-1).parts[0].text === 'Check the quota fixture.')
+      return Response.json({ error: { message: 'Private diagnostic fixture' } }, { status: 402 });
+    assert.deepEqual(body, {
       contents: [
         { role: 'user', parts: [{ text: 'Check the launch.' }] },
         { role: 'model', parts: [{ text: 'Which part?' }] },

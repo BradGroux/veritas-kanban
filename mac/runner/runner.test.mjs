@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fixture, verifyFixture } from './fixture.mjs';
-import { codexChat, execute, providerSettings } from './run.mjs';
+import { antigravityChat, codexChat, execute, providerSettings } from './run.mjs';
 import { dispatch, profiles, openClawOptions, providerCommand } from './providers.mjs';
 
 function sample(t) {
@@ -250,20 +250,43 @@ function acpFixture(mode, seen) {
           `
       const send = msg => console.log(JSON.stringify({jsonrpc: "2.0", ...msg}));
       const sessionId = process.argv[1];
+      let checkout, turn;
+      function complete(id) {
+        require('node:fs').writeFileSync('price.cjs','module.exports = (p,q) => p*q;');
+        send({id,result:{stopReason:'end_turn'}});
+      }
       require('node:readline').createInterface({input:process.stdin}).on('line', line => {
-        const {id, method, params} = JSON.parse(line);
+        const {id, method, params, result} = JSON.parse(line);
         if (method === 'initialize') return send({id, result:{protocolVersion:1}});
-        if (method === 'session/new') return send({id, result:{sessionId}});
+        if (method === 'session/new') {
+          checkout = params.mcpServers[0]?.name;
+          return send({id, result:{sessionId}});
+        }
+        if (sessionId === 'antigravity-permissions' && !method) {
+          if (id === 'own' && result?.outcome?.outcome === 'selected') {
+            return send({id:'foreign', method:'session/request_permission', params:{sessionId,
+              options:[{kind:'allow_once',optionId:'once'}], toolCall:{kind:'execute',
+                rawInput:{ServerName:'different-server', ToolName:'write_file'}}}});
+          }
+          if (id === 'foreign' && result?.outcome?.outcome === 'cancelled') return complete(turn);
+          process.exit(5);
+        }
         if (method !== 'session/prompt' || !sessionId.trim() || params.sessionId !== sessionId)
           process.exit(3);
+        if (sessionId === 'antigravity-permissions') {
+          if (!checkout?.startsWith('veritas_checkout_')) process.exit(4);
+          turn = id;
+          return send({id:'own', method:'session/request_permission', params:{sessionId,
+            options:[{kind:'allow_once',optionId:'once'}], toolCall:{kind:'execute',
+              rawInput:{ServerName:checkout, ToolName:'write_file'}}}});
+        }
         if (sessionId === 'disconnect') process.exit(17);
         if (sessionId === 'depleted')
           return send({id, error:{code:-32603, message:'HTTP status 402 Payment Required: usage balance exhausted. Private details.'}});
         for (const source of ['unrelated', sessionId])
           send({method:'session/update', params:{sessionId:source, update:{sessionUpdate:'tool_call'}}});
         send({id:id-1,result:{stopReason:'cancelled'}});
-        require('node:fs').writeFileSync('price.cjs','module.exports = (p,q) => p*q;');
-        send({id,result:{stopReason:'end_turn'}});
+        complete(id);
       });
     `,
           mode,
@@ -288,9 +311,10 @@ test('Antigravity uses the official sandboxed ACP CLI and returns a checked patc
   const { job, run } = sample(t);
   job.profile = 'antigravity';
   const seen = [];
-  const result = await run(acpFixture('antigravity', seen));
+  const result = await run(acpFixture('antigravity-permissions', seen));
   assert.equal(result.exit, 0);
   assert.equal(seen.length, 1);
+  assert.match(seen[0], /permission denied/i);
 });
 
 test('Each ACP profile ignores foreign progress and late acknowledgements', async (t) => {
@@ -395,6 +419,28 @@ test('Codex chat requires a completed turn and passes no API key or prompt in ar
     if (complete) assert.equal(await reply, 'hello');
     else await assert.rejects(reply, /complete reply/);
   }
+});
+
+test('Antigravity chat sends a single text turn on stdin using the CLI account', async () => {
+  const call = (name, args, options) => {
+    assert.equal(name, 'agy');
+    assert.ok(args.includes('--no-server') && args.includes('--disable-slash-commands'));
+    assert.ok(!args.includes('Fictional question'));
+    assert.equal(options.env.GEMINI_API_KEY, undefined);
+    const settings = JSON.parse(args[args.indexOf('--settings') + 1]);
+    assert.ok(settings.permissions.deny.includes('command(*)'));
+    const stdout = JSON.stringify({ event: 'result',
+      result: { status: 'SUCCESS', response: 'Fictional answer' } });
+    return Object.assign(Promise.resolve({ stdout }), { child: { stdin: {
+      on() {},
+      end(line) {
+        const { event, message } = JSON.parse(line);
+        assert.equal(event, 'user');
+        assert.match(message.content, /Fictional question$/);
+      },
+    } } });
+  };
+  assert.equal(await antigravityChat('Fictional question', undefined, call), 'Fictional answer');
 });
 
 test('Grok reports exhausted usage without exposing the raw response', async (t) => {

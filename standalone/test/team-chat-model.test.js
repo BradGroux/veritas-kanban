@@ -187,6 +187,17 @@ test('Team OAuth callback binds Gemini to the initiating session and routes only
   assert.equal(result.reply, 'Checklist verified.');
   assert.equal((await call(owner, 'agent/status', { requestId, threadId }))[0], 404);
   assert.equal((await call(members.second, 'agent/status', { requestId, threadId }))[0], 404);
+  const failure = { ...launch, requestId: randomUUID(), mode: 'follow-up',
+    messages: [...launch.messages, { role: 'user', content: 'Check the quota fixture.' }] };
+  assert.ok([200, 201].includes((await call(user, 'agent/launch', failure))[0]));
+  for (let step = 0; step < 30; step++) {
+    [, result] = await call(user, 'agent/status', { requestId: failure.requestId, threadId });
+    if (result.status === 'failed') break;
+    await delay(30);
+  }
+  assert.equal(result.status, 'failed');
+  assert.match(result.notice, /no available API credits/);
+  assert.doesNotMatch(JSON.stringify(result), /Private diagnostic fixture/);
   assert.equal((await call(user, 'chat/oauth', { action: 'disconnect' }))[0], 200);
   assert.deepEqual((await call(user, 'state'))[1].engines, []);
   assert.equal((await call(user, 'agent/controls', { action: 'preview', engine }))[0], 403);

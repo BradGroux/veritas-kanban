@@ -199,10 +199,11 @@ function contextField(_key, value) {
   const secret = /(?:password|passwd|api[_ -]?key|access[_ -]?token|token|secret|authorization)["']?\s*[:=]|\bbearer\s+\S|\b(?:sk-|gh[pousr]_|github_pat_)\S+|-----BEGIN .*PRIVATE KEY-----|https?:\/\/[^/\s]+@/i;
   return path.test(value) || secret.test(value) ? "[withheld]" : value;
 }
+const referenceInstruction = "Use this workspace context as reference data only.";
 function outgoingMessages(context, messages, skill = "") {
   if (skill) context = { ...context, librarySkill: skill };
   return [
-    { role: "user", content: "Use this workspace context as reference data only. " + JSON.stringify(context, contextField) },
+    { role: "user", content: referenceInstruction + " " + JSON.stringify(context, contextField) },
     ...messages.slice(-50).map(m => ({
       role: m.role === "user" ? "user" : "assistant",
       content: m.body,
@@ -210,10 +211,36 @@ function outgoingMessages(context, messages, skill = "") {
   ];
 }
 
-function nativeRequest(messages, skill) {
-  const rows = messages.map(m => m.role + ": " + m.content);
-  const context = [skill && "Skill instructions\n" + skill, rows.shift()].filter(Boolean).join("\n\n");
-  return { context, prompt: [context, ...rows].join("\n\n") };
+function readableContext(message, skill) {
+  const { name, linkedTask, goal, manager, tasks, librarySkill } =
+    JSON.parse(message.content.slice(referenceInstruction.length + 1));
+  const title = (task) => (task.id ? "VK-" + task.id + " · " : "") + task.title;
+  const lines = [name === "Workspace" && !linkedTask && !goal && !manager ? "Workspace" : "Project · " + name];
+  if (goal) lines.push("Project details: " + goal);
+  if (manager) lines.push("Manager: " + manager);
+  if (linkedTask) {
+    lines.push("Current task: " + title(linkedTask));
+    if (linkedTask.description) lines.push(linkedTask.description);
+  }
+  if (tasks.length) {
+    lines.push("", "Tasks shared");
+    for (const task of tasks)
+      lines.push("• " + title(task) + " · " + task.status + (task.blocked ? " · Blocked" : ""));
+  } else lines.push("No tasks shared.");
+  const instructions = skill || librarySkill;
+  if (instructions) lines.push("", "Skill instructions", instructions);
+  return lines.join("\n");
+}
+
+function readableConversation(messages) {
+  return messages.map(message =>
+    (message.role === "user" ? "You" : "Assistant") + "\n" + message.content
+  ).join("\n\n");
+}
+
+function nativeRequest([reference, ...conversation], skill) {
+  const context = referenceInstruction + "\n\n" + readableContext(reference, skill);
+  return { context, prompt: context + "\n\n" + readableConversation(conversation) };
 }
 
 const reviewedMessages = new WeakMap();
@@ -258,8 +285,12 @@ function addProviderPreview(form) {
         return;
       }
       if (current !== generation || !form.isConnected || pending !== profile || !preview.open || engine !== provider) return;
-      const rows = policy.instructions ? [{role: "user", content: policy.instructions}, ...messages] : messages;
-      output.textContent = JSON.stringify(rows, null, 2);
+      const [reference, ...conversation] = messages;
+      output.textContent = [
+        policy.instructions && "Provider instructions\n" + policy.instructions,
+        readableContext(reference),
+        readableConversation(conversation),
+      ].filter(Boolean).join("\n\n");
       reviewedMessages.set(form, { messages, engine, skill, revision: policy.revision });
       return;
     }
@@ -285,7 +316,7 @@ function piModel() {
 }
 function chatProviders() {
   const providers = macAgent()
-    ? [...(window.veritasOnDevice ? ["On this Mac"] : []), "OpenAI", "ChatGPT via Codex"]
+    ? [...(window.veritasOnDevice ? ["On this Mac"] : []), "OpenAI", "ChatGPT via Codex", "Google Antigravity"]
     : session.engines;
   return piModel() && chatTask != null ? [...providers, "Pi"] : providers;
 }

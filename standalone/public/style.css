@@ -2663,6 +2663,8 @@ body:has(.draft-failure, dialog[data-save-failure][open]) #save-status { display
 }
 .cloud-preview summary { cursor: pointer; color: var(--blue) }
 .cloud-preview pre {
+  font: inherit;
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow: auto;

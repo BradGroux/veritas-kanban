@@ -46,6 +46,7 @@ function describe(row) {
       limitingScopes: [{ scope: "global", scopeId: "global" }],
     });
   if (row.status === "completed") info.reply = row.reply;
+  if (row.status === "failed" && row.reply) info.notice = row.reply;
   return info;
 }
 
@@ -366,6 +367,10 @@ export function admission(
         })
         .then(
           (result) => {
+            if (typeof result?.notice === "string") {
+              finish(ticket, "failed", result.notice);
+              return;
+            }
             const ack = acknowledge(ticket, result?.reply);
             if (!ack.accepted) finish(ticket, "failed");
           },

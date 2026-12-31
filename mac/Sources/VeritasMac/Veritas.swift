@@ -383,7 +383,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                 return null;
               const chats = chatProviders();
               if (!previous && !chats.includes("ChatGPT via Codex")) return null;
-              return JSON.stringify([profiles, menu.value, chats.filter(name => name !== "ChatGPT via Codex"), preferredAgent(),
+              return JSON.stringify([profiles, menu.value, chats.filter(name => !["ChatGPT via Codex", "Google Antigravity"].includes(name)), preferredAgent(),
                 db.defaultAgent, db.tasks[0].executor]);
               """
             var oldRouting: String?
