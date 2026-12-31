@@ -1402,15 +1402,18 @@ customElements.define("vk-callers", class extends HTMLElement {
         };
         const allowed = app.fields.map(field => Object.hasOwn(labels, field) ? labels[field] : field);
         const unavailable = app.action==="demo.record" && !demoRunner;
-        const blocked = (unavailable || app.workflowBlocked) && !expired && state !== "revoked";
+        const libraryAction = worker && db.actions?.[app.libraryAction];
+        const removedAction = worker && app.libraryAction !== undefined &&
+          (!libraryAction || db.removedActions?.includes(app.libraryAction));
+        const blocked = (unavailable || app.workflowBlocked || removedAction) && !expired && state !== "revoked";
         const usage = app.subscription
           ? app.subscription.history.length + " of " + app.maxRequests + " notifications"
           : app.used + " of " + app.maxRequests + " requests";
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":blocked?"blocked":state)}</h3>
-          ${blocked && unavailable ? "<p>Demo recording is unavailable on this host.</p>" : blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
+          ${blocked && unavailable ? "<p>Demo recording is unavailable on this host.</p>" : blocked && removedAction ? "<p>The Library action changed or was removed. Connect its current edition. Earlier requests are still available.</p>" : blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${esc(usage)} · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${app.action==="review.read"?"Read-only review":worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="brief.review"?"Check a brief":app.action==="project.summary"?"Read task counts without further approval":app.action==="demo.record"?"Record a demo":app.action==="quorum.request"?"Request a quorum review":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
+          <small>${app.action==="review.read"?"Read-only review":worker?(libraryAction?esc(libraryAction.name):"Find open items"):app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="brief.review"?"Check a brief":app.action==="project.summary"?"Read task counts without further approval":app.action==="demo.record"?"Record a demo":app.action==="quorum.request"?"Request a quorum review":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
           ${worker || app.subscription ? "" : "<small>App access only · No verified individual sender</small>"}`;
         if(app.source){
           const source=document.createElement("p");
@@ -1445,7 +1448,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           message.textContent="Delivery history for "+app.caller;
         });
         else button(actions,"View requests",()=>requests(detail,grantId,undefined,app));
-        if(worker && !paused && !expired && state==="active" && app.used<app.maxRequests && !app.active)
+        if(worker && !paused && !expired && !blocked && state==="active" && app.used<app.maxRequests && !app.active)
           button(actions,"Check a list",()=>checklist(detail,app));
         if(state!=="revoked" && !expired) {
           if(!paused && !blocked) button(actions,state==="paused"?"Resume connection":"Pause connection",()=>change(state==="paused"?"resume":"pause",grantId));

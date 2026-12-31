@@ -19,6 +19,7 @@ function actionInfo(t) {
   return [
     ["Effect", t.effect],
     ["Approval", t.approval],
+    ["Runner", t.runner === "checklist.open" ? "Checklist worker" : ""],
     ...actionFields.map(([key, label]) => [label, t[key]]),
   ]
     .filter(([, value]) => value)
@@ -45,7 +46,7 @@ function actionRows() {
     })
     .join("");
   return (
-    '<p class="muted">Actions describe what an agent may do in an SOP. Saving one does not connect a service or grant access.</p>' +
+    '<p class="muted">Actions describe what an agent may do in an SOP. Connect a supported runner in Access before using an action.</p>' +
     (db.boardOnly ? "" : btn("settingsTab:3", "Automation settings", "ArrowUpRight", "border")) +
     (rows || empty("No actions yet."))
   );
@@ -70,8 +71,9 @@ function actionEditor(i, remove) {
     ${field("Action name", inp("title", t?.name, "Action name", "required"))}
     ${field("When to use it", area(t?.usage, "When to use it"))}
     <div class="library-pair">${choice("Effect", "effect", actionEffects)}${choice("Approval", "approval", approvalModes)}</div>
+    ${field("Runner", `<select name="runner"><option value="">Instructions only</option><option value="checklist.open" ${t?.runner === "checklist.open" ? "selected" : ""}>Checklist worker</option></select>`)}
     <div class="library-pair">${actionFields.map(([key, label, placeholder]) => field(label, `<textarea name="${key}" maxlength="4000" placeholder="${placeholder}">${esc(t?.[key])}</textarea>`)).join("")}</div>
-    <small>${t ? "Published SOPs keep the original action. Select the replacement when revising an SOP." : "Saving an action documents its use. It does not connect a service or enforce permissions."}</small></div>`,
+    <small>${t ? "Published SOPs keep the original action. Select the replacement when revising an SOP." : "A checklist worker reads open items from a checklist you preview. Only the host owner can connect a worker."}</small></div>`,
     t ? "addAction:" + i : "addAction",
     t ? "Save changes" : "Add action",
   );
@@ -79,7 +81,11 @@ function actionEditor(i, remove) {
   const restrict = () => {
     const write = f.elements.effect.value !== actionEffects[0];
     f.elements.approval.options[1].disabled = write;
-    if (write) f.elements.approval.selectedIndex = 0;
+    f.elements.runner.options[1].disabled = write;
+    if (write) {
+      f.elements.approval.selectedIndex = 0;
+      f.elements.runner.selectedIndex = 0;
+    }
   };
   f.elements.effect.onchange = restrict;
   restrict();
@@ -106,11 +112,13 @@ function saveAction(i, remove, d) {
         usage: d.text.trim(),
         effect: d.effect,
         approval: d.approval,
+        ...(d.effect === "Read only" && d.runner === "checklist.open" ? { runner: d.runner } : {}),
         ...Object.fromEntries(actionFields.map(([k]) => [k, d[k].trim()])),
       };
   if (
     next &&
     i !== undefined &&
+    next.runner === items[i].runner &&
     Object.keys(next).every((key) => next[key] === items[i][key])
   )
     return action("close");

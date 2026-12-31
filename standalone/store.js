@@ -124,7 +124,8 @@ const tool = z.object({
   failure: text.max(4000).optional(),
   effect: z.enum(["Read only", "Create or update", "Send or publish", "Delete"]).optional(),
   approval: z.enum(["Ask before each use", "No approval for reads"]).optional(),
-}).refine(t => t.approval !== "No approval for reads" || t.effect === "Read only");
+  runner: z.literal("checklist.open").optional(),
+}).refine(t => (!t.runner && t.approval !== "No approval for reads") || t.effect === "Read only");
 const snapshot = z.looseObject({
   name: text,
   steps: z.array(text),

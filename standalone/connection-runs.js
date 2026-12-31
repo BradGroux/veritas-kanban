@@ -29,7 +29,8 @@ const policy = z.strictObject({
     })
     .optional(),
   source: z.strictObject({ type: id, map: z.record(id, id) }).optional(),
-});
+  libraryAction: amount.optional(),
+}).refine(p => p.libraryAction === undefined || p.action === "work.run");
 const submission = z.strictObject({
   key: id,
   project: id,

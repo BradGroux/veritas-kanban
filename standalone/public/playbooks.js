@@ -107,6 +107,9 @@ export function playbookError(old, board, actor, slot) {
   const starters = old && !old.sops ? starterProcedures() : [];
   const prior = old?.sops || [],
     list = board.sops || [];
+  if (board.actions?.some(action => action.runner !== undefined &&
+      (action.runner !== "checklist.open" || action.effect !== "Read only")))
+    return "The checklist worker requires a read-only action.";
   if (old?.actions?.some((action, i) => !same(action, board.actions?.[i])))
     return "Keep existing actions unchanged for published procedures.";
   const resources = board.resources || [];
