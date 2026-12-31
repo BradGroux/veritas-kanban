@@ -2,7 +2,9 @@
 
 The native server can include the shared Rust rule module in the Personal browser shell. Settings transfers then use the same rules as the server. Board saves check task links locally before the existing IndexedDB transaction. The browser still manages account-free setup, drafts, storage, revision checks and recovery.
 
-The current Personal client uses the shared module for settings transfer and validation of task relationships. Other Personal flows continue to use their established JavaScript rules. The v1 rule contract also exposes workflow simulation and work transfer to local clients.
+Personal also uses Rust for workflow simulation and work transfers. The editor displays a simulation only while the same preview is current. Work transfer sends the selected export, project and type lists, ordering and task relationships to the local rule. Existing task content stays in the browser. Review the mapped tasks and confirm before saving. A workspace, revision or version change invalidates the preview.
+
+The server and Mac builds apply the same rules to three client files during packaging. They reject a changed or ambiguous insertion point. Shared workspaces continue using the team service and do not load the optional Personal module. A missing module or incompatible interface leaves the local JavaScript rules available. A rejected transfer still fails validation.
 
 ## Build the optional module
 
@@ -26,3 +28,13 @@ node scripts/rust-reference/personal-core.mjs /path/to/optional/vk /path/to/ordi
 ```
 
 The second binary is optional. Supplying it exercises a browser cache upgrade in place. The script uses disposable Chrome profiles and compares desktop and phone-width layouts, the local settings reply, graph rejection, a cold offline restart, draft recovery and isolation between profiles. It checks that neither the task title nor the draft left the browser over HTTP.
+
+
+For an offline workflow and transfer check, run the following commands. Repeat each with `--webkit` for WebKit. The first check stops the server before simulation, transfer, review and reload. The second replaces the cached interface with an incompatible version, checks that the draft and history survive recovery, then restores the supported module.
+
+```sh
+node scripts/rust-reference/personal-rules.mjs /path/to/optional/vk
+node scripts/rust-reference/personal-core-incompatibility.mjs /path/to/optional/vk
+```
+
+Playwright WebKit is a browser engine check. Installed Safari, assistive technology, operating system eviction and the two signed Mac distributions require their own evidence.

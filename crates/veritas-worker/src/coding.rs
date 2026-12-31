@@ -3,7 +3,7 @@ mod git;
 mod mac;
 mod scratch;
 
-pub use mac::{MAC_REPLY_LIMIT_BYTES, MacActionReply, MacCheck};
+pub use mac::{MAC_REPLY_LIMIT_BYTES, MacAction, MacActionReply, MacCheck};
 pub use scratch::{Recovery, Scratch};
 
 use std::{
@@ -50,6 +50,7 @@ pub enum Error {
     Scratch,
     Busy,
     Evidence,
+    MacAction,
     Approval,
     Uncertain,
 }
@@ -81,6 +82,7 @@ impl std::fmt::Display for Error {
             Self::Scratch => "The private assignment directory is unavailable.",
             Self::Busy => "This assignment is already in use.",
             Self::Evidence => "The verified result is missing or changed.",
+            Self::MacAction => "The reviewed local Mac action is unavailable or failed.",
             Self::Approval => "Approve the exact verified result before applying changes.",
             Self::Uncertain => {
                 "Check the selected checkout before retrying this interrupted apply."
@@ -241,6 +243,8 @@ pub struct Evidence {
     pub index_digest: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mac_check: Option<MacCheck>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_digest: Option<String>,
     pub log: String,
     pub exit: Option<i32>,
     pub limits: Limits,
@@ -455,6 +459,67 @@ pub async fn run_mac(
     .await
 }
 
+pub async fn launch_mac(
+    scratch: &Scratch,
+    authorization: &Authorization,
+    tooling: &Tooling,
+    assignment: &Assignment,
+    action: MacAction,
+    cancel: &Cancellation,
+) -> Result<Evidence, Error> {
+    let review = authorization.review();
+    if review.profile != Profile::CodexSdk {
+        return Err(Error::Invalid);
+    }
+    let claim = scratch.claim(review.attempt)?;
+    if scratch.touched(review.attempt)? || claim.path().exists() {
+        return Err(Error::Busy);
+    }
+    if &preflight(assignment, tooling).await? != review {
+        return Err(Error::Changed);
+    }
+    recheck(authorization, tooling, true, &Deadline::new(cancel)).await?;
+    scratch.start(review)?;
+    let work = claim.create_checkout()?;
+    let action_digest = action.digest().to_owned();
+    let result = async {
+        let action_source = work.path().join("action-source");
+        std::fs::create_dir(&action_source).map_err(|_| Error::Scratch)?;
+        let deadline = Deadline::new(cancel);
+        git::check_size(tooling, &authorization.checkout.root, &deadline).await?;
+        git::clone_checkout(tooling, &authorization.checkout, &action_source, &deadline).await?;
+        action
+            .run(
+                work.path(),
+                assignment,
+                review,
+                &action_source.join("checkout"),
+                cancel,
+            )
+            .await?
+            .validate(review)
+    }
+    .await;
+    let (result, mac_check) = match result {
+        Ok((patch, check)) => (
+            verify_patch(
+                tooling,
+                authorization,
+                work.path(),
+                patch.as_bytes(),
+                &Deadline::new(cancel),
+            )
+            .await,
+            Some(check),
+        ),
+        Err(error) => (Err(error), None),
+    };
+    let evidence = build_evidence(review, result, mac_check, Some(action_digest))?;
+    work.remove()?;
+    scratch.publish_evidence(&evidence)?;
+    Ok(evidence)
+}
+
 async fn run_candidate(
     scratch: &Scratch,
     authorization: &Authorization,
@@ -479,7 +544,21 @@ async fn run_candidate(
         &deadline,
     )
     .await;
-    let (diff, index_digest, log, outcome, exit) = match diff_and_test {
+    let evidence = build_evidence(authorization.review(), diff_and_test, mac_check, None)?;
+    clone.remove()?;
+    scratch.publish_evidence(&evidence)?;
+    Ok(evidence)
+}
+
+type VerificationResult = Result<(String, Option<String>, String, Outcome, Option<i32>), Error>;
+
+fn build_evidence(
+    review: &Preflight,
+    verified: VerificationResult,
+    mac_check: Option<MacCheck>,
+    action_digest: Option<String>,
+) -> Result<Evidence, Error> {
+    let (diff, index_digest, log, outcome, exit) = match verified {
         Ok(result) => result,
         Err(Error::Cancelled) => (
             String::new(),
@@ -495,6 +574,13 @@ async fn run_candidate(
             Outcome::TimedOut,
             None,
         ),
+        Err(error) if action_digest.is_some() => (
+            String::new(),
+            None,
+            error.to_string(),
+            Outcome::Failed,
+            None,
+        ),
         Err(error) => return Err(error),
     };
     let (outcome, index_digest) = if outcome == Outcome::Verified
@@ -504,7 +590,6 @@ async fn run_candidate(
     } else {
         (outcome, index_digest)
     };
-    let review = &authorization.review;
     let mut evidence = Evidence {
         workspace: review.workspace,
         actor: review.actor,
@@ -520,14 +605,13 @@ async fn run_candidate(
         diff,
         index_digest,
         mac_check,
+        action_digest,
         log,
         exit,
         limits: review.limits,
         digest: String::new(),
     };
     evidence.digest = evidence_digest(&evidence)?;
-    clone.remove()?;
-    scratch.publish_evidence(&evidence)?;
     Ok(evidence)
 }
 
@@ -537,7 +621,7 @@ async fn verify_patch(
     root: &Path,
     candidate: &[u8],
     deadline: &Deadline<'_>,
-) -> Result<(String, Option<String>, String, Outcome, Option<i32>), Error> {
+) -> VerificationResult {
     if candidate.is_empty() || candidate.len() > MAX_PATCH {
         return Err(Error::Patch);
     }

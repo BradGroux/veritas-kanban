@@ -1,4 +1,7 @@
 //! Import the completed response from a trusted local Mac action invocation.
+mod action;
+pub use action::MacAction;
+
 use super::{Error, MAX_LOG, MAX_PATCH, Preflight, Profile};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

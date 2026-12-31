@@ -38,16 +38,21 @@ let loader;
 try {
   cpSync(dir, stage, { recursive: true });
   symlinkSync(resolve(dir, '../node_modules'), join(stage, 'node_modules'));
-  let personal = read('personal.js');
   const overlays = JSON.parse(readFileSync(join(bridge, 'overrides.json'), 'utf8'));
-  for (const [needle, replacement] of overlays) {
-    if (typeof needle !== 'string' || typeof replacement !== 'string'
-      || !needle || personal.indexOf(needle) < 0 || personal.indexOf(needle) !== personal.lastIndexOf(needle)) {
-      throw Error('The Personal Board changed. Review the shared Rust overlay before packaging.');
+  for (const [file, rules] of Object.entries(overlays)) {
+    if (!['personal.js', 'portable.js', 'automation-editor.js'].includes(file)) {
+      throw Error('Choose an approved Personal overlay asset.');
     }
-    personal = personal.replace(needle, () => replacement);
+    let source = read(file);
+    for (const [needle, replacement] of rules) {
+      if (typeof needle !== 'string' || typeof replacement !== 'string'
+        || !needle || source.indexOf(needle) < 0 || source.indexOf(needle) !== source.lastIndexOf(needle)) {
+        throw Error('The Personal Board changed. Review the shared Rust overlay before packaging.');
+      }
+      source = source.replace(needle, () => replacement);
+    }
+    writeFileSync(join(stage, file), source);
   }
-  writeFileSync(join(stage, 'personal.js'), personal);
   cpSync(join(bridge, 'personal-core.js'), join(stage, 'personal-core.js'));
   loader = execFileSync(
     process.env.ESBUILD || 'esbuild',

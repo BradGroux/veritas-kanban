@@ -8,6 +8,7 @@ import {
   rm,
   lstat,
   readFile,
+  writeFile,
   stat,
   access,
   constants,
@@ -187,6 +188,7 @@ export async function setup(job, searchPath = env.PATH, storage = statfs) {
   const result = {
     protocol: 'setup-v1',
     evidence: 'attempt-v1',
+    verificationScope: 'paths-v1',
     profile,
     test,
     agent: 'missing',
@@ -223,8 +225,16 @@ export async function setup(job, searchPath = env.PATH, storage = statfs) {
   return result;
 }
 
+function reviewedPaths(paths) {
+  return Array.isArray(paths) && paths.length > 0 && paths.length <= 32 &&
+    new Set(paths).size === paths.length && paths.every((file) =>
+      typeof file === 'string' && file.length <= 1024 && !/[\x00-\x1f\x7f\\]/.test(file) &&
+      file.split('/').every((part) => part && !['.', '..', '.git', '.gitmodules', '.gitattributes'].includes(part.toLowerCase()))
+    );
+}
+
 export async function execute(input, progress, signal, provider = dispatch) {
-  const { profile, repository, title, description, test } = input;
+  const { profile, repository, title, description, test, allowedPaths } = input;
   if (
     !profiles.includes(profile) ||
     !Object.hasOwn(tests, test) ||
@@ -233,6 +243,8 @@ export async function execute(input, progress, signal, provider = dispatch) {
     typeof description !== 'string' ||
     (input.attempt !== undefined && (typeof input.attempt !== 'string' ||
       !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(input.attempt))) ||
+    (allowedPaths !== undefined && (profile !== 'codex-sdk' || test !== 'node' ||
+      !input.attempt || !input.expectedRevision || !reviewedPaths(allowedPaths))) ||
     !title.trim() ||
     title.length + description.length > 16000
   )
@@ -260,10 +272,10 @@ export async function execute(input, progress, signal, provider = dispatch) {
     }
   }
   signal.addEventListener('abort', stop, { once: true });
-  function launch(cmd, args, extra = {}, isTest = false) {
+  function launch(cmd, args, extra = {}, isTest = false, directory = cwd) {
     signal.throwIfAborted();
     const child = spawn(cmd, args, {
-      cwd,
+      cwd: directory,
       env: isTest ? env : { ...agentEnv, ...extra },
       detached: true,
       stdio: 'pipe',
@@ -274,8 +286,8 @@ export async function execute(input, progress, signal, provider = dispatch) {
     child.stderr.resume();
     return child;
   }
-  function run(cmd, args, input, extra, isTest = false) {
-    const child = launch(cmd, args, extra, isTest);
+  function run(cmd, args, input, extra, isTest = false, directory = cwd) {
+    const child = launch(cmd, args, extra, isTest, directory);
     return new Promise((yes, no) => {
       let log = '';
       const collect = (chunk) => {
@@ -293,13 +305,16 @@ export async function execute(input, progress, signal, provider = dispatch) {
       child.stdin.end(input || undefined);
     });
   }
+  function checkout(directory) {
+    git(base, 'clone', '--no-local', '--no-checkout', '--template=', '--', root, directory);
+    if (git(directory, 'rev-parse', '--verify', 'HEAD').trim() !== revision)
+      throw Error('The original checkout changed. Run against its new revision.');
+    git(directory, 'remote', 'remove', 'origin');
+    git(directory, 'checkout', '--detach', revision);
+  }
   try {
     progress('Preparing an isolated checkout.');
-    git(base, 'clone', '--no-local', '--no-checkout', '--', root, cwd);
-    if (git(cwd, 'rev-parse', '--verify', 'HEAD').trim() !== revision)
-      throw Error('The original checkout changed. Run against its new revision.');
-    git(cwd, 'remote', 'remove', 'origin');
-    git(cwd, 'checkout', '--detach', revision);
+    checkout(cwd);
     const prompt =
       (profile === 'grok-build'
         ? 'Use only the file reader and SearchReplace tools. Never request Bash or other command execution, even for verification. After editing, finish the turn with a brief summary. VERITAS runs verification separately.\n'
@@ -317,18 +332,34 @@ export async function execute(input, progress, signal, provider = dispatch) {
     await recheck();
     await provider({ profile, cwd, prompt, launch, run, progress, signal, env: agentEnv, base });
     signal.throwIfAborted();
-    function patch() {
-      git(cwd, 'add', '-N', '--', '.');
-      return git(cwd, 'diff', '--binary', '--no-ext-diff', '--no-textconv', revision, '--', '.');
+    function patch(directory) {
+      git(directory, 'add', '-N', '--', '.');
+      return git(directory, 'diff', '--binary', '--no-ext-diff', '--no-textconv', revision, '--', '.');
     }
-    const diff = patch();
+    const diff = patch(cwd);
     if (!diff.trim()) throw Error('The provider returned no file changes.');
     if (Buffer.byteLength(diff) > 200000) throw Error('Patch exceeds 200 KB. Split this task.');
+    let verification = cwd;
+    if (allowedPaths) {
+      const entries = git(cwd, 'diff', '--no-renames', '--raw', '-z', revision, '--', '.').split('\0');
+      entries.pop();
+      if (!entries.length || entries.length % 2 || entries.some((value, index) =>
+        index % 2 ? !allowedPaths.includes(value) : !/^:(?:000000|100644) (?:000000|100644) [a-f0-9]+ [a-f0-9]+ [AMD]$/.test(value)
+      ) || /^(?:GIT binary patch|Binary files )/m.test(diff))
+        throw Error('The provider changed files outside the reviewed scope.');
+      // Only the reviewed patch crosses from the provider checkout into the test checkout.
+      // Provider-created ignored files and local Git settings stay behind.
+      verification = join(base, 'verify');
+      checkout(verification);
+      const candidate = join(base, 'candidate.patch');
+      await writeFile(candidate, diff, { mode: 0o600, flag: 'wx' });
+      git(verification, 'apply', '--index', '--whitespace=error', '--', candidate);
+    }
     progress('Checking the proposed changes.');
     const [cmd, ...args] = tests[test];
-    const result = await run(cmd, args, null, {}, true);
+    const result = await run(cmd, args, null, {}, true, verification);
     signal.throwIfAborted();
-    if (patch() !== diff)
+    if (patch(verification) !== diff)
       throw Error('The test changed the proposed patch. Review the test before retrying.');
     await recheck();
     return {

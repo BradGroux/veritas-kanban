@@ -85,3 +85,38 @@ export function ruleResult(reply) {
   }
   return reply.result;
 }
+
+// Only transfer coordinates enter the planner. Preserve the existing browser
+// tasks and the rest of the IndexedDB board outside the rule request.
+export async function previewPersonalTransfer(board, file, destination) {
+  const bridge = await loadPersonalCore();
+  if (!bridge) return null;
+  const copy = structuredClone(board);
+  const { projects, types, order, tasks } = copy;
+  const graph = tasks.map(({ id, parent, links, transferKey }) => ({ id, parent, links, transferKey }));
+  const reply = await bridge({
+    action: "work.transfer",
+    board: { projects, types, order, tasks: graph },
+    file,
+    destination,
+  });
+  if (!reply) return null;
+  const result = ruleResult(reply);
+  const planned = result?.board;
+  const mapped = planned?.tasks?.slice(tasks.length);
+  if (!Array.isArray(planned?.projects) || !Array.isArray(planned?.types) ||
+      !Array.isArray(mapped) || mapped.length !== file.tasks.length) {
+    return null;
+  }
+  copy.projects = planned.projects;
+  copy.types = planned.types;
+  if (planned.order) copy.order = planned.order;
+  copy.tasks.push(...mapped);
+  return { data: copy, mapped };
+}
+
+export async function previewPersonalWorkflow(definition, event, access, commands) {
+  const bridge = await loadPersonalCore();
+  const reply = bridge && await bridge({ action: "workflow.simulate", definition, event, access, commands });
+  return reply ? ruleResult(reply) : null;
+}

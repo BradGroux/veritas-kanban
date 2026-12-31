@@ -11,13 +11,16 @@ use tokio::{
 };
 use uuid::Uuid;
 use veritas_worker::coding::{
-    self, ApplyState, Assignment, Cancellation, MacActionReply, Preflight, Scratch, Tooling,
+    self, ApplyState, Assignment, Cancellation, MacAction, MacActionReply, Preflight, Scratch,
+    Tooling,
 };
 
 pub const HELP: &str = "Usage: vk worker coding preflight < ASSIGNMENT.json
        vk worker coding authorize SCRATCH < REVIEW.json
        vk worker coding run SCRATCH ATTEMPT < PATCH
        vk worker coding run-mac SCRATCH ATTEMPT < RESULT.json
+       vk worker coding plan-mac
+       vk worker coding launch-mac SCRATCH ATTEMPT ACTION_SHA256 < ASSIGNMENT.json
        vk worker coding inspect SCRATCH ATTEMPT
        vk worker coding approve SCRATCH ATTEMPT EVIDENCE_SHA256 REVIEWER
        vk worker coding apply SCRATCH ATTEMPT EVIDENCE_SHA256
@@ -46,6 +49,13 @@ enum Command {
         scratch: OsString,
         attempt: Uuid,
         reply: MacActionReply,
+    },
+    PlanMac,
+    LaunchMac {
+        scratch: OsString,
+        attempt: Uuid,
+        pin: String,
+        assignment: Assignment,
     },
     Inspect {
         scratch: OsString,
@@ -122,6 +132,13 @@ fn parse(args: &[OsString]) -> Result<Command, String> {
             attempt: identifier(attempt)?,
             reply: serde_json::from_slice(&input(coding::MAC_REPLY_LIMIT_BYTES)?)
                 .map_err(|_| INPUT_ERROR)?,
+        },
+        [command] if command == "plan-mac" => Command::PlanMac,
+        [command, scratch, attempt, pin] if command == "launch-mac" => Command::LaunchMac {
+            scratch: scratch.clone(),
+            attempt: identifier(attempt)?,
+            pin: evidence_digest(pin)?,
+            assignment: serde_json::from_slice(&input(MAX_JSON)?).map_err(|_| INPUT_ERROR)?,
         },
         [command, scratch, attempt] if command == "inspect" => Command::Inspect {
             scratch: scratch.clone(),
@@ -245,6 +262,37 @@ async fn execute(command: Command) -> Result<Value, String> {
             .await?;
             Ok(json!(evidence))
         }
+        Command::PlanMac => Ok(json!({
+            "actionDigest":installed_action()?.digest(),
+            "profile":"codex-sdk","command":"node --test",
+        })),
+        Command::LaunchMac {
+            scratch,
+            attempt,
+            pin,
+            assignment,
+        } => {
+            let scratch = open(&scratch)?;
+            let authorization = scratch.read_authorization(attempt).map_err(failure)?;
+            let action = installed_action()?;
+            if action.digest() != pin {
+                return Err("The local Mac action changed. Review it again.".into());
+            }
+            let cancellation = Cancellation::default();
+            let evidence = watch_signals(
+                &cancellation,
+                coding::launch_mac(
+                    &scratch,
+                    &authorization,
+                    &tooling,
+                    &assignment,
+                    action,
+                    &cancellation,
+                ),
+            )
+            .await?;
+            Ok(json!(evidence))
+        }
         Command::Inspect { scratch, attempt } => {
             let scratch = open(&scratch)?;
             Ok(json!(scratch.read_evidence(attempt).map_err(failure)?))
@@ -309,6 +357,14 @@ async fn execute(command: Command) -> Result<Value, String> {
             Ok(application(attempt, &digest, state))
         }
     }
+}
+
+fn installed_action() -> Result<MacAction, String> {
+    if !cfg!(target_os = "macos") {
+        return Err("The user-installed action requires macOS.".into());
+    }
+    let home = std::env::var_os("HOME").ok_or_else(|| failure(coding::Error::MacAction))?;
+    MacAction::load(Path::new(&home), rustix::process::geteuid().as_raw()).map_err(failure)
 }
 
 fn open(path: &OsString) -> Result<Scratch, String> {

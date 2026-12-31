@@ -1,18 +1,44 @@
-[
-  [
-    "export async function openPersonal() {",
-    "import { loadPersonalCore, ruleMessage, ruleResult } from \"./personal-core.js\";\nexport async function openPersonal() {\n  const personalCore = await loadPersonalCore();"
+{
+  "personal.js": [
+    [
+      "export async function openPersonal() {",
+      "import { loadPersonalCore, ruleMessage, ruleResult } from \"./personal-core.js\";\nexport async function openPersonal() {\n  const personalCore = await loadPersonalCore();"
+    ],
+    [
+      "    const lastNote=update?.data?.workNotes?.at(-1);",
+      "    let graphRule, settingsRule;\n    if (personalCore && path === \"save\" && Array.isArray(update?.data?.tasks)) {\n      if (!key) update = structuredClone(update);\n      const tasks = update.data.tasks.map(task =>\n        task && typeof task === \"object\" ? {id:task.id, parent:task.parent, links:task.links} : task);\n      graphRule = await personalCore({action:\"board.links\", board:{tasks}});\n    }\n    if (personalCore && path === \"transfer-settings\" && update) {\n      update = structuredClone(update);\n      settingsRule = await personalCore({\n        action:\"settings.transfer\", actor:{id:update.actor,role:\"owner\"}, request:update,\n      });\n    }\n    const lastNote=update?.data?.workNotes?.at(-1);"
+    ],
+    [
+      "              const settings = settingsUpdate(state.accounts[0], update);",
+      "              const owner = state.accounts[0];\n              const settings = settingsRule && update.actor === owner.id && update.role === owner.role\n                ? ruleResult(settingsRule) : settingsUpdate(owner, update);"
+    ],
+    [
+      "            linkError(content) ||",
+      "            linkError(content) || ruleMessage(graphRule) ||"
+    ]
   ],
-  [
-    "    const lastNote=update?.data?.workNotes?.at(-1);",
-    "    let graphRule, settingsRule;\n    if (personalCore && path === \"save\" && Array.isArray(update?.data?.tasks)) {\n      if (!key) update = structuredClone(update);\n      const tasks = update.data.tasks.map(task =>\n        task && typeof task === \"object\" ? {id:task.id, parent:task.parent, links:task.links} : task);\n      graphRule = await personalCore({action:\"board.links\", board:{tasks}});\n    }\n    if (personalCore && path === \"transfer-settings\" && update) {\n      update = structuredClone(update);\n      settingsRule = await personalCore({\n        action:\"settings.transfer\", actor:{id:update.actor,role:\"owner\"}, request:update,\n      });\n    }\n    const lastNote=update?.data?.workNotes?.at(-1);"
+  "portable.js": [
+    [
+      "      show(contents, prepareTransfer(db, contents, session.workspace));",
+      "      const board = db;\n      const { workspace, revision, version } = session;\n      const personal = browserBoard\n        ? await (await import(\"./personal-core.js\")).previewPersonalTransfer(board, contents, workspace)\n        : null;\n      requireValue(board === db && session.workspace === workspace &&\n        session.revision === revision && session.version === version &&\n        !saving && !queued && !failed && panel.open,\n        \"Board changed. Preview again.\");\n      show(contents, personal ?? prepareTransfer(board, contents, workspace));"
+    ]
   ],
-  [
-    "              const settings = settingsUpdate(state.accounts[0], update);",
-    "              const owner = state.accounts[0];\n              const settings = settingsRule && update.actor === owner.id && update.role === owner.role\n                ? ruleResult(settingsRule) : settingsUpdate(owner, update);"
-  ],
-  [
-    "            linkError(content) ||",
-    "            linkError(content) || ruleMessage(graphRule) ||"
+  "automation-editor.js": [
+    [
+      "    selected, run;",
+      "    selected, run, previewAttempt = 0;"
+    ],
+    [
+      "  function change() {",
+      "  function change() {\n    previewAttempt++;"
+    ],
+    [
+      "  function preview(command) {\n    try {\n      run = advancePreview(command ? run : null, flow, sample, access(), command);\n      present();\n      persist();\n      (report.querySelector('button') || find('[data-test]')).focus();\n    } catch (e) {\n      run = null;\n      report.replaceChildren();\n      displayExercise();\n      status.textContent = e.message;\n      persist();\n    }\n  }",
+      "  async function preview(command) {\n    const attempt = ++previewAttempt;\n    const current = () => attempt === previewAttempt && root.isConnected;\n    try {\n      const permissions = access();\n      const next = advancePreview(command ? run : null, flow, sample, permissions, command);\n      if (browserBoard) {\n        const rust = await (await import(\"./personal-core.js\")).previewPersonalWorkflow(flow, sample, permissions, next.commands);\n        if (!current() || next.key !== previewKey(flow, sample, access())) return;\n        if (rust !== null) next.state = rust;\n      }\n      run = next;\n      present();\n      persist();\n      (report.querySelector('button') || find('[data-test]')).focus();\n    } catch (e) {\n      if (!current()) return;\n      run = null;\n      report.replaceChildren();\n      displayExercise();\n      status.textContent = e.message;\n      persist();\n    }\n  }"
+    ],
+    [
+      "  find('[data-clear]').onclick = () => {",
+      "  find('[data-clear]').onclick = () => {\n    previewAttempt++;"
+    ]
   ]
-]
+}

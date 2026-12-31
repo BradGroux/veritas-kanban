@@ -10,7 +10,8 @@ fn main() {
     println!("cargo:rerun-if-changed={}", worker.display());
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let source = fs::read_to_string(worker).unwrap();
-    let personal = personal_assets(&public, &out);
+    let personal_overlays = personal_assets(&public, &out);
+    let personal = !personal_overlays.is_empty();
     let mut digest = Sha256::new();
     digest.update(&source);
     let mut names = Vec::new();
@@ -37,8 +38,8 @@ fn main() {
     digest.update("index.html");
     digest.update(fs::read(public.join("index.html")).unwrap());
     for name in names {
-        let path = if personal && name == "personal.js" {
-            out.join("personal.js")
+        let path = if personal_overlays.contains(&name) {
+            out.join(&name)
         } else {
             public.join(&name)
         };
@@ -98,7 +99,7 @@ fn main() {
 
 // An opt-in native build packages the locally built WebAssembly module without
 // changing the frozen standalone distribution.
-fn personal_assets(public: &std::path::Path, out: &std::path::Path) -> bool {
+fn personal_assets(public: &std::path::Path, out: &std::path::Path) -> Vec<String> {
     println!("cargo:rerun-if-env-changed=VERITAS_PERSONAL_WASM");
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("personal");
     println!("cargo:rerun-if-changed={}", root.display());
@@ -106,7 +107,7 @@ fn personal_assets(public: &std::path::Path, out: &std::path::Path) -> bool {
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
     else {
-        return false;
+        return Vec::new();
     };
     println!("cargo:rerun-if-changed={}", path.display());
     assert!(
@@ -118,20 +119,28 @@ fn personal_assets(public: &std::path::Path, out: &std::path::Path) -> bool {
         wasm.starts_with(b"\0asm\x01\0\0\0") && wasm.len() <= 4 * 1024 * 1024,
         "Check the built Personal WASM."
     );
-    let rules: Vec<[String; 2]> =
+    let overlays: std::collections::BTreeMap<String, Vec<[String; 2]>> =
         serde_json::from_slice(&fs::read(root.join("overrides.json")).unwrap())
             .expect("Check the Personal bridge overlay.");
-    let mut source = fs::read_to_string(public.join("personal.js")).unwrap();
-    for [needle, replacement] in rules {
-        assert_eq!(
-            source.matches(&needle).count(),
-            1,
-            "The Personal bridge hook changed."
+    for (name, rules) in &overlays {
+        assert!(
+            matches!(
+                name.as_str(),
+                "personal.js" | "portable.js" | "automation-editor.js"
+            ),
+            "Choose an approved Personal overlay asset."
         );
-        source = source.replacen(&needle, &replacement, 1);
+        let mut source = fs::read_to_string(public.join(name)).unwrap();
+        for [needle, replacement] in rules {
+            assert!(
+                !needle.is_empty() && source.matches(needle).count() == 1,
+                "The Personal bridge hook changed in {name}."
+            );
+            source = source.replacen(needle, replacement, 1);
+        }
+        fs::write(out.join(name), source).unwrap();
     }
-    fs::write(out.join("personal.js"), source).unwrap();
     fs::copy(root.join("personal-core.js"), out.join("personal-core.js")).unwrap();
     fs::write(out.join("personal-core.wasm"), wasm).unwrap();
-    true
+    overlays.into_keys().collect()
 }

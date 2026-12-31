@@ -7,11 +7,13 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { start, synced } from '../../standalone/test/support.js';
 
-const [binary] = process.argv.slice(2);
-assert.ok(binary && isAbsolute(binary) && process.argv.length === 3, 'Choose the absolute path to a WASM-enabled vk.');
+const [binary, option] = process.argv.slice(2);
+assert.ok(binary && isAbsolute(binary) && [undefined, '--webkit'].includes(option) && process.argv.length <= 4,
+  'Choose the absolute path to a WASM-enabled vk and optionally --webkit.');
+const webKit = option === '--webkit';
 process.env.VERITAS_TEST_NATIVE = binary;
 const require = createRequire(new URL('../../standalone/package.json', import.meta.url));
-const { chromium } = require('playwright');
+const browserType = require('playwright')[webKit ? 'webkit' : 'chromium'];
 const root = await mkdtemp(join(tmpdir(), 'vk-personal-abi-'));
 const title = 'Saved offline example';
 const draft = 'Unsubmitted offline example';
@@ -81,8 +83,9 @@ const desktop = { viewport: { width: 1280, height: 900 }, colorScheme: 'light' }
 const phone = { viewport: { width: 390, height: 820 }, colorScheme: 'dark', isMobile: true };
 
 async function profile(name, display, offline = false) {
-  const context = await chromium.launchPersistentContext(join(root, name), {
-    channel: 'chrome', headless: true, args: ['--disable-background-networking'], ...display,
+  const chromiumOptions = webKit ? {} : { channel: 'chrome', args: ['--disable-background-networking'] };
+  const context = await browserType.launchPersistentContext(join(root, name), {
+    ...chromiumOptions, headless: true, ...display,
   });
   contexts.add(context);
   await context.setOffline(offline);
@@ -280,6 +283,7 @@ try {
   assert.ok(transfers.every(request => request.origin === host.url));
   assert.ok(transfers.every(request => [title, draft, changed, sibling].every(text => !request.body?.includes(text))));
   console.log(JSON.stringify({
+    engine: webKit ? 'Playwright WebKit' : 'Chrome',
     compiledModuleSha256: createHash('sha256').update(original).digest('hex'),
     offlineIncompatibleAbi: 2, fallbackReloadedCold: true, staleRestoreRejected: true,
     damagedBackupRejectedWithoutMutation: true, freshRestorePreservedDraftAndHistory: true,
