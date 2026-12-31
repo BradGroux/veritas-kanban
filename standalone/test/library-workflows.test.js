@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { join } from 'node:path';
+import { backupWorkspace, verifyWorkspaceBackup } from '../store.js';
 import { browserFor } from './browser-fixture.js';
 import { signup, start, synced } from './support.js';
 
@@ -145,6 +147,9 @@ test('A saved workflow runs from the Automation picker and keeps a server receip
   await page.getByRole('button', { name: 'Library workflows', exact: true }).click();
   await page.getByRole('button', { name: 'Open workflow', exact: true }).click();
   await page.getByText('Check rollout · Edition 1 · complete', { exact: true }).waitFor();
+  const backup = join(server.dir, 'workflow-verification.json');
+  backupWorkspace(server.dir, backup);
+  assert.equal(verifyWorkspaceBackup(backup).inventory.workflowRuns, 1);
   const workflowId = await page.evaluate(() => db.workflows[0].id);
   await page.goto(server.url + '/#library/workflows/' + workflowId);
   await page.getByText('Check rollout · Edition 1 · complete', { exact: true }).waitFor();

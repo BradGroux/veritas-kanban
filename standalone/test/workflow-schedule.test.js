@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { workflowSchedule } from '../workflow-schedule.js';
+import { readPrivate, restorePrivate, validatePrivate } from '../private-backup.js';
 
 test('A scheduled edition resumes after restart and records the human decision once', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'vk-workflow-runs-'));
@@ -54,6 +55,20 @@ test('A scheduled edition resumes after restart and records the human decision o
     assert.throws(() => runs.handle(admin, approve), /run changed/);
     runs.tick();
     assert.deepEqual(list(member), [complete]);
+    const pending = runs.handle(member, { ...request, id: randomUUID(), due: time + 10000, edition: 2 });
+    const rows = readPrivate(dir, store.workspace);
+    validatePrivate(rows, [member, admin, stranger]);
+    const destination = await mkdtemp(join(dir, 'restore-'));
+    restorePrivate(destination, store.workspace, rows);
+    const restored = workflowSchedule(destination, store, () => time + 20000);
+    try {
+      restored.tick();
+      const receipts = restored.handle(member, { action: 'list', workflow: workflow.id });
+      assert.deepEqual(receipts.find(receipt => receipt.id === complete.id), complete);
+      const stopped = receipts.find(receipt => receipt.id === pending.id);
+      assert.equal(stopped.status, 'cancelled');
+      assert.equal(stopped.events.at(-1).action, 'Cancelled on restore');
+    } finally { restored.close(); }
   } finally {
     runs.close();
     await rm(dir, { recursive: true, force: true });

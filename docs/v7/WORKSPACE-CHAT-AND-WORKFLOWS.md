@@ -36,3 +36,5 @@ Choose **Copy workflow link** to share the saved workflow with someone who can s
 On a web workspace served by a VERITAS host, open a saved manual workflow from any picker. Preview the saved edition and finish the preview. Choose **Run now**, or enter a time and choose **Schedule run**. The host keeps the edition and inputs with the run. For task-linked runs, it captures the task inputs when you schedule the run and checks that the task is still available before starting.
 
 Scheduled steps run while the host is available. The existing Open items action handles agent steps locally. Choose a workspace owner or admin for workflows that contain an approval. That person records any required decision. Open **Scheduled runs** in the workflow to refresh the result, inspect step output and see who made decisions. The Personal Board can still use the local rehearsal when the host is unavailable.
+
+Operator workspace backups include scheduled run records. A restore keeps completed receipts and cancels pending runs. Review them before scheduling again.

@@ -5,11 +5,13 @@ import { lstatSync } from 'node:fs';
 import { z } from 'zod';
 import { reviewRounds, validRound } from './review-rounds.js';
 import { connectionRuns, validJob, validPolicy } from './connection-runs.js';
+import { workflowRunRow, validWorkflowRun, workflowSchedule } from './workflow-schedule.js';
 
 const positive = z.int().positive(),
   amount = z.int().nonnegative(),
   uuid = z.uuid();
 const tables = {
+  runs: workflowRunRow,
   rounds: { seq: positive, task: amount, id: uuid, data: z.string() },
   connection_stop: { paused: z.literal(0).or(z.literal(1)) },
   connection_policies: {
@@ -45,11 +47,15 @@ const tables = {
 };
 export const privateState = z.strictObject(
   Object.fromEntries(
-    Object.entries(tables).map(([table, shape]) => [table, z.array(z.strictObject(shape))])
+    Object.entries(tables).map(([table, shape]) => {
+      const entries = z.array(z.strictObject(shape));
+      return [table, table === "runs" ? entries.optional() : entries];
+    })
   )
 );
 const files = [
   ['private-reviews.sqlite', ['rounds'], reviewRounds],
+  ['workflow-runs.sqlite', ['runs'], (dir, workspace) => workflowSchedule(dir, { workspace })],
   [
     'connection-runs.sqlite',
     ['connection_stop', 'connection_policies', 'connection_jobs', 'connection_inputs'],
@@ -63,6 +69,8 @@ export function validatePrivate(rows, accounts) {
   if (!rows) return;
   privateState.parse(rows);
   const people = new Set(accounts.map((a) => a.id));
+  const runs = rows.runs ?? [];
+  requireValid(new Set(runs.map(row => row.id)).size === runs.length && runs.every(row => validWorkflowRun(row, people)));
   const ids = new Set();
   let previous = 0;
   for (const r of rows.rounds) {
@@ -107,6 +115,7 @@ export function validatePrivate(rows, accounts) {
 export function readPrivate(dir, workspace) {
   const rows = Object.fromEntries(Object.keys(tables).map((k) => [k, []]));
   scanPrivate(dir, workspace, (k, row) => rows[k].push({ ...row }));
+  if (!rows.runs.length) delete rows.runs;
   if (Object.values(rows).some((values) => values.length)) return rows;
 }
 function scanPrivate(dir, workspace, visit) {
@@ -138,6 +147,13 @@ function scanPrivate(dir, workspace, visit) {
 }
 // Never resume work automatically or change the original backup.
 function restoredRow(k, row) {
+  if (k === 'runs' && ['scheduled', 'wait', 'approval'].includes(row.status)) {
+    const record = JSON.parse(row.record);
+    record.status = 'cancelled';
+    record.revision++;
+    record.events.push({ at: record.events.at(-1).at, action: 'Cancelled on restore' });
+    return { ...row, status: record.status, record: JSON.stringify(record) };
+  }
   if (k === 'connection_policies' && row.state === 'active') return { ...row, state: 'paused' };
   if (k === 'connection_jobs' && row.status === 'running') return { ...row, status: 'uncertain' };
   return row;
@@ -145,7 +161,7 @@ function restoredRow(k, row) {
 export function restorePrivate(dir, workspace, rows) {
   if (!rows) return;
   for (const [name, keys, init] of files) {
-    if (!keys.some((k) => rows[k].length)) continue;
+    if (!keys.some((k) => (rows[k]?.length ?? 0))) continue;
     init(dir, workspace, () => false).close();
     const db = new DatabaseSync(join(dir, name));
     try {
@@ -174,10 +190,10 @@ export function restorePrivate(dir, workspace, rows) {
   // Compare every persisted field in order without retaining a second copy of the payloads.
   const counts = Object.fromEntries(Object.keys(tables).map((k) => [k, 0]));
   scanPrivate(dir, workspace, (k, row) => {
-    const original = rows[k][counts[k]++];
+    const original = rows[k]?.[counts[k]++];
     requireValid(original);
     const expected = restoredRow(k, original);
     requireValid(Object.keys(tables[k]).every((key) => row[key] === expected[key]));
   });
-  for (const k of Object.keys(tables)) requireValid(counts[k] === rows[k].length);
+  for (const k of Object.keys(tables)) requireValid(counts[k] === (rows[k]?.length ?? 0));
 }
