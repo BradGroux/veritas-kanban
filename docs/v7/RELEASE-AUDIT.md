@@ -1,5 +1,7 @@
 # VERITAS 7.0 release audit
 
+**Hold 7.0 for Rust.** The [release plan](rust/README.md) adds 72 child checks and three parent checks. Record RS23 on the integrated revision. The existing validator covers earlier inventories only until RS22 lands.
+
 ## Current workstreams
 
 The [workstream inventory](workstream-criteria.json) adds 331 checks across 106 issues. Planning and review has 171, documentation and recording has 42, and connections and automation has 118. The three parent issues also have nine requirements and 57 tracking entries. Keep these separate from the original 364 and the 57 added in build 12.

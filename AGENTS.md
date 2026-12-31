@@ -13,6 +13,8 @@
 
 ## VERITAS 7 comes first
 
+Follow the [Rust release plan](docs/v7/rust/README.md) for 7.0. Preserve reference behavior and frozen acceptance records. Keep using the current Node commands until the native replacements pass the matching checks.
+
 Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [current workspace contracts](standalone/README.md). The redesigned browser and server live in standalone/. The SwiftUI and WebKit client lives in mac/. The Electron build belongs to 6.4. Preserve the existing GitHub, cadence, security and publication rules below across both stacks.
 
 - Never use edge highlights. Keep icons flat and centered, use fills for selection and preserve keyboard focus rings. Check the sidebar, header and picker in both themes.

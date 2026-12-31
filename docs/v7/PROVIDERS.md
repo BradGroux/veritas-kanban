@@ -1,5 +1,7 @@
 # AI providers and coding assignments
 
+The [Rust release plan](rust/README.md) removes Node from the core worker requirement. Individual provider tools may have separate prerequisites. Keep the current action installed until its replacement passes on your channel.
+
 To get a patch, open a task on the Mac Personal Board and choose **More → Run → Assign coding work**. To discuss a task or draft text, choose **More → Run → Ask AI in Chat**. Both work without starting a VERITAS server. Cloud services still need network access and may charge for usage.
 
 If **Run** is missing, open **Settings → Find settings → General** and check **Product mode**. **Board only** hides agent controls. Choose **Agent ready** to show them. You still need to set up the coding client.

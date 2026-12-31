@@ -1,0 +1,38 @@
+# Backlog reconciliation
+
+The [intake register](baseline.csv) covers [milestone 24](https://github.com/BradGroux/veritas-kanban/milestone/24) on 2026-12-31 before the Rust additions. The reference is [2ed45a12](https://github.com/BradGroux/veritas-kanban/commit/2ed45a12f9e5ffbf199211273a301a0ef9a815a5) on [the 7.0 working PR](https://github.com/BradGroux/veritas-kanban/pull/2498), including [Chat and Library](https://github.com/BradGroux/veritas-kanban/pull/2572).
+
+## What was checked
+
+All four pages contained 246 issues and 117 historical PRs. The 246 issues included 235 closed and 11 open. The review inventoried all titles, bodies, milestone states, 1,384 issue-thread comments, 377 blocking links and 106 child links. It checked existing acceptance inventories against membership, compared later checklists and dependencies, and grouped behavior by the Rust work that must preserve it. Comment IDs in the last column flag wording about scope changes for follow-up. They are search results, not approvals. PR mappings identify related reference evidence from titles and issue links. An issue's full text, later decisions and original acceptance checks take precedence over a routing tag.
+
+The body digest uses UTF-8 before the appended Rust notes. Zero registered checks means review the full issue, including prose. Never infer that a closed issue or merged PR proves the Rust candidate. At RS00 and RS23 compare live membership, body changes, new comments, checklist text and all graph edges with intake. Assign every addition and explain every difference before signing off.
+
+| Register | Coverage to preserve |
+| --- | --- |
+| [Original release](../release-criteria.csv) | 364 checkbox positions and five title-only rows across 100 issues. Keep scope decisions, partial results and after-publication timing. |
+| [Build 12](../build-12-criteria.json) | 57 checks on 14 issues. |
+| [Later workstreams](../workstream-criteria.json) | 171 planning, 42 guide and recording, and 118 connection checks. Retain 106 children, 200 blocker links and 66 parent entries, including 57 tracking entries. |
+| [Rust](BACKLOG.md) | 24 children, 72 child criteria and three parent checks. Keep the documentation task separate from runtime acceptance. |
+
+After adding [the parent](https://github.com/BradGroux/veritas-kanban/issues/2605), its children and [the planning issue](https://github.com/BradGroux/veritas-kanban/issues/2606), the milestone contains 272 issues and 117 PRs. The verified graph has 438 blocking links and 130 child links. All 377 earlier blockers remain. The 61 additional links comprise 58 between Rust tasks, RS23 blocking the parent and the parent blocking both readiness and the hold. No dependency cycle was found. RS22 must extend the validator. The current validator cannot enforce the new register by itself.
+
+## Work to consolidate
+
+Use one implementation for each shared responsibility. Preserve the existing issue as the source of user acceptance. No original issue was closed, deleted or merged away during planning.
+
+| Existing work | Decision and proof |
+| --- | --- |
+| #1950, #1952, #2211 | Extend the release record, delivery index and hold in place. RS22 validates evidence and RS23 records the technical verdict. Keep the final maintainer decision independent. |
+| #2130, #2156, #2372 | Keep joint client delivery, cask staging and recipient checks separate. Reuse RS18–19 binaries and verify exact downloaded artifacts. |
+| #2142, #2141, #2449 | RS21 owns the runtime documentation change. Keep #2142 for accessible publication and RS15 for the product's guide and recording features. |
+| #2160, #2159, #2167, #2168, #2170, #2371, #2380, #2566 | Consolidate the implementation of conversion, backup and recovery in RS09. Keep the full 6.4 capability comparison and every personal and team transfer case. |
+| #2568, #2569 | Extend the two Chat issues. RS12 shares model selection, provider limits and attempt handling with RS10–11. Keep personal and team access tests distinct. |
+| #2570, #2571 | Extend #2570. Keep #2571 closed as reference. RS06 and RS14 use the same saved workflow edition and RS17 checks every editor and destination. |
+| #2391, #2465, #2484–#2487 | Share eligibility and evidence rules in RS07. Keep human reviews, provider trials, external callers and worker permissions distinct in RS12–14. |
+| #1972, #1973, #2464, #2482 | Reuse the public contracts and independent client rather than introducing a second connector API. Require durable dispatch in RS10 and compatibility in RS13. |
+| #1910, #2445, #2497 | Reuse the capacity fixtures in RS20. Preserve all original thresholds and separate live service qualification from synthetic workloads. |
+
+## Boundaries
+
+Keep the [existing scope decisions](../DELIVERY.md), [unaided reader follow-up](https://github.com/BradGroux/veritas-kanban/issues/2509) and [external integration follow-up](https://github.com/BradGroux/veritas-kanban/issues/2537). Keep deferred routes disabled and test every local case. Do not pull unrelated #1985 into this migration. Reassess the Node image update in #2367 when the image changes and the SDK update in #2368 against the retained provider adapter. Neither dependency PR establishes runtime compatibility.

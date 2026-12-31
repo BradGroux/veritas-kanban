@@ -1,5 +1,7 @@
 # 7.0 delivery review
 
+The [Rust release plan](rust/README.md) adds a required workstream. Preserve all earlier registers below. Verify the new backlog separately before recording readiness or lifting the hold.
+
 ## Current workstreams
 
 The [workstream inventory](workstream-criteria.json) covers 331 checks across 106 issues and 66 entries on the three parent issues. Verify all 200 dependency links. See the [release audit](RELEASE-AUDIT.md#current-workstreams) for the evidence needed for planning, documentation, recording and connections. Keep those results separate from the earlier checks below.

@@ -1,5 +1,7 @@
 # Draft a guide from project records
 
+The extraction commands use the current source CLI. Verify replacement commands and optional readers before changing automation. See the [7.0 Rust requirements](rust/README.md).
+
 In the local 7.0 preview, open **Project options → Document this project**. You can also start from **Task actions** or **Library → Skills**. Select only the records and files you have permission to use.
 
 ## Check your sources

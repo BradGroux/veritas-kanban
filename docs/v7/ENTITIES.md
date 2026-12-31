@@ -1,5 +1,7 @@
 # Migration entity dictionary
 
+This dictionary describes the reference store. The [Rust release plan](rust/README.md) requires a verified mapping for every entity before changing storage.
+
 Read this with the [migration runbook](../MIGRATION.md). The source schema comes from the 36 migrations in [6.4.0](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/storage/sqlite/migrations.ts) plus the migration ledger. The destination includes the [workspace store](../../standalone/store.js), [recovery schema](../../standalone/recovery.js), [queue](../../standalone/admission.js) and [handoffs](../../standalone/handoffs.js). SQLite internal and full-text shadow tables are implementation details of their parent indexes.
 
 The ERDs show declared foreign keys. A dotted relationship is optional at the child end when its foreign key permits null. See the tables for exact columns, composite key order and all references. Additional application relationships appear in the runbook.

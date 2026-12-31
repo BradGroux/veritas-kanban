@@ -1,5 +1,7 @@
 # Veritas 7.0
 
+**Required for 7.0** — Complete the [Rust release plan](../docs/v7/rust/README.md) and [24 dependent issues](https://github.com/BradGroux/veritas-kanban/issues/2605) before lifting the release hold. Preserve the existing feature workstreams and their acceptance checks.
+
 ## Current 7.0 backlog
 
 Use the [7.0 milestone](https://github.com/BradGroux/veritas-kanban/milestone/24) for open work. The [delivery index](https://github.com/BradGroux/veritas-kanban/issues/1952) groups the work by priority. The [106 child issues](../docs/v7/workstream-criteria.json) have their own acceptance checks. Parent issues summarize their results.

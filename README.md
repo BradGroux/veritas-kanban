@@ -18,6 +18,8 @@ The demos below show an earlier version of VERITAS 7. For the new planning, guid
 
 [Watch the captioned demo](docs/v7/demos/github-review.mp4) · [Try it with the same GitHub export](docs/v7/demos/README.md#review-a-github-import)
 
+**7.0 is on hold.** The [release plan](docs/v7/rust/README.md) requires a Rust core, server, CLI and workers. This checkout still uses Node for the server. Follow the commands for the revision you have.
+
 ## Install VERITAS
 
 You can [run the web app](#quick-start) or [build the Mac app](#run-on-mac) from source. Check [published releases](https://github.com/BradGroux/veritas-kanban/releases) for the version you want. Use the packaged 7.0 instructions below only when that channel offers 7.0.

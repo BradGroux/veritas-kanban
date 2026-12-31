@@ -1,5 +1,7 @@
 # Your first task in VERITAS 7
 
+The [7.0 release plan](v7/rust/README.md) requires a native server. Until it is verified, use the current source instructions below and keep your existing installation.
+
 [VERITAS from Digital Meld](https://digitalmeld.io) was created by Brad Groux. VERITAS stands for Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy. *Veritas in actis.* Truth in action.
 
 [Install on Mac with Homebrew, a GitHub download or the App Store](../README.md#install-veritas) · [Run from source](../README.md#quick-start)

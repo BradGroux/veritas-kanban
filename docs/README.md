@@ -1,5 +1,7 @@
 # VERITAS 7 handbook
 
+For contributors and operators, the [7.0 release plan](v7/rust/README.md) explains the required Rust transition. Setup guides still describe the current source.
+
 [VERITAS from Digital Meld](https://digitalmeld.io) was created by Brad Groux. VERITAS stands for Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy. *Veritas in actis.* Truth in action.
 
 [Ask for support in GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) · [Troubleshooting](TROUBLESHOOTING.md)

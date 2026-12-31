@@ -1,5 +1,7 @@
 # Mac App Store submission worksheet
 
+Include the embedded core in the signed candidate. Verify offline startup, sandbox access and the external action on the installed Store build separately. See the [7.0 Rust requirements](../docs/v7/rust/README.md).
+
 ## Build and delivery
 
 Use the same reviewed source revision as the GitHub download. Reserve the explicit identifier `io.digitalmeld.veritas.mac` with Digital Meld and check the version and build number against App Store Connect before signing. Keep the legacy app identifier separate. Use the productivity category.

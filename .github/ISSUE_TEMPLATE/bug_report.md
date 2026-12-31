@@ -42,7 +42,8 @@ Use fictional data or remove private details from screenshots before attaching t
 ## Environment
 
 - **OS:** [e.g., macOS 14.1, Windows 11, Ubuntu 22.04]
-- **Node.js version:** [e.g., 24.x for the v7 web server]
+- **Server or worker build:** [version and platform, if applicable]
+- **Node.js version:** [only for builds or tools that use Node]
 - **Browser:** [e.g., Chrome 120, Safari 17]
 - **Veritas Kanban version:** [e.g., 7.0.0]
 

@@ -1,5 +1,7 @@
 # Run a local VERITAS 7 server with Compose
 
+This recipe uses the current Node image. The [release plan](rust/README.md) requires a native image, health check and recovery commands. Keep the matching image and volume together until restore and reversal pass.
+
 [Choose the source version](../../README.md#choose-the-source-version) and start in the repository root. Use Docker with Compose v2 or newer. Check that `docker compose up --help` lists `--wait`. If you installed the same version separately, substitute `docker-compose` for `docker compose`. Use a dedicated project name on a trusted Docker host. Never mount the 6.4 volume here. Read the [migration runbook](../MIGRATION.md) before importing a reviewed 6.4 export.
 
 ```sh
