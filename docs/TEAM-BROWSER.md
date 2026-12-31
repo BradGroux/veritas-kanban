@@ -37,7 +37,7 @@ Browser sessions authorize live updates. An expired or revoked session stops rec
 
 ## Recover or disable access
 
-Use **Forgot password** with the recovery key and store its replacement. The owner can remove a member in **People**. Previous authorship remains. A removed identity cannot rejoin with the old credentials. For a lost owner key, see [operator recovery](../standalone/README.md#small-teams).
+Use **Forgot password** with the recovery key and store its replacement. The owner can remove a member in **People**. Previous authorship remains. A removed identity cannot rejoin with the old credentials. For a lost owner key, see [native operator reset](v7/rust/CLI.md#move-an-existing-script).
 
 ## Remove old sign-in settings
 
@@ -54,15 +54,15 @@ flowchart LR
   E --> F[(Team SQLite database)]
 ```
 
-Follow the [enrollment commands](../standalone/README.md#separate-team-installation) on the host. Reserve a separate empty data directory and loopback port. Compare the planned hostname, workspace ID, name and owner before enrollment. Finish owner recovery on loopback and verify the workspace before exposing the team endpoint.
+Follow the [native enrollment commands](v7/rust/NATIVE.md#exercise-team-access-on-loopback) on the host with disposable data. Reserve a separate empty data directory and loopback port. Compare the planned hostname, workspace ID, name and owner before enrollment. Finish owner recovery on loopback and verify the workspace before exposing the team endpoint.
 
 ### Connect the proxy
 
-Use a private HTTPS proxy only for the dedicated team port. Preserve Host, Origin and WebSocket upgrades. Set X-Forwarded-Proto to https. With the planned host, data path and port configured, run `node server.js check-tailnet` in standalone. Stop on a mismatch. Keep the personal port private. Verify login, updates and sign-out from another authorized device. If updates stall, check the WebSocket upgrade before retrying any edit.
+Use a private HTTPS proxy only for the dedicated team port. Preserve Host, Origin and WebSocket upgrades. Set X-Forwarded-Proto to https. With the planned host, data path and port configured, run `vk operator check-tailnet`. Stop on a mismatch. Keep the personal port private. Verify login, updates and sign-out from another authorized device. If updates stall, check the WebSocket upgrade before retrying any edit.
 
 Setup, joining, sign-in and recovery share a limit of 50 attempts per server and 12 per username, ignoring case. Each counter resets 60 seconds after its first attempt. If you see HTTP 429, wait a minute before retrying. Changing the forwarded address does not change the limit.
 
-If the proxy fails, disable its route and return to the previous proxy configuration. Confirm local access before reopening the route. If you also need to restore data, follow [workspace recovery](../standalone/README.md#back-up-and-recover-a-used-workspace).
+If the proxy fails, disable its route and return to the previous proxy configuration. Confirm local access before reopening the route. If you also need to restore data, follow [native workspace recovery](v7/rust/NATIVE.md#compare-an-existing-server-archive).
 
 ## Plan for a small team
 

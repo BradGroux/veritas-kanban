@@ -52,13 +52,12 @@ Give **Product launch** a purple Flag and **Engineering** a teal Branch. Open th
 In Library, choose References, then New reference. Open **Add source excerpts**.
 For a UTF-8 text or Markdown file, choose the file directly. For a PDF,
 XLSX workbook, PPTX slide deck or CSV, make a preview on your Mac or Linux computer.
-Run this from the standalone directory with Python 3 available. PDF files
-also need Poppler's `pdftotext`.
+Run this from the repository root with the native `vk` on your path.
 
 ```sh
 umask 077
 preview=$(mktemp -d) &&
-  node vk.js extract ../docs/v7/examples/jira.csv > "$preview/issues.json" &&
+  vk extract docs/v7/examples/jira.csv > "$preview/issues.json" &&
   printf '%s\n' "$preview/issues.json"
 ```
 
@@ -69,8 +68,7 @@ Select the records you need, choose **Add selected excerpts** and review the
 draft. Give it a name and summary. Save only text everyone on this board can
 read. Delete the temporary preview when finished.
 
-The command stops after 10 seconds. It reads up to 8 MiB, 200 pages, slides
-or sheets, 1,000 excerpts and 160,000 characters of text. The picker accepts
+See the [native reader limits](../rust/EXTRACT.md) before preparing larger extracts. The picker accepts
 up to 2 MiB and each saved reference holds up to 32,000 characters. To retry,
 select a smaller source. Clear preview discards unselected material. It
 leaves text already added to the draft intact.
@@ -170,7 +168,7 @@ whether the plan is ready.
 
 Open **Compare agent results** in Run options, an agent procedure or a recipe with inputs. Choose [the example file](agent-comparison.json) and expand **Writing · Failed**. Compare the requested wording with the returned answer. Review the cost, estimate, duration and interventions for each case. The file stays on this device. Choose a helper separately. A comparison never changes the task, the procedure or your access.
 
-From `standalone`, run `node vk.js compare-agents ../docs/v7/examples/agent-comparison.json`. The two fictional configurations use the same three prompts. The writing example checks an exact answer. Other reasonable wording may fail that check. Read the output before deciding which agent to use.
+From the repository root, run `vk compare-agents docs/v7/examples/agent-comparison.json`. The two fictional configurations use the same three prompts. The writing example checks an exact answer. Other reasonable wording may fail that check. Read the output before deciding which agent to use.
 
 Keep a separate file for observed runs. Use one unique attempt ID per answer. Record the exact configuration on every answer. Leave an unknown charge as `null`. A zero estimate does not establish that the run was free. Changing settings requires fresh results for that configuration. The command reads the file locally. It cannot verify the source of a report, qualify a provider, change permissions or assign work.
 
@@ -226,10 +224,10 @@ Run the same command with `--reply answer.json`. Save the receipt. If the connec
 
 ### Rehearse two local browser steps
 
-From the standalone folder with Chrome and the development dependencies installed, run the example below. Use only trusted test pages and fictional data. The example runs the supplied HTML locally. The two addresses identify test pages. You do not need servers listening on them.
+From the repository root with local Chrome or Chromium installed, run the example below. Use only trusted test pages and fictional data. The example runs the supplied HTML locally. The two addresses identify test pages. You do not need servers listening on them.
 
 ```sh
-node vk.js rehearse ../docs/v7/examples/browser-rehearsal.json
+vk rehearse docs/v7/examples/browser-rehearsal.json
 ```
 
 Check the site, button and expected result. Repeat the command with `--confirm KEY`, replacing KEY with the value from the preview. This runs one step. Run the original command again for the next preview. Use the new key for the second step. The final receipt should show two completed steps.

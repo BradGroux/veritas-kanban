@@ -1,9 +1,9 @@
 # Migrating MCP clients from 6.4
 
-Remove old tool registrations from the client before connecting a test workspace. Use the [CLI login procedure](../CLI-GUIDE.md) with a dedicated authorized member and private session file. Start the adapter from `standalone/` with the same `VERITAS_LINK_SESSION` and host settings you used to sign in. For a local workspace, leave `VERITAS_TEAM_HOST` unset and match `PORT` (default 7030). For a team workspace, set `VERITAS_TEAM_HOST` to the same private hostname. Never put the password or cookie in client configuration.
+Remove old tool registrations from the client before connecting a test workspace. Use the [CLI login procedure](../CLI-GUIDE.md) with a dedicated authorized member and private session file. Start the native adapter with the same `VERITAS_LINK_SESSION` and host settings you used to sign in. For a local workspace, leave `VERITAS_TEAM_HOST` unset and match `PORT` (default 7030). For a team workspace, set `VERITAS_TEAM_HOST` to the same private hostname. Never put the password or cookie in client configuration.
 
 ```sh
-node link-client.js mcp --tasks --assignments
+vk mcp --tasks --assignments
 ```
 
 Use stdio, initialize with protocol 2025-06-18, send notifications/initialized and inspect tools/list. Omit both flags for links alone. Each flag adds one pair independently.
@@ -69,9 +69,9 @@ The HTTP endpoints for agent launch, status, cancellation, handoff and task atte
 
 ## Verify a migrated task
 
-1. Match each source ID to the committed report. For example, if the report maps `task_article` to `VK-12`, use `12` with the new client. Run `node vk.js list` and compare the matching row’s `legacyId`, title and archive state. The field view from `node vk.js show 12` omits the legacy ID.
+1. Match each source ID to the committed report. For example, if the report maps `task_article` to `VK-12`, use `12` with the new client. Run `vk list` and compare the matching row’s `legacyId`, title and archive state. The field view from `vk show 12` omits the legacy ID.
 2. For board and backlog tasks, compare the title from `get_task_fields`, the owner and executor from `get_task_assignments`, and both ends of each dependency from `list_task_links`. The old automatic agent selection should leave the task unassigned. Register a new executor only after reviewing the imported work.
 3. Archived rows still appear in the list. Expect the field view and all three MCP reads to report that the task is unavailable. Keep the archive intact during verification.
 4. In a disposable copy, change one title through MCP. Repeat the same request with the same mutation ID. Check for a matching receipt, then confirm the title and unchanged owner from another session. Back up and restore into a fresh directory. Compare the restored tasks, activity and preferences with the copy.
 
-On macOS, install Node 24 or later, Chrome and Swift. Run `npm ci` in `standalone`. Run `node test/installed-64.js` from `standalone` with the 6.4.0 Mac app installed to rehearse this sequence using fictional data. The script checks the outgoing link. Check both ends manually.
+To reproduce the 6.4 reference test on macOS, install Node 24 or later, Chrome and Swift. Run `npm ci` in `standalone`. Run `node test/installed-64.js` from `standalone` with the 6.4.0 Mac app installed to rehearse this sequence using fictional data. The script checks the outgoing link. Check both ends manually.

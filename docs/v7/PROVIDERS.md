@@ -253,6 +253,8 @@ Team sessions cannot use the local owner’s Pi process. Keep shared execution d
 
 ## Pi installation check
 
+The native server preview keeps Pi browser review disabled. The browser instructions below describe the standalone reference. Mac Personal Board uses its separately installed user action.
+
 On a local server, the owner can open **Settings → Find settings**, search for **Check Pi** and select **Providers & routing → Check Pi**. If the host already enabled Pi reviews, this panel shows the configured model in place of **Check Pi**. Otherwise, choosing **Check Pi** starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
 
 The probe accepts Pi 1.8.0, 1.10.0 and 1.12.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. For coding work, choose [Pi (ChatGPT)](#pi-coding-assignments) in the Mac assignment picker. On a Mac running the standalone web server, the host can enable task reviews separately.
@@ -283,7 +285,7 @@ export VERITAS_PI_REVIEW="$(node -e 'console.log(JSON.stringify({
 }))' "$(git rev-parse HEAD)")"
 ```
 
-For the browser, run `cd standalone && node server.js` from that shell. For a personal board in the Mac app, use the installation steps below instead.
+To rehearse with the standalone browser reference, run `cd standalone && node server.js` from that shell with disposable data. For a personal board in the Mac app, use the installation steps below instead.
 
 The local `.agents/skills` directory stops Pi from searching parent directories. Leave it empty in a fresh review checkout. If it is absent or linked elsewhere, VERITAS disables the review route.
 

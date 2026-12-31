@@ -1,6 +1,6 @@
 # VERITAS 7 handbook
 
-For contributors and operators, the [7.0 release plan](v7/rust/README.md) explains the required Rust transition. Setup guides still describe the current source.
+For contributors and operators, the [7.0 release plan](v7/rust/README.md) explains the required Rust transition. Start the native preview from source with disposable data. The release remains on hold.
 
 [VERITAS from Digital Meld](https://digitalmeld.io) was created by Brad Groux. VERITAS stands for Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy. *Veritas in actis.* Truth in action.
 
@@ -10,7 +10,7 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 
 | I want to… | Follow this guide |
 | --- | --- |
-| Back up or restore a board | [Personal board](../standalone/README.md#recover-a-personal-board) · [Shared workspace](../standalone/README.md#back-up-and-recover-a-used-workspace) · [Interrupted recording restore](v7/LOCAL-DEMO-STUDIO.md#resume-a-personal-board-restore) |
+| Back up or restore a board | [Personal board](../standalone/README.md#recover-a-personal-board) · [Shared workspace](v7/rust/NATIVE.md#compare-an-existing-server-archive) · [Interrupted recording restore](v7/LOCAL-DEMO-STUDIO.md#resume-a-personal-board-restore) |
 | Move from 6.4 | [Migration runbook](MIGRATION.md) · [Data dictionary and ERDs](v7/ENTITIES.md) |
 | Choose Mac, browser or server | [Setup](GETTING-STARTED.md) · [Mac support](mac/README.md) · [Privacy](mac/PRIVACY.md) |
 | Invite a teammate, sign in or recover access | [Private team setup](TEAM-BROWSER.md) · [Session controls](../standalone/README.md#access-in-settings) |

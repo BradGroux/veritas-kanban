@@ -1,12 +1,12 @@
 # API workflows and 6.4 script migration
 
-These scripts exercise the current checkout. Use them as compatibility cases for the [Rust release plan](v7/rust/README.md) before switching automation.
+Use these examples on a disposable native 7.0 preview. Compare results with your current scripts before switching automation. See the [release plan](v7/rust/README.md).
 
 Use a disposable server while porting. Keep 6.4 installed, take a [verified backup](MIGRATION.md) and stop scheduled writers. Start a [7.0 CLI session](CLI-GUIDE.md#start-in-a-private-session). Protect all captured output. The original [workflow guide](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md) remains available for comparison.
 
 ## Create an engineering task
 
-Run these examples in the same zsh shell with Node and jq. Inspect the project and type indices first. This example assumes project zero is active and exactly one type is named **Engineering**. It stops if that type is missing or ambiguous, the project is unavailable or the two reads disagree on the workspace or version. Save the request outside the repository. If you lose the response, replay the saved request with its original mutation ID.
+Run these examples in the same zsh shell with jq and the `uuidgen` utility. Inspect the project and type indices first. This example assumes project zero is active and exactly one type is named **Engineering**. It stops if that type is missing or ambiguous, the project is unavailable or the two reads disagree on the workspace or version. Save the request outside the repository. If you lose the response, replay the saved request with its original mutation ID.
 
 ```sh
 work=$(mktemp -d) || return 1
@@ -23,7 +23,7 @@ work=$(mktemp -d) || return 1
       then error("Check the destination project")
     else .data.types end | to_entries | map(select(.value=="Engineering")) |
     if length == 1 then .[0].key else error("Check the Engineering type") end' "$work/types.json")
-  jq --arg mutation "$(node -p 'crypto.randomUUID()')" \
+  jq --arg mutation "$(uuidgen | tr '[:upper:]' '[:lower:]')" \
     --argjson type "$type_index" \
     '{workspace, revision, version, mutation:$mutation, project:0, type:$type,
       title:"Verify order pagination", priority:1,
@@ -111,11 +111,11 @@ Before cutover, pause the scheduler and list active jobs on the original host. L
 
 The 6.4 command `vk automation:complete` and MCP tool `complete_automation` posted the result to `/api/automation/{task}/complete`. A task can have several attempts by the same agent. That request cannot identify which attempt produced the result. VERITAS 7 returns HTTP 410 for this retired POST. Older credentials or an unrecognized origin may be rejected before the route is reached. Stop retries. Never send the old result to the latest attempt.
 
-For server chat, keep the original request and the ticket returned by `agent/launch` together. Poll `agent/status` from the same session using the original request and ticket fields. A queued reply means the server accepted the request for later dispatch. Keep polling that request instead of launching it again. Only the provider assigned by the server returns its result. Review the work separately before changing task status. Mac coding assignments use the local runner and attach their own patch and test output.
+For server chat, keep the original request and the ticket returned by `agent/launch` together. Poll `agent/status` from the same session using the four IDs from the original request and ticket. A queued reply means the server accepted the request for later dispatch. Keep polling that request instead of launching it again. Only the provider assigned by the server returns its result. Review the work separately before changing task status. Mac coding assignments use the local runner and attach their own patch and test output.
 
 ### Follow a queued request with vk
 
-Sign in as the owner of a local server in non-team mode. Configure **My harness** first. You may need to approve a queued request before it can start. Each run creates a private directory for one request. This example sends a fictional question to the configured **My harness** endpoint. Review its destination before sending. Keep the request file private because it includes your message.
+Sign in as the owner of a local server in non-team mode. Start the server with `VERITAS_NATIVE_LOOPBACK_CHAT=1`, `VERITAS_HARNESS_URL` set to your local chat completions endpoint and `VERITAS_HARNESS_NAME` set to its model. Use zsh with jq, uuidgen and an absolute `VERITAS_LINK_SESSION` path as in the [CLI guide](CLI-GUIDE.md#start-in-a-private-session). You may need to approve a queued request before it can start. Each run creates a private directory for one request. This example sends a fictional question to the configured **My harness** endpoint. Review its destination before sending. Keep the request file private because it includes your message.
 
 ```sh
 umask 077
@@ -123,27 +123,37 @@ job=$(mktemp -d) || return 1
 (
 set -eo pipefail
 cd "$job"
-node --input-type=module -e '
-  import { randomUUID } from "node:crypto"
-  console.log(JSON.stringify({
-    requestId: randomUUID(), threadId: randomUUID(),
-    engine: "My harness", mode: "start",
-    messages: [{ role: "user", content: "What should we check before changing a product price?" }]
-  }))
-' > request.json
-vk api agent/launch --stdin < request.json > ticket.json
-node -e 'console.log(JSON.stringify({...require("./request.json"), ...require("./ticket.json")}))' > pending.json
+request_id=$(uuidgen | tr '[:upper:]' '[:lower:]')
+thread_id=$(uuidgen | tr '[:upper:]' '[:lower:]')
+jq -n --arg requestId "$request_id" --arg threadId "$thread_id" '{
+  $requestId, $threadId, engine: "My harness", mode: "start",
+  messages: [{role: "user", content: "What should we check before changing a product price?"}]
+}' > request.json
+jq '{action: "preview", engine}' request.json | vk api agent/controls --stdin > preview.json
+jq . request.json preview.json
+)
+```
+
+Review the message and preview. Stop if either is wrong or the preview failed. To send once, run this in the same shell.
+
+```sh
+(
+set -eo pipefail
+cd "$job"
+jq -es '.[0] + {previewRevision: .[1].revision, providerRevision: .[1].providerRevision}' request.json preview.json > launch.json
+vk api agent/launch --stdin < launch.json > ticket.json
+jq -es '.[0] as $r | .[1] | {requestId: $r.requestId, threadId: $r.threadId, queueId, attemptId}' launch.json ticket.json > pending.json
 vk api agent/status --stdin < pending.json
 )
 ```
 
-An HTTP 201 from `agent/launch` means the request was queued. If the status is `queued`, wait at least `retryAfterMs` before running `vk api agent/status --stdin < "$job/pending.json"` again. The server has reserved both IDs. A poll can go straight to `completed` if the job finishes before you see `running`. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < "$job/pending.json"`.
+If the status is `queued`, wait at least `retryAfterMs` before running `vk api agent/status --stdin < "$job/pending.json"` again. The server has reserved both IDs. A poll can go straight to `completed` if the job finishes before you see `running`. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < "$job/pending.json"`.
 
 The same ticket format applies to `start`, `follow-up`, `resume`, `fork` and `acp`. Supply the intended thread ID for ongoing conversations. The server records the mode on the ticket and sends the supplied messages to its configured chat endpoint. Selecting `acp` here does not start a local coding agent or restore a provider session.
 
 ## Follow a local task attempt
 
-[Enable the Rex viewer](../standalone/README.md#rex-monitor-qualification) on the host. Use the same local owner session that submitted the request. Send `{"task":1}` to `POST /api/agent/attempts`. If `rex` is true, use the current attempt’s `ref` in the following request. Replace `task`, `ref` and `session` with your own values.
+The native preview keeps the Rex viewer disabled. To compare the historical standalone behavior, use the [reference Rex qualification procedure](../standalone/README.md#rex-monitor-qualification) with disposable data. Use the same local owner session that submitted the request. Send `{"task":1}` to `POST /api/agent/attempts`. If `rex` is true, use the current attempt’s `ref` in the following request. Replace `task`, `ref` and `session` with your own values.
 
 ```sh
 printf '%s' '{"task":1,"ref":"CURRENT_REF","session":"session:SESSION_UUID"}' | vk api agent/monitor --stdin

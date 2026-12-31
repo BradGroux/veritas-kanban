@@ -1,17 +1,15 @@
 # VERITAS 7 command line
 
-These examples use the current Node CLI. The [release plan](v7/rust/README.md) requires native commands with compatible outputs and exit codes. Keep existing scripts on their matching version until you verify the replacements.
+These examples use the native 7.0 preview. Rehearse with disposable data. Check [command compatibility](v7/rust/CLI.md) before replacing an existing script.
 
 Use `vk` with a running 7.0 server for workspace commands. You can also [compare results, preview source excerpts and rehearse browser steps](v7/examples/README.md) offline. A personal board in browser or Mac storage has no server session. [Transfer approved projects](../standalone/GUIDE.md#transfer-work-between-boards) to a shared workspace if they need server automation. Keep the [old CLI reference](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md) with your old installation.
 
 ## Start in a private session
 
-Install Node.js 24 or newer. Start the [server](../README.md#quick-start), create your account in the browser, then open a second terminal at the repository root. The examples use zsh. The shell function uses the checkout where you started it, even if you change directories. It leaves any installed CLI untouched. For automation, use Node with the absolute path to `standalone/vk.js`.
+Build and start the [native preview](../README.md#start-the-web-app) and create a disposable account in the browser. Open a second terminal at the repository root. Add the directory containing the executable to your search path. In automation use the full executable path. The login example uses zsh.
 
 ```zsh
-cd standalone
-vk_script="$PWD/vk.js"
-function vk { node "$vk_script" "$@" }
+export PATH="$PWD/target/debug:$PATH"
 vk --version
 vk --help
 umask 077
@@ -42,7 +40,7 @@ vk api changes since=0 limit=20
 Use the returned numeric task ID. `vk list` includes archived and backlog tasks. `vk show` reads board and backlog tasks in active projects. For a task at revision 8 and personal version 5, the following example edits its description. Replace those numbers with your actual values. Save the mutation ID and exact input until you confirm the result.
 
 ```sh
-mutation=$(node -p 'crypto.randomUUID()')
+mutation=$(uuidgen | tr '[:upper:]' '[:lower:]')
 printf '%s' '{"desc":"Check the last page of orders."}' | vk update 1 8 5 "$mutation"
 vk show 1
 ```
@@ -51,11 +49,11 @@ Data commands print JSON on standard output. Login and logout are silent on succ
 
 ## Commands
 
-Run the offline examples from `standalone`. They use local files and need no session. Keep the output private.
+The offline examples use local files and need no session. Keep the output private.
 
 | Command | Input and effect |
 | --- | --- |
-| `vk extract FILE` | [Preview source excerpts](v7/examples/README.md#add-evidence-to-a-library-reference) as JSON. Requires Python 3. PDFs also need pdftotext. |
+| `vk extract FILE` | [Preview source excerpts](v7/examples/README.md#add-evidence-to-a-library-reference) as JSON. See [file formats and limits](v7/rust/EXTRACT.md). |
 | `vk compare-agents FILE` | [Compare recorded answers](v7/examples/README.md#compare-recorded-agent-results) from a JSON file up to 1 MiB. No agent runs. |
 | `vk rehearse FILE [--confirm KEY]` | [Preview or run one offline step](v7/examples/README.md#rehearse-two-local-browser-steps) from a local test plan. Install the development dependencies and Chrome first. |
 
@@ -73,8 +71,8 @@ For workspace commands, check that your session belongs to the intended server b
 | `vk archive`, `vk restore`, `vk backlog`, `vk board` | Pipe the envelope and numeric task field. Restore moves an archived task to the board. |
 | `vk add ID KIND TARGET REV VERSION UUID` or `vk remove ID KIND TARGET REV VERSION UUID` | Use dependsOn, verifies or related in the original direction. |
 | `vk assign ID REV VERSION PATCH UUID` | PATCH is quoted JSON with owner or reviewer account UUIDs or null, or a watchers UUID array. |
-| `vk mcp [--tasks] [--assignments]` | Start the local stdio server with links, optionally adding task field and assignment tools. [Setup and session limits](../standalone/README.md#local-clients). |
-| `vk operator backup FILE`, `verify FILE`, `restore FILE NEW_DIRECTORY` | Run on the host using the correct VERITAS_DATA. See [recovery](../standalone/README.md#back-up-and-recover-a-used-workspace). |
+| `vk mcp [--tasks] [--assignments]` | Start the local stdio server with links, optionally adding task field and assignment tools. [Setup and session limits](v7/MCP-MIGRATION.md). |
+| `vk operator backup FILE`, `verify FILE`, `restore FILE NEW_DIRECTORY` | Run on the host using the correct VERITAS_DATA. See [native recovery](v7/rust/NATIVE.md#compare-an-existing-server-archive). |
 | `vk operator plan-team DIR HOST NAME USER`, `enroll-team DIR HOST NAME USER ID`, `reset USER`, `check-tailnet` | Host administration. Follow the [team setup guide](TEAM-BROWSER.md) before enrollment. A reset revokes access and produces private recovery material. |
 
 ## GitHub Sync

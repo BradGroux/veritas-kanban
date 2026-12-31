@@ -18,7 +18,7 @@ The demos below show an earlier version of VERITAS 7. For the new planning, guid
 
 [Watch the captioned demo](docs/v7/demos/github-review.mp4) · [Try it with the same GitHub export](docs/v7/demos/README.md#review-a-github-import)
 
-**7.0 is on hold.** The [release plan](docs/v7/rust/README.md) requires a Rust core, server, CLI and workers. This checkout still uses Node for the server. Follow the commands for the revision you have.
+**7.0 is on hold.** You can build the native preview from this checkout to try it with disposable data. Keep your existing installation and backups. See the [release plan](docs/v7/rust/README.md) for what still needs verification.
 
 ## Install VERITAS
 
@@ -70,27 +70,31 @@ For a local server with persistent storage, follow the [container installation a
 
 ## Quick start
 
-Install Git, Node.js 24 or newer and npm. Use a new directory for this checkout.
+Install Git, the [pinned Rust toolchain](rust-toolchain.toml) with Cargo and a C compiler for bundled SQLite. Use a new directory for this checkout.
 
 ### Choose the source version
 
-For the published 7.0.0 release, use the `v7.0.0` tag once it appears in [Releases](https://github.com/BradGroux/veritas-kanban/releases). To try an earlier preview, replace `v7.0.0` in the command with the branch name shown on the preview’s GitHub page. A preview can change between checkouts. Save the commit ID printed below when reporting a problem.
+For a preview, use the branch named in its review instructions. Replace `PREVIEW_BRANCH` below with that name. A preview can change between checkouts. Save the printed commit ID when reporting a problem. Use the `v7.0.0` tag for the release once it appears in [Releases](https://github.com/BradGroux/veritas-kanban/releases).
 
 ```sh
-git clone --branch v7.0.0 https://github.com/BradGroux/veritas-kanban.git
+git clone --branch PREVIEW_BRANCH https://github.com/BradGroux/veritas-kanban.git
 cd veritas-kanban
 git rev-parse HEAD
 ```
 
 ### Start the web app
 
-From the repository root, run the following commands.
+From the repository root, build the server and CLI. Start with a fresh data directory and keep the terminal open.
 
 ```sh
-cd standalone
-npm ci
-npm start
+cargo build --locked -p veritas-cli
+target/debug/vk --version
+umask 077
+work=$(mktemp -d) &&
+  target/debug/vk serve --task-preview --data "$work" --port 7030
 ```
+
+In a second terminal, run `curl --fail http://127.0.0.1:7030/health`. Expect `status` to be `ok` and `version` to be `7.0.0`. Open the preview only on this computer. If 7030 is busy, choose an unused port and use it in every link below. See the [native CLI guide](docs/v7/rust/CLI.md) for local operators. The [optional browser module](docs/v7/rust/PERSONAL-CORE.md) has a separate build step.
 
 1. Leave the server running and open [Personal board](http://127.0.0.1:7030/?personal). You can start without an account.
 2. Press **N** or click **New task**. Type **Verify checkout on Safari** and choose **Create task**. A title is enough.
@@ -104,7 +108,7 @@ npm start
 
 ### Run on Mac
 
-Open **File → Personal Board** (⌘1) to work offline. The Mac app keeps its own copy of the web client and starts without a local server. To build from source, [choose the source version](#choose-the-source-version) and start in the repository root on macOS 14 or later with Swift 6 and Node.js 24 or newer.
+Open **File → Personal Board** (⌘1) to work offline. The Mac app keeps its own copy of the web client and starts without a local server. To build from source, [choose the source version](#choose-the-source-version) and start in the repository root on macOS 14 or later with Swift 6, the pinned Rust toolchain with the matching Mac target and Node.js 24 or newer for building the web assets.
 
 ```sh
 (cd standalone && npm ci --ignore-scripts)

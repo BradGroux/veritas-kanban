@@ -1,18 +1,18 @@
 # Contributing to Veritas Kanban
 
-Start Rust work with the [release plan](docs/v7/rust/README.md). Compare each port with the existing implementation and keep its acceptance checks. The following setup runs the reference code.
+Start Rust work with the [release plan](docs/v7/rust/README.md). Compare each port with the existing implementation and keep its acceptance checks. Use the native build for candidate changes and the reference build for comparison.
 
 Thanks for your interest in contributing! This guide will help you get started.
 
 ## Contributing to 7.0
 
-Read [AGENTS.md](AGENTS.md) and the [engineering standards](docs/v7/STANDARDS.md). Follow the [standalone setup](standalone/README.md#run-locally) or the [Mac build](mac/README.md#build-and-check). Keep verification local. Document the user journey, including error recovery.
+Read [AGENTS.md](AGENTS.md) and the [engineering standards](docs/v7/STANDARDS.md). Follow the [native setup](README.md#quick-start) or the [Mac build](mac/README.md#build-and-check). Keep verification local. Document the user journey, including error recovery.
 
 For Mac client changes, update the [provider matrix](docs/v7/PROVIDERS.md) and the [support and privacy pages](mac/STORE.md). Regenerate the Markdown copies before signing. A new web page cannot update Help inside an existing signed app.
 
 ## Local development
 
-Use Node.js 24 or later. The web app lives in `standalone/`, the Mac app in `mac/` and the optional coding action in `mac/runner/`. Each has its own npm lockfile. Install dependencies in the directory you are changing. For the web app, run these commands from the repository root.
+Build the native server and CLI with `cargo build --locked -p veritas-cli`. The native processes run without Node. The frozen web client and server reference live in `standalone/`, the Mac build in `mac/` and the optional coding action in `mac/runner/`. These tools have separate npm lockfiles. To run the reference server for comparison, use Node.js 24 or newer with the following commands.
 
 ```sh
 cd standalone

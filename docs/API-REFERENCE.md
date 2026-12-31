@@ -1,8 +1,6 @@
 # VERITAS 7 server API
 
-The handlers below describe the reference implementation. The [Rust release plan](v7/rust/README.md) requires equivalent wire behavior, including failure responses and live updates.
-
-The standalone server exposes JSON under `/api/`. Start with the [CLI](CLI-GUIDE.md), [worked requests and 6.4 script migration](API-WORKFLOWS.md), [HTTP handler](../standalone/server.js) and [transaction rules](../standalone/store.js). The [6.4 contract](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md) applies only to existing 6.4 installations.
+The tables describe the VERITAS 7 reference contract under `/api/`. For the native preview, check the [route comparison](v7/rust/routes.json) for observed differences and outstanding checks. Start with the [CLI](CLI-GUIDE.md) and [worked requests and 6.4 script migration](API-WORKFLOWS.md). The standalone [HTTP handler](../standalone/server.js) and [transaction code](../standalone/store.js) are available for comparison. The [6.4 contract](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md) applies only to existing 6.4 installations.
 
 ## Authentication
 

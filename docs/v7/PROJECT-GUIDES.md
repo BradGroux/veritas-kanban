@@ -80,7 +80,7 @@ Open **Library → References → New reference → Add source excerpts**. Choos
 vk extract rates.xlsx > rates-preview.json
 ```
 
-This command needs Python 3. If your shell cannot find `vk`, run `node vk.js extract rates.xlsx > rates-preview.json` from `standalone/` with the spreadsheet in that directory.
+Use the native `vk` executable from the [source build](../../README.md#start-the-web-app). See [supported formats and limits](rust/EXTRACT.md).
 
 The CLI accepts PDF, XLSX, PPTX, CSV, TXT and Markdown files up to 8 MiB. PDF extraction needs `pdftotext`. Check each warning against the original. A scanned page can be unreadable even when other pages work. Hidden rows and formulas may be missing.
 

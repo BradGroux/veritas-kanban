@@ -1,6 +1,6 @@
 # Your first task in VERITAS 7
 
-The [7.0 release plan](v7/rust/README.md) requires a native server. Until it is verified, use the current source instructions below and keep your existing installation.
+Use the native preview with disposable data while [7.0 remains on hold](v7/rust/README.md). Keep your existing installation.
 
 [VERITAS from Digital Meld](https://digitalmeld.io) was created by Brad Groux. VERITAS stands for Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy. *Veritas in actis.* Truth in action.
 
@@ -19,17 +19,11 @@ flowchart TD
 
 For Mac, open VERITAS and choose **Personal Board**. No server is required. Use [Mac support](mac/README.md) for keyboard shortcuts and data removal.
 
-For the browser, install Node.js 24 or newer. From a copy of the 7.0 source tree, run these commands in a terminal.
-
-```sh
-cd standalone
-npm ci
-npm start
-```
+For the browser, [build and start the native preview](../README.md#start-the-web-app) from the repository root.
 
 Leave the terminal running. Open [Personal board](http://127.0.0.1:7030/?personal). On the first visit, open **Settings → Access** and wait for **Ready to reopen offline** before disconnecting. Bookmark the exact address. Switching profiles, changing the port or replacing 127.0.0.1 with localhost can open a different board. Clearing site data can erase the original.
 
-For a local account, open [the root address](http://127.0.0.1:7030/) instead and create the first owner privately. Store the recovery key offline. A password-protected workspace uses the server database. Protect the data directory and [back it up](../standalone/README.md#back-up-and-recover-a-used-workspace). For a team, [join your operator’s installation](TEAM-BROWSER.md).
+For a local account, open [the root address](http://127.0.0.1:7030/) instead and create the first owner privately. Store the recovery key offline. A password-protected workspace uses the server database. Protect the data directory and [back it up](v7/rust/NATIVE.md#compare-an-existing-server-archive). For a team, [join your operator’s installation](TEAM-BROWSER.md).
 
 ## Finish a task
 
