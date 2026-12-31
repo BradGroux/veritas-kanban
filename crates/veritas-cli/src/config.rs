@@ -4,6 +4,7 @@ use veritas_core::SaveLimit;
 #[derive(Debug)]
 pub struct Config {
     pub task_preview: bool,
+    pub container: bool,
     pub team_host: Option<String>,
     pub port: u16,
     pub data: PathBuf,
@@ -17,10 +18,15 @@ pub fn parse(
     let mut port = None;
     let mut data = None;
     let mut task_preview = false;
+    let mut container = false;
     let mut args = args.iter();
     while let Some(flag) = args.next() {
         if flag == "--task-preview" && !task_preview {
             task_preview = true;
+            continue;
+        }
+        if flag == "--container" && !container {
+            container = true;
             continue;
         }
         let Some(value) = args.next() else {
@@ -34,6 +40,9 @@ pub fn parse(
             Some("--data") if data.is_none() => data = Some(value.clone()),
             _ => return Err("Unknown or repeated option. Run vk --help."),
         }
+    }
+    if container && (!cfg!(target_os = "linux") || !task_preview) {
+        return Err("Container mode requires Linux and an explicit --task-preview.");
     }
     if task_preview && data.is_none() {
         return Err("Choose an isolated --data directory for the task preview.");
@@ -51,6 +60,9 @@ pub fn parse(
         .filter(|s| !s.is_empty())
         .map(|s| s.into_string().map_err(|_| "Invalid private team host."))
         .transpose()?;
+    if container && team_host.is_some() {
+        return Err("Container mode requires local access without a private team proxy.");
+    }
     if let Some(host) = &team_host
         && (!task_preview || !veritas_core::access::valid_host(host))
     {
@@ -63,13 +75,10 @@ pub fn parse(
     if data.as_os_str().is_empty() {
         return Err("Provide a data directory.");
     }
-    let port = port
-        .or_else(|| env("PORT"))
-        .unwrap_or_else(|| "7030".into());
-    let port = port
-        .to_str()
-        .and_then(|v| v.parse().ok())
-        .ok_or("Choose a port from 0 to 65535.")?;
+    let port = parse_port(port.or_else(|| env("PORT")))?;
+    if container && port == 0 {
+        return Err("Choose a fixed port for container mode.");
+    }
     let save_limit = match env("VERITAS_SAVE_MIB") {
         None => SaveLimit::DEFAULT,
         Some(raw) => raw
@@ -81,10 +90,19 @@ pub fn parse(
     Ok(Config {
         team_host,
         task_preview,
+        container,
         data,
         port,
         save_limit,
     })
+}
+
+pub fn parse_port(value: Option<OsString>) -> Result<u16, &'static str> {
+    value
+        .unwrap_or_else(|| "7030".into())
+        .to_str()
+        .and_then(|v| v.parse().ok())
+        .ok_or("Choose a port from 0 to 65535.")
 }
 
 #[cfg(test)]
@@ -96,6 +114,20 @@ mod tests {
         let flags = ["--task-preview", "--data", "scratch"].map(OsString::from);
         assert!(parse(&flags[..1], |_| Some("ignored".into())).is_err());
         assert!(parse(&flags, |_| None).unwrap().task_preview);
+    }
+
+    #[test]
+    fn container_is_explicit_and_local() {
+        let options = ["--container", "--task-preview", "--data", "scratch"].map(OsString::from);
+        assert_eq!(parse(&options, |_| None).is_ok(), cfg!(target_os = "linux"));
+        assert!(parse(&options[..1], |_| None).is_err());
+        assert!(parse(&options, |name| (name == "PORT").then(|| "0".into())).is_err());
+        assert!(
+            parse(&options, |name| {
+                (name == "VERITAS_TEAM_HOST").then(|| "host.example.ts.net".into())
+            })
+            .is_err()
+        );
     }
 
     #[test]

@@ -39,7 +39,7 @@ Replace `node workspace.js` with `vk operator`. The same arguments work directly
 | `node server.js reset USER` | Use `vk operator reset USER`. Read the key file path from the private JSON result. |
 | `node server.js check-tailnet` | Use `vk operator check-tailnet`. Read the diagnostic text. Check connectivity separately. |
 | `node server.js` | Use the explicit preview command above. Plain `vk serve` starts the limited foundation service. Use the printed port when choosing `--port 0`. |
-| `node server.js --container` | Keep the previous image isolated until the native image, volume restore and both Linux architectures pass [RS19](https://github.com/BradGroux/veritas-kanban/issues/2626). |
+| `node server.js --container` | The [Linux preview image](../../../packaging/native/RUNTIME.md) runs `vk serve --task-preview --container --data /data/workspace`. Publish only on host loopback. Use `vk health` inside the container for a silent local status and version check. Keep the previous image and volume isolated until both architectures pass [RS19](https://github.com/BradGroux/veritas-kanban/issues/2626). |
 
 Successful processes exit 0. HTTP client conflicts exit 3. Other command failures exit 1. A successful diagnostics command can report an unavailable server. Use `status` for health. Treat any unexpected exit during a write as an unknown outcome.
 

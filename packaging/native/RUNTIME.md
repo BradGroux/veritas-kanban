@@ -1,0 +1,61 @@
+# VERITAS native preview
+
+This package includes the native server, command-line client and stdio worker in
+one executable. It embeds the browser files, including the Personal WebAssembly
+module, and links SQLite. The package contains the component versions and hashes
+in `manifest.json`, the project license in `LICENSE`, and the distributed
+notices in `notices/`.
+
+Use disposable data for the preview. Keep your existing standalone deployment
+and backups intact. On a native host, start the preview with
+`vk serve --task-preview --data /path/to/disposable-workspace`. The service binds
+to host loopback. Set `PORT` to choose a port for both `vk serve` and `vk health`.
+
+The Linux container uses a static musl executable and an empty base image.
+It runs as UID and GID 10001. The provided Compose file publishes the port on
+host loopback, uses a named data volume, gives recovery commands temporary
+storage and runs the health check with `vk health`. Keep the guest port and
+published port equal. Keep untrusted containers off the preview network.
+The container accepts local HTTP authority and rejects forwarded identity.
+Use a native host for private team proxy configuration.
+
+The core service, built-in worker, health check and backup commands need no
+Node.js, Python or shell. Optional features have separate prerequisites.
+
+| Feature | Additional requirement |
+| --- | --- |
+| Browser UI and Personal mode | Supported browser |
+| Native browser rehearsal | Local Chrome or Chromium |
+| Reviewed Python worker | Separately installed Python runtime and approved local adapter |
+| Local coding or model provider | Separately configured and approved provider |
+| Private team proxy on a native host | Separately installed and enrolled Tailscale |
+
+Use `vk operator backup FILE`, `vk operator verify FILE` and
+`vk operator restore FILE NEW_DIRECTORY` for native snapshots. Point
+`VERITAS_DATA` at the existing workspace when you create a backup on a native
+host. The Compose service sets this path for you. Copy verified backups to
+separate storage and rehearse restore into a new empty location. Keep the
+original workspace and matching executable until the new install is verified.
+
+## Build a local package
+
+Start from a clean checkout on a trusted build host. Use Python 3.11 or newer, the
+Rust version in [the toolchain file](../../rust-toolchain.toml), its standard
+libraries for the selected target and `wasm32-unknown-unknown`, and a matching
+C toolchain and linker. The Rust installation must include the standard library
+copyright and license files in `share/doc/rust`. Stage the Cargo dependencies
+before the offline build. Use a new output directory outside the checkout.
+
+```sh
+cargo fetch --locked
+stage=$(mktemp -d)
+python3 packaging/native/package.py --target aarch64-unknown-linux-musl --output "$stage/build"
+(cd "$stage/build" && shasum -a 256 -c ./*.sha256)
+```
+
+Choose `x86_64-unknown-linux-musl` for Intel or AMD Linux. For the host CLI on
+Mac use `aarch64-apple-darwin` or `x86_64-apple-darwin`. These archives do
+not package the desktop app. Build the [Mac app](../../mac/README.md) separately.
+Only Linux builds include an OCI context. Match the manifest to the reviewed
+source revision and executable digest. Reject any package marked
+`dirtyRehearsal` for distribution.

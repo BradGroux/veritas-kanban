@@ -127,7 +127,7 @@ function internalArtifactReason(file, content) {
 }
 
 function publicCategory(file) {
-  if (file === 'mac/STORE.md') return 'distribution-guide';
+  if (file === 'mac/STORE.md' || file === 'packaging/native/RUNTIME.md') return 'distribution-guide';
   if (/^standalone\/(CAPACITY|GUIDE|ROADMAP|TERMS|docs\/agent-skills)\.md$/.test(file))
     return 'standalone-guide';
   if (file.startsWith('prompt-registry/')) return 'runtime-template';

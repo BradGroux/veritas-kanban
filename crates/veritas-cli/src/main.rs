@@ -6,6 +6,7 @@ mod coding;
 mod compare_agents;
 mod config;
 mod extract;
+mod health;
 mod migration;
 mod rehearse;
 mod team;
@@ -23,7 +24,7 @@ use tokio::{
     signal::unix::{SignalKind, signal},
 };
 
-const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk extract FILE\n       vk compare-agents FILE\n       vk rehearse FILE [--confirm KEY]\n       vk migration --help\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY\n       vk reset USER\n       vk worker stdio\n       vk worker coding help\n       vk operator backup|verify|restore|plan-team|enroll-team|reset|check-tailnet [ARGS]\n       vk status | diagnostics | run | migrate --help\n       vk login USER | logout | api [NAME [--stdin | key=value ...]]\n       vk list | show ID | read RESOURCE | preview-plan ID\n       vk initialize | create | archive | restore | backlog | board | replace | apply-plan | undo-plan\n       vk update ID REVISION VERSION [UUID] | links ID | assignments ID\n       vk add|remove ID KIND TARGET REVISION VERSION [UUID]\n       vk assign ID REVISION VERSION PATCH [UUID]\n       vk mcp [--tasks] [--assignments]\n       vk --version\nSet VERITAS_LINK_SESSION to a private path and pipe passwords and JSON on stdin.";
+const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview [--container]]\n       vk health\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk extract FILE\n       vk compare-agents FILE\n       vk rehearse FILE [--confirm KEY]\n       vk migration --help\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY\n       vk reset USER\n       vk worker stdio\n       vk worker coding help\n       vk operator backup|verify|restore|plan-team|enroll-team|reset|check-tailnet [ARGS]\n       vk status | diagnostics | run | migrate --help\n       vk login USER | logout | api [NAME [--stdin | key=value ...]]\n       vk list | show ID | read RESOURCE | preview-plan ID\n       vk initialize | create | archive | restore | backlog | board | replace | apply-plan | undo-plan\n       vk update ID REVISION VERSION [UUID] | links ID | assignments ID\n       vk add|remove ID KIND TARGET REVISION VERSION [UUID]\n       vk assign ID REVISION VERSION PATCH [UUID]\n       vk mcp [--tasks] [--assignments]\n       vk --version\nSet VERITAS_LINK_SESSION to a private path and pipe passwords and JSON on stdin.";
 
 fn main() -> ExitCode {
     let mut arguments: Vec<_> = env::args_os().skip(1).collect();
@@ -54,6 +55,7 @@ fn main() -> ExitCode {
             println!("{HELP}");
             Ok(())
         }
+        [cmd] if cmd == "health" => config::parse_port(env::var_os("PORT")).and_then(health::check),
         [cmd] if cmd == "check-tailnet" => {
             let port = env::var("PORT")
                 .unwrap_or_else(|_| "7030".into())
@@ -137,7 +139,12 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
     // Establish signal handlers and bind before creating the workspace.
     let mut terminate = signal(SignalKind::terminate()).map_err(|_| "Cannot watch SIGTERM.")?;
     let mut interrupt = signal(SignalKind::interrupt()).map_err(|_| "Cannot watch SIGINT.")?;
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port))
+    let ip = if config.container {
+        Ipv4Addr::UNSPECIFIED
+    } else {
+        Ipv4Addr::LOCALHOST
+    };
+    let listener = TcpListener::bind((ip, config.port))
         .await
         .map_err(|_| "Cannot bind the local port. Choose another port.")?;
     let address = listener
@@ -171,21 +178,31 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
             return Err("Team owner or host does not match completed enrollment.");
         }
     }
-    writeln!(io::stdout().lock(), "VERITAS listening at http://{address}")
-        .map_err(|_| "Cannot report the listening address.")?;
-    veritas_api::serve(
-        listener,
-        store,
-        config.save_limit,
-        config.task_preview,
-        config.team_host.map(|host| format!("https://{host}")),
-        async move {
-            tokio::select! {
-                _ = terminate.recv() => {},
-                _ = interrupt.recv() => {},
-            }
-        },
+    let local_url = std::net::SocketAddrV4::new(Ipv4Addr::LOCALHOST, address.port());
+    writeln!(
+        io::stdout().lock(),
+        "VERITAS listening at http://{local_url}"
     )
-    .await
-    .map_err(|_| "The service stopped unexpectedly or could not drain within the time limit.")
+    .map_err(|_| "Cannot report the listening address.")?;
+    let shutdown = async move {
+        tokio::select! {
+            _ = terminate.recv() => {},
+            _ = interrupt.recv() => {},
+        }
+    };
+    let outcome = if config.container {
+        veritas_api::serve_container(listener, store, config.save_limit, shutdown).await
+    } else {
+        veritas_api::serve(
+            listener,
+            store,
+            config.save_limit,
+            config.task_preview,
+            config.team_host.map(|host| format!("https://{host}")),
+            shutdown,
+        )
+        .await
+    };
+    outcome
+        .map_err(|_| "The service stopped unexpectedly or could not drain within the time limit.")
 }

@@ -14,10 +14,18 @@ pub async fn tailnet_status(port: u16) -> &'static str {
 use std::{
     future::{Future, IntoFuture},
     io,
+    net::Ipv4Addr,
     time::Duration,
 };
 
-use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+use axum::{
+    Json, Router,
+    extract::{Request, State},
+    http::{StatusCode, header},
+    middleware::Next,
+    response::{IntoResponse, Response},
+    routing::get,
+};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::oneshot, time};
 use veritas_core::SaveLimit;
@@ -64,17 +72,97 @@ pub async fn serve(
         ));
     }
 
-    let mut app = router(store.clone(), save_limit);
-    if task_preview {
+    let app = if task_preview {
         let origin = format!("http://{}", listener.local_addr()?);
-        let preview = app.merge(task::router(store, origin, save_limit.bytes(), team_origin));
-        // This layer runs after the inner router has finished setting
-        // method-specific headers, including its generated Allow value.
-        app = Router::new()
-            .fallback_service(preview)
-            .layer(axum::middleware::from_fn(assets::headers));
-    }
+        preview_router(store, save_limit, origin, team_origin)
+            .layer(axum::middleware::from_fn(assets::headers))
+    } else {
+        router(store, save_limit)
+    };
     serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await
+}
+
+/// Serve the Linux container preview. Publish the container port only on host loopback.
+pub async fn serve_container(
+    listener: TcpListener,
+    store: Store,
+    save_limit: SaveLimit,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+) -> io::Result<()> {
+    let address = listener.local_addr()?;
+    if !cfg!(target_os = "linux") || address.ip() != Ipv4Addr::UNSPECIFIED {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Container preview requires a Linux IPv4 container listener.",
+        ));
+    }
+    let port = address.port();
+    let origin = format!("http://127.0.0.1:{port}");
+    let app = preview_router(store, save_limit, origin, None)
+        .layer(axum::middleware::from_fn_with_state(
+            [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
+            container_authority,
+        ))
+        .layer(axum::middleware::from_fn(assets::headers));
+    serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await
+}
+
+async fn container_authority(
+    State(authorities): State<[String; 2]>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let headers = request.headers();
+    let host = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok());
+    let allowed = host.is_some_and(|host| {
+        authorities.iter().any(|authority| authority == host)
+            && request
+                .uri()
+                .authority()
+                .is_none_or(|value| value.as_str() == host)
+    });
+    let forwarded = headers.keys().any(|name| {
+        let key = name.as_str();
+        key == "forwarded" || key.starts_with("x-forwarded-") || key.starts_with("tailscale-")
+    });
+    let origin_matches = headers.get(header::ORIGIN).is_none_or(|origin| {
+        origin
+            .to_str()
+            .ok()
+            .and_then(|value| value.strip_prefix("http://"))
+            == host
+    });
+    if !allowed
+        || !origin_matches
+        || forwarded
+        || headers.get_all(header::HOST).iter().count() != 1
+        || headers.get_all(header::ORIGIN).iter().count() > 1
+    {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "Unrecognized origin." })),
+        )
+            .into_response();
+    }
+    next.run(request).await
+}
+
+fn preview_router(
+    store: Store,
+    save_limit: SaveLimit,
+    origin: String,
+    team_origin: Option<String>,
+) -> Router {
+    let preview = router(store.clone(), save_limit).merge(task::router(
+        store,
+        origin,
+        save_limit.bytes(),
+        team_origin,
+    ));
+    // Run the layer after the inner router sets method-specific headers.
+    Router::new().fallback_service(preview)
 }
 
 async fn serve_router(
