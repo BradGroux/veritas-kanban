@@ -1,0 +1,50 @@
+use axum::{
+    Json,
+    extract::Request,
+    http::{Method, StatusCode, header},
+    middleware::Next,
+    response::{IntoResponse, Response},
+};
+use serde_json::json;
+
+fn lookup(path: &str) -> Option<(&'static str, &'static [u8])> {
+    let path = if path == "/" { "/index.html" } else { path };
+    if path == "/personal-worker.js" {
+        return Some((
+            "text/javascript",
+            include_bytes!(concat!(env!("OUT_DIR"), "/worker.js")),
+        ));
+    }
+    include!(concat!(env!("OUT_DIR"), "/public.rs"))
+}
+
+pub async fn serve(request: Request) -> Response {
+    if request.method() == Method::GET
+        && let Some((mime, bytes)) = lookup(request.uri().path())
+    {
+        return ([(header::CONTENT_TYPE, mime)], bytes).into_response();
+    }
+    (
+        StatusCode::NOT_FOUND,
+        Json(json!({"error":"Page not found."})),
+    )
+        .into_response()
+}
+
+pub async fn headers(request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    for (name, value) in [
+        (
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+        ),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (header::REFERRER_POLICY, "no-referrer"),
+        (header::CACHE_CONTROL, "no-store"),
+    ] {
+        response
+            .headers_mut()
+            .insert(name, axum::http::HeaderValue::from_static(value));
+    }
+    response
+}

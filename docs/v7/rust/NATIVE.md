@@ -44,3 +44,28 @@ Build targets are `aarch64-apple-darwin`, `x86_64-apple-darwin`, `aarch64-unknow
 The platform maintainer owns the compiler pin, dependency versions, lockfile and build target list. The storage maintainer owns the schema identity, SQLite version, upgrade and reversal evidence. The transport maintainer owns HTTP compatibility and lifecycle behavior. The release maintainer verifies distribution contents, licenses and notices against the exact locked build before packaging. Update the pin and lockfile together when changing the toolchain. Review changed dependencies and rerun affected target checks before accepting an upgrade.
 
 The workspace uses the [MIT license](../../../LICENSE). Inspect all resolved packages with `cargo metadata --locked --format-version 1`. The lock includes packages offering MIT or Apache-2.0, plus additional or alternative terms including BSD, Unicode, Zlib, Boost and the LLVM exception. In particular, preserve both licenses for matchit and the Unicode terms for unicode-ident. Include bundled SQLite and each selected dependency's actual notices in the distribution review. Do not infer shipped components from the cross-platform lockfile alone.
+
+## Compare a task edit in Chrome
+
+[RS02](https://github.com/BradGroux/veritas-kanban/issues/2609) adds an opt-in loopback preview. Use disposable data only. Pass `--task-preview` and an explicit `--data` directory. Omitting the preview flag keeps the health-only service. The executable embeds the unmodified public shell at build time. The comparison needs local Chrome and the [reference dependencies](../../../standalone/README.md) because it also starts the reference service.
+
+```sh
+cargo build --locked -p veritas-cli
+results=$(mktemp -d)
+node scripts/rust-reference/task-edit.mjs "$results/task.json" "$PWD/target/debug/vk"
+```
+
+The script sets up one owner through the API in each isolated service. It opens the existing UI, saves the starter board, drafts and creates a task, edits its title and submits competing changes from two tabs. The browser receives the conflict and downloads the losing draft. The test withholds the winning response, confirms the committed state, kills the service and restarts on the same port. Retry must send the original bytes and return the original receipt. Expect one task, three history entries, revision and version 5, one reconnect revision notification and no second update. Either title can win. The report preserves the observed winner and compares each outcome by role.
+
+This proves a narrow path. The native setup response omits recovery until [RS04](https://github.com/BradGroux/veritas-kanban/issues/2611). Do not rely on the preview to recover a password. Personal boards, teams, complete field validation, other product routes, migrations and installed channels still need their own checks. The preview accepts a subset of fields and cannot safely round-trip a real workspace.
+
+### First local comparison
+
+On Apple silicon running macOS 27.2.1, Node 26.15.1 and a Rust 1.100.1 debug build, the first matching run observed the following. Durations are single samples in milliseconds. Memory is the maximum sampled service resident set in KiB. Startup ends at the listening announcement. Browser timings include scheduling. These numbers do not establish capacity or a speed advantage.
+
+| Service | Start | Restart | Create | Edit | Retry | Memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reference | 934.1 | 431.8 | 40.8 | 72.2 | 53.6 | 112016 |
+| Native | 352.4 | 8.1 | 47.4 | 61.2 | 32.4 | 31536 |
+
+The first comparison covered the draft receipt. Review then found the native store discarded the private task draft. The storage fix separates that draft from the board and clears it on creation. The test also checks that execution identifiers supplied inside task data never become authoritative.

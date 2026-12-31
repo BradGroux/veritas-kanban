@@ -20,6 +20,12 @@ Start with [RS00](https://github.com/BradGroux/veritas-kanban/issues/2607) on th
 
 The initial planning range is **27–46 person-weeks** for Rust conversion and qualification, in addition to unfinished product work. Allow 2–4 for reference and foundation, 9–15 for domain, storage and transport, 7–12 for workflows and execution, 5–8 for clients and packaging and 4–7 for integrated qualification. These are estimates. Reforecast after RS02 using measured port time, fixture reuse, incomplete mappings and provider or signing constraints. Do not turn parallel tasks into a promised date.
 
+### RS02 reforecast
+
+The first [task comparison](NATIVE.md#compare-a-task-edit-in-chrome) matched about five minutes after the RS01 commit on the local development clock, with parallel implementation and fixture work. This measures elapsed time for the narrow proof, not labor or a rate for the remaining features. The reference UI and service fixtures were reusable. The setup response still needs recovery, and review found an omitted private draft even though save receipts matched.
+
+Budget **25–42 person-weeks remaining** for the conversion and qualification tracks after the foundation milestone. This subtracts the original foundation allocation only. Keep the remaining ranges until RS03 and RS04 demonstrate snapshot compatibility, failure recovery and multi-user access. Reassess at that point using the count of remaining behaviors and observed porting effort. Unfinished product work, signing availability and live provider access remain separate scheduling risks.
+
 ## Build boundaries
 
 Use one Cargo workspace with a locked toolchain, pure domain code, storage and provider adapters, a service, native commands and small binding layers. Prefer Tokio and Axum for asynchronous transport, Serde for versioned messages and a single SQLite adapter. Measure lock contention before introducing extra infrastructure. Keep synchronous database work off the async request loop. Record library choices and supported targets in RS01.

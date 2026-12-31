@@ -2,6 +2,9 @@
 
 #![forbid(unsafe_code)]
 
+mod assets;
+mod task;
+
 use std::{
     future::{Future, IntoFuture},
     io,
@@ -10,7 +13,7 @@ use std::{
 
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
 use serde_json::{Value, json};
-use tokio::{net::TcpListener, sync::oneshot, task, time};
+use tokio::{net::TcpListener, sync::oneshot, time};
 use veritas_core::SaveLimit;
 use veritas_storage::Store;
 
@@ -24,7 +27,7 @@ fn router(store: Store, save_limit: SaveLimit) -> Router {
 }
 
 async fn health(State(store): State<Store>) -> (StatusCode, Json<Value>) {
-    match task::spawn_blocking(move || store.health()).await {
+    match tokio::task::spawn_blocking(move || store.health()).await {
         Ok(Ok(())) => (
             StatusCode::OK,
             Json(json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") })),
@@ -44,6 +47,7 @@ pub async fn serve(
     listener: TcpListener,
     store: Store,
     save_limit: SaveLimit,
+    task_preview: bool,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> io::Result<()> {
     if !listener.local_addr()?.ip().is_loopback() {
@@ -53,13 +57,18 @@ pub async fn serve(
         ));
     }
 
-    serve_router(
-        listener,
-        router(store, save_limit),
-        shutdown,
-        GRACEFUL_SHUTDOWN,
-    )
-    .await
+    let mut app = router(store.clone(), save_limit);
+    if task_preview {
+        let origin = format!("http://{}", listener.local_addr()?);
+        store
+            .preview_workspace()
+            .map_err(|_| io::Error::other("Cannot open task preview."))?;
+        app = app
+            .merge(task::router(store, origin, save_limit.bytes()))
+            .fallback(assets::serve)
+            .layer(axum::middleware::from_fn(assets::headers));
+    }
+    serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await
 }
 
 async fn serve_router(

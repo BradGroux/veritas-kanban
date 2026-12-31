@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod task;
+
 use std::fmt;
 use std::fs::{self, DirBuilder};
 use std::io;

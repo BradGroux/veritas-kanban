@@ -1,0 +1,233 @@
+//! Task rules shared by storage and history. The preview has a single owner.
+use regex::Regex;
+use serde_json::{Value, json};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::LazyLock,
+};
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct TaskError;
+
+const MAX_SAFE: i64 = 9_007_199_254_740_991;
+fn tasks(board: &Value) -> Result<&[Value], TaskError> {
+    board["tasks"]
+        .as_array()
+        .map(Vec::as_slice)
+        .ok_or(TaskError)
+}
+fn number(value: &Value, min: i64, max: i64) -> Result<i64, TaskError> {
+    value
+        .as_i64()
+        .filter(|v| (min..=max).contains(v))
+        .ok_or(TaskError)
+}
+fn id(task: &Value) -> Result<i64, TaskError> {
+    number(&task["id"], 0, MAX_SAFE)
+}
+
+pub fn validate_board_change(old: Option<&Value>, new: &Value) -> Result<(), TaskError> {
+    for field in ["projects", "types"] {
+        let names = new[field].as_array().ok_or(TaskError)?;
+        if names.is_empty()
+            || names
+                .iter()
+                .any(|n| n.as_str().is_none_or(|v| v.trim().is_empty()))
+        {
+            return Err(TaskError);
+        }
+    }
+    if !new["messages"].is_array() || !new["templates"].is_array() {
+        return Err(TaskError);
+    }
+    let mut ids = HashSet::new();
+    for task in tasks(new)? {
+        if !ids.insert(id(task)?)
+            || !task["title"].is_string()
+            || !task["date"].is_string()
+            || !matches!(task["bin"].as_str(), Some("" | "archive" | "backlog"))
+            || !task["minutes"].as_f64().is_some_and(|v| v >= 0.)
+            || !task["checks"].is_array()
+        {
+            return Err(TaskError);
+        }
+        for (key, collection) in [("p", "projects"), ("type", "types")] {
+            let len = new[collection].as_array().ok_or(TaskError)?.len();
+            number(&task[key], 0, len as i64 - 1)?;
+        }
+        for field in ["owner", "reviewer"] {
+            number(&task[field], -1, 0)?;
+        }
+        number(&task["s"], 0, 3)?;
+        for (key, max) in [("priority", 3), ("points", 9999), ("archivedAt", MAX_SAFE)] {
+            if let Some(v) = task.get(key) {
+                number(v, 0, max)?;
+            }
+        }
+    }
+    if let Some(board) = old {
+        for task in tasks(board)? {
+            if !ids.contains(&id(task)?) {
+                return Err(TaskError);
+            }
+        }
+    }
+    Ok(())
+}
+
+// Match the browser's ASCII word boundaries and UTF-16 length budget.
+static RESTRICTED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i-u:\b(?:bearer|password|secret|token|api[_ -]?key|claim[_ -]?key|claim[_ -]?token|access[_ -]?key|cookie|session[_ -]?key|authorization|credential|private[_ -]?key)\b|[\w-]{32,})|(?i:(?:^|[^a-z0-9])(?:~?/|[a-z]:\\)|://)").unwrap()
+});
+
+const FIELDS: &[&str] = &[
+    "links",
+    "priority",
+    "parent",
+    "title",
+    "desc",
+    "date",
+    "owner",
+    "reviewer",
+    "watchers",
+    "executor",
+    "type",
+    "p",
+    "s",
+    "bin",
+    "costCents",
+    "minutes",
+    "block",
+    "checks",
+    "output",
+    "decision",
+    "events",
+    "started",
+    "procedure",
+    "gate",
+    "commits",
+    "importRef",
+    "archivedAt",
+    "points",
+    "versions",
+    "handoff",
+    "requirements",
+    "sources",
+];
+
+fn visible(key: &str, v: Option<&Value>) -> Value {
+    if matches!(
+        key,
+        "checks"
+            | "output"
+            | "block"
+            | "decision"
+            | "events"
+            | "procedure"
+            | "gate"
+            | "commits"
+            | "importRef"
+            | "versions"
+            | "handoff"
+            | "requirements"
+            | "sources"
+    ) {
+        return Value::Null;
+    }
+    match v {
+        Some(val @ Value::Number(_)) => val.clone(),
+        Some(Value::String(s)) if s.encode_utf16().count() <= 4096 && !RESTRICTED.is_match(s) => {
+            Value::String(s.clone())
+        }
+        _ => Value::Null,
+    }
+}
+
+pub fn changes(
+    old: Option<&Value>,
+    new: &Value,
+    actor: &str,
+    revision: i64,
+    at: i64,
+) -> Result<Vec<Value>, TaskError> {
+    let mut prior = HashMap::new();
+    if let Some(old) = old {
+        for task in tasks(old)? {
+            prior.insert(id(task)?, task);
+        }
+    }
+    fn field<'a>(task: &'a Value, key: &str) -> Option<&'a Value> {
+        static DEFAULT_PRIORITY: LazyLock<Value> = LazyLock::new(|| json!(2));
+        if key == "priority" && task[key].is_null() {
+            Some(&DEFAULT_PRIORITY)
+        } else {
+            task.get(key)
+        }
+    }
+    let mut rows = Vec::new();
+    for task in tasks(new)? {
+        let key = id(task)?;
+        let before = prior.get(&key).copied();
+        let mut delta = json!({});
+        for &name in FIELDS {
+            let a = before.and_then(|t| field(t, name));
+            let b = field(task, name);
+            if a != b {
+                delta[name] = json!([visible(name, a), visible(name, b)]);
+            }
+        }
+        let blocked = |t: &Value| t["block"].as_str().is_some_and(|s| !s.is_empty()) && t["s"] != 3;
+        if blocked(task) && !before.is_some_and(blocked) {
+            delta["newlyBlocked"] = json!([null, 1]);
+        }
+        if delta != json!({}) {
+            rows.push(json!({"task":key,"revision":revision,"actor":actor,"at":at,"created":before.is_none(),"delta":delta}));
+        }
+    }
+    Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn empty_boards_still_need_valid_lookups() {
+        let board =
+            json!({"tasks":[],"projects":["A"],"types":["Task"],"messages":[],"templates":[]});
+        assert!(validate_board_change(None, &board).is_ok());
+        for name in ["types", "projects", "messages", "templates"] {
+            let mut invalid = board.clone();
+            invalid[name] = Value::Null;
+            assert!(validate_board_change(None, &invalid).is_err());
+        }
+    }
+    #[test]
+    fn redact_private_and_structured_history() {
+        for value in [
+            "api-key",
+            "/private/file",
+            "C:\\Users",
+            "https://example.test",
+            "token abc",
+            "0123456789abcdef0123456789abcdef",
+        ] {
+            assert_eq!(visible("title", Some(&json!(value))), Value::Null);
+        }
+        assert_eq!(visible("output", Some(&json!("draft"))), Value::Null);
+        assert_eq!(visible("desc", Some(&json!("a/b"))), json!("a/b"));
+    }
+    #[test]
+    fn distinguish_absent_and_null_but_default_priority() {
+        let a = json!({"tasks":[{"id":0,"title":"First"}]});
+        let b = json!({"tasks":[{"id":0,"title":"New","priority":2,"executor":null}]});
+        let rows = changes(Some(&a), &b, "me", 2, 3).unwrap();
+        assert_eq!(
+            rows[0]["delta"],
+            json!({"title":["First","New"],"executor":[null,null]})
+        );
+        assert_eq!(
+            changes(None, &a, "me", 1, 1).unwrap()[0]["delta"]["priority"],
+            json!([null, 2])
+        );
+    }
+}

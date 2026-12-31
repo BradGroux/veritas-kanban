@@ -12,3 +12,10 @@ serde_json.workspace = true
 tokio.workspace = true
 veritas-storage.workspace = true
 veritas-core.workspace = true
+serde.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+argon2.workspace = true
+
+[build-dependencies]
+sha2.workspace = true

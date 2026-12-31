@@ -1,6 +1,8 @@
 //! Workspace policy shared by the service, command line and native clients.
 #![forbid(unsafe_code)]
 
+pub mod task;
+
 /// The request limit follows the reference service's 8–64 MiB save envelope.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SaveLimit(u8);

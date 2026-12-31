@@ -3,6 +3,7 @@ use veritas_core::SaveLimit;
 
 #[derive(Debug)]
 pub struct Config {
+    pub task_preview: bool,
     pub port: u16,
     pub data: PathBuf,
     pub save_limit: SaveLimit,
@@ -14,8 +15,14 @@ pub fn parse(
 ) -> Result<Config, &'static str> {
     let mut port = None;
     let mut data = None;
-    for pair in args.chunks(2) {
-        let [flag, value] = pair else {
+    let mut task_preview = false;
+    let mut args = args.iter();
+    while let Some(flag) = args.next() {
+        if flag == "--task-preview" && !task_preview {
+            task_preview = true;
+            continue;
+        }
+        let Some(value) = args.next() else {
             return Err("Missing option value.");
         };
         if value.is_empty() || value.as_encoded_bytes().starts_with(b"--") {
@@ -26,6 +33,9 @@ pub fn parse(
             Some("--data") if data.is_none() => data = Some(value.clone()),
             _ => return Err("Unknown or repeated option. Run vk --help."),
         }
+    }
+    if task_preview && data.is_none() {
+        return Err("Choose an isolated --data directory for the task preview.");
     }
     for key in [
         "VERITAS_ADMIN_KEY",
@@ -62,6 +72,7 @@ pub fn parse(
             .ok_or("VERITAS_SAVE_MIB must be an integer from 8 to 64.")?,
     };
     Ok(Config {
+        task_preview,
         data,
         port,
         save_limit,
@@ -71,6 +82,13 @@ pub fn parse(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_needs_explicit_storage() {
+        let flags = ["--task-preview", "--data", "scratch"].map(OsString::from);
+        assert!(parse(&flags[..1], |_| Some("ignored".into())).is_err());
+        assert!(parse(&flags, |_| None).unwrap().task_preview);
+    }
 
     #[test]
     fn defaults_and_overrides() {
