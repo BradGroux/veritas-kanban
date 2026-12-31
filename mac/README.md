@@ -1,5 +1,7 @@
 # VERITAS for Mac
 
+The [Rust release plan](../docs/v7/rust/README.md) keeps SwiftUI and WebKit and requires an embedded Rust core. Build the current reference app with the instructions below.
+
 This SwiftPM project builds a SwiftUI window and menu system around WebKit. The personal workspace is bundled from the redesigned web client and runs offline. Personal Board can use Apple’s on-device model or contact OpenAI directly. The app starts no Node server or Electron runtime. The app uses its own sandbox and identifier, io.digitalmeld.veritas.mac. It does not open a 6.4 workspace or import browser data.
 
 ## Build and check

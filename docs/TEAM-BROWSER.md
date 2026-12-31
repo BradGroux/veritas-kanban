@@ -1,5 +1,7 @@
 # Join a private VERITAS 7 workspace
 
+The [Rust release plan](v7/rust/README.md) retains private team access and revocation rules. Operators should use the setup commands that match the installed server.
+
 ## Choose where to sign in
 
 On your own computer, choose **Open personal board** to work without an account. Anyone using that browser profile can open the board. To keep local work behind a password, create a workspace on the host instead. Its first account is the local owner. When remote sign-in is disabled, open the local address on the host computer.

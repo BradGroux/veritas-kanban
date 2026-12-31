@@ -1,5 +1,7 @@
 # Moving from Veritas Kanban 6.4 to VERITAS 7
 
+The [Rust release plan](v7/rust/README.md) adds a separate rehearsal for pre-release 7.0 data. Keep an independently restorable copy and reconcile all records before switching. The steps below apply to the current implementation.
+
 **Keep 6.4, its complete workspace and a tested backup.** Version 7 creates a separate installation. It can import task data from a 6.4 SQLite export. An import does **not** move your entire installation. If you need editable historical results, original approvals, automation or an integration that has no equivalent, keep 6.4 as the working system until the gap is resolved.
 
 [Upgrade audit](v7/UPGRADE-AUDIT.md) · [Entity dictionary and physical ERDs](v7/ENTITIES.md) · [Task mapping](#task-field-map) · [Recovery](#roll-back) · [Support](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)

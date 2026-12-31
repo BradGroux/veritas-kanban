@@ -1,5 +1,7 @@
 # VERITAS for Mac support
 
+The [release plan](../v7/rust/README.md) preserves offline Mac work. The coding action below is version-specific. Check the requirements for your installed action before removing any tools.
+
 For help with version 7, ask a question in [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Include your macOS version, the app version and what happened. Leave out passwords, recovery keys, team addresses and private work.
 
 ## Where did my tasks go?

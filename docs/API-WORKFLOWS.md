@@ -1,5 +1,7 @@
 # API workflows and 6.4 script migration
 
+These scripts exercise the current checkout. Use them as compatibility cases for the [Rust release plan](v7/rust/README.md) before switching automation.
+
 Use a disposable server while porting. Keep 6.4 installed, take a [verified backup](MIGRATION.md) and stop scheduled writers. Start a [7.0 CLI session](CLI-GUIDE.md#start-in-a-private-session). Protect all captured output. The original [workflow guide](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md) remains available for comparison.
 
 ## Create an engineering task

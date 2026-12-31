@@ -1,5 +1,7 @@
 # Engineering and operating standards for VERITAS 7
 
+The [Rust release plan](rust/README.md) governs the replacement core, worker contracts and cutover. Use the sources below to reproduce current behavior and compare the replacement.
+
 ## Select the implementation first
 
 | Change | Source | Verify |

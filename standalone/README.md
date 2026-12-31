@@ -1,5 +1,7 @@
 # VERITAS from Digital Meld
 
+The [release plan](../docs/v7/rust/README.md) requires a Rust server and workers before 7.0 ships. This folder currently contains the Node reference implementation.
+
 Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy · [Digital Meld](https://digitalmeld.io)
 
 [![Version](https://img.shields.io/badge/version-7.0.0-blue.svg)](../CHANGELOG.md) [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) · [First project and settings guide](GUIDE.md) · [Capacity test plan](CAPACITY.md) · [Agent skill recommendations](docs/agent-skills.md)

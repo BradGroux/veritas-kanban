@@ -1,5 +1,7 @@
 # Watch VERITAS 7 in a browser
 
+These recordings show earlier builds. The [release plan](../rust/README.md) requires renewed walkthroughs and media evidence against the Rust candidate.
+
 The videos and GIFs predate the planning, documentation and automation previews. You can open **Work product** from **Plan** or **Results**. See the [current walkthroughs](../JOURNEYS.md) for those changes.
 
 To make your own recording, open the [launch task example](../examples/README.md#record-a-launch-task) in local Studio. It includes a saved plan, captions and a way to practice correcting a failed step.

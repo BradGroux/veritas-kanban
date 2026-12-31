@@ -1,5 +1,7 @@
 # Product launch practice kit
 
+The Node examples use the current source CLI. Verify them against the native CLI before switching tools. See the [7.0 Rust requirements](../rust/README.md).
+
 Use an isolated project. Choose the file for the tool you want to try. Only the Jira, Linear and GitHub samples below belong in **Import issues**.
 
 ## Import two tasks

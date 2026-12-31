@@ -1,5 +1,7 @@
 # Mac acceptance crosswalk
 
+For the [Rust release plan](rust/README.md), repeat both channel checks with the embedded core, including offline startup without a Node server and matching external action versions.
+
 The 7.0 runner uses the signed SwiftUI app and its bundled WebKit exercises. For the [6.4 Electron runner](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/scripts/native-ui/run.mjs), use a separate checkout of that tag. The older scripts depend on the removed Electron app and server. Scenario IDs preserve the old inventory. The table explains the behavior each ID checks in the redesign.
 
 ## Migration notice on a normal launch

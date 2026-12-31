@@ -1,0 +1,325 @@
+Baseline path,Disposition,Data entries,runtime,storage,execution,release,interface
+.github/ISSUE_TEMPLATE/bug_report.md,Updated transition or runtime guidance,,1,0,1,1,0
+.github/ISSUE_TEMPLATE/feature_request.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+.github/PULL_REQUEST_TEMPLATE.md,Keep behavior and recheck on candidate,,0,0,0,4,0
+AGENTS.md,Updated transition or runtime guidance,,11,3,7,16,4
+CHANGELOG.md,Preserve historical record,,18,72,115,83,205
+CLAUDE.md,Keep current tool references. Recheck under RS21,,4,3,4,1,3
+CODE_OF_CONDUCT.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+CONTRIBUTING.md,Updated transition or runtime guidance,,5,2,2,4,3
+README.md,Updated transition or runtime guidance,,7,9,6,15,7
+SECURITY.md,Keep current tool references. Recheck under RS21,,5,2,1,4,0
+docs/404.html,Retain current public or example surface. Reverify under RS21,,0,0,0,1,1
+docs/AGENT-PROVIDERS.md,Preserve historical record,,0,1,8,0,2
+docs/AGENT-REGISTRY.md,Keep behavior and recheck on candidate,,0,1,2,0,0
+docs/AGENTS-TEMPLATE.md,Preserve historical record,,0,1,0,0,0
+docs/ANALYTICS.md,Preserve historical record,,0,1,0,1,2
+docs/API-REFERENCE.md,Updated transition or runtime guidance,,1,9,6,5,110
+docs/API-WORKFLOWS.md,Updated transition or runtime guidance,,6,7,6,7,20
+docs/BACKLOG-IMPLEMENTATION-PLAN.md,Updated transition or runtime guidance,,1,1,0,1,0
+docs/BEST-PRACTICES.md,Preserve historical record,,0,1,0,0,0
+docs/BUZZ-INTEGRATION.md,Preserve historical record,,0,1,1,2,0
+docs/CLI-AGENT-PULL.md,Keep behavior and recheck on candidate,,0,1,0,0,1
+docs/CLI-GUIDE.md,Updated transition or runtime guidance,,5,7,5,6,27
+docs/CNAME,Keep behavior and recheck on candidate,,0,0,0,0,0
+docs/CODEX-INTEGRATION.md,Preserve historical record,,0,1,1,0,0
+docs/CREDENTIAL-BROKER.md,Preserve historical record,,0,1,0,0,0
+docs/DATA-LIFECYCLE.md,Preserve historical record,,0,1,0,0,0
+docs/DEPLOYMENT.md,Preserve historical record,,0,3,0,0,0
+docs/DESKTOP-RELEASE.md,Preserve historical record,,0,1,0,4,0
+docs/DOC-FRESHNESS.md,Keep current tool references. Recheck under RS21,,1,1,0,0,0
+docs/EXAMPLES-agent-workflows.md,Preserve historical record,,0,1,0,0,0
+docs/EXAMPLES-codex-workflows.md,Preserve historical record,,0,1,0,0,0
+docs/FEATURES.md,Preserve historical record,,0,1,2,0,4
+docs/GETTING-STARTED.md,Updated transition or runtime guidance,,4,1,0,5,2
+docs/HARNESS-COMPATIBILITY.md,Preserve historical record,,0,1,1,0,0
+docs/IDENTITY-RBAC.md,Preserve historical record,,0,1,0,0,0
+docs/MAINTENANCE-CENTER.md,Preserve historical record,,0,1,0,0,0
+docs/MIGRATION-RECOVERY.md,Preserve historical record,,0,4,0,0,0
+docs/MIGRATION.md,Updated transition or runtime guidance,,11,57,5,23,7
+docs/PRODUCT-MODES.md,Keep behavior and recheck on candidate,,0,1,1,0,0
+docs/README.md,Updated transition or runtime guidance,,2,3,1,6,2
+docs/SETUP-PATHS.md,Preserve historical record,,0,1,0,0,0
+docs/SOP-agent-policy-engine.md,Keep behavior and recheck on candidate,,0,1,0,2,0
+docs/SOP-agent-task-workflow.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SOP-behavioral-drift-detection.md,Keep behavior and recheck on candidate,,0,2,1,2,0
+docs/SOP-broadcasts.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SOP-codex-integration.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SOP-decision-audit-trail.md,Keep behavior and recheck on candidate,,0,2,0,1,0
+docs/SOP-delegation.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SOP-deliverables.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SOP-documentation-freshness.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SOP-lifecycle-hooks.md,Keep behavior and recheck on candidate,,0,3,0,5,4
+docs/SOP-multi-agent-orchestration.md,Keep behavior and recheck on candidate,,0,1,0,1,1
+docs/SOP-orchestrator-pipelines.md,Keep behavior and recheck on candidate,,0,1,0,4,0
+docs/SOP-output-evaluation.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SOP-prompt-registry.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SOP-shared-resources.md,Keep behavior and recheck on candidate,,0,1,0,2,0
+docs/SOP-sprint-planning.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SOP-squad-chat.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SOP-system-health-monitoring.md,Keep behavior and recheck on candidate,,0,3,0,1,0
+docs/SOP-user-feedback.md,Keep behavior and recheck on candidate,,0,1,0,1,0
+docs/SQLITE-SCHEMA.md,Preserve historical record,,0,3,0,0,0
+docs/SQUAD-CHAT-PROTOCOL.md,Preserve historical record,,0,1,0,1,0
+docs/TEAM-BROWSER.md,Updated transition or runtime guidance,,2,4,0,4,4
+docs/TESTING_ANALYTICS.md,Keep behavior and recheck on candidate,,0,1,0,0,0
+docs/TIPS-AND-TRICKS.md,Preserve historical record,,0,1,0,0,0
+docs/TROUBLESHOOTING.md,Keep behavior and recheck on candidate,,0,5,1,2,5
+docs/UI-CONTRACT.md,Preserve historical record,,0,1,0,1,0
+docs/V5-COMPATIBILITY-AND-RELEASE-POLICY.md,Preserve historical record,,0,1,0,2,0
+docs/V5-GA-CHECKLIST.md,Preserve historical record,,0,1,0,1,0
+docs/V5-RC-EVIDENCE-PACKET.md,Preserve historical record,,0,1,0,2,0
+docs/V5-RELEASE-NOTES.md,Preserve historical record,,0,1,0,2,0
+docs/V5-UPGRADE-INSTALL-ADMIN-GUIDE.md,Preserve historical record,,0,1,0,0,0
+docs/V5-VISUAL-TOUR.md,Preserve historical record,,0,1,0,0,0
+docs/V6-COMPATIBILITY-AND-RELEASE-POLICY.md,Preserve historical record,,0,1,0,3,0
+docs/V6-GA-CHECKLIST.md,Preserve historical record,,0,1,0,1,0
+docs/V6-RC-EVIDENCE-PACKET.md,Preserve historical record,,0,1,0,2,0
+docs/V6-RELEASE-NOTES.md,Preserve historical record,,0,1,0,2,0
+docs/V6-UPGRADE-INSTALL-ADMIN-GUIDE.md,Preserve historical record,,0,1,0,0,0
+docs/V6-VISUAL-TOUR.md,Preserve historical record,,0,1,0,0,0
+docs/V7-DESIGN.md,Preserve historical record,,0,1,1,2,1
+docs/WEB-TO-MAC-DESKTOP-MIGRATION.md,Preserve historical record,,0,4,0,0,0
+docs/WORKFLOW-GUIDE.md,Preserve historical record,,0,1,0,0,2
+docs/WORKSPACE-GUIDE.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+docs/_config.yml,Keep behavior and recheck on candidate,,0,0,0,0,0
+docs/architecture/ACP-PROVIDER-V1.md,Preserve historical record,,0,1,2,0,0
+docs/architecture/ADR-0001-v5-desktop-architecture.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/ADR-0002-v5-remote-server-security-posture.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/ADR-0003-post-ga-native-mobile-offline.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/ADR-0004-post-ga-cloud-sync-hosted-saas.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/ARTIFACT-PREVIEWS-V1.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/FILE-WORK-PRODUCTS-V1.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/FILESYSTEM-SANDBOX-BACKENDS.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/HARNESS-CONFORMANCE-V1.md,Preserve historical record,,0,1,1,0,0
+docs/architecture/KNOWLEDGE-COLLECTIONS-V1.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/PHASE-CAPABILITY-PROFILES.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/PHASE-TRANSITION-JOURNAL.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+docs/architecture/RUN-ACCESS-SUMMARY-V1.md,Preserve historical record,,0,1,1,0,0
+docs/architecture/RUN-FILE-EXECUTION-APPROVAL-V1.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/RUN-FILE-PROVENANCE-V1.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/RUN-TERMINAL-V1.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/RUNTIME-HOOK-V1.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/SERVER-SHUTDOWN.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/SERVICE-FILESYSTEM-BOUNDARY.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/SMALL-TEAM-PILOT.md,Keep current tool references. Recheck under RS21,,2,1,1,12,2
+docs/architecture/TOOL-CONTROL-PLANE-V1.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/V6-AGENT-RUNTIME-CONTROL-PLANE.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/WORK-VOCABULARY-V1.md,Preserve historical record,,0,1,2,3,3
+docs/architecture/WORKSPACE-CHECKPOINTS-V1.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/WORKSPACE-EXECUTION-TRUST.md,Preserve historical record,,0,1,0,0,0
+docs/architecture/service-filesystem-boundary.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",3,0,0,0,0,0
+docs/assets/v6.1.7/task-mode-audit/README.md,Preserve historical record,,0,1,0,0,0
+docs/assets/v6.2.0/README.md,Preserve historical record,,0,1,0,1,0
+docs/assets/v6.3.0/README.md,Preserve historical record,,0,1,0,0,0
+docs/assets/v6.3.1/README.md,Preserve historical record,,0,1,0,0,0
+docs/assets/v6.4.0/README.md,Preserve historical record,,0,1,0,0,0
+docs/audits/ARCHIVE-BANNER-1434.md,Preserve historical record,,0,1,0,0,0
+docs/audits/BOARD-KEYBOARD-REORDER-1413.md,Preserve historical record,,0,1,0,0,0
+docs/audits/BOARD-POPOUTS-1432.md,Preserve historical record,,0,2,0,0,0
+docs/audits/COMPACT-WORKBENCH-1396.md,Preserve historical record,,0,1,0,0,0
+docs/audits/CREATE-TASK-POPOUT-1426.md,Preserve historical record,,0,1,0,0,0
+docs/audits/DIGEST-HEADING-1400.md,Preserve historical record,,0,1,0,0,0
+docs/audits/DISCOVERY-POPOUTS-1440.md,Preserve historical record,,0,1,0,0,0
+docs/audits/DOWNLOAD-FILENAME-CORS-1447.md,Preserve historical record,,0,1,0,0,0
+docs/audits/FOCUSED-CONTROL-KEYBOARD-1407.md,Preserve historical record,,0,1,0,0,0
+docs/audits/NATIVE-SHARED-GEOMETRY-1454.md,Preserve historical record,,0,1,0,0,0
+docs/audits/NATIVE-UI-CONFORMANCE-1387.md,Preserve historical record,,0,1,0,0,0
+docs/audits/PDF-DOWNLOAD-FALLBACK-1448.md,Preserve historical record,,0,1,0,0,0
+docs/audits/POLICY-ACTION-LAYOUT-1402.md,Preserve historical record,,0,1,0,0,0
+docs/audits/POLICY-DIALOG-FOCUS-1423.md,Preserve historical record,,0,1,0,0,0
+docs/audits/POPOUT-FOUNDATION-1401.md,Preserve historical record,,0,1,0,0,0
+docs/audits/RESPONSIVE-OVERLAY-FOCUS-1445.md,Preserve historical record,,0,1,0,0,0
+docs/audits/RUN-BUDGET-PERSISTENCE-1409.md,Preserve historical record,,0,1,0,0,0
+docs/audits/SESSION-MENU-ESCAPE-1451.md,Preserve historical record,,0,1,0,0,0
+docs/audits/SETTINGS-FIELD-ALIGNMENT-1404.md,Preserve historical record,,0,1,0,0,0
+docs/audits/SETTINGS-POPOUTS-1436.md,Preserve historical record,,0,1,0,0,0
+docs/audits/SETTINGS-RISK-ACTIONS-1438.md,Preserve historical record,,0,1,0,0,0
+docs/audits/SETTINGS-VISUAL-SYSTEM-1382.md,Preserve historical record,,0,1,0,0,0
+docs/audits/SHARED-CHAT-SURFACE-1386.md,Preserve historical record,,0,1,0,0,0
+docs/audits/TASK-CRITICAL-PRIORITY-1428.md,Preserve historical record,,0,1,0,0,1
+docs/audits/TASK-TEMPLATE-FIELDS-1430.md,Preserve historical record,,0,1,0,0,0
+docs/audits/TASK-WORKSPACE-SHELL-1420.md,Preserve historical record,,0,1,0,0,0
+docs/audits/TEMPLATE-AUTHORING-1384.md,Preserve historical record,,0,1,0,0,0
+docs/audits/TEMPLATE-CLEARING-1415.md,Preserve historical record,,0,1,0,0,0
+docs/audits/TEMPLATE-PRIORITY-1417.md,Preserve historical record,,0,1,0,0,0
+docs/audits/UI-VOCABULARY-1381.md,Preserve historical record,,0,1,0,0,0
+docs/audits/WORKFLOW-RECOVERY-CLOCK-1399.md,Preserve historical record,,0,1,0,0,0
+docs/demo/README.md,Retain current public or example surface. Reverify under RS21,,2,0,0,1,0
+docs/demo/index.html,Retain current public or example surface. Reverify under RS21,,0,0,0,1,0
+docs/design/BOARD-COLOR-SYSTEM.md,Preserve historical record,,0,1,0,0,0
+docs/design/CHAT-BROWSER-ACCEPTANCE.md,Preserve historical record,,0,1,0,0,0
+docs/design/DOCUMENTATION-MEDIA-CONTRACT.md,Keep behavior and recheck on candidate,,0,0,0,3,1
+docs/design/MOBILE-NAVIGATION-GEOMETRY.md,Preserve historical record,,0,1,0,0,0
+docs/design/MOBILE-TOOLTIP-GEOMETRY.md,Preserve historical record,,0,1,0,0,0
+docs/design/OVERLAY-CONTRACT.md,Preserve historical record,,0,1,0,0,0
+docs/design/OVERLAY-REOPEN-FOCUS.md,Preserve historical record,,0,1,0,0,0
+docs/design/SETTINGS-INFORMATION-ARCHITECTURE.md,Preserve historical record,,0,1,0,0,0
+docs/design/TASK-OVERLAY-ACCEPTANCE.md,Preserve historical record,,0,1,0,0,0
+docs/design/TASK-REOPEN-LIFECYCLE.md,Preserve historical record,,0,1,0,0,0
+docs/design/TASK-WORKSPACE-INFORMATION-ARCHITECTURE.md,Preserve historical record,,0,1,0,0,0
+docs/design/V7-JOURNEYS.md,Preserve historical record,,0,8,5,3,3
+docs/enforcement.md,Preserve historical record,,0,1,0,0,0
+docs/features/broadcasts.md,Preserve historical record,,0,1,0,0,0
+docs/features/delegation.md,Preserve historical record,,0,1,0,0,0
+docs/features/deliverables.md,Preserve historical record,,0,1,0,0,0
+docs/features/orchestrator-delegation.md,Keep behavior and recheck on candidate,,0,1,2,0,0
+docs/features/polling.md,Keep behavior and recheck on candidate,,0,1,0,1,3
+docs/features/prd-driven-development.md,Preserve historical record,,0,1,0,0,0
+docs/features/qmd-search.md,Preserve historical record,,0,1,0,0,0
+docs/features/queue-intake-monitor.md,Preserve historical record,,0,1,0,0,0
+docs/features/recurring-work-scheduler.md,Preserve historical record,,0,1,2,0,0
+docs/features/squad-chat.md,Preserve historical record,,0,1,0,0,0
+docs/features/work-products.md,Keep behavior and recheck on candidate,,0,1,0,0,0
+docs/guides/ORCAROUTER.md,Preserve historical record,,0,1,1,0,1
+docs/guides/PWA_INSTALL.md,Preserve historical record,,0,1,0,0,0
+docs/guides/SELF_HOST.md,Preserve historical record,,0,1,0,0,0
+docs/guides/SESSION-TOKEN-COSTS.md,Preserve historical record,,0,1,0,0,0
+docs/guides/SIGN_IN_WITH_CHATGPT.md,Preserve historical record,,0,1,1,0,0
+docs/index.html,Retain current public or example surface. Reverify under RS21,,0,2,2,1,0
+docs/mac/PRIVACY.md,Retain current public or example surface. Reverify under RS21,,0,2,5,2,5
+docs/mac/README.md,Updated transition or runtime guidance,,2,8,5,1,2
+docs/mac/index.html,Updated transition or runtime guidance,,1,5,5,0,2
+docs/mac/privacy.html,Retain current public or example surface. Reverify under RS21,,0,2,5,2,5
+docs/mac/style.css,Retain current public or example surface. Reverify under RS21,,0,0,0,0,0
+docs/mcp/README.md,Preserve historical record,,0,1,0,0,0
+docs/multi-agent-git-workflow.md,Preserve historical record,,0,1,1,0,0
+docs/releases/v6.0.1.md,Preserve historical record,,0,3,12,10,7
+docs/releases/v6.0.2.md,Preserve historical record,,0,2,0,6,1
+docs/releases/v6.1.0.md,Preserve historical record,,0,2,7,5,4
+docs/releases/v6.1.1.md,Preserve historical record,,2,3,1,5,3
+docs/releases/v6.1.2.md,Preserve historical record,,0,9,3,5,5
+docs/releases/v6.1.3.md,Preserve historical record,,0,5,3,3,1
+docs/releases/v6.1.4.md,Preserve historical record,,0,2,3,3,2
+docs/releases/v6.1.5.md,Preserve historical record,,0,2,0,1,1
+docs/releases/v6.1.6.md,Preserve historical record,,0,2,0,2,1
+docs/releases/v6.1.7.md,Preserve historical record,,0,3,0,2,1
+docs/releases/v6.2.0-comparison.md,Preserve historical record,,0,1,0,0,0
+docs/releases/v6.2.0.md,Preserve historical record,,0,3,0,7,2
+docs/releases/v6.2.1.md,Preserve historical record,,1,1,0,0,1
+docs/releases/v6.3.0.md,Preserve historical record,,0,3,4,4,6
+docs/releases/v6.3.1.md,Preserve historical record,,2,7,0,2,7
+docs/releases/v6.4.0.md,Preserve historical record,,1,8,1,0,4
+docs/releases/v7.0.0.md,Updated transition or runtime guidance,,1,3,3,3,1
+docs/security.md,Preserve historical record,,0,1,0,0,0
+docs/security/csp-style-policy.md,Preserve historical record,,0,1,0,0,0
+docs/security/skill-security-scanner.md,Preserve historical record,,0,1,0,0,0
+docs/security/v5-security-review.md,Preserve historical record,,0,1,0,0,0
+docs/testing/board-performance.md,Preserve historical record,,0,1,0,0,0
+docs/testing/critical-path-coverage.md,Preserve historical record,,0,1,0,0,0
+docs/testing/dual-storage-parity.md,Preserve historical record,,0,1,0,0,0
+docs/testing/frontend-chunk-budget.md,Preserve historical record,,0,1,0,0,0
+docs/testing/lint-warning-debt.md,Preserve historical record,,0,1,0,0,0
+docs/testing/scheduled-qa-gates.md,Preserve historical record,,0,1,0,0,0
+docs/testing/team-capacity.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+docs/testing/v5-performance-load.md,Preserve historical record,,0,1,0,0,0
+docs/v7/CONNECTION-CALLER.md,Keep behavior and recheck on candidate,,0,5,6,3,19
+docs/v7/CONNECTION-READER.md,Keep current tool references. Recheck under RS21,,4,4,1,2,6
+docs/v7/CONTAINERS.md,Updated transition or runtime guidance,,11,12,0,3,1
+docs/v7/DELIVERY.md,Updated transition or runtime guidance,,1,4,2,107,3
+docs/v7/ENTITIES.md,Updated transition or runtime guidance,,1,38,6,56,0
+docs/v7/JOURNEYS.md,Keep current tool references. Recheck under RS21,,2,16,17,5,3
+docs/v7/LOCAL-DEMO-STUDIO.md,Keep current tool references. Recheck under RS21,,4,11,1,2,0
+docs/v7/MCP-MIGRATION.md,Keep development or rehearsal runtime,,3,4,0,1,7
+docs/v7/PROJECT-GUIDES.md,Updated transition or runtime guidance,,2,2,0,2,3
+docs/v7/PROVIDERS.md,Updated transition or runtime guidance,,26,0,49,30,33
+docs/v7/RELEASE-AUDIT.md,Updated transition or runtime guidance,,18,24,36,73,17
+docs/v7/STANDARDS.md,Updated transition or runtime guidance,,3,3,4,6,4
+docs/v7/UPGRADE-AUDIT.md,Keep behavior and recheck on candidate,,0,13,7,12,6
+docs/v7/WORKSPACE-CHAT-AND-WORKFLOWS.md,Keep behavior and recheck on candidate,,0,3,9,5,9
+docs/v7/build-12-criteria.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",14,0,5,7,5,2
+docs/v7/connection-v1.openapi.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",5,0,0,3,0,4
+docs/v7/demos/README.md,Updated transition or runtime guidance,,5,0,0,4,3
+docs/v7/demos/accept-revision.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/approval.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/decisions.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/first-task.gif,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/first-task.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/github-review.gif,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/github-review.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/mac-project.png,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/mac-task-chat.png,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/offline-pricing.gif,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/offline-pricing.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/offline-pricing.png,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/phone-task.png,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/phone.gif,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/phone.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/pricing-approved.png,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/request-changes.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/restored-procedure.png,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/resubmit.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/review-history.png,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/skill-detail.png,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/skills.gif,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/skills.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/submit-review.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/demos/version-history.mp4,Earlier media only. Recapture and verify under RS21,,0,0,0,0,0
+docs/v7/examples/AGENTS.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+docs/v7/examples/README.md,Updated transition or runtime guidance,,6,3,17,1,2
+docs/v7/examples/SKILL.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+docs/v7/examples/agent-comparison.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",2,0,0,14,0,0
+docs/v7/examples/brief-worker.py,Keep behavior and recheck on candidate,,0,0,8,0,1
+docs/v7/examples/browser-rehearsal.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",3,0,0,0,0,0
+docs/v7/examples/github.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",2,0,0,0,0,0
+docs/v7/examples/jira.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",2,0,0,0,0,0
+docs/v7/examples/launch-demo.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",9,0,0,0,0,0
+docs/v7/examples/linear.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",2,0,0,0,0,0
+docs/v7/examples/local-actions.swagger.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",11,0,0,2,0,1
+docs/v7/examples/local-connection.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",3,0,0,0,0,0
+docs/v7/examples/offline_tasks.py,Keep behavior and recheck on candidate,,0,1,0,0,0
+docs/v7/examples/open_items.py,Keep behavior and recheck on candidate,,0,0,1,0,0
+docs/v7/examples/pull-review.py,Keep behavior and recheck on candidate,,0,0,0,0,1
+docs/v7/examples/receive-event.py,Keep behavior and recheck on candidate,,0,1,0,0,0
+docs/v7/examples/task-caller.py,Keep behavior and recheck on candidate,,0,0,0,0,3
+docs/v7/mac-acceptance.md,Updated transition or runtime guidance,,6,7,5,14,7
+docs/v7/planning/apply.md,Keep behavior and recheck on candidate,,0,2,0,0,0
+docs/v7/planning/baseline.md,Keep current tool references. Recheck under RS21,,2,2,1,3,0
+docs/v7/planning/cases.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",6,0,1,3,1,2
+docs/v7/planning/decisions.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+docs/v7/planning/rounds.md,Keep current tool references. Recheck under RS21,,1,2,0,0,0
+docs/v7/planning/run.md,Keep development or rehearsal runtime,,4,0,1,0,0
+docs/v7/planning/scoring.md,Keep current tool references. Recheck under RS21,,6,2,6,2,1
+docs/v7/planning/skill-requests.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",11,0,0,1,2,0
+docs/v7/planning/terms.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+docs/v7/release-cases.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",761,0,59,28,4,4
+docs/v7/release-criteria.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",369,1,39,28,28,22
+docs/v7/release-inventory.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",415,0,0,0,0,0
+docs/v7/release-paths.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",202,0,0,0,0,0
+docs/v7/replay-changes.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",1,0,0,0,0,0
+docs/v7/route-audit.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",95,0,9,15,1,2
+docs/v7/sidebar-review.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",1008,0,10,0,10,0
+docs/v7/surface-audit.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",2701,3,150,268,543,698
+docs/v7/task-caller.openapi.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",5,0,0,4,0,5
+docs/v7/test-audit.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",5702,3,239,407,255,403
+docs/v7/tree-audit.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",2678,5,94,92,19,132
+docs/v7/visual-comparison.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",56,0,0,0,0,0
+docs/v7/visual-review.csv,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",1008,0,18,0,18,0
+docs/v7/workstream-criteria.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",3,0,12,12,13,1
+mac/README.md,Updated transition or runtime guidance,,18,10,19,45,12
+mac/STORE.md,Updated transition or runtime guidance,,4,0,3,9,1
+prompt-registry/README.md,Keep behavior and recheck on candidate,,0,1,2,0,0
+prompt-registry/blocked-escalation.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+prompt-registry/bug-triage.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+prompt-registry/feature-development.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+prompt-registry/pm-orchestration.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+prompt-registry/research-report.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+prompt-registry/sprint-planning.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+prompt-registry/standup-summary.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+prompt-registry/task-completion.md,Keep behavior and recheck on candidate,,0,0,0,0,0
+prompt-registry/worker-handoff.md,Keep behavior and recheck on candidate,,0,0,1,0,0
+scripts/verify/README.md,Keep development or rehearsal runtime,,13,2,13,2,3
+site/404.html,Retain current public or example surface. Reverify under RS21,,0,0,0,1,1
+site/CNAME,Retain current public or example surface. Reverify under RS21,,0,0,0,0,0
+site/index.html,Retain current public or example surface. Reverify under RS21,,0,1,2,1,0
+standalone/CAPACITY.md,Updated transition or runtime guidance,,6,6,6,2,1
+standalone/GUIDE.md,Keep behavior and recheck on candidate,,0,8,8,4,3
+standalone/README.md,Updated transition or runtime guidance,,54,53,27,25,29
+standalone/ROADMAP.md,Updated transition or runtime guidance,,1,7,2,25,2
+standalone/TERMS.md,Keep behavior and recheck on candidate,,0,5,1,4,2
+standalone/docs/agent-skills.md,Keep behavior and recheck on candidate,,0,0,0,4,0
+standalone/examples/request/app.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",9,0,0,0,0,0
+standalone/examples/request/plan.json,"Preserve contract, fixture or evidence. Compare at RS00 and RS23",9,0,0,0,0,0
+standalone/examples/request/request.html,Retain current public or example surface. Reverify under RS21,,0,0,0,0,0
+standalone/public/index.html,Retain current public or example surface. Reverify under RS21,,0,0,0,0,0

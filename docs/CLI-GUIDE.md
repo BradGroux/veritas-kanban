@@ -1,5 +1,7 @@
 # VERITAS 7 command line
 
+These examples use the current Node CLI. The [release plan](v7/rust/README.md) requires native commands with compatible outputs and exit codes. Keep existing scripts on their matching version until you verify the replacements.
+
 Use `vk` with a running 7.0 server for workspace commands. You can also [compare results, preview source excerpts and rehearse browser steps](v7/examples/README.md) offline. A personal board in browser or Mac storage has no server session. [Transfer approved projects](../standalone/GUIDE.md#transfer-work-between-boards) to a shared workspace if they need server automation. Keep the [old CLI reference](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md) with your old installation.
 
 ## Start in a private session

@@ -1,5 +1,7 @@
 # Contributing to Veritas Kanban
 
+Start Rust work with the [release plan](docs/v7/rust/README.md). Compare each port with the existing implementation and keep its acceptance checks. The following setup runs the reference code.
+
 Thanks for your interest in contributing! This guide will help you get started.
 
 ## Contributing to 7.0
