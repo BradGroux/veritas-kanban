@@ -54,7 +54,7 @@ The local Chrome checks passed for the 48 editor combinations and for saved temp
 | Workflows | Invalid imports leave the draft in place. A valid import requires confirmation before replacing it. A stale member save could not overwrite a newer owner edition. Archived definitions hide save and scheduling controls. Restoration returns the definition to the active Library. |
 | Chat on phones | At 320 and 390 px, the owner opened the bound Action by keyboard, moved focus through the chooser, checklist and confirmation, then returned to editing and pressed Escape. Each attempt sent one preview. Neither attempt started a run. |
 
-Full interaction verification remains incomplete. The shared task-result provenance check used a temporary copy of the retained test with its Node database backup step replaced by a reload and comparison of saved References and deliveries. This verified the source link after reload. Shared native backup and restore needs its own evidence. Run checks for live provider bindings and both signed Mac distributions independently on their own revision. Mac continues to use the frozen editor implementation. [Mac acceptance](../mac-acceptance.md)
+Personal and shared boards retained links to task results after reload. The [shared native restore check](LIBRARY-RESTORE.md) also verified the SOP, Reference and exact delivery in a separate restored workspace. The Mac offline page now uses the shared editors. A WebKit fixture checked all six editor choices and verified a saved template after reload. Live provider bindings and both signed Mac distributions still need independent checks on the final revision. [Mac acceptance](../mac-acceptance.md)
 
 ## Design decisions
 
