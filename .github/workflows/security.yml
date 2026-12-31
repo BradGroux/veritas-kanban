@@ -2,9 +2,9 @@ name: Security Gates
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'perf/pr-bench-target/**']
   push:
-    branches: [main]
+    branches: [main, 'perf/pr-bench-target/**']
   schedule:
     - cron: '17 9 * * 3'
   workflow_dispatch:
