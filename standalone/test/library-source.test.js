@@ -23,6 +23,25 @@ test('Reference excerpts reject duplicates and replace only the reviewed source 
   await source.setInputFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{') });
   await status.getByText(/Choose a UTF-8 text file/).waitFor();
   assert.equal(await body.inputValue(), 'Keep this hand-written instruction.');
+  await source.setInputFiles({ name: 'large.txt', mimeType: 'text/plain', buffer: Buffer.alloc(2 * 1024 * 1024 + 1) });
+  await status.getByText(/Choose a UTF-8 text file/).waitFor();
+  await page.evaluate(() => {
+    window.FileReader = class extends FileReader {
+      readAsArrayBuffer(file) {
+        if (file.name !== 'slow.txt') super.readAsArrayBuffer(file);
+      }
+      abort() {
+        if (this.readyState === FileReader.LOADING) super.abort();
+        else this.dispatchEvent(new ProgressEvent('abort'));
+      }
+    };
+  });
+  await source.setInputFiles({ ...original, name: 'slow.txt' });
+  await status.getByText('Reading source…').waitFor();
+  await page.getByRole('button', { name: 'Cancel reading' }).click();
+  await page.getByRole('button', { name: 'Clear preview' }).waitFor();
+  assert.equal(await source.inputValue(), '');
+  assert.equal(await body.inputValue(), 'Keep this hand-written instruction.');
   await source.setInputFiles(original);
   const add = page.getByRole('button', { name: 'Add selected excerpts' });
   await add.click();
@@ -97,6 +116,20 @@ test('Skill restore opens an editable draft and preserves the current edition un
   await page.getByRole('button', { name: 'Restore as draft', exact: true }).click();
   assert.equal(await page.locator('.screen [name=body]').inputValue(), 'Prior instructions.');
   assert.equal(await page.evaluate(() => db.resources[0].body), 'Current instructions.');
+  const name = page.getByRole('textbox', { name: 'Skill name', exact: true });
+  const save = page.getByRole('button', { name: 'Save skill', exact: true });
+  await name.fill('Invalid Name');
+  await save.click();
+  await page.getByText(/Use lowercase words separated/).waitFor();
+  assert.equal(await page.locator('.screen [name=body]').inputValue(), 'Prior instructions.');
+  await page.evaluate(() => db.resources.push({
+    ...db.resources[0], id: crypto.randomUUID(), name: 'check-dates',
+  }));
+  await name.fill('check-dates');
+  await save.click();
+  await page.getByText('Choose a different name.', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => db.resources[0].body), 'Current instructions.');
+  await name.fill('check-release');
   await page.getByRole('button', { name: 'Save skill', exact: true }).click();
   await page.waitForFunction(() => db.resources[0].versions.length === 2);
   assert.equal(await page.evaluate(() => db.resources[0].versions[1].body), 'Current instructions.');

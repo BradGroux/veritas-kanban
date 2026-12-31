@@ -24,14 +24,30 @@ test('Library saves workflow editions and reopens them from each workspace surfa
   await page.reload();
   await page.getByRole('heading', { name: 'Launch readiness', exact: true }).waitFor();
 
-  for (const source of ['task', 'project', 'chat', 'automation']) {
-    await page.evaluate((area) => action('libraryWorkflows:' + area), source);
-    await page.getByRole('button', { name: 'Open workflow', exact: true }).click();
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  await click('My project');
+  await click('New task');
+  await page.locator('.screen [name=title]').fill('Check launch');
+  await click('Create task');
+  await synced(page);
+
+  for (const [entry, open] of [
+    ['Workflows', () => click('Task actions')],
+    ['Workflows', async () => { await click('My project'); await click('Project options'); }],
+    ['Workflows', () => page.locator('.chat-launch').click()],
+    ['Library workflows', async () => { await click('Settings'); await click('Automation'); }],
+  ]) {
+    await open();
+    await click(entry);
+    await click('Open workflow');
     assert.equal(await page.getByLabel('Workflow name').inputValue(), 'Launch readiness');
     assert.equal(await page.locator('[data-store]').count(), 0);
     await page.evaluate(() => { action('close'); action('close'); });
+    if (await page.locator('.chat-launch[aria-expanded=true]').count()) await page.locator('.chat-launch').click();
   }
 
+  await click('Library');
+  await click('Workflows');
   await page.getByRole('button', { name: 'Edit workflow' }).click();
   await page.getByLabel('Workflow name').fill('Launch readiness revised');
   await page.getByRole('button', { name: 'Save new edition' }).click();

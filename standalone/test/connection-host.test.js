@@ -954,6 +954,19 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     return result;
   }
 
+  const workflow = crypto.randomUUID();
+  const saved = await member('state');
+  await member('save', {
+    ...saved,
+    mutation: crypto.randomUUID(),
+    name: credentials.name,
+    data: { ...saved.shared, ...saved.prefs, workflows: [{
+      id: workflow, archived: false, editions: [{
+        name: 'Review approved order', trigger: 'webhook', edition: 1,
+        steps: [{ kind: 'result', label: 'Approved title', field: 'title' }],
+      }],
+    }] },
+  });
   const caps = await caller('discover');
   z.fromJSONSchema(contract.Capabilities).parse(caps);
   assert.deepEqual(caps.source, source);
@@ -983,7 +996,13 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   assert.equal(first.id, second.id);
   assert.equal((await member('state')).shared.tasks.length, 0);
   const inputs = {grantId, job:first.id};
+  const run = {
+    workspace, action: 'webhook', id: crypto.randomUUID(), workflow,
+    edition: 1, due: Date.now(), task: 1, project: 0, webhook: inputs,
+    event: { title: 'Ignored input from browser', units: 0, ready: false },
+  };
   await owner('workflowInput',inputs,403);
+  await member('workflow/runs', run, 403);
   const preview = await owner('preview', { grantId, job: first.id });
   assert.equal(preview.executor, event.fields.agent);
   assert.equal(preview.title, event.fields.subject);
@@ -995,6 +1014,14 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   });
   assert.equal((await caller('event', { event })).status, 'succeeded');
   assert.deepEqual(await owner('workflowInput',inputs),{title:event.fields.subject,units:0,ready:false});
+  await member('workflow/runs', { ...run, task: 2 }, 403);
+  await member('workflow/runs', run);
+  await member('workflow/runs', run);
+  await member('workflow/runs', { ...run, id: crypto.randomUUID() }, 409);
+  const workflowRuns = await member('workflow/runs', { workspace, action: 'list', workflow });
+  assert.equal(workflowRuns.length, 1);
+  assert.equal(workflowRuns[0].status, 'complete');
+  assert.equal(workflowRuns[0].run.result, event.fields.subject);
   const {cursor,pairing} = await caller('discover', {}, 200, receiver.code);
   await owner('confirmSubscriber',{grantId:receiver.grantId,pairing});
   const notice = await caller('next', {cursor}, 200, receiver.code);
