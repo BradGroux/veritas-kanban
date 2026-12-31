@@ -38,11 +38,14 @@ Use a private directory outside this checkout. The first step lists every path a
 revision=$(git rev-parse HEAD)
 evidence=$(mktemp -d)
 python3 -B scripts/rust-reference/documentation-ledger.py --candidate "$revision" > "$evidence/files.json"
+python3 -B scripts/rust-reference/documentation-links.py "$evidence/files.json" > "$evidence/links.json"
 node scripts/rust-reference/documentation-preview.mjs > "$evidence/preview.json"
 python3 -B scripts/rust-reference/documentation-observations.py "$evidence/files.json" \
   --preview "$evidence/preview.json" > "$evidence/findings.json"
 python3 -B scripts/rust-reference/documentation-ledger.py --candidate "$revision" \
   --findings "$evidence/findings.json" > "$evidence/status.json"
 ```
+
+The link inventory uses Pandoc with the GitHub Markdown reader in sandbox mode. It reads HTML directly. Every page has a row, including pages with no links. Check each external destination independently, including the expected revision, comment or heading. Compare ambiguous heading IDs with the GitHub renderer, especially headings with emoji. Review any manual attributes, scripted navigation, stylesheet URLs and absolute paths in their deployed context. A local line check confirms the range exists. Read the cited lines to check the claim. The inventory does not contact linked sites or certify a page.
 
 Keep the original observations. Append the remaining file and channel findings to a copy of the findings array. Give each entry the ledger path, check, result and evidence reference. Omit the path for channel checks. Reconcile with the same pinned tree. Keep the audit incomplete until every item is resolved. A file that parses can still contain outdated references. Decoding all frames does not establish accessibility or that the footage shows the candidate.
