@@ -12,7 +12,7 @@ flowchart TD
 
 | Symptom | First check | Safe recovery |
 | --- | --- | --- |
-| VERITAS rejects a personal backup | Check whether you chose **Download my copy**. That file contains only part of the board. | Keep the original profile intact. Use **Settings → Find settings → Backups & maintenance → Download personal backup**, then **Check a backup**. [Restore on a fresh board](../standalone/README.md#recover-a-personal-board). |
+| VERITAS rejects a personal backup | Check whether you chose **Download my copy**. That file contains only part of the board. | Keep the original profile intact. Use **Settings → Personal → Backups → Download personal backup**, then **Check a backup**. [Restore on a fresh board](../standalone/README.md#recover-a-personal-board). |
 | A restore stopped while copying recordings | Reopen the same profile and check whether your tasks are there. | If they are, play a recording before you retry. If the board is empty, [check the file and resume safely](v7/LOCAL-DEMO-STUDIO.md#resume-a-personal-board-restore). |
 | Empty board after an upgrade | Verify app version, profile, port and selected workspace. | Reopen 6.4 for earlier work. Use the original browser address for browser data. Avoid clearing storage. |
 | A Mac coding client is missing or fails setup | Check that the client is signed in and visible to the installed action. | [Update the coding action](v7/PROVIDERS.md#updating-and-checking-the-installed-action) and run Check setup again. For Claude Code check `claude auth status`. For Pi choose Pi (ChatGPT) in Run to edit code. |

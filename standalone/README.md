@@ -125,7 +125,7 @@ The server uses .data by default. Settings → System downloads a partial person
 
 ### Recover a personal board
 
-1. Wait for saving to finish. In **Settings → Find settings → Backups & maintenance**, choose **Download personal backup**. Save the file in private storage outside this browser or app. The file is unencrypted. Keep it away from public repositories, tickets and chats.
+1. Wait for saving to finish. In **Settings → Personal → Backups**, choose **Download personal backup**. Save the file in private storage outside this browser or app. The file is unencrypted. Keep it away from public repositories, tickets and chats.
 2. Choose **Check a backup** and select the saved `.json` or `.vkbackup` file. Review the date and counts for projects, tasks, history and recordings. A checksum catches accidental changes. Only restore a file you trust. A download request alone cannot prove the file was saved.
 3. Use a fresh browser profile or a new personal installation. Open the personal board once and allow the app to finish preparing offline access. Before changing anything, open the same settings, check the file and choose **Restore on this fresh board**. If someone edits the destination after preview, start again on a fresh board.
 4. After reload, check every project including Archive and Backlog. Compare task history, dependencies, source files, conversations, Library versions and preferences. Play the recordings, review paused schedules and test offline reopening. The original and restored boards are independent. Keep the original until the restored copy is verified.
