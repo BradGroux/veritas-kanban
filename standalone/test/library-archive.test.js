@@ -51,8 +51,23 @@ test('Library archive and recovery preserve each item and its required links', a
   const template = await page.evaluate(() => JSON.stringify(db.templates[0]));
   await operate('archiveTemplate:0');
   await synced(page);
+  await page.evaluate(() => {
+    db.templates.push(structuredClone(db.templateArchive[0]));
+    commit();
+  });
+  await synced(page);
   await openArchive();
-  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  const restore = page.getByRole('button', { name: 'Restore', exact: true });
+  await restore.click();
+  await page.getByText('An active item already uses this name. Rename it first.', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => db.templateArchive.length), 1);
+  await page.evaluate(() => {
+    db.templates.at(-1)[0] += ' (renamed)';
+    commit();
+  });
+  await synced(page);
+  await openArchive();
+  await restore.click();
   await synced(page);
   assert.equal(await page.evaluate(() => JSON.stringify(db.templates.at(-1))), template);
   await page.evaluate(() => action('restoreLibrary:99'));

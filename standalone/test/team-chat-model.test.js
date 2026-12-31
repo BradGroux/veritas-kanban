@@ -141,7 +141,7 @@ test('Team OAuth callback binds Gemini to the initiating session and routes only
     VERITAS_TEAM_GOOGLE_CLIENT_ID: 'fixture-google-client',
     VERITAS_TEAM_GOOGLE_CLIENT_SECRET: 'fixture-google-client-secret',
     VERITAS_TEAM_GOOGLE_PROJECT: 'fixture-project',
-    VERITAS_TEAM_GOOGLE_MODEL: 'gemini-fixture',
+    VERITAS_TEAM_GOOGLE_MODEL: 'gemini-3.5-flash-lite',
     NODE_OPTIONS: '--import=' + new URL('./google-chat-transport.js', import.meta.url).href,
   });
   t.after(() => server.close());

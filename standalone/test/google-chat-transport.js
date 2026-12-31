@@ -18,7 +18,7 @@ globalThis.fetch = async (resource, options) => {
     });
   }
   if (url.origin === 'https://generativelanguage.googleapis.com') {
-    assert.equal(url.pathname, '/v1beta/models/gemini-fixture:generateContent');
+    assert.equal(url.pathname, '/v1beta/models/gemini-3.5-flash-lite:generateContent');
     assert.equal(options.headers.authorization, 'Bearer ' + accessToken);
     assert.equal(options.headers['x-goog-user-project'], 'fixture-project');
     assert.deepEqual(JSON.parse(options.body), {

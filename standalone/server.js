@@ -126,7 +126,7 @@ const googleProject = process.env.VERITAS_TEAM_GOOGLE_PROJECT;
 const googleModel = process.env.VERITAS_TEAM_GOOGLE_MODEL;
 const googleSecret = process.env.VERITAS_TEAM_GOOGLE_CLIENT_SECRET;
 if (googleClient && (!googleSecret || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(googleProject ?? "") ||
-    !/^gemini-[a-z0-9-]+$/.test(googleModel ?? "")))
+    !/^gemini-[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(googleModel ?? "")))
   throw Error("Configure a Google client secret, quota project and Gemini model.");
 const googleOAuth = googleClient ? googleChatOAuth({
   origin: "https://" + domain, client: googleClient, secret: googleSecret,
