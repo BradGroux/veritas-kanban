@@ -6,7 +6,30 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 const dir = resolve('../standalone/public');
 const bridge = resolve('../crates/veritas-api/personal');
-const read = (file) => readFileSync(resolve(dir, file), 'utf8');
+const library = resolve('../crates/veritas-api/library');
+const changed = new Map();
+const read = (file) => changed.get(file) ?? readFileSync(resolve(dir, file), 'utf8');
+// Apply the same layers as the native server before copying classic scripts
+// and bundling imported modules. Both layers change the workflow editor.
+function overlay(root, approved) {
+  const rules = JSON.parse(readFileSync(join(root, 'overrides.json'), 'utf8'));
+  for (const [file, replacements] of Object.entries(rules)) {
+    if (!approved.includes(file)) throw Error('Unexpected offline asset ' + file);
+    let source = read(file);
+    for (const [needle, replacement] of replacements) {
+      if (typeof needle !== 'string' || typeof replacement !== 'string'
+        || !needle || source.indexOf(needle) < 0 || source.indexOf(needle) !== source.lastIndexOf(needle)) {
+        throw Error('Review the shared offline editor hook in ' + file);
+      }
+      source = source.replace(needle, () => replacement);
+    }
+    changed.set(file, source);
+  }
+}
+overlay(bridge, ['personal.js', 'portable.js', 'automation-editor.js']);
+overlay(library, ['app.js', 'automation-editor.js', 'library.js', 'sops.js']);
+changed.set('library.js', read('library.js') + readFileSync(join(library, 'editors.js'), 'utf8'));
+changed.set('style.css', read('style.css') + readFileSync(join(library, 'editors.css'), 'utf8'));
 const entry = read('index.html');
 const names = [];
 const shell = entry.split('\n').filter((line) => {
@@ -38,21 +61,7 @@ let loader;
 try {
   cpSync(dir, stage, { recursive: true });
   symlinkSync(resolve(dir, '../node_modules'), join(stage, 'node_modules'));
-  const overlays = JSON.parse(readFileSync(join(bridge, 'overrides.json'), 'utf8'));
-  for (const [file, rules] of Object.entries(overlays)) {
-    if (!['personal.js', 'portable.js', 'automation-editor.js'].includes(file)) {
-      throw Error('Choose an approved Personal overlay asset.');
-    }
-    let source = read(file);
-    for (const [needle, replacement] of rules) {
-      if (typeof needle !== 'string' || typeof replacement !== 'string'
-        || !needle || source.indexOf(needle) < 0 || source.indexOf(needle) !== source.lastIndexOf(needle)) {
-        throw Error('The Personal Board changed. Review the shared Rust overlay before packaging.');
-      }
-      source = source.replace(needle, () => replacement);
-    }
-    writeFileSync(join(stage, file), source);
-  }
+  for (const [file, source] of changed) writeFileSync(join(stage, file), source);
   cpSync(join(bridge, 'personal-core.js'), join(stage, 'personal-core.js'));
   loader = execFileSync(
     process.env.ESBUILD || 'esbuild',

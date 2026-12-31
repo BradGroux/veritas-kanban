@@ -47,6 +47,8 @@ The debug `--verify` walkthrough checks that a Personal Board task save reaches 
 
 Run `./script/build_and_run.sh --build` and then `node script/verify-rust-personal.mjs` for the local channel fixture. It copies the development app, verifies the linked executable in both copies, and opens an isolated Personal Board under each channel flag.
 
+Run `node --test script/test-library-bundle.mjs` from `mac` with Playwright WebKit installed for the standalone tests. It opens all six Library editors in the assembled offline page, checks keyboard focus and reuses a saved template after reload. Check the same paths in both installed distributions during release review.
+
 ## Open a task link from 6.4
 
 Open the board that contains the imported task. Choose **File → Open Task Link** and paste the original link, such as `veritas://task/task_issue_1?tab=work-products`. Confirm the workspace and click **Open**. Use the menu if macOS sends clicked links to your earlier installation.
