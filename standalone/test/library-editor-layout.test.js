@@ -42,7 +42,12 @@ test('Every Library editor opens and fits at narrow and desktop widths in both t
         }));
         assert.ok(layout.fields > 0 && layout.content <= layout.available + 2,
           heading + ' · ' + width + ' px · ' + (dark ? 'dark' : 'light') + ' · ' + JSON.stringify(layout));
-        await page.evaluate(() => action('close'));
+        const panel = page.locator('.screen');
+        await page.keyboard.press('Tab');
+        assert.ok(await panel.evaluate(el => el.contains(document.activeElement)),
+          heading + ' should keep keyboard focus in the editor');
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'hidden' });
       }
     }
   }

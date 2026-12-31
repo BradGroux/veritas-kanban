@@ -1669,7 +1669,8 @@ function show(title, html, a, label = "Save", reviewBeforeSave = false) {
   scrollTo(0, 0);
   (
     content.querySelector(".sop-doc:not([hidden]) [name=title]") ||
-    content.querySelector("input:not([type=hidden]),textarea") ||
+    Array.from(content.querySelectorAll("input:not([type=hidden]),textarea"))
+      .find(field => !field.matches(":disabled") && field.getClientRects().length) ||
     header.querySelector("h1")
   ).focus({ preventScroll: true });
 }

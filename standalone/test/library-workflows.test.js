@@ -55,6 +55,13 @@ test('Library saves workflow editions and reopens them from each workspace surfa
   await synced(page);
   assert.deepEqual(await page.evaluate(() => db.workflows[0].editions.map(({ name, edition }) => [name, edition])),
     [['Launch readiness', 1], ['Launch readiness revised', 2]]);
+  await click('Edit workflow');
+  await page.getByText('Previous editions', { exact: true }).press('Enter');
+  await click('Edition 1');
+  await page.getByRole('heading', { name: 'Launch readiness · Edition 1', exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Workflow name').inputValue(), 'Launch readiness');
+  assert.equal(await page.locator('[data-store], [data-schedules]').count(), 0);
+  await page.evaluate(() => { action('close'); action('close'); });
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await synced(page);
   await page.evaluate(() => action('libraryWorkflows:automation'));
