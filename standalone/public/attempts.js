@@ -260,6 +260,7 @@ const codingProfiles = {
   'pi-cli': 'Pi (ChatGPT)',
   copilot: 'GitHub Copilot',
   'grok-build': 'Grok Build',
+  antigravity: 'Google Antigravity',
   'buzz-goose': 'Buzz Desktop · Goose with Codex (GPT-5.5)',
   'buzz-agent': 'Buzz Agent CLI',
   'acp-stdio': 'Custom ACP',

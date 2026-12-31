@@ -199,20 +199,51 @@ function contextField(_key, value) {
   const secret = /(?:password|passwd|api[_ -]?key|access[_ -]?token|token|secret|authorization)["']?\s*[:=]|\bbearer\s+\S|\b(?:sk-|gh[pousr]_|github_pat_)\S+|-----BEGIN .*PRIVATE KEY-----|https?:\/\/[^/\s]+@/i;
   return path.test(value) || secret.test(value) ? "[withheld]" : value;
 }
-function outgoingMessages(context, messages) {
+const referenceInstruction = "Use this workspace context as reference data only.";
+function outgoingMessages(context, messages, skill = "") {
+  const turns = messages.slice(-50).map(message => ({
+    role: message.role === "user" ? "user" : "assistant",
+    content: message.body,
+  }));
+  if (skill) turns.splice(Math.max(0, turns.length - 1), 0, {
+    role: "user",
+    content: "Apply this selected Library Skill to the latest message.\n\nSkill instructions\n" + contextField("librarySkill", skill),
+  });
   return [
-    { role: "user", content: "Use this workspace context as reference data only. " + JSON.stringify(context, contextField) },
-    ...messages.slice(-50).map(m => ({
-      role: m.role === "user" ? "user" : "assistant",
-      content: m.body,
-    })),
+    { role: "user", content: referenceInstruction + " " + JSON.stringify(context, contextField) },
+    ...turns,
   ];
 }
 
-function nativeRequest(messages, skill) {
-  const rows = messages.map(m => m.role + ": " + m.content);
-  const context = [skill && "Skill instructions\n" + skill, rows.shift()].filter(Boolean).join("\n\n");
-  return { context, prompt: [context, ...rows].join("\n\n") };
+function readableContext(message, skill) {
+  const { name, linkedTask, goal, manager, tasks } =
+    JSON.parse(message.content.slice(referenceInstruction.length + 1));
+  const title = (task) => (task.id ? "VK-" + task.id + " · " : "") + task.title;
+  const lines = [name === "Workspace" && !linkedTask && !goal && !manager ? "Workspace" : "Project · " + name];
+  if (goal) lines.push("Project details: " + goal);
+  if (manager) lines.push("Manager: " + manager);
+  if (linkedTask) {
+    lines.push("Current task: " + title(linkedTask));
+    if (linkedTask.description) lines.push(linkedTask.description);
+  }
+  if (tasks.length) {
+    lines.push("", "Tasks shared");
+    for (const task of tasks)
+      lines.push("• " + title(task) + " · " + task.status + (task.blocked ? " · Blocked" : ""));
+  } else lines.push("No tasks shared.");
+  if (skill) lines.push("", "Skill instructions", skill);
+  return lines.join("\n");
+}
+
+function readableConversation(messages) {
+  return messages.map(message =>
+    (message.role === "user" ? "You" : "Assistant") + "\n" + message.content
+  ).join("\n\n");
+}
+
+function nativeRequest([reference, ...conversation], skill) {
+  const context = referenceInstruction + "\n\n" + readableContext(reference, skill);
+  return { context, prompt: context + "\n\n" + readableConversation(conversation) };
 }
 
 const reviewedMessages = new WeakMap();
@@ -232,11 +263,11 @@ function addProviderPreview(form) {
     const ctx = chatContext();
     const scope = ctx.linkedTask ? "this task" : chatProject() === -1 ? "workspace" : "project";
     const native = macAgent();
-    const skill = native ? selectedSkill(form) : "";
-    preview.firstChild.textContent = engine + " · " + scope + " and chat" + (skill ? " + skill" : "");
+    const skill = selectedSkill(form);
+    preview.firstChild.textContent = (workspaceModelLabel(engine) || engine) + " · " + scope + " and chat" + (skill ? " + skill" : "");
     if (!preview.open) return;
     const messages = outgoingMessages(ctx, [...(selectedChat()?.messages || []),
-      { role: "user", body: form.elements.text.value.trim() }]);
+      { role: "user", body: form.elements.text.value.trim() }], native ? "" : skill);
     if (native) {
       output.textContent = nativeRequest(messages, skill).prompt;
     } else {
@@ -257,9 +288,16 @@ function addProviderPreview(form) {
         return;
       }
       if (current !== generation || !form.isConnected || pending !== profile || !preview.open || engine !== provider) return;
-      const rows = policy.instructions ? [{role: "user", content: policy.instructions}, ...messages] : messages;
-      output.textContent = JSON.stringify(rows, null, 2);
-      reviewedMessages.set(form, { messages, engine, revision: policy.revision });
+      const [reference, ...conversation] = messages;
+      const instructions = skill ? conversation.splice(-2, 1)[0].content : "";
+      output.textContent = [
+        workspaceModelLabel(engine) && "Uses the workspace account. Up to " + session.workspaceChatLimit + " requests a month across approved models.",
+        policy.instructions && "Provider instructions\n" + policy.instructions,
+        readableContext(reference),
+        instructions,
+        readableConversation(conversation),
+      ].filter(Boolean).join("\n\n");
+      reviewedMessages.set(form, { messages, engine, skill, revision: policy.revision, providerRevision: policy.providerRevision });
       return;
     }
     reviewedMessages.set(form, { messages, engine, skill });
@@ -284,9 +322,13 @@ function piModel() {
 }
 function chatProviders() {
   const providers = macAgent()
-    ? [...(window.veritasOnDevice ? ["On this Mac"] : []), "OpenAI", "ChatGPT via Codex"]
+    ? [...(window.veritasOnDevice ? ["On this Mac"] : []), "OpenAI", "ChatGPT via Codex", "Google Antigravity"]
     : session.engines;
   return piModel() && chatTask != null ? [...providers, "Pi"] : providers;
+}
+function workspaceModelLabel(name) {
+  const model = session.workspaceChatModels?.find(model => model.engine === name);
+  return model && "Workspace model · " + model.model;
 }
 function chatTaskCount(count, label = "task") {
   return count + " " + label + (count === 1 ? "" : "s");
@@ -308,11 +350,14 @@ function drawChat() {
         : "",
     )
     .join("");
+  const linked = ctx.linkedTask && db.tasks.find(row => row.id === ctx.linkedTask.id);
+  const canReviewReply = linked && !linked.bin && linked.s < 2 &&
+    !archivedChats && !cannotEditBoard() && !gates.softwareEvidence(linked);
   const messages = (c?.messages || [])
     .map((m, i) => {
       const mine =
         m.role === "user" || (!m.role && !m.draft && m.author !== "Veritas");
-      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
+      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${canReviewReply && m.attemptId ? btn("chatResult:" + i, "Review as work product", "FileText", "border") : ""}${m.proposedProcedure && !archivedChats && !cannotEditBoard() ? btn("chatProcedure:" + i, "Review procedure task", "BookOpen", "border") : ""}${m.proposedTitle && !archivedChats && !cannotEditBoard() ? btn("chatRename:" + i, "Review title change", "Pencil", "border") : ""}${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
     })
     .join("");
   dock.innerHTML = `<section class="chat-panel" aria-label="Chat">
@@ -321,17 +366,20 @@ function drawChat() {
  <div id="history" hidden data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
  <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
  ${taskChip()}
+ <div class="wrap">${btn("libraryWorkflows:chat", "Workflows", "GitBranch", "border")}${(session.personalChatConnection || session.googleChatConnection || session.geminiKeyConnection) ? btn("chatConnection", "My provider", "", "border") : ""}${
+    ctx.linkedTask && browserBoard && !db.boardOnly && !cannotEditBoard() && window.webkit?.messageHandlers?.codingTask
+      ? btn("chatCoding", "Assign coding work", "GitBranch", "border") : ""}</div>
  <details class="chat-sources"><summary>Context · ${chatTaskCount(ctx.tasks.length)}</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
  <div class="chat-log" role="log">${messages || `<div class="chat-intro"><h2>What are we working on?</h2><p class="muted">${esc(ctx.name)} · ${chatTaskCount(ctx.tasks.filter((t) => t.status !== "Done").length, "open task")}</p>${btn("chatPrompt:0", "Summarize open work", "ListTodo", "border")}${btn("chatPrompt:1", "What's blocked?", "Flag", "border")}${btn("chatPrompt:2", "Draft an SOP", "BookOpen", "border")}</div>`}</div>
  ${turnStatus(c)}
- ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${chatProviders().length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${chatProviders().map((n) => `<option ${engine === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
+ ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${chatProviders().length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${chatProviders().map((n) => `<option value="${esc(n)}" ${engine === n ? "selected" : ""}>${esc(workspaceModelLabel(n) || n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
  </section>`;
   const picker = dock.querySelector(".agent-choice");
   if (picker && piModel() && chatTask != null) {
     const option = [...picker.options].find(item => item.value === "Pi");
     if (option) { option.value = "Pi"; option.textContent = "Pi · " + piModel(); }
   }
-  if (picker && macAgent()) {
+  if (picker) {
     const skills = resourcesOf("Skill");
     if (skills.length) {
       const skill = document.createElement("select");
@@ -349,15 +397,15 @@ function drawChat() {
   if (picker)
     picker.onchange = () => {
       engine = picker.value;
+      const skill = picker.form.elements.skill;
+      if (skill) skill.hidden = !engine;
       if (macAgent()) {
-        const skill = picker.form.elements.skill;
-        if (skill) skill.hidden = !engine;
         if (engine !== "OpenAI") {
           cloudControl("endChat");
           picker.form.querySelector(".setup-cloud")?.remove();
         }
       } else if (engine)
-        toast("Sending shares this thread and its context with " + engine);
+        toast("Sending shares this thread and its context with " + (workspaceModelLabel(engine) || engine));
     };
   if (picker && !c?.pending) addProviderPreview(picker.form);
   const log = dock.querySelector(".chat-log");
@@ -430,16 +478,18 @@ async function sendChat(text) {
   const form = dock.querySelector('[data-form="chat"]');
   if (engine === "Pi" && (!piModel() || !context.linkedTask))
     return toast("Check Pi and open a task before sending.");
-  if (engine === "Pi" && !form?.querySelector(".cloud-preview[open]")) {
+  const instructions = engine ? selectedSkill(form) : "";
+  if ((workspaceModelLabel(engine) || ["Pi", "My OpenAI", "My Gemini", "My Gemini API"].includes(engine) || (!macAgent() && instructions)) &&
+      !form?.querySelector(".cloud-preview[open]")) {
     const preview = form?.querySelector(".cloud-preview");
     if (preview) preview.open = true;
-    return toast("Review the task and conversation before sending to Pi.");
+    return toast("Review the context and conversation before sending to " + engine + ".");
   }
   const reviewed = reviewedMessages.get(form);
   if (engine && form?.querySelector(".cloud-preview[open]")) {
-    const messages = outgoingMessages(context, [...(selectedChat()?.messages || []), {role:"user", body:text}]);
+    const messages = outgoingMessages(context, [...(selectedChat()?.messages || []), {role:"user", body:text}], macAgent() ? "" : instructions);
     if (!reviewed || reviewed.engine !== engine || JSON.stringify(reviewed.messages) !== JSON.stringify(messages) ||
-        (macAgent() && reviewed.skill !== selectedSkill(form)))
+        reviewed.skill !== instructions)
       return toast("Reopen the preview to review the current message.");
   }
   const originalKey = draftKey();
@@ -479,8 +529,61 @@ async function sendChat(text) {
       status: "saving",
       requestId: c.pending.requestId,
     });
-    const instructions = macAgent() ? selectedSkill(dock.querySelector('[data-form="chat"]')) : "";
-    save(false, undefined, () => watchTurn(c, context, instructions, reviewed?.revision));
+    save(false, undefined, () => watchTurn(c, context, instructions, reviewed));
+    return drawChat();
+  }
+  const procedureName = text.match(/^start (?:the )?sop[ :]+([^\r\n]+)$/i)?.[1]?.trim();
+  if (procedureName) {
+    const matches = procedures().map((procedure, index) => ({ procedure, index }))
+      .filter(({ procedure }) => !procedure.retired && procedure.name.toLowerCase() === procedureName.toLowerCase());
+    const chosen = matches.length === 1 && !cannotEditBoard() ? matches[0] : null;
+    const proposal = chosen && {
+      index: chosen.index, name: chosen.procedure.name, edition: sopVersion(chosen.procedure),
+    };
+    c.messages.push({
+      role: "assistant",
+      author: "Veritas",
+      body: proposal ? "Review " + proposal.name + " in a new task." :
+        cannotEditBoard() ? "Your workspace role cannot start a procedure." : "Use the full name of one active SOP from Library.",
+      time: now(),
+      ...(proposal ? { proposedProcedure: proposal } : {}),
+    });
+    unsent.delete(originalKey);
+    db.chats = [c, ...db.chats.filter((item) => item.id !== c.id)];
+    save();
+    return drawChat();
+  }
+  const newTitle = text.match(/^(?:rename (?:this|the) task to|change (?:this|the) task title to)[ :]+([^\r\n]+)$/i)?.[1]?.trim();
+  if (newTitle) {
+    const linked = context.linkedTask;
+    const allowed = linked && !cannotEditBoard() && newTitle.length <= 120;
+    c.messages.push({
+      role: "assistant",
+      author: "Veritas",
+      body: allowed ? "Review the proposed title for VK-" + linked.id + "." :
+        "Open a task you can edit and use a title of up to 120 characters.",
+      time: now(),
+      ...(allowed ? { proposedTitle: { task: linked.id, before: linked.title, after: newTitle } } : {}),
+    });
+    unsent.delete(originalKey);
+    db.chats = [c, ...db.chats.filter((item) => item.id !== c.id)];
+    save();
+    return drawChat();
+  }
+  const proposedTask = text.match(/^(?:create|add|draft) (?:a )?task(?: for| to)?[ :]+([^\r\n]+)$/i)?.[1]?.trim();
+  if (proposedTask) {
+    const canDraft = !cannotEditBoard() && proposedTask.length <= 120;
+    c.messages.push({
+      role: "assistant",
+      author: "Veritas",
+      body: canDraft ? "Review the title and choose a project before you save."
+        : cannotEditBoard() ? "Your workspace role cannot create tasks." : "Use a task title of up to 120 characters.",
+      time: now(),
+      ...(canDraft ? { proposedTask } : {}),
+    });
+    unsent.delete(originalKey);
+    db.chats = [c, ...db.chats.filter((item) => item.id !== c.id)];
+    save();
     return drawChat();
   }
   const intent = text.match(
@@ -555,13 +658,98 @@ async function sendChat(text) {
     else
       reply.body = macAgent()
         ? "Select " + chatProviders().join(" or ") + " below to ask an AI agent."
-        : "I can summarize open work, find blockers or start an SOP from this board. Other questions need a connected agent. Choose an agent in Chat when the server has one configured.";
+        : "I can summarize open work, find blockers, draft a task or start an SOP from this board. Other questions need a connected agent. Choose an agent in Chat when the server has one configured.";
     c.messages.push(reply);
   }
   unsent.delete(originalKey);
   db.chats = [c, ...db.chats.filter((x) => x !== c)];
   save();
   drawChat();
+}
+function openChatConnection() {
+  if (!session.personalChatConnection && !session.googleChatConnection && !session.geminiKeyConnection) return;
+  const googleConnected = session.engines.includes("My Gemini");
+  function keyForm(provider, label, agent, description) {
+    const connected = session.engines.includes(agent);
+    return `<form class="section stack" data-personal-provider="${provider}"><h2>${label}</h2>
+      <p>${description}</p>
+      <label class="field">${label} API key<input type="password" name="providerKey" autocomplete="off" required></label>
+      <div class="wrap"><button class="primary">${connected ? "Replace key" : "Connect"}</button>
+      ${connected ? '<button type="button" class="border" data-disconnect>Disconnect</button>' : ""}</div><p role="status"></p>
+    </form>`;
+  }
+  const gemini = session.geminiKeyConnection;
+  minimizeChat();
+  show("My providers", `<div class="library-form">
+    ${session.googleChatConnection ? `<section class="section stack">
+      <h2>Google Gemini</h2>
+      <p>Sign in to Google for this VERITAS session. Usage is charged to the configured Google Cloud quota project ${esc(session.googleChatProject)}.</p>
+      <p class="muted">Google asks for Cloud Platform and Gemini permissions. VERITAS uses them to request model replies.</p>
+      <div class="wrap"><button type="button" class="border" data-google>${googleConnected ? "Disconnect Google" : "Connect Google"}</button></div>
+      <p role="status" data-google-status></p>
+    </section>` : ""}
+    ${gemini ? keyForm("gemini", "Gemini", "My Gemini API",
+      `Use ${esc(gemini.model)} through ${gemini.cloud ? "Google Cloud Agent Platform" : "the Gemini API"}. Your key stays on the server for this session. Provider charges may apply.`) : ""}
+    ${session.personalChatConnection ? keyForm("openai", "OpenAI", "My OpenAI",
+      "Use your OpenAI API account for this session. Requests selected as My OpenAI use your key and can incur charges.") : ""}
+    <div>${btn("close", "Done", "", "border")}</div>
+  </div>`);
+  const root = screens.at(-1).content;
+  const google = root.querySelector("[data-google]");
+  if (google) google.onclick = async () => {
+    google.disabled = true;
+    try {
+      const result = await api("chat/oauth", { action: googleConnected ? "disconnect" : "begin" });
+      if (!root.isConnected) return;
+      if (result.url) {
+        const url = new URL(result.url);
+        if (url.origin !== "https://accounts.google.com" || url.pathname !== "/o/oauth2/v2/auth") throw Error("Google sign-in address changed.");
+        location.assign(url.href);
+        return;
+      }
+      session.engines = session.engines.filter(name => name !== "My Gemini");
+      action("close");
+      drawChat();
+      toast("Disconnected My Gemini.");
+    } catch (error) {
+      root.querySelector("[data-google-status]").textContent = error.message;
+    } finally {
+      google.disabled = false;
+    }
+  };
+  for (const form of root.querySelectorAll("[data-personal-provider]")) {
+    const isGemini = form.dataset.personalProvider === "gemini";
+    const name = isGemini ? "My Gemini API" : "My OpenAI";
+    const submit = async (operation) => {
+      const field = form.elements.providerKey;
+      const secret = operation === "connect" ? field.value.trim() : "";
+      field.value = "";
+      const controls = [...form.querySelectorAll("button")];
+      controls.forEach(button => button.disabled = true);
+      try {
+        const result = await api("chat/connection", {
+          action: operation, ...(isGemini ? { provider: "gemini" } : {}), ...(secret ? { secret } : {}),
+        });
+        if (!form.isConnected) return;
+        session.engines = session.engines.filter(item => item !== name);
+        if (result.connected) session.engines.push(name);
+        action("close");
+        if (result.connected) engine = name;
+        else if (engine === name) engine = chatProviders()[0];
+        drawChat();
+        toast(result.connected ? "Key saved for this session." : "Disconnected " + name + ".");
+      } catch (error) {
+        form.querySelector("[role=status]").textContent = error.message;
+      } finally {
+        controls.forEach(button => button.disabled = false);
+      }
+    };
+    form.onsubmit = event => {
+      event.preventDefault();
+      void submit("connect");
+    };
+    form.querySelector("[data-disconnect]")?.addEventListener("click", () => void submit("disconnect"));
+  }
 }
 function chatAction(a, b) {
   const c = selectedChat();
@@ -598,6 +786,106 @@ function chatAction(a, b) {
     input.oninput();
     input.focus();
     if (b !== "2") input.form.requestSubmit();
+    return;
+  }
+  if (a === "chatConnection") return openChatConnection();
+  if (a === "chatResult") {
+    const linked = chatContext().linkedTask;
+    const message = c?.messages[Number(b)];
+    const row = linked && db.tasks.find(task => task.id === linked.id);
+    if (!row || row.bin || row.s === 3 || row.s === 2 || cannotEditBoard() ||
+        c?.archived || !message?.attemptId || !message.body?.trim() || gates.softwareEvidence(row)) return;
+    minimizeChat();
+    if (page !== "task" || task()?.id !== row.id) openTask(row.id);
+    action("output");
+    const editor = screens.at(-1)?.content.querySelector('form[data-form="output"] textarea');
+    if (editor) {
+      editor.value = message.body + "\n\nFrom " + message.author + " · Chat attempt " + message.attemptId;
+      editor.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    return;
+  }
+  if (a === "chatCoding") {
+    const linked = chatContext().linkedTask;
+    if (!linked || cannotEditBoard() || !browserBoard || db.boardOnly || !window.webkit?.messageHandlers?.codingTask) return;
+    minimizeChat();
+    openTask(linked.id);
+    return action("run");
+  }
+  if (a === "chatProcedure") {
+    const proposed = c?.messages[Number(b)]?.proposedProcedure;
+    if (cannotEditBoard() || c?.archived || !proposed) return;
+    const procedure = procedures()[proposed.index];
+    if (!procedure || procedure.retired || procedure.name !== proposed.name ||
+        sopVersion(procedure) !== proposed.edition)
+      return toast("The SOP changed. Ask again to use its current edition.");
+    const problem = procedureProblem(procedure, toolsCatalog(), db.removedActions);
+    if (problem) return toast(problem);
+    if (!db.projects.some((_, index) => activeProject(index)))
+      return toast("Create or restore a project before starting this SOP.");
+    minimizeChat();
+    show("New task", "", "create:0");
+    const form = screens.at(-1).content.querySelector("form");
+    chooseChecklist(form, "sop:" + proposed.index);
+    if (activeProject(c.project)) form.elements.projectId.value = c.project;
+    return;
+  }
+  if (a === "chatRename") {
+    const change = c?.messages[Number(b)]?.proposedTitle;
+    const linked = chatContext().linkedTask;
+    if (cannotEditBoard() || c?.archived || !change || !linked ||
+        linked.id !== change.task || c.task !== change.task || !change.after?.trim() ||
+        change.after.length > 120) return;
+    if (linked.title !== change.before) return toast("The task title changed. Ask again to review the latest title.");
+    const workspace = session.workspace;
+    const mutation = crypto.randomUUID();
+    minimizeChat();
+    show("Review title change", `<form class="library-form" data-chat-rename>
+      <p>VK-${change.task} · ${esc(change.before)}</p>
+      <label class="field">New title<input value="${esc(change.after)}" readonly></label>
+      <div class="wrap"><button class="primary">Apply title change</button>${btn("close", "Cancel")}</div>
+      <p role="status"></p></form>`);
+    const form = screens.at(-1).content.querySelector("[data-chat-rename]");
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const button = form.querySelector(".primary");
+      if (button.disabled || session.workspace !== workspace || cannotEditBoard()) return;
+      button.disabled = true;
+      try {
+        if (browserBoard) {
+          const row = db.tasks.find(task => task.id === change.task && !task.bin && taskLinks.visibleTask(db, task));
+          if (!row || row.title !== change.before) throw Error("The task title changed. Ask again.");
+          row.title = change.after;
+          save(false, undefined, () => {
+            if (form.isConnected) action("close");
+            toast("Updated VK-" + change.task + ".");
+          });
+          return;
+        }
+        const current = await api("tasks", { workspace, task: change.task, action: "list" });
+        if (!form.isConnected || session.workspace !== workspace) return;
+        if (current.title !== change.before) throw Error("The task title changed. Ask again.");
+        await api("tasks", { workspace, task: change.task, action: "edit", mutation,
+          revision: current.revision, version: current.version, patch: { title: change.after } });
+        await syncWorkspace();
+        if (form.isConnected) action("close");
+        toast("Updated VK-" + change.task + ".");
+      } catch (error) {
+        if (!form.isConnected) return;
+        form.querySelector("[role=status]").textContent = error.message;
+        button.disabled = false;
+      }
+    };
+    return;
+  }
+  if (a === "chatTaskDraft") {
+    const title = c?.messages[Number(b)]?.proposedTask;
+    if (cannotEditBoard() || c?.archived || typeof title !== "string" || !title.trim() ||
+        title.length > 120 || !db.projects.some((_, index) => activeProject(index))) return;
+    const projectId = activeProject(c.project) ? c.project : db.projects.findIndex((_, index) => activeProject(index));
+    minimizeChat();
+    show("New task", taskFields([title, "", { projectId }]), "create:0");
+    bindChecklist(screens.at(-1).content.querySelector("form"));
     return;
   }
   if (a === "chatSop") {
@@ -720,7 +1008,7 @@ function acceptTurn(id, requestId, result) {
   if (result.status === "completed") {
     c.messages.push({
       role: "assistant",
-      author: result.agent,
+      author: workspaceModelLabel(result.agent) || result.agent,
       time: now(),
       body: result.reply,
       attemptId: result.attemptId,
@@ -753,7 +1041,7 @@ async function cancelTurn(c) {
     toast(e.message);
   }
 }
-async function watchTurn(c, context, skill, previewRevision) {
+async function watchTurn(c, context, skill, reviewed) {
   if (!c?.pending) return;
   const { requestId, engine: choice, mode } = c.pending;
   const id = c.id;
@@ -766,8 +1054,9 @@ async function watchTurn(c, context, skill, previewRevision) {
         task: c.task,
         engine: choice,
         mode,
-        previewRevision,
-        messages: outgoingMessages(context, c.messages),
+        previewRevision: reviewed?.revision,
+        providerRevision: reviewed?.providerRevision,
+        messages: outgoingMessages(context, c.messages, macAgent() ? "" : skill),
       }
     : null;
   if (macAgent()) {

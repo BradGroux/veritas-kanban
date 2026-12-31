@@ -10,14 +10,16 @@ export async function checklistConnection({
   app,
 }) {
   if (!app) {
-    const { names } = await call('workers');
+    const { names, actions: libraryActions } = await call('workers');
     if (!ready()) return;
     parent.innerHTML = `<section class="stack"><h3>Add checklist worker</h3>
       <label class="field">Worker<select name="worker"></select></label>
       <label class="field">Project<select name="project"></select></label>
+      ${libraryActions.length ? '<label class="field">Library action<select name="libraryAction"><option value="">Use worker directly</option></select></label>' : ''}
       <p>Find unchecked items in text you paste. VERITAS sends only your pasted text and a request number. Preview each request before sending it.</p>
       <small>10 requests in 15 minutes · One at a time · 5 seconds per run · No charge</small></section>`;
-    const [worker, project] = parent.querySelectorAll('select');
+    const [worker, project, libraryAction] = parent.querySelectorAll('select');
+    for (const action of libraryActions) libraryAction.add(new Option(action.name, String(action.slot)));
     for (const name of names) worker.add(new Option(name, name));
     db.projects.forEach((label, i) => {
       if (label && !db.archived?.includes(i)) project.add(new Option(label, String(i)));
@@ -32,6 +34,7 @@ export async function checklistConnection({
             worker: worker.value,
             project: Number(project.value),
             label: db.projects[Number(project.value)],
+            ...(libraryAction?.value ? { libraryAction: Number(libraryAction.value) } : {}),
           });
           await load();
           message.textContent = 'Worker added. Resume the connection when you are ready.';
@@ -70,10 +73,10 @@ export async function checklistConnection({
     const input = { action: 'checklist.open', text: field.value };
     const request = await call('previewWorker', { grantId, input });
     if (!ready() || !field.isConnected || input.text !== field.value) return;
-    const { id, label, profile, limit } = request;
+    const { id, label, profile, limit, actionName } = request;
     message.textContent =
       'Review the text below. Run by ' + new Date(request.until).toLocaleTimeString() + '.';
-    write('h4', profile.name + ' · Version ' + profile.version + ' · ' + label);
+    write('h4', (actionName ? actionName + ' · ' : '') + profile.name + ' · Version ' + profile.version + ' · ' + label);
     write(
       'small',
       'No charge · ' + limit / 1000 + ' seconds · Up to ' + profile.maxBytes + ' bytes of output'

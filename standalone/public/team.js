@@ -103,6 +103,44 @@ function peoplePage(includePolicy = false) {
      : ""
  }</div>`;
 }
+class WorkspaceChatModels extends HTMLElement {
+  connectedCallback() {
+    let settings = session.workspaceChatSettings;
+    if (!settings) return;
+    this.innerHTML = `<form class="section stack" aria-label="Workspace models">
+      <h2>Workspace models</h2>
+      <p>Choose which models members can use in Chat. Approved models share a limit of ${settings.monthlyLimit} requests per month.</p>
+      <div class="stack" role="group" aria-label="Approved models">${settings.models.map(({ model, approved }) =>
+        `<label class="check"><input type="checkbox" name="model" value="${esc(model)}" ${approved ? "checked" : ""}>${esc(model)}</label>`).join("")}</div>
+      <div class="wrap"><button type="submit" class="border">Save model access</button><span role="status"></span></div>
+    </form>`;
+    const form = this.firstElementChild;
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const button = form.querySelector("button");
+      const status = form.querySelector('[role="status"]');
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const models = new FormData(form).getAll("model");
+        const updated = await api("chat/workspace-models", { models, revision: settings.revision });
+        settings = updated;
+        session.workspaceChatSettings = updated;
+        status.textContent = "Model access saved.";
+      } catch (error) {
+        if (error.status === 409) {
+          status.textContent = "Model access changed. Reload Settings to review the current choices.";
+          return;
+        }
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+}
+customElements.define("vk-workspace-chat-models", WorkspaceChatModels);
+
 function accessSettings() {
   if (session.personal)
     return (
@@ -117,6 +155,7 @@ function accessSettings() {
   return `<div class="stack access"><div class="bar"><h2>${session.team ? "Team account" : "Local account"}</h2><div class="wrap">${btn("workspaces", "Switch workspace", "", "border")}${btn("logout", "Sign out", "", "border")}</div></div><p>${esc(db.people[me])} · @${esc(user.username)}</p><small>Member ID · ${esc(user.id)}</small><p>Changing your display name keeps your username and member ID.</p>
  ${tokenManager() ? "<vk-audit-log></vk-audit-log>" : ""}
  <vk-browsers></vk-browsers>
+ ${session.workspaceChatSettings ? "<vk-workspace-chat-models></vk-workspace-chat-models>" : ""}
  ${localProviderOwner() ? "<vk-local-readers></vk-local-readers><vk-callers></vk-callers>" : ""}
  <h2 class="sectionhead">Sign-in and recovery</h2><p>Each team member signs in with a username and password.</p>
  ${btn("password", "Change password", "", "border")}<details><summary>Forgot your password?</summary><p>Sign out, select Forgot password and use your single-use recovery key. Resetting signs you out on every device and replaces your old key. Save the new key offline.</p><p>Lost your key? Ask the owner for a reset. The server operator can reset the owner’s access locally. Recovery does not use email.</p></details>
@@ -1069,6 +1108,27 @@ customElements.define("vk-callers", class extends HTMLElement {
       parent.replaceChildren();
       message.textContent = entries.length ? "Requests for this connection" : "No requests yet.";
       const reload=()=>requests(parent,grantId,before,app);
+      const webhookWorkflows = () => (db.workflows ?? []).filter(item => !item.archived && item.editions.at(-1).trigger === "webhook");
+      if (!before && app.source && app.state === "active" && !app.pausedAll && webhookWorkflows().length) {
+        button(controls(parent), "Watch for approved webhook", async () => {
+          const { openAutomation } = await import("./automation-editor.js");
+          if (!ready()) return;
+          show("Webhook workflows", '<div class="library-form stack"><p>Choose a saved workflow for the next request you approve from this connection.</p><div data-watch-workflows class="wrap"></div></div>');
+          const choices = screens.at(-1).content.querySelector("[data-watch-workflows]");
+          for (const record of webhookWorkflows()) {
+            const choice = document.createElement("button");
+            choice.type = "button";
+            choice.className = "border";
+            choice.textContent = record.editions.at(-1).name;
+            choice.onclick = () => {
+              const latest = webhookWorkflows().find(item => item.id === record.id);
+              if (latest) openAutomation(undefined, { source: "webhook-watch", record: latest, project: Number(app.project), watchGrant: grantId });
+              else toast("This workflow is unavailable.");
+            };
+            choices.append(choice);
+          }
+        });
+      }
       for (const row of entries) {
         const line = controls(parent);
         const label = document.createElement("span");
@@ -1119,11 +1179,31 @@ customElements.define("vk-callers", class extends HTMLElement {
           }
           continue;
         }
-        if (receipt && row.status==="succeeded" && app.source)
+        if (receipt && row.status==="succeeded" && app.source) {
+          const webhook = {
+            task: Number(receipt[1]),
+            read: () => call("workflowInput", { grantId, job: row.id }),
+            grantId, job: row.id,
+          };
           button(line,"Preview workflow",async()=>{
             const {openAutomation}=await import("./automation-editor.js");
-            if(ready()) openAutomation({task:Number(receipt[1]),read:()=>call("workflowInput",{grantId,job:row.id})});
+            if(ready()) openAutomation(webhook);
           });
+          if (webhookWorkflows().length)
+            button(line, "Choose saved workflow", async () => {
+              const { openAutomation } = await import("./automation-editor.js");
+              if (!ready()) return;
+              const rows = webhookWorkflows();
+              show("Webhook workflows", `<div class="library-form">${rows.map(item =>
+                `<button type="button" class="border" data-receipt-workflow="${esc(item.id)}">${esc(item.editions.at(-1).name)}</button>`
+              ).join("")}</div>`);
+              const panel = screens.at(-1).content;
+              for (const control of panel.querySelectorAll("[data-receipt-workflow]")) control.onclick = () => {
+                const record = db.workflows.find(item => item.id === control.dataset.receiptWorkflow && !item.archived);
+                if (record?.editions.at(-1).trigger === "webhook") openAutomation(webhook, { source: "receipt", task: webhook.task, record });
+              };
+            });
+        }
         if (row.status==="succeeded" && /^VK-/.test(row.result))
           button(line,"Manage file access",()=>shareFile(parent,grantId,row.id,reload));
         if (kind !== "work.run" && ["running","uncertain"].includes(row.status))
@@ -1361,15 +1441,18 @@ customElements.define("vk-callers", class extends HTMLElement {
         };
         const allowed = app.fields.map(field => Object.hasOwn(labels, field) ? labels[field] : field);
         const unavailable = app.action==="demo.record" && !demoRunner;
-        const blocked = (unavailable || app.workflowBlocked) && !expired && state !== "revoked";
+        const libraryAction = worker && db.actions?.[app.libraryAction];
+        const removedAction = worker && app.libraryAction !== undefined &&
+          (!libraryAction || db.removedActions?.includes(app.libraryAction));
+        const blocked = (unavailable || app.workflowBlocked || removedAction) && !expired && state !== "revoked";
         const usage = app.subscription
           ? app.subscription.history.length + " of " + app.maxRequests + " notifications"
           : app.used + " of " + app.maxRequests + " requests";
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":blocked?"blocked":state)}</h3>
-          ${blocked && unavailable ? "<p>Demo recording is unavailable on this host.</p>" : blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
+          ${blocked && unavailable ? "<p>Demo recording is unavailable on this host.</p>" : blocked && removedAction ? "<p>The Library action changed or was removed. Connect its current edition. Earlier requests are still available.</p>" : blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${esc(usage)} · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${app.action==="review.read"?"Read-only review":worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="brief.review"?"Check a brief":app.action==="project.summary"?"Read task counts without further approval":app.action==="demo.record"?"Record a demo":app.action==="quorum.request"?"Request a quorum review":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
+          <small>${app.action==="review.read"?"Read-only review":worker?(libraryAction?esc(libraryAction.name):"Find open items"):app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="brief.review"?"Check a brief":app.action==="project.summary"?"Read task counts without further approval":app.action==="demo.record"?"Record a demo":app.action==="quorum.request"?"Request a quorum review":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
           ${worker || app.subscription ? "" : "<small>App access only · No verified individual sender</small>"}`;
         if(app.source){
           const source=document.createElement("p");
@@ -1404,7 +1487,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           message.textContent="Delivery history for "+app.caller;
         });
         else button(actions,"View requests",()=>requests(detail,grantId,undefined,app));
-        if(worker && !paused && !expired && state==="active" && app.used<app.maxRequests && !app.active)
+        if(worker && !paused && !expired && !blocked && state==="active" && app.used<app.maxRequests && !app.active)
           button(actions,"Check a list",()=>checklist(detail,app));
         if(state!=="revoked" && !expired) {
           if(!paused && !blocked) button(actions,state==="paused"?"Resume connection":"Pause connection",()=>change(state==="paused"?"resume":"pause",grantId));

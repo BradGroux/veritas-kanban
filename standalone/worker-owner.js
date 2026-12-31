@@ -38,7 +38,16 @@ export function workerOwner(runs, store, file = process.env.VERITAS_CHECKLIST_PY
       return store.read(current);
     }
     const state = authorize();
-    if (command === 'workers') return { names: [...workers.keys()] };
+    const availableAction = (board, slot) => {
+      const action = board?.actions?.[slot];
+      if (action?.runner === 'checklist.open' && action.effect === 'Read only' && !board.removedActions?.includes(slot))
+        return action;
+    };
+    if (command === 'workers') return {
+      names: [...workers.keys()],
+      actions: (state.shared?.actions ?? []).flatMap((action, slot) =>
+        availableAction(state.shared, slot) ? [{ slot, name: action.name }] : []),
+    };
     const adding = command === 'addWorker';
     const inspect = () => runs.manage(user, 'inspect', grantId);
     const policy = adding ? null : inspect();
@@ -56,6 +65,14 @@ export function workerOwner(runs, store, file = process.env.VERITAS_CHECKLIST_PY
       return label;
     }
     const label = destination(state.shared);
+    const actionSlot = adding && data.libraryAction !== undefined ? z.int().nonnegative().parse(data.libraryAction) : policy?.libraryAction;
+    function checkLibraryAction(board) {
+      if (actionSlot === undefined) return;
+      const action = availableAction(board, actionSlot);
+      check(action, 'This Library action changed or was removed. Connect its current edition.', 409);
+      return action.name;
+    }
+    const actionName = checkLibraryAction(state.shared);
     if (adding) {
       check(label === data.label, 'Check the project name again.', 409);
       return runs.manage(user, 'create', {
@@ -70,11 +87,13 @@ export function workerOwner(runs, store, file = process.env.VERITAS_CHECKLIST_PY
         maxMillis: 5000,
         maxCents: 0,
         approval: false,
+        ...(actionSlot !== undefined ? { libraryAction: actionSlot } : {}),
       });
     }
     const grant = () => {
       const current = authorize();
       check(destination(current.shared) === label, 'Check the destination again.', 409);
+      checkLibraryAction(current.shared);
       return inspect();
     };
     for (const [id, p] of pending) if (p.until <= Date.now()) pending.delete(id);
@@ -111,7 +130,7 @@ export function workerOwner(runs, store, file = process.env.VERITAS_CHECKLIST_PY
           consent: preview.consent,
           until: Math.min(policy.expires, Date.now() + 60000),
         });
-        return { ...preview, label, id, until: pending.get(grantId).until };
+        return { ...preview, label, id, until: pending.get(grantId).until, ...(actionName ? { actionName } : {}) };
       }
       const saved = pending.get(grantId);
       check(

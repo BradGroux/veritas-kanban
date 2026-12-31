@@ -119,6 +119,21 @@ test("Two browser sessions share assignments, discussions and individual prefere
   const a = await browser.newPage(),
     b = await browser.newPage();
   b.setDefaultTimeout(5000);
+  async function checkRestrictedLibrary() {
+    const disabled = ['New template', 'New SOP', 'Add action', 'New skill', 'New reference', 'New workflow'];
+    const tabs = ['Tasks', 'SOPs', 'Actions', 'Skills', 'References', 'Workflows'];
+    await b.evaluate(() => go("library", 0));
+    for (const [index, tab] of tabs.entries()) {
+      await b.getByRole("button", { name: tab, exact: true }).click();
+      assert.equal(await b.getByRole("button", { name: disabled[index], exact: true }).count(), 0);
+    }
+    await b.getByRole("button", { name: "Open workflow", exact: true }).click();
+    await b.getByLabel("Workflow name").waitFor();
+    assert.equal(await b.getByLabel("Workflow name").inputValue(), "Review launch");
+    assert.equal(await b.locator("[data-store], [data-schedules]").count(), 0);
+    await b.evaluate(() => { action("close"); openTask(1); });
+  }
+
   await signup(a, server.url);
   await a.evaluate(() => go("settings", 2));
   await a.click("[data-a=invite]");
@@ -146,6 +161,15 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await a.selectOption("[name=assignee]", "1");
   await a.selectOption("[name=reviewBy]", "1");
   await a.click(".screen .primary");
+  await a.evaluate(() => {
+    db.workflows = [{
+      id: crypto.randomUUID(), archived: false, editions: [{
+        edition: 1, name: "Review launch", trigger: "manual",
+        steps: [{ kind: "result", label: "Title", field: "title" }],
+      }],
+    }];
+    commit();
+  });
   await synced(a);
   await b.evaluate(async () => {
     await refresh();
@@ -197,6 +221,7 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await a.focus("dialog .primary");
   await a.keyboard.press("Enter");
   await b.waitForFunction(() => db.accounts[me].role === "reviewer");
+  await checkRestrictedLibrary();
   assert.ok(await b.isDisabled("select[name=owner]"));
   await b.fill("[data-form=comment] input", "Reviewing now");
   await b.click("[data-form=comment] button");
@@ -238,6 +263,7 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await a.click("dialog .primary");
   await a.waitForFunction(() => db.accounts[1].role === "viewer");
   await b.waitForFunction(() => db.accounts[me].role === "viewer");
+  await checkRestrictedLibrary();
   assert.ok(await b.isDisabled("[data-form=comment] input"));
   assert.equal(
     await b.evaluate(async (body) => {
@@ -942,17 +968,22 @@ test("Task preview matches the provider request and rejects changes to reviewed 
   await page.click(".cloud-preview summary");
   const preview = page.locator(".cloud-preview pre");
   await preview.filter({hasText:"Check dates 0"}).waitFor();
-  const before = JSON.parse(await preview.innerText());
-  assert.equal(before.length, 3);
-  assert.equal(before[0].content, "Check dates 0");
-  assert.match(before[1].content, /Check pricing/);
-  assert.match(before[1].content, /withheld/);
-  assert.doesNotMatch(before[1].content, /Unrelated|Users|fixture|Private notes/);
-  assert.equal(before[2].content, "Which dates need review?");
+  const before = await preview.innerText();
+  assert.match(before, /Provider instructions\nCheck dates 0/);
+  assert.match(before, /Check pricing/);
+  assert.match(before, /withheld/);
+  assert.doesNotMatch(before, /Unrelated|Users|fixture|Private notes|"role"/);
+  assert.match(before, /You\nWhich dates need review\?$/);
   assert.equal(received.length, 0);
   await input.press("Enter");
   await page.getByText("Ready to review", {exact: true}).waitFor();
-  assert.deepEqual(received, [before]);
+  assert.equal(received.length, 1);
+  const [policy, reference, message] = received[0];
+  assert.deepEqual(policy, { role: "user", content: "Check dates 0" });
+  assert.match(reference.content, /Check pricing/);
+  assert.match(reference.content, /withheld/);
+  assert.doesNotMatch(reference.content, /Unrelated|Users|fixture|Private notes/);
+  assert.deepEqual(message, { role: "user", content: "Which dates need review?" });
   await input.fill("Check the follow-up");
   await page.click(".cloud-preview summary");
   await preview.filter({hasText:"Check the follow-up"}).waitFor();
@@ -961,4 +992,18 @@ test("Task preview matches the provider request and rejects changes to reviewed 
   await input.press("Enter");
   assert.equal((await rejection).status(), 409);
   assert.equal(received.length, 1);
+
+  const review = page.getByRole("button", { name: "Review as work product" });
+  await review.click();
+  const editor = page.locator('form[data-form="output"]');
+  const work = editor.locator("textarea");
+  assert.match(await work.inputValue(), /^Ready to review\n\nFrom My harness · Chat attempt /);
+  assert.equal(await page.evaluate(() => task().output ?? ""), "");
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(await page.evaluate(() => task().output ?? ""), "");
+  await page.locator(".chat-launch").click();
+  await review.click();
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await synced(page);
+  assert.match(await page.evaluate(() => task().output), /^Ready to review/);
 });

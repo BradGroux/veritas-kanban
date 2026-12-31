@@ -11,7 +11,7 @@ const monitorPath = '/api/connections/caller/v1/status';
 const monitor = '<' + monitorPath + '>; rel="monitor"';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { start, credentials } from './support.js';
+import { start, launch, credentials } from './support.js';
 
 test('an independent local caller can propose but only an owner creates the exact task once', async (t) => {
   const s = await start({ VERITAS_DEMO_RUNNER: '1', VERITAS_HARNESS_URL: 'http://127.0.0.1:1' });
@@ -954,6 +954,19 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     return result;
   }
 
+  const workflow = crypto.randomUUID();
+  const saved = await member('state');
+  await member('save', {
+    ...saved,
+    mutation: crypto.randomUUID(),
+    name: credentials.name,
+    data: { ...saved.shared, ...saved.prefs, workflows: [{
+      id: workflow, archived: false, editions: [{
+        name: 'Review approved order', trigger: 'webhook', edition: 1,
+        steps: [{ kind: 'result', label: 'Approved title', field: 'title' }],
+      }],
+    }] },
+  });
   const caps = await caller('discover');
   z.fromJSONSchema(contract.Capabilities).parse(caps);
   assert.deepEqual(caps.source, source);
@@ -983,7 +996,13 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   assert.equal(first.id, second.id);
   assert.equal((await member('state')).shared.tasks.length, 0);
   const inputs = {grantId, job:first.id};
+  const run = {
+    workspace, action: 'webhook', id: crypto.randomUUID(), workflow,
+    edition: 1, due: Date.now(), task: 1, project: 0, webhook: inputs,
+    event: { title: 'Ignored input from browser', units: 0, ready: false },
+  };
   await owner('workflowInput',inputs,403);
+  await member('workflow/runs', run, 403);
   const preview = await owner('preview', { grantId, job: first.id });
   assert.equal(preview.executor, event.fields.agent);
   assert.equal(preview.title, event.fields.subject);
@@ -995,6 +1014,14 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   });
   assert.equal((await caller('event', { event })).status, 'succeeded');
   assert.deepEqual(await owner('workflowInput',inputs),{title:event.fields.subject,units:0,ready:false});
+  await member('workflow/runs', { ...run, task: 2 }, 403);
+  await member('workflow/runs', run);
+  await member('workflow/runs', run);
+  await member('workflow/runs', { ...run, id: crypto.randomUUID() }, 409);
+  const workflowRuns = await member('workflow/runs', { workspace, action: 'list', workflow });
+  assert.equal(workflowRuns.length, 1);
+  assert.equal(workflowRuns[0].status, 'complete');
+  assert.equal(workflowRuns[0].run.result, event.fields.subject);
   const {cursor,pairing} = await caller('discover', {}, 200, receiver.code);
   await owner('confirmSubscriber',{grantId:receiver.grantId,pairing});
   const notice = await caller('next', {cursor}, 200, receiver.code);
@@ -1023,6 +1050,64 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     { event: { ...event, fields: { ...event.fields, subject: 'changed' } } },
     409
   );
+  const watch = { workspace, action: 'arm', id: crypto.randomUUID(), workflow,
+    edition: 1, due: Date.now(), project: 0, watchGrant: grantId,
+    event: { title: 'Preview example', units: 0, ready: false } };
+  const listRuns = () => member('workflow/runs', { workspace, action: 'list', workflow });
+  await member('workflow/runs', { ...watch, watchGrant: receiver.grantId }, 409);
+  await member('workflow/runs', { ...watch, task: 1 }, 403);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const [cookieName, cookieValue] = cookie.split(/=(.*)/s);
+  async function armFromRequests(width, dark) {
+    const context = await browser.newContext({ viewport: { width, height: 820 }, colorScheme: dark ? 'dark' : 'light' });
+    try {
+      await context.addCookies([{ name: cookieName, value: cookieValue, url: s.url }]);
+      const page = await context.newPage();
+      page.setDefaultTimeout(7500);
+      await page.goto(s.url);
+      await page.waitForSelector('header');
+      await page.evaluate(dark => {
+        if (isDark(db) !== dark) action('theme');
+        go('settings');
+      }, dark);
+      await page.getByRole('button', { name: 'Access', exact: true }).click();
+      const connections = page.locator('vk-callers:not([data-inbox])');
+      await connections.getByRole('button', { name: 'View connections', exact: true }).press('Enter');
+      await connections.getByRole('button', { name: 'View requests', exact: true }).last().press('Enter');
+      await connections.getByRole('button', { name: 'Watch for approved webhook', exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Review approved order', exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Preview workflow', exact: true }).press('Enter');
+      await page.locator('[data-schedules]').getByRole('button', { name: 'Watch for approved webhook', exact: true }).press('Enter');
+      await page.getByText('Review approved order · Edition 1 · armed', { exact: true }).first().waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const [record] = await listRuns();
+      assert.equal(record.status, 'armed');
+      return record.id;
+    } finally { await context.close(); }
+  }
+  const watchId = await armFromRequests(1280, false);
+  const duplicateWatchId = await armFromRequests(390, true);
+  const followUp = { ...event, id: 'new-order-2', at: Date.now(),
+    fields: { ...event.fields, subject: 'Follow-up order', rev } };
+  const proposed = await caller('event', { event: followUp });
+  assert.equal((await listRuns()).find(row => row.id === watchId).status, 'armed');
+  const followUpPreview = await owner('preview', { grantId, job: proposed.id });
+  await owner('accept', { reason: 'Verified the follow-up', grantId, job: proposed.id, revision: followUpPreview.revision });
+  await s.restart();
+  let runRows;
+  for (let attempt = 0; attempt < 18; attempt++) {
+    runRows = await listRuns();
+    if (runRows.some(row => row.id === watchId && row.status === 'complete')) break;
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  const triggered = runRows.find(row => row.id === watchId);
+  assert.equal(triggered.status, 'complete');
+  assert.deepEqual(triggered.webhook, { grantId, job: proposed.id });
+  assert.equal(triggered.run.result, 'Follow-up order');
+  assert.equal(runRows.find(row => row.id === duplicateWatchId).status, 'armed');
+  await member('workflow/runs', { ...run, id: crypto.randomUUID(), task: triggered.task,
+    due: Date.now(), webhook: triggered.webhook }, 409);
   await owner('revoke', { grantId });
   await owner('workflowInput',inputs,403);
   await caller('event', { event }, 401);

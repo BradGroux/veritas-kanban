@@ -15,6 +15,7 @@ const acp = {
     '--no-experimental',
   ],
   'grok-build': ['grok', 'agent', '--no-leader', 'stdio'],
+  antigravity: ['agy', 'acp', '--process-per-session', '--sandbox', '--disable-telemetry'],
   'buzz-agent': ['buzz-agent'],
   'buzz-goose': [
     '/Applications/Buzz.app/Contents/Resources/bin/goose-acp',
@@ -79,6 +80,8 @@ async function editOption(params, cwd, session) {
 // Stdio only. A permission prompt cannot grant additional rights silently.
 async function protocol(child, cwd, prompt, profile, progress) {
   const codex = profile === 'codex-app-server';
+  const checkoutServer = profile === 'antigravity'
+    ? 'veritas_checkout_' + randomUUID().replaceAll('-', '') : 'checkout';
   let seq = 0,
     workSent = false,
     session,
@@ -144,9 +147,16 @@ async function protocol(child, cwd, prompt, profile, progress) {
       else p.yes(msg.result);
     } else if (id != null) {
       if (method === 'session/request_permission') {
-        const optionId = await editOption(params, cwd, session).catch(() => null);
+        const tool = params.toolCall;
+        // This name belongs to the checkout process passed only to this session below.
+        const ownCheckout = profile === 'antigravity' && session && params.sessionId === session &&
+          tool?.kind === 'execute' && tool.rawInput?.ServerName === checkoutServer &&
+          ['list_files', 'read_file', 'write_file'].includes(tool.rawInput.ToolName);
+        const optionId = ownCheckout
+          ? params.options.find(option => option.kind === 'allow_once')?.optionId
+          : await editOption(params, cwd, session).catch(() => null);
         if (!optionId)
-          progress('Additional permission denied. Only isolated file edits are authorized.');
+          progress('Additional permission denied. Only isolated checkout tools are authorized.');
         send({
           id,
           result: {
@@ -208,12 +218,12 @@ async function protocol(child, cwd, prompt, profile, progress) {
         clientInfo,
       });
       if (init.protocolVersion !== 1) throw Error('Unsupported ACP version.');
-      // Standalone Buzz supplies skill loading but no checkout tools.
+      // Supply the same repository-scoped file tools to clients that need them.
       const mcpServers =
-        profile === 'buzz-agent'
+        ['buzz-agent', 'antigravity'].includes(profile)
           ? [
               {
-                name: 'checkout',
+                name: checkoutServer,
                 command: process.execPath,
                 args: [join(import.meta.dirname, 'checkout-tools.mjs'), cwd],
                 env: [],

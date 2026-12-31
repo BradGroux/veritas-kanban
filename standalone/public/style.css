@@ -2504,8 +2504,6 @@ vk-task-voice small:empty { display:none }
 
 .review-fields { padding:0 2px; font-size:var(--type-caption); min-height:32px; margin-block:-6px; gap:var(--space-4) }
 .review-fields[aria-expanded=true] svg { transform:rotate(180deg) }
-.sop-source .item { flex-wrap:nowrap; text-align:left }
-.sop-source .item:last-child { border-bottom:0 }
 .sop-review[hidden] { display:none }
 .sop-review:not([hidden]) { padding-bottom:var(--space-20); border-bottom:1px solid var(--line) }
 .sop-review[hidden] + section { padding-top:0 }
@@ -2576,6 +2574,7 @@ vk-artifact iframe { display:block; width:100%; height:clamp(200px,45dvh,520px);
 
 .library-row { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:var(--space-12); padding:var(--space-20) 0; border-bottom:1px solid var(--line) }
 .library-row > div:first-child { flex:1 1 22rem; min-width:0; display:grid; gap:var(--space-6); overflow-wrap:anywhere }
+.library-template-summary { white-space:pre-wrap }
 .library-row details { color:var(--sub); margin-top:6px }
 .library-row details p { color:var(--ink); margin-top:8px; white-space:pre-wrap }
 .library-form,.library-read { max-width:48rem; display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-18); overflow-wrap:anywhere }
@@ -2664,6 +2663,8 @@ body:has(.draft-failure, dialog[data-save-failure][open]) #save-status { display
 }
 .cloud-preview summary { cursor: pointer; color: var(--blue) }
 .cloud-preview pre {
+  font: inherit;
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow: auto;

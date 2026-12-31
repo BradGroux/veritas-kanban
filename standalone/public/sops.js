@@ -100,21 +100,12 @@ function sopInput(k, s, agent) {
   );
 }
 function chooseSopSource() {
-  const panel = document.createElement("dialog");
-  panel.className = "alert-panel sop-source";
-  panel.setAttribute("aria-label", "New SOP");
-  panel.innerHTML = `<div class="stack"><div class="bar"><h2>New SOP</h2><button type="button" class="icon" aria-label="Cancel">${I("X")}</button></div>
-    <p class="muted">Write your own procedure or adapt one from the catalog.</p>
+  show("New SOP", `<div class="library-form">
+    <p>Write a procedure, reuse completed work or start with the catalog.</p>
     <div class="wrap">${btn("sop", "Start from scratch", "Plus", "primary")}
-    ${procedureCases().some(t=>recipeFrom(t))?btn("fromCompleted","Reuse completed work","ListChecks","border"):""}
-    ${btn("catalog", "Browse catalog or import", "BookOpen", "border")}</div></div>`;
-  panel.querySelector('[data-a="sop"]').autofocus = true;
-  panel.onclick = (event) => {
-    if (event.target.closest("button")) panel.close();
-  };
-  panel.onclose = () => panel.remove();
-  document.body.append(panel);
-  openReview(panel);
+    ${procedureCases().some(t => recipeFrom(t)) ? btn("fromCompleted", "Reuse completed work", "ListChecks", "border") : ""}
+    ${btn("catalog", "Browse catalog or import", "BookOpen", "border")}</div>
+  </div>`);
 }
 function sopSaveDialog() {
   const panel = document.createElement("dialog");
@@ -420,7 +411,11 @@ function sopDrafts() {
   return (db.procedureDrafts || [])
     .map(
       (s, i) =>
-        `<section><h2>${esc(s.name)}</h2><p class="muted">Private draft${s.base ? " · Based on version " + esc(s.base.version) : ""}</p><div class="wrap">${btn("resumeSop:" + i, "Resume draft", "Pencil", "border")}${s.correction ? btn("discardCorrection:"+i,"Reject suggestion") : s.base ? btn("copyDraft:" + i, "Open as new SOP") : ""}</div></section>`,
+        libraryRow(s.name,
+          `<p class="muted">Private draft${s.base ? " · Based on version " + esc(s.base.version) : ""}</p>`,
+          btn("resumeSop:" + i, "Resume draft", "Pencil", "border") +
+          (s.correction ? btn("discardCorrection:" + i, "Reject suggestion") :
+            s.base ? btn("copyDraft:" + i, "Open as new SOP") : "")),
     )
     .join("");
 }
@@ -697,6 +692,7 @@ function prepareRevision(index, version, data) {
     draft.correction=true;
   }else draft.change="Restored version "+sopVersion(selected);
   (db.procedureDrafts??=[]).push(draft);
+  screens.length = 0;
   save();
   go("library",1);
   toast("Private draft saved");

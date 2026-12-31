@@ -882,8 +882,8 @@ function briefActions(t) {
 function library(){return libraryContent()+libraryArchive()}
 function libraryContent() {
   const top = tabs(
-    ["Tasks", "SOPs", "Actions", "Skills", "References"],
-    view >= 3 ? (cannotEditBoard() ? "" : view === 3 ? `<button type="button" class="border" aria-controls="skill-options" aria-expanded="false">${I("Plus")}New skill${I("ChevronDown")}</button>` : btn("editReference","New reference","Plus","border")) : view === 2
+    ["Tasks", "SOPs", "Actions", "Skills", "References", "Workflows"],
+    view === 5 ? (cannotEditBoard() ? "" : btn("openLibraryWorkflow:library", "New workflow", "Plus", "border")) : view >= 3 ? (cannotEditBoard() ? "" : view === 3 ? `<button type="button" class="border" aria-controls="skill-options" aria-expanded="false">${I("Plus")}New skill${I("ChevronDown")}</button>` : btn("editReference","New reference","Plus","border")) : view === 2
       ? cannotEditBoard() ? "" : btn("addAction", "Add action", "Plus", "border")
       : view
         ? cannotEditBoard()
@@ -891,24 +891,30 @@ function libraryContent() {
           : btn("newSop", "New SOP", "Plus", "border")
         : cannotEditBoard() ? "" : btn("template", "New template", "Plus", "border"),
   )+libraryFavorites();
+  if (view === 5) return top + libraryWorkflowRows("library");
   if (view >= 3) return top + resourceRows(view === 3 ? "Skill" : "Reference");
   if (view === 2) return top + actionRows();
-  if (view === 1)
-    return (
-      top +
-      `<div class="procedures">${sopDrafts()}${procedures()
-        .map(
-          (s, i) =>
-            `<section><h2>${esc(s.name)}</h2><p class="muted">${sopType(s)} · v${sopVersion(s)} · ${esc(db.people[s.owner] || "Unassigned")}</p><p>${esc(s.purpose)}</p><div class="wrap">${btn("readSop:" + i, "Read SOP", "", "border")}${favoriteButton("readSop:"+i)}${s.retired ? '<span class="muted">Retired</span>' : btn("sop:" + i, "Edit") + btn("startSop:" + i, s.agent ? "Prepare task" : "Start SOP", "", "blue")}</div></section>`,
-        )
-        .join("")}</div>`
-    );
-  return (
-    top +
-    (cannotEditBoard()?"":'<div class="wrap">'+btn("briefLibrary","Prepare a brief","FileText","border")+'</div>')+
+  if (view === 1) {
+    return top + sopDrafts() + procedures().map((procedure, index) =>
+      libraryRow(procedure.name,
+        `<p class="muted">${sopType(procedure)} · v${sopVersion(procedure)} · ${esc(db.people[procedure.owner] || "Unassigned")}</p><p>${esc(procedure.purpose)}</p>`,
+        btn("readSop:" + index, "Read SOP", "", "border") + favoriteButton("readSop:" + index) +
+        (procedure.retired ? '<span class="muted">Retired</span>' : cannotEditBoard() ? "" :
+          btn("sop:" + index, "Edit", "Pencil") +
+          btn("startSop:" + index, procedure.agent ? "Prepare task" : "Start SOP", "", "blue"))),
+    ).join("");
+  }
+  return top +
+    (cannotEditBoard() ? "" : '<div class="wrap">' + btn("briefLibrary", "Prepare a brief", "FileText", "border") + '</div>') +
     (db.templates.length ? "" : empty("No templates yet. Save repeatable steps as a template or restore one from Archive.")) +
-    `<div class="grid">${db.templates.map(([n, c, defaults], i) => `<div class="stack panel"><b>${I("ListChecks")}${esc(n)}</b><p class="muted" style="white-space:pre-wrap">${esc(c || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0])}</p><div class="wrap">${cannotEditBoard() ? "" : btn("use:" + i, "Use template", "", "border") + btn("template:" + i, "Edit")}<span class="row">${favoriteButton("template:"+encodeURIComponent(n))}${cannotEditBoard()?"":ib("archiveTemplate:"+i,"Archive template","Archive")}</span></div></div>`).join("")}</div>`
-  );
+    db.templates.map(([name, checks, defaults], index) =>
+      libraryRow(name,
+        `<p class="muted library-template-summary">${esc(checks || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0])}</p>`,
+        (cannotEditBoard() ? btn("readTemplate:" + index, "Read template", "", "border") :
+          btn("use:" + index, "Use template", "", "border") + btn("template:" + index, "Edit", "Pencil")) +
+        favoriteButton("template:" + encodeURIComponent(name)) +
+        (cannotEditBoard() ? "" : ib("archiveTemplate:" + index, "Archive template", "Archive"))),
+    ).join("");
 }
 let reportProject = -1;
 const reportNames = ["Overview", "Decisions", "Time", "Trends"];
@@ -1099,7 +1105,7 @@ function settings() {
       `<div class="stack"><div class="bar"><h2>Profile</h2><div class="wrap">${session.personal ? btn("settingsTab:4", "Backups", "", "border") : ""}${btn("directory", "Find settings", "Search", "border")}</div></div>${profileControls()}<div class="bar sectionhead"><h2>Appearance</h2>${btn("theme", isDark(db) ? "Use light appearance" : "Use dark appearance", isDark(db) ? "Sun" : "Moon", "border")}</div><label class="check"><input type="checkbox" role="switch" data-change="systemTheme" ${db.systemTheme ? "checked" : ""}>Use system appearance</label>${highlightPicker()}<h2 class="sectionhead">Sidebar</h2><label class="check"><input type="checkbox" role="switch" data-change="showDemos" ${db.hideDemos ? "" : "checked"}>Show Demo Projects</label><label class="check"><input type="checkbox" role="switch" data-change="showHelp" ${db.hideHelp ? "" : "checked"}>Show Help</label><label class="check"><input type="checkbox" role="switch" data-change="notify" ${db.notify ? "checked" : ""}>Show unread count in the sidebar</label></div>`,
       typeList(),
       peoplePage(),
-      `<div class="stack"><div class="bar"><h2>Workflows</h2>${btn("automationEditor","Preview a workflow","ListChecks","border")}</div>${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "You can use board tools in Chat. On a server, ask the administrator about agent access."}</p></div>`,
+      `<div class="stack"><div class="bar"><h2>Workflows</h2>${btn("libraryWorkflows:automation","Library workflows","BookOpen","border")}${btn("automationEditor","Preview a workflow","ListChecks","border")}</div>${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "You can use board tools in Chat. On a server, ask the administrator about agent access."}</p></div>`,
       `<div class="stack">${session.personal && view === 4 ? "<vk-backup></vk-backup>" : ""}<h2>Workspace data</h2>${!session.personal&&db.accounts[me].role==="owner"&&view===4?"<vk-backups></vk-backups>":""}<p>${session.personal ? "Download my copy saves a partial export. Use Download personal backup above to restore your board later." : "Download shared work and your private conversations as JSON."} Store the file privately.</p>${btn("export", "Download my copy", "FileText", "border")}${session.personal ? btn("workspaces", "Switch workspace", "", "border") : btn("logout", "Sign out", "", "border")}</div>`,
       view === 5 ? helpPage() : "",
       view === 6 ? about(true) : "",
@@ -1663,7 +1669,8 @@ function show(title, html, a, label = "Save", reviewBeforeSave = false) {
   scrollTo(0, 0);
   (
     content.querySelector(".sop-doc:not([hidden]) [name=title]") ||
-    content.querySelector("input:not([type=hidden]),textarea") ||
+    Array.from(content.querySelectorAll("input:not([type=hidden]),textarea"))
+      .find(field => !field.matches(":disabled") && field.getClientRects().length) ||
     header.querySelector("h1")
   ).focus({ preventScroll: true });
 }
@@ -1919,6 +1926,12 @@ function action(str) {
       "chatArchive",
       "toggleChat",
       "chatSop",
+      "chatTaskDraft",
+      "chatCoding",
+      "chatConnection",
+      "chatRename",
+      "chatResult",
+      "chatProcedure",
       "chatClose",
       "chatMini",
       "chatResume",
@@ -2248,6 +2261,7 @@ function action(str) {
             projectPrefs().tasks || 0,
             "Filter tasks",
           ) +
+          btn("libraryWorkflows:project", "Workflows", "GitBranch") +
           btn("inventory", "Document this project", "FileText") +
           btn("checkDocs", "Check documentation", "Check") +
           btn("demoPlan", "Record demo", "Play") +
@@ -2291,6 +2305,31 @@ function action(str) {
       const body = steps || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0];
       return show("Task template", `<h2>${esc(title)}</h2><p class="muted" style="white-space:pre-wrap">${esc(body)}</p>`);
     }
+    case "libraryWorkflows":
+      if (b === "chat") minimizeChat();
+      return show("Workflows", libraryWorkflowRows(b));
+    case "openLibraryWorkflow": {
+      const [, , workflowId, edition] = str.split(":");
+      const record = db.workflows?.find(item => item.id === workflowId);
+      const historical = edition ? record?.editions.find(item => item.edition === Number(edition)) : undefined;
+      if ((!record && (workflowId || b !== "library" || cannotEditBoard())) ||
+          (record?.archived && b !== "library") || (edition && !historical)) return toast("Workflow unavailable.");
+      const context = {
+        source: b,
+        record,
+        edition: historical,
+        task: b === "chat" ? chatContext().linkedTask?.id : b === "task" ? task()?.id : undefined,
+        project: b === "chat" ? chatProject() : b === "project" ? p : undefined,
+      };
+      return import("./automation-editor.js").then(module => module.openAutomation(false, context));
+    }
+    case "toggleLibraryWorkflow": {
+      if (cannotEditBoard()) return;
+      const record = db.workflows?.find(item => item.id === b);
+      if (!record) return;
+      db.workflows = db.workflows.map(item => item === record ? { ...item, archived: !item.archived } : item);
+      return commit();
+    }
     case "automationEditor":
       return import("./automation-editor.js").then(module=>module.openAutomation());
     case "fromCompleted":
@@ -2323,7 +2362,7 @@ function action(str) {
     case "sop":
       return show(
         b ? "Edit SOP" : "New SOP",
-        sopForm(procedures()[n]),
+        `<div class="library-form">${sopForm(procedures()[n])}</div>`,
         str,
         "Save SOP",
         true,
@@ -2458,7 +2497,7 @@ function action(str) {
     case "template":
       return show(
         b ? "Edit template" : "New template",
-        taskFields(db.templates[n], true),
+        `<div class="library-form">${taskFields(db.templates[n], true)}</div>`,
         str,
       );
     case "invite":
@@ -2565,6 +2604,7 @@ function action(str) {
           db.tasks.some((x) => x.id !== t.id && taskLinks.visibleTask(db, x))
             ? btn("linkTask", "Link task", "GitBranch")
             : "") +
+          btn("libraryWorkflows:task", "Workflows", "GitBranch") +
           btn("inventory", "Document this project", "FileText") +
           btn("demoPlan", "Record demo", "Play") +
           btn("gallery", "Project gallery", "BookOpen") +
@@ -3501,6 +3541,24 @@ function projectForm(editing) {
 window.addEventListener("pagehide", saveProjectScroll);
 
 function openWorkspaceLink() {
+  if (["#provider-connected", "#provider-error"].includes(location.hash)) {
+    const connected = location.hash === "#provider-connected";
+    history.replaceState(history.state, "", location.pathname + location.search);
+    if (connected && session.engines.includes("My Gemini")) {
+      openChat();
+      toast("Google connected for this session. Choose My Gemini in Chat.");
+    } else toast("Google sign-in could not finish. Reopen My provider and try again.");
+    return;
+  }
+
+  const workflowId = /^#library\/workflows\/([0-9a-f-]{36})$/.exec(location.hash)?.[1];
+  if (workflowId) {
+    if (screens.length || document.querySelector("dialog[open]"))
+      return toast("Finish your edit before opening a workspace link.");
+    go("library", 5);
+    return action("openLibraryWorkflow:link:" + workflowId);
+  }
+
   const destinations = {
     "#reports": ["reports", 3],
     "#legacy/activity": ["inbox", 2],

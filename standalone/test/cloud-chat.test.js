@@ -10,7 +10,10 @@ test((withSkill ? 'Instructions only · ' : 'No skill · ') + 'Mac composer keep
   const server = await start();
   t.after(() => server.close());
   const browser = await browserFor(t);
-  const page = await browser.newPage();
+  const page = await browser.newPage({
+    colorScheme: withSkill ? 'dark' : 'light',
+    viewport: { width: withSkill ? 390 : 1280, height: 820 },
+  });
   page.setDefaultTimeout(5000);
   await page.addInitScript(() => {
     let ready = false;
@@ -36,7 +39,7 @@ test((withSkill ? 'Instructions only · ' : 'No skill · ') + 'Mac composer keep
   await page.evaluate(() => openPersonalAgent());
   const input = page.locator('form[data-form="chat"] textarea');
   await input.fill('What needs review?');
-  await page.locator('.cloud-preview summary').click();
+  await page.locator('.cloud-preview summary').press('Enter');
   const preview = page.locator('.cloud-preview pre');
   await preview.waitFor();
   if (withSkill) {
@@ -50,7 +53,9 @@ test((withSkill ? 'Instructions only · ' : 'No skill · ') + 'Mac composer keep
     }
   }
   const prompt = await preview.textContent();
-  assert.match(prompt, /What needs review\?$/);
+  assert.match(prompt, /You\nWhat needs review\?$/);
+  assert.doesNotMatch(prompt, /"role"|"tasks"/);
+  assert.equal(await preview.evaluate(el => el.scrollWidth === el.clientWidth), true);
   await input.press('Enter');
   await page.locator('.setup-cloud').click();
   await page.locator('.setup-cloud').waitFor({ state: 'detached' });

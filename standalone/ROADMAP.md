@@ -10,6 +10,8 @@ Use the [7.0 milestone](https://github.com/BradGroux/veritas-kanban/milestone/24
 | [Guides and recordings](https://github.com/BradGroux/veritas-kanban/issues/2449) | Verify rehearsals, captions and exported files on the web and both Mac editions [#2463](https://github.com/BradGroux/veritas-kanban/issues/2463). |
 | [Connections and automation](https://github.com/BradGroux/veritas-kanban/issues/2465) | Use the completed reviewer trials [#2487](https://github.com/BradGroux/veritas-kanban/issues/2487) in the integrated checks [#2497](https://github.com/BradGroux/veritas-kanban/issues/2497). |
 
+The [Chat and Library work](https://github.com/BradGroux/veritas-kanban/pull/2572) joins the [integrated backlog](https://github.com/BradGroux/veritas-kanban/pull/2498). Verify [workspace and personal model selection](https://github.com/BradGroux/veritas-kanban/issues/2568), [task execution from Chat](https://github.com/BradGroux/veritas-kanban/issues/2569), [Library authoring and runs](https://github.com/BradGroux/veritas-kanban/issues/2570) and [workflow entry points](https://github.com/BradGroux/veritas-kanban/issues/2571) on the combined source. Finish implementation before packaging either Mac edition.
+
 Use scripted planning exercises for 7.0. Track [unaided reader observations](https://github.com/BradGroux/veritas-kanban/issues/2509) separately. Local simulations leave [Meta Muse, Grok Bot and Power Automate](https://github.com/BradGroux/veritas-kanban/issues/2537) unqualified for live use.
 
 ## Joint 7.0 release

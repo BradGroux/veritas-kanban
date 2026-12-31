@@ -89,6 +89,21 @@ export function compile(def) {
   }
   return fields;
 }
+export function validWorkflowRecord(record) {
+  if (!exact(record, 'id archived editions') || typeof record.id !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(record.id) ||
+      typeof record.archived !== 'boolean' || !Array.isArray(record.editions) ||
+      record.editions.length < 1 || record.editions.length > 50) return false;
+  try {
+    return record.editions.every((definition, index) => {
+      compile(definition);
+      return definition.edition === index + 1;
+    });
+  } catch {
+    return false;
+  }
+}
+
 export function simulate(def, event, access, commands = []) {
   return walk(def, event, commands, false);
 }

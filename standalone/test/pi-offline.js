@@ -381,8 +381,13 @@ for (const scenario of [
         .filter({ hasText: prompt })
         .waitFor();
       assert.equal(calls, 0);
-      const preview = (reviewed = await page.innerText(".cloud-preview pre"));
+      const preview = await page.innerText(".cloud-preview pre");
       assert.ok(preview.includes("Plan offline task creation"));
+      assert.doesNotMatch(preview, /"role"/);
+      reviewed = await page.evaluate(() => {
+        const form = document.querySelector('form[data-form="chat"]');
+        return JSON.stringify(reviewedMessages.get(form).messages, null, 2);
+      });
       await page.press(".chat-panel textarea", "Enter");
       if (mode === "cancel") {
         await page.getByText("Pi is writing a reply…").waitFor();

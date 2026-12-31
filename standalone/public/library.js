@@ -1,3 +1,6 @@
+function libraryRow(name, details, controls) {
+  return `<section class="library-row"><div><h2>${esc(name)}</h2>${details}</div><div class="wrap">${controls}</div></section>`;
+}
 // The action catalog is append-only. Published SOPs and task copies keep their slots.
 const actionFields = [
   ["inputs", "Inputs", "Which records or parameters are needed?"],
@@ -16,6 +19,7 @@ function actionInfo(t) {
   return [
     ["Effect", t.effect],
     ["Approval", t.approval],
+    ["Runner", t.runner === "checklist.open" ? "Checklist worker" : ""],
     ...actionFields.map(([key, label]) => [label, t[key]]),
   ]
     .filter(([, value]) => value)
@@ -35,12 +39,14 @@ function actionRows() {
     .map((t, i) => {
       if (hidden.includes(i)) return "";
       const info = actionInfo(t);
-      return `<section class="library-row"><div><h2>${esc(t.name)}</h2><p>${esc(t.usage)}</p>${favoriteButton("readAction:" + i)}${info ? `<details><summary>Action details</summary>${info}</details>` : ""}</div>
-    ${cannotEditBoard() ? "" : `<div class="wrap">${btn("addAction:" + i, "Edit", "Pencil")}${btn("removeAction:" + i, "Remove", "", "muted")}</div>`}</section>`;
+      return libraryRow(t.name,
+        `<p>${esc(t.usage)}</p>${info ? `<details><summary>Action details</summary>${info}</details>` : ""}`,
+        favoriteButton("readAction:" + i) + (cannotEditBoard() ? "" :
+          btn("addAction:" + i, "Edit", "Pencil") + btn("removeAction:" + i, "Remove", "", "muted")));
     })
     .join("");
   return (
-    '<p class="muted">Actions describe what an agent may do in an SOP. Saving one does not connect a service or grant access.</p>' +
+    '<p class="muted">Actions describe what an agent may do in an SOP. Connect a supported runner in Access before using an action.</p>' +
     (db.boardOnly ? "" : btn("settingsTab:3", "Automation settings", "ArrowUpRight", "border")) +
     (rows || empty("No actions yet."))
   );
@@ -65,8 +71,9 @@ function actionEditor(i, remove) {
     ${field("Action name", inp("title", t?.name, "Action name", "required"))}
     ${field("When to use it", area(t?.usage, "When to use it"))}
     <div class="library-pair">${choice("Effect", "effect", actionEffects)}${choice("Approval", "approval", approvalModes)}</div>
+    ${field("Runner", `<select name="runner"><option value="">Instructions only</option><option value="checklist.open" ${t?.runner === "checklist.open" ? "selected" : ""}>Checklist worker</option></select>`)}
     <div class="library-pair">${actionFields.map(([key, label, placeholder]) => field(label, `<textarea name="${key}" maxlength="4000" placeholder="${placeholder}">${esc(t?.[key])}</textarea>`)).join("")}</div>
-    <small>${t ? "Published SOPs keep the original action. Select the replacement when revising an SOP." : "Saving an action documents its use. It does not connect a service or enforce permissions."}</small></div>`,
+    <small>${t ? "Published SOPs keep the original action. Select the replacement when revising an SOP." : "A checklist worker reads open items from a checklist you preview. Only the host owner can connect a worker."}</small></div>`,
     t ? "addAction:" + i : "addAction",
     t ? "Save changes" : "Add action",
   );
@@ -74,7 +81,11 @@ function actionEditor(i, remove) {
   const restrict = () => {
     const write = f.elements.effect.value !== actionEffects[0];
     f.elements.approval.options[1].disabled = write;
-    if (write) f.elements.approval.selectedIndex = 0;
+    f.elements.runner.options[1].disabled = write;
+    if (write) {
+      f.elements.approval.selectedIndex = 0;
+      f.elements.runner.selectedIndex = 0;
+    }
   };
   f.elements.effect.onchange = restrict;
   restrict();
@@ -101,11 +112,13 @@ function saveAction(i, remove, d) {
         usage: d.text.trim(),
         effect: d.effect,
         approval: d.approval,
+        ...(d.effect === "Read only" && d.runner === "checklist.open" ? { runner: d.runner } : {}),
         ...Object.fromEntries(actionFields.map(([k]) => [k, d[k].trim()])),
       };
   if (
     next &&
     i !== undefined &&
+    next.runner === items[i].runner &&
     Object.keys(next).every((key) => next[key] === items[i][key])
   )
     return action("close");
@@ -140,7 +153,11 @@ function resourceRows(kind) {
   const rows = resourcesOf(kind)
     .map(
       (r) =>
-        `<section class="library-row"><div><h2>${esc(r.name)}</h2><p>${esc(r.summary)}</p></div><div class="wrap">${btn("read" + kind + ":" + r.id, "Read " + kind.toLowerCase(), "", "border")}${favoriteButton("read" + kind + ":" + r.id)}${cannotEditBoard() ? "" : btn("edit" + kind + ":" + r.id, "Edit", "Pencil") + btn("remove" + kind + ":" + r.id, "Remove", "", "muted")}</div></section>`,
+        libraryRow(r.name, `<p>${esc(r.summary)}</p>`,
+          btn("read" + kind + ":" + r.id, "Read " + kind.toLowerCase(), "", "border") +
+          favoriteButton("read" + kind + ":" + r.id) +
+          (cannotEditBoard() ? "" : btn("edit" + kind + ":" + r.id, "Edit", "Pencil") +
+            btn("remove" + kind + ":" + r.id, "Remove", "", "muted"))),
     )
     .join("");
   const options =
@@ -262,9 +279,9 @@ function openResource(a, id, version) {
        ${multiline("summary", "What it does and when to use it", 1024, true)}
        ${starter ? '<small>Draft skill. Test it with fictional work first. Check the answer against your records.</small>' : ''}
        ${multiline("body", "Instructions", 32000, true)}
-       <small>Mac chat and provider profiles use the instructions only. The SKILL.md download includes examples and tests.</small>
+       <small>Chat and provider profiles use the instructions only. The SKILL.md download includes examples and tests.</small>
        <div class="library-pair">${multiline("examples", "Examples", 8000)}${multiline("tests", "Test cases", 8000)}</div>`
-    : `<input class="compose-title" name="title" aria-label="Reference name" placeholder="Reference name" value="${esc(r?.name)}" required maxlength="120">
+    : `${field("Reference name", inp("title", r?.name, "Reference name", "required maxlength=120"))}
        ${field("Summary", `<textarea name="summary" required maxlength="1024" placeholder="When should someone use this reference?">${esc(r?.summary)}</textarea>`)}
        ${field("Reference material", `<textarea name="body" required maxlength="32000" placeholder="Write or paste your guidelines, definitions or notes…">${esc(r?.body)}</textarea>`)}`;
   show(
@@ -402,7 +419,7 @@ function skillHistory(r) {
 }
 
 function libraryArchive() {
-  if (view === 1 || cannotEditBoard()) return "";
+  if (view === 1 || view === 5 || cannotEditBoard()) return "";
   const labels =
     view === 0
       ? (db.templateArchive ?? []).map((t) => t[0])
@@ -437,16 +454,20 @@ function libraryArchive() {
 function changeArchive(a, i) {
   if (cannotEditBoard()) return;
   if (a === "archiveTemplate") {
+    if (!db.templates[i]) return toast("Template unavailable.");
     (db.templateArchive ??= []).push(...db.templates.splice(i, 1));
     return commit("Template archived");
   }
   const duplicate = () =>
     toast("An active item already uses this name. Rename it first.");
   if (view === 0) {
-    if (db.templates.some((t) => t[0] === db.templateArchive[i][0]))
+    const saved = db.templateArchive?.[i];
+    if (!saved) return toast("Archived template unavailable.");
+    if (db.templates.some((t) => t[0] === saved[0]))
       return duplicate();
     db.templates.push(...db.templateArchive.splice(i, 1));
   } else if (view === 2) {
+    if (!db.actions?.[i] || !db.removedActions?.includes(i)) return toast("Archived action unavailable.");
     if (
       db.actions.some(
         (t, j) =>
@@ -457,7 +478,9 @@ function changeArchive(a, i) {
       return duplicate();
     db.removedActions = db.removedActions.filter((j) => j !== i);
   } else {
-    const { item, links } = db.resourceArchive[i];
+    const entry = db.resourceArchive?.[i];
+    if (!entry || entry.item.kind !== (view === 3 ? "Skill" : "Reference")) return toast("Archived item unavailable.");
+    const { item, links } = entry;
     if (
       resourcesOf(item.kind).some(
         (r) => r.name.toLowerCase() === item.name.toLowerCase(),
@@ -465,13 +488,17 @@ function changeArchive(a, i) {
     )
       return duplicate();
     db.resourceArchive.splice(i, 1);
-    item.references = item.references.filter((id) =>
-      resourcesOf("Reference").some((r) => r.id === id),
-    );
+    if (item.kind === "Skill") {
+      for (const archived of db.resourceArchive)
+        if (archived.item.kind === "Reference" && item.references.includes(archived.item.id) &&
+            !archived.links.includes(item.id)) archived.links.push(item.id);
+      item.references = item.references.filter(id => resourcesOf("Reference").some(r => r.id === id));
+    } else {
+      const archivedSkills = db.resourceArchive.map(entry => entry.item).filter(entry => entry.kind === "Skill");
+      for (const skill of [...resourcesOf("Skill"), ...archivedSkills])
+        if (links.includes(skill.id) && !skill.references.includes(item.id)) skill.references.push(item.id);
+    }
     db.resources.push(item);
-    for (const r of resourcesOf("Skill"))
-      if (links.includes(r.id) && !r.references.includes(item.id))
-        r.references.push(item.id);
   }
   commit("Restored to Library");
 }
@@ -509,6 +536,13 @@ function libraryEntries() {
             },
           ],
     ),
+    ...(db.workflows ?? []).filter((item) => !item.archived).map((item) => ({
+      name: item.editions.at(-1).name,
+      kind: "Workflow",
+      key: "workflow:" + item.id,
+      action: "openLibraryWorkflow:search:" + item.id,
+      terms: [],
+    })),
     ...(db.resources ?? []).map((r) => ({
       name: r.name,
       kind: r.kind,
@@ -545,4 +579,22 @@ function libraryFavorites() {
     .map((r) => btn(r.action, esc(r.name), "", "border"))
     .join("");
   return links ? '<div class="wrap"><b>Favorites</b>' + links + "</div>" : "";
+}
+
+function libraryWorkflowRows(source) {
+  const management = source === "library" && !cannotEditBoard();
+  const records = db.workflows ?? [];
+  const row = (item) => {
+    const current = item.editions.at(-1);
+    const action = "openLibraryWorkflow:" + source + ":" + item.id;
+    return libraryRow(current.name,
+      `<p class="muted">Edition ${current.edition}${item.archived ? " · Archived" : ""}</p>`,
+      btn(action, management && !item.archived ? "Edit workflow" : "Open workflow", "", "border") +
+      (item.archived ? "" : favoriteButton("workflow:" + item.id)) +
+      (management ? btn("toggleLibraryWorkflow:" + item.id, item.archived ? "Restore" : "Archive") : ""));
+  };
+  const active = records.filter(item => !item.archived).map(row).join("");
+  const archive = management ? records.filter(item => item.archived) : [];
+  return (active || empty("No workflows yet. Create one in Library.")) +
+    (archive.length ? `<details class="project-guide"><summary>Archive (${archive.length})</summary>${archive.map(row).join("")}</details>` : "");
 }

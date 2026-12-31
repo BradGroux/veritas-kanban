@@ -110,6 +110,16 @@ Install the Claude Code CLI and sign in with `claude` on your Mac. Check `claude
 
 VERITAS passes the task to the installed client through standard input. Claude can read, search and edit files in a disposable checkout. Shell tools, hooks and MCP servers are disabled. VERITAS runs the selected verification command separately and records the patch and test output in Results. The client uses its own login and account limits.
 
+### Google Antigravity
+
+Install the [official Antigravity CLI](https://antigravity.google/docs/getting-started/) and sign into your Google account in `agy`. On the Mac, update the VERITAS coding action and choose **Google Antigravity** under **Assign coding work**. The action starts the CLI using its existing sign-in. It does not supply a Gemini API key. Use the setup check to confirm the CLI and verification command are installed. The sign-in is checked by the CLI when the assignment runs.
+
+VERITAS hands the assignment to Antigravity over the [Agent Client Protocol](https://antigravity.google/docs/ide/extensions/acp/). It prepares a separate checkout and runs the selected verification command after the agent finishes. Use a trusted CLI installation and review the outgoing assignment before approving it. Results include the patch and test output.
+
+In Personal Board Chat, choose **Google Antigravity**, review the message and select **Send via Antigravity**. Chat starts a new CLI turn in an empty temporary directory. It shares the reviewed context and conversation with the signed-in Google account.
+
+For direct Gemini API chat in a shared workspace, see [Connect Google for Gemini](WORKSPACE-CHAT-AND-WORKFLOWS.md#connect-google-for-gemini).
+
 ### Updating and checking the installed action
 
 If you use a Node version manager, select the version you want and check `node -v`, `npm -v` and `command -v node` before installing. Choose an absolute executable path without spaces or colons. The installation records the Node path. Changing versions in a new Terminal window won’t update that path. Reinstall the action before removing the old version. For a project with its own Node requirement, make sure the selected version also supports the project.
@@ -206,6 +216,8 @@ Choose `node --test`, `npm test`, `swift test` or `python3 -m unittest discover`
 If the task or original checkout changes, retry against the latest revision. Split patches over 200 KB. The action keeps the last 6,000 UTF-16 units of test output and times out after ten minutes. Each result file must fit within 256 KiB. Check the available space under **Run limits** before retrying a storage failure. To disable it, remove `veritas-run` from `~/Library/Application Scripts/io.digitalmeld.veritas.mac/`. Remove only the associated runner directories you installed.
 
 ## Chat, built-in tools and server connections
+
+To offer an opt-in model to team members, see [Workspace Chat and Library workflows](WORKSPACE-CHAT-AND-WORKFLOWS.md).
 
 | Choice | Setup and scope |
 | --- | --- |

@@ -96,6 +96,12 @@ for (const team of [true, false])
     await p.evaluate(() => go('library', 1));
     await press('startSop:3');
     await p.locator('.screen [name=projectId]').selectOption('1');
+    await p.getByLabel('Product', { exact: true }).fill('{{text:Injected}}');
+    await p.getByLabel('Units', { exact: true }).fill('24');
+    await p.getByLabel('Deadline', { exact: true }).fill('2027-01-04');
+    await submit();
+    await p.getByText('Check the recipe inputs and preview the checklist.', { exact: true }).waitFor();
+    assert.equal(await p.evaluate(() => db.tasks.length), 1);
     for (const [name, value] of [
       ['Product', 'Desk'],
       ['Units', '24'],

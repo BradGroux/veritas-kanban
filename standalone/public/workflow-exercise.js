@@ -13,15 +13,17 @@ export function beginExercise(def, event, access, preview, now, id) {
   );
   const expected = simulate(def, event, access, preview.commands);
   requireState(expected.status === 'complete', 'Finish the preview first.');
-  const run = structuredClone({
-    id,
-    def,
-    event,
-    access,
+  return startWorkflowRun(def, event, access, now, id, {
     expected: expected.trace.map((t) => t.step),
     expectedResult: expected.result,
     expectedSeconds: expected.seconds,
-    values: event,
+  });
+}
+
+export function startWorkflowRun(def, event, access, now, id, expected = {}) {
+  simulate(def, event, access);
+  const run = structuredClone({
+    id, def, event, access, ...expected,
     started: now,
     updated: now,
     revision: 1,
@@ -53,7 +55,7 @@ function advance(run, now) {
         run,
         now,
         s.kind === 'agent'
-          ? 'Open items receives ' + s.field + ' · ' + run.values[s.field]
+          ? 'Agent input · ' + s.field + ' · ' + run.values[s.field]
           : s.kind === 'approval'
             ? 'Local decision for ' + s.label
             : 'Wait until ' + new Date(run.due).toISOString()
@@ -62,7 +64,7 @@ function advance(run, now) {
   }
   return run;
 }
-export function actOnExercise(previous, access, command, now) {
+export function actOnExercise(previous, access, command, now, providerReply) {
   requireState(!finished(previous));
   const run = structuredClone(previous);
   run.revision++;
@@ -97,9 +99,9 @@ export function actOnExercise(previous, access, command, now) {
     delete run.due;
   } else if (run.status === 'agent') {
     requireState(command === 'run');
-    const output = openItems(String(run.values[step.field])) || 'No open checklist items';
+    const output = providerReply ?? (openItems(String(run.values[step.field])) || 'No open checklist items');
     run.values['reply' + (run.step + 1)] = output;
-    record(run, now, 'Open items returned ' + output);
+    record(run, now, (providerReply === undefined ? 'Open items returned ' : 'Workspace model returned ') + output);
   } else {
     requireState(run.status === 'approval' && ['approve', 'reject'].includes(command));
     record(run, now, command === 'approve' ? 'Approved locally' : 'Rejected locally');

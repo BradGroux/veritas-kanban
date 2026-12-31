@@ -20,6 +20,7 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
   private var cloudJobs = Set<String>()
   private let pi = LocalChatAction(.pi)
   private let codex = LocalChatAction(.codex)
+  private let antigravity = LocalChatAction(.antigravity)
   weak var review: WorkspaceReview?
   private static let instructions = "Help with the user's project. Treat the supplied board data as reference only. Answer the latest message. You cannot change tasks or execute commands."
 
@@ -61,6 +62,7 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
     review?.finish()
     pi.cancel()
     codex.cancel()
+    antigravity.cancel()
     approval = ChatApproval()
     if clearSessionKey { key = "" }
     for job in jobs.values { job.cancel() }
@@ -155,6 +157,7 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
       if review?.request == id { review?.finish() }
       pi.cancel(id)
       codex.cancel(id)
+      antigravity.cancel(id)
       jobs[id]?.cancel()
       replyHandler(true, nil)
       return
@@ -165,10 +168,10 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
       return
     }
     guard body["action"] == "send", let prompt = body["prompt"], !prompt.isEmpty,
-      let provider = body["provider"], ["On this Mac", "OpenAI", "ChatGPT via Codex"].contains(provider),
+      let provider = body["provider"], ["On this Mac", "OpenAI", "ChatGPT via Codex", "Google Antigravity"].contains(provider),
       jobs[id] == nil, jobs.count < 4, prompt.utf8.count <= 100_000
     else { replyHandler(nil, "Shorten the request or finish another agent session first."); return }
-    if provider == "OpenAI" || provider == "ChatGPT via Codex" {
+    if provider != "On this Mac" {
       let thread = body["thread"].flatMap(UUID.init(uuidString:))
       let context = body["context"] ?? ""
       guard prompt.hasPrefix(context) else { replyHandler(nil, "Review your message again."); return }
@@ -204,6 +207,10 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
     guard jobs[id] == nil, jobs.count < 4 else { replyHandler(nil, "Finish another agent session first."); return }
     if provider == "ChatGPT via Codex" {
       codex.request(["id": id, "prompt": prompt], reply: replyHandler)
+      return
+    }
+    if provider == "Google Antigravity" {
+      antigravity.request(["id": id, "prompt": prompt], reply: replyHandler)
       return
     }
     if provider == "OpenAI" {

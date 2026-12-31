@@ -29,7 +29,8 @@ const policy = z.strictObject({
     })
     .optional(),
   source: z.strictObject({ type: id, map: z.record(id, id) }).optional(),
-});
+  libraryAction: amount.optional(),
+}).refine(p => p.libraryAction === undefined || p.action === "work.run");
 const submission = z.strictObject({
   key: id,
   project: id,
@@ -400,6 +401,17 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
       return !!row && !!JSON.parse(row.policy).subscription?.history.some(
         item => String(item.seq) === match[2]
       );
+    },
+    workflowReceipts(grantId, actor, after) {
+      return sql.prepare(`SELECT j.id, j.result FROM connection_jobs j
+        JOIN connection_inputs i ON i.workspace=j.workspace AND i.job=j.id
+        WHERE j.workspace=? AND j.grantId=? AND j.status='succeeded'
+          AND json_extract(i.payload,'$.approver')=?
+          AND json_extract(i.payload,'$.decision.actor')=?
+          AND json_extract(i.payload,'$.decision.choice')='approve'
+          AND json_extract(i.payload,'$.decision.at')>?
+        ORDER BY json_extract(i.payload,'$.decision.at'), j.seq`
+      ).iterate(workspace, grantId, actor, actor, after);
     },
     approvals(actor, { project, urgent, before = Number.MAX_SAFE_INTEGER }) {
       requireThat(owner(actor) === true, 'Owner required.');

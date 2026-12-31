@@ -17,6 +17,7 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
     ("pi-cli", "Pi (ChatGPT)"),
     ("copilot", "GitHub Copilot"),
     ("grok-build", "Grok Build"),
+    ("antigravity", "Google Antigravity"),
     ("buzz-agent", "Buzz Agent CLI"),
     ("buzz-goose", "Buzz Desktop · Goose with Codex"),
     ("acp-stdio", "Custom ACP"),

@@ -1,3 +1,4 @@
+import { validWorkflowRecord } from './public/automation.js';
 import {startStream,journalPage} from './connection-events.js';
 import {noteError} from './public/work-notes.js';
 import {galleryError} from './public/collection.js';
@@ -123,7 +124,8 @@ const tool = z.object({
   failure: text.max(4000).optional(),
   effect: z.enum(["Read only", "Create or update", "Send or publish", "Delete"]).optional(),
   approval: z.enum(["Ask before each use", "No approval for reads"]).optional(),
-}).refine(t => t.approval !== "No approval for reads" || t.effect === "Read only");
+  runner: z.literal("checklist.open").optional(),
+}).refine(t => (!t.runner && t.approval !== "No approval for reads") || t.effect === "Read only");
 const snapshot = z.looseObject({
   name: text,
   steps: z.array(text),
@@ -312,6 +314,7 @@ const shared = z
     actions: z.array(tool).optional(),
     removedActions: z.array(index).optional(),
     resources:z.array(resource).optional(),
+    workflows: z.array(z.unknown().refine(validWorkflowRecord)).max(100).optional(),
     resourceArchive:z.array(z.object({item:resource,links:z.array(z.uuid())})).optional(),
     templateArchive:z.array(template).optional(),
     sops: z.array(procedure).optional(),
@@ -397,7 +400,14 @@ const personal = z.object({
         task: index.optional(),
         unread: z.boolean().optional(),
         messages: z.array(
-          z.looseObject({ author: text, body: text, time: text }),
+          z.looseObject({
+            author: text,
+            body: text,
+            time: text,
+            proposedTask: text.max(120).optional(),
+            proposedTitle: z.strictObject({ task: index, before: text, after: text.trim().min(1).max(120) }).optional(),
+            proposedProcedure: z.strictObject({ index, name: text, edition: index }).optional(),
+          }),
         ),
       }),
     )
@@ -1191,6 +1201,7 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
             ...(saved.resourceArchive?{resourceArchive:saved.resourceArchive}:{}),
             ...(saved.templateArchive?{templateArchive:saved.templateArchive}:{}),
             ...(saved.resources ? {resources: saved.resources} : {}),
+            ...(saved.workflows ? {workflows: saved.workflows} : {}),
             ...(saved.removedActions ? { removedActions: saved.removedActions } : {}),
             ...(saved.workNotes ? {workNotes:saved.workNotes} : {}),
             ...(saved.gallery ? {gallery:saved.gallery} : {}),
@@ -1317,6 +1328,18 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
         );
       const gateIssue = gateError(old, content, directory, u);
       check(!gateIssue, gateIssue);
+      const previousWorkflows = old?.workflows ?? [];
+      const nextWorkflows = content.workflows ?? [];
+      if (!equal(previousWorkflows, nextWorkflows)) {
+        check(!["viewer", "reviewer"].includes(u.role), "Workflow editing is unavailable.", 403);
+        check(new Set(nextWorkflows.map(workflow => workflow.id)).size === nextWorkflows.length,
+          "Workflow identifiers must be unique.");
+        for (const previous of previousWorkflows) {
+          const next = nextWorkflows.find(workflow => workflow.id === previous.id);
+          check(next && equal(previous.editions, next.editions.slice(0, previous.editions.length)),
+            "Workflow editions changed. Reload and try again.", 409);
+        }
+      }
       const versionError = playbookError(old, content, u.id, u.slot);
       check(!versionError, versionError);
       const issueError = importError(old, content);
@@ -2040,6 +2063,12 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
       }
     },
     read,
+    workflowContext(actor) {
+      return {
+        role: get("SELECT role FROM users WHERE id=?", actor)?.role,
+        board: JSON.parse(board().data),
+      };
+    },
     taskThread(user, thread, id) {
       return this.taskThreads(user, id).includes(thread);
     },
