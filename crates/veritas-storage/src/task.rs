@@ -1,6 +1,12 @@
 //! Isolated native task preview. These tables do not open or migrate a Node workspace.
 
+pub mod collaboration;
+mod commands;
 pub mod feed;
+pub mod jobs;
+mod reports;
+pub use commands::Command;
+use veritas_core::board;
 mod records;
 pub use records::{StandaloneSnapshot, read_standalone_snapshot};
 mod edits;
@@ -20,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
-use veritas_core::task::{changes, validate_workspace_change};
+use veritas_core::task::changes;
 
 use crate::{
     APPLICATION_ID, DATABASE, Error, Store, VERSION, connect, private_file_exists, reject_legacy,
@@ -42,6 +48,7 @@ CREATE TABLE IF NOT EXISTS preview_stream (epoch TEXT PRIMARY KEY) STRICT;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TaskError {
     Storage(Error),
+    Board(u16, String),
     AlreadySetup,
     Unauthenticated,
     Conflict,
@@ -55,6 +62,7 @@ pub enum TaskError {
 impl fmt::Display for TaskError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Board(_, message) => formatter.write_str(message),
             Self::Storage(error) => fmt::Display::fmt(error, formatter),
             Self::AlreadySetup => formatter.write_str("This workspace already has an owner."),
             Self::Unauthenticated => formatter.write_str("Sign in again."),
@@ -85,6 +93,9 @@ impl From<rusqlite::Error> for TaskError {
 }
 
 pub struct Snapshot {
+    pub room_unread: Value,
+    pub task_unread: Value,
+    pub chat_revision: i64,
     pub revision: i64,
     pub version: i64,
     pub cursor: i64,
@@ -135,6 +146,8 @@ impl Store {
         records::initialize(&tx)?;
         identity::initialize(&tx)?;
         team::initialize(&tx)?;
+        collaboration::initialize(&tx)?;
+        jobs::initialize(&tx)?;
         if tx.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))? < VERSION {
             tx.pragma_update(None, "user_version", VERSION)?;
         }
@@ -178,7 +191,12 @@ impl Store {
             )
             .optional()?
             .ok_or(TaskError::Unauthenticated)?;
+        let shared = records::read(&tx)?;
+        let rooms = collaboration::summary(&tx, actor, shared.as_ref())?;
         Ok(Snapshot {
+            room_unread: rooms.unread,
+            task_unread: rooms.threads,
+            chat_revision: collaboration::revision(&tx)?,
             revision,
             version,
             cursor,
@@ -186,7 +204,7 @@ impl Store {
             invites: identity::invitations(&tx, &current.role, now)?,
             team: identity::state_team(&tx)?,
             actor: current,
-            shared: records::read(&tx)?,
+            shared,
             prefs: decode_json(&prefs)?,
         })
     }
@@ -264,9 +282,28 @@ impl Store {
         }
         let old_board = records::read(&tx)?;
         let old_prefs = decode_json(&prefs)?;
-        let (board, prefs, next_name) = match input {
+        let people = commands::people(&identity::accounts(&tx)?);
+        let validated_by_command = matches!(&input, Edit::Command(_));
+        let (mut board, mut prefs, next_name) = match input {
+            Edit::Command(command) => {
+                if !veritas_core::access::allowed(&current.role, "edit") {
+                    return Err(TaskError::Denied("Editing access required."));
+                }
+                let board = board::apply(
+                    old_board.as_ref(),
+                    &command.body,
+                    &people,
+                    current.slot,
+                    now,
+                )?;
+                (board, old_prefs, name.clone())
+            }
             Edit::Save(save) => {
-                let (board, prefs) = split_board(&old_prefs, save.data)?;
+                let (mut board, mut prefs) = split_board(&old_prefs, save.data.clone())?;
+                board::preserve_omitted(old_board.as_ref(), &mut board, &current.role)?;
+                collaboration::save_preferences(
+                    &current, &old_prefs, &mut prefs, &board, &save.data,
+                )?;
                 (board, prefs, display_name(&save.name)?.to_owned())
             }
             Edit::Restore(restore) => {
@@ -280,12 +317,11 @@ impl Store {
                 )
             }
         };
+        if !validated_by_command {
+            board::validate(old_board.as_ref(), &mut board, &people, current.slot, now)?;
+        }
+        board::prune_pins(&mut prefs, &board);
         identity::authorize_board(&current, old_board.as_ref(), &board)?;
-        let members = tx.query_row("SELECT count(*) FROM preview_accounts", [], |row| {
-            row.get(0)
-        })?;
-        validate_workspace_change(old_board.as_ref(), &board, members)
-            .map_err(|_| TaskError::InvalidInput("Check the task and board fields."))?;
         let next_version = increment(version)?;
         let mut next_revision = revision;
         if old_board.as_ref() != Some(&board) || name != next_name {
@@ -319,6 +355,9 @@ impl Store {
             "UPDATE preview_accounts SET name = ?1, prefs = ?2, version = ?3 WHERE id = ?4",
             params![next_name, prefs.to_string(), next_version, actor_id],
         )?;
+        if next_revision != revision && old_board.is_some() {
+            collaboration::notify_board(&tx, &current, &board, old_board.as_ref())?;
+        }
         let receipt = Receipt {
             revision: next_revision,
             version: next_version,
@@ -476,16 +515,11 @@ fn decode_json(raw: &str) -> Result<Value, TaskError> {
 }
 
 fn split_board(old_prefs: &Value, data: Value) -> Result<(Value, Value), TaskError> {
+    let prefs = board::preferences(old_prefs, &data)?;
     let Value::Object(data) = data else {
         return Err(TaskError::InvalidInput("Check the task and board fields."));
     };
     let mut board = serde_json::Map::new();
-    let mut prefs = old_prefs
-        .as_object()
-        .ok_or(Error::StoreUnavailable)?
-        .clone();
-    // A full save omits the draft after the task is created.
-    prefs.remove("taskDraft");
     for (key, mut value) in data {
         match key.as_str() {
             "projects" | "types" | "templates" | "messages" | "tasks" | "demoIds" | "order"
@@ -509,21 +543,10 @@ fn split_board(old_prefs: &Value, data: Value) -> Result<(Value, Value), TaskErr
                 }
                 board.insert(key, value);
             }
-            "dark" | "systemTheme" | "notify" | "hideDemos" | "hideHelp" | "collapsed"
-                if value.is_boolean() =>
-            {
-                prefs.insert(key, value);
-            }
-            "views" | "pins" if value.is_array() => {
-                prefs.insert(key, value);
-            }
-            "boardDefaults" | "projectViews" | "taskDraft" if value.is_object() => {
-                prefs.insert(key, value);
-            }
             _ => {}
         }
     }
-    Ok((Value::Object(board), Value::Object(prefs)))
+    Ok((Value::Object(board), prefs))
 }
 
 #[cfg(test)]

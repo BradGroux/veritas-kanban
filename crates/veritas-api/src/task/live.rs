@@ -164,9 +164,12 @@ async fn live(preview: Preview, mut socket: WebSocket, hash: String, actor: Acto
             close(&mut socket, 4403, "Access changed").await;
             return;
         }
-        let version = (state.revision, state.version);
+        let version = (state.revision, state.version, state.chat_revision);
         if last != Some(version) {
-            let frame = json!({"revision":state.revision,"version":state.version});
+            let mut frame = json!({"revision":state.revision,"version":state.version});
+            if state.chat_revision > 0 {
+                frame["chat"] = json!(state.chat_revision);
+            }
             if socket
                 .send(Message::Text(frame.to_string().into()))
                 .await

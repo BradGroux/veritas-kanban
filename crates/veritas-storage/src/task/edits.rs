@@ -12,12 +12,14 @@ pub struct Restore {
 
 pub(super) enum Edit {
     Save(Save),
+    Command(Command),
     Restore(Restore),
 }
 
 impl Edit {
     pub(super) fn base(&self) -> (i64, i64, Uuid) {
         match self {
+            Self::Command(v) => (v.revision, v.version, v.mutation),
             Self::Save(v) => (v.revision, v.version, v.mutation),
             Self::Restore(v) => (v.revision, v.version, v.mutation),
         }
@@ -30,6 +32,11 @@ impl Edit {
                 let mut normalized = input.clone();
                 normalized.data.sort_all_objects();
                 serde_json::to_vec(&normalized)
+            }
+            Self::Command(input) => {
+                let mut normalized = input.body.clone();
+                normalized.sort_all_objects();
+                serde_json::to_vec(&("board-command", normalized))
             }
             Self::Restore(input) => serde_json::to_vec(&("restore-field", input)),
         }

@@ -16,7 +16,7 @@ use tokio::{
     signal::unix::{SignalKind, signal},
 };
 
-const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk reset USER\n       vk --version";
+const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk reset USER\n       vk worker stdio\n       vk --version";
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = env::args_os().skip(1).collect();
@@ -28,6 +28,10 @@ fn main() -> ExitCode {
         [flag] if flag == "--help" || flag == "-h" => {
             println!("{HELP}");
             Ok(())
+        }
+        [command, transport] if command == "worker" && transport == "stdio" => {
+            veritas_worker::run_stdio(io::stdin().lock(), io::stdout().lock())
+                .map_err(|_| "Cannot process worker packet.")
         }
         [command, flags @ ..] if command == "serve" => {
             config::parse(flags, |name| env::var_os(name)).and_then(start)

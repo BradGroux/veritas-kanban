@@ -40,6 +40,22 @@ fn old_copy_cannot_reissue_spent_credentials_or_resume_queued_work() {
     live.reserve_operation(queued, "old-session", false, 3)
         .unwrap();
 
+    use crate::task::jobs::{Owner, WorkerAuth, WorkerKind};
+    let manager = Owner {
+        actor,
+        session: "old-session",
+    };
+    let digest = "b".repeat(64);
+    let worker = live
+        .job_enroll(manager, 3, WorkerKind::Remote, Some(&digest))
+        .unwrap();
+    live.job_set_paused(manager, 3, false).unwrap();
+    let worker_auth = WorkerAuth::Remote {
+        workspace,
+        worker,
+        digest: &digest,
+    };
+    assert!(live.job_claim(worker_auth, 3).unwrap().is_none());
     let archive = tempfile::tempdir().unwrap();
     let path = archive.path().canonicalize().unwrap().join(DATABASE);
     OpenOptions::new()
@@ -93,10 +109,19 @@ fn old_copy_cannot_reissue_spent_credentials_or_resume_queued_work() {
     );
     assert!(restored.agent_summary("agent-digest", 7).is_err());
     assert!(restored.claim_operation(queued, 7).is_err());
+    assert!(matches!(
+        restored.job_claim(worker_auth, 7),
+        Err(TaskError::Denied(_))
+    ));
     assert!(live.preview_session("new-session", 7).unwrap().is_some());
     let db = restored
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap();
+    assert!(
+        db.query_row("SELECT paused FROM native_worker_control", [], |r| r
+            .get::<_, bool>(0))
+            .unwrap()
+    );
     assert_eq!(
         db.query_row(
             "SELECT count(*) FROM preview_accounts WHERE role='owner'",
@@ -176,5 +201,30 @@ fn interrupted_enrollment_and_recovery_leave_one_retryable_owner() {
             .map(|r| r.action.as_str())
             .collect::<Vec<_>>(),
         ["enroll", "recover"]
+    );
+}
+
+#[test]
+fn browser_sessions_keep_only_coarse_device_labels() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    store.preview_workspace().unwrap();
+    let owner = store
+        .for_browser("Windows Chrome Safari Edg fictional-detail")
+        .preview_setup("owner", "Owner", "phc", "session", 10000)
+        .unwrap();
+    let rows = store
+        .preview_browser_sessions(owner.id, "session", 1)
+        .unwrap();
+    assert_eq!(rows[0].client, "Edge on Windows");
+    assert_eq!(
+        store
+            .for_browser("iPhone CriOS Safari private")
+            .client_label,
+        "Chrome on iOS"
+    );
+    assert_eq!(
+        store.for_browser("unrecognized raw header").client_label,
+        "Browser"
     );
 }

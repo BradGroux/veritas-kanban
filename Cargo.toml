@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/veritas-core", "crates/veritas-storage", "crates/veritas-api", "crates/veritas-cli"]
+members = ["crates/veritas-core", "crates/veritas-storage", "crates/veritas-api", "crates/veritas-cli", "crates/veritas-worker"]
 
 [workspace.package]
 version = "7.0.0"
@@ -9,6 +9,7 @@ rust-version = "1.100"
 license = "MIT"
 
 [workspace.dependencies]
+veritas-worker = { path = "crates/veritas-worker" }
 veritas-core = { path = "crates/veritas-core" }
 veritas-storage = { path = "crates/veritas-storage" }
 veritas-api = { path = "crates/veritas-api" }

@@ -2,7 +2,10 @@
 
 mod admin;
 mod auth;
+mod board;
+mod collaboration;
 mod feed;
+mod jobs;
 mod live;
 mod restore;
 mod tokens;
@@ -57,6 +60,10 @@ pub fn router(
         auth: auth::Security::default(),
     };
     Router::new()
+        .merge(collaboration::routes())
+        .merge(board::routes())
+        .route("/api/native/jobs", post(jobs::owner))
+        .route("/api/native/worker", post(jobs::worker))
         .route("/api/state", get(state))
         .route("/api/setup", post(auth::setup))
         .route("/api/join", post(auth::join))
@@ -114,6 +121,10 @@ const UNAVAILABLE: ApiError = ApiError(
 impl From<TaskError> for ApiError {
     fn from(error: TaskError) -> Self {
         match error {
+            TaskError::Board(status, _) => ApiError(
+                StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_REQUEST),
+                "Check the board change.",
+            ),
             TaskError::Storage(_) => UNAVAILABLE,
             TaskError::AlreadySetup => {
                 ApiError(StatusCode::CONFLICT, "This workspace already has an owner.")
@@ -234,6 +245,17 @@ async fn authorize_request(
             "Caller grants require the local caller endpoint.",
         ),
     ] {
+        if name == "x-veritas-worker"
+            && path == "/api/native/worker"
+            && !remote
+            && request.method() == Method::POST
+            && request.uri().query().is_none()
+            && !headers.contains_key(header::COOKIE)
+            && !headers.contains_key(header::UPGRADE)
+            && !headers.contains_key("x-veritas-user")
+        {
+            continue;
+        }
         if headers.contains_key(name) {
             return Err(ApiError(StatusCode::FORBIDDEN, error));
         }
@@ -402,7 +424,7 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
                 "slot": state.actor.slot,
                 "revision": state.revision, "version": state.version,
                 "accounts": accounts, "invites": state.invites, "shared": state.shared,
-                "roomUnread": {}, "taskUnread": {}, "prefs": state.prefs,
+                "roomUnread": state.room_unread, "taskUnread": state.task_unread, "prefs": state.prefs,
                 "saveBytes": preview.save_limit,
                 "local": state.team.is_none() && !remote(&preview, &headers),
                 "remoteLogin": state.team.is_some() && preview.team_origin.is_some(),

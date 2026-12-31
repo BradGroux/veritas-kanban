@@ -333,6 +333,7 @@ pub(super) fn touch(db: &Connection, hash: &str, now: i64) -> Result<(), TaskErr
 }
 
 fn issue(
+    client: &str,
     db: &Connection,
     actor: Uuid,
     digest: &str,
@@ -344,15 +345,16 @@ fn issue(
     }
     let expires = expires.min(now.saturating_add(HARD_LIFETIME));
     if db.execute(
-        "INSERT INTO preview_sessions(digest,id,actor,credential,idle,expires)
-         SELECT ?1,?2,id,credential,?3,?4 FROM preview_accounts
+        "INSERT INTO preview_sessions(digest,id,actor,credential,idle,expires,client)
+         SELECT ?1,?2,id,credential,?3,?4,?6 FROM preview_accounts
          WHERE id=?5 AND role<>'removed' AND password_hash IS NOT NULL",
         params![
             digest,
             Uuid::new_v4().to_string(),
             now.saturating_add(DAY),
             expires,
-            actor.to_string()
+            actor.to_string(),
+            client
         ],
     )? != 1
     {
@@ -417,6 +419,37 @@ fn replace_credentials(
 }
 
 impl Store {
+    /// Construct a request-local handle containing only recognizable labels.
+    pub fn for_browser(&self, user_agent: &str) -> Self {
+        let browser = [
+            ("Edg", "Edge"),
+            ("Firefox", "Firefox"),
+            ("FxiOS", "Firefox"),
+            ("Chrome", "Chrome"),
+            ("CriOS", "Chrome"),
+            ("Safari", "Safari"),
+        ]
+        .into_iter()
+        .find_map(|(needle, label)| user_agent.contains(needle).then_some(label))
+        .unwrap_or("Browser");
+        let platform = [
+            ("iPhone", "iOS"),
+            ("iPad", "iOS"),
+            ("Android", "Android"),
+            ("Macintosh", "Mac"),
+            ("Windows", "Windows"),
+            ("Linux", "Linux"),
+        ]
+        .into_iter()
+        .find_map(|(needle, label)| user_agent.contains(needle).then_some(label));
+        Self {
+            directory: self.directory.clone(),
+            client_label: platform
+                .map(|p| format!("{browser} on {p}"))
+                .unwrap_or_else(|| browser.to_owned()),
+        }
+    }
+
     pub fn preview_team(&self) -> Result<Option<Team>, TaskError> {
         team(&self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?)
     }
@@ -504,7 +537,7 @@ impl Store {
             return Err(TaskError::AlreadySetup);
         }
         new_account(&tx, &actor, Some(password), recovery)?;
-        issue(&tx, actor.id, hash, now, expires)?;
+        issue(&self.client_label, &tx, actor.id, hash, now, expires)?;
         audit(
             &tx,
             &actor.id.to_string(),
@@ -611,7 +644,7 @@ impl Store {
         if !matches {
             return Err(TaskError::Denied("Incorrect username or password."));
         }
-        issue(&tx, actor, hash, now, expires)?;
+        issue(&self.client_label, &tx, actor, hash, now, expires)?;
         if let Some(prior) = prior.filter(|value| *value != hash) {
             tx.execute("DELETE FROM preview_sessions WHERE digest=?1", [prior])?;
         }
@@ -648,7 +681,7 @@ impl Store {
     #[cfg(test)]
     pub fn preview_sign_in(&self, actor: Uuid, hash: &str, expires: i64) -> Result<(), TaskError> {
         let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        issue(&db, actor, hash, 0, expires)
+        issue(&self.client_label, &db, actor, hash, 0, expires)
     }
 
     pub fn preview_auth_denied(&self, now: i64) -> Result<(), TaskError> {
@@ -712,7 +745,7 @@ impl Store {
             return Err(TaskError::Denied("Current password is incorrect."));
         }
         replace_credentials(&tx, actor, Some(password), None, true)?;
-        issue(&tx, actor, new_hash, now, expires)?;
+        issue(&self.client_label, &tx, actor, new_hash, now, expires)?;
         audit(
             &tx,
             &actor.to_string(),
@@ -747,7 +780,7 @@ impl Store {
             .ok_or(TaskError::Denied("Invalid username or recovery key."))?;
         let actor = user.actor;
         replace_credentials(&tx, actor.id, Some(password), Some(recovery), false)?;
-        issue(&tx, actor.id, hash, now, expires)?;
+        issue(&self.client_label, &tx, actor.id, hash, now, expires)?;
         audit(
             &tx,
             &actor.id.to_string(),
@@ -860,7 +893,14 @@ impl Store {
                 .session_hash
                 .as_deref()
                 .ok_or(TaskError::Unauthenticated)?;
-            issue(&tx, actor.id, hash, input.now, input.hard_expires)?;
+            issue(
+                &self.client_label,
+                &tx,
+                actor.id,
+                hash,
+                input.now,
+                input.hard_expires,
+            )?;
         }
         audit(
             &tx,

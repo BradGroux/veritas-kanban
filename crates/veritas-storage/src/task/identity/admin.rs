@@ -276,11 +276,14 @@ impl Store {
                 if !matches!(role.as_str(), "admin" | "member" | "reviewer" | "viewer") {
                     return Err(TaskError::InvalidInput("Choose a workspace role."));
                 }
-                member(&tx, actor.id, id, previous.as_deref())?;
+                let current = member(&tx, actor.id, id, previous.as_deref())?;
                 tx.execute(
                     "UPDATE preview_accounts SET role=?2 WHERE id=?1",
                     params![id.to_string(), role],
                 )?;
+                if role == "viewer" && current.role != "viewer" {
+                    crate::task::collaboration::prune_member_inbox(&tx, id)?;
+                }
                 bump(&tx)?;
                 id
             }

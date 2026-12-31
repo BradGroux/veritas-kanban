@@ -116,10 +116,15 @@ function observe(page, routes) {
   });
   page.on('websocket', socket => {
     if (!new URL(socket.url()).pathname.startsWith('/live/')) return;
-    const connection = ++sockets;
+    // Chrome reports attempted WebSockets before a handshake. An attempt
+    // during SIGKILL downtime cannot provide a revision or count as a resume.
+    let connection;
     socket.on('framereceived', ({ payload }) => {
       const frame = JSON.parse(payload.toString());
-      if (Number.isSafeInteger(frame.revision)) frames.push({ connection, frame });
+      if (Number.isSafeInteger(frame.revision)) {
+        connection ??= ++sockets;
+        frames.push({ connection, frame });
+      }
     });
   });
   return {
@@ -401,7 +406,7 @@ async function capture(browser, root, binary) {
     assert.equal(await losingDialog.getByLabel('Use my title').isVisible(), true);
     assert.ok((await losingDialog.innerText()).includes(losingTitle), 'Unsent draft must survive reconnect');
     await fixture.sample('replayed');
-    const reconnectFrames = winningSocket.frames.filter(row => row.connection === 2);
+    const reconnectFrames = winningSocket.frames.filter(row => row.connection >= 2);
     assert.deepEqual(reconnectFrames.map(row => row.frame), [reconnect]);
     fixture.metrics.requestsMs = {
       starter: starter.ms, draft: draft.ms, create: created.ms, edit: edited.ms,

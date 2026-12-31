@@ -15,7 +15,7 @@ use rusqlite::{Connection, ErrorCode, OpenFlags};
 const DATABASE: &str = "veritas-rust.sqlite";
 const LEGACY_MARKERS: [&str; 2] = ["veritas.sqlite", "team-plan.json"];
 const APPLICATION_ID: i64 = 0x5652_4b53;
-const VERSION: i64 = 3;
+const VERSION: i64 = 4;
 const BUSY_TIMEOUT: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -51,6 +51,7 @@ impl std::error::Error for Error {}
 /// read-only connection with a bounded busy wait.
 #[derive(Clone)]
 pub struct Store {
+    client_label: String,
     directory: PathBuf,
 }
 
@@ -65,7 +66,10 @@ impl Store {
         let directory = directory
             .canonicalize()
             .map_err(|_| Error::DirectoryUnavailable)?;
-        let store = Self { directory };
+        let store = Self {
+            directory,
+            client_label: "Browser".into(),
+        };
         reject_legacy(&store.directory)?;
 
         let path = store.directory.join(DATABASE);

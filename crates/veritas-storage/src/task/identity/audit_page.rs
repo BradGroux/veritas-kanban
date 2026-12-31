@@ -63,12 +63,15 @@ impl Store {
         let mut statement=tx.prepare(
             "WITH events AS (
                 SELECT at,printf('a%020d',seq) AS key,actor,action,target,'access' AS category,
-                  NULL AS revision,NULL AS origin,NULL AS delta FROM preview_identity_audit
+                  NULL AS revision,NULL AS origin,NULL AS delta,NULL AS project FROM preview_identity_audit
                 UNION ALL
                 SELECT at,printf('t%020d',seq),actor,CASE WHEN created THEN 'created' ELSE 'edited' END,
-                  task,'tasks',revision,'human',delta FROM preview_journal
+                  task,'tasks',revision,'human',delta,NULL FROM preview_journal
+                UNION ALL
+                SELECT at,printf('m%020d',seq),actor,'posted',task,'messages',NULL,NULL,NULL,project
+                  FROM preview_room_messages
             )
-            SELECT at,key,actor,action,target,category,revision,origin,delta FROM events
+            SELECT at,key,actor,action,target,category,revision,origin,delta,project FROM events
              WHERE (?1='' OR actor=?1) AND (?2='' OR category=?2)
                AND (?3 IS NULL OR (at,key)<(?3,?4))
              ORDER BY at DESC,key DESC LIMIT 26"
@@ -98,7 +101,7 @@ impl Store {
             let mut item = json!({
                 "at":at,"key":key,"actor":row.get::<_,String>(2)?,"action":row.get::<_,String>(3)?,
                 "target":target,"category":row.get::<_,String>(5)?,"revision":row.get::<_,Option<i64>>(6)?,
-                "origin":row.get::<_,Option<String>>(7)?,"project":null
+                "origin":row.get::<_,Option<String>>(7)?,"project":row.get::<_,Option<i64>>(9)?
             });
             if let Some(delta) = delta {
                 let fields = decode_json(&delta)?;

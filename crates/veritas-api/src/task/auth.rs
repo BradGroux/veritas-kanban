@@ -228,6 +228,15 @@ fn session_response(
     Ok(response)
 }
 
+fn browser(preview: &Preview, headers: &HeaderMap) -> veritas_storage::Store {
+    preview.store.for_browser(
+        headers
+            .get(header::USER_AGENT)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default(),
+    )
+}
+
 pub(super) async fn setup(
     State(preview): State<Preview>,
     headers: HeaderMap,
@@ -254,9 +263,10 @@ pub(super) async fn setup(
         .await?;
     let (recovery, recovery_hash) = new_token()?;
     let (session, session_hash) = new_token()?;
+    let store = browser(&preview, &headers);
     let actor = database(move || {
         let now = now();
-        preview.store.preview_setup_with_recovery(
+        store.preview_setup_with_recovery(
             &username,
             &name,
             &password_hash,
@@ -320,7 +330,7 @@ pub(super) async fn login(
     let (token, hash) = new_token()?;
     let prior = cookie_hash(&headers, workspace);
     let secure = remote(&preview, &headers);
-    let store = preview.store.clone();
+    let store = browser(&preview, &headers);
     let issued = database(move || {
         let now = now();
         store.preview_sign_in_replacing(actor, &expected, &hash, prior.as_deref(), now, expiry(now))
@@ -395,7 +405,7 @@ pub(super) async fn join(
         hard_expires: expiry(now()),
     };
     let joined = database({
-        let store = preview.store.clone();
+        let store = browser(&preview, &headers);
         move || store.preview_join(request)
     })
     .await;
@@ -432,7 +442,7 @@ pub(super) async fn recover(
     let (next_code, next_digest) = new_token()?;
     let (token, session_hash) = new_token()?;
     let secure = remote(&preview, &headers);
-    let store = preview.store.clone();
+    let store = browser(&preview, &headers);
     let recovered = database(move || {
         let now = now();
         store.preview_recover(
@@ -491,7 +501,7 @@ pub(super) async fn change_password(
         ));
     };
     let (token, session_hash) = new_token()?;
-    let store = preview.store.clone();
+    let store = browser(&preview, &headers);
     database(move || {
         let now = now();
         store.preview_change_password(

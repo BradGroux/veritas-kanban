@@ -116,3 +116,40 @@ cmp "$results/reference.json" "$results/native.json"
 Check all 12 directed changes between the four non-owner roles in each workspace. A role change ends the affected live subscription. Removal and password reset revoke the affected sessions. Elevated work checks the current session, role and credential generation before claiming work and accepting output. A later promotion cannot reactivate a withdrawn reservation. Agent tokens return only task counts and expire in 30 days.
 
 The older-copy rehearsal uses the current identity and audit record to invalidate stale credentials, retire sessions, grants and pending invitations, and start a new cursor generation. It requires the same owner, workspace and audit prefix. This is a storage test. Production restore, recovery without a trusted current record, private network qualification, and worker dispatch remain separate gates. Never start a raw backup as a live workspace.
+
+## Compare board work and collaboration
+
+[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences to the task preview. Use disposable data. The first preview start upgrades older native copies to schema 4 after saving the original database. Keep the original file with its matching binary. Never downgrade an upgraded file in place.
+
+The existing browser and typed commands share the same revision, private version and mutation receipts. Board saves preserve omitted fields for older clients. A valid date must exist on the calendar. The task owner and reviewer are workspace members. Neither assignment enrolls a worker. Room messages have their own sequence. Live frames include the latest chat sequence once the first message exists. Session settings store coarse browser and platform labels.
+
+Run the comparisons from the repository root after building the CLI and installing the reference dependencies.
+
+```sh
+node scripts/rust-reference/board.mjs "$PWD/target/debug/vk"
+node scripts/rust-reference/collaboration.mjs "$PWD/target/debug/vk"
+```
+
+The first comparison checks five roles on the same fictional board, including a cross-project move, inaccessible links, assignment, archive, restore, private draft, reports, replay and reopening. The second checks message visibility, mentions, unread state, role changes and retries. These are development checks. They do not qualify production data or an installed client.
+
+## Exercise worker supervision
+
+[RS10](https://github.com/BradGroux/veritas-kanban/issues/2617) adds [the checklist worker](../../../crates/veritas-worker/README.md). The service starts with dispatch paused for new or restored workspaces. An ordinary restart retains the operator's choice. The owner must resume dispatch and confirm a preview before submitting work. Use only fictional input in this preview.
+
+```sh
+printf '%s\n' '{"command":"discover"}' | target/debug/vk worker stdio
+node scripts/rust-reference/jobs.mjs "$PWD/target/debug/vk"
+```
+
+Send version 1 JSON with `workspace`, `version` and a `command` object to the following local POST endpoints. Include the matching local origin. The [test client](../../../scripts/rust-reference/jobs.mjs) shows the exact request and response shapes.
+
+| Endpoint | Authorization | Actions |
+| --- | --- | --- |
+| `/api/native/jobs` | Current local owner session and actor | Inspect capabilities, enroll or revoke a worker, pause or resume, preview, submit, pump a local worker, inspect runs and attempts, manage handoffs, cancel or reconcile |
+| `/api/native/worker` | One separately enrolled worker key in `x-veritas-worker`, without cookies or a browser identity | Claim, begin, check activity, finish, report unavailability before starting, inspect and answer pending handoffs |
+
+Keep the remote enrollment key private. The service returns it once and stores its digest. The relay accepts local requests only. It does not open an external listener. A local pump processes one eligible job. Only the built-in checklist reader and the bundled adapter using `/usr/bin/python3` can run locally. Worker requests cannot supply programs or arguments.
+
+Each request permits at most 8,000 UTF-16 input units, 16,000 output bytes, five seconds and zero cents. The queue permits 32 pending jobs and two simultaneous leases. Consent expires after one minute. A job expires after 15 minutes. An unstarted lease can retry with backoff up to three attempts. On loss of a started attempt, inspect the result before recording confirmation, cancellation or proof of no effect. An uncertain attempt never retries on its own. A handoff request leaves the current holder in place until one recipient accepts.
+
+These limits apply to the preview checklist operation. Installed worker controls, external worker hosts, coding assignments and live providers still need their own checks. Release remains on hold.

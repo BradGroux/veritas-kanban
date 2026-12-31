@@ -1072,6 +1072,7 @@ dependencies = [
  "uuid",
  "veritas-core",
  "veritas-storage",
+ "veritas-worker",
 ]
 
 [[package]]
@@ -1088,6 +1089,7 @@ dependencies = [
  "veritas-api",
  "veritas-core",
  "veritas-storage",
+ "veritas-worker",
 ]
 
 [[package]]
@@ -1110,6 +1112,18 @@ dependencies = [
  "time",
  "uuid",
  "veritas-core",
+]
+
+[[package]]
+name = "veritas-worker"
+version = "7.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "uuid",
+ "veritas-storage",
 ]
 
 [[package]]
