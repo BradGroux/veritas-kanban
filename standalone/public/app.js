@@ -1927,6 +1927,8 @@ function action(str) {
       "chatSop",
       "chatTaskDraft",
       "chatCoding",
+      "chatConnection",
+      "chatRename",
       "chatClose",
       "chatMini",
       "chatResume",
@@ -3534,6 +3536,14 @@ function projectForm(editing) {
 window.addEventListener("pagehide", saveProjectScroll);
 
 function openWorkspaceLink() {
+  const workflowId = /^#library\/workflows\/([0-9a-f-]{36})$/.exec(location.hash)?.[1];
+  if (workflowId) {
+    if (screens.length || document.querySelector("dialog[open]"))
+      return toast("Finish your edit before opening a workspace link.");
+    go("library", 5);
+    return action("openLibraryWorkflow:link:" + workflowId);
+  }
+
   const destinations = {
     "#reports": ["reports", 3],
     "#legacy/activity": ["inbox", 2],

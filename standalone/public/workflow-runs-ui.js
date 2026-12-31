@@ -1,0 +1,75 @@
+export function scheduledRunPanel(root, workflow, context) {
+  const activeWorkspace = session.workspace;
+  const edition = workflow.editions.at(-1);
+  const eligible = !workflow.archived && edition.trigger === 'manual';
+  root.innerHTML = '<h2>Scheduled runs</h2><p class="muted">Runs use the saved edition and the built-in Open items action. An admin can approve or reject a waiting step.</p>' +
+    (eligible ? '<label class="field">Run at<input type="datetime-local"></label>' +
+      '<div class="wrap"><button type="button" class="border" data-start>Run now</button>' +
+      '<button type="button" class="border" data-schedule>Schedule run</button></div>' : '') +
+    '<p role="status"></p><div data-runs class="stack"></div><div><button type="button" class="border" data-refresh>Refresh runs</button></div>';
+  const output = root.querySelector('[data-runs]');
+  const status = root.querySelector('[role=status]');
+  const valid = () => root.isConnected && session.workspace === activeWorkspace;
+  let pending, busy = false;
+  const apiCall = (data) => api('workflow/runs', { ...data, workspace: activeWorkspace });
+  async function refresh() {
+    const rows = await apiCall({ action: 'list', workflow: workflow.id });
+    if (!valid()) return;
+    output.innerHTML = rows.map(record => {
+      const actor = db.accounts.find(account => account.id === record.actor);
+      const source = record.task === undefined
+        ? (db.projects[record.project] || 'Workspace') : 'VK-' + record.task;
+      const review = record.status === 'approval' && ['owner', 'admin'].includes(db.accounts[me].role);
+      const ongoing = ['scheduled', 'wait', 'approval'].includes(record.status);
+      return `<details class="project-guide"><summary>${esc(record.definition.name)} · Edition ${record.definition.edition} · ${esc(record.status)}</summary>
+        <p>${esc(new Date(record.due).toLocaleString())} · ${esc(source)} · ${esc(actor ? db.people[actor.slot] || actor.username : 'Workspace member')}</p>
+        <p>${esc(record.event.title)}</p>
+        ${record.run?.trace.map(line => `<p>${line.step + 1}. ${esc(line.detail)}</p>`).join('') || ''}
+        ${record.events.map(event => `<p>${esc(new Date(event.at).toLocaleString())} · ${esc(event.action)}</p>`).join('')}
+        <div class="wrap">${review ? '<button type="button" data-run-action="approve">Approve step</button><button type="button" data-run-action="reject">Reject step</button>' : ''}
+        ${ongoing ? '<button type="button" data-run-action="cancel">Cancel run</button>' : ''}</div></details>`;
+    }).join('') || '<p class="muted">No runs yet.</p>';
+    [...output.querySelectorAll('details')].forEach((row, index) => {
+      const record = rows[index];
+      for (const button of row.querySelectorAll('[data-run-action]'))
+        button.onclick = () => perform(async () => {
+          await apiCall({ action: button.dataset.runAction, id: record.id, revision: record.revision });
+          await refresh();
+        });
+    });
+  }
+  async function perform(operation) {
+    if (busy || !valid()) return;
+    busy = true;
+    status.textContent = '';
+    try { await operation(); }
+    catch (error) { if (valid()) status.textContent = error.message; }
+    finally { busy = false; }
+  }
+  function start(useTime) {
+    return perform(async () => {
+      const { confirmed, task, project, sample } = context();
+      if (!confirmed) throw Error('Finish the preview of this saved edition first.');
+      const due = useTime ? new Date(root.querySelector('input').value).getTime() : Date.now();
+      if (!Number.isFinite(due)) throw Error('Choose a run time.');
+      const request = {
+        action: 'schedule', workflow: workflow.id, edition: edition.edition,
+        due, event: sample,
+        ...(task ? { task: task.id, project: task.p } : project >= 0 ? { project } : {}),
+      };
+      // Reuse an unresolved submission for the same input to avoid duplicate runs.
+      const signature = JSON.stringify({ ...request, due: useTime ? due : null });
+      if (!pending || pending.signature !== signature)
+        pending = { signature, data: { ...request, id: crypto.randomUUID() } };
+      await apiCall(pending.data);
+      pending = null;
+      await refresh();
+    });
+  }
+  root.querySelector('[data-refresh]').onclick = () => perform(refresh);
+  if (eligible) {
+    root.querySelector('[data-start]').onclick = () => start(false);
+    root.querySelector('[data-schedule]').onclick = () => start(true);
+  }
+  void perform(refresh);
+}

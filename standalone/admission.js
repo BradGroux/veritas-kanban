@@ -58,6 +58,7 @@ export function admission(
   changed = () => {},
   clock = Date.now,
   workspaceRunLimit = 0,
+  personalProvider = () => undefined,
 ) {
   const db = new DatabaseSync(join(dir, "admission.sqlite"));
   db.exec(`PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;
@@ -122,12 +123,14 @@ export function admission(
     return update ? { progress: update } : {};
   }
   const byId = (q) => get("SELECT * FROM requests WHERE queue=?", q);
-  const profile = (name) =>
-    Object.hasOwn(engines, name)
-      ? digest(JSON.stringify([engines[name].target.href, engines[name].model]))
-      : null;
+  const resolveEngine = (name, binding) =>
+    Object.hasOwn(engines, name) ? engines[name] : personalProvider(name, binding);
+  const profile = (name, binding) => {
+    const engine = resolveEngine(name, binding);
+    return engine ? digest(JSON.stringify([engine.target.href, engine.model, ...(engine.generation ? [engine.generation] : [])])) : null;
+  };
   const authorizedUser = (user) => store.team
-    ? workspaceRunLimit > 0 && ["owner", "admin", "member"].includes(user?.role)
+    ? ["owner", "admin", "member"].includes(user?.role)
     : user?.role === "owner";
   function authorized(row) {
     if (row.workspace !== store.workspace) return false;
@@ -179,7 +182,7 @@ export function admission(
     if (
       !authorized(row) ||
       !attached(row) ||
-      profile(row.engine) !== row.profile
+      profile(row.engine, row.binding) !== row.profile
     ) {
       transition(row, "cancelled");
       return false;
@@ -209,11 +212,11 @@ export function admission(
       get("SELECT value FROM controls WHERE id=1")?.value ??
         '{"paused":false,"approve":false,"limit":0,"hard":false,"profiles":{},"revision":0}',
     );
-  function used() {
+  function used(engine = null) {
     const d = new Date(clock());
     return get(
-      "SELECT count(*) AS n FROM usage WHERE started>=?",
-      Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1),
+      "SELECT count(*) AS n FROM usage WHERE started>=? AND (? IS NULL OR engine=?)",
+      Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), engine, engine,
     ).n;
   }
   function oversight(key, input) {
@@ -221,7 +224,7 @@ export function admission(
     check(authorizedUser(user) && (!store.team || input.action === "preview"), "Agent controls unavailable.", 403);
     const config = policy();
     if (input.action === "preview") {
-      check(Object.hasOwn(engines, input.engine), "Provider unavailable.", 409);
+      check(resolveEngine(input.engine, digest(key)), "Provider unavailable.", 409);
       return { revision: config.revision, instructions: config.profiles[input.engine] || "" };
     }
     sweep();
@@ -305,7 +308,7 @@ export function admission(
       closed ||
       worker ||
       config.paused ||
-      ((workspaceRunLimit || (config.hard && config.limit)) && used() >= (workspaceRunLimit || config.limit))
+      (!store.team && config.hard && config.limit && used() >= config.limit)
     )
       return;
     for (;;) {
@@ -314,10 +317,14 @@ export function admission(
         Number(config.approve),
       );
       if (!row) return;
+      if (row.engine === "Workspace model" && used(row.engine) >= workspaceRunLimit) {
+        transition(row, "cancelled");
+        continue;
+      }
       if (
         !authorized(row) ||
         !attached(row) ||
-        profile(row.engine) !== row.profile
+        profile(row.engine, row.binding) !== row.profile
       ) {
         transition(row, "cancelled");
         continue;
@@ -341,7 +348,7 @@ export function admission(
         .then(() => {
           if (controller.signal.aborted) throw Error("Cancelled");
           return execute(
-            { engine: row.engine, messages: JSON.parse(row.messages) },
+            { engine: row.engine, provider: resolveEngine(row.engine, row.binding), messages: JSON.parse(row.messages) },
             controller.signal,
             ticket,
             () => {
@@ -435,6 +442,7 @@ export function admission(
     const u = store.session(key);
     check(authorizedUser(u) && (!store.team || !legacy), "Agent access is unavailable for this account.", 403);
     const data = launch.parse(body);
+    const binding = digest(key);
     const { requestId, threadId, mode, engine, messages } = data,
       request = digest(requestId);
     const signature = digest(JSON.stringify(data));
@@ -457,14 +465,12 @@ export function admission(
       "Use the approval-aware launch endpoint.",
       409,
     );
-    check(
-      !(workspaceRunLimit || (controls.hard && controls.limit)) ||
-        used() +
-          get("SELECT count(*) AS n FROM requests WHERE status='queued'").n <
-          (workspaceRunLimit || controls.limit),
-      "Monthly run limit reached.",
-      429,
-    );
+    const managed = engine === "Workspace model";
+    const limit = managed ? workspaceRunLimit : !store.team && controls.hard ? controls.limit : 0;
+    const usageEngine = managed ? engine : null;
+    check(!limit || used(usageEngine) +
+      get("SELECT count(*) AS n FROM requests WHERE status='queued' AND (? IS NULL OR engine=?)", usageEngine, usageEngine).n < limit,
+      "Monthly run limit reached.", 429);
     if (controls.profiles[engine])
       messages.unshift({ role: "user", content: controls.profiles[engine] });
     const linked = JSON.parse(u.prefs).chats?.find(
@@ -491,7 +497,7 @@ export function admission(
         board,
         task,
         [],
-        Object.keys(engines),
+        [...Object.keys(engines), ...(personalProvider(engine, binding) ? [engine] : [])],
       ).find((c) => c.key === engine);
       check(
         !workflowStop(task) && provider && !provider.limits.length,
@@ -509,7 +515,7 @@ export function admission(
     }
     const encoded = JSON.stringify(messages);
     check(
-      profile(engine) && encoded.length <= 100000,
+      profile(engine, binding) && encoded.length <= 100000,
       "Choose an available agent and shorten the conversation.",
     );
     check(
@@ -539,7 +545,7 @@ export function admission(
       threadId,
       mode,
       engine,
-      profile(engine),
+      profile(engine, binding),
       Date.now(),
       encoded,
       linked ?? null,
@@ -688,7 +694,7 @@ export function admission(
         at: row.created,
         status: row.status,
         model:
-          profile(row.engine) === row.profile
+          profile(row.engine, row.binding) === row.profile
             ? engines[row.engine].model
             : undefined,
       }));
@@ -723,8 +729,8 @@ export function admission(
           attemptId: row.attempt,
           agent: row.engine,
           model:
-            profile(row.engine) === row.profile
-              ? engines[row.engine].model
+            profile(row.engine, row.binding) === row.profile
+              ? resolveEngine(row.engine, row.binding).model
               : undefined,
           at: row.created,
           status: row.status,

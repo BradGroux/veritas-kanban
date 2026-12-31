@@ -1,3 +1,4 @@
+import { scheduledRunPanel } from './workflow-runs-ui.js';
 import { workflowInput } from './workflow-input.js';
 import { exercisePanel } from './workflow-exercise.js';
 import { previewImpact, advancePreview, compile, kinds, triggers, simulate, previewKey } from './automation.js';
@@ -21,7 +22,7 @@ export function openAutomation(webhook, library) {
     library ? (saved ? saved.editions.at(-1).name : 'New workflow') : 'Workflow preview',
     `<div class="library-form stack">
  <p>Preview the steps locally. This does not change tasks or contact an agent.</p>
- <div class="wrap"><button class="border" data-open>Open workflow</button><input hidden type="file" accept=".json" data-file><button class="border" data-save>Download workflow</button>${editable ? `<button class="primary" data-store>${saved ? "Save new edition" : "Save workflow"}</button>` : ""}</div>
+ <div class="wrap"><button class="border" data-open>Open workflow</button><input hidden type="file" accept=".json" data-file><button class="border" data-save>Download workflow</button>${saved && !saved.archived ? '<button class="border" data-copy-link>Copy workflow link</button>' : ""}${editable ? `<button class="primary" data-store>${saved ? "Save new edition" : "Save workflow"}</button>` : ""}</div>
  <label class="field">Workflow name<input maxlength="120" data-name></label>
  <div class="wrap"><label class="field">Start<select data-trigger></select></label><label class="field">Edition<input type="number" min="1" max="1000000" data-edition></label></div>
  <div class="bar"><h2>Steps</h2><div class="tabs" aria-label="Workflow view"><button data-view="map">Map</button><button data-view="list">List</button></div></div>
@@ -33,7 +34,7 @@ export function openAutomation(webhook, library) {
  <label class="check"><input type="checkbox" data-ready>Ready for review</label>
  <div class="wrap"><button class="primary" data-test>Preview workflow</button><button data-clear>Clear preview</button></div>
  <small>Preview progress stays in this tab. Download the workflow to keep its steps without example values.</small>
- <p role="status"></p><div data-report class="stack"></div></section><section hidden class="section stack" data-exercise></section></div>`
+ <p role="status"></p><div data-report class="stack"></div></section><section hidden class="section stack" data-exercise></section>${saved && !browserBoard && !cannotEditBoard() ? '<section class="section stack" data-schedules></section>' : ''}</div>`
   );
   const root = screens.at(-1).content;
   const find = (q) => root.querySelector(q);
@@ -59,6 +60,14 @@ export function openAutomation(webhook, library) {
     access: access(),
     preview: run,
     selected,
+  }));
+  const schedulePanel = find('[data-schedules]');
+  if (schedulePanel) scheduledRunPanel(schedulePanel, saved, () => ({
+    task: selectedTask,
+    project: library.project,
+    sample,
+    confirmed: run?.state.status === 'complete' &&
+      JSON.stringify(flow) === JSON.stringify(saved.editions.at(-1)),
   }));
   const options = (map, value) =>
     Object.entries(map)
@@ -439,6 +448,23 @@ export function openAutomation(webhook, library) {
       try { sessionStorage.removeItem(key); } catch {}
       if (root.isConnected) action('close');
     });
+  };
+  if (saved && !saved.archived) find('[data-copy-link]').onclick = async () => {
+    const link = new URL(location.href);
+    link.hash = 'library/workflows/' + saved.id;
+    try {
+      await navigator.clipboard.writeText(link.href);
+      status.textContent = 'Workflow link copied.';
+    } catch {
+      const field = document.createElement('input');
+      field.type = 'url';
+      field.readOnly = true;
+      field.value = link.href;
+      field.setAttribute('aria-label', 'Workflow link');
+      status.textContent = 'Copy this workflow link. ';
+      status.append(field);
+      field.select();
+    }
   };
   find('[data-save]').onclick = () => {
     try {

@@ -44,6 +44,7 @@ test('Team Chat uses its opt-in workspace model within the host limit', async (t
     VERITAS_TEAM_MODEL_NAME: 'fixture-model',
     VERITAS_TEAM_MODEL_TOKEN: 'fixture-token',
     VERITAS_TEAM_MODEL_MONTHLY_REQUESTS: '1',
+    VERITAS_TEAM_PERSONAL_OPENAI: '1',
   });
   t.after(() => server.close());
 
@@ -99,4 +100,15 @@ test('Team Chat uses its opt-in workspace model within the host limit', async (t
   assert.equal(calls.length, 1);
   assert.equal(calls[0].authorization, 'Bearer fixture-token');
   assert.equal(calls[0].body.model, 'fixture-model');
+  const personal = { action: 'connect', secret: 'sk-fixture_only_no_real_account' };
+  assert.equal((await call(members.viewer, 'chat/connection', personal))[0], 403);
+  assert.deepEqual(await call(members.member, 'chat/connection', personal), [200, { connected: true }]);
+  const [, updated] = await call(members.member, 'state');
+  assert.deepEqual(updated.engines, ['Workspace model', 'My OpenAI']);
+  assert.ok(!JSON.stringify(updated).includes(personal.secret));
+  assert.deepEqual((await call(owner, 'state'))[1].engines, ['Workspace model']);
+  assert.equal((await call(owner, 'agent/controls', { action: 'preview', engine: 'My OpenAI' }))[0], 403);
+  assert.equal((await call(members.member, 'agent/controls', { action: 'preview', engine: 'My OpenAI' }))[0], 200);
+  assert.equal((await call(members.member, 'chat/connection', { action: 'disconnect' }))[0], 200);
+  assert.deepEqual((await call(members.member, 'state'))[1].engines, ['Workspace model']);
 });

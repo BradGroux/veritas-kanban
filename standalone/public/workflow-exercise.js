@@ -13,15 +13,17 @@ export function beginExercise(def, event, access, preview, now, id) {
   );
   const expected = simulate(def, event, access, preview.commands);
   requireState(expected.status === 'complete', 'Finish the preview first.');
-  const run = structuredClone({
-    id,
-    def,
-    event,
-    access,
+  return startWorkflowRun(def, event, access, now, id, {
     expected: expected.trace.map((t) => t.step),
     expectedResult: expected.result,
     expectedSeconds: expected.seconds,
-    values: event,
+  });
+}
+
+export function startWorkflowRun(def, event, access, now, id, expected = {}) {
+  simulate(def, event, access);
+  const run = structuredClone({
+    id, def, event, access, ...expected,
     started: now,
     updated: now,
     revision: 1,

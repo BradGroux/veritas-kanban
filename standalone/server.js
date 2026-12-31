@@ -1,3 +1,5 @@
+import { workflowSchedule } from './workflow-schedule.js';
+let scheduledWorkflows;
 import { teamRecordings } from "./team-recordings.js";
 let mediaStore;
 import { connectionHost } from "./connection-host.js";
@@ -114,8 +116,16 @@ const workspaceModel = store.team && process.env.VERITAS_TEAM_MODEL_URL;
 const workspaceRunLimit = workspaceModel ? Number(process.env.VERITAS_TEAM_MODEL_MONTHLY_REQUESTS) : 0;
 if (workspaceModel && (!Number.isSafeInteger(workspaceRunLimit) || workspaceRunLimit < 1))
   throw Error("Set VERITAS_TEAM_MODEL_MONTHLY_REQUESTS to a positive integer.");
-const managedChat = (user) =>
-  !!workspaceModel && ["owner", "admin", "member"].includes(user?.role);
+const personalTeamChat = !!store.team && process.env.VERITAS_TEAM_PERSONAL_OPENAI === "1";
+const teamChatAccess = (user) => ["owner", "admin", "member"].includes(user?.role);
+const managedChat = (user) => !!workspaceModel && teamChatAccess(user);
+const personalConnections = new Map();
+function personalProvider(name, binding) {
+  if (!personalTeamChat || name !== "My OpenAI") return;
+  const provider = personalConnections.get(binding);
+  if (provider?.expires > Date.now() && teamChatAccess(store.sessionByHash(binding))) return provider;
+  personalConnections.delete(binding);
+}
 for (const [name, key] of [
   ["Veritas", "MODEL"],
   ["My harness", "HARNESS"],
@@ -155,15 +165,14 @@ if (pi && !domain && process.argv[2] !== "--container" && process.env.VERITAS_PI
   }
 }
 let dispatcher, followRex;
-async function complete({ engine, messages }, signal, _ticket, waiting, progress) {
+async function complete({ engine, provider, messages }, signal, _ticket, waiting, progress) {
   const deadline = AbortSignal.timeout(90000);
   check(
-    Object.hasOwn(engines, engine) &&
-      Array.isArray(messages) &&
+    provider && Array.isArray(messages) &&
       messages.length > 0 &&
       messages.length <= 60,
   );
-  const { target, secret, model } = engines[engine];
+  const { target, secret, model } = provider;
   const turns = messages.map(({ role, content }) => {
     check(["user", "assistant"].includes(role) && typeof content === "string");
     return { role, content };
@@ -563,8 +572,12 @@ async function handle(req, res) {
         ? { holders: dispatcher.holders(u, key) }
         : {}),
       ...(managedChat(u) ? { workspaceChatModel: engines["Workspace model"].model } : {}),
+      personalChatConnection: personalTeamChat && teamChatAccess(u),
       engines:
-        managedChat(u) ? ["Workspace model"] : !remote && !store.team && u.role === "owner"
+        store.team ? [
+          ...(managedChat(u) ? ["Workspace model"] : []),
+          ...(teamChatAccess(u) && personalProvider("My OpenAI", digest(key)) ? ["My OpenAI"] : []),
+        ] : !remote && u.role === "owner"
           ? Object.keys(engines).filter(name => name !== "Pi")
           : [],
       ...(!remote && !store.team && u.role === "owner" && engines.Pi
@@ -641,6 +654,14 @@ async function handle(req, res) {
     "Account changed. Reload before continuing.",
     409,
   );
+  if (action === "workflow/runs") {
+    check(data.workspace === store.workspace, "Unknown workspace.", 404);
+    limit("workflow-runs:" + u.id, 60);
+    scheduledWorkflows ??= workflowSchedule(dir, store);
+    const result = scheduledWorkflows.handle(u, data);
+    if (data.action === "schedule") scheduledWorkflows.tick();
+    return json(result);
+  }
   if (action === "reviews") {
     check(data.workspace===store.workspace && data.apiVersion===1,"Choose this workspace and review version 1.",409);
     return json(store.reviewRound(u,data));
@@ -724,6 +745,7 @@ async function handle(req, res) {
     return json(store.browsers(key, data.id));
   }
   if (action === "logout") {
+    personalConnections.delete(digest(key));
     store.logout(key);
     cookie("");
     return json({});
@@ -773,8 +795,30 @@ async function handle(req, res) {
       check(false, "Viewer unavailable. Check the Rex session and current attempt.", 409);
     }
   }
+  if (action === "chat/connection") {
+    check(personalTeamChat && remote && teamChatAccess(u), "Personal provider access unavailable.", 403);
+    limit("chat-connect:" + u.id, 10);
+    const binding = digest(key);
+    if (data.action === "disconnect") {
+      personalConnections.delete(binding);
+      return json({ connected: false });
+    }
+    check(data.action === "connect" && typeof data.secret === "string" &&
+      /^sk-[a-zA-Z0-9_-]{16,512}$/.test(data.secret), "Enter an OpenAI API key.");
+    check(personalConnections.has(binding) || personalConnections.size < 1000,
+      "Too many active provider connections. Try again later.", 429);
+    personalConnections.set(binding, {
+      target: new URL("https://api.openai.com/v1/chat/completions"),
+      secret: data.secret,
+      model: "gpt-4.1-mini",
+      generation: randomUUID(),
+      expires: Date.now() + 8 * 3600000,
+    });
+    return json({ connected: true });
+  }
   if (action === "agent/controls") {
-    if (managedChat(u) && data.action === "preview" && data.engine === "Workspace model")
+    if (teamChatAccess(u) && data.action === "preview" &&
+      ((managedChat(u) && data.engine === "Workspace model") || personalProvider(data.engine, digest(key))))
       return json(dispatcher.oversight(key, data));
     check(
       !remote && !store.team && u.role === "owner" && dispatcher,
@@ -870,7 +914,7 @@ async function handle(req, res) {
   ) {
     check(
       (!store.team && !remote && u.role === "owner") ||
-        (managedChat(u) && ["agent/launch", "agent/status", "agent/cancel"].includes(action)),
+        (teamChatAccess(u) && (workspaceModel || personalTeamChat) && ["agent/launch", "agent/status", "agent/cancel"].includes(action)),
       "Agent access is unavailable for this account.",
       403,
     );
@@ -944,10 +988,10 @@ if (process.argv[2] === "reset") {
     origins.add("http://" + host + ":" + port);
     origins.add("http://localhost:" + port);
     if (
-      workspaceModel || (!store.team &&
+      workspaceModel || personalTeamChat || (!store.team &&
       (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite"))))
     )
-      dispatcher = admission(dir, store, engines, complete, () => notify(true), Date.now, workspaceRunLimit);
+      dispatcher = admission(dir, store, engines, complete, () => notify(true), Date.now, workspaceRunLimit, personalProvider);
     if (dispatcher && !domain && process.argv[2] !== "--container" && process.env.VERITAS_REX_VIEWER) {
       try {
         const { rexHost } = await import("./rex-host.js");
@@ -956,7 +1000,20 @@ if (process.argv[2] === "reset") {
         console.warn("Rex unavailable. Check the local socket, CLI and review checkout.");
       }
     }
+    function checkWorkflowSchedules() {
+      try {
+        if (scheduledWorkflows || existsSync(join(dir, "workflow-runs.sqlite"))) {
+          scheduledWorkflows ??= workflowSchedule(dir, store);
+          scheduledWorkflows.tick();
+        }
+      } catch {
+        console.error("Workflow schedule could not advance. Retrying on the next check.");
+      }
+    }
+    checkWorkflowSchedules();
+    setInterval(checkWorkflowSchedules, 15000).unref();
     function checkSchedules() {
+      for (const binding of personalConnections.keys()) personalProvider("My OpenAI", binding);
       try {
         if (store.recurring(null, null, Object.keys(engines))) notify();
       } catch {

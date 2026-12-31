@@ -399,7 +399,7 @@ const personal = z.object({
         task: index.optional(),
         unread: z.boolean().optional(),
         messages: z.array(
-          z.looseObject({ author: text, body: text, time: text, proposedTask: text.max(120).optional() }),
+          z.looseObject({ author: text, body: text, time: text, proposedTask: text.max(120).optional(), proposedTitle: z.strictObject({ task: index, before: text.max(500), after: text.trim().min(1).max(120) }).optional() }),
         ),
       }),
     )
@@ -2055,6 +2055,12 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
       }
     },
     read,
+    workflowContext(actor) {
+      return {
+        role: get("SELECT role FROM users WHERE id=?", actor)?.role,
+        board: JSON.parse(board().data),
+      };
+    },
     taskThread(user, thread, id) {
       return this.taskThreads(user, id).includes(thread);
     },
