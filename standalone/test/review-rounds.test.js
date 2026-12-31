@@ -765,7 +765,10 @@ test('temporary loss of a review seat survives promotion and restart until a cor
   await page.goto(server.url);
   await page.fill('[name=username]', 'alex');
   await page.fill('[name=password]', credentials.password);
+  const signIn = page.waitForResponse(response => response.url().endsWith('/api/login') &&
+    response.request().method() === 'POST', { timeout: 15000 });
   await page.click('.gate .primary');
+  assert.equal((await signIn).status(), 200);
   await page.waitForSelector('header [data-a=new]');
   const privateObservation = 'PrivateObservation349';
   const body = [{...result,finding:'supported', observation:privateObservation}];

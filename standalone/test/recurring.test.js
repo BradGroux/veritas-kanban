@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
 import { intervals } from "../public/recurrence.js";
-import { credentials, start, openBoard } from "./support.js";
+import { credentials, start, synced, openBoard } from "./support.js";
 
 test("Schedules, sampled queues and reports commit once, survive restart and respect permissions", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "vk-rules-"));
@@ -264,12 +264,8 @@ test("project update draft settings persist on shared and offline boards", async
   for(const personal of [true,false]){
     const page=await browser.newPage({viewport:{width:personal?390:1200,height:850},colorScheme:personal?'dark':'light'});
     page.setDefaultTimeout(4500);
-    if(personal){
-      await page.goto(host.url+'/?personal');
-      await page.waitForSelector('header');
-      await synced(page);
-      await page.context().setOffline(true);
-    }else await signup(page,host.url);
+    await openBoard(page, host.url, personal);
+    if (personal) await page.context().setOffline(true);
     await page.evaluate(()=>action('project'));
     await page.fill('.screen [name=title]', 'Launch team');
     await page.click('.screen .primary');
@@ -321,10 +317,7 @@ test('task costs retain zero and unknown separately on team and personal boards 
   for (const personal of [true,false]) {
     const p=await browser.newPage({viewport:{width:1180,height:780}});
     p.setDefaultTimeout(4000);
-    if (personal) {
-      await p.goto(host.url+'/?personal');
-      await p.waitForSelector('header');
-    } else await signup(p,host.url);
+    await openBoard(p, host.url, personal);
     await p.click('header [data-a=new]');
     await p.fill('.screen [name=title]','Launch');
     await p.getByRole('button',{name:'Create task',exact:true}).last().click();

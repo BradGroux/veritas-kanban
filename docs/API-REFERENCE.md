@@ -136,6 +136,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/metrics` | Read reporting data |
 | POST | `/api/backups` | Check automatic backups or verify the latest copy |
 | POST | `/api/recurring` | Manage recurring work |
+| POST | `/api/workflow/runs` | [Schedule, watch, inspect or decide a saved workflow run](v7/WORKSPACE-CHAT-AND-WORKFLOWS.md#run-or-schedule-a-saved-workflow) |
 | POST | `/api/save-inbox` | Persist personal notification state |
 | POST | `/api/transfer-settings` | Import or export personal settings |
 | POST | `/api/room` | Read, send or acknowledge project and task discussions. A task list request without `before` returns `firstUnread`, the sequence of the first unread reply from another member or `null` when caught up. |
@@ -153,6 +154,19 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/agent/monitor` | Open a Rex viewer for a local task attempt |
 | POST | `/api/agent/capacity` | Inspect agent capacity |
 | POST | `/api/agent/controls` | Manage agent admission controls |
+| POST | `/api/chat/workspace-models` | Save approved workspace Chat models as owner or admin |
+| POST | `/api/chat/oauth` | Start or disconnect the browser’s Google sign-in for Chat |
+| POST | `/api/chat/connection` | Connect or disconnect the current session’s personal Chat key |
+
+### Chat connections and workflow runs
+
+Workspace owners and admins can send `revision` from `state.workspaceChatSettings` and `models` as an array of approved model IDs to `chat/workspace-models`. An empty array disables managed Chat. The operator configures the available IDs, endpoint and credentials on the host. If the revision changed, read the settings again before saving.
+
+Use `chat/oauth` with `action` set to `begin` or `disconnect`. Complete the returned Google authorization URL in the browser that started it. Use `chat/connection` with `action` set to `connect` or `disconnect`. Supply `secret` only to connect. Omit `provider` for OpenAI or set it to `gemini`. Keep keys out of command arguments, shell history and logs. The browser’s provider settings offer the same controls.
+
+Call `agent/controls` with `action: "preview"` and the chosen `engine` before submitting managed or personal team Chat. Include the returned `revision` as `previewRevision` and `providerRevision` as returned. Refresh the preview after changing a connection.
+
+Send the current `workspace` to `workflow/runs`. Use `action: "list"` with the workflow UUID in `workflow` for visible receipts. To schedule a manual workflow, send `action: "schedule"` with a new run UUID in `id`, the `workflow` UUID, its current `edition`, a `due` time in Unix milliseconds and the previewed `event` input with a string `title`, number `units` and boolean `ready`. Use `arm` for an eligible task or event watch. Pass the run `id` and its current `revision` to cancel or, as the assigned owner or admin, approve or reject a waiting run. Reuse the original ID and exact input if a schedule response is lost. Read the receipt before trying a different request.
 
 ## Errors and recovery
 

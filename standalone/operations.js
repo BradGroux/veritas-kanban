@@ -49,6 +49,7 @@ export const operations = {
     metrics: "Read reporting data",
     backups: "Check automatic backups or verify the latest copy",
     recurring: "Manage recurring work",
+    "workflow/runs": "Schedule, watch, inspect or decide a saved workflow run",
     "save-inbox": "Persist personal notification state",
     "transfer-settings": "Import or export personal settings",
     room: "Read, send or acknowledge project and task discussions",
@@ -66,5 +67,8 @@ export const operations = {
     "agent/monitor": "Open a Rex viewer for a local task attempt",
     "agent/capacity": "Inspect agent capacity",
     "agent/controls": "Manage agent admission controls",
+    "chat/workspace-models": "Save approved workspace Chat models as owner or admin",
+    "chat/oauth": "Start or disconnect the browser’s Google sign-in for Chat",
+    "chat/connection": "Connect or disconnect the current session’s personal Chat key",
   },
 };

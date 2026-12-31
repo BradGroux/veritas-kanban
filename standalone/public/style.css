@@ -1560,10 +1560,12 @@ button[aria-controls="actions"] {
   grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
 }
 .sop-fields:has(> .task-fields) {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, (100% - 2 * var(--space-16)) / 3)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(12rem, (100% - 2 * var(--space-16)) / 3)), 1fr));
 }
 .sop-fields > .task-fields {
-  display: contents;
+  grid-column: 1 / -1;
+  grid-template-columns: inherit;
+  align-items: start;
 }
 .sop-fields .check > span > small {
   display: block;
