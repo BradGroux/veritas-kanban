@@ -35,7 +35,7 @@ All six tabs use the same list row. The create and edit screens use the existing
 
 ## Evidence and remaining checks
 
-Run from `standalone` with Chrome installed and a disposable native host. The first test exercises actual saved records on the shared native preview. The second covers all 12 create and edit views at 390 and 1280 px in both themes, including Tab and Escape.
+Run from `standalone` with Chrome installed and an absolute path to the native preview. The local fixtures create disposable workspaces. The native tests exercise saved records, role changes and the Chat action. The retained layout test covers all 12 create and edit views at 390 and 1280 px in both themes, including Tab and Escape.
 
 ```sh
 VERITAS_TEST_NATIVE=/absolute/path/to/vk node --test ../scripts/rust-reference/library-editors.test.mjs test/library-editor-layout.test.js
@@ -45,7 +45,16 @@ The retained [Library link and export tests](../../../standalone/test/library.te
 
 The local Chrome checks passed for the 48 editor combinations and for saved templates, SOPs, Actions, Skills, References and Workflows. The Action test ran both authorized checklist workers. The Skill test used a fictional model on loopback. To repeat the retained Skill test against the native host, launch `vk` through a disposable wrapper that sets `VERITAS_NATIVE_LOOPBACK_CHAT=1` and `VERITAS_HARNESS_NAME=fictional-library-model`. The test supplies its own local URL. Check that the request includes only the saved instructions and that the reply appears after approval.
 
-Full interaction verification remains incomplete. Match the remaining nested role and failure cases to the integrated candidate and verify live provider bindings and both signed Mac distributions. Mac continues to use the frozen editor implementation. Run the signed package checks independently on their own revision. [Mac acceptance](../mac-acceptance.md)
+| Area | Confirmed on local native Chrome |
+| --- | --- |
+| Roles | Owners can open the bound Chat checklist action. Members and admins can open editor controls on all six tabs. Reviewers and read-only accounts can open records from all six tabs and see no create, save or run controls. The host rejected their attempted Reference edits. It denied owner connection requests from all four non-owner roles. |
+| Task templates and Actions | A duplicate template name leaves the editor focused and dismissible. A retired template with a duplicate name stays archived until the owner renames the active copy. Choosing an unavailable project and entering a duplicate Action name both give a recovery path. Replacing a bound Action blocks its old worker connection while keeping its receipt. |
+| SOPs | The shared board saved, published, retired and restored procedures. A stale draft could not replace a newer edition. Missing Actions, invalid or oversized imports, invalid dates and schema errors, and newly allowed Actions requiring approval all had explicit review paths. |
+| Skills and References | Invalid and duplicate names leave the draft text intact. The old Skill edition stays saved while a restoration draft is open. Both archive restore orders recover the Skill and Reference link. A cancelled, timed-out, oversized or malformed excerpt leaves manually entered text intact. Duplicate and stale selections are rejected. Personal and shared boards kept a recovered task-result link through reload and blocked its use once the source was unavailable. |
+| Workflows | Invalid imports leave the draft in place. A valid import requires confirmation before replacing it. A stale member save could not overwrite a newer owner edition. Archived definitions hide save and scheduling controls. Restoration returns the definition to the active Library. |
+| Chat on phones | At 320 and 390 px, the owner opened the bound Action by keyboard, moved focus through the chooser, checklist and confirmation, then returned to editing and pressed Escape. Each attempt sent one preview. Neither attempt started a run. |
+
+Full interaction verification remains incomplete. The shared task-result provenance check used a temporary copy of the retained test with its Node database backup step replaced by a reload and comparison of saved References and deliveries. This verified the source link after reload. Shared native backup and restore needs its own evidence. Run checks for live provider bindings and both signed Mac distributions independently on their own revision. Mac continues to use the frozen editor implementation. [Mac acceptance](../mac-acceptance.md)
 
 ## Design decisions
 
