@@ -138,19 +138,17 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
         let repository: String
         var revision: String?
         var bindAttempt = false
-        if Rehearsal.codingCheck {
+        #if DEBUG
+          let fixtureFolder = ChatCodingRehearsal.active
+            ? dir.appendingPathComponent("fixture-checkout", isDirectory: true) : nil
+        #else
+          let fixtureFolder: URL? = nil
+        #endif
+        if Rehearsal.codingCheck && fixtureFolder == nil {
           repository = "Disposable order-total test repository"
         } else {
-          let panel = NSOpenPanel()
-          panel.title = "Choose a clean Git repository"
-          panel.prompt = "Check setup"
-          panel.message = """
-            Check \(agent), \(command) and the selected folder with veritas-run outside the sandbox. This step sends no task text and runs no agent or tests.
-            """
-          panel.canChooseDirectories = true
-          panel.canChooseFiles = false
-          guard let window = web.window, window.attachedSheet == nil,
-            await panel.beginSheetModal(for: window) == .OK, !cancelled, let folder = panel.url else {
+          guard let folder = await chooseRepository(in: web, agent: agent, command: command,
+            fixtureFolder: fixtureFolder), !cancelled else {
             replyHandler(nil, "Assignment cancelled.")
             return
           }
@@ -246,7 +244,7 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
           #if VERITAS_RUST_CORE
             let bound = bindAttempt
             let reviewedRevision = revision
-            let rehearsal = Rehearsal.codingCheck
+            let rehearsal = Rehearsal.codingCheck && fixtureFolder == nil
             let checked = await Task.detached(priority: .userInitiated) {
               RustPersonalCore.codingEvidence(reply: result, attempt: attempt, bound: bound,
                 profile: profile, command: command, revision: reviewedRevision, rehearsal: rehearsal)
@@ -275,6 +273,22 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
             : "Could not run \(action). Check the installed action and provider.")
       }
     }
+  }
+
+  private func chooseRepository(in web: WKWebView, agent: String, command: String,
+                                fixtureFolder: URL?) async -> URL? {
+    if let fixtureFolder { return fixtureFolder }
+    let panel = NSOpenPanel()
+    panel.title = "Choose a clean Git repository"
+    panel.prompt = "Check setup"
+    panel.message = """
+      Check \(agent), \(command) and the selected folder with veritas-run outside the sandbox. This step sends no task text and runs no agent or tests.
+      """
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    guard let window = web.window, window.attachedSheet == nil,
+      await panel.beginSheetModal(for: window) == .OK else { return nil }
+    return panel.url
   }
 
   struct SetupError: Error { let message: String }

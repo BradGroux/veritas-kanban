@@ -224,6 +224,12 @@ import WebKit
         print("Pi task review preview, saved reply and unchanged task passed.")
         exit(0)
       }
+      #if DEBUG
+        if ChatCodingRehearsal.active {
+          try await ChatCodingRehearsal.run(web, window: window)
+          exit(0)
+        }
+      #endif
       if codingCheck {
         let agent =
           args.first(where: { $0.hasPrefix("--provider=") }).map { String($0.dropFirst(11)) }
