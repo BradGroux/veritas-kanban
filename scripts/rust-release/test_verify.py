@@ -1,0 +1,251 @@
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+from inventory import REPO, body_digest, compare_live, digest, endpoint
+from verify import content_digest, json_digest, load_register, verify_candidate, verify_decision
+
+REVISION = "a" * 40
+NOW = datetime(2026, 12, 31, 20, tzinfo=timezone.utc)
+BUILT = "2026-12-31T18:00:00Z"
+CHECKED = "2026-12-31T19:00:00Z"
+SIGNED = "2026-12-31T19:30:00Z"
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value))
+    return content_digest(path)
+
+
+def owner_comment(issue, number, text):
+    return {
+        "id": number, "issue_url": "https://api.github.com/" + endpoint(f"issues/{issue}"),
+        "author_association": "OWNER", "user": {"login": "BradGroux"},
+        "performed_via_github_app": None, "body": text, "created_at": SIGNED, "updated_at": SIGNED,
+    }
+
+
+class CandidateEvidence(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.register, cls.catalog, _, cls.requirements = load_register()
+        cls.scope = cls.register["scope"]
+
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.root = Path(root.name).resolve()
+        environments = [
+            {"id": "apple-silicon", "platform": "macOS", "architecture": "arm64",
+             "runtime": "Rust fixture", "details": "Synthetic runner"}
+        ]
+        artifacts = []
+        for identifier, suffix in [("mac-direct", "zip"), ("mac-store", "pkg")]:
+            path = self.root / f"{identifier}.{suffix}"
+            path.write_text(identifier)
+            artifacts.append({"id": identifier, "channel": identifier, "file": path.name,
+                              "sha256": content_digest(path), "revision": REVISION})
+        self.rows = []
+        bindings = {}
+        both = {"issue:2625/rust:2", "issue:2625/rust:3", "issue:2630/rust:2"}
+        for index, artifact in enumerate(artifacts):
+            selected = [(key, rule) for n, (key, rule) in enumerate(self.requirements.items())
+                        if key in both or n % 2 == index]
+            environment = environments[0]
+            shared = {"revision": REVISION, "artifactSha256": artifact["sha256"],
+                      "environmentSha256": json_digest(environment)}
+            report = {}
+            for key, (checksum, status) in selected:
+                assertion = {"criterion": checksum, "status": status, "checkedAt": CHECKED,
+                             "steps": "Run the local fixture", "expected": "One result",
+                             "observed": "One result", "gaps": []}
+                report[key] = assertion
+                observation = {
+                    **shared, **assertion, "artifact": artifact["id"], "environment": environment["id"],
+                }
+                if key in bindings:
+                    bindings[key]["additional"] = [observation]
+                else:
+                    observation.update(id=key, scope=self.scope["rescoped"].get(key, []))
+                    self.rows.append(observation)
+                    bindings[key] = observation
+            path = self.root / f"{artifact['id']}-proof.json"
+            receipt = {"file": path.name, "sha256": write_json(path, {**shared, "results": report})}
+            for key, _ in selected:
+                binding = bindings[key]
+                event = binding if binding["artifact"] == artifact["id"] else binding["additional"][0]
+                event["proof"] = receipt
+        self.valid = {
+            "schema": 1, "repository": REPO, "milestone": 24, "revision": REVISION,
+            "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
+        }
+        self.key = self.rows[0]["id"]
+
+    def verify(self, fixture):
+        return verify_candidate(fixture, self.root, REVISION, self.requirements, self.scope, NOW)
+
+    def test_complete_candidate_and_human_decision(self):
+        latest = self.verify(self.valid)
+        self.assertEqual(len(self.rows), 897)
+        self.assertEqual(latest.hour, 19)
+        result_bytes = json_digest(self.valid)
+        decision = owner_comment(1950, 12, "\n".join([
+            "VERITAS 7.0 Rust technical decision", f"Commit {REVISION}",
+            f"Evidence SHA-256 {result_bytes}", "Register SHA-256 " + "b" * 64,
+            "Decision Accepted for release review",
+        ]))
+        verify_decision(decision, 12, REVISION, result_bytes, "b" * 64, latest, NOW)
+        bad = [
+            (None, "owner comment"),
+            ({"author_association": "CONTRIBUTOR"}, "requires human readback"),
+            ({"performed_via_github_app": {"id": 1}}, "requires human readback"),
+            ({"issue_url": "https://example.invalid"}, "wrong owner comment"),
+            ({"body": decision["body"].replace("Accepted for release review", "Hold")}, "human decision absent"),
+            ({"body": decision["body"].replace(result_bytes, "c" * 64)}, "human decision absent"),
+            ({"created_at": BUILT}, "human decision is stale"),
+        ]
+        for changed, reason in bad:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                verify_decision({**decision, **changed} if changed else {}, 12, REVISION,
+                                result_bytes, "b" * 64, latest, NOW)
+
+    def test_offline_cli_checks_a_complete_candidate_without_live_signoff(self):
+        path = self.root / "manifest.json"
+        write_json(path, self.valid)
+        verified = subprocess.run([
+            sys.executable, "-B", str(Path(__file__).with_name("verify.py")), "preflight",
+            "--revision", REVISION, "--evidence", str(path),
+        ], capture_output=True, text=True, check=True)
+        self.assertIn("Verified 897 evidence results", verified.stdout)
+        self.assertIn("Live inventory and owner acceptance remain separate", verified.stdout)
+
+    def test_missing_changed_duplicated_unchecked_stale_and_disconnected_results(self):
+        changes = [
+            ("missing", lambda x: x["results"].pop(0), "Missing required evidence"),
+            ("extra", lambda x: x["results"].append({"id": "unrelated"}), "Unexpected evidence"),
+            ("duplicate", lambda x: x["results"].append(x["results"][0]), "duplicate"),
+            ("criterion", lambda x: x["results"][0].update(criterion="f" * 64), "criterion changed"),
+            ("unchecked", lambda x: x["results"][0].update(status="unchecked"), "unchecked"),
+            ("revision", lambda x: x["results"][0].update(revision="b" * 40), "stale candidate"),
+            ("time", lambda x: x["results"][0].update(checkedAt="2026-12-30T19:00:00Z"), "stale or future"),
+            ("artifact", lambda x: x["results"][0].update(artifactSha256="f" * 64), "disconnected artifact"),
+            ("environment", lambda x: x["environments"][0].update(runtime="changed runtime"), "disconnected environment"),
+            ("source", lambda x: x["results"][0].update(observed="changed report"), "disconnected or changed proof"),
+            ("gaps", lambda x: x["results"][0].update(gaps=["not run"]), "unresolved gaps"),
+            ("scope", lambda x: x["results"][0].update(scope=[45232]), "changed scope exception"),
+        ]
+        for label, change, reason in changes:
+            with self.subTest(label=label):
+                fixture = copy.deepcopy(self.valid)
+                change(fixture)
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.verify(fixture)
+
+    def test_mutated_artifact_and_proof_bytes(self):
+        proof = self.root / self.rows[0]["proof"]["file"]
+        actual = proof.read_bytes()
+        proof.write_bytes(actual + b" ")
+        with self.assertRaisesRegex(ValueError, "evidence bytes changed"):
+            self.verify(self.valid)
+        proof.write_bytes(actual)
+        artifact = self.root / self.valid["artifacts"][0]["file"]
+        artifact.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Artifact mac-direct: evidence bytes changed"):
+            self.verify(self.valid)
+
+    def test_proof_path_outside_evidence(self):
+        self.rows[0]["proof"] = {"file": "../outside.json", "sha256": "f" * 64}
+        with self.assertRaisesRegex(ValueError, "outside the evidence directory"):
+            self.verify(self.valid)
+
+    def test_separate_proof_for_each_mac_channel(self):
+        row = next(row for row in self.rows if row["id"] == "issue:2625/rust:2")
+        row.pop("additional")
+        with self.assertRaisesRegex(ValueError, "separate evidence required for both Mac channels"):
+            self.verify(self.valid)
+
+    def test_missing_distribution_and_unknown_revision(self):
+        old = self.valid["artifacts"].pop()
+        with self.assertRaisesRegex(ValueError, "Distinct direct ZIP and Store PKG"):
+            self.verify(self.valid)
+        self.valid["artifacts"].append(old)
+        self.valid["revision"] = "b" * 40
+        with self.assertRaisesRegex(ValueError, "Candidate revision changed"):
+            self.verify(self.valid)
+
+
+class LiveInventory(unittest.TestCase):
+    def setUp(self):
+        milestone = {"number": 24, "title": "v7.0.0", "description": "Retained release scope"}
+        rows = {}
+        graph = {}
+        entries = []
+        rust = {"2605": ["Accept the Rust port"], "2607": ["Check the task"]}
+        for number, body, parent, blockers, children in [
+            (1950, "- [x] Review the candidate", None, [2605], []),
+            (2211, "Keep the hold open", None, [2605], []),
+            (2605, "- [x] Accept the Rust port", None, [2607], [2607]),
+            (2607, "- [x] Check the task", 2605, [], []),
+            (3010, "Fixture PR", None, [], []),
+        ]:
+            title = f"Fixture item {number}"
+            row = {"number": number, "title": title, "body": body, "milestone": milestone, "state": "open"}
+            if number == 3010:
+                row["pull_request"] = {}
+            else:
+                graph[number] = {"parent": parent, "blockedBy": blockers[:], "subIssues": children[:]}
+            rows[number] = row
+            entries.append({"source": f"issue:{number}", "kind": "PR" if number == 3010 else "Issue",
+                            "title": digest(title), "blockedBy": blockers, "subIssues": children})
+        milestone["open_issues"] = len(rows)
+        milestone["closed_issues"] = 0
+        exception = owner_comment(2211, 4, "Retain current recovery checks")
+        followup = {"number": 2509, "title": "Fictional participant follow-up", "body": "Keep independent", "milestone": None}
+        self.register = {
+            "rust": rust, "releaseReview": {"13": "Review the candidate"},
+            "milestone": {"number": 24, "title": milestone["title"], "description": digest(milestone["description"])},
+            "normalizedBodies": {str(n): body_digest(row["body"]) for n, row in rows.items()},
+            "scope": {"comments": {"4": {"issue": 2211, "body": digest(exception["body"])}},
+                      "nonblockingFollowups": {"2509": {"title": digest(followup["title"]), "body": body_digest(followup["body"])}}},
+        }
+        self.catalog = {"entries": entries}
+        self.snapshot = milestone, rows, graph, {"4": exception}, {"2509": followup}
+
+    def compare(self, fixture):
+        return compare_live(self.register, self.catalog, {}, fixture)
+
+    def test_complete_and_unchecked(self):
+        self.assertEqual(self.compare(self.snapshot), [])
+        self.snapshot[1][2607]["body"] = "- [ ] Check the task"
+        self.assertEqual(self.compare(self.snapshot), ["#2607 check 1"])
+
+    def test_membership_parent_blocker_checklist_and_scope_changes(self):
+        def replace_member(snapshot):
+            rows = snapshot[1]
+            rows[4000] = rows.pop(3010)
+        mutations = [
+            ("membership", replace_member, "membership changed"),
+            ("pagination", lambda x: x[0].update(open_issues=200), "pagination is incomplete"),
+            ("parent", lambda x: x[2][2607].update(parent=1950), "#2607: parent link changed"),
+            ("blocker", lambda x: x[2][2605].update(blockedBy=[]), "#2605: blockedBy changed"),
+            ("child", lambda x: x[2][2605].update(subIssues=[]), "#2605: subIssues changed"),
+            ("checklist", lambda x: x[1][2607].update(body="- [x] Changed"), "#2607: checklist text or order changed"),
+            ("scope", lambda x: x[3]["4"].update(body="New scope"), "#2211: scope comment"),
+            ("scope follow-up", lambda x: x[4]["2509"].update(body="New scope"), "#2509: scope follow-up changed"),
+            ("hold", lambda x: x[1][2211].update(state="closed"), "keep release readiness and the hold open"),
+        ]
+        for label, mutate, reason in mutations:
+            with self.subTest(label=label):
+                fixture = copy.deepcopy(self.snapshot)
+                mutate(fixture)
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.compare(fixture)
+
+
+if __name__ == "__main__":
+    unittest.main()

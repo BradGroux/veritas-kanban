@@ -2,7 +2,7 @@
 
 **Release decision.** [7.0 requires Rust](https://github.com/BradGroux/veritas-kanban/issues/2605). Keep [the release on hold](https://github.com/BradGroux/veritas-kanban/issues/2211) until the integrated product meets the requirements below and every retained commitment. The working source still runs the Node server. These are target requirements. Continue using the [current setup](../../../README.md#quick-start) for this checkout.
 
-[Reference evidence](reference/README.md) · [Native development service](NATIVE.md) · [Implementation plan](PLAN.md) · [Ordered backlog and 72 checks](BACKLOG.md) · [Backlog review](REVIEW.md) · [Documentation audit](DOCUMENTATION.md) · [Decision log](DECISIONS.md)
+[Reference evidence](reference/README.md) · [Release validator](release/README.md) · [Native development service](NATIVE.md) · [Implementation plan](PLAN.md) · [Ordered backlog and 72 checks](BACKLOG.md) · [Backlog review](REVIEW.md) · [Documentation audit](DOCUMENTATION.md) · [Decision log](DECISIONS.md)
 
 ## What changes for people
 

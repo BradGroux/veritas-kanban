@@ -1,0 +1,273 @@
+"""Verify Rust release evidence locally and read back the separate human decision."""
+import argparse
+import json
+import re
+import subprocess
+from datetime import datetime, timezone
+from hashlib import sha256
+from pathlib import Path
+
+from inventory import (
+    REPO, compare_live, digest, endpoint, gh, ordered_checklists, owner_comment,
+    read_live, require, unique,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCS = ROOT / "docs/v7"
+REGISTER = DOCS / "rust/release/register.json"
+COMMIT = re.compile(r"[0-9a-f]{40}")
+SHA = re.compile(r"[0-9a-f]{64}")
+ID = re.compile(r"[a-z0-9][a-z0-9.-]{0,62}")
+RESULT_ID = re.compile(r"issue:[1-9]\d*/(?:rust|original|build-12-criteria|workstream-criteria):\d+")
+
+
+def content_digest(path):
+    with path.open("rb") as stream:
+        digest = sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+        return digest.hexdigest()
+
+
+def read_json(path):
+    return json.loads(path.read_text(), object_pairs_hook=checked_members)
+
+
+def json_digest(value):
+    return digest(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+
+
+def requirements(register, catalog):
+    frozen = {key: (checksum, status) for key, checksum, status, _ in catalog["rules"]}
+    require(len(frozen) == len(catalog["rules"]), "Duplicate inherited requirement")
+    expected_scopes = {key for key, (_, status) in frozen.items() if status == "Rescoped"}
+    require(expected_scopes == set(register["scope"]["rescoped"]), "Frozen scope exception set changed")
+    for key, comments in register["scope"]["rescoped"].items():
+        require(comments and len(set(comments)) == len(comments) and
+                all(str(comment) in register["scope"]["comments"] for comment in comments),
+                f"{key}: disconnected scope exception")
+    deferred = {key for key, (_, status) in frozen.items() if status == "After publication"}
+    require(deferred == set(register["scope"]["afterPublication"]), "Post-publication scope changed")
+    checks = {
+        key: (checksum, "rescoped" if status == "Rescoped" else "passed")
+        for key, (checksum, status) in frozen.items() if key not in deferred
+    }
+    for issue, criteria in register["rust"].items():
+        for n, text in enumerate(criteria, 1):
+            checks[f"issue:{issue}/rust:{n}"] = (digest(text), "passed")
+    return checks
+
+
+def load_register():
+    register = read_json(REGISTER)
+    require(register["schema"] == 1 and register["repository"] == REPO and
+            register["milestone"]["number"] == 24, "Wrong Rust register identity")
+    for name, checksum in register["files"].items():
+        require(content_digest(DOCS / name) == checksum, f"{name}: archived source changed")
+    require(register["files"].keys() == {"rust/reference/catalog.json", "release-criteria.csv", "release-cases.csv",
+            "build-12-criteria.json", "workstream-criteria.json", "release-inventory.csv", "DELIVERY.md"},
+            "Incomplete inherited source register")
+    catalog = read_json(DOCS / "rust/reference/catalog.json")
+    require(register["referenceRevision"] == catalog["revision"], "Wrong reference revision")
+    require(set(register["normalizedBodies"]) ==
+            {entry["source"].split(":")[1] for entry in catalog["entries"]}, "Incomplete source body register")
+    require(set(register["rust"]) == {str(n) for n in [2605, *range(2607, 2631)]} and
+            all(len(checks) == 3 and len(set(checks)) == len(checks) for checks in register["rust"].values()),
+            "Incomplete Rust requirement register")
+    backlog = (DOCS / "rust/BACKLOG.md").read_text()
+    for track in range(24):
+        rows = re.findall(fr"^- \*\*RS{track:02}\.([1-3])\*\* (.+)$", backlog, re.M)
+        expected = [(str(index), text) for index, text in enumerate(register["rust"][str(2607 + track)], 1)]
+        require(rows == expected, f"RS{track:02}: local backlog criterion changed")
+    groups = read_json(DOCS / "build-12-criteria.json") + read_json(DOCS / "workstream-criteria.json")
+    return register, catalog, ordered_checklists(groups), requirements(register, catalog)
+
+
+def stamp(text, label):
+    require(isinstance(text, str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z", text),
+            f"{label}: expected a UTC timestamp")
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError(f"{label}: invalid UTC timestamp") from None
+
+
+def checked_file(root, name, digest, label):
+    require(isinstance(name, str) and name and not any(ord(ch) < 32 for ch in name), f"{label}: missing file")
+    relative = Path(name)
+    require(not relative.is_absolute() and ".." not in relative.parts, f"{label}: file is outside the evidence directory")
+    file = root / relative
+    require(not file.is_symlink() and file.resolve().is_relative_to(root) and file.is_file(),
+            f"{label}: missing or disconnected evidence file")
+    require(isinstance(digest, str) and SHA.fullmatch(digest) and content_digest(file) == digest,
+            f"{label}: evidence bytes changed")
+    return file
+
+
+def verify_candidate(manifest, root, revision, checks, scope, now):
+    require(manifest.get("schema") == 1 and COMMIT.fullmatch(revision) and manifest.get("revision") == revision,
+            "Candidate revision changed or is missing")
+    require(manifest.get("repository") == REPO and manifest.get("milestone") == 24,
+            "Evidence belongs to another repository or milestone")
+    built = stamp(manifest.get("builtAt"), "Candidate")
+    require(built <= now, "Candidate build time is in the future")
+    artifacts = unique(manifest["artifacts"], lambda artifact: artifact["id"], "Artifact")
+    environments = unique(manifest["environments"], lambda env: env["id"], "Environment")
+    used_artifacts = set()
+    used_environments = set()
+    packages = {}
+    proofs = {}
+    artifact_files = set()
+    for identifier, artifact in artifacts.items():
+        require(ID.fullmatch(identifier), "Invalid artifact ID")
+        require(artifact.get("revision") == revision, f"Artifact {identifier}: stale candidate revision")
+        file = checked_file(root, artifact.get("file"), artifact.get("sha256"), f"Artifact {identifier}")
+        require(file.resolve() not in artifact_files, f"Artifact {identifier}: duplicate file")
+        artifact_files.add(file.resolve())
+        channel = artifact.get("channel")
+        if channel in {"mac-direct", "mac-store"}:
+            require(channel not in packages, f"Artifact {identifier}: duplicate {channel} package")
+            require(file.suffix == (".zip" if channel == "mac-direct" else ".pkg"),
+                    f"Artifact {identifier}: wrong package type")
+            packages[channel] = artifact["sha256"]
+    require(packages.keys() == {"mac-direct", "mac-store"} and len(set(packages.values())) == 2,
+            "Distinct direct ZIP and Store PKG evidence is required")
+    for identifier, environment in environments.items():
+        require(ID.fullmatch(identifier), "Invalid environment ID")
+        for name in ("platform", "architecture", "runtime", "details"):
+            require(isinstance(environment.get(name), str) and environment[name].strip(),
+                    f"Environment {identifier}: missing {name}")
+    for row in manifest["results"]:
+        identifier = row.get("id")
+        require(isinstance(identifier, str) and RESULT_ID.fullmatch(identifier), "Unexpected evidence result ID")
+    rows = unique(manifest["results"], lambda row: row["id"], "Result")
+    missing = sorted(checks.keys() - rows.keys())
+    extra = sorted(rows.keys() - checks.keys())
+    require(not missing, "Missing required evidence for " + ", ".join(missing[:8]))
+    require(not extra, "Unexpected evidence for " + ", ".join(extra[:8]))
+    latest = built
+    for key, (fingerprint, status) in checks.items():
+        row = rows[key]
+        require(row.get("criterion") == fingerprint, f"{key}: criterion changed")
+        require(row.get("revision") == revision, f"{key}: stale candidate revision")
+        require(row.get("status") == status, f"{key}: unchecked, failed or invalid result")
+        require(row.get("scope", []) == scope["rescoped"].get(key, []), f"{key}: changed scope exception")
+        observed = set()
+        channels = set()
+        for observation in [row, *row.get("additional", [])]:
+            artifact = observation.get("artifact")
+            environment = observation.get("environment")
+            require((artifact, environment) not in observed, f"{key}: duplicate observation")
+            observed.add((artifact, environment))
+            require(artifact in artifacts and observation.get("artifactSha256") == artifacts[artifact]["sha256"],
+                    f"{key}: disconnected artifact")
+            require(environment in environments and observation.get("environmentSha256") == json_digest(environments[environment]),
+                    f"{key}: disconnected environment")
+            used_artifacts.add(artifact)
+            used_environments.add(environment)
+            channels.add(artifacts[artifact].get("channel"))
+            checked = stamp(observation.get("checkedAt"), key)
+            require(built <= checked <= now, f"{key}: stale or future evidence")
+            latest = max(latest, checked)
+            for label in ("steps", "expected", "observed"):
+                require(isinstance(observation.get(label), str) and observation[label].strip(),
+                        f"{key}: missing {label}")
+            require(observation.get("gaps") == [], f"{key}: unresolved gaps")
+            proof = observation.get("proof") or {}
+            path, checksum = proof.get("file"), proof.get("sha256")
+            if path not in proofs:
+                file = checked_file(root, path, checksum, key)
+                proofs[path] = (checksum, read_json(file))
+            recorded_digest, report = proofs[path]
+            entry = {"criterion": fingerprint, "status": status}
+            entry.update({name: observation[name] for name in ("checkedAt", "steps", "expected", "observed", "gaps")})
+            require(recorded_digest == checksum and report.get("revision") == revision and
+                    report.get("artifactSha256") == observation["artifactSha256"] and
+                    report.get("environmentSha256") == observation["environmentSha256"] and
+                    report.get("results", {}).get(key) == entry, f"{key}: disconnected or changed proof")
+        if key in {"issue:2625/rust:2", "issue:2625/rust:3", "issue:2630/rust:2"}:
+            require({"mac-direct", "mac-store"} <= channels, f"{key}: separate evidence required for both Mac channels")
+    require(used_artifacts == artifacts.keys(), "Candidate has disconnected artifacts")
+    require(used_environments == environments.keys(), "Candidate has disconnected environments")
+    return latest
+
+
+def verify_decision(comment, number, revision, manifest_digest, register_digest, latest, now):
+    owner_comment(comment, 1950, number)
+    expected = [
+        "VERITAS 7.0 Rust technical decision",
+        f"Commit {revision}",
+        f"Evidence SHA-256 {manifest_digest}",
+        f"Register SHA-256 {register_digest}",
+        "Decision Accepted for release review",
+    ]
+    require((comment.get("body") or "").strip().splitlines() == expected,
+            "#1950: human decision absent or disconnected from this candidate, evidence and register")
+    created = stamp(comment.get("created_at"), "#1950 decision")
+    updated = stamp(comment.get("updated_at"), "#1950 decision")
+    require(latest <= created <= updated <= now, "#1950: human decision is stale")
+
+
+def git_value(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    offline = commands.add_parser("preflight", help="offline source and optional candidate evidence checks")
+    offline.add_argument("--evidence", type=Path)
+    offline.add_argument("--revision")
+    commands.add_parser("inventory", help="read and compare live milestone without accepting a release")
+    live = commands.add_parser("signoff", help="verify live inventory, exact evidence and an owner decision")
+    live.add_argument("--evidence", type=Path, required=True)
+    live.add_argument("--revision", required=True)
+    live.add_argument("--decision-comment", type=int, required=True)
+    args = parser.parse_args()
+
+    register, catalog, frozen, checks = load_register()
+    if args.command in {"inventory", "signoff"}:
+        pending = compare_live(register, catalog, frozen, read_live(register))
+        print(f"Compared {len(catalog['entries'])} live milestone items. {len(pending)} unchecked criteria.")
+        if args.command == "inventory":
+            print("Inventory matched. This read does not accept a release.")
+            return
+        require(not pending, "Unchecked live criteria: " + ", ".join(pending[:8]))
+        require(git_value("rev-parse", "HEAD") == args.revision and
+                not git_value("status", "--porcelain", "--untracked-files=all"),
+                "Sign-off requires a clean checkout at the tested revision")
+    now = datetime.now(timezone.utc)
+    if args.evidence:
+        require(args.revision is not None, "Set --revision to the tested candidate")
+        manifest_path = args.evidence.resolve()
+        raw = manifest_path.read_bytes()
+        manifest = json.loads(raw, object_pairs_hook=checked_members)
+        latest = verify_candidate(manifest, manifest_path.parent, args.revision, checks, register["scope"], now)
+        print(f"Verified {len(checks)} evidence results. Post-publication checks remain scheduled.")
+    elif args.revision:
+        parser.error("--revision requires --evidence")
+    if args.command == "preflight":
+        print("Offline preflight passed. Live inventory and owner acceptance remain separate.")
+        return
+    require(args.decision_comment > 0, "Set --decision-comment to the owner comment on #1950")
+    comment = gh(endpoint(f"issues/comments/{args.decision_comment}"))
+    verify_decision(comment, args.decision_comment, args.revision, sha256(raw).hexdigest(),
+                    content_digest(REGISTER), latest, now)
+    print("Technical evidence and owner decision verified. Release hold and publication authority are separate.")
+
+
+def checked_members(pairs):
+    decoded = dict(pairs)
+    require(len(decoded) == len(pairs), "Duplicate JSON member")
+    return decoded
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except ValueError as error:
+        raise SystemExit(f"Rust release check failed: {error}") from None
+    except (KeyError, AttributeError, TypeError):
+        raise SystemExit("Rust release check failed: malformed inventory or evidence") from None
+    except (OSError, subprocess.SubprocessError):
+        raise SystemExit("Rust release check failed: could not read the checkout or evidence") from None
