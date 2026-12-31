@@ -1,0 +1,8 @@
+{
+  "app.js": [
+    [
+      "    queueMicrotask(() => {\n      if (!form.isConnected && document.activeElement === document.body)\n        app.querySelector(`.detail [data-a=\"${CSS.escape(target)}\"]`)?.focus({ preventScroll: true });\n    });",
+      "    const taskId = id;\n    // A microtask can run before the submit event reaches the board's listener.\n    // Restore focus after that listener redraws the same task.\n    setTimeout(() => {\n      if (!form.isConnected && document.activeElement === document.body && page === \"task\" && id === taskId)\n        app.querySelector(`.detail [data-a=\"${CSS.escape(target)}\"]`)?.focus({ preventScroll: true });\n    }, 0);"
+    ]
+  ]
+}

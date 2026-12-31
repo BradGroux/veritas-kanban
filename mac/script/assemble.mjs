@@ -7,10 +7,11 @@ import { join, resolve } from 'node:path';
 const dir = resolve('../standalone/public');
 const bridge = resolve('../crates/veritas-api/personal');
 const library = resolve('../crates/veritas-api/library');
+const accessibility = resolve('../crates/veritas-api/accessibility');
 const changed = new Map();
 const read = (file) => changed.get(file) ?? readFileSync(resolve(dir, file), 'utf8');
 // Apply the same layers as the native server before copying classic scripts
-// and bundling imported modules. Both layers change the workflow editor.
+// and bundling imported modules.
 function overlay(root, approved) {
   const rules = JSON.parse(readFileSync(join(root, 'overrides.json'), 'utf8'));
   for (const [file, replacements] of Object.entries(rules)) {
@@ -28,6 +29,7 @@ function overlay(root, approved) {
 }
 overlay(bridge, ['personal.js', 'portable.js', 'automation-editor.js']);
 overlay(library, ['app.js', 'automation-editor.js', 'library.js', 'sops.js']);
+overlay(accessibility, ['app.js']);
 changed.set('library.js', read('library.js') + readFileSync(join(library, 'editors.js'), 'utf8'));
 changed.set('style.css', read('style.css') + readFileSync(join(library, 'editors.css'), 'utf8'));
 const entry = read('index.html');

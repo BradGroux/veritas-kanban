@@ -14,6 +14,7 @@ fn main() {
     chat_work_asset(&public, &out);
     let personal_overlays = personal_assets(&public, &out);
     let library_overlays = library_assets(&public, &out, &personal_overlays);
+    accessibility_asset(&out);
     let personal = !personal_overlays.is_empty();
     let mut digest = Sha256::new();
     digest.update(&source);
@@ -102,6 +103,24 @@ fn main() {
     .unwrap();
     code.push_str("_ => None }");
     fs::write(out.join("public.rs"), code).unwrap();
+}
+
+fn accessibility_asset(out: &std::path::Path) {
+    let rules = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("accessibility/overrides.json");
+    println!("cargo:rerun-if-changed={}", rules.display());
+    let patches: std::collections::BTreeMap<String, Vec<[String; 2]>> =
+        serde_json::from_slice(&fs::read(rules).unwrap()).expect("Read the accessibility patch.");
+    let path = out.join("app.js");
+    let mut app = fs::read_to_string(&path).unwrap();
+    assert_eq!(patches.len(), 1);
+    for [source, replacement] in &patches["app.js"] {
+        assert!(
+            !source.is_empty() && app.matches(source).count() == 1,
+            "Check the task editor focus hook."
+        );
+        app = app.replacen(source, replacement, 1);
+    }
+    fs::write(path, app).unwrap();
 }
 
 fn library_assets(
