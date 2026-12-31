@@ -109,6 +109,17 @@ test('Team Chat uses its opt-in workspace model within the host limit', async (t
   assert.equal((await call(members.member, 'agent/controls', { action: 'preview', engine: 'My OpenAI' }))[0], 200);
   assert.equal((await call(members.member, 'chat/connection', { action: 'disconnect' }))[0], 200);
   assert.deepEqual((await call(members.member, 'state'))[1].engines, ['Workspace model']);
+  const [, beforeRestart] = await call(members.second, 'agent/controls', { action: 'preview', engine: 'Workspace model' });
+  await server.restart();
+  assert.deepEqual((await call(members.second, 'state'))[1].engines, ['Workspace model']);
+  const recheck = { ...base, engine: 'Workspace model', requestId: randomUUID(),
+    previewRevision: beforeRestart.revision, providerRevision: beforeRestart.providerRevision };
+  assert.equal((await call(members.second, 'agent/launch', recheck))[0], 409);
+  const [, afterRestart] = await call(members.second, 'agent/controls', { action: 'preview', engine: 'Workspace model' });
+  assert.equal((await call(members.second, 'agent/launch', {
+    ...recheck, previewRevision: afterRestart.revision, providerRevision: afterRestart.providerRevision,
+  }))[0], 429);
+  assert.equal(calls.length, 1);
 });
 
 function teamHttp(server, host, workspace) {

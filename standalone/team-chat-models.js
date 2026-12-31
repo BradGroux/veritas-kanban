@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { check, digest } from "./store.js";
@@ -10,6 +11,7 @@ export function teamChatModels(dir, provider, extraModels, monthlyLimit) {
   const catalog = new Map(names.map((model, index) => [
     index ? "Workspace model:" + model : "Workspace model", { ...provider, model },
   ]));
+  const providerSession = randomUUID();
   const db = new DatabaseSync(join(dir, "team-chat.sqlite"));
   db.exec(`CREATE TABLE IF NOT EXISTS approved_models (
     id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL, models TEXT NOT NULL
@@ -47,7 +49,7 @@ export function teamChatModels(dir, provider, extraModels, monthlyLimit) {
       const model = catalog.get(engine);
       if (!model) return;
       const { approved, revision } = config();
-      if (approved.has(model.model)) return { ...model, managed: true, generation: revision };
+      if (approved.has(model.model)) return { ...model, managed: true, generation: providerSession + ":" + revision };
     },
   };
 }
