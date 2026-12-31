@@ -208,6 +208,19 @@ The first comparison checks restart during choice and result collection, a busy 
 
 See the [Personal core guide](PERSONAL-CORE.md) for the optional local WebAssembly build. The additional JavaScript and WebAssembly assets are available only in that build on a local Personal host.
 
+From the repository root, use the same absolute path to a WebAssembly-enabled preview for both disposable browser checks. Install Chrome and the matching Playwright WebKit browser before running these checks.
+
+```sh
+node scripts/rust-reference/personal-recovery-faults.mjs /absolute/path/to/vk
+node scripts/rust-reference/personal-recovery-faults.mjs /absolute/path/to/vk --webkit
+node scripts/rust-reference/personal-recovery-faults.mjs /absolute/path/to/vk --in-place
+node scripts/rust-reference/personal-recovery-faults.mjs /absolute/path/to/vk --webkit --in-place
+```
+
+The fixture cuts off the module response during a worker update and checks that the complete previous cache stays usable. A synthetic quota error aborts a real IndexedDB transaction. The fixture checks that retry saves once and that a separate profile restores the task history and unsent draft. Physical storage exhaustion and operating-system eviction remain separate checks.
+
+The `--in-place` check keeps the original tab open, chooses **Settings → Access → Retry offline update**, and verifies the board across two cold offline restarts. The control reuses the existing worker and exact Personal scope. In the separate cold-reopen check, WebKit can report `/` for a worker originally registered at `/?personal`. Personal keeps serving the last complete cache and leaves that registration alone. Export a personal backup from the working copy and restore it in a separate profile. Keep the existing profile until you verify the restored copy.
+
 The [RS08 inventory](routes.json) records each route and the observed differences. A mapped handler still needs matching behavior. The operation directory describes the public contract, including operations still in development. Keep disabled providers off. These commands use disposable loopback services.
 
 ```sh

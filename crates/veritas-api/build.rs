@@ -10,6 +10,7 @@ fn main() {
     println!("cargo:rerun-if-changed={}", worker.display());
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let source = fs::read_to_string(worker).unwrap();
+    let offline_retry = offline_retry_assets(&public, &out);
     let personal_overlays = personal_assets(&public, &out);
     let personal = !personal_overlays.is_empty();
     let mut digest = Sha256::new();
@@ -38,7 +39,7 @@ fn main() {
     digest.update("index.html");
     digest.update(fs::read(public.join("index.html")).unwrap());
     for name in names {
-        let path = if personal_overlays.contains(&name) {
+        let path = if offline_retry.contains(&name.as_str()) || personal_overlays.contains(&name) {
             out.join(&name)
         } else {
             public.join(&name)
@@ -95,6 +96,44 @@ fn main() {
     .unwrap();
     code.push_str("_ => None }");
     fs::write(out.join("public.rs"), code).unwrap();
+}
+
+// The native browser can retry the exact registration it already owns. Keep
+// the pinned Node reference and the Mac offline shell byte-for-byte available.
+fn offline_retry_assets(public: &std::path::Path, out: &std::path::Path) -> [&'static str; 2] {
+    let retry = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("personal/offline-retry.js");
+    println!("cargo:rerun-if-changed={}", retry.display());
+    let source = fs::read_to_string(&retry).unwrap();
+    let mut session = fs::read_to_string(public.join("session.js")).unwrap();
+    let start = session
+        .find("async function prepareOffline() {")
+        .expect("The Personal worker setup hook changed.");
+    let end = session[start..]
+        .find("async function boot() {")
+        .expect("The Personal bootstrap hook changed.")
+        + start;
+    session.replace_range(start..end, &source);
+    fs::write(out.join("session.js"), session).unwrap();
+
+    let team = fs::read_to_string(public.join("team.js")).unwrap();
+    let needle = concat!(
+        "</p><div class=\"wrap\">' +
+",
+        "      btn(\"workspaces\", \"Switch workspace\", \"\", \"border\")"
+    );
+    let button = concat!(
+        "</p><div class=\"wrap\"><button type=\"button\" class=\"border\" data-offline-retry' ",
+        "+ (offlineRetry ? '' : ' hidden') + '>Retry offline update</button>' +
+",
+        "      btn(\"workspaces\", \"Switch workspace\", \"\", \"border\")"
+    );
+    assert_eq!(
+        team.matches(needle).count(),
+        1,
+        "The Personal Access controls changed."
+    );
+    fs::write(out.join("team.js"), team.replacen(needle, button, 1)).unwrap();
+    ["session.js", "team.js"]
 }
 
 // An opt-in native build packages the locally built WebAssembly module without

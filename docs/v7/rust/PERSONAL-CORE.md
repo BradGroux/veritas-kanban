@@ -21,6 +21,8 @@ The build embeds the module and its JavaScript adapter. Set `VERITAS_WASM_SYSROO
 
 The service worker caches the complete Personal shell under one revision. Adding or changing the module changes the cache revision. The next complete install activates the new shell. An existing offline session can still open with its previous complete cache. On a Mac, the Personal WebView uses the same contract through its installed Rust message handler. Browsers without the optional module or WebAssembly use the existing local JavaScript rules.
 
+If an update stops, keep the Personal tab open. Reconnect, then choose **Settings → Access → Retry offline update**. Each open tab offers one retry using the existing Personal worker registration. If the control is unavailable or the retry fails, keep working from the previous copy. Save a personal backup and restore it in a separate profile when the corrected build is available. Keep the original profile until you verify the restored board.
+
 ## Verify a packaged build
 
 ```sh
