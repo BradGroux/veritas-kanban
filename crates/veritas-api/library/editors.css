@@ -8,3 +8,8 @@
 .sop-fields > .library-name + .library-pair {
   grid-column: 1 / -1;
 }
+
+/* Keep the procedure approval and date fields together when three fit. */
+.sop-fields:has(> .library-name) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(12rem, (100% - 2 * var(--space-16)) / 3)), 1fr));
+}

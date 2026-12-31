@@ -45,6 +45,17 @@ test('Offline Mac Personal uses the shared Library editors and restores saved de
     if (index === 1) await command('Start from scratch').press('Enter');
     if (index === 3) await command('Blank skill').press('Enter');
     await panel.locator('.library-name input').first().waitFor();
+    if (index === 1) {
+      const fields = panel.locator('fieldset:not([hidden]) :is([name=approver], [name=effective], [name=reviewDate])');
+      for (const width of [1120, 390, 320]) {
+        await page.setViewportSize({ width, height: 820 });
+        const tops = await fields.evaluateAll(list => list.map(el => el.getBoundingClientRect().top));
+        assert.equal(tops.length, 3);
+        assert.equal(new Set(tops).size, width === 1120 ? 1 : 3, 'SOP review fields at ' + width);
+        assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      }
+      await page.setViewportSize({ width: 1120, height: 820 });
+    }
     await page.keyboard.press('Tab');
     assert.ok(await panel.evaluate(el => el.contains(document.activeElement)), name);
     await page.keyboard.press('Escape');
