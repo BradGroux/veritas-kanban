@@ -94,6 +94,10 @@ function buildInventory() {
     if (evidence.fullTaskLinks) prerequisites.push('VK_ALL_TASK_LINKS=1 expands the link matrix; use on the integrated candidate');
     if (kind === 'installed-provider') prerequisites.push('Approved local installed provider; excluded from the runner');
     if (kind === 'installed-archive') prerequisites.push('6.4.0 Mac app or disposable Docker image; separate package check');
+    if (registration.file === 'standalone/test/connection-demo-ui.test.js') {
+      prerequisites.push('Chrome plus FFmpeg and FFprobe for the reference recording.');
+      prerequisites.push('On macOS, native recording needs Chrome to initialize its renderer sandbox. Run this named native fixture separately when an outer Seatbelt profile prevents initialization.');
+    }
     if (evidence.nodeCommand && /extract\.test\.js$/.test(registration.file)) prerequisites.push('Python and Poppler for reference extraction');
     const row = { ...registration, id, kind, prerequisites, evidence, subtests,
       referenceEnv: registration.profile === 'webkit' ? { TEST_WEBKIT: 'ABSOLUTE_WEBKIT' }

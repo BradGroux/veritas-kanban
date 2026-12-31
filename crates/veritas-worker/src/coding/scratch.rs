@@ -126,6 +126,7 @@ impl Scratch {
             || checkout.linked != review.linked
             || checkout.branch.is_none() != review.detached
             || review.verification.label() != review.command
+            || review.profile.action_command() != review.action_command.as_deref()
             || review.limits != LIMITS
             || review.allowed_paths.is_empty()
             || review.allowed_paths.len() > 32

@@ -1,7 +1,9 @@
 //! Isolated local Git assignments. A candidate is patch data, never a command.
 mod git;
+mod mac;
 mod scratch;
 
+pub use mac::{MAC_REPLY_LIMIT_BYTES, MacActionReply, MacCheck};
 pub use scratch::{Recovery, Scratch};
 
 use std::{
@@ -125,6 +127,16 @@ impl Cancellation {
 #[serde(rename_all = "kebab-case")]
 pub enum Profile {
     Fixture,
+    CodexSdk,
+}
+
+impl Profile {
+    fn action_command(self) -> Option<&'static str> {
+        match self {
+            Self::Fixture => None,
+            Self::CodexSdk => Some("node --test"),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -185,6 +197,8 @@ pub struct Preflight {
     pub profile: Profile,
     pub verification: Verification,
     pub command: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_command: Option<String>,
     pub revision: String,
     pub linked: bool,
     pub detached: bool,
@@ -225,6 +239,8 @@ pub struct Evidence {
     pub command: String,
     pub diff: String,
     pub index_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mac_check: Option<MacCheck>,
     pub log: String,
     pub exit: Option<i32>,
     pub limits: Limits,
@@ -265,6 +281,7 @@ fn validate_request(request: &Assignment) -> Result<(), Error> {
         || request.title.trim().is_empty()
         || request.title.encode_utf16().count() + request.description.encode_utf16().count()
             > 16_000
+        || (request.profile == Profile::CodexSdk && request.verification != Verification::DiffCheck)
         || request.allowed_paths.is_empty()
         || request.allowed_paths.len() > 32
         || request
@@ -325,6 +342,7 @@ pub async fn preflight(request: &Assignment, tooling: &Tooling) -> Result<Prefli
         profile: request.profile,
         verification: request.verification,
         command: request.verification.label().into(),
+        action_command: request.profile.action_command().map(str::to_owned),
         revision: checkout.revision,
         linked: checkout.linked,
         detached: checkout.branch.is_none(),
@@ -404,6 +422,47 @@ pub async fn run(
     candidate_patch: &[u8],
     cancel: &Cancellation,
 ) -> Result<Evidence, Error> {
+    if authorization.review.profile != Profile::Fixture {
+        return Err(Error::Invalid);
+    }
+    run_candidate(
+        scratch,
+        authorization,
+        tooling,
+        candidate_patch,
+        None,
+        cancel,
+    )
+    .await
+}
+
+pub async fn run_mac(
+    scratch: &Scratch,
+    authorization: &Authorization,
+    tooling: &Tooling,
+    reply: MacActionReply,
+    cancel: &Cancellation,
+) -> Result<Evidence, Error> {
+    let (candidate, check) = reply.validate(authorization.review())?;
+    run_candidate(
+        scratch,
+        authorization,
+        tooling,
+        candidate.as_bytes(),
+        Some(check),
+        cancel,
+    )
+    .await
+}
+
+async fn run_candidate(
+    scratch: &Scratch,
+    authorization: &Authorization,
+    tooling: &Tooling,
+    candidate_patch: &[u8],
+    mac_check: Option<MacCheck>,
+    cancel: &Cancellation,
+) -> Result<Evidence, Error> {
     let claim = scratch.claim(authorization.review.attempt)?;
     if scratch.touched(authorization.review.attempt)? || claim.path().exists() {
         return Err(Error::Busy);
@@ -438,6 +497,13 @@ pub async fn run(
         ),
         Err(error) => return Err(error),
     };
+    let (outcome, index_digest) = if outcome == Outcome::Verified
+        && mac_check.as_ref().is_some_and(|check| check.exit != 0)
+    {
+        (Outcome::Failed, None)
+    } else {
+        (outcome, index_digest)
+    };
     let review = &authorization.review;
     let mut evidence = Evidence {
         workspace: review.workspace,
@@ -453,6 +519,7 @@ pub async fn run(
         command: review.command.clone(),
         diff,
         index_digest,
+        mac_check,
         log,
         exit,
         limits: review.limits,
@@ -540,6 +607,14 @@ fn verified_evidence(
         || evidence.outcome != Outcome::Verified
         || evidence.exit != Some(0)
         || evidence.index_digest.is_none()
+        || match &evidence.mac_check {
+            Some(check) => {
+                check.exit != 0
+                    || authorization.review.action_command.as_deref()
+                        != Some(check.command.as_str())
+            }
+            None => authorization.review.action_command.is_some(),
+        }
         || evidence.attempt != authorization.review.attempt
         || evidence.workspace != authorization.review.workspace
         || evidence.actor != authorization.review.actor

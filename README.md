@@ -49,6 +49,8 @@ Already using the `veritas-kanban` cask? Keep it installed until you’ve [migra
 
 ### GitHub download or Mac App Store
 
+These steps apply after 7.0 is published. For the current preview, use the [source build](#quick-start) with disposable data.
+
 Choose one installation method for VERITAS 7 on each Mac. Both Intel and Apple silicon Macs require macOS 14 or newer.
 
 - **GitHub** — Open [Releases](https://github.com/BradGroux/veritas-kanban/releases), select **v7.0.0** and download `VERITAS-7.0.0-mac.zip` from Assets. Expand the ZIP, drag `VERITAS.app` into Applications and open it from Finder.
@@ -235,6 +237,21 @@ To adapt the example, edit the skill and add a test case. If the checkout fix is
 <a name="-mcp-server"></a>
 
 ## Operate and extend VERITAS
+
+For a development comparison with the earlier Node server, use Node.js 24 or newer and a new directory. Stop the preview first or use a different port. Keep the reference data separate.
+
+```sh
+(
+set -e
+VERITAS_DATA="$(mktemp -d)"
+export VERITAS_DATA PORT=7031
+cd standalone
+npm ci
+npm start
+)
+```
+
+Open [the reference server](http://127.0.0.1:7031) in a separate browser profile. See the [reference instructions](standalone/README.md#run-locally). Use the [native instructions](#start-the-web-app) for the Rust preview.
 
 | Goal | Guide |
 | --- | --- |

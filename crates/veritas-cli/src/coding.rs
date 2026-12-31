@@ -11,12 +11,13 @@ use tokio::{
 };
 use uuid::Uuid;
 use veritas_worker::coding::{
-    self, ApplyState, Assignment, Cancellation, Preflight, Scratch, Tooling,
+    self, ApplyState, Assignment, Cancellation, MacActionReply, Preflight, Scratch, Tooling,
 };
 
 pub const HELP: &str = "Usage: vk worker coding preflight < ASSIGNMENT.json
        vk worker coding authorize SCRATCH < REVIEW.json
        vk worker coding run SCRATCH ATTEMPT < PATCH
+       vk worker coding run-mac SCRATCH ATTEMPT < RESULT.json
        vk worker coding inspect SCRATCH ATTEMPT
        vk worker coding approve SCRATCH ATTEMPT EVIDENCE_SHA256 REVIEWER
        vk worker coding apply SCRATCH ATTEMPT EVIDENCE_SHA256
@@ -40,6 +41,11 @@ enum Command {
         scratch: OsString,
         attempt: Uuid,
         patch: Vec<u8>,
+    },
+    RunMac {
+        scratch: OsString,
+        attempt: Uuid,
+        reply: MacActionReply,
     },
     Inspect {
         scratch: OsString,
@@ -110,6 +116,12 @@ fn parse(args: &[OsString]) -> Result<Command, String> {
             scratch: scratch.clone(),
             attempt: identifier(attempt)?,
             patch: input(coding::PATCH_LIMIT_BYTES)?,
+        },
+        [command, scratch, attempt] if command == "run-mac" => Command::RunMac {
+            scratch: scratch.clone(),
+            attempt: identifier(attempt)?,
+            reply: serde_json::from_slice(&input(coding::MAC_REPLY_LIMIT_BYTES)?)
+                .map_err(|_| INPUT_ERROR)?,
         },
         [command, scratch, attempt] if command == "inspect" => Command::Inspect {
             scratch: scratch.clone(),
@@ -214,6 +226,21 @@ async fn execute(command: Command) -> Result<Value, String> {
             let evidence = watch_signals(
                 &cancellation,
                 coding::run(&scratch, &authorization, &tooling, &patch, &cancellation),
+            )
+            .await?;
+            Ok(json!(evidence))
+        }
+        Command::RunMac {
+            scratch,
+            attempt,
+            reply,
+        } => {
+            let scratch = open(&scratch)?;
+            let authorization = scratch.read_authorization(attempt).map_err(failure)?;
+            let cancellation = Cancellation::default();
+            let evidence = watch_signals(
+                &cancellation,
+                coding::run_mac(&scratch, &authorization, &tooling, reply, &cancellation),
             )
             .await?;
             Ok(json!(evidence))

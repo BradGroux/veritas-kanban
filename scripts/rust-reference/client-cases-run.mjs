@@ -129,31 +129,67 @@ function matchResult(row, run, nativeAttempts) {
   return 'pass';
 }
 
-async function one(row, engine, runRoot, native, webkit, timeout) {
+async function demoTools(home, env) {
+  const local = join(home, 'encoder-bin');
+  await fs.mkdir(local, { mode: 0o700 });
+  for (const tool of ['ffmpeg', 'ffprobe']) {
+    let executable;
+    for (const directory of ['/usr/bin', '/usr/local/bin', '/opt/homebrew/bin']) {
+      executable = await binary(join(directory, tool), tool).catch(() => undefined);
+      if (executable) break;
+    }
+    if (!executable) throw Error(`Install local ${tool} for the retained demo fixture.`);
+    await fs.symlink(executable, join(local, tool));
+  }
+  env.PATH += ':' + local;
+}
+
+async function one(row, engine, runRoot, native, webkit, timeout, slides) {
   const home = await fs.mkdtemp(join(runRoot, 'case-'));
   const temp = join(home, 'tmp');
   await fs.mkdir(temp, { mode: 0o700 });
   const marker = join(home, 'native-invocations');
-  const env = isolatedEnv(home, temp);
-  if (webkit) env.TEST_WEBKIT = webkit;
-  if (row.evidence.fullTaskLinks) env.VK_ALL_TASK_LINKS = '1';
-  if (engine === 'native') {
-    const wrapper = join(home, 'vk');
-    const script = `#!/bin/sh\nif [ "$1" = serve ]; then\n  printf 'serve\\n' >> ${quote(marker)}\nfi\nexec ${quote(native)} "$@"\n`;
-    await fs.writeFile(wrapper, script, { flag: 'wx', mode: 0o700 });
-    env.VERITAS_TEST_NATIVE = wrapper;
-    if (row.evidence.nativeCli) env.VERITAS_TEST_CLI = wrapper;
-  }
-  const argv = command(row).slice(1);
-  argv.splice(1, 0, '--test-reporter', reporter);
   try {
+    const env = isolatedEnv(home, temp);
+    if (engine === 'reference' && row.file === 'standalone/test/connection-demo-ui.test.js') {
+      await demoTools(home, env);
+    }
+    const decks = join(home, 'decks');
+    if (slides) {
+      await fs.mkdir(decks, { mode: 0o700 });
+      env.SLIDE_EVIDENCE = decks;
+    }
+    if (webkit) env.TEST_WEBKIT = webkit;
+    if (row.evidence.fullTaskLinks) env.VK_ALL_TASK_LINKS = '1';
+    if (engine === 'native') {
+      const wrapper = join(home, 'vk');
+      const script = `#!/bin/sh\nif [ "$1" = serve ]; then\n  printf 'serve\\n' >> ${quote(marker)}\nfi\nexec ${quote(native)} "$@"\n`;
+      await fs.writeFile(wrapper, script, { flag: 'wx', mode: 0o700 });
+      env.VERITAS_TEST_NATIVE = wrapper;
+      if (row.evidence.nativeCli) env.VERITAS_TEST_CLI = wrapper;
+    }
+    const argv = command(row).slice(1);
+    argv.splice(1, 0, '--test-reporter', reporter);
     const results = await invoke(argv, env, timeout);
     const log = engine === 'native' ? await fs.readFile(marker, 'utf8').catch(error => {
       if (error.code === 'ENOENT') return '';
       throw error;
     }) : null;
     const nativeAttempts = log === null ? null : log.split('\n').filter(line => line === 'serve').length;
-    return { engine, result: matchResult(row, results, nativeAttempts), nativeAttempts, ...results,
+    const result = matchResult(row, results, nativeAttempts);
+    if (slides && result === 'pass') {
+      const destination = join(slides, engine);
+      await fs.mkdir(destination, { mode: 0o700 });
+      for (const name of ['offline.pptx', 'team.pptx']) {
+        const source = join(decks, name);
+        const info = await fs.lstat(source);
+        if (!info.isFile() || info.size < 10000 || info.size > 8 * 1024 * 1024) {
+          throw Error('The explicit slide fixture did not produce a bounded regular presentation.');
+        }
+        await fs.copyFile(source, join(destination, name), constants.COPYFILE_EXCL);
+      }
+    }
+    return { engine, result, nativeAttempts, ...results,
       environment: { browser: webkit ? 'WebKit' : row.evidence.browser ? 'Chrome' : null, isolation: 'macOS loopback-only', home: 'disposable' },
       argv: ['node', ...argv] };
   } finally {
@@ -165,12 +201,17 @@ async function main() {
   const { values } = parseArgs({ options: {
     native: { type: 'string' }, webkit: { type: 'string' }, case: { type: 'string', multiple: true },
     scope: { type: 'string' }, output: { type: 'string' }, timeout: { type: 'string', default: '180000' },
+    slides: { type: 'string' }, 'reference-only': { type: 'boolean' },
   } });
   if (!isAbsolute(values.output ?? '') || (!values.case?.length && !values.scope) || (values.case?.length && values.scope)) {
     throw Error('Use --native ABSOLUTE_VK --output NEW_ABSOLUTE_JSON with --case EXACT_ID or --scope paired|reference.');
   }
   if (values.scope && !['paired', 'reference'].includes(values.scope)) throw Error('Choose paired or reference scope.');
-  const native = values.scope === 'reference' ? null : await binary(values.native, 'vk');
+  const referenceOnly = values['reference-only'];
+  if (referenceOnly && (values.scope || values.native)) {
+    throw Error('Use --reference-only with explicit --case values and no --native.');
+  }
+  const native = values.scope === 'reference' || referenceOnly ? null : await binary(values.native, 'vk');
   const webkit = values.webkit ? await binary(values.webkit, 'WebKit') : null;
   const timeout = Number(values.timeout);
   if (!Number.isSafeInteger(timeout) || timeout < 1000 || timeout > 600000) throw Error('Choose a case timeout of 1000 to 600000 milliseconds.');
@@ -184,6 +225,10 @@ async function main() {
     return row;
   }) : report.cases.filter(eligible);
   if (new Set(selected.map(row => row.id)).size !== selected.length) throw Error('Case selection contains duplicates.');
+  if (values.slides && (!isAbsolute(values.slides) || !native || selected.length !== 1 ||
+      selected[0].file !== 'standalone/test/report-slides.test.js')) {
+    throw Error('Use --slides NEW_ABSOLUTE_DIR with the single paired slide export case.');
+  }
   const nativeSha256 = native ? await sha256(native) : null;
   const runRoot = await fs.mkdtemp(join(tmpdir(), 'veritas-differential-'));
   process.umask(0o077);
@@ -195,8 +240,9 @@ async function main() {
     await fs.mkdir(join(runRoot, 'probe-tmp'), { mode: 0o700 });
     verifySandbox(isolatedEnv(runRoot, join(runRoot, 'probe-tmp')));
     handle = await fs.open(values.output, 'wx', 0o600);
+    if (values.slides) await fs.mkdir(values.slides, { mode: 0o700 });
     await handle.write(JSON.stringify({ event: 'start', inventoryId: report.inventoryId,
-      nativeSha256, scope: values.scope ?? 'selected', selected: selected.map(row => row.id) }) + '\n');
+      nativeSha256, scope: values.scope ?? (referenceOnly ? 'selected-reference' : 'selected'), selected: selected.map(row => row.id) }) + '\n');
     for (const row of selected) {
       if (process.exitCode === 130) break;
       const runs = [];
@@ -204,8 +250,8 @@ async function main() {
         runs.push({ result: 'blocked', reason: 'Supply a local --webkit executable.' });
       } else {
         const engine = row.profile === 'webkit' ? webkit : null;
-        runs.push(await one(row, 'reference', runRoot, native, engine, timeout));
-        if (native && process.exitCode !== 130) runs.push(await one(row, 'native', runRoot, native, engine, timeout));
+        runs.push(await one(row, 'reference', runRoot, native, engine, timeout, values.slides));
+        if (native && process.exitCode !== 130) runs.push(await one(row, 'native', runRoot, native, engine, timeout, values.slides));
       }
       const result = runs.every(run => run.result === 'pass') ? 'pass' : 'unverified';
       if (result !== 'pass' && process.exitCode !== 130) process.exitCode = 1;
