@@ -49,8 +49,8 @@ test('test growth includes support, renamed and deleted paths; hosted totals inc
     {
       attempts: 2,
       jobs: [
-        { result: 'cancelled', seconds: 20, value: 0.012 },
-        { seconds: 45, value: 0.008, cache: 'hit' },
+        { result: 'cancelled', seconds: 20, value: 0.012, provisionedVcpuSeconds: 80 },
+        { seconds: 45, value: 0.008, cache: 'hit', provisionedVcpuSeconds: 180 },
       ],
       result: 'success',
       feedback: 90,
@@ -59,6 +59,7 @@ test('test growth includes support, renamed and deleted paths; hosted totals inc
   ]);
   assert.equal(row.cancelledSeconds, 20);
   assert.equal(row.seconds, 65);
+  assert.equal(row.provisionedVcpuSeconds, 260);
   assert.equal(row.retries, 1);
   assert.equal(row.cacheHits, 1);
   assert.equal(row.listValuePer100, 2);

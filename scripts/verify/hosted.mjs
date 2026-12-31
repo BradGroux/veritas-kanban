@@ -9,6 +9,14 @@ const gh = (...args) =>
     maxBuffer: 64 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+// Capacity for standard public runners and a list-price equivalent per minute.
+// Actual runtime utilization and billing are unavailable from the job endpoint.
+const publicLinux = new Map([
+  ['ubuntu-slim', { cores: 1, rate: 0.002 }],
+  ['ubuntu-24.04-arm', { cores: 4, rate: 0.008 }],
+  ['ubuntu-24.04', { cores: 4, rate: 0.012 }],
+]);
+
 function pages(endpoint, key) {
   const data = JSON.parse(gh('api', '--paginate', '--slurp', repo + endpoint));
   const rows = data.flatMap((p) => p[key]);
@@ -36,6 +44,9 @@ export function summarize(runs) {
     runs: runs.length,
     jobs: jobs.length,
     seconds: compute,
+    provisionedVcpuSeconds: jobs.every((job) => job.provisionedVcpuSeconds != null)
+      ? sum(jobs.map((job) => job.provisionedVcpuSeconds))
+      : null,
     secondsPer100: (100 * compute) / runs.length,
     listValuePer100: cost === null ? null : (100 * cost) / runs.length,
     medianSeconds: (q(0.5) + sorted[Math.floor(runs.length / 2)]) / 2,
@@ -91,12 +102,7 @@ function collect(from, until) {
       )) {
         const active = j.runner_id && j.conclusion !== 'skipped';
         const elapsed = active ? seconds(j.started_at, j.completed_at) : 0;
-        // Benchmark equivalents for four-core Linux. No assumption about invoices.
-        const rate = j.labels.includes('ubuntu-24.04-arm')
-          ? 0.008
-          : j.labels.includes('ubuntu-24.04')
-            ? 0.012
-            : null;
+        const profile = j.labels.map((label) => publicLinux.get(label)).find(Boolean);
         jobs.push({
           attempt,
           id: j.id,
@@ -106,7 +112,8 @@ function collect(from, until) {
           start: active ? j.started_at : null,
           end: j.completed_at,
           seconds: elapsed,
-          value: elapsed === 0 ? 0 : rate === null ? null : rate * Math.ceil(elapsed / 60),
+          provisionedVcpuSeconds: elapsed === 0 ? 0 : profile ? profile.cores * elapsed : null,
+          value: elapsed === 0 ? 0 : profile ? profile.rate * Math.ceil(elapsed / 60) : null,
           cache: j.name === 'CodeQL' && active ? cache(r.id, j.id) : null,
           steps: j.steps.map((s) => [s.name, s.conclusion, s.started_at, s.completed_at]),
         });
@@ -132,25 +139,6 @@ function collect(from, until) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [from, until] = process.argv.slice(2);
   const runs = collect(from, until);
-  // Use confirmed merge commits, not every push to the default branch.
-  const merges = [];
-  for (const run of runs.filter((r) => r.event === 'push')) {
-    const pulls = JSON.parse(
-      gh('api', '--paginate', '--slurp', repo + '/commits/' + run.head + '/pulls?per_page=100')
-    ).flat();
-    for (const pr of pulls.filter((p) => p.merged_at && p.merge_commit_sha === run.head)) {
-      const checks = runs.filter((r) => r.event === 'pull_request' && r.head === pr.head.sha);
-      merges.push({
-        number: pr.number,
-        head: pr.head.sha,
-        merge: run.head,
-        mainRun: run.id,
-        prRuns: checks.map((c) => c.id),
-        openToMergeSeconds: seconds(pr.created_at, pr.merged_at),
-        matchedChecksSeconds: checks.length ? summarize([...checks, run]).seconds : null,
-      });
-    }
-  }
   const byEvent = Object.fromEntries(
     [...Map.groupBy(runs, (r) => r.event)].map(([event, rows]) => [event, summarize(rows)])
   );
@@ -160,5 +148,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       summarize(rows),
     ])
   );
-  console.log(JSON.stringify({ from, until, byEvent, byRevision, merges, runs }, null, 2));
+  console.log(JSON.stringify({ from, until, byEvent, byRevision, runs }, null, 2));
 }
