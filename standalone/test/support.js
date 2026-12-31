@@ -17,7 +17,9 @@ export async function start(extra = {}) {
   // SQLite database directly require their own native storage fixtures.
   const native = process.env.VERITAS_TEST_NATIVE;
   if (native && !isAbsolute(native)) throw Error("Choose an absolute path to vk.");
-  const dir = await mkdtemp(join(tmpdir(), "vk7-test-"));
+  // A restored fixture belongs to its caller. Clean up only our own temporary directory.
+  const temp = await mkdtemp(join(tmpdir(), "vk7-test-"));
+  const dir = extra.VERITAS_DATA ?? temp;
   // Let the server claim a free port atomically. Keep that origin on restart.
   let port = 0;
   let child;
@@ -57,7 +59,7 @@ export async function start(extra = {}) {
   try {
     await run();
   } catch (error) {
-    await rm(dir, { recursive: true, force: true });
+    await rm(temp, { recursive: true, force: true });
     throw error;
   }
   return {
@@ -70,7 +72,7 @@ export async function start(extra = {}) {
     },
     async close() {
       await stop();
-      await rm(dir, { recursive: true, force: true });
+      await rm(temp, { recursive: true, force: true });
     },
   };
 }

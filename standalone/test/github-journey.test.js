@@ -1,17 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { start, launch, signup, synced, credentials } from "./support.js";
 
 test("Verify GitHub repository identity and review the import with a teammate", async (t) => {
+  const dest = process.env.GITHUB_DEMO_DIR;
+  const native = process.env.VERITAS_TEST_NATIVE;
+  const digest = async file => createHash("sha256").update(await readFile(file)).digest("hex");
+  const identity = async () => ({
+    executable: await digest(native || process.execPath),
+    script: await digest(new URL(import.meta.url)),
+    support: await digest(new URL("./support.js", import.meta.url)),
+    engine: native ? "native" : "reference",
+  });
+  const source = dest && native && await identity();
   const server = await start();
   t.after(() => server.close());
   const browser = await launch();
   t.after(() => browser.close());
   const owner = await browser.newPage(),
     peer = await browser.newPage();
-  const dest = process.env.GITHUB_DEMO_DIR;
-  let frame = 0;
+  const frames = [];
   async function show(page, action) {
     if (!dest) return;
     await page.mouse.move(0, 0);
@@ -28,10 +39,13 @@ test("Verify GitHub repository identity and review the import with a teammate", 
         return top >= 0 && bottom <= innerHeight;
       }), `Show the whole ${action} button`);
     }
+    const name = String(frames.length + 1).padStart(2, "0") + ".png";
     await page.screenshot({
-      path: join(dest, String(++frame).padStart(2, "0") + ".png"),
+      path: join(dest, name),
       animations: "disabled", caret: "hide",
     });
+    if (native) frames.push({ name, sha256: await digest(join(dest, name)) });
+    else frames.push({ name });
   }
   const pause = (ms) =>
     dest ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();
@@ -198,4 +212,10 @@ test("Verify GitHub repository identity and review the import with a teammate", 
   );
   await show(reviewer, "reopen");
   await finish(reviewer, "reviewer");
+  if (dest && native) {
+    assert.equal(frames.length, 18);
+    assert.deepEqual(await identity(), source);
+    await writeFile(join(dest, "capture.json"),
+      JSON.stringify({ source, browser: browser.version(), frames }, null, 2), { flag: "wx", mode: 0o600 });
+  }
 });

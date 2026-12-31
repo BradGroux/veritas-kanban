@@ -184,10 +184,18 @@ async function walkthrough(t, engine) {
     await click(user, "output");
     await user.fill(".screen textarea", text);
     await submit(user);
+    // A draft can finish saving while the editor is still open. Wait for the
+    // task itself to show this revision before opening the checklist.
+    await user.locator(".screen").waitFor({ state: "hidden" });
+    await user.waitForFunction(value => task()?.output === value, text);
+    if (await user.evaluate(() => taskSection !== "Plan"))
+      await click(user, "section:Plan");
   }
   async function checks(user) {
     const count = await user.locator('[data-change^="check:"]').count();
-    assert.ok(count >= 3);
+    assert.ok(count >= 3, JSON.stringify(await user.evaluate(() => ({
+      page, taskSection, checks: task()?.checks.length, editor: !!document.querySelector(".screen")
+    }))));
     for (let i = 0; i < count; i++) {
       if (clips) await user.waitForTimeout(550);
       await user.locator('[data-change="check:' + i + '"]').press("Space");
@@ -547,27 +555,23 @@ async function walkthrough(t, engine) {
   }
   await recording?.();
   await capture(user, "review-history");
-  const backup = join(server.dir, "backup.json"),
-    destination = join(server.dir, "rehearsal");
-  const env = { VERITAS_DATA: server.dir };
-  execFileSync(process.execPath, ["workspace.js", "backup", backup], { env });
-  const report = JSON.parse(
+  const native = process.env.VERITAS_TEST_NATIVE;
+  const backup = join(server.dir, native ? "backup.vknative" : "backup.json");
+  const destination = join(server.dir, "rehearsal");
+  const operator = (dir, action, ...args) =>
     execFileSync(
-      process.execPath,
-      ["workspace.js", "restore", backup, destination],
-      { env },
-    ),
-  );
+      native || process.execPath,
+      native ? ["operator", action, ...args] :
+        [action === "reset" ? "server.js" : "workspace.js", action, ...args],
+      { env: { VERITAS_DATA: dir }, encoding: "utf8", timeout: 30000 },
+    );
+  const archive = operator(server.dir, "backup", backup);
+  if (native)
+    assert.deepEqual(JSON.parse(operator(server.dir, "verify", backup)), JSON.parse(archive));
+  const report = JSON.parse(operator(server.dir, "restore", backup, destination));
   assert.equal(report.locked, 2);
   assert.equal(report.counts.tasks, 3);
-  const resetResult = execFileSync(
-    process.execPath,
-    ["server.js", "reset", report.owner],
-    {
-      env: { VERITAS_DATA: destination },
-      encoding: "utf8",
-    },
-  );
+  const resetResult = operator(destination, "reset", report.owner);
   const reset = (
     await readFile(JSON.parse(resetResult).keyFile, "utf8")
   ).trim();

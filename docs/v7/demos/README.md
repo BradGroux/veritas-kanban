@@ -27,9 +27,35 @@ These silent recordings use fictional work on a disposable server. Each row desc
 
 [Detailed steps and recovery](../JOURNEYS.md) · [Approved pricing](pricing-approved.png) · [Restored Release a patch procedure](restored-procedure.png) · [Skill detail](skill-detail.png) · [Phone task](phone-task.png)
 
+## Capture private review copies on Rust
+
+Use an absolute path to a WebAssembly-enabled [native preview](../rust/NATIVE.md). Install the standalone test dependencies, Chrome, Playwright FFmpeg, system FFmpeg with libx264, and ffprobe. From the repository root run the following in a private shell. Choose a temporary directory outside the checkout.
+
+```sh
+(
+  set -eu
+  umask 077
+  export VERITAS_TEST_NATIVE="$PWD/target/debug/vk"
+  out=$(mktemp -d)
+  echo "$out"
+  mkdir "$out/clips" "$out/github"
+  (
+    cd standalone
+    unset TEST_WEBKIT
+    WALKTHROUGH_DIR="$out/screens" WALKTHROUGH_CLIPS="$out/clips" node --test test/walkthrough.test.js
+    GITHUB_DEMO_DIR="$out/github" node --test test/github-journey.test.js
+  )
+  node scripts/rust-reference/walkthrough-media.mjs "$VERITAS_TEST_NATIVE" "$out"
+)
+```
+
+The walkthrough verifies an operator backup and restores it to a separate directory before it opens the original reviewed procedure. The GitHub example uses fictional JSON. The capture checks compare the executable, test inputs and browser, and keep each original session video private. The encoder uses the numbered screenshots only. It preserves the order of the 18 import and review steps at three seconds per image and uses eight frames per second for the other clips.
+
+The new `review` directory contains local MP4 and GIF review copies and a manifest with frame and output hashes. The encoder refuses an existing review directory. Keep the source frames, stills and reports together. Check every frame, the written steps, captions and playback before approving any replacement. Encoding does not publish a file or authorize a release. The installed Mac captures and the separate ten captioned walkthroughs have their own checks.
+
 ## Repeat the recordings
 
-From `standalone`, use fresh directories outside the checkout. The walkthrough records only the named interactions, excluding registration and recovery. The GitHub test saves numbered screenshots in order across both accounts. It also records each browser context separately.
+Unset `VERITAS_TEST_NATIVE`. From `standalone`, use fresh directories outside the checkout. The walkthrough records only the named interactions, excluding registration and recovery. The GitHub test saves numbered screenshots in order across both accounts. It also records each browser context separately.
 
 ```sh
 out=$(mktemp -d) &&

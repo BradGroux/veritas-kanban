@@ -34,6 +34,7 @@ function classify(row, evidence) {
   if (row.skip) return 'skipped';
   if (row.file.endsWith('/vk.test.js') && evidence.server && evidence.nativeCli && !evidence.nodeStorage) return 'paired';
   if (evidence.nodeStorage || evidence.nodeCommand) {
+    if (row.file.endsWith('/walkthrough.test.js') && evidence.server && evidence.nativeAware && !evidence.nodeStorage) return 'paired';
     if (row.file.endsWith('/git-evidence.test.js') && evidence.nativeAware) return 'paired';
     return evidence.nodeStorage ? 'reference-storage' : 'reference-process';
   }
