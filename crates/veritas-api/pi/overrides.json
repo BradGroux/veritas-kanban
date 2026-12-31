@@ -1,0 +1,26 @@
+{
+  "settings.js": [
+    [
+      "      if (session.piReview) {\n        this.innerHTML = `<section class=\"stack\"><h3>Pi helper · Local review</h3>\n          <p>Open a task and choose Pi · ${esc(session.piReview)} in Chat. Review the message before sending it to the local model.</p>\n          <p>Pi can read the configured checkout. Tools and checkout writes are disabled. To change models, update VERITAS_PI_REVIEW on the host and restart it.</p></section>`;\n        return;\n      }\n      this.innerHTML = `<section class=\"stack\"><h3>Pi helper · Disabled</h3>\n  <p>Check the local installation in a temporary folder. The check skips your login, project files, extensions and tools. It sends no prompt.</p>",
+      "      this.innerHTML = `<section class=\"stack\"><h3>Pi helper · ${session.piReview ? \"Local review\" : \"Disabled\"}</h3>\n  <p>Check the local Pi installation and selected model. This check sends no prompt.</p>\n  <p>Pi can review the task context you approve in Chat. Tools, checkout access and personal Pi accounts are unavailable on this route.</p>"
+    ],
+    [
+      "            unchecked: \"Not checked\",\n          };\n          const policy = {\n            \"probe-only\": \"Offline checks only\",",
+      "            unchecked: \"Not checked\",\n            busy: \"Already checking\",\n          };\n          const policy = {\n            \"read-only\": \"Read-only review\",\n            \"probe-only\": report.synthetic && report.enabled ? \"Read-only fixture\" : \"Offline checks only\",\n            checking: \"Checking\","
+    ],
+    [
+      "            missing: \"No model in the temporary profile\",\n            available: report.selection?.join(\" / \") + \" · Login unverified\",",
+      "            missing: \"Configured model unavailable\",\n            available: report.selection?.join(\" / \") || \"Available\","
+    ],
+    [
+      "          const next =\n            report.executable !== \"found\"\n              ? \"Ask the host operator to check the Pi installation and VERITAS_PI_CLI path.\"\n              : report.policy === \"changed\"\n                ? \"\"\n                : report.protocol !== \"compatible\"\n                  ? \"Check the host runtime and Pi version. The offline check supports 1.8.0, 1.10.0 and 1.12.0.\"\n                  : report.model === \"missing\"\n                    ? \"Run /model in your usual Pi session to check your selection. This temporary profile cannot see your login.\"\n                    : \"Use your current provider for tasks. This check leaves your default unchanged.\";",
+      "          if (report.protocol !== \"busy\") {\n            session.piReview = report.enabled ? report.selection?.[1] : undefined;\n            this.querySelector(\"h3\").textContent = \"Pi helper · \" + (session.piReview ? \"Local review\" : \"Disabled\");\n          }\n          const next =\n            report.protocol === \"busy\"\n              ? \"Wait for the current check to finish.\"\n              : report.executable !== \"found\"\n                ? \"Ask the operator to enable native Pi and check VERITAS_NATIVE_PI_EXECUTABLE and its reviewed SHA-256 pin.\"\n                : report.policy === \"changed\"\n                  ? \"\"\n                  : report.protocol !== \"compatible\"\n                    ? \"Check the pinned Pi runtime. The offline check supports versions 1.8.0, 1.10.0 and 1.12.0.\"\n                    : report.model === \"missing\"\n                      ? \"Ask the operator to check VERITAS_NATIVE_PI_MODEL and, for a local model endpoint, VERITAS_NATIVE_PI_MODEL_PORT. Restart the host after changing its setup.\"\n                      : report.enabled\n                        ? \"Open a task and choose Pi in Chat. RPC passed. This check did not run the model or change your default provider.\"\n                        : \"This version supports checks only. Use your current provider for tasks.\";"
+    ]
+  ],
+  "attempts.js": [
+    [
+      "Pi can read the host’s checkout. Tools and checkout writes are disabled.",
+      "Pi receives only the context you approve. Tools and checkout access are disabled."
+    ]
+  ]
+}

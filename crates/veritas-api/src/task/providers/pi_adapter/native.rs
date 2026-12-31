@@ -254,7 +254,7 @@ impl Native {
             _ = cancel.wait_for(|set| *set) => Err(Outcome::Cancelled),
             result = peer.send(prompt, deadline) => result.map_err(Failure::outcome),
         };
-        let ended = if let Err(outcome) = dispatched {
+        let mut ended = if let Err(outcome) = dispatched {
             Some(outcome)
         } else {
             stream(
@@ -273,8 +273,23 @@ impl Native {
             }
             _ => None,
         };
-        let clean = peer.stop(abort).await;
-        let result = turn.finish(clean);
+        let mut trailing_frame = false;
+        let clean = if ended.is_none() && turn.status() == Some(pi::Status::Review) {
+            match peer.finish_review().await {
+                Ok(()) => true,
+                Err(failure) => {
+                    trailing_frame = matches!(failure, Failure::Protocol);
+                    ended = Some(failure.outcome());
+                    false
+                }
+            }
+        } else {
+            peer.stop(abort).await
+        };
+        let mut result = turn.finish(clean);
+        if trailing_frame {
+            result.progress.status = Some(pi::Status::Invalid);
+        }
         let outcome = ended.unwrap_or_else(|| status_outcome(result.progress.status));
         progress.publish(binding, result.progress);
         // The only retained content is a complete reply for review.
@@ -641,8 +656,29 @@ impl Peer {
         if let Ok(Ok(status)) = timeout(CLOSE_GRACE, self.child.wait()).await {
             return status.success();
         }
+        self.kill().await;
+        false
+    }
+
+    async fn finish_review(&mut self) -> Result<(), Failure> {
+        // The settled frame ends a review. Require EOF and a successful exit
+        // before admitting the reply, with one shared deadline for both.
+        drop(self.input.take());
+        let deadline = Instant::now() + CLOSE_GRACE;
+        let failure = match timeout_at(deadline, self.output.fill_buf()).await {
+            Ok(Ok([])) => match timeout_at(deadline, self.child.wait()).await {
+                Ok(Ok(status)) if status.success() => return Ok(()),
+                _ => Failure::Interrupted,
+            },
+            Ok(Ok(_)) => Failure::Protocol,
+            _ => Failure::Interrupted,
+        };
+        self.kill().await;
+        Err(failure)
+    }
+
+    async fn kill(&mut self) {
         let _ = self.child.start_kill();
         let _ = timeout(ABORT_WRITE, self.child.wait()).await;
-        false
     }
 }

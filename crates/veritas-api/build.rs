@@ -12,6 +12,7 @@ fn main() {
     let source = fs::read_to_string(worker).unwrap();
     let offline_retry = offline_retry_assets(&public, &out);
     chat_work_asset(&public, &out);
+    let pi_overlays = pi_assets(&public, &out);
     let personal_overlays = personal_assets(&public, &out);
     let library_overlays = library_assets(&public, &out, &personal_overlays);
     accessibility_asset(&out);
@@ -44,6 +45,7 @@ fn main() {
     for name in names {
         let path = if name == "chat.js"
             || offline_retry.contains(&name.as_str())
+            || pi_overlays.contains(&name)
             || personal_overlays.contains(&name)
             || library_overlays.contains(&name)
         {
@@ -121,6 +123,26 @@ fn accessibility_asset(out: &std::path::Path) {
         app = app.replacen(source, replacement, 1);
     }
     fs::write(path, app).unwrap();
+}
+
+fn pi_assets(public: &std::path::Path, out: &std::path::Path) -> Vec<String> {
+    let rules = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("pi/overrides.json");
+    println!("cargo:rerun-if-changed={}", rules.display());
+    let patches: std::collections::BTreeMap<String, Vec<[String; 2]>> =
+        serde_json::from_slice(&fs::read(rules).unwrap()).expect("Read the native Pi UI overlay.");
+    for (name, replacements) in &patches {
+        assert!(matches!(name.as_str(), "settings.js" | "attempts.js"));
+        let mut source = fs::read_to_string(public.join(name)).unwrap();
+        for [needle, replacement] in replacements {
+            assert!(
+                !needle.is_empty() && source.matches(needle).count() == 1,
+                "Check the native Pi UI hook in {name}."
+            );
+            source = source.replacen(needle, replacement, 1);
+        }
+        fs::write(out.join(name), source).unwrap();
+    }
+    patches.into_keys().collect()
 }
 
 fn library_assets(

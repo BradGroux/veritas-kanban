@@ -33,7 +33,7 @@ fn main() {
     fs::remove_file("scratch-only").unwrap();
     let args: Vec<_> = env::args().skip(1).collect();
     if args == ["--version"] {
-        emit("1.12.0");
+        emit(option_env!("VK_PI_FIXTURE_VERSION").unwrap_or("1.12.0"));
         return;
     }
     assert_eq!(
@@ -65,6 +65,9 @@ fn main() {
         let id = property(line, "id");
         assert_eq!(id.len(), 36);
         let data = match command {
+            "get_state" if args.last().is_some_and(|model| model == "fixture-missing-model") => {
+                r#"{"isStreaming":false,"messageCount":0,"pendingMessageCount":0,"model":null}"#
+            }
             "get_state" => r#"{"isStreaming":false,"messageCount":0,"pendingMessageCount":0,"model":{"provider":"local","id":"fixture-native-pi"}}"#,
             "get_session_stats" => r#"{"totalMessages":0,"toolCalls":0}"#,
             "get_available_models" => r#"{"models":[{"provider":"local","id":"fixture-native-pi"}]}"#,
@@ -75,6 +78,12 @@ fn main() {
     }) else { return; };
     assert!(prompt.contains("Fictional reviewed Pi"));
     let id = property(&prompt, "id");
+    if prompt.contains("handled-without-run") {
+        emit(&format!(
+            r#"{{"type":"response","command":"prompt","id":"{id}","success":true,"data":{{"disposition":"handled"}}}}"#
+        ));
+        return;
+    }
     let correlation = if prompt.contains("wrong-correlation") {
         "invalid"
     } else {
@@ -90,6 +99,27 @@ fn main() {
     if prompt.contains("oversize-frame") {
         emit(&"x".repeat(131_073));
         return;
+    }
+    if prompt.contains("unexpected-tool") {
+        emit(r#"{"type":"tool_execution_start","toolName":"fixture private tool label"}"#);
+        return;
+    }
+    if prompt.contains("provider-error") {
+        emit(
+            r#"{"type":"message_end","message":{"role":"assistant","stopReason":"error","errorMessage":"fixture private provider message","usage":{"input":2,"output":1}}}"#,
+        );
+        emit(r#"{"type":"agent_end"}"#);
+        emit(r#"{"type":"agent_settled","aborted":false}"#);
+        return;
+    }
+    if prompt.contains("retry-and-compact") {
+        emit(
+            r#"{"type":"message_end","willRetry":true,"message":{"role":"assistant","stopReason":"error","usage":{"input":4,"output":2}}}"#,
+        );
+        emit(r#"{"type":"auto_retry_start"}"#);
+        emit(r#"{"type":"auto_retry_end","success":true}"#);
+        emit(r#"{"type":"compaction_start"}"#);
+        emit(r#"{"type":"compaction_end","result":{"usage":{"input":2,"output":1}}}"#);
     }
     if prompt.contains("stall-for-stop") {
         if let Some(line) = frames.next() {
@@ -107,6 +137,9 @@ fn main() {
         return;
     }
     emit(r#"{"type":"agent_settled","aborted":false}"#);
+    if prompt.contains("trailing-frame") {
+        emit("unframed trailing output");
+    }
     assert!(
         frames.next().is_none(),
         "one invocation must not receive a second prompt"

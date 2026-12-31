@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFile, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,8 @@ import { setTimeout as pause } from 'node:timers/promises';
 
 assert.equal(process.platform, 'darwin', 'The executable adapter requires macOS isolation.');
 const binary = resolve(process.argv[2] ?? fileURLToPath(new URL('../../../../../../target/debug/vk', import.meta.url)));
+const browserCheck = process.argv[3] === '--browser';
+assert.ok(process.argv.length <= 4 && (process.argv[3] === undefined || browserCheck));
 const source = fileURLToPath(new URL('./inert-peer.rs', import.meta.url));
 const root = await mkdtemp(join(tmpdir(), 'vk-pi-executable-'));
 const data = join(root, 'workspace');
@@ -18,14 +21,14 @@ const canary = join(root, 'host-canary');
 const children = new Set();
 const identity = {};
 
-async function start(pin, model = 'fixture-native-pi') {
+async function start(pin, model = 'fixture-native-pi', runtime = executable) {
   const child = spawn(binary, ['serve', '--task-preview', '--data', data, '--port', '0'], {
     env: {
       PATH: '/usr/bin:/bin',
       TMPDIR: scratch,
       VK_PI_AMBIENT_MARKER: 'This fictional marker must not reach the peer.',
       VERITAS_NATIVE_PI: '1',
-      VERITAS_NATIVE_PI_EXECUTABLE: executable,
+      VERITAS_NATIVE_PI_EXECUTABLE: runtime,
       VERITAS_NATIVE_PI_SHA256: pin,
       VERITAS_NATIVE_PI_MODEL: model,
     },
@@ -48,6 +51,7 @@ async function start(pin, model = 'fixture-native-pi') {
   }
   assert.ok(url, 'Expected an isolated local listener');
   return {
+    url,
     async call(action, body, expected = 200, who = identity) {
       const response = await fetch(url + '/api/' + action, {
         method: body ? 'POST' : 'GET',
@@ -105,12 +109,62 @@ async function launch(server, payload) {
   };
 }
 
+async function checkBrowser(server) {
+  const { chromium } = createRequire(new URL('../../../../../../standalone/package.json', import.meta.url))('playwright');
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-background-networking'] });
+  try {
+    for (const [width, colorScheme] of [[390, 'dark'], [1280, 'light']]) {
+      const context = await browser.newContext({ viewport: { width, height: 850 }, colorScheme });
+      const split = identity.cookie.indexOf('=');
+      await context.addCookies([{ name: identity.cookie.slice(0, split), value: identity.cookie.slice(split + 1), url: server.url }]);
+      const outside = [];
+      await context.route('**/*', route => {
+        const url = new URL(route.request().url());
+        if (url.origin === server.url && url.pathname !== '/api/agent/launch') return route.continue();
+        outside.push(url.pathname);
+        return route.abort();
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      await page.goto(server.url);
+      await page.waitForSelector('header');
+      await page.evaluate(dark => { if (isDark(db) !== dark) action('theme'); }, colorScheme === 'dark');
+      await page.waitForFunction(() => !saving && !queued && !failed);
+      await page.locator(colorScheme === 'dark' ? 'body.dark' : 'body:not(.dark)').waitFor();
+      const before = await page.evaluate(() => db.defaultAgent ?? null);
+      await page.evaluate(() => { go('settings'); action('directory:agents'); });
+      const probe = page.getByRole('button', { name: 'Check Pi', exact: true });
+      await probe.press('Enter');
+      const panel = page.locator('vk-pi');
+      await panel.getByText('Read-only review', { exact: true }).waitFor();
+      await panel.getByText('local / fixture-native-pi', { exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => db.defaultAgent ?? null), before);
+      assert.ok(await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 2));
+      await page.evaluate(() => { openTask(7); switchSection('Run'); });
+      await page.getByText(/Tools and checkout access are disabled/).waitFor();
+      await page.getByRole('button', { name: 'Ask in chat', exact: true }).press('Enter');
+      await page.getByRole('combobox', { name: 'Agent', exact: true }).selectOption('Pi');
+      await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Fictional preview only');
+      await page.getByRole('button', { name: 'Send', exact: true }).press('Enter');
+      await page.locator('.cloud-preview pre').filter({ hasText: 'Fictional preview only' }).waitFor();
+      assert.deepEqual(outside, []);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+function compile(path, version = '1.12.0') {
+  execFileSync(process.env.RUSTC ?? 'rustc', [
+    '--edition', '2024', '-C', 'codegen-units=1', source, '-o', path,
+  ], { env: { ...process.env, VK_PI_FIXTURE_CANARY: canary, VK_PI_FIXTURE_VERSION: version }, timeout: 60000 });
+}
+
 try {
   await mkdir(scratch);
   await writeFile(canary, 'Disposable fixture marker only.');
-  execFileSync(process.env.RUSTC ?? 'rustc', [
-    '--edition', '2024', '-C', 'codegen-units=1', source, '-o', executable,
-  ], { env: { ...process.env, VK_PI_FIXTURE_CANARY: canary }, timeout: 60000 });
+  compile(executable);
   const pin = createHash('sha256').update(await readFile(executable)).digest('hex');
   let server = await start(pin);
   const owner = { username: 'fixture-pi-owner', name: 'Fixture Pi Owner', password: 'Fictional Pi owner phrase 19' };
@@ -146,19 +200,38 @@ try {
   assert.equal(reply.progress.phase, 'review');
   assert.equal((await server.call('state')).reply.shared.tasks[0].output, '');
 
+  const retry = await launch(server, await request(server, thread, 'retry-and-compact'));
+  const retried = await settle(server, retry, ({ status }) => status !== 'running');
+  assert.equal(retried.status, 'completed');
+  assert.equal(retried.reply, reply.reply);
+  assert.deepEqual(retried.progress.usage, { input: 16, output: 8 });
+
   for (const [mode, expected] of [
     ['wrong-correlation', 'failed'], ['oversize-frame', 'failed'], ['missing-settle', 'interrupted'],
+    ['handled-without-run', 'failed'], ['provider-error', 'failed'],
+    ['unexpected-tool', 'failed'], ['trailing-frame', 'failed'],
   ]) {
     const bad = await launch(server, await request(server, thread, mode));
     const result = await settle(server, bad, ({ status }) => status !== 'running');
-    assert.equal(result.status, expected);
+    assert.equal(result.status, expected, mode);
     assert.equal(result.reply, undefined);
+    assert.doesNotMatch(JSON.stringify(result), /fixture private/);
+    if (mode === 'handled-without-run') assert.equal(result.progress.phase, 'handled');
+    if (mode === 'trailing-frame') assert.equal(result.progress.phase, 'invalid');
   }
 
-  const active = await launch(server, await request(server, thread, 'stall-for-stop'));
+  if (browserCheck) await checkBrowser(server);
+
+  const activeRequest = await request(server, thread, 'stall-for-stop');
+  const active = await launch(server, activeRequest);
   const streaming = await settle(server, active, ({ progress }) => progress?.phase === 'streaming');
   assert.equal(streaming.attemptId, active.attemptId);
   assert.ok(!JSON.stringify(streaming).includes('Fictional partial Pi text'));
+  assert.deepEqual(await launch(server, activeRequest), active);
+  await server.call('agent/launch', await request(server, thread, 'duplicate-work'), 409);
+  for (const key of ['threadId', 'queueId', 'attemptId']) {
+    await server.call('agent/status', { ...active, [key]: randomUUID() }, 404);
+  }
   const other = await server.call('login', owner, 200, {});
   await server.call('agent/status', active, 404, { cookie: other.cookie, actor: other.reply.actor });
   assert.equal((await server.call('agent/cancel', active)).reply.status, 'cancelled');
@@ -188,6 +261,12 @@ try {
   assert.equal((await server.call('pi/check', {})).reply.policy, 'changed');
   assert.equal((await server.call('state')).reply.piReview, undefined);
   await server.stop();
+  server = await start(pin, 'fixture-missing-model');
+  assert.equal((await server.call('pi/check', {})).reply.model, 'missing');
+  await server.stop();
+  server = await start(pin, 'fixture-native-pi', join(root, 'absent-executable'));
+  assert.equal((await server.call('pi/check', {})).reply.executable, 'missing');
+  await server.stop();
   server = await start(pin);
   await server.call('pi/check', {});
   const stale = await request(server, thread, 'changed');
@@ -200,7 +279,16 @@ try {
   assert.equal((await server.call('state')).reply.piReview, undefined);
   assert.equal(await readFile(canary, 'utf8'), 'Disposable fixture marker only.');
   await server.stop();
-  console.log('Native Pi executable fixture passed probe, scoped review, bounded output, cancellation, restart fencing and pin drift.');
+  const legacy = join(root, 'inert-pi-legacy');
+  compile(legacy, '1.8.0');
+  server = await start(createHash('sha256').update(await readFile(legacy)).digest('hex'), 'fixture-native-pi', legacy);
+  const discovery = (await server.call('pi/check', {})).reply;
+  assert.equal(discovery.version, '1.8.0');
+  assert.equal(discovery.enabled, false);
+  assert.equal(discovery.policy, 'probe-only');
+  assert.equal((await server.call('state')).reply.piReview, undefined);
+  await server.stop();
+  console.log('Native Pi executable fixture passed discovery, scoped review, protocol bounds, operator cancellation, duplicate and restart fencing, and capability drift.');
 } finally {
   await Promise.all([...children].map((child) => new Promise((closed) => {
     child.once('close', closed);
