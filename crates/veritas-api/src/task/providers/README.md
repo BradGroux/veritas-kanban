@@ -32,7 +32,17 @@ Connections are scoped to the workspace, signed-in member and browser session. T
 
 The service accepts up to ten connection changes per member per minute and up to 128 concurrent connections. The default personal request budget is 20 starts per account and billing category per UTC month. Replacing a key does not reset the budget. The workspace limit is separate. The host requests up to 1,024 output tokens and waits up to 30 seconds. Set spending controls with the provider as well.
 
-Use `node crates/veritas-api/src/task/providers/verify.mjs /absolute/path/to/vk --personal-keys` from the repository root for the isolated account checks. The fixture uses fictional values. Only its loopback workspace model receives a valid launch. Run `cargo test --locked -p veritas-api --lib providers::cloud::tests` to check request and response handling over in-memory streams. The synthetic mode excludes live key transport. These tests cannot establish live model availability, charges, Google sign-in or signed Mac behavior.
+Use `node crates/veritas-api/src/task/providers/verify.mjs /absolute/path/to/vk --personal-keys` from the repository root for the isolated account checks. The fixture uses fictional values. Only its loopback workspace model receives a valid launch. Run `cargo test --locked -p veritas-api --lib providers::cloud::tests` to check request and response handling over in-memory streams. The synthetic mode excludes live key transport. These tests do not establish live model availability, charges or signed Mac behavior.
+
+## Google sign-in on a team
+
+Register `https://<team-host>/chat/oauth/google` on a Google OAuth web client. Set `VERITAS_TEAM_GOOGLE_CLIENT_ID`, `VERITAS_TEAM_GOOGLE_CLIENT_SECRET`, `VERITAS_TEAM_GOOGLE_PROJECT` and `VERITAS_TEAM_GOOGLE_MODEL` on the enrolled private team host. Provide the client secret through the host's private configuration. An incomplete or malformed configuration leaves this option unavailable. Restart to load the configuration. Keep request headers, callback query strings and token bodies out of proxy and service logs.
+
+Owners, admins and members on the private team origin can connect through **My provider → Connect Google** in a regular browser. The one-time sign-in uses PKCE and expires after five minutes. It is bound to the originating workspace, account and browser session. Google must grant both the Cloud Platform and Gemini permissions. The access token stays in memory for its issued lifetime, capped at one hour. A disconnect, sign-out, role change, revocation or host restart clears the connection. Another sign-in invalidates a pending sign-in, and a replacement token requires a new Chat preview.
+
+Choose **My Gemini** in Chat to use the browser's Google account and the configured quota project. Gemini API-key connections still use **My Gemini API** and their own configuration. The Google sign-in uses the fixed Google authorization, token and Gemini endpoints. The service does not request refresh tokens or follow redirects. Existing personal request limits apply.
+
+Run `cargo test --locked -p veritas-api --lib providers::google` and `cargo test --locked -p veritas-api --lib providers::connections` for the in-memory fictional transport and browser binding tests. They cover state and verifier binding, token validation, expiry, and cancellation. Run `node crates/veritas-api/src/task/providers/verify.mjs /absolute/path/to/vk --google-oauth` for the local authorization URL, role and error callback checks. The fixture does not open Google or send a token request. Live Google access, quota billing and signed Mac behavior require separate qualification.
 
 ## Personal connection fixtures
 

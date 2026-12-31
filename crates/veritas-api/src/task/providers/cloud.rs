@@ -24,6 +24,7 @@ pub(super) struct Options {
     pub openai: bool,
     pub gemini: Option<String>,
     pub project: Option<String>,
+    pub google: Option<Arc<google::Settings>>,
 }
 
 impl Options {
@@ -31,6 +32,7 @@ impl Options {
         let get = |name| std::env::var(name).ok();
         let mut options = Self {
             openai: get("VERITAS_TEAM_PERSONAL_OPENAI").as_deref() == Some("1"),
+            google: google::Settings::from_environment().map(Arc::new),
             ..Self::default()
         };
         if get("VERITAS_TEAM_PERSONAL_GEMINI").as_deref() == Some("1") {
@@ -46,23 +48,14 @@ impl Options {
     }
 
     fn enable_gemini(&mut self, model: String, project: Option<String>) {
-        if model.len() <= 128
-            && regex::Regex::new(r"^gemini-[a-z0-9]+(?:[.-][a-z0-9]+)*$")
-                .unwrap()
-                .is_match(&model)
-            && project.as_ref().is_none_or(|id| {
-                regex::Regex::new(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
-                    .unwrap()
-                    .is_match(id)
-            })
-        {
+        if valid_model(&model) && project.as_deref().is_none_or(valid_project) {
             self.gemini = Some(model);
             self.project = project;
         }
     }
 
     pub fn enabled(&self) -> bool {
-        self.openai || self.gemini.is_some()
+        self.openai || self.gemini.is_some() || self.google.is_some()
     }
 
     pub fn model(&self, provider: Provider) -> Option<&str> {
@@ -95,6 +88,19 @@ impl Options {
     }
 }
 
+pub(super) fn valid_model(model: &str) -> bool {
+    model.len() <= 128
+        && regex::Regex::new(r"^gemini-[a-z0-9]+(?:[.-][a-z0-9]+)*$")
+            .unwrap()
+            .is_match(model)
+}
+
+pub(super) fn valid_project(project: &str) -> bool {
+    regex::Regex::new(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
+        .unwrap()
+        .is_match(project)
+}
+
 fn optional(name: &str) -> Result<Option<String>, ()> {
     match std::env::var(name) {
         Ok(value) => Ok(Some(value)),
@@ -111,6 +117,31 @@ pub(super) struct Account {
 }
 
 impl Account {
+    pub(super) fn google(model: String, project: String, key: Zeroizing<String>) -> Self {
+        Self {
+            provider: Provider::Gemini,
+            model,
+            project: Some(project),
+            key,
+        }
+    }
+
+    pub(super) fn instructions(&self, limit: u32) -> String {
+        if self.provider == Provider::Gemini
+            && let Some(project) = &self.project
+        {
+            return format!(
+                "Send the reviewed context to My Gemini ({}) using your Google sign-in. Usage charges go to quota project {project}. Local monthly request limit: {limit}.",
+                self.model,
+            );
+        }
+        format!(
+            "Send the reviewed context to {} ({}) using your API key. Provider charges apply. Local monthly request limit: {limit}.",
+            self.provider.name(),
+            self.model,
+        )
+    }
+
     fn host(&self) -> &'static str {
         match self.provider {
             Provider::OpenAi => "api.openai.com",
@@ -137,13 +168,13 @@ impl Account {
                     json!({"model":self.model,"messages":messages.iter().map(|m|json!({"role":m.role,"content":m.content})).collect::<Vec<_>>(),"max_tokens":1024,"stream":false}),
                 )
             }
-            Provider::GeminiApi => {
-                let path = match &self.project {
-                    Some(project) => format!(
+            Provider::Gemini | Provider::GeminiApi => {
+                let path = match (&self.project, self.provider) {
+                    (Some(project), Provider::GeminiApi) => format!(
                         "/v1/projects/{project}/locations/global/publishers/google/models/{}:generateContent",
                         self.model
                     ),
-                    None => format!("/v1beta/models/{}:generateContent", self.model),
+                    _ => format!("/v1beta/models/{}:generateContent", self.model),
                 };
                 let contents = messages
                     .iter()
@@ -156,22 +187,39 @@ impl Account {
                         json!({"role":role,"parts":[{"text":m.content}]})
                     })
                     .collect::<Vec<_>>();
+                let (name, key) = if self.provider == Provider::Gemini {
+                    let bearer = Zeroizing::new(format!("Bearer {}", self.key.as_str()));
+                    (
+                        header::AUTHORIZATION,
+                        HeaderValue::from_bytes(bearer.as_bytes()),
+                    )
+                } else {
+                    (
+                        header::HeaderName::from_static("x-goog-api-key"),
+                        HeaderValue::from_bytes(self.key.as_bytes()),
+                    )
+                };
                 (
                     path,
-                    header::HeaderName::from_static("x-goog-api-key"),
-                    HeaderValue::from_bytes(self.key.as_bytes()),
+                    name,
+                    key,
                     json!({"contents":contents,"generationConfig":{"maxOutputTokens":1024}}),
                 )
             }
-            _ => return Err(Failure::Configuration),
         };
         let mut sensitive = value.map_err(|_| Failure::Configuration)?;
         sensitive.set_sensitive(true);
-        Request::post(path)
+        let mut builder = Request::post(path)
             .header(header::HOST, self.host())
             .header(key, sensitive)
             .header(header::CONTENT_TYPE, "application/json")
-            .header(header::CONNECTION, "close")
+            .header(header::CONNECTION, "close");
+        if self.provider == Provider::Gemini
+            && let Some(project) = &self.project
+        {
+            builder = builder.header("x-goog-user-project", project);
+        }
+        builder
             .body(Full::new(Bytes::from(body.to_string())))
             .map_err(|_| Failure::Configuration)
     }
@@ -179,67 +227,10 @@ impl Account {
     pub async fn complete(&self, messages: &[Message]) -> Result<String, Failure> {
         let packet = self.packet(messages)?;
         let host = self.host();
-        tokio::time::timeout(Duration::from_secs(30), async {
-            let roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-            let config = ClientConfig::builder_with_provider(Arc::new(
-                tokio_rustls::rustls::crypto::aws_lc_rs::default_provider(),
-            ))
-            .with_safe_default_protocol_versions()
-            .map_err(|_| Failure::Configuration)?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
-            let server = ServerName::try_from(host).map_err(|_| Failure::Configuration)?;
-            let tcp = TcpStream::connect((host, 443))
-                .await
-                .map_err(|_| Failure::Unavailable)?;
-            let tls = TlsConnector::from(Arc::new(config))
-                .connect(server, tcp)
-                .await
-                .map_err(|_| Failure::Unavailable)?;
-            self.exchange(tls, packet).await
-        })
-        .await
-        .map_err(|_| Failure::Timeout)?
-    }
-
-    async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
-        &self,
-        stream: S,
-        packet: Request<Full<Bytes>>,
-    ) -> Result<String, Failure> {
-        let (mut tx, driver) = http1::Builder::new()
-            .max_headers(64)
-            .max_buf_size(32_768)
-            .handshake(TokioIo::new(stream))
+        let body = tokio::time::timeout(Duration::from_secs(30), request(host, packet, 128_000))
             .await
-            .map_err(|_| Failure::Unavailable)?;
-        let response = async {
-            let reply = tx
-                .send_request(packet)
-                .await
-                .map_err(|_| Failure::Unavailable)?;
-            match reply.status() {
-                StatusCode::OK => {}
-                StatusCode::TOO_MANY_REQUESTS | StatusCode::PAYMENT_REQUIRED => {
-                    return Err(Failure::Quota);
-                }
-                StatusCode::REQUEST_TIMEOUT | StatusCode::GATEWAY_TIMEOUT => {
-                    return Err(Failure::Timeout);
-                }
-                _ => return Err(Failure::Unavailable),
-            }
-            let bytes = Limited::new(reply.into_body(), 128_000)
-                .collect()
-                .await
-                .map_err(|_| Failure::Response)?
-                .to_bytes();
-            self.read(&bytes)
-        };
-        // Keep the response body and socket in this future. Cancelling an attempt drops both.
-        tokio::select! {
-            result=response=>result,
-            result=async {driver.await.map_err(|_|Failure::Unavailable)?; std::future::pending().await}=>result,
-        }
+            .map_err(|_| Failure::Timeout)??;
+        self.read(&body)
     }
 
     fn read(&self, bytes: &[u8]) -> Result<String, Failure> {
@@ -262,6 +253,69 @@ impl Account {
             return Err(Failure::Response);
         }
         Ok(text)
+    }
+}
+
+pub(super) async fn request(
+    host: &'static str,
+    packet: Request<Full<Bytes>>,
+    limit: usize,
+) -> Result<Bytes, Failure> {
+    let roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let config = ClientConfig::builder_with_provider(Arc::new(
+        tokio_rustls::rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .map_err(|_| Failure::Configuration)?
+    .with_root_certificates(roots)
+    .with_no_client_auth();
+    let server = ServerName::try_from(host).map_err(|_| Failure::Configuration)?;
+    let tcp = TcpStream::connect((host, 443))
+        .await
+        .map_err(|_| Failure::Unavailable)?;
+    let tls = TlsConnector::from(Arc::new(config))
+        .connect(server, tcp)
+        .await
+        .map_err(|_| Failure::Unavailable)?;
+    exchange(tls, packet, limit).await
+}
+
+pub(super) async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
+    stream: S,
+    packet: Request<Full<Bytes>>,
+    limit: usize,
+) -> Result<Bytes, Failure> {
+    let (mut tx, driver) = http1::Builder::new()
+        .max_headers(64)
+        .max_buf_size(32_768)
+        .handshake(TokioIo::new(stream))
+        .await
+        .map_err(|_| Failure::Unavailable)?;
+    let response = async {
+        let reply = tx
+            .send_request(packet)
+            .await
+            .map_err(|_| Failure::Unavailable)?;
+        match reply.status() {
+            StatusCode::OK => {}
+            StatusCode::TOO_MANY_REQUESTS | StatusCode::PAYMENT_REQUIRED => {
+                return Err(Failure::Quota);
+            }
+            StatusCode::REQUEST_TIMEOUT | StatusCode::GATEWAY_TIMEOUT => {
+                return Err(Failure::Timeout);
+            }
+            _ => return Err(Failure::Unavailable),
+        }
+        Limited::new(reply.into_body(), limit)
+            .collect()
+            .await
+            .map(|data| data.to_bytes())
+            .map_err(|_| Failure::Response)
+    };
+    // Keep the response body and socket in this future. Cancelling drops both.
+    tokio::select! {
+        result=response=>result,
+        result=async {driver.await.map_err(|_|Failure::Unavailable)?; std::future::pending().await}=>result,
     }
 }
 
@@ -371,6 +425,47 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn google_sign_in_uses_bearer_and_separate_quota_project() {
+        let account = Account::google(
+            "gemini-fixture".into(),
+            "fixture-quota".into(),
+            Zeroizing::new(KEY.into()),
+        );
+        let packet = account.packet(&messages()).unwrap();
+        assert_eq!(
+            packet.uri(),
+            "/v1beta/models/gemini-fixture:generateContent"
+        );
+        assert_eq!(
+            packet.headers()["host"],
+            "generativelanguage.googleapis.com"
+        );
+        assert_eq!(packet.headers()["x-goog-user-project"], "fixture-quota");
+        assert!(packet.headers()["authorization"].is_sensitive());
+        let preview = account.instructions(20);
+        assert!(preview.contains("Google sign-in") && preview.contains("fixture-quota"));
+        assert!(!preview.contains("API key") && !preview.contains(KEY));
+        assert_eq!(
+            packet.headers()["authorization"].to_str().unwrap(),
+            format!("Bearer {KEY}")
+        );
+        assert!(!packet.headers().contains_key("x-goog-api-key"));
+        assert!(!format!("{packet:?}").contains(KEY));
+        let body = packet.into_body().collect().await.unwrap().to_bytes();
+        assert!(!String::from_utf8_lossy(&body).contains(KEY));
+        assert_eq!(
+            simulate(
+                &account,
+                200,
+                r#"{"candidates":[{"content":{"parts":[{"text":"fixture reply"}]}}]}"#
+            )
+            .await
+            .as_deref(),
+            Ok("fixture reply")
+        );
+    }
+
     async fn simulate(account: &Account, code: u16, data: &str) -> Result<String, Failure> {
         let (client, mut peer) = tokio::io::duplex(8192);
         let serve = async {
@@ -384,8 +479,8 @@ mod tests {
             drop(peer);
         };
         let packet = account.packet(&messages())?;
-        let (result, ()) = tokio::join!(account.exchange(client, packet), serve);
-        result
+        let (result, ()) = tokio::join!(exchange(client, packet, 128_000), serve);
+        account.read(&result?)
     }
 
     #[tokio::test]

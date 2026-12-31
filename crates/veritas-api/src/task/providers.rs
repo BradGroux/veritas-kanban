@@ -1,6 +1,7 @@
 //! Compatibility endpoints for private Chat attempts. Model adapters are opt-in.
 mod cloud;
 mod connections;
+mod google;
 pub(crate) mod loopback;
 mod models;
 mod pi_adapter;
@@ -515,6 +516,10 @@ pub(super) async fn provider_state(
                 view["syntheticChatConnections"] = json!(true);
             } else {
                 view["personalChatConnection"] = json!(service.cloud.openai);
+                if let Some(google) = &service.cloud.google {
+                    view["googleChatConnection"] = json!(true);
+                    view["googleChatProject"] = json!(google.project);
+                }
                 if let Some(model) = &service.cloud.gemini {
                     view["geminiKeyConnection"] =
                         json!({"model":model,"cloud":service.cloud.project.is_some()});
@@ -675,12 +680,7 @@ async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Inpu
         return Err(ApiError(StatusCode::CONFLICT, "Provider unavailable."));
     }
     let instructions = if let Backend::Cloud(account, _) = &backend {
-        format!(
-            "Send the reviewed context to {} ({}) using your API key. Provider charges apply. Local monthly request limit: {}.",
-            account.provider.name(),
-            account.model,
-            preview.providers.limit(false)
-        )
+        account.instructions(preview.providers.limit(false))
     } else if backend.synthetic() {
         INSTRUCTIONS.to_owned()
     } else {

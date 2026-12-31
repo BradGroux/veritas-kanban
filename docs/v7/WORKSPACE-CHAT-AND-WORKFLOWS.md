@@ -1,6 +1,6 @@
 # Workspace Chat and Library workflows
 
-The Rust preview supports [workspace models on loopback](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint) and [personal API keys](../../crates/veritas-api/src/task/providers/README.md#personal-api-keys-on-a-team). Enable `VERITAS_NATIVE_LOOPBACK_CHAT=1` for managed endpoints. The separate `team-chat.sqlite` file and live Google sign-in instructions below apply to the reference server. Rust stores model approvals in the workspace database. Keep the reference path available until live provider and Mac checks pass.
+The Rust preview supports [workspace models on loopback](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint) and [personal API keys](../../crates/veritas-api/src/task/providers/README.md#personal-api-keys-on-a-team). Enable `VERITAS_NATIVE_LOOPBACK_CHAT=1` for managed endpoints. The Rust preview also supports [Google sign-in on a private team](../../crates/veritas-api/src/task/providers/README.md#google-sign-in-on-a-team). Rust stores model approvals in the workspace database. The reference server uses a separate `team-chat.sqlite` file. Live provider and signed Mac checks remain open.
 
 ## Offer a workspace model
 
@@ -29,7 +29,7 @@ On an HTTPS team server, the host can enable **My provider** with `VERITAS_TEAM_
 
 Register the web callback `https://<team-host>/chat/oauth/google` in a Google OAuth web client. On the team server set `VERITAS_TEAM_GOOGLE_CLIENT_ID`, `VERITAS_TEAM_GOOGLE_CLIENT_SECRET`, `VERITAS_TEAM_GOOGLE_PROJECT` and `VERITAS_TEAM_GOOGLE_MODEL`. Enable the Gemini API for the configured quota project. Each Google user must have permission to use that project for requests. Usage is charged to that project.
 
-In a regular browser, sign in to VERITAS and choose **My provider → Connect Google**. Review Google's Cloud Platform and Gemini permissions. Return to Chat and select **My Gemini** for replies. This is a session connection. VERITAS keeps the access token in memory until disconnect, sign-out, expiry or host restart. For a test deployment, use a separate project and OAuth client, keep the consent screen in testing and add only the accounts taking part. Follow [Google's Gemini OAuth setup](https://ai.google.dev/gemini-api/docs/oauth).
+In a regular browser, sign in to VERITAS and choose **My provider → Connect Google**. Review Google's Cloud Platform and Gemini permissions. Return to Chat and select **My Gemini** for replies. The access token stays in memory for its issued lifetime, capped at one hour. Disconnect, sign-out, role changes and host restart clear it. For a test deployment, use a separate project and OAuth client, keep the consent screen in testing and add only the accounts taking part. Follow [Google's Gemini OAuth setup](https://ai.google.dev/gemini-api/docs/oauth).
 
 When you select a Library Skill in Chat, VERITAS sends its instructions with the message. The preview shows those instructions and the workspace context separately. Examples and test cases stay in the Library.
 

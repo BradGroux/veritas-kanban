@@ -10,7 +10,8 @@ import { createServer, request as httpRequest } from 'node:http';
 
 const args = process.argv.slice(2);
 const personalKeysOnly = args.includes('--personal-keys');
-const binary = resolve(args.find((arg) => arg !== '--personal-keys')
+const googleOnly = args.includes('--google-oauth');
+const binary = resolve(args.find((arg) => !['--personal-keys', '--google-oauth'].includes(arg))
   ?? fileURLToPath(new URL('../../../../../target/debug/vk', import.meta.url)));
 const directory = await mkdtemp(join(tmpdir(), 'vk-providers-'));
 const children = new Set();
@@ -346,6 +347,95 @@ async function verifyPersonalKeys() {
   await server.stop();
 
   console.log('Native private team OpenAI and Gemini key metadata, access, replacement, disconnect and restart passed.');
+}
+
+async function verifyGoogleOAuth() {
+  const host = 'board-google.fixture.ts.net';
+  const data = join(directory, 'google-oauth');
+  const credentials = { username: 'fixture-owner', name: 'Fixture Owner', password: 'Fictional oauth phrase 72' };
+  const enrolled = [data, host, 'Fixture Google OAuth', credentials.username];
+  const invoke = (command, input) => JSON.parse(execFileSync(binary, [command, ...input], {
+    env: { PATH: '/usr/bin:/bin' }, timeout: 10_000,
+  }));
+  const { workspace } = invoke('plan-team', enrolled);
+  const key = invoke('enroll-team', [...enrolled, workspace]);
+  const owner = {};
+  const options = { data, host, identity: owner };
+  const client = 'fictional-client.apps.googleusercontent.com';
+  const secret = 'fictional-oauth-secret-for-wire-metadata-only';
+  const project = 'fixture-google-quota';
+  const configured = {
+    VERITAS_TEAM_GOOGLE_CLIENT_ID: client,
+    VERITAS_TEAM_GOOGLE_CLIENT_SECRET: secret,
+    VERITAS_TEAM_GOOGLE_PROJECT: project,
+    VERITAS_TEAM_GOOGLE_MODEL: 'gemini-fixture',
+  };
+  let server = await start({ ...configured, VERITAS_TEAM_GOOGLE_PROJECT: '../unavailable' }, options);
+  const activation = await server.call('recover', { ...credentials, code: (await readFile(key.keyFile, 'utf8')).trim() });
+  Object.assign(owner, { workspace, cookie: activation.cookie, actor: activation.data.actor });
+  assert.equal(Boolean((await server.call('state')).data.googleChatConnection), false);
+  await server.call('chat/oauth', { action: 'begin' }, 403);
+
+  const restricted = { username: 'fixture-viewer', name: 'Fixture Viewer', password: 'Fictional viewer phrase 77' };
+  const invite = await server.call('invite', { username: restricted.username, role: 'viewer', label: restricted.name, verified: true });
+  await server.call('join', { ...restricted, code: invite.data.code }, 200, {}, {});
+  const viewer = await server.call('login', restricted, 200, {}, {});
+  const browser = { workspace, cookie: viewer.cookie, actor: viewer.data.actor };
+  await server.stop();
+
+  server = await start(configured, options);
+  const state = (await server.call('state')).data;
+  assert.equal(state.googleChatConnection, true);
+  assert.equal(state.googleChatProject, project);
+  assert.deepEqual(state.engines, []);
+  assert.equal(Boolean((await server.call('state', undefined, 200, {}, browser)).data.googleChatConnection), false);
+  await server.call('chat/oauth', { action: 'begin' }, 403, {}, browser);
+  await server.call('agent/controls', { action: 'preview', engine: 'My Gemini' }, 403);
+
+  const waiting = await server.call('chat/oauth', { action: 'begin' });
+  const consent = new URL(waiting.data.url);
+  assert.equal(consent.origin, 'https://accounts.google.com');
+  assert.equal(consent.pathname, '/o/oauth2/v2/auth');
+  assert.equal(consent.searchParams.get('client_id'), client);
+  assert.equal(consent.searchParams.get('redirect_uri'), 'https://' + host + '/chat/oauth/google');
+  assert.equal(consent.searchParams.get('response_type'), 'code');
+  assert.equal(consent.searchParams.get('access_type'), 'online');
+  assert.equal(consent.searchParams.get('code_challenge_method'), 'S256');
+  assert.match(consent.searchParams.get('code_challenge'), /^[A-Za-z0-9_-]{43}$/);
+  const nonce = consent.searchParams.get('state');
+  assert.match(nonce, /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(!JSON.stringify([state, waiting.data]).includes(secret));
+  assert.equal(waiting.data.synthetic, undefined);
+
+  // Only inspect the authorization URL. Error callbacks never exchange a code.
+  const rejected = '/chat/oauth/google?' + new URLSearchParams({ state: nonce, error: 'access_denied' });
+  assert.equal((await server.call(rejected, undefined, 303, {}, browser)).location, '/#provider-error');
+  assert.equal((await server.call(rejected, undefined, 303)).location, '/#provider-error');
+  assert.equal((await server.call(rejected, undefined, 303)).location, '/#provider-error');
+  assert.deepEqual((await server.call('state')).data.engines, []);
+
+  const next = new URL((await server.call('chat/oauth', { action: 'begin' })).data.url);
+  assert.notEqual(next.searchParams.get('state'), nonce);
+  assert.notEqual(next.searchParams.get('code_challenge'), consent.searchParams.get('code_challenge'));
+  await server.call('chat/oauth', { action: 'disconnect' });
+  await server.stop();
+
+  server = await start({
+    ...configured, VERITAS_SYNTHETIC_CHAT: '1', VERITAS_SYNTHETIC_CHAT_CONNECTIONS: '1',
+  }, options);
+  const mock = await server.call('chat/oauth', { action: 'begin' });
+  const local = new URL(mock.data.url);
+  assert.equal(local.origin, 'https://' + host);
+  assert.equal(local.pathname, '/chat/oauth/google');
+  assert.equal(mock.data.synthetic, true);
+  const callback = local.pathname + local.search;
+  assert.equal((await server.call(callback, undefined, 303)).location, '/#provider-connected');
+  assert.equal((await server.call(callback, undefined, 303)).location, '/#provider-error');
+  assert.ok((await server.call('state')).data.engines.includes('My Gemini'));
+  await server.call('chat/oauth', { action: 'disconnect' });
+  assert.ok(!(await server.call('state')).data.engines.includes('My Gemini'));
+  await server.stop();
+  console.log('Google sign-in URL, local error callbacks, role denial and synthetic isolation passed without an external connection.');
 }
 
 async function verifyProviders() {
@@ -715,7 +805,8 @@ async function verifyProviders() {
 }
 
 try {
-  if (personalKeysOnly) await verifyPersonalKeys();
+  if (googleOnly) await verifyGoogleOAuth();
+  else if (personalKeysOnly) await verifyPersonalKeys();
   else await verifyProviders();
 } finally {
   await Promise.all([...children].map((child) => new Promise((closed) => {
