@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { storage } from "../store.js";
-import { start, launch, credentials, synced } from "./support.js";
+import { start, launch, credentials, synced, watchPage } from "./support.js";
 
 async function fixture(t) {
   const server = await start();
@@ -66,9 +66,7 @@ async function open(t, server, auth, width = 1440, acquire = browserFor) {
     reducedMotion: "reduce",
   });
   page.setDefaultTimeout(6000);
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  t.after(() => assert.deepEqual(errors, []));
+  watchPage(t, page);
   if (auth)
     await page
       .context()

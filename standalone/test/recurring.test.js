@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
 import { intervals } from "../public/recurrence.js";
-import { credentials, signup, start, synced } from "./support.js";
+import { credentials, start, openBoard } from "./support.js";
 
 test("Schedules, sampled queues and reports commit once, survive restart and respect permissions", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "vk-rules-"));
@@ -150,11 +150,7 @@ for (const personal of [false, true])
       page.setDefaultTimeout(6000);
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
-      if (personal) {
-        await page.goto(host.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, host.url);
+      await openBoard(page, host.url, personal);
       await page.evaluate(() => go("settings"));
       await page.click("[data-a=directory]");
       for (const label of [

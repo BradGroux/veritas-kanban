@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { start, signup, synced, credentials } from "./support.js";
+import { start, signup, synced, credentials, watchPage, openBoard } from "./support.js";
 
 for (const personal of [false, true])
   test(
@@ -19,14 +19,8 @@ for (const personal of [false, true])
         timezoneId: personal ? "Pacific/Kiritimati" : "America/Los_Angeles",
       });
       page.setDefaultTimeout(7000);
-      const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      t.after(() => assert.deepEqual(errors, []));
-      if (personal) {
-        await page.goto(host.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, host.url);
+      watchPage(t, page);
+      await openBoard(page, host.url, personal);
       const click = (a) =>
         page
           .locator('[data-a="' + a + '"]:visible')

@@ -5,13 +5,7 @@ import { join } from "node:path";
 import { mkdir, readFile, readdir } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
-import {
-  legacyRoomReads,
-  start,
-  synced,
-  credentials,
-  submitLogin,
-} from "./support.js";
+import { legacyRoomReads, start, synced, credentials, submitLogin, watchPage } from "./support.js";
 
 async function fixture(t) {
   const server = await start();
@@ -482,9 +476,7 @@ test("Task Chat follows next and previous without moving drafts, scroll or a del
     colorScheme: "light",
   });
   page.setDefaultTimeout(5000);
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  t.after(() => assert.deepEqual(errors, []));
+  watchPage(t, page);
   await page.goto(server.url);
   await submitLogin(page, "reader");
   await synced(page);

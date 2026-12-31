@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { credentials, start, synced, signup } from "./support.js";
+import { credentials, start, synced, watchPage, openBoard } from "./support.js";
 
 async function setup(t, width = 1440, personal = false) {
   const server = await start();
@@ -14,14 +14,8 @@ async function setup(t, width = 1440, personal = false) {
     reducedMotion: "reduce",
   });
   page.setDefaultTimeout(6500);
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  t.after(() => assert.deepEqual(errors, []));
-  if (personal) {
-    await page.goto(server.url + "/?personal");
-    await page.waitForSelector("header");
-    await synced(page);
-  } else await signup(page, server.url);
+  watchPage(t, page);
+  await openBoard(page, server.url, personal);
   await page.evaluate(() => {
     db.tasks = Array.from({ length: 20 }, (_, i) => ({
       id: i + 1,

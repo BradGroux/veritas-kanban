@@ -6,7 +6,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { storage } from "../store.js";
 import { reviewEvidence } from "../public/review.js";
-import { start, signup, synced, credentials } from "./support.js";
+import { start, signup, synced, credentials, watchPage } from "./support.js";
 test("Direct writes recheck proof, role and explicit human decision at each required transition", async (t) => {
   const host = await start();
   t.after(() => host.close());
@@ -199,9 +199,7 @@ for (const phone of [true, false])
         colorScheme: phone ? "dark" : "light",
       });
       page.setDefaultTimeout(4500);
-      const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      t.after(() => assert.deepEqual(errors, []));
+      watchPage(t, page);
       if (phone) {
         await page.goto(host.url + "/?personal");
         await page.waitForSelector("header");

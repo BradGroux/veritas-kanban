@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { credentials, signup, start, synced } from "./support.js";
+import { credentials, signup, start, synced, watchPage } from "./support.js";
 
 async function setup(t, personal) {
   const host = await start();
@@ -14,9 +14,7 @@ async function setup(t, personal) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(6500);
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  t.after(() => assert.deepEqual(errors, []));
+  watchPage(t, page);
   if (personal) {
     await page.goto(host.url + "/?personal");
     await page.waitForSelector("header");

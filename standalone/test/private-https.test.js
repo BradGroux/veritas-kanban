@@ -245,7 +245,14 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   proxy.close();
   proxy.closeAllConnections();
   await stopped;
-  await assert.rejects(b.goto(origin), /ERR_CONNECTION_REFUSED/);
+  // Close the failed visit before Chrome can reload its error page when
+  // the proxy returns. Keep the revoked profile for both visits.
+  const disconnected = await b.context().newPage();
+  try {
+    await assert.rejects(disconnected.goto(origin), /ERR_CONNECTION_REFUSED/);
+  } finally {
+    await disconnected.close();
+  }
   const local = await fetch(server.url + "/api/state");
   assert.equal(local.status, 200);
   assert.equal((await local.json()).login, true);

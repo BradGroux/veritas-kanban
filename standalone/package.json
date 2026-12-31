@@ -11,6 +11,7 @@
     "vk": "node vk.js",
     "start": "node server.js",
     "test": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./test/first-failure.js --test-reporter-destination=stderr test/*.test.js",
+    "test:planned": "node ../scripts/verify/run.mjs",
     "test:limited": "node --test --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./test/first-failure.js --test-reporter-destination=stderr test/*.test.js",
     "demo": "node demo-studio.js",
     "visual": "node test/visual.js",

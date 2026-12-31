@@ -71,7 +71,7 @@ test("Repository scope, same numbers, unsupported records, invalid input and siz
     assert.throws(() => parseIssues("jira", raw));
 });
 
-import { submitLogin, credentials, signup, start, synced } from "./support.js";
+import { submitLogin, credentials, signup, start, synced, watchPage } from "./support.js";
 import { mkdir, readFile } from "node:fs/promises";
 for (const personal of [true, false])
   test(
@@ -85,9 +85,7 @@ for (const personal of [true, false])
         viewport: { width: personal ? 390 : 1440, height: 850 },
         colorScheme: personal ? "dark" : "light",
       });
-      const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      t.after(() => assert.deepEqual(errors, []));
+      watchPage(t, page);
       page.setDefaultTimeout(5000);
       if (personal) {
         await page.goto(host.url + "/?personal");

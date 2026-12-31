@@ -38,7 +38,7 @@ jobs:
 
   gitleaks:
     name: Gitleaks
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     permissions:
       contents: read
     env:
@@ -46,7 +46,19 @@ jobs:
       GITLEAKS_LINUX_X64_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check for a matching Node version on the runner
+        id: node
+        shell: bash
+        run: |
+          expected="$(<.nvmrc)"
+          installed="$(node --version 2>/dev/null || true)"
+          if [[ "$expected" =~ ^[0-9]+$ && "$installed" =~ ^v${expected}\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'matches=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matches=false' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.node.outputs.matches != 'true'
         with:
           node-version-file: .nvmrc
           package-manager-cache: false

@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { mkdir, readFile } from "node:fs/promises";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
-import { submitLogin, credentials, signup, start, synced } from "./support.js";
+import { submitLogin, credentials, signup, start, synced, openBoard } from "./support.js";
 
 test("History and change cursors share committed writes through retries, rollback, migration and recovery", async (t) => {
   const server = await start();
@@ -200,11 +200,7 @@ for (const personal of [false, true])
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       page.setDefaultTimeout(5000);
-      if (personal) {
-        await page.goto(server.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, server.url);
+      await openBoard(page, server.url, personal);
       const dispatches = [];
       page.on("request", request => {
         if (/\/api\/(agent(\/launch)?|run)$/.test(request.url())) dispatches.push(request.url());

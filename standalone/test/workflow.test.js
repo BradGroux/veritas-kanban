@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { start, signup, synced } from "./support.js";
+import { start, synced, openBoard } from "./support.js";
 import { transition, progress, workflowError } from "../public/workflow.js";
 test("Stopped steps require an explicit transition from the correct actor", () => {
   const task = {
@@ -52,11 +52,7 @@ for (const personal of [false, true])
         if (r.url().includes("/api/agent")) errors.push(r.url());
       });
       t.after(() => assert.deepEqual(errors, []));
-      if (personal) {
-        await page.goto(server.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, server.url);
+      await openBoard(page, server.url, personal);
       const press = (a) =>
         page
           .locator('[data-a="' + a + '"]:visible')

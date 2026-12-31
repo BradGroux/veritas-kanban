@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { start, synced, signup } from "./support.js";
+import { start, synced, watchPage, openBoard } from "./support.js";
 import { validateArchive } from "../public/archive.js";
 test("A new task cannot be added to an archived project", () => {
   assert.match(
@@ -22,15 +22,9 @@ for (const personal of [false, true])
         viewport: { width: personal ? 320 : 1440, height: 900 },
         colorScheme: personal ? "dark" : "light",
       });
-      const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      t.after(() => assert.deepEqual(errors, []));
+      watchPage(t, page);
       page.setDefaultTimeout(4000);
-      if (personal) {
-        await page.goto(server.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, server.url);
+      await openBoard(page, server.url, personal);
       const press = (a) =>
         page
           .locator('[data-a="' + a + '"]:visible')

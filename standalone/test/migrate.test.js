@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { attachSelected, planMigration, reconciliation } from "../public/migrate.js";
-import { start, signup, synced } from "./support.js";
+import { start, signup, synced, openBoard } from "./support.js";
 import { backupWorkspace, restoreWorkspace, verifyWorkspaceBackup } from "../store.js";
 const board = { projects: ["Private"], types: ["Work"], order: [0], tasks: [] };
 function row(id, details = {}, storage_state = "active") {
@@ -148,11 +148,7 @@ for (const personal of [true, false])
       const page = await browser.newPage();
       page.setDefaultTimeout(4500);
       page.on("pageerror", (e) => console.error(e));
-      if (personal) {
-        await page.goto(host.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, host.url);
+      await openBoard(page, host.url, personal);
       const identity = () => page.evaluate(() => ({
         accounts: db.accounts.map(({id, role}) => [id, role]),
         people: db.people,

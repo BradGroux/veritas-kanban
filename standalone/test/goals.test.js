@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { submitLogin, start, signup, synced, credentials } from "./support.js";
+import { submitLogin, start, signup, synced, credentials, openBoard, inviteEditor } from "./support.js";
 import {
   goalError,
   projectGoals,
@@ -100,11 +100,7 @@ for (const personal of [true, false])
         if (/\/api\/agent|\/api\/run/.test(r.url())) errors.push(r.url());
       });
       t.after(() => assert.deepEqual(errors, []));
-      if (personal) {
-        await page.goto(server.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, server.url);
+      await openBoard(page, server.url, personal);
       const press = async (selector, i = 0) => {
         await page.locator(selector).nth(i).press("Enter");
         await synced(page);
@@ -729,12 +725,7 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   const endpoint = "http://127.0.0.1:" + provider.address().port;
   const server = await start({ VERITAS_MODEL_URL: endpoint, VERITAS_HARNESS_URL: endpoint });
   t.after(() => server.close());
-  const store = storage(server.dir);
-  t.after(() => store.close());
-  const owner = await store.auth("setup", credentials);
-  const user = () => store.session(owner.key);
-  const { code } = store.admin(user(), "invite", { label: "Editor" });
-  const editor = await store.auth("join", { ...credentials, username: "editor", code });
+  const { store, user, editor } = await inviteEditor(t, server);
   const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);

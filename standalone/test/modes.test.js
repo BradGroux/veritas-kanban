@@ -1,7 +1,7 @@
 import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { signup, start, synced } from "./support.js";
+import { signup, start, synced, watchPage } from "./support.js";
 import { mkdir } from "node:fs/promises";
 
 async function setup(t, width, colorScheme) {
@@ -13,9 +13,7 @@ async function setup(t, width, colorScheme) {
     colorScheme,
   });
   page.setDefaultTimeout(5000);
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  t.after(() => assert.deepEqual(errors, []));
+  watchPage(t, page);
   const click = (a) =>
     page
       .locator('[data-a="' + a + '"]:visible')

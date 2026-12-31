@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile, mkdir } from "node:fs/promises";
 import { assignmentError, helperChoices } from "../public/assignments.js";
-import { start, signup, synced } from "./support.js";
+import { start, synced, openBoard } from "./support.js";
 
 const accounts = ["owner", "member", "viewer", "removed", "reviewer"].map(
   (role, i) => ({ id: "a" + i, name: "Person " + i, role }),
@@ -155,11 +155,7 @@ for (const personal of [true, false])
         if (/\/api\/agent(\/launch)?$/.test(r.url())) errors.push(r.url());
       });
       t.after(() => assert.deepEqual(errors, []));
-      if (personal) {
-        await page.goto(server.url + "/?personal");
-        await page.waitForSelector("header");
-        await synced(page);
-      } else await signup(page, server.url);
+      await openBoard(page, server.url, personal);
       await page.keyboard.press("n");
       await page.fill(".screen [name=title]", "Review release notes");
       await page.selectOption("[name=assignee]", "-1");
