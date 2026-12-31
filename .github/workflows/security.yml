@@ -12,12 +12,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   codeql:
+    concurrency:
+      group: ${{ github.workflow }}-codeql-${{ github.ref }}
+      cancel-in-progress: true
     name: CodeQL
     runs-on: ubuntu-24.04-arm
     permissions:
@@ -37,6 +36,9 @@ jobs:
           category: '/language:javascript-typescript'
 
   gitleaks:
+    concurrency:
+      group: ${{ github.workflow }}-gitleaks-${{ github.ref }}
+      cancel-in-progress: true
     name: Gitleaks
     runs-on: ubuntu-slim
     permissions:
@@ -77,4 +79,4 @@ jobs:
       - name: Scan reviewed tree and test detection
         env:
           GITLEAKS_BIN: ${{ runner.temp }}/gitleaks
-        run: node --run check:gitleaks
+        run: exec node ./scripts/check-gitleaks.mjs

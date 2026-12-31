@@ -27,6 +27,9 @@ permissions:
   contents: read
 jobs:
   codeql:
+    concurrency:
+      group: \${{ github.workflow }}-codeql-\${{ github.ref }}
+      cancel-in-progress: true
     permissions:
       contents: read
       security-events: write
@@ -34,11 +37,14 @@ jobs:
       - uses: github/codeql-action/init@${initSha} # ${initVersion}
       - uses: github/codeql-action/analyze@${analyzeSha} # ${analyzeVersion}
   gitleaks:
+    concurrency:
+      group: \${{ github.workflow }}-gitleaks-\${{ github.ref }}
+      cancel-in-progress: true
     permissions:
       contents: read
     steps:
       - run: node --run check:security-gates
-      - run: node --run check:gitleaks
+      - run: exec node ./scripts/check-gitleaks.mjs
 `;
 }
 
@@ -47,10 +53,10 @@ test('accepts a least-privilege scheduled CodeQL and gitleaks workflow', () => {
 });
 
 test('requires both Gitleaks commands even when the other step remains', () => {
-  for (const script of ['check:security-gates', 'check:gitleaks']) {
-    const changed = securityWorkflow().replace('node --run ' + script, 'echo skipped');
+  for (const step of ['node --run check:security-gates', 'exec node ./scripts/check-gitleaks.mjs']) {
+    const changed = securityWorkflow().replace(step, 'echo skipped');
     assert.deepEqual(findSecurityWorkflowViolations(changed), [
-      'Gitleaks must run policy and scan scripts with Node and contents: read permission',
+      'Gitleaks must run the policy and exec the scanner script with contents: read permission',
     ]);
   }
 });
@@ -72,10 +78,11 @@ jobs:
     [
       'security workflow must run for pull requests, main pushes, and a schedule',
       'top-level workflow permissions must be contents: read only',
+      'each security job must cancel its own previous job on the same ref',
       'CodeQL job must grant only contents: read and security-events: write',
       'CodeQL init and analyze actions must both be present',
       'runner context must not be used in job-level environment values',
-      'Gitleaks must run policy and scan scripts with Node and contents: read permission',
+      'Gitleaks must run the policy and exec the scanner script with contents: read permission',
     ]
   );
 });
@@ -111,4 +118,17 @@ test('rejects broad or undocumented gitleaks suppressions', () => {
       'line 3: ignore must be an exact path:rule:line fingerprint',
     ]
   );
+});
+
+test('keeps each cancellation group scoped to one job and ref', () => {
+  for (const changed of [
+    securityWorkflow().replace('-codeql-${{ github.ref }}', '-gitleaks-${{ github.ref }}'),
+    securityWorkflow().replace('-codeql-${{ github.ref }}', '-codeql'),
+    securityWorkflow().replace('cancel-in-progress: true', 'cancel-in-progress: false'),
+    securityWorkflow().replace('jobs:', 'concurrency:\n  group: shared\njobs:'),
+  ]) {
+    assert.deepEqual(findSecurityWorkflowViolations(changed), [
+      'each security job must cancel its own previous job on the same ref',
+    ]);
+  }
 });

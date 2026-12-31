@@ -46,6 +46,21 @@ export function findSecurityWorkflowViolations(content) {
   }
 
   const codeqlJob = yamlBlock(content, 'codeql', 2);
+  const gitleaksJob = yamlBlock(content, 'gitleaks', 2);
+  const jobs = [['codeql', codeqlJob], ['gitleaks', gitleaksJob]];
+  if (
+    /^concurrency:/m.test(content) ||
+    jobs.some(([job, block]) => {
+      const options = normalizedPermissionLines(yamlBlock(block, 'concurrency', 4));
+      return (
+        options.length !== 2 ||
+        !options.includes('cancel-in-progress: true') ||
+        !options.includes('group: ${{ github.workflow }}-' + job + '-${{ github.ref }}')
+      );
+    })
+  ) {
+    violations.push('each security job must cancel its own previous job on the same ref');
+  }
   const codeqlPermissions = normalizedPermissionLines(yamlBlock(codeqlJob, 'permissions', 4));
   if (
     codeqlPermissions.length !== 2 ||
@@ -64,7 +79,6 @@ export function findSecurityWorkflowViolations(content) {
     violations.push('CodeQL init and analyze actions must use the same pinned revision');
   }
 
-  const gitleaksJob = yamlBlock(content, 'gitleaks', 2);
   const gitleaksJobEnvironment = yamlBlock(gitleaksJob, 'env', 4);
   if (/\$\{\{\s*runner\./.test(gitleaksJobEnvironment)) {
     violations.push('runner context must not be used in job-level environment values');
@@ -74,9 +88,9 @@ export function findSecurityWorkflowViolations(content) {
     gitleaksPermissions.length !== 1 ||
     gitleaksPermissions[0] !== 'contents: read' ||
     !/^ +(?:- )?run: +node --run check:security-gates *$/m.test(gitleaksJob) ||
-    !/\n +(?:- )?run: +node --run check:gitleaks\s*$/.test(gitleaksJob)
+    !/\n +(?:- )?run: +exec node \.\/scripts\/check-gitleaks\.mjs\s*$/.test(gitleaksJob)
   ) {
-    violations.push('Gitleaks must run policy and scan scripts with Node and contents: read permission');
+    violations.push('Gitleaks must run the policy and exec the scanner script with contents: read permission');
   }
 
   return violations;
