@@ -27,6 +27,7 @@ use std::{
 
 use axum::{
     Json, Router,
+    body::{Body, HttpBody, to_bytes},
     extract::{DefaultBodyLimit, FromRequest, Request, State, rejection::JsonRejection},
     http::{HeaderMap, Method, StatusCode, header},
     middleware::{self, Next},
@@ -370,6 +371,50 @@ async fn authorize_request(
                 "Personal boards are only available on the local app.",
             ));
         }
+    }
+    // Capacity settings only enlarge authenticated board writes. Do not let
+    // them expand the login, provider, worker or ordinary API request budget.
+    // The Caller handler applies its own smaller cap and credential ordering.
+    let default_bytes = veritas_core::SaveLimit::DEFAULT.bytes();
+    if reference_api
+        && request.method() == Method::POST
+        && !connections::caller_path(path)
+        && preview.save_limit > default_bytes
+        && request
+            .body()
+            .size_hint()
+            .upper()
+            .is_none_or(|n| n > default_bytes as u64)
+    {
+        let mut maximum = default_bytes;
+        if matches!(path, "/api/save" | "/api/workspace") {
+            let workspace = validate_request(&preview, headers).await?;
+            if let Some(hash) = auth::cookie_hash(headers, workspace)
+                && actor(&preview, &hash).await?.is_some()
+            {
+                maximum = preview.save_limit;
+            }
+        }
+        // Count actual bytes for chunked requests as well. No JSON parsing or
+        // cookie refresh occurs before the size check.
+        let (parts, body) = request.into_parts();
+        return match to_bytes(body, maximum).await {
+            Ok(data) => Ok(next.run(Request::from_parts(parts, Body::from(data))).await),
+            Err(error) => {
+                use std::error::Error;
+                if !error
+                    .source()
+                    .is_some_and(|source| source.is::<http_body_util::LengthLimitError>())
+                {
+                    return Err(INVALID);
+                }
+                Ok((
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                    Json(json!({"error":format!("Workspace exceeds {} MiB.",maximum/1048576)})),
+                )
+                    .into_response())
+            }
+        };
     }
     Ok(next.run(request).await)
 }

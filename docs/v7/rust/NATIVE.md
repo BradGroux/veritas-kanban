@@ -285,3 +285,9 @@ node scripts/rust-reference/client-cases-run.mjs --webkit "$TEST_WEBKIT" --scope
 The paired run executes both hosts. The reference run covers remaining local cases. An absent host marker, skip, missing nested case, interruption or changed binary invalidates the affected evidence. Account for installed tools, archive variants and companion programs separately. Compare authorized response bodies and event order with the reference traces before signing off.
 
 For connection storage on Darwin, build with `cargo test --release --locked -p veritas-storage --lib --no-run --message-format=json`. Use the executable reported for the veritas_storage test target. Run `python3 scripts/rust-reference/connection-capacity-native.py "$TEST_BINARY" 1 "$evidence/one.json"`. Repeat with 10, 100 and recovery, each with a new output name. Use the same idle host for the reference. Keep the raw latency files with the observer output. The optional `--preflight` checks just 12 requests and cannot establish capacity. Follow the [capacity contract](../../../standalone/CAPACITY.md) for the remaining browser, team and planning workloads.
+
+## Check request limits
+
+The default JSON limit is 8 MiB. `VERITAS_SAVE_MIB` accepts whole numbers from 8 through 64. Only `POST /api/save` and `POST /api/workspace` with a current session can use the higher limit. Caller requests, including named operations, are limited to 128 KiB. Oversized bodies return HTTP 413.
+
+Run `node scripts/rust-reference/body-limits.mjs "$PWD/target/debug/vk"` after the local build. The fixture compares both hosts with a 9 MiB allowance, exact and over-limit bodies, fixed lengths and streamed input. It checks that a rejected write leaves the revision unchanged and a replay returns the same receipt.
