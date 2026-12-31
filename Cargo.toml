@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/veritas-core", "crates/veritas-storage", "crates/veritas-api", "crates/veritas-cli"]
+
+[workspace.package]
+version = "7.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+
+[workspace.dependencies]
+veritas-core = { path = "crates/veritas-core" }
+veritas-storage = { path = "crates/veritas-storage" }
+veritas-api = { path = "crates/veritas-api" }
+axum = { version = "0.8", features = ["json", "ws"] }
+tokio = { version = "1", features = ["full"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+tempfile = "3"
+serde_json = "1"

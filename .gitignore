@@ -123,3 +123,6 @@ server/src/middleware/external-api-key.ts
 
 # Private SQLite upgrade snapshots
 *.before-v[0-9]*-*/
+
+# Cargo build output
+/target/

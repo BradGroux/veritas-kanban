@@ -1,0 +1,17 @@
+[package]
+name = "veritas-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "vk"
+path = "src/main.rs"
+
+[dependencies]
+veritas-api.workspace = true
+veritas-core.workspace = true
+veritas-storage.workspace = true
+tokio.workspace = true

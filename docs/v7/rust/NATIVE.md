@@ -1,0 +1,46 @@
+# Run the native 7.0 development service
+
+[RS01](https://github.com/BradGroux/veritas-kanban/issues/2608) provides an isolated service for contributors. It exposes a storage health check. Continue to use the [reference application](../../../standalone/README.md) for boards until migration and compatibility are verified. Never point the development service at a real workspace.
+
+## Build and start
+
+Use a host with Rust 1.100.1, Cargo and a C compiler for bundled SQLite. Standard rustup installations read [the pinned toolchain](../../../rust-toolchain.toml). The workspace uses edition 2024. Build from the repository root with the committed lockfile.
+
+```sh
+cargo build --locked -p veritas-cli
+target/debug/vk --version
+work=$(mktemp -d)
+target/debug/vk serve --port 7030 --data "$work"
+```
+
+From another terminal run `curl --fail http://127.0.0.1:7030/health`. Expect status 200 and a JSON object containing `status` equal to `ok` and `version` equal to `7.0.0`. A failed read returns 503 without a path or database error. Press Control-C to stop. Keep the temporary directory if you want to check that the next run reopens the same store.
+
+| Setting | Order and constraints |
+| --- | --- |
+| Port | `--port`, then `PORT`, then 7030. Use 0 to request a free port and read the bound address from stdout. Only the IPv4 loopback interface is used. |
+| Data | `--data`, then `VERITAS_DATA`, then `.data` relative to the working directory. Use an owner-controlled location. |
+| Save limit | `VERITAS_SAVE_MIB` accepts 8 through 64, default 8. The HTTP layer applies the limit to request body extraction. |
+| Host and credentials | Team mode is unavailable in this preview. Nonempty `VERITAS_TEAM_HOST`, `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` or `VERITAS_AUTH_LOCALHOST_BYPASS` stop startup. |
+
+Flags override the corresponding environment setting. Unknown flags, repeated options, invalid values and legacy authentication settings fail before storage initialization. Configuration errors omit the supplied values. SIGINT and SIGTERM close the listener and allow three seconds for requests to drain. The runtime permits one more second for shutdown. A timed-out drain exits with an error.
+
+The storage crate creates private directories and a new `veritas-rust.sqlite` in a staged transaction. It publishes the complete file with a hard link in the same directory. Use a filesystem supporting local SQLite locks and hard links. A second process cannot replace the first install. Earlier `veritas.sqlite` or `team-plan.json` files, unknown database identities, unsupported schema versions and unsafe file permissions block opening. Checks use a read-only connection and a 250 ms busy timeout. Keep earlier data and backups intact. [The cutover plan](PLAN.md#cutover-and-reversal) governs future conversion.
+
+## Verify a build
+
+Run these commands from the root with the selected binary. The Python test launches the binary in a new process group with an empty search path, a temporary home and separate new and existing data directories. No Node installation is needed at runtime.
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked -p veritas-storage -p veritas-core -p veritas-api -p veritas-cli --lib --bins
+python3 scripts/rust-reference/native-smoke.py "$PWD/target/debug/vk"
+```
+
+Build targets are `aarch64-apple-darwin`, `x86_64-apple-darwin`, `aarch64-unknown-linux-musl` and `x86_64-unknown-linux-musl`. Use `cargo build --locked -p veritas-cli --target TARGET` with the corresponding Rust standard library, target C compiler, archiver and linker. Run the check on that platform with the absolute path to `target/TARGET/debug/vk`. Record translation or emulation explicitly. A cross-build alone cannot establish runtime support.
+
+## Ownership and notices
+
+The platform maintainer owns the compiler pin, dependency versions, lockfile and build target list. The storage maintainer owns the schema identity, SQLite version, upgrade and reversal evidence. The transport maintainer owns HTTP compatibility and lifecycle behavior. The release maintainer verifies distribution contents, licenses and notices against the exact locked build before packaging. Update the pin and lockfile together when changing the toolchain. Review changed dependencies and rerun affected target checks before accepting an upgrade.
+
+The workspace uses the [MIT license](../../../LICENSE). Inspect all resolved packages with `cargo metadata --locked --format-version 1`. The lock includes packages offering MIT or Apache-2.0, plus additional or alternative terms including BSD, Unicode, Zlib, Boost and the LLVM exception. In particular, preserve both licenses for matchit and the Unicode terms for unicode-ident. Include bundled SQLite and each selected dependency's actual notices in the distribution review. Do not infer shipped components from the cross-platform lockfile alone.
