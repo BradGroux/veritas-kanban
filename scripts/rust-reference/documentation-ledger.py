@@ -190,6 +190,8 @@ def assign_checks(path, entry, disposition, file_data):
         checks += ["links-and-anchors", "edition-and-claims"]
     if suffix in {".csv", ".json", ".srt", ".vtt", ".yaml", ".yml"}:
         checks += ["data-and-references"]
+    if suffix in {".csv", ".json", ".yaml", ".yml"}:
+        checks += ["data-structure"]
     if path.startswith("site/") or (path.startswith("docs/") and suffix in {".html", ".htm", ".css"}):
         checks += ["rendered-site"]
     if path.startswith("packaging/"):
