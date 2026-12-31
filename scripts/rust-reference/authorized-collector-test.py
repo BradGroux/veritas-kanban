@@ -104,6 +104,29 @@ class AuthorizedCollectorTest(unittest.TestCase):
             case = PLAN["cases"]["POST /api/history|reviewer|wrong-actor"]
             self.assertEqual(fixture.exchange(case, ROWS[case["route"]])[0]["status"], 409)
 
+    def test_management_matrix_models_actions_and_role_boundaries(self):
+        cases = PLAN["collectorCases"]
+        for role in MODULE["ROLES"]:
+            with self.subTest(role=role):
+                self.assertIn(f"POST /api/save-inbox|{role}|valid", cases)
+                self.assertIn(f"POST /api/transfer-settings|{role}|valid", cases)
+                self.assertIn(f"POST /api/revoke-browser|{role}|valid", cases)
+                recurring = "valid" if role in {"owner", "admin"} else "role-denied"
+                self.assertIn(f"POST /api/recurring|{role}|{recurring}", cases)
+        self.assertNotIn("POST /api/recurring|viewer|valid", PLAN["cases"])
+        self.assertIn("POST /api/reviews|reviewer|valid", cases)
+        self.assertIn("POST /api/reviews|viewer|scoped-denied", cases)
+
+    def test_successful_dispatch_without_verified_effect_fails(self):
+        contract = MODULE["check_contract"]
+        write = PLAN["cases"]["POST /api/revokeToken|admin|valid"]
+        self.assertFalse(contract(write, ({"status": 200, "effect": False}, {}, None), "native"))
+        self.assertTrue(contract(write, ({"status": 200, "effect": True}, {}, None), "native"))
+        boundary = PLAN["cases"]["POST /api/revoke-browser|admin|scoped-denied"]
+        self.assertFalse(contract(boundary, ({"status": 404, "effect": False}, {}, None), "node"))
+        self.assertFalse(contract(boundary, ({"status": 200, "effect": True}, {}, None), "node"))
+        self.assertTrue(contract(boundary, ({"status": 404, "effect": True}, {}, None), "node"))
+
     def test_wire_comparison_keeps_meaningful_errors(self):
         shape = MODULE["wire_shape"]
         one = ({"status": 403, "error": "Fixture one"}, {}, None)

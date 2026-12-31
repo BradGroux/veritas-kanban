@@ -14,10 +14,10 @@ python3 scripts/rust-reference/authorized-ledger.py > "$VK_PRIVATE_EVIDENCE/auth
 
 Run these commands from the repository root. Use the complete ledger to filter
 by route, actual method, actor, scenario or category. The historical inventory
-has status observations for 988 cases. The fixture registry binds 170 cases to
+has status observations for 988 cases. The fixture registry binds 190 cases to
 existing assertions. It records the source SHA-256 and preserves the engine
-scope of each fixture. The loopback collector supports 2,423 cases by default
-and two optional WASM asset cases. The summary identifies the 1,139 obligations
+scope of each fixture. The loopback collector supports 2,476 cases by default
+and two optional WASM asset cases. The summary identifies the 1,074 obligations
 that still need an automatic or named fixture.
 
 An empty owner request is a dispatch and validation probe. An HTTP 200 there
@@ -38,6 +38,10 @@ already have changed since the recorded executable.
    sessions on each engine before testing access. Shared POST guards use a
    different real actor ID, an unknown workspace ID, or the original session
    cookie after logout. Selected read and edit commands use real fixture records.
+   The collector checks that authorized changes took effect and that issued
+   invites, tokens and browser sessions stop working after revocation. It also
+   checks each role's own inbox and settings and separates access to review and
+   recurring work.
    Reader pause, reader disconnect and token revocation happen before browser
    logout so each failure can be tied to the intended event. The collector
    reuses `routes.py` for isolated service startup and request exchange. It
@@ -81,7 +85,8 @@ python3 scripts/rust-reference/authorized-ledger.py \
 ```
 
 Use `--list` to see the automatic case IDs without starting any processes.
-Repeat `--route` for a narrow smoke run. Include `--wasm-enabled` when checking
+Repeat `--route` for a route smoke run or `--case` for specific operations.
+Include `--wasm-enabled` when checking
 a candidate that embeds the optional Personal core. The collector leaves
 authenticated status or operations for Tailscale, Git, Pi, and backups to
 dedicated synthetic fixtures.
@@ -90,7 +95,8 @@ dedicated synthetic fixtures.
 python3 scripts/rust-reference/authorized-collect.py --list
 python3 scripts/rust-reference/authorized-collect.py \
   --native /absolute/path/to/vk \
-  --route 'POST /api/history' --route 'GET /api/state' \
+  --case 'POST /api/recurring|admin|valid' \
+  --case 'POST /api/recurring|member|role-denied' \
   > "$VK_PRIVATE_EVIDENCE/authorized-smoke.json"
 python3 scripts/rust-reference/authorized-collect.py --all \
   --native /absolute/path/to/vk \

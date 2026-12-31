@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from time import time
 from uuid import uuid4
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +26,15 @@ MEMBER = {"username": "route-peer", "name": "Route Peer",
 LIMITS = LEDGER["LIMITS"]
 SESSION_CHECKS = LEDGER["SESSION_CHECKS"]
 ROLES = LEDGER["ROLES"]
+TRANSFER_FILE = {
+    "format": "veritas-settings", "version": 1,
+    "settings": {
+        "dark": False, "systemTheme": False, "highlight": 3, "notify": False,
+        "hideDemos": False, "hideHelp": False,
+        "boardDefaults": {"layout": "list", "compact": False, "expanded": False,
+                          "due": True, "owner": True, "checks": True, "activity": True},
+    },
+}
 SYNTHETIC_HEADERS = {
     "bearer": "Authorization", "caller": "X-Veritas-Caller",
     "reviewer": "X-Veritas-Reviewer", "reader": "X-Veritas-Reader",
@@ -88,6 +98,7 @@ class Fixture:
         self.totals_id = None
         self.invalidated_grants = set()
         self.reader_paused = False
+        self.pending_revoke = {}
 
     def start_owner(self):
         if self.session is not None or self.setup is not None:
@@ -128,7 +139,7 @@ class Fixture:
         actor = joined.get("actor")
         if accepted["status"] != 200 or not cookie or not isinstance(actor, str):
             return None
-        if role not in {"member", "target"}:
+        if role != "member" and not role.startswith("target-"):
             change, _, _ = self.call("/api/role", {"id": actor, "previous": "member", "role": role})
             if change["status"] != 200:
                 return None
@@ -139,7 +150,7 @@ class Fixture:
         }
         reply, state, _ = self.call("/api/state", headers=headers)
         slot = state.get("slot")
-        expected = "member" if role == "target" else role
+        expected = "member" if role.startswith("target-") else role
         accounts = state.get("accounts", [])
         if (reply["status"] != 200 or type(slot) is not int or not 0 <= slot < len(accounts)
                 or accounts[slot].get("id") != actor or accounts[slot].get("role") != expected):
@@ -188,7 +199,168 @@ class Fixture:
         self.tasks[title] = found[0]
         return found[0]
 
-    def role_body(self, path, scene, headers):
+    def actor_state(self, headers):
+        response, state, _ = self.call("/api/state", headers=headers)
+        return state if response["status"] == 200 and isinstance(state.get("slot"), int) else None
+
+    def sibling_browser(self, role, headers):
+        response, initial, _ = self.call("/api/browsers", {}, headers)
+        if response["status"] != 200:
+            return None
+        credentials = CREDS if role == "owner" else {**MEMBER, "username": "route-" + role}
+        response, profile, cookie = self.call("/api/login", credentials, {})
+        if response["status"] != 200 or not cookie or profile.get("actor") != headers["X-Veritas-User"]:
+            return None
+        sibling = {**headers, "Cookie": cookie.split(";", 1)[0]}
+        before = {session["id"] for session in initial}
+        response, sessions, _ = self.call("/api/browsers", {}, headers)
+        if response["status"] != 200:
+            return None
+        added = [session["id"] for session in sessions
+                 if session["id"] not in before and session["user"] == headers["X-Veritas-User"]]
+        return (added[0], sibling) if len(added) == 1 else None
+
+    def management_body(self, path, role, scene, headers):
+        actor = headers["X-Veritas-User"]
+        workspace = headers["X-Veritas-Workspace"]
+        valid = scene == "valid"
+        operator = headers if valid else self.session
+        if path == "/api/invite":
+            return {"label": "Authorized route " + role}
+        if path in {"/api/role", "/api/remove", "/api/resetMember"}:
+            action = path.removeprefix("/api/")
+            if (target := self.join_role("target-" + (action.lower() if valid else "denied"))) is None:
+                return None
+            return {"id": target["X-Veritas-User"],
+                    **({"role": "viewer", "previous": "member"} if path == "/api/role" else {})}
+        if path == "/api/revoke":
+            label = "Route invitation " + str(uuid4())[:12]
+            reply, issued, _ = self.call("/api/invite", {"label": label}, operator)
+            if reply["status"] != 200 or not issued.get("code") or (state := self.actor_state(operator)) is None:
+                return None
+            invitations = [row for row in state.get("invites", []) if row.get("label") == label]
+            if len(invitations) != 1:
+                return None
+            target = invitations[0]["id"]
+            if valid:
+                self.pending_revoke[target] = issued["code"]
+            return {"id": target}
+        if path in {"/api/issueToken", "/api/revokeToken"}:
+            if (state := self.actor_state(operator)) is None:
+                return None
+            label = "Route token " + str(uuid4())[:12]
+            body = {"revision": state["revision"], "label": label}
+            if path == "/api/issueToken":
+                return body
+            request, issued, _ = self.call("/api/issueToken", body, operator)
+            if request["status"] != 200 or not issued.get("code") or (state := self.actor_state(operator)) is None:
+                return None
+            tokens = [row for row in state.get("agentTokens", []) if row.get("label") == label]
+            if len(tokens) != 1:
+                return None
+            target = tokens[0]["id"]
+            if valid:
+                self.pending_revoke[target] = issued["code"]
+            return {"revision": state["revision"], "id": target}
+        if path == "/api/recurring":
+            if self.create_task() is None or (state := self.actor_state(headers)) is None:
+                return None
+            return {"workspace": workspace, "action": "add", "revision": state["revision"],
+                    "project": 0, "kind": "task", "title": "Route recurrence " + role,
+                    "frequency": "daily", "next": int(time() * 1000) + 86_400_000}
+        if path == "/api/reviews":
+            if self.create_task() is None:
+                return None
+            return {"workspace": workspace, "apiVersion": 1, "command": "inbox"}
+        if path == "/api/save-inbox":
+            if (task := self.create_task()) is None or (state := self.actor_state(headers)) is None:
+                return None
+            return {"workspace": workspace, "version": state["version"], "alerts": [], "mutedTasks": [task]}
+        if path == "/api/transfer-settings":
+            if (state := self.actor_state(headers)) is None:
+                return None
+            return {"actor": actor if valid else self.session["X-Veritas-User"],
+                    "role": role, "confirmed": True, "operation": "import", "file": TRANSFER_FILE,
+                    "revision": state["revision"], "version": state["version"]}
+        return {}
+
+    def browser_change(self, role, scene, headers):
+        valid = scene == "valid"
+        owner = self.session
+        if valid:
+            sibling = self.sibling_browser(role, headers)
+            if sibling is None:
+                return None
+            target, peer = sibling
+        else:
+            reply, sessions, _ = self.call("/api/browsers", {}, owner)
+            if reply["status"] != 200:
+                return None
+            current = [session["id"] for session in sessions if session["current"]]
+            if len(current) != 1:
+                return None
+            target, peer = current[0], owner
+        reply, payload, cookie = self.call("/api/revoke-browser", {"id": target}, headers)
+        status, state, _ = self.call("/api/state", headers=peer)
+        reply["effect"] = (
+            status["status"] == 200 and (
+                state.get("expired") is True if valid else state.get("workspace") == owner["X-Veritas-Workspace"]
+            )
+        )
+        return reply, payload, cookie
+
+    def management_effect(self, path, body, headers, payload):
+        state = self.actor_state(headers)
+        if state is None:
+            return False
+        if path == "/api/invite":
+            return isinstance(payload.get("code"), str) and any(
+                row.get("label") == body["label"] for row in state.get("invites", [])
+            )
+        if path == "/api/revoke":
+            code = self.pending_revoke.pop(body["id"])
+            reply, _, _ = self.call("/api/join", {
+                **MEMBER, "username": "route-revoked-" + str(uuid4())[:8], "code": code,
+            }, {})
+            return reply["status"] == 403 and not any(
+                row.get("id") == body["id"] for row in state.get("invites", [])
+            )
+        if path in {"/api/role", "/api/remove", "/api/resetMember"}:
+            if path == "/api/role":
+                return any(row.get("id") == body["id"] and row.get("role") == "viewer"
+                           for row in state.get("accounts", []))
+            target = self.sessions["target-" + path.removeprefix("/api/").lower()]
+            status, current, _ = self.call("/api/state", headers=target)
+            return status["status"] == 200 and current.get("expired") is True and (
+                path == "/api/remove" or isinstance(payload.get("code"), str)
+            )
+        if path in {"/api/issueToken", "/api/revokeToken"}:
+            if path == "/api/issueToken":
+                return isinstance(payload.get("code"), str) and any(
+                    row.get("label") == body["label"] for row in state.get("agentTokens", [])
+                )
+            code = self.pending_revoke.pop(body["id"])
+            reply, _, _ = self.call("/api/agent/summary", headers={"Authorization": "Bearer " + code})
+            return reply["status"] == 401 and not any(
+                row.get("id") == body["id"] for row in state.get("agentTokens", [])
+            )
+        if path == "/api/recurring":
+            return payload.get("changed") is True and any(
+                rule.get("title") == body["title"] and rule.get("frequency") == "daily"
+                for rule in state.get("shared", {}).get("recurring", [])
+            )
+        if path == "/api/reviews":
+            return payload.get("entries") == []
+        if path == "/api/save-inbox":
+            return (payload.get("version") == body["version"] + 1 and
+                    state.get("prefs", {}).get("mutedTasks") == body["mutedTasks"])
+        if path == "/api/transfer-settings":
+            prefs = state.get("prefs", {})
+            return (payload.get("version") == body["version"] + 1 and payload.get("settings") == TRANSFER_FILE["settings"]
+                    and all(prefs.get(key) == value for key, value in TRANSFER_FILE["settings"].items()))
+        return True
+
+    def role_body(self, path, role, scene, headers):
         workspace = headers["X-Veritas-Workspace"]
         if path in {"/api/tasks", "/api/assignments", "/api/links", "/api/history", "/api/recordings"}:
             if (task := self.create_task()) is None:
@@ -234,31 +406,7 @@ class Fixture:
             return {"project": -1}
         if path == "/api/audit":
             return {"category": "access"}
-        if path == "/api/invite":
-            return {"label": "Role boundary invite"}
-        if path in {"/api/role", "/api/remove", "/api/resetMember"}:
-            if (target := self.join_role("target")) is None:
-                return None
-            return {"id": target["X-Veritas-User"],
-                    **({"role": "viewer", "previous": "member"} if path == "/api/role" else {})}
-        if path == "/api/revoke":
-            reply, _, _ = self.call("/api/invite", {"label": "Pending role boundary invite"})
-            if reply["status"] != 200:
-                return None
-            _, state, _ = self.call("/api/state")
-            invitations = [row for row in state.get("invites", []) if row.get("label") == "Pending role boundary invite"]
-            return {"id": invitations[-1]["id"]} if invitations else None
-        if path in {"/api/issueToken", "/api/revokeToken"}:
-            if path == "/api/revokeToken" and not self.grant_headers("totals-token"):
-                return None
-            status, state, _ = self.call("/api/state")
-            if status["status"] != 200:
-                return None
-            body = {"revision": state["revision"]}
-            return {**body, "label": "Role boundary token"} if path == "/api/issueToken" else (
-                {**body, "id": self.totals_id} if self.totals_id else None
-            )
-        return {}
+        return self.management_body(path, role, scene, headers) if path in LEDGER["ROLE_OPERATIONS"] else {}
 
     def grant_headers(self, actor):
         if actor == "reader-grant":
@@ -403,13 +551,15 @@ class Fixture:
             "empty-body-or-default-query", "missing-version", "anonymous-missing-version",
         }:
             headers["X-Veritas-Connection-Version"] = "1"
+        if route == "POST /api/revoke-browser" and scene in {"valid", "scoped-denied"}:
+            return self.browser_change(actor, scene, headers)
         if method == "POST":
             size = LIMITS.get((route, actor, scene))
             body = ROUTES["fixture_body"](size) if size else {}
             if actor in LEDGER["ENTRY"].values():
                 body = self.credential(actor)
             if actor in ROLES and scene in {"valid", "role-denied", "scoped-denied"}:
-                body = self.role_body(row["path"], scene, headers)
+                body = self.role_body(row["path"], actor, scene, headers)
             if body is None:
                 return None
         else:
@@ -420,16 +570,32 @@ class Fixture:
             body = {"task": 1}
         if method == "POST" and scene == "wrong-actor" and route == "POST /api/history":
             body = {"task": 1}
-        return ROUTES["exchange"](
+        result = ROUTES["exchange"](
             self.port, method, path, body=body, headers=headers, origin=origin,
             fingerprint=kind in {"asset", "generated-worker", "optional-asset"} and method == "GET",
         )
+        reply, payload, _ = result
+        if actor in ROLES and scene == "valid" and method == "POST" and path in LEDGER["ROLE_OPERATIONS"]:
+            reply["effect"] = reply["status"] == 200 and self.management_effect(
+                path, body, headers, payload,
+            )
+        if route == "POST /api/browsers" and scene == "scoped-denied":
+            reply["effect"] = (
+                reply["status"] == 200 and isinstance(payload, list)
+                and any(row.get("user") == headers["X-Veritas-User"] and row.get("current") is True for row in payload)
+                and all(row.get("user") != self.session["X-Veritas-User"] for row in payload)
+            )
+        return result
 
 
 def check_contract(case, current, engine):
     summary, payload, cookie = current
     status = summary["status"]
     scene = case["scenario"]
+    if "effect" in summary:
+        if case["route"] == "POST /api/revoke-browser":
+            return summary["effect"] and status == (404 if scene == "scoped-denied" else 200)
+        return summary["effect"] and status == 200
     if scene == "local-cookie":
         if not cookie:
             return False
@@ -462,6 +628,8 @@ def check_contract(case, current, engine):
                 and len(payload["counts"]) == 4
                 and all(type(count) is int and count >= 0 for count in payload["counts"]))
     if scene == "valid" and case["actor"] in ROLES and case["route"].split(" ", 1)[1] in LEDGER["PEER_READS"]:
+        if case["route"] == "GET /api/personal":
+            return status == 200 and payload == {"available": True}
         if case["route"] == "POST /api/tasks":
             return status == 200 and isinstance(payload, dict) and payload.get("title") == "Route fixture task"
         return status == 200 and isinstance(payload, (list, dict))
@@ -545,6 +713,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     select = parser.add_mutually_exclusive_group(required=True)
     select.add_argument("--route", action="append", help="select one exact canonical route per occurrence")
+    select.add_argument("--case", action="append", help="select one exact case identifier per occurrence")
     select.add_argument("--all", action="store_true", help="collect every case supported by this fixture")
     select.add_argument("--list", action="store_true", help="show supported cases without starting any services")
     parser.add_argument("--node", type=Path, default=shutil.which("node"))
@@ -557,10 +726,13 @@ def main():
             raise ValueError("Unknown route selection")
         selection = {
             slug: case for slug, case in plan["cases"].items()
-            if (not args.route or case["route"] in args.route) and slug in plan["collectorCases"]
+            if (not args.route or case["route"] in args.route) and (not args.case or slug in args.case)
+            and slug in plan["collectorCases"]
             and (args.wasm_enabled or rows[case["route"]]["kind"] != "optional-asset"
                  or case["scenario"] != "public")
         }
+        if args.case and set(args.case) - selection.keys():
+            raise ValueError("Unknown case or fixture unavailable for this profile")
         if args.list:
             print(json.dumps(sorted(selection), indent=2))
             return

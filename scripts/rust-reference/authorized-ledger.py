@@ -30,13 +30,13 @@ OWNER = {
 }
 ADMIN = {
     "/api/audit", "/api/invite", "/api/revoke", "/api/issueToken",
-    "/api/revokeToken", "/api/chat/workspace-models",
+    "/api/revokeToken", "/api/chat/workspace-models", "/api/recurring",
 }
 SCOPED = {
     "/api/agent/cancel", "/api/agent/controls", "/api/agent/launch",
     "/api/agent/status", "/api/assignments", "/api/browsers",
     "/api/chat/connection", "/api/chat/oauth", "/api/defaultAgent",
-    "/api/links", "/api/recordings", "/api/recurring", "/api/restore-field",
+    "/api/links", "/api/recordings", "/api/restore-field",
     "/api/reviews", "/api/revoke-browser", "/api/room", "/api/save",
     "/api/save-inbox", "/api/squad", "/api/tasks", "/api/transfer-settings",
     "/api/workflow/runs", "/api/workspace",
@@ -98,14 +98,19 @@ TRANSIENT_READS = {
 HOST_ACTIONS = {"/api/tailscale", "/api/git", "/api/pi/check", "/api/backups"}
 
 PEER_READS = {
-    "/api/state", "/api/operations", "/api/changes", "/api/connections/capabilities",
+    "/api/state", "/api/personal", "/api/operations", "/api/changes", "/api/connections/capabilities",
     "/api/activity", "/api/metrics", "/api/tasks", "/api/assignments", "/api/links",
     "/api/history", "/api/workspace", "/api/room", "/api/browsers", "/api/recordings",
     "/api/squad", "/api/connections/reader", "/api/connections/owner", "/api/audit",
 }
 ROLE_WRITES = {"/api/invite", "/api/revoke", "/api/role", "/api/remove", "/api/resetMember",
                "/api/issueToken", "/api/revokeToken"}
-ROLE_DENIALS = ROLE_WRITES | {"/api/audit", "/api/connections/owner", "/api/connections/reader"}
+ROLE_OPERATIONS = ROLE_WRITES | {
+    "/api/revoke-browser", "/api/save-inbox", "/api/transfer-settings",
+    "/api/recurring", "/api/reviews",
+}
+ROLE_DENIALS = ROLE_WRITES | {"/api/audit", "/api/connections/owner", "/api/connections/reader", "/api/recurring"}
+SCOPED_OPERATIONS = {"/api/browsers", "/api/revoke-browser", "/api/transfer-settings"}
 EDIT_DENIALS = {"/api/tasks", "/api/assignments", "/api/links", "/api/room"}
 REVOKED_READS = {"/api/state", "/api/operations", "/api/changes", "/api/connections/capabilities"}
 
@@ -117,12 +122,18 @@ def collectible_case(case, route_row):
     if actor != "anonymous" and path in HOST_ACTIONS:
         return False
     if actor in ROLES and route_row["auth"] in SESSION_AUTH:
-        if scenario == "valid" and path in PEER_READS | {"/api/logout"}:
-            return True
+        if scenario == "valid" and path in PEER_READS | ROLE_OPERATIONS | {"/api/logout"}:
+            return path != "/api/reviews" or actor != "viewer"
         if scenario == "role-denied" and path in ROLE_DENIALS:
             return True
-        if scenario == "scoped-denied" and actor in {"viewer", "reviewer"}:
-            return path in EDIT_DENIALS and (actor == "viewer" or path != "/api/room")
+        if scenario == "scoped-denied":
+            if path in SCOPED_OPERATIONS:
+                return True
+            if path == "/api/reviews":
+                return actor == "viewer"
+            return actor in {"viewer", "reviewer"} and path in EDIT_DENIALS and (
+                actor == "viewer" or path != "/api/room"
+            )
         if scenario in {"wrong-actor", "foreign-workspace", "revoked-or-expired"}:
             return case["actual_method"] == "POST" or path in REVOKED_READS
     if kind == "optional-asset" and scenario == "public":
@@ -567,7 +578,9 @@ def build_plan(inventory_path=INVENTORY, bindings_path=BINDINGS):
     if not restricted.keys() <= archive["fixtures"].keys():
         raise ValueError("Unknown restricted fixture")
     for name, rows in archive["fixtures"].items():
-        if re.fullmatch(r"standalone/test/[a-z][a-z0-9-]*\.test\.js", name):
+        if re.fullmatch(r"standalone/test/[a-z][a-z0-9-]*\.test\.js", name) or name == (
+            "crates/veritas-api/src/task/providers/verify.mjs"
+        ):
             fixture_path = HERE.parents[1] / name
         elif re.fullmatch(r"[a-z][a-z0-9-]*\.(mjs|py)", name) and not name.startswith("authorized-"):
             fixture_path = HERE / name

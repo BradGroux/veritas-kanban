@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "engines": {"agent-handoff.mjs": ["native"], "jobs.mjs": ["native"], "network.mjs": ["node"], "personal-core.mjs": ["native"], "recovery.mjs": ["native"], "server.mjs": ["node"], "standalone/test/access.test.js": ["node"], "standalone/test/integrated-backup.test.js": ["node"], "standalone/test/reviewer-host.test.js": ["node"], "standalone/test/team.test.js": ["node"]},
+  "engines": {"agent-handoff.mjs": ["native"], "crates/veritas-api/src/task/providers/verify.mjs": ["native"], "demo.mjs": ["native"], "jobs.mjs": ["native"], "network.mjs": ["node"], "personal-core.mjs": ["native"], "recovery.mjs": ["native"], "server.mjs": ["node"], "standalone/test/access.test.js": ["node"], "standalone/test/connection-host.test.js": ["node"], "standalone/test/integrated-backup.test.js": ["node"], "standalone/test/reviewer-host.test.js": ["node"], "standalone/test/team-chat-model.test.js": ["node"], "standalone/test/team.test.js": ["node"]},
   "fixtures": {
     "agent-handoff.mjs": [
       ["POST /api/defaultAgent", "owner", "valid", "const pref = await a('defaultAgent', prefs)"],
@@ -67,6 +67,17 @@
       ["POST /api/connections/caller/v1/guide.generate", "caller-grant", "valid", "const guideProposal = await named(guideGrant.code, 'guide.generate'"],
       ["POST /api/connections/caller/v1/prd.generate", "caller-grant", "valid", "const draftProposal = await named(requirementsGrant.code, 'prd.generate'"],
       ["POST /api/connections/caller/v1/quorum.request", "caller-grant", "valid", "const quorumProposal = await named(quorumGrant.code, 'quorum.request'"]
+    ],
+    "crates/veritas-api/src/task/providers/verify.mjs": [
+      ["POST /api/chat/connection", "member", "valid", "await set(server, first.browser, provider, 'connect', 200);"],
+      ["POST /api/chat/connection", "reviewer,viewer", "scoped-denied", "await set(server, browser, provider, 'connect', 403);"],
+      ["POST /api/agent/controls", "member", "valid", "const current = await preview(server, first.browser, provider.engine);"],
+      ["POST /api/agent/controls", "reviewer,viewer", "scoped-denied", "await preview(server, browser, provider.engine, 403);"],
+      ["POST /api/agent/monitor", "owner", "valid", "const { data: firstViewer } = await server.call('agent/monitor', firstMonitor);"],
+      ["POST /api/chat/oauth", "member", "valid", "const startedOAuth = await server.call('chat/oauth', { action: 'begin' }, 200, {}, member);"]
+    ],
+    "demo.mjs": [
+      ["POST /api/connections/caller/v1/demo.record", "caller-grant", "valid", "assert.deepEqual(await submit('first'), running);"]
     ],
     "identity.mjs": [
       ["POST /api/recover", "recovery-holder", "valid", "recover with current key"],
@@ -171,11 +182,25 @@
       ["POST /api/password", "owner", "valid", "await requestAs(owner, \"password\", {"],
       ["POST /api/password", "admin", "valid", "await requestAs(first, \"password\""]
     ],
+    "standalone/test/connection-host.test.js": [
+      ["POST /api/connections/caller/v1/attachment", "caller-grant", "valid", "assert.deepEqual(await named('attachment',{job}),response);"],
+      ["POST /api/connections/caller/v1/cancel", "caller-grant", "valid", "assert.deepEqual(await named('cancel',{job:second.id}),cancelled);"],
+      ["POST /api/connections/caller/v1/decision", "caller-grant", "valid", "assert.deepEqual(await named('decision',{job}),vote);"],
+      ["POST /api/connections/caller/v1/history", "caller-grant", "valid", "assert.deepEqual((await named('history')).receipts,[approved]);"],
+      ["POST /api/connections/caller/v1/task.create", "caller-grant", "valid", "assert.deepEqual(await submitNamed(request),pending);"],
+      ["POST /api/connections/caller/v1/task.update", "caller-grant", "valid", "assert.deepEqual(await submitNamed(edit),editJob);"]
+    ],
     "standalone/test/integrated-backup.test.js": [
       ["POST /api/recurring", "owner", "valid", "await api('recurring', { action:'add'"]
     ],
     "standalone/test/reviewer-host.test.js": [
       ["POST /api/connections/reviewer", "reviewer-grant", "valid", "const [first, second] = await Promise.all(keys.map((k) => pull(k)))"]
+    ],
+    "standalone/test/team-chat-model.test.js": [
+      ["POST /api/chat/workspace-models", "admin", "valid", "call(members.admin, 'chat/workspace-models', update))[0], 200"],
+      ["POST /api/chat/workspace-models", "member", "role-denied", "call(members.member, 'chat/workspace-models', update))[0], 403"],
+      ["POST /api/chat/oauth", "viewer", "scoped-denied", "call(members.viewer, 'chat/oauth', { action: 'begin' }))[0], 403"],
+      ["POST /api/chat/workspace-models", "viewer", "role-denied", "call(members.viewer, 'chat/workspace-models', update))[0], 403"]
     ],
     "standalone/test/team.test.js": [
       ["POST /api/resetMember", "owner", "valid", "const replace = await anonymous(\"resetMember\""],
@@ -187,7 +212,8 @@
     ],
     "workflows.mjs": [
       ["POST /api/workflow/runs", "member", "valid", "const schedule = await direct(member, 'workflow/runs', run)"],
-      ["POST /api/workflow/runs", "member", "scoped-denied", "const denied = await direct(member, 'workflow/runs', action, 403)"]
+      ["POST /api/workflow/runs", "member", "scoped-denied", "const denied = await direct(member, 'workflow/runs', action, 403)"],
+      ["POST /api/workflow/runs", "owner", "valid", "assert.equal(approvalResponse.status(), 200);"]
     ]
   }
 }
