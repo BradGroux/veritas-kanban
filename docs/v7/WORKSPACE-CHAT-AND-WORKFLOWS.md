@@ -11,7 +11,7 @@ A team server can offer a model to signed-in owners, admins and members. Configu
 
 Restart the server to load the provider and available model IDs. The primary model is approved initially. As an owner or admin, open **Settings → Access → Workspace models**, choose the models members can use and select **Save model access**. Clear all selections to suspend managed Chat. The host keeps the endpoint and token private. Back up the host policy file `team-chat.sqlite` with the operator's configuration if you need to preserve these selections.
 
-In Chat, choose a **Workspace model** by name, review the message, workspace request limit and context, then send. Usage goes through the workspace connection. Each private chat and its pending replies belong to the signed-in account. The model returns a text reply. Choose **Agent skill** to add a saved Library skill’s instructions to the preview. Examples, test cases and linked references stay in Library.
+In Chat, choose a **Workspace model** by name, review the message, workspace request limit and context, then send. Usage goes through the workspace connection. After a host restart, review any pending managed request before sending again. VERITAS keeps the request limit and requires a fresh preview. Each private chat and its pending replies belong to the signed-in account. The model returns a text reply. Choose **Agent skill** to add a saved Library skill’s instructions to the preview. Examples, test cases and linked references stay in Library.
 
 With **Board tools**, enter **Create a task to check the launch checklist**. Choose **Review task**, check the project and title, then choose **Create task**.
 
