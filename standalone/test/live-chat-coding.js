@@ -37,7 +37,7 @@ try {
   await page.goto(server.url + '/?personal');
   await page.waitForSelector('header');
   await page.evaluate(({ title, description }) => {
-    db.tasks.push({ id: 1, p: 0, title, desc: description, s: 0, owner: 0,
+    db.tasks.push({ id: 1, p: 0, title, desc: description, s: 1, owner: 0,
       reviewer: -1, type: 0, bin: '', checks: [], events: [], date: '', minutes: 0, output: '' });
     commit();
     openTask(1);
@@ -60,7 +60,23 @@ try {
   execFileSync('/usr/bin/git', ['apply', '--index', '-'], { cwd: job.repository, input: Buffer.from(patch.bytes, 'base64') });
   assert.equal(git('diff', '--cached', '--name-only'), 'price.cjs');
   execFileSync(process.execPath, ['--test'], { cwd: job.repository, timeout: 15000, stdio: 'pipe' });
-  console.log('Live Codex CLI assignment from current Chat source saved a verified patch and test output. Native bridge and packaging were not exercised.');
+  await page.evaluate(() => openTask(1));
+  await page.getByRole('button', { name: 'Results', exact: true }).click();
+  await page.getByRole('button', { name: 'Send to review', exact: true }).click();
+  await synced(page);
+  assert.equal(await page.evaluate(() => task().s), 2);
+  await page.getByRole('button', { name: 'Approve and complete', exact: true }).click();
+  const review = page.locator('form[data-form="approve"]');
+  await review.locator('textarea').fill('Applied the patch to the disposable repository and ran the original tests.');
+  await review.getByRole('button', { name: 'Approve', exact: true }).click();
+  await synced(page);
+  await page.reload();
+  await page.waitForSelector('header');
+  await page.waitForFunction(() => typeof db !== 'undefined' && db?.tasks[0]?.decision === 'Approved');
+  const approved = await page.evaluate(() => db.tasks[0]);
+  assert.equal(approved.s, 3);
+  assert.equal(approved.events.findLast(event => event[3] === 'decision')[4].output, row.output);
+  console.log('Live Codex CLI assignment from Chat saved a verified patch and test output. The personal board review approved the saved work and survived reload. Chrome supplied the bridge.');
 } finally {
   await browser?.close();
   await server.close();
