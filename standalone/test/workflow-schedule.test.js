@@ -25,7 +25,7 @@ test('A scheduled edition resumes after restart and records the human decision o
   let runs = workflowSchedule(dir, store, () => time);
   try {
     const request = { action: 'schedule', id: randomUUID(), workflow: workflow.id, edition: 1,
-      due: time + 60000, project: 0, event: { title: 'Check rollout', ready: true, units: 0 } };
+      due: time + 60000, project: 0, approver: admin.id, event: { title: 'Check rollout', ready: true, units: 0 } };
     const list = user => runs.handle(user, { action: 'list', workflow: workflow.id });
     const queued = runs.handle(member, request);
     assert.equal(queued.status, 'scheduled');
@@ -46,7 +46,7 @@ test('A scheduled edition resumes after restart and records the human decision o
     const waiting = list(member)[0];
     assert.equal(waiting.status, 'approval');
     const approve = { action: 'approve', id: waiting.id, revision: waiting.revision };
-    assert.throws(() => runs.handle(member, approve), /workspace admin/);
+    assert.throws(() => runs.handle(member, approve), /assigned owner or admin/);
     const complete = runs.handle(admin, approve);
     assert.equal(complete.status, 'complete');
     assert.equal(complete.run.result, 'Check rollout');

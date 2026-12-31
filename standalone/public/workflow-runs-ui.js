@@ -2,8 +2,12 @@ export function scheduledRunPanel(root, workflow, context) {
   const activeWorkspace = session.workspace;
   const edition = workflow.editions.at(-1);
   const eligible = !workflow.archived && edition.trigger === 'manual';
+  const needsApproval = edition.steps.some(step => step.kind === "approval");
+  const eligibleApprovers = db.accounts.filter(account => ["owner", "admin"].includes(account.role));
   root.innerHTML = '<h2>Scheduled runs</h2><p class="muted">Runs use the saved edition and the built-in Open items action. An admin can approve or reject a waiting step.</p>' +
-    (eligible ? '<label class="field">Run at<input type="datetime-local"></label>' +
+    (eligible ? (needsApproval ? '<label class="field">Approver<select data-approver><option value="">Choose an owner or admin</option>' +
+      eligibleApprovers.map(account => `<option value="${esc(account.id)}">${esc(account.username || db.people[account.slot])}</option>`).join('') +
+      '</select></label>' : '') + '<label class="field">Run at<input type="datetime-local"></label>' +
       '<div class="wrap"><button type="button" class="border" data-start>Run now</button>' +
       '<button type="button" class="border" data-schedule>Schedule run</button></div>' : '') +
     '<p role="status"></p><div data-runs class="stack"></div><div><button type="button" class="border" data-refresh>Refresh runs</button></div>';
@@ -19,11 +23,14 @@ export function scheduledRunPanel(root, workflow, context) {
       const actor = db.accounts.find(account => account.id === record.actor);
       const source = record.task === undefined
         ? (db.projects[record.project] || 'Workspace') : 'VK-' + record.task;
-      const review = record.status === 'approval' && ['owner', 'admin'].includes(db.accounts[me].role);
+      const approver = db.accounts.find(account => account.id === record.approver);
+      const review = record.status === 'approval' && ['owner', 'admin'].includes(db.accounts[me].role) &&
+        (!record.approver || record.approver === db.accounts[me].id);
       const ongoing = ['scheduled', 'wait', 'approval'].includes(record.status);
       return `<details class="project-guide"><summary>${esc(record.definition.name)} · Edition ${record.definition.edition} · ${esc(record.status)}</summary>
         <p>${esc(new Date(record.due).toLocaleString())} · ${esc(source)} · ${esc(actor ? db.people[actor.slot] || actor.username : 'Workspace member')}</p>
         <p>${esc(record.event.title)}</p>
+        ${record.approver ? `<p>Approver · ${esc(approver?.username || "Unavailable")}</p>` : ""}
         ${record.run?.trace.map(line => `<p>${line.step + 1}. ${esc(line.detail)}</p>`).join('') || ''}
         ${record.events.map(event => `<p>${esc(new Date(event.at).toLocaleString())} · ${esc(event.action)}</p>`).join('')}
         <div class="wrap">${review ? '<button type="button" data-run-action="approve">Approve step</button><button type="button" data-run-action="reject">Reject step</button>' : ''}
@@ -50,11 +57,14 @@ export function scheduledRunPanel(root, workflow, context) {
     return perform(async () => {
       const { confirmed, task, project, sample } = context();
       if (!confirmed) throw Error('Finish the preview of this saved edition first.');
+      const approver = root.querySelector('[data-approver]')?.value;
+      if (needsApproval && !approver) throw Error('Choose an approver first.');
       const due = useTime ? new Date(root.querySelector('input').value).getTime() : Date.now();
       if (!Number.isFinite(due)) throw Error('Choose a run time.');
       const request = {
         action: 'schedule', workflow: workflow.id, edition: edition.edition,
         due, event: sample,
+        ...(approver ? { approver } : {}),
         ...(task ? { task: task.id, project: task.p } : project >= 0 ? { project } : {}),
       };
       // Reuse an unresolved submission for the same input to avoid duplicate runs.

@@ -12,6 +12,7 @@ const schedule = z.object({
   due: z.int().nonnegative(),
   task: z.int().nonnegative().optional(),
   project: z.int().nonnegative().optional(),
+  approver: id.optional(),
   event: z.strictObject({ title: z.string(), units: z.number(), ready: z.boolean() }),
 });
 const decision = z.object({
@@ -129,6 +130,11 @@ export function workflowSchedule(dir, store, now = Date.now) {
         const definition = item?.editions.at(-1);
         check(definition?.edition === raw.edition, 'The saved edition changed. Reopen the workflow.', 409);
         check(definition.trigger === 'manual', 'Choose a manual workflow for a scheduled run.');
+        const requiresApproval = definition.steps.some(step => step.kind === 'approval');
+        check(requiresApproval
+          ? raw.approver && canManage(store.workflowContext(raw.approver).role)
+          : raw.approver === undefined,
+          'Choose an eligible owner or admin to decide on this run.', 409);
         check(raw.due <= time + 30 * 86400000 && raw.due >= time - 60000, 'Choose a time in the next 30 days.');
         check(hasSource(raw, board), 'The task or project is unavailable.', 409);
         check(countActive.get().count < 200, 'The workspace has too many active runs.', 429);
@@ -150,7 +156,8 @@ export function workflowSchedule(dir, store, now = Date.now) {
         check(!finished(record), 'This run has ended.', 409);
         record.status = 'cancelled';
       } else {
-        check(canManage(role), 'A workspace admin must record this decision.', 403);
+        check(canManage(role) && (!record.approver || record.approver === user.id),
+          'Only the assigned owner or admin can record this decision.', 403);
         check(record.status === 'approval' && time < record.run.started + 3600000,
           'The approval is unavailable.', 409);
         const source = store.workflowContext(record.actor);
