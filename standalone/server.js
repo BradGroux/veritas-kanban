@@ -132,9 +132,22 @@ const googleOAuth = googleClient ? googleChatOAuth({
   origin: "https://" + domain, client: googleClient, secret: googleSecret,
   project: googleProject, model: googleModel,
 }) : null;
-const personalProviders = ["My OpenAI", "My Gemini"];
+const personalGeminiKey = !!store.team && !!domain && process.env.VERITAS_TEAM_PERSONAL_GEMINI === "1";
+const geminiKeyModel = googleModel || "gemini-3.8-flash";
+const geminiCloudProject = process.env.VERITAS_TEAM_GEMINI_CLOUD_PROJECT;
+if (personalGeminiKey && (!/^gemini-[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(geminiKeyModel) ||
+    (geminiCloudProject && !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(geminiCloudProject))))
+  throw Error("Configure a valid Gemini model and Cloud project.");
+const geminiKeyTarget = new URL(geminiCloudProject
+  ? "https://aiplatform.googleapis.com/v1/projects/" + geminiCloudProject + "/locations/global/publishers/google/models/" + geminiKeyModel + ":generateContent"
+  : "https://generativelanguage.googleapis.com/v1beta/models/" + geminiKeyModel + ":generateContent");
+const providerAccess = new Map([
+  ["My OpenAI", personalTeamChat], ["My Gemini", !!googleOAuth], ["My Gemini API", personalGeminiKey],
+]);
+const personalProviders = [...providerAccess.keys()];
+const teamChatEnabled = !!workspaceModel || [...providerAccess.values()].some(Boolean);
 function personalProvider(name, binding) {
-  if ((name !== "My OpenAI" || !personalTeamChat) && (name !== "My Gemini" || !googleOAuth)) return;
+  if (!providerAccess.get(name)) return;
   const cacheKey = name + ":" + binding;
   const provider = personalConnections.get(cacheKey);
   if (provider?.expires > Date.now() && teamChatAccess(store.sessionByHash(binding))) return provider;
@@ -210,7 +223,7 @@ async function complete({ engine, provider, messages, bounded }, signal, _ticket
       messages.length > 0 &&
       messages.length <= 60,
   );
-  const { target, secret, model, project, format } = provider;
+  const { target, secret, model, project, format, apiKey } = provider;
   const turns = messages.map(({ role, content }) => {
     check(["user", "assistant"].includes(role) && typeof content === "string");
     return { role, content };
@@ -248,6 +261,7 @@ async function complete({ engine, provider, messages, bounded }, signal, _ticket
         "content-type": "application/json",
         ...(secret ? { authorization: "Bearer " + secret } : {}),
         ...(project ? { "x-goog-user-project": project } : {}),
+        ...(apiKey ? { "x-goog-api-key": apiKey } : {}),
       },
       body: JSON.stringify(format === "gemini" ? {
         contents: turns.map(turn => ({ role: turn.role === "assistant" ? "model" : "user", parts: [{ text: turn.content }] })),
@@ -257,9 +271,12 @@ async function complete({ engine, provider, messages, bounded }, signal, _ticket
     if (!r.ok && format === "gemini") {
       const notice = {
         400: "Gemini rejected this request (400). Check the model and request settings.",
-        401: "Google rejected this sign-in (401). Disconnect Google and sign in again.",
-        402: "The Gemini quota project has no available API credits (402). Ask the host operator to check billing.",
-        403: "Google denied Gemini access (403). Check API access and quota project permissions.",
+        401: apiKey ? "Google rejected this API key (401). Check or replace it in My providers." :
+          "Google rejected this sign-in (401). Disconnect Google and sign in again.",
+        402: apiKey ? "Google declined this Gemini API request (402). Check billing for the project that owns the key." :
+          "The Gemini quota project has no available API credits (402). Ask the host operator to check billing.",
+        403: apiKey ? "Google denied Gemini API access (403). Check the key restrictions and the project permissions." :
+          "Google denied Gemini access (403). Check API access and quota project permissions.",
         404: "The configured Gemini model is unavailable (404). Ask the host operator to check it.",
         429: "Gemini rejected this request because of quota or rate limits (429). Check the quota project.",
       }[r.status];
@@ -644,6 +661,7 @@ async function handle(req, res) {
         : {}),
       ...(managedChat(u) ? { workspaceChatModel: engines["Workspace model"].model } : {}),
       personalChatConnection: personalTeamChat && teamChatAccess(u),
+      ...(personalGeminiKey && teamChatAccess(u) ? { geminiKeyConnection: { model: geminiKeyModel, cloud: !!geminiCloudProject } } : {}),
       workflowAgentModel: ["owner", "admin"].includes(u.role) && workflowProvider ? workflowEngine.model : null,
       googleChatConnection: !!googleOAuth && teamChatAccess(u),
       ...(googleOAuth && teamChatAccess(u) ? { googleChatProject: googleProject } : {}),
@@ -893,21 +911,24 @@ async function handle(req, res) {
     return json({ url: googleOAuth.begin(digest(key)) });
   }
   if (action === "chat/connection") {
-    check(personalTeamChat && remote && teamChatAccess(u), "Personal provider access unavailable.", 403);
+    const gemini = data.provider === "gemini";
+    check((gemini ? personalGeminiKey : data.provider === undefined && personalTeamChat) && remote && teamChatAccess(u),
+      "Personal provider access unavailable.", 403);
     limit("chat-connect:" + u.id, 10);
-    const binding = "My OpenAI:" + digest(key);
+    const binding = (gemini ? "My Gemini API" : "My OpenAI") + ":" + digest(key);
     if (data.action === "disconnect") {
       personalConnections.delete(binding);
       return json({ connected: false });
     }
-    check(data.action === "connect" && typeof data.secret === "string" &&
-      /^sk-[a-zA-Z0-9_-]{16,512}$/.test(data.secret), "Enter an OpenAI API key.");
+    const keyFormat = gemini ? /^[a-zA-Z0-9._=-]{30,200}$/ : /^sk-[a-zA-Z0-9_-]{16,512}$/;
+    check(data.action === "connect" && typeof data.secret === "string" && keyFormat.test(data.secret),
+      gemini ? "Enter a Gemini API key." : "Enter an OpenAI API key.");
     check(personalConnections.has(binding) || personalConnections.size < 1000,
       "Too many active provider connections. Try again later.", 429);
     personalConnections.set(binding, {
-      target: new URL("https://api.openai.com/v1/chat/completions"),
-      secret: data.secret,
-      model: "gpt-4.1-mini",
+      ...(gemini ? { target: geminiKeyTarget, apiKey: data.secret, model: geminiKeyModel, format: "gemini" } : {
+        target: new URL("https://api.openai.com/v1/chat/completions"), secret: data.secret, model: "gpt-4.1-mini",
+      }),
       generation: randomUUID(),
       expires: Date.now() + 8 * 3600000,
     });
@@ -1011,7 +1032,7 @@ async function handle(req, res) {
   ) {
     check(
       (!store.team && !remote && u.role === "owner") ||
-        (teamChatAccess(u) && (workspaceModel || personalTeamChat || googleOAuth) && ["agent/launch", "agent/status", "agent/cancel"].includes(action)),
+        (teamChatAccess(u) && teamChatEnabled && ["agent/launch", "agent/status", "agent/cancel"].includes(action)),
       "Agent access is unavailable for this account.",
       403,
     );
@@ -1085,7 +1106,7 @@ if (process.argv[2] === "reset") {
     origins.add("http://" + host + ":" + port);
     origins.add("http://localhost:" + port);
     if (
-      workspaceModel || personalTeamChat || googleOAuth || (!store.team &&
+      teamChatEnabled || (!store.team &&
       (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite"))))
     )
       dispatcher = admission(dir, store, engines, complete, () => notify(true), Date.now, workspaceRunLimit, personalProvider);

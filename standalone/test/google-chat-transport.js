@@ -17,6 +17,22 @@ globalThis.fetch = async (resource, options) => {
       scope: 'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/generative-language.retriever',
     });
   }
+  if (options?.headers?.['x-goog-api-key']) {
+    const target = url.origin === 'https://aiplatform.googleapis.com'
+      ? '/v1/projects/fixture-project/locations/global/publishers/google/models/gemini-3.8-flash:generateContent'
+      : '/v1beta/models/gemini-3.8-flash:generateContent';
+    assert.equal(url.pathname, target);
+    assert.equal(url.search, '');
+    assert.equal(options.headers['x-goog-api-key'], 'fixture-only-gemini-api-key-abcdef01234567');
+    assert.equal(options.headers.authorization, undefined);
+    assert.equal(options.headers['x-goog-user-project'], undefined);
+    assert.equal(options.redirect, 'error');
+    assert.deepEqual(JSON.parse(options.body), {
+      contents: [{ role: 'user', parts: [{ text: 'Check launch checklist.' }] }],
+      generationConfig: { maxOutputTokens: 1024 },
+    });
+    return Response.json({ candidates: [{ content: { parts: [{ text: 'Checklist verified using the API key.' }] } }] });
+  }
   if (url.origin === 'https://generativelanguage.googleapis.com') {
     assert.equal(url.pathname, '/v1beta/models/gemini-3.5-flash-lite:generateContent');
     assert.equal(options.headers.authorization, 'Bearer ' + accessToken);

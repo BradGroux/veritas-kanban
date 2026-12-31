@@ -25,6 +25,16 @@ Register the web callback `https://<team-host>/chat/oauth/google` in a Google OA
 
 In a regular browser, sign in to VERITAS and choose **My provider → Connect Google**. Review Google's Cloud Platform and Gemini permissions. Return to Chat and select **My Gemini** for replies. This is a session connection. VERITAS keeps the access token in memory until disconnect, sign-out, expiry or host restart. For a test deployment, use a separate project and OAuth client, keep the consent screen in testing and add only the accounts taking part. Follow [Google's Gemini OAuth setup](https://ai.google.dev/gemini-api/docs/oauth).
 
+### Use a Gemini API key
+
+On an HTTPS team server, set `VERITAS_TEAM_PERSONAL_GEMINI=1`. In Chat, open **My provider**, enter your key under **Gemini**, then choose **My Gemini API**. Review what VERITAS will send before you send it. The key stays in server memory for your signed-in session for up to eight hours. Disconnect, sign out or restart the server to clear it.
+
+The default model is Gemini 3.8 Flash. Set `VERITAS_TEAM_GOOGLE_MODEL` to choose another supported Gemini model. Leave `VERITAS_TEAM_GEMINI_CLOUD_PROJECT` unset for the Gemini Developer API. Set it to your own project ID to use Google Cloud Agent Platform instead. That mode requires a key allowed to use the Agent Platform API and a service account with permission to run the model in that project. Each endpoint uses the billing rules of the project and service it calls.
+
+### Use Antigravity on a Mac
+
+Sign in through the installed Antigravity CLI with your Google account. In the Mac personal workspace, choose **Google Antigravity** in Chat, or assign a coding task to it from **Run**. VERITAS uses the CLI's signed-in session. The team web callback and a Gemini API key are separate connections.
+
 Open a task in Chat and enter **Rename this task to Verify launch checklist**. Choose **Review title change** and confirm it. VERITAS checks the previous title and workspace revision before saving.
 
 Enter **Start SOP** followed by the exact name of an active procedure. Review the proposed task and choose **Create task**. The task keeps the procedure steps from that edition.

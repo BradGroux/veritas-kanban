@@ -10,6 +10,7 @@ import { check, digest } from "./store.js";
 const id = z.uuid();
 const launch = z.object({
   previewRevision: z.int().nonnegative().optional(),
+  providerRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   requestId: id,
   threadId: id,
   task: z.int().nonnegative().optional(),
@@ -225,8 +226,11 @@ export function admission(
     check(authorizedUser(user) && (!store.team || input.action === "preview"), "Agent controls unavailable.", 403);
     const config = policy();
     if (input.action === "preview") {
-      check(resolveEngine(input.engine, digest(key)), "Provider unavailable.", 409);
-      return { revision: config.revision, instructions: config.profiles[input.engine] || "" };
+      const binding = digest(key);
+      const provider = resolveEngine(input.engine, binding);
+      check(provider, "Provider unavailable.", 409);
+      return { revision: config.revision, instructions: config.profiles[input.engine] || "",
+        ...(provider.apiKey ? { providerRevision: profile(input.engine, binding) } : {}) };
     }
     sweep();
     if (input.action === "approve" || input.action === "reject") {
@@ -464,6 +468,8 @@ export function admission(
     const controls = policy();
     check((!store.team && data.previewRevision === undefined) || data.previewRevision === controls.revision,
       "Agent settings changed. Review the message again.", 409);
+    if (resolveEngine(engine, binding)?.apiKey)
+      check(data.providerRevision === profile(engine, binding), "The API key changed. Review the message again.", 409);
     check(!controls.paused, "Agents paused in Settings → Automation.", 409);
     check(
       !legacy || !controls.approve,

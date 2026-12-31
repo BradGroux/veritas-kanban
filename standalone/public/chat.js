@@ -291,7 +291,7 @@ function addProviderPreview(form) {
         readableContext(reference),
         readableConversation(conversation),
       ].filter(Boolean).join("\n\n");
-      reviewedMessages.set(form, { messages, engine, skill, revision: policy.revision });
+      reviewedMessages.set(form, { messages, engine, skill, revision: policy.revision, providerRevision: policy.providerRevision });
       return;
     }
     reviewedMessages.set(form, { messages, engine, skill });
@@ -353,7 +353,7 @@ function drawChat() {
  <div id="history" hidden data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
  <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
  ${taskChip()}
- <div class="wrap">${btn("libraryWorkflows:chat", "Workflows", "GitBranch", "border")}${(session.personalChatConnection || session.googleChatConnection) ? btn("chatConnection", "My provider", "", "border") : ""}${
+ <div class="wrap">${btn("libraryWorkflows:chat", "Workflows", "GitBranch", "border")}${(session.personalChatConnection || session.googleChatConnection || session.geminiKeyConnection) ? btn("chatConnection", "My provider", "", "border") : ""}${
     ctx.linkedTask && browserBoard && !db.boardOnly && !cannotEditBoard() && window.webkit?.messageHandlers?.codingTask
       ? btn("chatCoding", "Assign coding work", "GitBranch", "border") : ""}</div>
  <details class="chat-sources"><summary>Context · ${chatTaskCount(ctx.tasks.length)}</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
@@ -466,7 +466,7 @@ async function sendChat(text) {
   if (engine === "Pi" && (!piModel() || !context.linkedTask))
     return toast("Check Pi and open a task before sending.");
   const instructions = engine ? selectedSkill(form) : "";
-  if ((["Pi", "Workspace model", "My OpenAI", "My Gemini"].includes(engine) || (!macAgent() && instructions)) &&
+  if ((["Pi", "Workspace model", "My OpenAI", "My Gemini", "My Gemini API"].includes(engine) || (!macAgent() && instructions)) &&
       !form?.querySelector(".cloud-preview[open]")) {
     const preview = form?.querySelector(".cloud-preview");
     if (preview) preview.open = true;
@@ -516,7 +516,7 @@ async function sendChat(text) {
       status: "saving",
       requestId: c.pending.requestId,
     });
-    save(false, undefined, () => watchTurn(c, context, instructions, reviewed?.revision));
+    save(false, undefined, () => watchTurn(c, context, instructions, reviewed));
     return drawChat();
   }
   const procedureName = text.match(/^start (?:the )?sop[ :]+([^\r\n]+)$/i)?.[1]?.trim();
@@ -654,9 +654,18 @@ async function sendChat(text) {
   drawChat();
 }
 function openChatConnection() {
-  if (!session.personalChatConnection && !session.googleChatConnection) return;
-  const connected = session.engines.includes("My OpenAI");
+  if (!session.personalChatConnection && !session.googleChatConnection && !session.geminiKeyConnection) return;
   const googleConnected = session.engines.includes("My Gemini");
+  function keyForm(provider, label, agent, description) {
+    const connected = session.engines.includes(agent);
+    return `<form class="section stack" data-personal-provider="${provider}"><h2>${label}</h2>
+      <p>${description}</p>
+      <label class="field">${label} API key<input type="password" name="providerKey" autocomplete="off" required></label>
+      <div class="wrap"><button class="primary">${connected ? "Replace key" : "Connect"}</button>
+      ${connected ? '<button type="button" class="border" data-disconnect>Disconnect</button>' : ""}</div><p role="status"></p>
+    </form>`;
+  }
+  const gemini = session.geminiKeyConnection;
   minimizeChat();
   show("My providers", `<div class="library-form">
     ${session.googleChatConnection ? `<section class="section stack">
@@ -666,12 +675,10 @@ function openChatConnection() {
       <div class="wrap"><button type="button" class="border" data-google>${googleConnected ? "Disconnect Google" : "Connect Google"}</button></div>
       <p role="status" data-google-status></p>
     </section>` : ""}
-    ${session.personalChatConnection ? `<form class="stack" data-personal-provider><h2>OpenAI</h2>
-      <p>Use your OpenAI API account for this session. Requests selected as My OpenAI use your key and can incur charges.</p>
-      <label class="field">OpenAI API key<input type="password" name="providerKey" autocomplete="off" required></label>
-      <div class="wrap"><button class="primary">${connected ? "Replace key" : "Connect"}</button>
-      ${connected ? '<button type="button" class="border" data-disconnect>Disconnect</button>' : ""}</div><p role="status"></p>
-    </form>` : ""}
+    ${gemini ? keyForm("gemini", "Gemini", "My Gemini API",
+      `Use ${esc(gemini.model)} through ${gemini.cloud ? "Google Cloud Agent Platform" : "the Gemini API"}. Your key stays on the server for this session. Provider charges may apply.`) : ""}
+    ${session.personalChatConnection ? keyForm("openai", "OpenAI", "My OpenAI",
+      "Use your OpenAI API account for this session. Requests selected as My OpenAI use your key and can incur charges.") : ""}
     <div>${btn("close", "Done", "", "border")}</div>
   </div>`);
   const root = screens.at(-1).content;
@@ -697,39 +704,39 @@ function openChatConnection() {
       google.disabled = false;
     }
   };
-  const form = root.querySelector("[data-personal-provider]");
-  if (!form) return;
-  const submit = async (operation) => {
-    const field = form.elements.providerKey;
-    const secret = operation === "connect" ? field.value.trim() : "";
-    field.value = "";
-    const controls = [...form.querySelectorAll("button")];
-    controls.forEach(button => button.disabled = true);
-    try {
-      const result = await api("chat/connection", {
-        action: operation, ...(secret ? { secret } : {}),
-      });
-      if (!form.isConnected) return;
-      session.engines = session.engines.filter(name => name !== "My OpenAI");
-      if (result.connected) session.engines.push("My OpenAI");
-      action("close");
-      drawChat();
-      if (result.connected) {
-        engine = "My OpenAI";
+  for (const form of root.querySelectorAll("[data-personal-provider]")) {
+    const isGemini = form.dataset.personalProvider === "gemini";
+    const name = isGemini ? "My Gemini API" : "My OpenAI";
+    const submit = async (operation) => {
+      const field = form.elements.providerKey;
+      const secret = operation === "connect" ? field.value.trim() : "";
+      field.value = "";
+      const controls = [...form.querySelectorAll("button")];
+      controls.forEach(button => button.disabled = true);
+      try {
+        const result = await api("chat/connection", {
+          action: operation, ...(isGemini ? { provider: "gemini" } : {}), ...(secret ? { secret } : {}),
+        });
+        if (!form.isConnected) return;
+        session.engines = session.engines.filter(item => item !== name);
+        if (result.connected) session.engines.push(name);
+        action("close");
+        if (result.connected) engine = name;
+        else if (engine === name) engine = chatProviders()[0];
         drawChat();
+        toast(result.connected ? "Key saved for this session." : "Disconnected " + name + ".");
+      } catch (error) {
+        form.querySelector("[role=status]").textContent = error.message;
+      } finally {
+        controls.forEach(button => button.disabled = false);
       }
-      toast(result.connected ? "Key saved for this session." : "Disconnected My OpenAI.");
-    } catch (error) {
-      form.querySelector("[role=status]").textContent = error.message;
-    } finally {
-      controls.forEach(button => button.disabled = false);
-    }
-  };
-  form.onsubmit = event => {
-    event.preventDefault();
-    void submit("connect");
-  };
-  form.querySelector("[data-disconnect]")?.addEventListener("click", () => void submit("disconnect"));
+    };
+    form.onsubmit = event => {
+      event.preventDefault();
+      void submit("connect");
+    };
+    form.querySelector("[data-disconnect]")?.addEventListener("click", () => void submit("disconnect"));
+  }
 }
 function chatAction(a, b) {
   const c = selectedChat();
@@ -1005,7 +1012,7 @@ async function cancelTurn(c) {
     toast(e.message);
   }
 }
-async function watchTurn(c, context, skill, previewRevision) {
+async function watchTurn(c, context, skill, reviewed) {
   if (!c?.pending) return;
   const { requestId, engine: choice, mode } = c.pending;
   const id = c.id;
@@ -1018,7 +1025,8 @@ async function watchTurn(c, context, skill, previewRevision) {
         task: c.task,
         engine: choice,
         mode,
-        previewRevision,
+        previewRevision: reviewed?.revision,
+        providerRevision: reviewed?.providerRevision,
         messages: outgoingMessages(context, c.messages, macAgent() ? "" : skill),
       }
     : null;
