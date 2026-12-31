@@ -548,7 +548,8 @@ pub(super) async fn logout(
     input(body, workspace, preview.save_limit)?;
     let (actor, hash) = authorize(&preview, &headers, workspace).await?;
     let store = preview.store.clone();
-    database(move || store.preview_logout_authorized(actor.id, &hash, now())).await?;
+    let removed = database(move || store.preview_logout_authorized(actor.id, &hash, now())).await?;
+    preview.providers.forget_personal(None, Some(removed));
     preview.commits.send_replace(());
     session_response(workspace, json!({}), "", 0, remote(&preview, &headers))
 }

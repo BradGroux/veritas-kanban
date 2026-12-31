@@ -8,7 +8,10 @@ import { join, resolve } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { createServer, request as httpRequest } from 'node:http';
 
-const binary = resolve(process.argv[2] ?? fileURLToPath(new URL('../../../../../target/debug/vk', import.meta.url)));
+const args = process.argv.slice(2);
+const personalKeysOnly = args.includes('--personal-keys');
+const binary = resolve(args.find((arg) => arg !== '--personal-keys')
+  ?? fileURLToPath(new URL('../../../../../target/debug/vk', import.meta.url)));
 const directory = await mkdtemp(join(tmpdir(), 'vk-providers-'));
 const children = new Set();
 const account = {};
@@ -130,7 +133,222 @@ async function settled(server, key, caller) {
   assert.fail('Expected a terminal fixture receipt');
 }
 
-try {
+async function verifyPersonalKeys() {
+  const data = join(directory, 'personal-keys-team');
+  const host = 'personal-keys.fixture.ts.net';
+  const teamOwner = { username: 'key-owner', name: 'Fixture Owner', password: 'Fictional owner phrase 486!' };
+  const team = [data, host, 'Fixture personal keys', teamOwner.username];
+  const invoke = (action, input) => JSON.parse(execFileSync(binary, [action, ...input], {
+    env: { PATH: '/usr/bin:/bin' }, timeout: 10_000,
+  }));
+  const { workspace } = invoke('plan-team', team);
+  const enrolled = invoke('enroll-team', [...team, workspace]);
+  const activation = (await readFile(enrolled.keyFile, 'utf8')).trim();
+  const owner = {};
+  const options = { data, identity: owner, host };
+  const configured = {
+    VERITAS_TEAM_PERSONAL_OPENAI: '1',
+    VERITAS_TEAM_PERSONAL_GEMINI: '1',
+    VERITAS_TEAM_GOOGLE_MODEL: 'gemini-test',
+  };
+
+  // These deliberately fictional keys satisfy the input grammar. The only
+  // personal launch below combines a superseded review, no messages, and a task that
+  // cannot exist in the fixture. No personal launch is eligible for dispatch.
+  const providers = [
+    { engine: 'My OpenAI', input: {}, key: 'sk-veritas_inert_openai_fixture_01', replacement: 'sk-veritas_inert_openai_fixture_02' },
+    { engine: 'My Gemini API', input: { provider: 'gemini' }, key: 'veritas_inert_gemini_fixture_01', replacement: 'veritas_inert_gemini_fixture_02' },
+  ];
+  const secretFree = (reply) => {
+    const wire = JSON.stringify(reply);
+    for (const { key, replacement } of providers) {
+      assert.ok(!wire.includes(key) && !wire.includes(replacement), 'Response must not contain fixture key material');
+    }
+    return reply;
+  };
+  const login = async (server, credentials) => {
+    const reply = await server.call('login', credentials, 200, {}, {});
+    assert.ok(reply.cookie && reply.data.actor, 'Expected an authenticated browser');
+    return { cookie: reply.cookie, actor: reply.data.actor, workspace };
+  };
+  const invite = async (server, label, role) => {
+    const credentials = {
+      username: 'key-' + label, name: 'Fixture ' + label, password: 'Fictional member phrase 402!',
+    };
+    const { data: invitation } = await server.call('invite', {
+      username: credentials.username, label: credentials.name, role, verified: true,
+    });
+    await server.call('join', { ...credentials, code: invitation.code }, 200, {}, {});
+    return { credentials, browser: await login(server, credentials) };
+  };
+  const read = async (server, browser, engines, allowed) => {
+    const { data: mode } = await server.call('state', undefined, 200, {}, browser);
+    secretFree(mode);
+    assert.deepEqual(mode.engines, engines);
+    assert.equal(mode.personalChatConnection ?? false, allowed);
+    assert.deepEqual(mode.geminiKeyConnection, allowed ? { model: 'gemini-test', cloud: false } : undefined);
+    assert.equal(Boolean(mode.googleChatConnection), false);
+    assert.equal(Boolean(mode.syntheticChat), false);
+    assert.equal(Boolean(mode.syntheticChatConnections), false);
+    assert.equal(mode.workspaceChatModel, undefined);
+  };
+  const set = async (server, browser, provider, action, status, replacement = false) => {
+    const { data: result } = await server.call('chat/connection', {
+      action, ...provider.input,
+      ...(action === 'connect' ? { secret: replacement ? provider.replacement : provider.key } : {}),
+    }, status, {}, browser);
+    secretFree(result);
+    if (status === 200) assert.deepEqual(result, { connected: action === 'connect' });
+  };
+  const preview = async (server, browser, engine, status = 200) => {
+    const { data: review } = await server.call('agent/controls', { action: 'preview', engine }, status, {}, browser);
+    secretFree(review);
+    if (status === 200) {
+      assert.equal(review.synthetic, false);
+      assert.ok(Number.isInteger(review.revision));
+      assert.ok(typeof review.providerRevision === 'string' && review.providerRevision.length > 0);
+      assert.match(review.instructions, /API key.*charges/i);
+      if (engine === 'My Gemini API') assert.match(review.instructions, /gemini-test/);
+    }
+    return review;
+  };
+
+  let server = await start({}, options);
+  const claim = await server.call('recover', { ...teamOwner, code: activation });
+  assert.ok(claim.cookie && claim.data.actor);
+  Object.assign(owner, { cookie: claim.cookie, actor: claim.data.actor, workspace });
+  const first = await invite(server, 'first', 'member');
+  const second = await invite(server, 'second', 'member');
+  const reviewer = await invite(server, 'reviewer', 'reviewer');
+  const viewer = await invite(server, 'viewer', 'viewer');
+  const otherBrowser = await login(server, first.credentials);
+  assert.equal(otherBrowser.actor, first.browser.actor);
+  assert.notEqual(otherBrowser.cookie, first.browser.cookie);
+  await read(server, first.browser, [], false);
+  await read(server, owner, [], false);
+  for (const provider of providers) {
+    await set(server, first.browser, provider, 'connect', 403);
+    await preview(server, first.browser, provider.engine, 403);
+  }
+  await server.stop();
+
+  server = await start(configured, options);
+  for (const browser of [owner, first.browser, otherBrowser, second.browser]) {
+    await read(server, browser, [], true);
+  }
+  for (const { browser } of [reviewer, viewer]) {
+    await read(server, browser, [], false);
+    for (const provider of providers) {
+      await set(server, browser, provider, 'connect', 403);
+      await preview(server, browser, provider.engine, 403);
+    }
+  }
+
+  for (const provider of providers) {
+    const { data: rejected } = await server.call('chat/connection', {
+      action: 'connect', ...provider.input, secret: 'invalid',
+    }, 400, {}, second.browser);
+    secretFree(rejected);
+    await set(server, first.browser, provider, 'connect', 200);
+    for (const browser of [owner, otherBrowser, second.browser]) {
+      await preview(server, browser, provider.engine, 403);
+    }
+  }
+  const [openAi, gemini] = providers;
+  await read(server, first.browser, providers.map(({ engine }) => engine), true);
+  await set(server, otherBrowser, openAi, 'connect', 200);
+  await set(server, second.browser, gemini, 'connect', 200);
+  await read(server, otherBrowser, [openAi.engine], true);
+  await read(server, second.browser, [gemini.engine], true);
+
+  const signedOut = await login(server, first.credentials);
+  await set(server, signedOut, openAi, 'connect', 200);
+  await read(server, signedOut, [openAi.engine], true);
+  await server.call('logout', {}, 200, {}, signedOut);
+  const { data: ended } = await server.call('state', undefined, 200, {}, signedOut);
+  assert.equal(secretFree(ended).expired, true);
+  await preview(server, signedOut, openAi.engine, 401);
+  await read(server, await login(server, first.credentials), [], true);
+  await read(server, otherBrowser, [openAi.engine], true);
+
+  for (const provider of providers) {
+    const old = await preview(server, first.browser, provider.engine);
+    await set(server, first.browser, provider, 'connect', 200, true);
+    const current = await preview(server, first.browser, provider.engine);
+    assert.notEqual(current.providerRevision, old.providerRevision, 'Key replacement must invalidate the prior review');
+    const { data: rejected } = await server.call('agent/launch', {
+      engine: provider.engine, requestId: randomUUID(), threadId: randomUUID(),
+      task: Number.MAX_SAFE_INTEGER, messages: [],
+      previewRevision: old.revision, providerRevision: old.providerRevision,
+    }, 409, {}, first.browser);
+    assert.equal(secretFree(rejected).error, 'Provider settings changed. Review the message again.');
+  }
+
+  await set(server, first.browser, openAi, 'disconnect', 200);
+  await read(server, first.browser, [gemini.engine], true);
+  await preview(server, first.browser, openAi.engine, 403);
+  await read(server, otherBrowser, [openAi.engine], true);
+  await set(server, first.browser, gemini, 'disconnect', 200);
+  await read(server, first.browser, [], true);
+  await preview(server, first.browser, gemini.engine, 403);
+  await read(server, second.browser, [gemini.engine], true);
+  await server.call('role', { id: second.browser.actor, previous: 'member', role: 'viewer' });
+  await read(server, second.browser, [], false);
+  await preview(server, second.browser, gemini.engine, 403);
+
+  await set(server, first.browser, gemini, 'connect', 200);
+  await read(server, first.browser, [gemini.engine], true);
+  // The ten changes per minute allowance belongs to the actor across browsers.
+  await set(server, otherBrowser, openAi, 'disconnect', 200);
+  await set(server, first.browser, gemini, 'connect', 429, true);
+  await read(server, first.browser, [gemini.engine], true);
+  await set(server, owner, openAi, 'connect', 200);
+  await server.stop();
+  server = await start(configured, options);
+  for (const browser of [first.browser, otherBrowser, owner]) {
+    await read(server, browser, [], true);
+    for (const provider of providers) await preview(server, browser, provider.engine, 403);
+  }
+  await read(server, second.browser, [], false);
+  await server.stop();
+
+  // The only eligible dispatch uses a separate, fixed loopback host.
+  const token = 'inert-workspace-test-only';
+  let calls = 0;
+  model = createServer(async (request, response) => {
+    calls++;
+    assert.equal(request.headers.authorization, 'Bearer ' + token);
+    assert.equal(request.url, '/chat');
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    assert.equal(JSON.parse(body).model, 'managed');
+    assert.ok(!body.includes(token));
+    response.end(JSON.stringify({ choices: [{ message: { content: 'Local reply' } }] }));
+  });
+  await new Promise((ready) => model.listen(0, '127.0.0.1', ready));
+  server = await start({
+    VERITAS_NATIVE_LOOPBACK_CHAT: '1',
+    VERITAS_TEAM_MODEL_URL: 'http://127.0.0.1:' + model.address().port + '/chat',
+    VERITAS_TEAM_MODEL_NAME: 'managed',
+    VERITAS_TEAM_MODEL_TOKEN: token,
+    VERITAS_TEAM_MODEL_MONTHLY_REQUESTS: '1',
+  }, options);
+  const state = await server.call('state', undefined, 200, {}, first.browser);
+  assert.deepEqual(state.data.engines, ['Workspace model']);
+  const launch = await reviewed(server, { ...sample(), engine: 'Workspace model' }, false, first.browser);
+  const receipt = await server.call('agent/launch', launch, 200, {}, first.browser);
+  const completed = await settled(server, lookup(launch, receipt.data), first.browser);
+  assert.equal(completed.status, 'completed');
+  const denied = await reviewed(server, { ...sample(), engine: 'Workspace model' }, false, owner);
+  await server.call('agent/launch', denied, 429, {}, owner);
+  assert.equal(calls, 1);
+  assert.ok(!JSON.stringify([state, launch, receipt, completed, denied]).includes(token));
+  await server.stop();
+
+  console.log('Native private team OpenAI and Gemini key metadata, access, replacement, disconnect and restart passed.');
+}
+
+async function verifyProviders() {
   const plain = await start({});
   const { data: setup, cookie } = await plain.call('setup', {
     username: 'local-fixture', name: 'Fixture Owner', password: 'Fictional fixture phrase 71',
@@ -494,6 +712,11 @@ try {
   assert.deepEqual((await server.call('state', undefined, 200, {}, member)).data.engines, []);
   await server.stop();
   console.log('RS12 native HTTP passed reviewed work product, cancellation, restart, replay, quotas, bounded loopback replies, managed approval, private connections and Pi/Rex fixtures.');
+}
+
+try {
+  if (personalKeysOnly) await verifyPersonalKeys();
+  else await verifyProviders();
 } finally {
   await Promise.all([...children].map((child) => new Promise((closed) => {
     child.once('close', closed);

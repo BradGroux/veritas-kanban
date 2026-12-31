@@ -46,7 +46,17 @@ async fn apply(
     command: Admin,
 ) -> Result<(), ApiError> {
     let store = preview.store.clone();
+    let evict = match &command {
+        Admin::RevokeSession { id } => Some((None, Some(*id))),
+        Admin::Remove { id, .. } | Admin::ResetMember { id, .. } | Admin::SetRole { id, .. } => {
+            Some((Some(*id), None))
+        }
+        _ => None,
+    };
     database(move || store.preview_admin(actor.id, &session, now(), command)).await?;
+    if let Some((actor, session)) = evict {
+        preview.providers.forget_personal(actor, session)
+    }
     preview.commits.send_replace(());
     Ok(())
 }

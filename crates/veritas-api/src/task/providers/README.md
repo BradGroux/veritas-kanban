@@ -1,4 +1,4 @@
-# Local Chat provider transport
+# Chat provider transport
 
 By default, the service starts with no configured provider. For local verification, the operator can set `VERITAS_SYNTHETIC_CHAT=1` on an isolated task preview. The picker shows the synthetic Veritas route on a personal workspace or a synthetic Workspace model on a team. The preview identifies the fixture before sending. The fixture never calls an external endpoint, reads a credential, executes a tool or writes a task.
 
@@ -16,9 +16,23 @@ Set `VERITAS_NATIVE_LOOPBACK_CHAT=1` and configure the OpenAI-compatible endpoin
 | Personal My harness | `VERITAS_HARNESS_URL` | `VERITAS_HARNESS_NAME` |
 | Workspace model | `VERITAS_TEAM_MODEL_URL` | `VERITAS_TEAM_MODEL_NAME` |
 
-Use HTTP with an explicit port and an exact loopback host. The adapter maps `localhost` to `127.0.0.1` without DNS and accepts IPv6 loopback. It sends one bounded request with streaming disabled. Responses stay private and have size and time limits. Credentials, TLS, redirects and external hosts are outside this adapter's scope. A local model host may have its own network behavior. Check it before sending private work.
+Use HTTP with an explicit port and an exact loopback host. The adapter maps `localhost` to `127.0.0.1` without DNS and accepts IPv6 loopback. It sends one bounded request with streaming disabled. Responses stay private and have size and time limits. The managed route alone accepts a bearer token from the host through `VERITAS_TEAM_MODEL_TOKEN`. Do not set it for an untrusted local endpoint. Invalid token syntax disables the managed route. TLS, redirects and external hosts are outside this adapter's scope. A local model host may have its own network behavior. Check it before sending private work.
 
 Set `VERITAS_TEAM_MODEL_MONTHLY_REQUESTS` to a positive integer. Configure up to 20 distinct IDs by listing extra models in `VERITAS_TEAM_MODEL_EXTRA_MODELS`. The primary model is initially approved. Workspace owners and admins can change approvals in Settings. Members see only approved choices. All managed choices share the same monthly allowance. A stale change fails and an approval update cancels active managed work. The workflow scheduler can reuse the fixed host endpoint through `Service::workspace_endpoint` and `Endpoint::complete` after enforcing its own authority and budget.
+
+## Personal API keys on a team
+
+The Rust team preview accepts personal API keys over its configured private HTTPS origin. This is opt-in. Keep credentials out of environment variables, logs and issue reports. In particular, disable request body logging at the proxy. The team host can see the submitted key and the reviewed context.
+
+- Enable OpenAI with `VERITAS_TEAM_PERSONAL_OPENAI=1`. The preview uses the same `gpt-4.1-mini` selection as the reference.
+- Enable Gemini with `VERITAS_TEAM_PERSONAL_GEMINI=1`. Set `VERITAS_TEAM_GOOGLE_MODEL` to the Gemini model ID. The reference default is `gemini-3.8-flash`. To use the Google Cloud route, set `VERITAS_TEAM_GEMINI_CLOUD_PROJECT` to its project ID. A malformed project or model disables this option.
+- Restart the host. Owners, admins and members open **My provider** in team Chat. Connect a key and choose **My OpenAI** or **My Gemini API**. Check the provider, model, account charges, message and context in the preview. Send only after approval. **Disconnect** removes this browser's connection. The connection form checks key format. The provider can still decline a request.
+
+Connections are scoped to the workspace, signed-in member and browser session. The server holds keys in memory for up to eight hours of use. Replacement invalidates pending reviews. Sign-out, role changes, revocation and server restart require a new connection. A failed request never switches accounts or retries automatically. Disconnecting stops local processing but cannot recall a request already sent to a provider.
+
+The service accepts up to ten connection changes per member per minute and up to 128 concurrent connections. The default personal request budget is 20 starts per account and billing category per UTC month. Replacing a key does not reset the budget. The workspace limit is separate. The host requests up to 1,024 output tokens and waits up to 30 seconds. Set spending controls with the provider as well.
+
+Use `node crates/veritas-api/src/task/providers/verify.mjs /absolute/path/to/vk --personal-keys` from the repository root for the isolated account checks. The fixture uses fictional values. Only its loopback workspace model receives a valid launch. Run `cargo test --locked -p veritas-api --lib providers::cloud::tests` to check request and response handling over in-memory streams. The synthetic mode excludes live key transport. These tests cannot establish live model availability, charges, Google sign-in or signed Mac behavior.
 
 ## Personal connection fixtures
 

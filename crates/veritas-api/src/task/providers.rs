@@ -1,4 +1,5 @@
 //! Compatibility endpoints for private Chat attempts. Model adapters are opt-in.
+mod cloud;
 mod connections;
 pub(crate) mod loopback;
 mod models;
@@ -44,6 +45,7 @@ pub(super) struct Service {
     workspace_extras: Vec<loopback::Endpoint>,
     workspace_monthly_limit: Option<u32>,
     personal_fixtures: bool,
+    cloud: cloud::Options,
     connections: connections::Connections,
     pi_mode: pi_adapter::ProbeMode,
     native_pi_configured: bool,
@@ -59,6 +61,7 @@ enum Backend {
     Fixture(Fixture, Duration),
     Loopback(loopback::Endpoint),
     Personal(connections::Provider, Uuid, Fixture, Duration),
+    Cloud(Arc<cloud::Account>, Uuid),
     Pi(pi_adapter::ProbeMode, Fixture, Duration),
     NativePi(
         Arc<pi_adapter::native::Native>,
@@ -72,6 +75,7 @@ impl Backend {
             Self::Fixture(..) => MODEL,
             Self::Loopback(endpoint) => endpoint.model(),
             Self::Personal(provider, ..) => provider.model(),
+            Self::Cloud(account, ..) => &account.model,
             Self::Pi(..) => pi_adapter::MODEL,
             Self::NativePi(_, qualified) => &qualified.model.id,
         }
@@ -89,6 +93,12 @@ impl Backend {
                     .generation(who.principal, *provider, now())
                     == Some(*generation)
             }
+            Self::Cloud(account, generation) => {
+                service
+                    .connections
+                    .generation(who.principal, account.provider, now())
+                    == Some(*generation)
+            }
             Self::NativePi(adapter, qualified) => adapter.current().as_ref() == Some(qualified),
             _ => true,
         }
@@ -100,6 +110,10 @@ impl Backend {
 }
 
 impl Service {
+    pub(super) fn forget_personal(&self, actor: Option<Uuid>, session: Option<Uuid>) {
+        self.connections.forget(actor, session);
+    }
+
     pub(super) fn from_environment() -> Self {
         let fixture_enabled = std::env::var("VERITAS_SYNTHETIC_CHAT").as_deref() == Ok("1");
         let mode = std::env::var("VERITAS_SYNTHETIC_CHAT_MODE").unwrap_or_default();
@@ -114,10 +128,17 @@ impl Service {
         let mut service = Self::configured(
             fixture_enabled && fixture_limit.is_some(),
             &mode,
-            fixture_limit.unwrap_or(20),
+            if fixture_enabled {
+                fixture_limit.unwrap_or(20)
+            } else {
+                20
+            },
         );
         service.personal_fixtures = service.fixture.is_some()
             && std::env::var("VERITAS_SYNTHETIC_CHAT_CONNECTIONS").as_deref() == Ok("1");
+        if !fixture_enabled {
+            service.cloud = cloud::Options::from_environment();
+        }
         service.pi_mode = pi_adapter::ProbeMode::from_environment(service.fixture.is_some());
         service.native_pi_configured = std::env::var("VERITAS_NATIVE_PI").as_deref() == Ok("1");
         if service.native_pi_configured {
@@ -175,6 +196,7 @@ impl Service {
             workspace_extras: Vec::new(),
             workspace_monthly_limit: None,
             personal_fixtures: false,
+            cloud: cloud::Options::default(),
             connections: connections::Connections::default(),
             pi_mode: pi_adapter::ProbeMode::Disabled,
             native_pi_configured: false,
@@ -259,14 +281,18 @@ impl Service {
         let team = team(who);
         if team
             && who.remote
-            && self.personal_fixtures
+            && (self.personal_fixtures || self.cloud.enabled())
             && let Some(provider) = connections::Provider::ALL
                 .into_iter()
                 .find(|provider| provider.name() == engine)
         {
-            let generation = self
-                .connections
-                .generation(who.principal, provider, now())?;
+            let (generation, account) = self.connections.active(who.principal, provider, now())?;
+            if let Some(account) = account {
+                return Some(Backend::Cloud(account, generation));
+            }
+            if !self.personal_fixtures {
+                return None;
+            }
             return Some(Backend::Personal(
                 provider,
                 generation,
@@ -327,14 +353,17 @@ impl Service {
                 .map_err(map_worker)?;
         }
         for engine in self.private_engines(who) {
-            let Some(Backend::Personal(provider, generation, ..)) = self.selected(who, engine)
-            else {
-                continue;
+            let (provider, generation, model) = match self.selected(who, engine) {
+                Some(Backend::Personal(provider, id, ..)) => {
+                    (provider, id, provider.model().to_owned())
+                }
+                Some(Backend::Cloud(account, id)) => (account.provider, id, account.model.clone()),
+                _ => continue,
             };
             catalog
                 .register(Registration {
                     kind: provider.kind(),
-                    model: provider.model().to_owned(),
+                    model,
                     generation,
                     readiness: Readiness::Ready,
                     uses: vec![Use::Chat],
@@ -378,7 +407,9 @@ impl Service {
         let target = match backend {
             Backend::Loopback(endpoint) => endpoint.id(),
             Backend::Fixture(..) => MODEL.to_owned(),
-            Backend::Personal(_, generation, ..) => generation.to_string(),
+            Backend::Personal(_, generation, ..) | Backend::Cloud(_, generation) => {
+                generation.to_string()
+            }
             Backend::Pi(..) => pi_adapter::MODEL.to_owned(),
             Backend::NativePi(_, qualified) => qualified.generation.to_string(),
         };
@@ -400,7 +431,15 @@ fn configured_endpoint(prefix: &str) -> Option<loopback::Endpoint> {
     let url = std::env::var(format!("VERITAS_{prefix}_URL")).ok()?;
     let model =
         std::env::var(format!("VERITAS_{prefix}_NAME")).unwrap_or_else(|_| "local".to_owned());
-    loopback::Endpoint::parse(&url, &model).ok()
+    let endpoint = loopback::Endpoint::parse(&url, &model).ok()?;
+    if prefix == "TEAM_MODEL" {
+        match std::env::var("VERITAS_TEAM_MODEL_TOKEN") {
+            Ok(token) => return endpoint.with_bearer(token).ok(),
+            Err(std::env::VarError::NotUnicode(_)) => return None,
+            Err(std::env::VarError::NotPresent) => {}
+        }
+    }
+    Some(endpoint)
 }
 
 pub(super) fn routes() -> Router<Preview> {
@@ -428,7 +467,9 @@ pub(super) async fn provider_state(
 ) -> Result<Value, ApiError> {
     let service = &preview.providers;
     let available = service.engines(team);
-    if available.is_empty() || !allows(actor, team) {
+    if (available.is_empty() && !(team && private_proxy && service.cloud.enabled()))
+        || !allows(actor, team)
+    {
         return Ok(json!({}));
     }
     let engines: Vec<_> = available
@@ -452,7 +493,7 @@ pub(super) async fn provider_state(
         let policy = models::read(&preview.store, workspace, actor.id, hash).await?;
         let visible = models::visible(service, &policy);
         let mut engines: Vec<_> = visible.iter().map(|(engine, _)| engine.clone()).collect();
-        if service.personal_fixtures && private_proxy {
+        if (service.personal_fixtures || service.cloud.enabled()) && private_proxy {
             let session = browser_id(&preview.store, workspace, actor.id, hash).await?;
             let who = Caller {
                 principal: Principal {
@@ -466,11 +507,19 @@ pub(super) async fn provider_state(
                 remote: true,
             };
             engines.extend(service.private_engines(&who).into_iter().map(str::to_owned));
-            view["personalChatConnection"] = json!(true);
-            view["googleChatConnection"] = json!(true);
-            view["geminiKeyConnection"] = json!({"model":"fixture-gemini-api","cloud":false});
-            view["googleChatProject"] = json!("fixture-quota-project");
-            view["syntheticChatConnections"] = json!(true);
+            if service.personal_fixtures {
+                view["personalChatConnection"] = json!(true);
+                view["googleChatConnection"] = json!(true);
+                view["geminiKeyConnection"] = json!({"model":"fixture-gemini-api","cloud":false});
+                view["googleChatProject"] = json!("fixture-quota-project");
+                view["syntheticChatConnections"] = json!(true);
+            } else {
+                view["personalChatConnection"] = json!(service.cloud.openai);
+                if let Some(model) = &service.cloud.gemini {
+                    view["geminiKeyConnection"] =
+                        json!({"model":model,"cloud":service.cloud.project.is_some()});
+                }
+            }
         }
         view["engines"] = json!(engines);
         view["workspaceChatModels"] = json!(
@@ -488,7 +537,7 @@ pub(super) async fn provider_state(
         {
             view["workspaceChatModel"] = json!(model);
         }
-        if matches!(actor.role.as_str(), "owner" | "admin") {
+        if !service.engines(true).is_empty() && matches!(actor.role.as_str(), "owner" | "admin") {
             view["workspaceChatSettings"] = models::settings(service, &policy);
         }
     }
@@ -612,17 +661,30 @@ async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Inpu
     }
     let engine = input["engine"].as_str().ok_or(INVALID)?;
     let policy = models::current(&preview.store, &who).await?;
-    let backend = preview
-        .providers
-        .selected(&who, engine)
-        .ok_or(ApiError(StatusCode::CONFLICT, "Provider unavailable."))?;
+    let backend = preview.providers.selected(&who, engine).ok_or_else(|| {
+        if connections::Provider::ALL
+            .iter()
+            .any(|p| p.name() == engine)
+        {
+            AGENT_ACCESS
+        } else {
+            ApiError(StatusCode::CONFLICT, "Provider unavailable.")
+        }
+    })?;
     if managed(engine) && !models::approved(&policy, engine, backend.model()) {
         return Err(ApiError(StatusCode::CONFLICT, "Provider unavailable."));
     }
-    let instructions = if backend.synthetic() {
-        INSTRUCTIONS
+    let instructions = if let Backend::Cloud(account, _) = &backend {
+        format!(
+            "Send the reviewed context to {} ({}) using your API key. Provider charges apply. Local monthly request limit: {}.",
+            account.provider.name(),
+            account.model,
+            preview.providers.limit(false)
+        )
+    } else if backend.synthetic() {
+        INSTRUCTIONS.to_owned()
     } else {
-        "This request sends the reviewed context to a model on this host."
+        "This request sends the reviewed context to a model on this host.".to_owned()
     };
     Ok(Json(json!({
         "revision": 0,
@@ -728,7 +790,8 @@ async fn start(
     input: Value,
 ) -> Result<(storage::Lookup, storage::Receipt), ApiError> {
     let is_team = team(&who);
-    let configured = !preview.providers.engines(is_team).is_empty();
+    let configured = !preview.providers.engines(is_team).is_empty()
+        || !preview.providers.private_engines(&who).is_empty();
     let unavailable = || {
         if is_team {
             AGENT_ACCESS
@@ -833,6 +896,12 @@ async fn start(
     let reviewed = catalog
         .preview(who.principal, &request)
         .map_err(map_worker)?;
+    if let Backend::Cloud(_, generation) | Backend::Personal(_, generation, ..) = &backend
+        && (*generation != reviewed.generation
+            || !backend.still_connected(&preview.providers, &who))
+    {
+        return Err(UPDATE_REVIEW);
+    }
     let store = preview.store.clone();
     let (receipt, authorized) = provider_db({
         let who = who.clone();
@@ -1012,19 +1081,28 @@ async fn complete(
             adapter.turn(qualified, authorized, cancel, progress).await
         }
         Backend::Loopback(endpoint) => {
-            match complete_loopback(&endpoint, authorized.payload()).await {
-                Ok(reply) => (Outcome::Completed, Some(reply)),
-                Err(error) => (
-                    match error {
-                        loopback::Failure::Unavailable => Outcome::Unavailable,
-                        loopback::Failure::Timeout => Outcome::Timeout,
-                        loopback::Failure::Quota => Outcome::Quota,
-                        _ => Outcome::Failed,
-                    },
-                    None,
-                ),
-            }
+            model_result(complete_loopback(&endpoint, authorized.payload()).await)
         }
+        Backend::Cloud(account, _) => model_result(match decoded(authorized.payload()) {
+            Ok(messages) => account.complete(&messages).await,
+            Err(e) => Err(e),
+        }),
+    }
+}
+
+fn model_result(result: Result<String, loopback::Failure>) -> (storage::Outcome, Option<String>) {
+    use storage::Outcome;
+    match result {
+        Ok(reply) => (Outcome::Completed, Some(reply)),
+        Err(error) => (
+            match error {
+                loopback::Failure::Unavailable => Outcome::Unavailable,
+                loopback::Failure::Timeout => Outcome::Timeout,
+                loopback::Failure::Quota => Outcome::Quota,
+                _ => Outcome::Failed,
+            },
+            None,
+        ),
     }
 }
 
@@ -1032,6 +1110,12 @@ async fn complete_loopback(
     endpoint: &loopback::Endpoint,
     payload: &[u8],
 ) -> Result<String, loopback::Failure> {
+    endpoint
+        .complete(&decoded(payload)?, Duration::from_secs(30))
+        .await
+}
+
+fn decoded(payload: &[u8]) -> Result<Vec<Message>, loopback::Failure> {
     let (context, turns): (String, Vec<(worker::MessageRole, String)>) =
         serde_json::from_slice(payload).map_err(|_| loopback::Failure::InvalidInput)?;
     let mut messages: Vec<_> = turns
@@ -1047,7 +1131,7 @@ async fn complete_loopback(
             },
         );
     }
-    endpoint.complete(&messages, Duration::from_secs(30)).await
+    Ok(messages)
 }
 
 fn map_worker(error: worker::Error) -> ApiError {

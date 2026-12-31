@@ -1,5 +1,5 @@
-//! Session-bound connection fixtures. Only fixed fictional keys and a local
-//! one-time OAuth callback are accepted in the explicit fixture mode.
+//! Session-bound personal connections. Fixture keys and the local one-time
+//! OAuth callback are isolated from the opt-in API key transport.
 use super::*;
 use std::{collections::BTreeMap, sync::Mutex};
 
@@ -63,12 +63,14 @@ impl From<Principal> for Browser {
 }
 
 struct Lease {
+    account: Option<Arc<cloud::Account>>,
     generation: Uuid,
     expires: i64,
 }
 
 #[derive(Default)]
 struct Links {
+    cleaning: bool,
     active: BTreeMap<(Browser, Provider), Lease>,
     pending: BTreeMap<Browser, Lease>,
 }
@@ -82,7 +84,13 @@ impl Links {
         self.pending.retain(|_, item| item.expires > now);
     }
 
-    fn connect(&mut self, browser: Browser, provider: Provider, now: i64) -> Result<(), ApiError> {
+    fn connect(
+        &mut self,
+        browser: Browser,
+        provider: Provider,
+        now: i64,
+        account: Option<Arc<cloud::Account>>,
+    ) -> Result<(), ApiError> {
         let key = (browser, provider);
         if self.active.len() >= MAX_CONNECTIONS && !self.active.contains_key(&key) {
             return Err(ApiError(
@@ -93,6 +101,7 @@ impl Links {
         self.active.insert(
             key,
             Lease {
+                account,
                 generation: Uuid::new_v4(),
                 expires: now.saturating_add(CONNECTION_TTL),
             },
@@ -102,25 +111,68 @@ impl Links {
 }
 
 impl Connections {
+    pub(super) fn forget(&self, actor: Option<Uuid>, session: Option<Uuid>) {
+        if let Ok(mut links) = self.0.lock() {
+            let keep = |browser: &Browser| {
+                Some(browser.actor) != actor && Some(browser.session) != session
+            };
+            links.active.retain(|(browser, _), _| keep(browser));
+            links.pending.retain(|browser, _| keep(browser));
+        }
+    }
+
     pub(super) fn generation(
         &self,
         principal: Principal,
         provider: Provider,
         now: i64,
     ) -> Option<Uuid> {
-        let links = self.0.lock().ok()?;
+        self.active(principal, provider, now).map(|item| item.0)
+    }
+
+    pub(super) fn active(
+        &self,
+        principal: Principal,
+        provider: Provider,
+        now: i64,
+    ) -> Option<(Uuid, Option<Arc<cloud::Account>>)> {
+        let mut links = self.0.lock().ok()?;
+        links.sweep(now);
         links
             .active
             .get(&(principal.into(), provider))
             .filter(|lease| lease.expires > now)
-            .map(|lease| lease.generation)
+            .map(|lease| (lease.generation, lease.account.clone()))
     }
 
-    fn authorize(&self, principal: Principal, provider: Provider) -> Result<(), ApiError> {
+    fn authorize(
+        &self,
+        principal: Principal,
+        provider: Provider,
+        account: Option<Arc<cloud::Account>>,
+    ) -> Result<(), ApiError> {
         let mut links = self.0.lock().map_err(|_| UNAVAILABLE)?;
         let now = now();
         links.sweep(now);
-        links.connect(principal.into(), provider, now)
+        let needs_cleanup = account.is_some() && !links.cleaning;
+        links.connect(principal.into(), provider, now, account)?;
+        if needs_cleanup {
+            links.cleaning = true;
+            let weak = Arc::downgrade(&self.0);
+            tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(Duration::from_secs(60)).await;
+                    let Some(shared) = weak.upgrade() else { break };
+                    let Ok(mut state) = shared.lock() else { break };
+                    state.sweep(super::now());
+                    if state.active.is_empty() {
+                        state.cleaning = false;
+                        break;
+                    }
+                }
+            });
+        }
+        Ok(())
     }
 
     fn disconnect(&self, principal: Principal, provider: Provider) -> Result<(), ApiError> {
@@ -148,6 +200,7 @@ impl Connections {
         links.pending.insert(
             key,
             Lease {
+                account: None,
                 generation: state,
                 expires: now.saturating_add(OAUTH_TTL),
             },
@@ -192,8 +245,8 @@ pub(super) async fn connection(
     headers: HeaderMap,
     body: Input,
 ) -> Reply {
-    let (who, data) = caller(&preview, &headers, body).await?;
-    if !who.remote || !team(&who) || !preview.providers.personal_fixtures {
+    let (who, mut data) = caller(&preview, &headers, body).await?;
+    if !who.remote || !team(&who) {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
             "Personal provider access unavailable.",
@@ -209,22 +262,40 @@ pub(super) async fn connection(
             ));
         }
     };
-    let links = &preview.providers.connections;
+    let service = &preview.providers;
+    if !service.personal_fixtures && service.cloud.model(provider).is_none() {
+        return Err(AGENT_ACCESS);
+    }
+    preview
+        .auth
+        .host_limit(&format!("chat-connect:{}", who.principal.actor), 10)?;
+    let links = &service.connections;
     if data["action"] == "disconnect" {
         links.disconnect(who.principal, provider)?;
         clear_active(&preview, who, provider).await?;
         return Ok(Json(json!({"connected":false})));
     }
-    let (key, message) = match provider {
-        Provider::OpenAi => (OPENAI_KEY, "Enter the fictional OpenAI fixture key."),
-        _ => (GEMINI_KEY, "Enter the fictional Gemini fixture key."),
+    let account = if service.personal_fixtures {
+        let (key, message) = match provider {
+            Provider::OpenAi => (OPENAI_KEY, "Enter the fictional OpenAI fixture key."),
+            _ => (GEMINI_KEY, "Enter the fictional Gemini fixture key."),
+        };
+        if data["action"] != "connect" || data["secret"] != key {
+            return Err(ApiError(StatusCode::BAD_REQUEST, message));
+        }
+        None
+    } else {
+        if data["action"] != "connect" {
+            return Err(INVALID);
+        }
+        let Value::String(secret) = data["secret"].take() else {
+            return Err(INVALID);
+        };
+        Some(service.cloud.account(provider, secret)?)
     };
-    if data["action"] != "connect" || data["secret"] != key {
-        return Err(ApiError(StatusCode::BAD_REQUEST, message));
-    }
     links.disconnect(who.principal, provider)?;
     clear_active(&preview, who.clone(), provider).await?;
-    links.authorize(who.principal, provider)?;
+    links.authorize(who.principal, provider, account)?;
     Ok(Json(json!({"connected":true})))
 }
 
@@ -330,7 +401,7 @@ async fn complete(
     preview
         .providers
         .connections
-        .authorize(who.principal, Provider::Gemini)?;
+        .authorize(who.principal, Provider::Gemini, None)?;
     Ok(())
 }
 

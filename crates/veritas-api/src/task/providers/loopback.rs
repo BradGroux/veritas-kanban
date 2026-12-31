@@ -1,5 +1,5 @@
 //! Fixed OpenAI-compatible HTTP adapter for an operator-selected loopback host.
-//! It never performs DNS resolution, follows redirects or accesses credentials.
+//! No DNS or redirects. Only the managed route accepts a host-configured token.
 use axum::{
     body::Bytes,
     http::{Request, StatusCode, Uri, header},
@@ -24,6 +24,7 @@ pub(crate) struct Endpoint {
     address: SocketAddr,
     path: String,
     model: String,
+    bearer: Option<header::HeaderValue>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -82,12 +83,32 @@ impl Endpoint {
             address: SocketAddr::new(address, port),
             path: path.to_owned(),
             model: model.to_owned(),
+            bearer: None,
         })
     }
 
-    /// Stable configuration identity for schedules. It excludes credentials
-    /// because credentials are not accepted by this adapter.
+    pub(super) fn with_bearer(mut self, token: String) -> Result<Self, Failure> {
+        let token = zeroize::Zeroizing::new(token);
+        if token.is_empty() || token.len() > 4096 || !token.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(Failure::Configuration);
+        }
+        let value = zeroize::Zeroizing::new(format!("Bearer {}", token.as_str()));
+        let mut header = header::HeaderValue::from_bytes(value.as_bytes())
+            .map_err(|_| Failure::Configuration)?;
+        header.set_sensitive(true);
+        self.bearer = Some(header);
+        Ok(self)
+    }
+
+    /// Keep the original identity for anonymous endpoints. A change to
+    /// authenticated transport requires reapproval without hashing the secret.
     pub(crate) fn id(&self) -> String {
+        if self.bearer.is_some() {
+            return super::digest(
+                serde_json::to_vec(&(self.address, &self.path, &self.model, "bearer"))
+                    .expect("bounded endpoint fields are JSON"),
+            );
+        }
         super::digest(
             serde_json::to_vec(&(self.address, self.path.as_str(), self.model.as_str()))
                 .expect("bounded endpoint fields are JSON"),
@@ -144,7 +165,11 @@ impl Endpoint {
         let _driver = Driver(tokio::spawn(async move {
             let _ = driver.await;
         }));
-        let packet = Request::post(&self.path)
+        let mut packet = Request::post(&self.path);
+        if let Some(value) = &self.bearer {
+            packet = packet.header(header::AUTHORIZATION, value.clone());
+        }
+        let packet = packet
             .header(header::HOST, self.address.to_string())
             .header(header::CONTENT_TYPE, "application/json")
             .header(header::CONNECTION, "close")
@@ -199,6 +224,56 @@ impl Drop for Driver {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn bearer_stays_on_reviewed_endpoint_and_cannot_follow_a_redirect() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = Endpoint::parse(
+            &format!("http://{}/chat", listener.local_addr().unwrap()),
+            "fixture",
+        )
+        .unwrap();
+        for invalid in ["", "two words", "token\n"] {
+            assert!(endpoint.clone().with_bearer(invalid.into()).is_err())
+        }
+        let managed = endpoint
+            .clone()
+            .with_bearer("inert-example".into())
+            .unwrap();
+        assert_ne!(endpoint.id(), managed.id());
+        assert_eq!(
+            managed.id(),
+            endpoint.with_bearer("replacement".into()).unwrap().id()
+        );
+        let extra = managed.with_model("second").unwrap();
+        assert!(extra.bearer.as_ref().unwrap().is_sensitive());
+        let response = async {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut raw = Vec::new();
+            while !raw.windows(4).any(|s| s == b"\r\n\r\n") {
+                raw.push(socket.read_u8().await.unwrap());
+            }
+            assert!(
+                String::from_utf8(raw)
+                    .unwrap()
+                    .lines()
+                    .any(|s| s.eq_ignore_ascii_case("authorization: Bearer inert-example"))
+            );
+            socket.write_all(b"HTTP/1.1 307 Temporary Redirect\r\nLocation: /other\r\nContent-Length: 0\r\n\r\n").await.unwrap();
+        };
+        let calls = [Message {
+            role: veritas_worker::providers::MessageRole::User,
+            content: "test".into(),
+        }];
+        let ((), result) = tokio::join!(response, extra.complete(&calls, Duration::from_secs(2)));
+        assert_eq!(result, Err(Failure::Response));
+        assert!(
+            tokio::time::timeout(Duration::from_millis(30), listener.accept())
+                .await
+                .is_err()
+        );
+    }
 
     #[test]
     fn requires_a_fixed_loopback_url_and_bounded_model() {

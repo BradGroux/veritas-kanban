@@ -1,5 +1,7 @@
 # Workspace Chat and Library workflows
 
+The Rust preview supports [workspace models on loopback](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint) and [personal API keys](../../crates/veritas-api/src/task/providers/README.md#personal-api-keys-on-a-team). Enable `VERITAS_NATIVE_LOOPBACK_CHAT=1` for managed endpoints. The separate `team-chat.sqlite` file and live Google sign-in instructions below apply to the reference server. Rust stores model approvals in the workspace database. Keep the reference path available until live provider and Mac checks pass.
+
 ## Offer a workspace model
 
 A team server can offer a model to signed-in owners, admins and members. Configure an OpenAI-compatible Chat Completions endpoint reachable on the server's loopback interface. If the server runs in a container, loopback means that container.

@@ -746,13 +746,17 @@ impl Store {
         actor: Uuid,
         hash: &str,
         now: i64,
-    ) -> Result<(), TaskError> {
+    ) -> Result<Uuid, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         session(&tx, hash, now)?
             .filter(|current| current.id == actor)
             .ok_or(TaskError::Unauthenticated)?;
-        tx.execute("DELETE FROM preview_sessions WHERE digest=?1", [hash])?;
+        let removed = read_uuid(tx.query_row(
+            "DELETE FROM preview_sessions WHERE digest=?1 RETURNING id",
+            [hash],
+            |row| row.get(0),
+        )?)?;
         audit(
             &tx,
             &actor.to_string(),
@@ -761,7 +765,7 @@ impl Store {
             now,
         )?;
         tx.commit()?;
-        Ok(())
+        Ok(removed)
     }
 
     pub fn preview_logout(&self, hash: &str) -> Result<(), TaskError> {
