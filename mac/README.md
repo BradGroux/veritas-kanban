@@ -6,7 +6,7 @@ This SwiftPM project builds a SwiftUI window and menu system around WebKit. The 
 
 ## Build and check
 
-Use macOS 14 or newer, Swift 6, Rust 1.100 or newer with the matching macOS standard library target, Node 24 or newer and the npm lockfiles. Node assembles the web assets at build time. Both release architectures need their Rust standard library targets, `aarch64-apple-darwin` and `x86_64-apple-darwin`. Run these commands from `mac/` in the repository.
+Use macOS 14 or newer, Swift 6, the [pinned Rust compiler](../rust-toolchain.toml) with the matching macOS standard library target, Node 24 or newer and the npm lockfiles. Node assembles the web assets at build time. Both release architectures need their Rust standard library targets, `aarch64-apple-darwin` and `x86_64-apple-darwin`. Run these commands from `mac/` in the repository.
 
 ```sh
 (cd ../standalone && npm ci --ignore-scripts)
@@ -161,7 +161,7 @@ The debug verification uses a nonpersistent WebKit store, creates a temporary pe
 
 ## Verify both deliveries
 
-Build from a clean Git checkout. The signed Info.plist records the source commit. Keep the notarized app used for the native walkthrough and the final ZIP and Store package together. For a rehearsal on the build commit run the following from the repository root.
+Build from a clean Git checkout. Release assembly uses Python 3.11 or newer and the Rust toolchain documentation to collect the project license, standard library notices and the dependency notices for both target architectures. Both channels carry the same inventory in `Contents/Resources/Notices`. The signed Info.plist records the source commit. Keep the notarized app used for the native walkthrough and the final ZIP and Store package together. For a rehearsal on the build commit run the following from the repository root.
 
 ```sh
 bash mac/script/verify-distribution.sh "$app" "$zip" "$pkg" "$(git rev-parse HEAD)" 7.0.0

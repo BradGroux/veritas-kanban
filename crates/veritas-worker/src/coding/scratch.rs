@@ -9,16 +9,18 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use uuid::Uuid;
 
 use super::{
-    Approval, Authorization, Error, Evidence, LIMITS, MAX_LOG, MAX_PATCH, Preflight,
+    Approval, Authorization, Error, Evidence, LIMITS, MAX_LOG, MAX_PATCH, Outcome, Preflight,
     evidence_digest,
     git::{Checkout, full_revision},
-    valid_relative,
+    interrupted_mac_evidence, valid_relative,
 };
 
 const EVIDENCE_LIMIT: usize = MAX_PATCH * 7 + MAX_LOG + 16384;
-const RECORDS: [&str; 6] = [
+const RECORDS: [&str; 8] = [
     "authorization",
     "started",
+    "mac-setup",
+    "mac-child",
     "evidence",
     "approval",
     "apply-intent",
@@ -32,6 +34,35 @@ struct SavedAuthorization {
     review: Preflight,
 }
 
+#[derive(Deserialize, Serialize)]
+struct Started {
+    #[serde(flatten)]
+    review: Preflight,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    action_digest: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct MacChild {
+    pid: i32,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum MacStage {
+    Setup,
+    Turn,
+}
+
+impl MacStage {
+    fn kind(self) -> &'static str {
+        match self {
+            Self::Setup => "mac-setup",
+            Self::Turn => "mac-child",
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Scratch {
     path: PathBuf,
@@ -43,6 +74,10 @@ pub struct Recovery {
     pub removed_checkout: bool,
     pub has_evidence: bool,
     pub apply_needs_reconciliation: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub action_outcome: Option<Outcome>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cleanup_pending: bool,
 }
 
 impl Scratch {
@@ -95,6 +130,60 @@ impl Scratch {
 
     pub(super) fn start(&self, review: &Preflight) -> Result<(), Error> {
         self.publish(review.attempt, "started", review)
+    }
+
+    pub(super) fn start_mac(&self, review: &Preflight, action_digest: &str) -> Result<(), Error> {
+        self.publish(
+            review.attempt,
+            "started",
+            &Started {
+                review: review.clone(),
+                action_digest: Some(action_digest.to_owned()),
+            },
+        )
+    }
+
+    pub(super) fn record_mac_child(
+        &self,
+        id: Uuid,
+        stage: MacStage,
+        pid: u32,
+    ) -> Result<(), Error> {
+        let pid = i32::try_from(pid)
+            .ok()
+            .filter(|pid| *pid > 1)
+            .ok_or(Error::Scratch)?;
+        self.publish(id, stage.kind(), &MacChild { pid })
+    }
+
+    pub(super) fn clear_mac_child(&self, id: Uuid, stage: MacStage) {
+        // The caller has observed the child's exit. A stale record can only
+        // delay future cleanup if the OS already reused that PID.
+        let _ = fs::remove_file(self.artifact(id, stage.kind()));
+    }
+
+    pub(super) fn mac_child_present(&self, id: Uuid) -> Result<bool, Error> {
+        use rustix::{
+            io::Errno,
+            process::{Pid, test_kill_process},
+        };
+        for stage in [MacStage::Setup, MacStage::Turn] {
+            let kind = stage.kind();
+            if !present(&self.artifact(id, kind))? {
+                continue;
+            }
+            let mac: MacChild = self.read(id, kind)?;
+            let pid = (mac.pid > 1)
+                .then(|| Pid::from_raw(mac.pid))
+                .flatten()
+                .ok_or(Error::Scratch)?;
+            // PID reuse can conservatively delay cleanup. Only absence permits
+            // deletion, and this probe never delivers a signal to the process.
+            if test_kill_process(pid) != Err(Errno::SRCH) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Persist the authorization obtained by comparing the operator's review
@@ -171,15 +260,18 @@ impl Scratch {
 
     pub fn recover(&self, id: Uuid) -> Result<Recovery, Error> {
         let claim = self.claim(id)?;
-        let removed_checkout = present(claim.path())?;
-        if removed_checkout {
-            let started: Preflight = self.read(id, "started")?;
-            if started.attempt != id {
+        let has_work = present(claim.path())?;
+        let started = if present(&self.artifact(id, "started"))? {
+            let detail: Started = self.read(id, "started")?;
+            if detail.review.attempt != id {
                 return Err(Error::Scratch);
             }
-            private_directory(claim.path())?;
-            fs::remove_dir_all(claim.path()).map_err(|_| Error::Scratch)?;
-        }
+            Some(detail)
+        } else if has_work {
+            return Err(Error::Scratch);
+        } else {
+            None
+        };
         for kind in RECORDS {
             let part = self.artifact(id, &format!("{kind}.part"));
             match fs::symlink_metadata(&part) {
@@ -190,11 +282,50 @@ impl Scratch {
                 _ => return Err(Error::Scratch),
             }
         }
+        let mut has_evidence = present(&self.artifact(id, "evidence"))?;
+        let mut action_outcome = None;
+        let mut cleanup_pending = false;
+        if let Some(Started {
+            review,
+            action_digest: Some(digest),
+        }) = started
+        {
+            if self.read_authorization(id)?.review() != &review
+                || review.profile != super::Profile::CodexSdk
+                || digest.len() != 64
+                || !digest
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+            {
+                return Err(Error::Scratch);
+            }
+            let evidence = if has_evidence {
+                let evidence = self.read_evidence(id)?;
+                if evidence.action_digest.as_deref() != Some(digest.as_str()) {
+                    return Err(Error::Evidence);
+                }
+                evidence
+            } else {
+                let evidence = interrupted_mac_evidence(&review, digest)?;
+                self.publish_evidence(&evidence)?;
+                has_evidence = true;
+                evidence
+            };
+            action_outcome = Some(evidence.outcome);
+            cleanup_pending = has_work && self.mac_child_present(id)?;
+        }
+        let removed_checkout = has_work && !cleanup_pending;
+        if removed_checkout {
+            private_directory(claim.path())?;
+            fs::remove_dir_all(claim.path()).map_err(|_| Error::Scratch)?;
+        }
         Ok(Recovery {
             removed_checkout,
-            has_evidence: present(&self.artifact(id, "evidence"))?,
+            has_evidence,
             apply_needs_reconciliation: self.apply_started(id)?
                 && !present(&self.artifact(id, "applied"))?,
+            action_outcome,
+            cleanup_pending,
         })
     }
 
@@ -255,11 +386,13 @@ impl Claim {
         builder.create(&self.checkout).map_err(|_| Error::Scratch)?;
         Ok(CheckoutDir {
             path: self.checkout.clone(),
+            cleanup: true,
         })
     }
 }
 pub(super) struct CheckoutDir {
     path: PathBuf,
+    cleanup: bool,
 }
 impl CheckoutDir {
     pub(super) fn path(&self) -> &Path {
@@ -268,10 +401,16 @@ impl CheckoutDir {
     pub(super) fn remove(self) -> Result<(), Error> {
         fs::remove_dir_all(&self.path).map_err(|_| Error::Scratch)
     }
+
+    pub(super) fn keep(mut self) {
+        self.cleanup = false;
+    }
 }
 impl Drop for CheckoutDir {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
+        if self.cleanup {
+            let _ = fs::remove_dir_all(&self.path);
+        }
     }
 }
 

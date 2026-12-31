@@ -39,6 +39,7 @@ test('native Mac operator claims, runs, cancels and persists the reviewed instal
   const marker = join(root,'provider-marker');
   const testMarker = join(root,'outside-test-marker');
   const cancelledPeer = join(root,'cancelled-peer');
+  const killedRun = join(root,'killed-run');
   assert.doesNotMatch(node,/\s/);
   await writeFile(join(bin,'codex'),`#!${node}
 const assert=require('node:assert/strict');
@@ -52,12 +53,16 @@ assert.ok(!process.env.CODEX_API_KEY && !process.env.OPENAI_API_KEY);
 const path=args[args.indexOf('--cd')+1];
 assert.ok(path !== undefined && path.startsWith(${JSON.stringify(join(root,'scratch'))}+'/'));
 const input=fs.readFileSync(0,'utf8');
-const kind=/Fixture (pass|test-fail|provider-fail|outside|cancel)/.exec(input)?.[1];
+const kind=/Fixture (pass|test-fail|provider-fail|outside|cancel|killed)/.exec(input)?.[1];
 assert.ok(kind);
 fs.appendFileSync(${JSON.stringify(marker)},kind+'\\n');
 console.log(JSON.stringify({type:'item.started',item:{id:'fixture',type:'agent_message',text:''}}));
 if (kind === 'cancel') {
   fs.writeFileSync(${JSON.stringify(cancelledPeer)}, String(process.pid));
+  setInterval(() => {}, 1000);
+}
+else if (kind === 'killed') {
+  fs.writeFileSync(${JSON.stringify(killedRun)}, JSON.stringify({ peer: process.pid, action: process.ppid }));
   setInterval(() => {}, 1000);
 }
 else if (kind === 'provider-fail') console.log(JSON.stringify({type:'turn.failed',error:{message:'private fixture error'}}));
@@ -88,7 +93,7 @@ else {
   assert.match(plan.actionDigest,/^[a-f0-9]{64}$/);
   assert.equal(plan.command,'node --test');
 
-  for (const scenario of ['pass','test-fail','provider-fail','outside','cancel']) {
+  for (const scenario of ['pass','test-fail','provider-fail','outside','cancel','killed']) {
     await t.test(scenario,async () => {
       const repository = join(root,'repo-'+scenario);
       await mkdir(repository);
@@ -116,7 +121,7 @@ else {
       await writeFile(altered,script);
 
       let evidence;
-      if (scenario === 'cancel') {
+      if (scenario === 'cancel' || scenario === 'killed') {
         const child = spawn(binary,args(...launch),{env,stdio:['pipe','pipe','pipe']});
         const closed = new Promise((resolve,reject) => {
           child.once('error',reject);
@@ -127,21 +132,66 @@ else {
         child.stdout.on('data',(part) => { stdout += part; });
         child.stderr.on('data',(part) => { stderr += part; });
         child.stdin.end(JSON.stringify(assignment));
+        let suspended;
         try {
           for (let count = 0; count < 160; count++) {
-            const events = await readFile(marker,'utf8');
-            if (events.includes('cancel\n')) break;
+            const pidFile = scenario === 'cancel' ? cancelledPeer : killedRun;
+            if (await lstat(pidFile).catch(() => null)) break;
             assert.equal(child.exitCode,null,stderr);
             await pause(30);
           }
-          assert.match(await readFile(marker,'utf8'),/cancel\n/);
           operation(launch,assignment,/already in use/i);
-          child.kill('SIGTERM');
-          assert.equal(await closed,0,stderr);
-          evidence = JSON.parse(stdout);
-          const pid = Number(await readFile(cancelledPeer,'utf8'));
-          assert.throws(() => process.kill(pid,0),{code:'ESRCH'},'cancelled fixture peer exited');
+          operation(['recover',scratch,attempt],undefined,/already in use/i);
+          if (scenario === 'cancel') {
+            const pid = Number(await readFile(cancelledPeer,'utf8'));
+            child.kill('SIGTERM');
+            assert.equal(await closed,0,stderr);
+            evidence = JSON.parse(stdout);
+            assert.throws(() => process.kill(pid,0),{code:'ESRCH'},'cancelled fixture peer exited');
+          } else {
+            const fixture = JSON.parse(await readFile(killedRun,'utf8'));
+            const recorded = JSON.parse(await readFile(join(scratch,attempt+'.mac-child'),'utf8'));
+            assert.equal(recorded.pid,fixture.action);
+            // Pause the action during the worker crash so recovery has to
+            // reconcile before the fixture can finish closing its SDK peer.
+            process.kill(fixture.action,'SIGSTOP');
+            suspended = fixture.action;
+            child.kill('SIGKILL');
+            assert.equal(await closed,null);
+            assert.equal(child.signalCode,'SIGKILL');
+            assert.equal(stdout,'');
+            operation(['inspect',scratch,attempt],undefined,/missing or changed/i);
+            const pending = operation(['recover',scratch,attempt]);
+            assert.equal(pending.actionOutcome,'uncertain');
+            assert.equal(pending.hasEvidence,true);
+            assert.equal(pending.removedCheckout,false);
+            assert.equal(pending.cleanupPending,true);
+            assert.ok((await lstat(join(scratch,attempt+'.work'))).isDirectory());
+            evidence = operation(['inspect',scratch,attempt]);
+            assert.equal(evidence.indexDigest,null);
+            assert.ok(!('macCheck' in evidence));
+            assert.deepEqual(operation(['recover',scratch,attempt]),pending);
+            operation(launch,assignment,/already in use/i);
+            process.kill(suspended,'SIGCONT');
+            suspended = undefined;
+            const alive = (pid) => {
+              try { process.kill(pid,0); return true; }
+              catch (error) { if (error.code === 'ESRCH') return false; throw error; }
+            };
+            for (let count = 0; count < 160 && (alive(fixture.action) || alive(fixture.peer)); count++) await pause(30);
+            assert.equal(alive(fixture.action),false,'interrupted action exited after pipe EOF');
+            assert.equal(alive(fixture.peer),false,'interrupted SDK peer exited after pipe EOF');
+            const cleaned = operation(['recover',scratch,attempt]);
+            assert.equal(cleaned.removedCheckout,true);
+            assert.equal(cleaned.actionOutcome,'uncertain');
+            assert.ok(!('cleanupPending' in cleaned));
+            assert.deepEqual(operation(['inspect',scratch,attempt]),evidence);
+          }
         } finally {
+          if (suspended !== undefined) {
+            try { process.kill(suspended,'SIGCONT'); }
+            catch (error) { if (error.code !== 'ESRCH') throw error; }
+          }
           if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
           await closed;
         }
@@ -167,7 +217,7 @@ else {
         assert.equal(operation(['apply',scratch,attempt,evidence.digest]).state,'applied');
         assert.equal(git('diff','--cached','--name-only'),'price.cjs');
       } else {
-        assert.equal(evidence.outcome, scenario === 'cancel' ? 'cancelled' : 'failed');
+        assert.equal(evidence.outcome, scenario === 'killed' ? 'uncertain' : scenario === 'cancel' ? 'cancelled' : 'failed');
         operation(approval,undefined,/result is missing or changed/i);
         assert.equal(git('status','--porcelain'),'');
         if (scenario === 'test-fail') {
@@ -181,6 +231,10 @@ else {
       }
       await assert.rejects(lstat(testMarker),{code:'ENOENT'});
       operation(launch,assignment,/already in use/i);
+      assert.deepEqual(operation(['recover',scratch,attempt]),{
+        removedCheckout:false, hasEvidence:true, applyNeedsReconciliation:false, actionOutcome:evidence.outcome,
+      });
+      assert.deepEqual(operation(['inspect',scratch,attempt]),evidence);
     });
   }
 });

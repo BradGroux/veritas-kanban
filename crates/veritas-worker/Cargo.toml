@@ -7,6 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+rustix = { version = "1", features = ["process"] }
 sha2.workspace = true
 serde.workspace = true
 serde_json.workspace = true

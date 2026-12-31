@@ -22,6 +22,11 @@ check_bundle() {
   [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == "$version" ]]
   [[ "$(plutil -extract VeritasSourceRevision raw "$plist")" == "$revision" ]] ||
     { echo "App build revision mismatch" >&2; exit 1; }
+  local notices="$bundle/Contents/Resources/Notices"
+  [[ -s "$notices/VERITAS-LICENSE" && -s "$notices/Rust/COPYRIGHT-library.html" ]]
+  [[ "$(plutil -extract revision raw "$notices/rust-build.json")" == "$revision" ]]
+  [[ "$(plutil -extract inventorySha256 raw "$notices/rust-build.json")" == \
+    "$(shasum -a 256 "$notices/cargo-dependencies.json" | awk '{print $1}')" ]]
   case "$(lipo -archs "$binary")" in
     "arm64 x86_64"|"x86_64 arm64") ;;
     *) echo "Expected universal Mac binary" >&2; exit 1 ;;

@@ -90,6 +90,7 @@ cp ../standalone/LUCIDE-LICENSE "$app/Contents/Resources/"
 cp Veritas.icns "$app/Contents/Resources/Veritas.icns"
 cp Info.plist "$app/Contents/"
 if [[ "$mode" == --release ]]; then
+  python3 -B ../packaging/native/mac-notices.py "$app/Contents/Resources/Notices"
   [[ "$revision" == "$(git rev-parse HEAD)" && -z "$(git status --porcelain)" ]] ||
     { echo "Checkout changed during build." >&2; exit 1; }
   chmod -R a+rX "$app"

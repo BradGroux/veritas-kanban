@@ -1804,6 +1804,7 @@ dependencies = [
 name = "veritas-worker"
 version = "7.0.0"
 dependencies = [
+ "rustix",
  "serde",
  "serde_json",
  "sha2 0.10.9",

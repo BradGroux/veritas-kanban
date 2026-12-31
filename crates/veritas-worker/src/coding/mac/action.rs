@@ -1,7 +1,9 @@
 //! The optional user-installed Mac action. The operator reviews its installed
 //! file digest before using it, and the child gets a private stdio invocation.
 use super::{MAC_REPLY_LIMIT_BYTES, MacActionReply};
-use crate::coding::{Assignment, Cancellation, Error, Preflight, scratch};
+use crate::coding::{
+    Assignment, Cancellation, Error, Preflight, Scratch, scratch, scratch::MacStage,
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -108,6 +110,7 @@ impl MacAction {
         request: &Assignment,
         review: &Preflight,
         repository: &Path,
+        scratch: &Scratch,
         cancel: &Cancellation,
     ) -> Result<MacActionReply, Error> {
         cancel.check()?;
@@ -126,7 +129,7 @@ impl MacAction {
         scratch::write_private(&launcher, &self.launcher)?;
         let repository = repository.to_str().ok_or(Error::MacAction)?;
         let check = self.call(&launcher, json!({"operation":"check","profile":"codex-sdk","repository":repository,"test":"node"}),
-            SETUP_LIMIT,cancel).await?;
+            SETUP_LIMIT,(scratch, review.attempt, MacStage::Setup),cancel).await?;
         let status = &check["result"];
         if status["protocol"] != "setup-v1"
             || status["evidence"] != "attempt-v1"
@@ -150,6 +153,7 @@ impl MacAction {
                     "title":request.title,"description":request.description,"allowedPaths":review.allowed_paths,
                 }),
                 RUN_LIMIT,
+                (scratch, review.attempt, MacStage::Turn),
                 cancel,
             )
             .await?;
@@ -161,6 +165,7 @@ impl MacAction {
         launcher: &Path,
         body: Value,
         limit: Duration,
+        dispatch: (&Scratch, uuid::Uuid, MacStage),
         cancel: &Cancellation,
     ) -> Result<Value, Error> {
         cancel.check()?;
@@ -177,6 +182,10 @@ impl MacAction {
             .stderr(Stdio::null())
             .kill_on_drop(true);
         let mut child = command.spawn().map_err(|_| Error::MacAction)?;
+        let (scratch, attempt, stage) = dispatch;
+        // The child has no request yet. A failed record or a killed
+        // worker closes the pipe before an untracked dispatch can begin.
+        scratch.record_mac_child(attempt, stage, child.id().ok_or(Error::MacAction)?)?;
         let mut input = child.stdin.take().ok_or(Error::MacAction)?;
         let mut output = BufReader::new(child.stdout.take().ok_or(Error::MacAction)?)
             .take(MAC_REPLY_LIMIT_BYTES as u64 + 1);
@@ -237,6 +246,9 @@ impl MacAction {
                 let _ = child.start_kill();
                 let _ = timeout(Duration::from_secs(1), child.wait()).await;
             }
+        }
+        if child.try_wait().is_ok_and(|status| status.is_some()) {
+            scratch.clear_mac_child(attempt, stage);
         }
         result
     }

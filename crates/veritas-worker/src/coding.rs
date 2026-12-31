@@ -223,6 +223,7 @@ pub enum Outcome {
     Failed,
     Cancelled,
     TimedOut,
+    Uncertain,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -479,9 +480,9 @@ pub async fn launch_mac(
         return Err(Error::Changed);
     }
     recheck(authorization, tooling, true, &Deadline::new(cancel)).await?;
-    scratch.start(review)?;
-    let work = claim.create_checkout()?;
     let action_digest = action.digest().to_owned();
+    scratch.start_mac(review, &action_digest)?;
+    let work = claim.create_checkout()?;
     let result = async {
         let action_source = work.path().join("action-source");
         std::fs::create_dir(&action_source).map_err(|_| Error::Scratch)?;
@@ -494,6 +495,7 @@ pub async fn launch_mac(
                 assignment,
                 review,
                 &action_source.join("checkout"),
+                scratch,
                 cancel,
             )
             .await?
@@ -514,9 +516,19 @@ pub async fn launch_mac(
         ),
         Err(error) => (Err(error), None),
     };
+    let cleanup = if matches!(scratch.mac_child_present(review.attempt), Ok(false)) {
+        Some(work)
+    } else {
+        work.keep();
+        None
+    };
     let evidence = build_evidence(review, result, mac_check, Some(action_digest))?;
-    work.remove()?;
     scratch.publish_evidence(&evidence)?;
+    // Preserve a verified outcome even if removal of its private workspace
+    // fails or the worker is interrupted during cleanup.
+    if let Some(work) = cleanup {
+        let _ = work.remove();
+    }
     Ok(evidence)
 }
 
@@ -551,6 +563,21 @@ async fn run_candidate(
 }
 
 type VerificationResult = Result<(String, Option<String>, String, Outcome, Option<i32>), Error>;
+
+fn interrupted_mac_evidence(review: &Preflight, action_digest: String) -> Result<Evidence, Error> {
+    build_evidence(
+        review,
+        Ok((
+            String::new(),
+            None,
+            "The worker stopped before a verified Mac action result was recorded.".into(),
+            Outcome::Uncertain,
+            None,
+        )),
+        None,
+        Some(action_digest),
+    )
+}
 
 fn build_evidence(
     review: &Preflight,
