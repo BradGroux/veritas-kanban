@@ -1,9 +1,28 @@
 use super::*;
 
 pub(super) fn iso(at: i64) -> Result<String, BoardError> {
-    Timestamp::from_millisecond(at)
-        .map(|time| time.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())
-        .map_err(|_| invalid("Check the schedule time."))
+    let (time, cycles) = calendar_time(at).ok_or_else(|| invalid("Check the schedule time."))?;
+    let year = i64::from(TimeZone::UTC.to_datetime(time).year()) + cycles * 400;
+    let suffix = time.strftime("-%m-%dT%H:%M:%S%.3fZ");
+    Ok(if year > 9999 {
+        format!("+{year:06}{suffix}")
+    } else {
+        format!("{year:04}{suffix}")
+    })
+}
+
+fn activity_time(value: &str) -> Option<i64> {
+    let Some(extended) = value.strip_prefix('+') else {
+        return value.parse::<Timestamp>().ok().map(|t| t.as_millisecond());
+    };
+    let year = extended.get(..6)?.parse::<i64>().ok()?;
+    if !(10000..=275760).contains(&year) || !extended.get(6..)?.starts_with('-') {
+        return None;
+    }
+    let cycles = (year - 2400) / 400;
+    let normalized = format!("{}{}", year - cycles * 400, &extended[6..]);
+    let ms = normalized.parse::<Timestamp>().ok()?.as_millisecond() + cycles * CYCLE_MS;
+    (ms <= MAX_DATE).then_some(ms)
 }
 
 pub(super) fn binned(task: &Value) -> bool {
@@ -95,8 +114,8 @@ pub(super) fn report(
         let activity = row(&old["events"]).iter().any(|event| {
             event[2]
                 .as_str()
-                .and_then(|time| time.parse::<Timestamp>().ok())
-                .is_some_and(|time| (start + 1..=now).contains(&time.as_millisecond()))
+                .and_then(activity_time)
+                .is_some_and(|time| (start + 1..=now).contains(&time))
         });
         let stopped = old["s"] != 3
             && old
@@ -135,4 +154,20 @@ pub(super) fn report(
     task["output"] = json!(lines.join("\n"));
     task["links"] = json!(links);
     Ok(())
+}
+
+#[test]
+fn extended_activity_stamps_preserve_milliseconds_and_date_limit() {
+    for ms in [
+        0,
+        YEAR_9999 - 1,
+        YEAR_9999,
+        253402300800000,
+        MAX_DATE - 1,
+        MAX_DATE,
+    ] {
+        assert_eq!(activity_time(&iso(ms).unwrap()), Some(ms));
+    }
+    assert!(iso(MAX_DATE + 1).is_err());
+    assert!(activity_time("+275760-09-13T00:00:00.001Z").is_none());
 }

@@ -55,20 +55,44 @@ fn zone(rule: &Value) -> Option<TimeZone> {
     })
 }
 
+// JavaScript dates extend past Jiff's civil year range. Project only the
+// distant future onto an equivalent Gregorian year with the same weekdays,
+// leap days and recurring zone rules. Keep the actual instant in storage.
+const CYCLE_MS: i64 = 146_097 * DAY;
+const YEAR_2400: i64 = 13_569_465_600_000;
+const YEAR_9999: i64 = 253_370_764_800_000;
+
+fn calendar_time(ms: i64) -> Option<(Timestamp, i64)> {
+    if !(-MAX_DATE..=MAX_DATE).contains(&ms) {
+        return None;
+    }
+    let cycles = if ms >= YEAR_9999 {
+        (ms - YEAR_2400) / CYCLE_MS
+    } else {
+        0
+    };
+    Some((
+        Timestamp::from_millisecond(ms - cycles * CYCLE_MS).ok()?,
+        cycles,
+    ))
+}
+
 fn wall(ms: i64, zone: &TimeZone) -> Option<i64> {
-    let date = zone.to_datetime(Timestamp::from_millisecond(ms).ok()?);
-    TimeZone::UTC
-        .to_timestamp(date)
-        .ok()
-        .map(|utc| utc.as_millisecond())
+    let (instant, _) = calendar_time(ms)?;
+    let local = ms + i64::from(zone.to_offset(instant).seconds()) * 1000;
+    (local <= MAX_DATE).then_some(local)
 }
 
 fn timestamp(wall: i64, zone: &TimeZone) -> Option<i64> {
-    let date = TimeZone::UTC.to_datetime(Timestamp::from_millisecond(wall).ok()?);
-    zone.to_ambiguous_timestamp(date)
+    let (projected, cycles) = calendar_time(wall)?;
+    let date = TimeZone::UTC.to_datetime(projected);
+    let next = zone
+        .to_ambiguous_timestamp(date)
         .compatible()
-        .ok()
-        .map(|utc| utc.as_millisecond())
+        .ok()?
+        .as_millisecond()
+        + cycles * CYCLE_MS;
+    (0..MAX_DATE).contains(&next).then_some(next)
 }
 
 fn advance(rule: &Value, now: i64) -> Option<i64> {

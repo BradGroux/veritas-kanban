@@ -166,3 +166,54 @@ fn combined_update_keeps_private_text_out_and_honors_project_scope() {
     assert!(run_due(&mut board, &roles, at).unwrap());
     assert_eq!(board["recurring"][0]["paused"], true);
 }
+
+#[test]
+fn extended_years_match_browser_zone_anchors_and_next_instants() {
+    // Standalone configure(add), then configure(resume) at the first instant.
+    for (zone, first, anchor, next, stamp) in [
+        (
+            "America/Chicago",
+            253402268400000_i64,
+            32400000,
+            253402354800000_i64,
+            "9999-12-31T15:00:00.000Z",
+        ),
+        (
+            "America/New_York",
+            253408375800123,
+            9000123,
+            253408462200123,
+            "+010000-03-11T07:30:00.123Z",
+        ),
+        (
+            "America/New_York",
+            253429018200005,
+            5400005,
+            253429108200005,
+            "+010000-11-05T05:30:00.005Z",
+        ),
+        (
+            "Australia/Lord_Howe",
+            266048725500002,
+            9900002,
+            266048811900002,
+            "+010400-09-30T15:45:00.002Z",
+        ),
+        (
+            "Asia/Kathmandu",
+            8639999011243000,
+            68743000,
+            8639999097643000,
+            "+275760-09-01T13:20:43.000Z",
+        ),
+    ] {
+        let mut board = json!({"projects":["Trial"],"tasks":[],"messages":[]});
+        schedule(&mut board, "task", first, json!({"zone":zone}));
+        assert_eq!(board["recurring"][0]["anchor"], anchor);
+        let roles = ["owner".into()];
+        assert!(run_due(&mut board, &roles, first).unwrap());
+        assert_eq!(board["recurring"][0]["next"], next);
+        assert_eq!(board["tasks"][0]["events"][0][2], stamp);
+        assert!(!run_due(&mut board, &roles, first).unwrap());
+    }
+}
