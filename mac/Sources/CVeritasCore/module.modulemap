@@ -1,0 +1,4 @@
+module CVeritasCore [system] {
+  header "include/VeritasCore.h"
+  export *
+}

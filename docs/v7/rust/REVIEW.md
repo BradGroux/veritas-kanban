@@ -36,3 +36,9 @@ Use one implementation for each shared responsibility. Preserve the existing iss
 ## Boundaries
 
 Keep the [existing scope decisions](../DELIVERY.md), [unaided reader follow-up](https://github.com/BradGroux/veritas-kanban/issues/2509) and [external integration follow-up](https://github.com/BradGroux/veritas-kanban/issues/2537). Keep deferred routes disabled and test every local case. Do not pull unrelated #1985 into this migration. Reassess the Node image update in #2367 when the image changes and the SDK update in #2368 against the retained provider adapter. Neither dependency PR establishes runtime compatibility.
+
+## Dependency checks during native implementation
+
+[The Node base update](https://github.com/BradGroux/veritas-kanban/pull/2367) at `dd6f99bf` changes the standalone image. The native image under [RS19](https://github.com/BradGroux/veritas-kanban/issues/2626) starts from an empty filesystem. It needs separate volume, health and rollback tests. Keep the old image with its matching data while the release is held.
+
+[The SDK update](https://github.com/BradGroux/veritas-kanban/pull/2368) at `fc1d56e4` affects the optional Mac coding action. The existing 0.163.0 lock and the proposed 0.180.0 lock each passed `node --test mac/runner/sdk-contract.test.mjs` on Node 26.15.1. The comparison used separate installations and a disposable executable instead of contacting a provider. Both streamed work, captured the proposed change and test evidence, preserved the original checkout, rejected failed and incomplete turns, and handled cancellation. The host reported codex-cli 0.180.0. The fixture never ran that executable. Verify the real pairing and both installed channels under [RS12](https://github.com/BradGroux/veritas-kanban/issues/2619) and [RS18](https://github.com/BradGroux/veritas-kanban/issues/2625). Neither PR needs promotion on this evidence.

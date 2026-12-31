@@ -1,6 +1,6 @@
 # Mac App Store submission worksheet
 
-Include the embedded core in the signed candidate. Verify offline startup, sandbox access and the external action on the installed Store build separately. See the [7.0 Rust requirements](../docs/v7/rust/README.md).
+Use the universal build with the Rust core linked into `VeritasMac`. The Store and Direct copies start from the same executable. Verify offline startup, sandbox access and the external action on the installed Store build separately. See the [7.0 Rust requirements](../docs/v7/rust/README.md).
 
 ## Build and delivery
 

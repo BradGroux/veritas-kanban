@@ -1,9 +1,11 @@
 import "./design-tokens.mjs";
 // Bundle modules once at build time. Preserve the client's classic-script globals.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 const dir = resolve('../standalone/public');
+const bridge = resolve('../crates/veritas-api/personal');
 const read = (file) => readFileSync(resolve(dir, file), 'utf8');
 const entry = read('index.html');
 const names = [];
@@ -31,16 +33,35 @@ const input =
   'window.vkModules={' +
   [...modules].map((m) => JSON.stringify(m) + ':()=>import(' + JSON.stringify(m) + ')').join(',') +
   '};';
-const loader = execFileSync(
-  process.env.ESBUILD || 'esbuild',
-  [
-    '--bundle', '--format=iife', '--platform=browser',
-    // PptxGenJS includes guarded Node-only imports. Keep its browser branch
-    // active in WebKit without bundling filesystem or network polyfills.
-    '--define:process=undefined', '--external:node:fs', '--external:node:https',
-  ],
-  { cwd: dir, input, encoding: 'utf8', maxBuffer: 8e6 }
-);
+const stage = mkdtempSync(join(tmpdir(), 'veritas-mac-web-'));
+let loader;
+try {
+  cpSync(dir, stage, { recursive: true });
+  symlinkSync(resolve(dir, '../node_modules'), join(stage, 'node_modules'));
+  let personal = read('personal.js');
+  const overlays = JSON.parse(readFileSync(join(bridge, 'overrides.json'), 'utf8'));
+  for (const [needle, replacement] of overlays) {
+    if (typeof needle !== 'string' || typeof replacement !== 'string'
+      || !needle || personal.indexOf(needle) < 0 || personal.indexOf(needle) !== personal.lastIndexOf(needle)) {
+      throw Error('The Personal Board changed. Review the shared Rust overlay before packaging.');
+    }
+    personal = personal.replace(needle, () => replacement);
+  }
+  writeFileSync(join(stage, 'personal.js'), personal);
+  cpSync(join(bridge, 'personal-core.js'), join(stage, 'personal-core.js'));
+  loader = execFileSync(
+    process.env.ESBUILD || 'esbuild',
+    [
+      '--bundle', '--format=iife', '--platform=browser',
+      // PptxGenJS includes guarded Node-only imports. Keep its browser branch
+      // active in WebKit without bundling filesystem or network polyfills.
+      '--define:process=undefined', '--external:node:fs', '--external:node:https',
+    ],
+    { cwd: stage, input, encoding: 'utf8', maxBuffer: 8e6 }
+  );
+} finally {
+  rmSync(stage, { recursive: true, force: true });
+}
 const img = (name) =>
   'data:image/png;base64,' + readFileSync(resolve(dir, name)).toString('base64');
 const script = (s) =>

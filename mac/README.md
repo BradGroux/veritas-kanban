@@ -1,12 +1,12 @@
 # VERITAS for Mac
 
-The [Rust release plan](../docs/v7/rust/README.md) keeps SwiftUI and WebKit and requires an embedded Rust core. Build the current reference app with the instructions below.
+The [Rust release plan](../docs/v7/rust/README.md) keeps SwiftUI and WebKit. The build embeds the shared Rust Personal Board rules in the Mac executable.
 
 This SwiftPM project builds a SwiftUI window and menu system around WebKit. The personal workspace is bundled from the redesigned web client and runs offline. Personal Board can use Apple’s on-device model or contact OpenAI directly. The app starts no Node server or Electron runtime. The app uses its own sandbox and identifier, io.digitalmeld.veritas.mac. It does not open a 6.4 workspace or import browser data.
 
 ## Build and check
 
-Use macOS 14 or newer, Swift 6, Node 24 or newer and the npm lockfiles. Run these commands from mac/ in the repository.
+Use macOS 14 or newer, Swift 6, Rust 1.100 or newer with the matching macOS standard library target, Node 24 or newer and the npm lockfiles. Node assembles the web assets at build time. Both release architectures need their Rust standard library targets, `aarch64-apple-darwin` and `x86_64-apple-darwin`. Run these commands from `mac/` in the repository.
 
 ```sh
 (cd ../standalone && npm ci --ignore-scripts)
@@ -34,6 +34,18 @@ The project check launches a temporary debug app four times. It clears the dedic
 node script/verify-projects.mjs direct "$DIRECT_APP" "$REVISION"
 node script/verify-projects.mjs testflight "$STORE_APP" "$REVISION"
 ```
+
+## Embedded Personal Board rules
+
+The bundled Personal Board uses the same version 1 rule messages as the offline browser. The Mac build links Rust into `VeritasMac` for both architectures. Swift registers the bridge only for the top frame of the bundled Personal Board. Swift rejects requests larger than 8 MiB and cancels pending replies on navigation or erase. Rust borrows the input during the call and owns its response until Swift copies and releases it.
+
+The bridge checks task links and transfers settings before the existing IndexedDB transaction. The transaction owns revision checks, write receipts and board persistence. This keeps saved Personal Boards, drafts and preferences available across an upgrade and preserves the older board's rollback path. Team windows use their existing server path. The separate Swift consent handlers still control Keychain, model requests and user-installed coding actions.
+
+We chose a static library for the Mac after considering the browser WebAssembly binding and a local server process. Linking Rust into the app keeps the existing offline WebKit content policy. The versioned JSON boundary lets both clients use the same rules. Keeping IndexedDB as the data owner avoids moving the Personal Board across an upgrade.
+
+The debug `--verify` walkthrough checks that a Personal Board task save reaches Rust, checks the version and error replies, and reloads the saved task. The isolated team check verifies that the team WebView has no Personal Board bridge. Signed Developer ID and TestFlight launches, update continuity between installed channels, and live provider qualification require separate evidence.
+
+Run `./script/build_and_run.sh --build` and then `node script/verify-rust-personal.mjs` for the local channel fixture. It copies the development app, verifies the linked executable in both copies, and opens an isolated Personal Board under each channel flag.
 
 ## Open a task link from 6.4
 

@@ -11,6 +11,35 @@ if [[ "$mode" == --release-pair ]]; then
 fi
 export ESBUILD="$PWD/node_modules/.bin/esbuild"
 [[ -x "$ESBUILD" ]] || npm ci --ignore-scripts
+repo="$(cd .. && pwd -P)"
+rust_target_dir="${CARGO_TARGET_DIR:-$repo/target}"
+[[ "$rust_target_dir" == /* ]] || rust_target_dir="$PWD/$rust_target_dir"
+
+build_mac() {
+  local arch="$1" profile="$2" target archive
+  local -a cargo_flags swift_flags
+  case "$arch" in
+    arm64) target=aarch64-apple-darwin ;;
+    x86_64) target=x86_64-apple-darwin ;;
+    *) echo "Unsupported Mac architecture: $arch" >&2; exit 1 ;;
+  esac
+  cargo_flags=(--locked --target "$target" --target-dir "$rust_target_dir" -p veritas-mac-bridge)
+  if [[ "$profile" == release ]]; then
+    cargo_flags+=(--release)
+  fi
+  (
+    cd "$repo"
+    MACOSX_DEPLOYMENT_TARGET=14.0 cargo build "${cargo_flags[@]}"
+  )
+  archive="$rust_target_dir/$target/$profile/libveritas_mac_bridge.a"
+  [[ -f "$archive" ]] || { echo "The native Personal Board archive is missing." >&2; exit 1; }
+  swift_flags=(-Xswiftc -DVERITAS_RUST_CORE -Xlinker "$archive" -Xlinker -liconv)
+  if [[ "$profile" == release ]]; then
+    swift_flags+=(-c release --triple "$arch-apple-macosx14.0")
+  fi
+  swift build "${swift_flags[@]}"
+}
+
 case "$mode" in
 --release)
   # Installed files belong to root. Keep staging private, but the app readable by every user.
@@ -23,7 +52,7 @@ case "$mode" in
   app="$output/VERITAS.app"
   for arch in arm64 x86_64; do
     triple="$arch-apple-macosx14.0"
-    swift build -c release --triple "$triple"
+    build_mac "$arch" release
     cp "$(swift build -c release --triple "$triple" --show-bin-path)/VeritasMac" "$output/$arch"
   done
   bin="$output/VeritasMac"
@@ -34,7 +63,7 @@ case "$mode" in
   esac
   ;;
 --verify|--verify-projects|--verify-task-link|--build|run)
-  swift build
+  build_mac "$(uname -m)" debug
   bin="$(swift build --show-bin-path)/VeritasMac"
   ;;
 *) exit 2 ;;
