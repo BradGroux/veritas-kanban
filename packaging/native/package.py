@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sys
 import subprocess
 import tarfile
 import tempfile
@@ -159,6 +160,11 @@ def main():
     revision, dirty, epoch = source_identity(args.allow_dirty)
     sysroot = Path(run("rustc", "--print", "sysroot"))
     env = dict(os.environ, SOURCE_DATE_EPOCH=str(epoch))
+    # rust-objcopy from a directly invoked macOS toolchain may need the
+    # compiler's LLVM library even if no rustup shim is in the search path.
+    if sys.platform == "darwin" and (sysroot / "lib/libLLVM.dylib").is_file():
+        search = [str(sysroot / "lib"), env.get("DYLD_LIBRARY_PATH")]
+        env["DYLD_LIBRARY_PATH"] = os.pathsep.join(filter(None, search))
     # Constrain each child build to one target. The WASM backend deliberately
     # provides no random capability to the pure browser operations.
     target_flags = env.get("CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS", "")

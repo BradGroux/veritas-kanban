@@ -6,7 +6,7 @@ The register contains the original 75 Rust checks. It pins the reference revisio
 
 ## Run the checks
 
-From the repository root, use Python 3 and the authenticated GitHub CLI for live reads. Keep raw reports, packages and the candidate manifest in a private directory outside the checkout.
+From the repository root, use Python 3.11 or newer and the authenticated GitHub CLI for live reads. Keep raw reports, packages and the candidate manifest in a private directory outside the checkout.
 
 ```sh
 python3 -B scripts/rust-release/test_verify.py
@@ -33,6 +33,31 @@ Evidence SHA-256 <candidate manifest hash>
 Register SHA-256 <Rust register hash>
 Decision Accepted for release review
 ```
+
+## Verify native packages
+
+Keep the signed Mac application records separate from the server and CLI archives. Use each full Rust target below as the archive’s `channel`. Artifact IDs use dashes in place of underscores. Set platform and architecture to the system actually tested. Describe hardware, virtualization, resource limits and any translation in the environment details.
+
+| Native archive channel | Platform | Architecture |
+| --- | --- | --- |
+| `aarch64-apple-darwin` | macOS | arm64 |
+| `x86_64-apple-darwin` | macOS | x86_64 |
+| `aarch64-unknown-linux-musl` | Linux | arm64 |
+| `x86_64-unknown-linux-musl` | Linux | x86_64 |
+
+Record separate observations for all four archives on RS01.2, RS16.2, RS19.1, RS19.3 and RS23.2. RS19.2 requires both Linux targets. For each container, identify its image digest and match its installed executable and served Personal module to that archive. Record the actual constrained ARM host separately. Keep the signed app checks on RS23.2 as well.
+
+The validator reads each archive without installing it. It compares the revision, compiler pin, lockfile, target, executable architecture and hash. It checks for the runtime guide, licenses, Rust notices and the dependency notice files named in the archive. Use a checkout with the tested lockfile and toolchain. These checks do not prove an archive runs or that the dependency list is exhaustive. Preserve the offline package build inventory and installation results.
+
+On a matching host, use the following command with trusted local archives. Obtain the full commit IDs and reviewed SHA-256 values independently. The checkout must contain the corresponding Git objects. This launches local processes and uses disposable storage. Omitting `--previous` checks restart only. An update requires two different revisions and executables.
+
+```sh
+python3 -B scripts/rust-release/host.py "$target" \
+  --candidate "$archive" "$revision" "$digest" \
+  --previous "$old_archive" "$old_revision" "$old_digest"
+```
+
+The host check starts the packaged executable with an empty search path. It compares the served module with that package’s digest, schedules work, restarts on the same volume and replays the receipt. It also checks the migration report and reopens a locked backup with the previous executable. Use [the migration rehearsal](../MIGRATION.md) for full rollback and access recovery. Keep the report beside the distribution evidence.
 
 ## Record evidence
 

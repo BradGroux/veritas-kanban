@@ -2,7 +2,7 @@
 
 See the [command migration guide](CLI.md) for native scripts, environment settings and remaining limits.
 
-[RS01](https://github.com/BradGroux/veritas-kanban/issues/2608) provides an isolated service for contributors. It exposes a storage health check. Continue to use the [reference application](../../../standalone/README.md) for boards until migration and compatibility are verified. Never point the development service at a real workspace.
+[RS01](https://github.com/BradGroux/veritas-kanban/issues/2608) provides an isolated service for contributors. The first command below starts the storage health check. For a working board, use the [task preview](#compare-a-task-edit-in-chrome) or the [quick start](../../../README.md#quick-start). Keep the [reference application](../../../standalone/README.md) available for comparison. Never point the development service at a real workspace.
 
 ## Build and start
 
@@ -21,7 +21,7 @@ From another terminal run `curl --fail http://127.0.0.1:7030/health`. Expect sta
 | --- | --- |
 | Port | `--port`, then `PORT`, then 7030. Use 0 to request a free port and read the bound address from stdout. Only the IPv4 loopback interface is used. |
 | Data | `--data`, then `VERITAS_DATA`, then `.data` relative to the working directory. Use an owner-controlled location. |
-| Save limit | `VERITAS_SAVE_MIB` accepts 8 through 64, default 8. The HTTP layer applies the limit to request body extraction. |
+| Save limit | `VERITAS_SAVE_MIB` accepts 8 through 64, default 8. The configured allowance applies to authenticated board saves and workspace writes. Other requests retain their own limits. See [request limits](#check-request-limits). |
 | Host and credentials | The task preview accepts `VERITAS_TEAM_HOST` only for a matching enrolled team. Nonempty `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` or `VERITAS_AUTH_LOCALHOST_BYPASS` stop startup. |
 
 Flags override the corresponding environment setting. Unknown flags, repeated options, invalid values and legacy authentication settings fail before storage initialization. Configuration errors omit the supplied values. SIGINT and SIGTERM close the listener and allow three seconds for requests to drain. The runtime permits one more second for shutdown. A timed-out drain exits with an error.

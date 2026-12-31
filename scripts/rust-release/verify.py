@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 
+from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, TARGETS, check_environment, inspect_archive
+
 from inventory import (
     REPO, compare_live, digest, endpoint, gh, ordered_checklists, owner_comment,
     read_live, require, unique,
@@ -116,6 +118,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
     used_artifacts = set()
     used_environments = set()
     packages = {}
+    native = {}
     proofs = {}
     artifact_files = set()
     for identifier, artifact in artifacts.items():
@@ -125,6 +128,9 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
         require(file.resolve() not in artifact_files, f"Artifact {identifier}: duplicate file")
         artifact_files.add(file.resolve())
         channel = artifact.get("channel")
+        if channel in TARGETS:
+            require(channel not in native, f"Artifact {identifier}: duplicate native target")
+            native[channel] = inspect_archive(file, channel, revision, checked_members)
         if channel in {"mac-direct", "mac-store"}:
             require(channel not in packages, f"Artifact {identifier}: duplicate {channel} package")
             require(file.suffix == (".zip" if channel == "mac-direct" else ".pkg"),
@@ -132,6 +138,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
             packages[channel] = artifact["sha256"]
     require(packages.keys() == {"mac-direct", "mac-store"} and len(set(packages.values())) == 2,
             "Distinct direct ZIP and Store PKG evidence is required")
+    require(native.keys() == TARGETS.keys(), "Missing required native host package")
     for identifier, environment in environments.items():
         require(ID.fullmatch(identifier), "Invalid environment ID")
         for name in ("platform", "architecture", "runtime", "details"):
@@ -165,7 +172,10 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
                     f"{key}: disconnected environment")
             used_artifacts.add(artifact)
             used_environments.add(environment)
-            channels.add(artifacts[artifact].get("channel"))
+            channel = artifacts[artifact].get("channel")
+            if channel in TARGETS:
+                check_environment(channel, environments[environment])
+            channels.add(channel)
             checked = stamp(observation.get("checkedAt"), key)
             require(built <= checked <= now, f"{key}: stale or future evidence")
             latest = max(latest, checked)
@@ -185,6 +195,10 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
                     report.get("artifactSha256") == observation["artifactSha256"] and
                     report.get("environmentSha256") == observation["environmentSha256"] and
                     report.get("results", {}).get(key) == entry, f"{key}: disconnected or changed proof")
+        if key in HOST_CASES:
+            require(TARGETS.keys() <= channels, f"{key}: separate evidence required for all native host targets")
+        if key == CONTAINER_CASE:
+            require(LINUX <= channels, f"{key}: separate evidence required for both Linux targets")
         if key in {"issue:2625/rust:2", "issue:2625/rust:3", "issue:2630/rust:2"}:
             require({"mac-direct", "mac-store"} <= channels, f"{key}: separate evidence required for both Mac channels")
     require(used_artifacts == artifacts.keys(), "Candidate has disconnected artifacts")

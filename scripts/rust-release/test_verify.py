@@ -1,3 +1,7 @@
+import io
+import tarfile
+import hashlib
+import tomllib
 import copy
 import json
 import subprocess
@@ -7,6 +11,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
+from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, ROOT, TARGETS, inspect_archive
 from inventory import REPO, body_digest, compare_live, digest, endpoint
 from verify import content_digest, json_digest, load_register, verify_candidate, verify_decision
 
@@ -30,6 +35,37 @@ def owner_comment(issue, number, text):
     }
 
 
+def native_package(path, target, **overrides):
+    platform, machine = TARGETS[target]
+    arm = machine == "arm64"
+    if platform == "linux":
+        binary = b"\x7fELF\x02\x01" + bytes(12) + (183 if arm else 62).to_bytes(2, "little")
+    else:
+        binary = b"\xcf\xfa\xed\xfe" + (0x0100000C if arm else 0x01000007).to_bytes(4, "little")
+    lock = (ROOT / "Cargo.lock").read_bytes()
+    pin = tomllib.loads((ROOT / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
+    sqlite = next(p for p in tomllib.loads(lock.decode())["package"] if p["name"] == "libsqlite3-sys")
+    notice = {**sqlite, "notices": ["SQLite-NOTICE"]}
+    manifest = {
+        "component": "vk", "version": "7.0.0", "dirtyRehearsal": False, "sourceRevision": REVISION,
+        "target": target, "binarySha256": hashlib.sha256(binary).hexdigest(),
+        "lockfileSha256": hashlib.sha256(lock).hexdigest(), "personalWasmSha256": "e" * 64,
+        "rustc": "release: " + pin, **overrides,
+    }
+    with tarfile.open(path, "w:gz") as archive:
+        for name, data in {
+            "manifest.json": json.dumps(manifest).encode(), "vk": binary, "LICENSE": b"fixture",
+            "RUNTIME.md": b"fixture", "notices/Lucide-LICENSE": b"fixture",
+            "notices/Rust/COPYRIGHT-library.html": b"fixture", "notices/Rust/licenses/MIT": b"fixture",
+            "notices/cargo-dependencies.json": json.dumps([notice]).encode(),
+            f"notices/libsqlite3-sys-{sqlite['version']}/SQLite-NOTICE": b"fixture",
+        }.items():
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            member.mode = 0o755 if name == "vk" else 0o644
+            archive.addfile(member, io.BytesIO(data))
+
+
 class CandidateEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -50,6 +86,13 @@ class CandidateEvidence(unittest.TestCase):
             path.write_text(identifier)
             artifacts.append({"id": identifier, "channel": identifier, "file": path.name,
                               "sha256": content_digest(path), "revision": REVISION})
+        for target, (platform, machine) in TARGETS.items():
+            path = self.root / f"{target}.tar.gz"
+            native_package(path, target)
+            artifacts.append({"id": target.replace("_", "-"), "channel": target, "file": path.name,
+                              "sha256": content_digest(path), "revision": REVISION})
+            environments.append({"id": target.replace("_", "-"), "platform": platform, "architecture": machine,
+                                 "runtime": "Rust fixture", "details": "Synthetic host"})
         self.rows = []
         bindings = {}
         both = {"issue:2625/rust:2", "issue:2625/rust:3", "issue:2630/rust:2"}
@@ -57,6 +100,10 @@ class CandidateEvidence(unittest.TestCase):
             selected = [(key, rule) for n, (key, rule) in enumerate(self.requirements.items())
                         if key in both or n % 2 == index]
             environment = environments[0]
+            if index >= 2:
+                environment = environments[index - 1]
+                selected = [(key, rule) for key, rule in self.requirements.items()
+                            if key in HOST_CASES or (key == CONTAINER_CASE and artifact["channel"] in LINUX)]
             shared = {"revision": REVISION, "artifactSha256": artifact["sha256"],
                       "environmentSha256": json_digest(environment)}
             report = {}
@@ -69,7 +116,7 @@ class CandidateEvidence(unittest.TestCase):
                     **shared, **assertion, "artifact": artifact["id"], "environment": environment["id"],
                 }
                 if key in bindings:
-                    bindings[key]["additional"] = [observation]
+                    bindings[key].setdefault("additional", []).append(observation)
                 else:
                     observation.update(id=key, scope=self.scope["rescoped"].get(key, []))
                     self.rows.append(observation)
@@ -78,7 +125,7 @@ class CandidateEvidence(unittest.TestCase):
             receipt = {"file": path.name, "sha256": write_json(path, {**shared, "results": report})}
             for key, _ in selected:
                 binding = bindings[key]
-                event = binding if binding["artifact"] == artifact["id"] else binding["additional"][0]
+                event = binding if binding["artifact"] == artifact["id"] else binding["additional"][-1]
                 event["proof"] = receipt
         self.valid = {
             "schema": 1, "repository": REPO, "milestone": 24, "revision": REVISION,
@@ -169,8 +216,40 @@ class CandidateEvidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "separate evidence required for both Mac channels"):
             self.verify(self.valid)
 
+    def test_native_host_package_and_observations(self):
+        for key in sorted(HOST_CASES | {CONTAINER_CASE}):
+            with self.subTest(key=key):
+                fixture = copy.deepcopy(self.valid)
+                row = next(item for item in fixture["results"] if item["id"] == key)
+                row["additional"].pop()
+                with self.assertRaisesRegex(ValueError, "separate evidence required"):
+                    self.verify(fixture)
+        self.valid["artifacts"].pop()
+        with self.assertRaisesRegex(ValueError, "Missing required native"):
+            self.verify(self.valid)
+
+    def test_native_observation_must_use_matching_host(self):
+        row = next(item for item in self.rows if item["id"] == "issue:2626/rust:2")
+        item = row["additional"][-1]
+        other = self.valid["environments"][0]
+        item.update(environment=other["id"], environmentSha256=json_digest(other))
+        with self.assertRaisesRegex(ValueError, "wrong platform or architecture"):
+            self.verify(self.valid)
+
+    def test_dirty_stale_or_changed_native_payload(self):
+        path = self.root / "native-test.tar.gz"
+        target = next(iter(TARGETS))
+        for changes in ({"dirtyRehearsal": True}, {"sourceRevision": "0" * 40},
+                        {"binarySha256": "0" * 64}, {"lockfileSha256": "f" * 64}):
+            with self.subTest(changes=changes):
+                native_package(path, target, **changes)
+                with self.assertRaisesRegex(ValueError, "dirty, mismatched or stale"):
+                    inspect_archive(path, target, REVISION, dict)
+        with self.assertRaisesRegex(ValueError, "wrong executable architecture"):
+            inspect_archive(path, "x86_64-apple-darwin", REVISION, dict)
+
     def test_missing_distribution_and_unknown_revision(self):
-        old = self.valid["artifacts"].pop()
+        old = self.valid["artifacts"].pop(1)
         with self.assertRaisesRegex(ValueError, "Distinct direct ZIP and Store PKG"):
             self.verify(self.valid)
         self.valid["artifacts"].append(old)

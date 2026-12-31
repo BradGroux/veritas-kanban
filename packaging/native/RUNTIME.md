@@ -26,6 +26,7 @@ Node.js, Python or shell. Optional features have separate prerequisites.
 | --- | --- |
 | Browser UI and Personal mode | Supported browser |
 | Native browser rehearsal | Local Chrome or Chromium |
+| Local Studio recording and draft recovery | Chrome, FFmpeg with libx264 and ffprobe on the operator’s desktop |
 | Reviewed Python worker | Separately installed Python runtime and approved local adapter |
 | Local coding or model provider | Separately configured and approved provider |
 | Private team proxy on a native host | Separately installed and enrolled Tailscale |
