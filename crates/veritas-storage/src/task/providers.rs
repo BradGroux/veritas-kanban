@@ -2,10 +2,12 @@
 //! content-free usage and model settings tables belong to the portable backup.
 mod models;
 mod oversight;
+mod rex;
 #[cfg(test)]
 mod tests;
 use super::*;
 pub use models::ApprovedModels;
+pub use rex::{RexOperation, RexView};
 pub(super) use models::selected as approved_snapshot;
 
 const SCHEMA: &str = "
@@ -35,6 +37,7 @@ pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError
     tx.execute_batch(SCHEMA)?;
     tx.execute_batch(models::SCHEMA)?;
     tx.execute_batch(oversight::SCHEMA)?;
+    tx.execute_batch(rex::SCHEMA)?;
     if !tx.prepare("SELECT 1 FROM pragma_table_info('native_provider_attempts') WHERE name='executor_attempt'")?.exists([])?{
         tx.execute_batch("ALTER TABLE native_provider_attempts ADD COLUMN executor_attempt TEXT;ALTER TABLE native_provider_attempts ADD COLUMN executor_session TEXT;")?;
     }

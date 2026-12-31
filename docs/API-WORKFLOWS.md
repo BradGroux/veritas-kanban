@@ -153,7 +153,7 @@ The same ticket format applies to `start`, `follow-up`, `resume`, `fork` and `ac
 
 ## Follow a local task attempt
 
-The native preview keeps the Rex viewer disabled. To compare the historical standalone behavior, use the [reference Rex qualification procedure](../standalone/README.md#rex-monitor-qualification) with disposable data. Use the same local owner session that submitted the request. Send `{"task":1}` to `POST /api/agent/attempts`. If `rex` is true, use the current attempt’s `ref` in the following request. Replace `task`, `ref` and `session` with your own values.
+On macOS, follow the [native Rex viewer setup](../crates/veritas-api/src/task/providers/README.md#local-rex-viewer) to enable local read-only status. The integration has passed a simulated terminal rehearsal. Verify your Rex installation separately. To compare the historical standalone behavior, use the [reference Rex qualification procedure](../standalone/README.md#rex-monitor-qualification) with disposable data. Use the same local owner session that submitted the request. Send `{"task":1}` to `POST /api/agent/attempts`. If `rex` is true, use the current attempt’s `ref` in the following request. Replace `task`, `ref` and `session` with your own values.
 
 ```sh
 printf '%s' '{"task":1,"ref":"CURRENT_REF","session":"session:SESSION_UUID"}' | vk api agent/monitor --stdin

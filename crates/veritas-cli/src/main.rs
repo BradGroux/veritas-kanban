@@ -102,6 +102,14 @@ fn main() -> ExitCode {
             veritas_worker::run_stdio(io::stdin().lock(), io::stdout().lock())
                 .map_err(|_| "Cannot process worker packet.")
         }
+        [command, socket, attempt] if command == "rex-viewer" => Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| "Runtime unavailable.")
+            .and_then(|runtime| {
+                let attempt = attempt.to_str().ok_or("Invalid viewer attempt.")?;
+                runtime.block_on(veritas_api::run_rex_viewer(std::path::Path::new(socket), attempt))
+            }),
         [command, flags @ ..] if command == "serve" => {
             config::parse(flags, |name| env::var_os(name)).and_then(start)
         }

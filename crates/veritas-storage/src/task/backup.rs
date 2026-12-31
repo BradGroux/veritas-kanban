@@ -237,6 +237,7 @@ fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
           OR EXISTS(SELECT 1 FROM preview_workflow_runs WHERE held<>1)
           OR EXISTS(SELECT 1 FROM native_provider_attempts)
           OR EXISTS(SELECT 1 FROM native_provider_monitors)
+          OR EXISTS(SELECT 1 FROM native_rex_views)
           OR EXISTS(SELECT 1 FROM native_provider_transfers WHERE binding IS NOT NULL OR status='Pending')",
         [],
         |row| row.get(0),

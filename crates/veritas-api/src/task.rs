@@ -13,6 +13,7 @@ mod live;
 mod media;
 mod oversight;
 mod providers;
+pub use providers::run_rex_viewer;
 mod restore;
 mod reviews;
 mod settings;
@@ -78,6 +79,7 @@ pub fn router(
         presence: live::Presence::default(),
         auth: auth::Security::default(),
     };
+    providers::start_rex(&preview);
     backups::start(&preview);
     workflows::start(&preview);
     settings::start(preview.clone());

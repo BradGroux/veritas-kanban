@@ -4,6 +4,8 @@ pub(crate) mod loopback;
 mod models;
 mod pi_adapter;
 mod rex_adapter;
+pub use rex_adapter::native::run_viewer as run_rex_viewer;
+pub(super) use rex_adapter::native::start as start_rex;
 use super::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -48,6 +50,7 @@ pub(super) struct Service {
     native_pi: Option<Arc<pi_adapter::native::Native>>,
     pi_progress: pi_adapter::Progresses,
     rex_fixture: bool,
+    native_rex: Option<Arc<rex_adapter::native::Host>>,
     monitors: rex_adapter::Monitors,
 }
 
@@ -120,6 +123,7 @@ impl Service {
         if service.native_pi_configured {
             service.native_pi = pi_adapter::native::Native::from_environment();
         }
+        service.native_rex = rex_adapter::native::Host::configured().map(Arc::new);
         service.rex_fixture = std::env::var("VERITAS_SYNTHETIC_REX").as_deref() == Ok("1");
         if !fixture_enabled && std::env::var("VERITAS_NATIVE_LOOPBACK_CHAT").as_deref() == Ok("1") {
             service.personal = configured_endpoint("MODEL");
@@ -177,6 +181,7 @@ impl Service {
             native_pi: None,
             pi_progress: pi_adapter::Progresses::default(),
             rex_fixture: false,
+            native_rex: None,
             monitors: rex_adapter::Monitors::default(),
         }
     }
@@ -190,7 +195,7 @@ impl Service {
     }
 
     pub(super) fn rex_available(&self) -> bool {
-        self.rex_fixture
+        self.rex_fixture || self.native_rex.as_ref().is_some_and(|host| host.available())
     }
 
     fn backend(&self, team: bool, engine: &str) -> Option<Backend> {

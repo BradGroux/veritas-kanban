@@ -1,0 +1,144 @@
+use super::*;
+
+pub(super) const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS native_rex_views (
+    attempt TEXT PRIMARY KEY REFERENCES native_provider_attempts(attempt) ON DELETE CASCADE,
+    terminal_session TEXT NOT NULL, checkout TEXT NOT NULL, window TEXT, block TEXT,
+    CHECK((window IS NULL) = (block IS NULL))
+) STRICT;
+";
+
+const UNAVAILABLE: Error =
+    Error::Conflict("Viewer unavailable. Check the Rex session and current attempt.");
+
+pub struct RexView {
+    pub attempt: Uuid,
+    pub workspace: Uuid,
+    pub actor: Uuid,
+    pub browser: Uuid,
+    pub task: i64,
+    pub terminal: Uuid,
+    pub checkout: String,
+    pub pane: Option<(Uuid, Uuid)>,
+    pub status: String,
+}
+
+fn read(tx: &rusqlite::Transaction<'_>, attempt: Uuid, now: i64) -> Result<RexView> {
+    let row = tx
+        .query_row(
+            "SELECT p.workspace,p.actor,p.session,p.task,p.thread,v.terminal_session,v.checkout,
+                v.window,v.block,p.status
+         FROM native_rex_views v JOIN native_provider_attempts p ON p.attempt=v.attempt
+         JOIN preview_workspace w ON w.id=p.workspace
+         JOIN preview_sessions s ON s.id=p.session AND s.actor=p.actor
+         JOIN preview_accounts a ON a.id=p.actor AND a.credential=s.credential
+         WHERE p.attempt=?1 AND a.role='owner' AND s.idle>?2 AND s.expires>?2
+         AND NOT EXISTS(SELECT 1 FROM preview_team)
+         AND p.rowid=(SELECT max(rowid) FROM native_provider_attempts
+             WHERE workspace=p.workspace AND task=p.task)",
+            params![attempt.to_string(), now],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
+                    row.get::<_, Option<String>>(7)?,
+                    row.get::<_, Option<String>>(8)?,
+                    row.get::<_, String>(9)?,
+                ))
+            },
+        )
+        .optional()?
+        .ok_or(UNAVAILABLE)?;
+    let (workspace, actor, browser, task, thread, terminal, checkout, window, block, status) = row;
+    let actor = read_uuid(actor)?;
+    check_task(tx, actor, read_uuid(thread)?, task)?;
+    let pane = window
+        .zip(block)
+        .map(|(window, block)| -> Result<_> { Ok((read_uuid(window)?, read_uuid(block)?)) })
+        .transpose()?;
+    Ok(RexView {
+        attempt,
+        workspace: read_uuid(workspace)?,
+        actor,
+        browser: read_uuid(browser)?,
+        task,
+        terminal: read_uuid(terminal)?,
+        checkout,
+        pane,
+        status,
+    })
+}
+
+pub enum RexOperation {
+    Reserve,
+    Confirm(Uuid, Uuid),
+    Read,
+}
+
+impl Store {
+    pub fn provider_rex_browser(
+        &self,
+        claim: &Access<'_>,
+        task: i64,
+        reference: &str,
+        terminal: Uuid,
+        checkout: &str,
+        operation: RexOperation,
+    ) -> Result<RexView> {
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let user = access(&tx, claim)?;
+        if user.actor.role != "owner" || tx.prepare("SELECT 1 FROM preview_team")?.exists([])? {
+            return Err(TaskError::Denied("Local viewer unavailable.").into());
+        }
+        refresh(&tx, claim.now)?;
+        let attempt = tx.query_row(
+            "SELECT attempt FROM native_provider_attempts
+             WHERE workspace=?1 AND task=?2 AND actor=?3 AND session=?4 ORDER BY rowid DESC LIMIT 1",
+             params![claim.workspace.to_string(),task,claim.actor.to_string(),user.session],
+             |row| row.get::<_,String>(0),
+        ).optional()?.ok_or(UNAVAILABLE)?;
+        if reference != format!("{:x}", Sha256::digest(attempt.as_bytes())) {
+            return Err(UNAVAILABLE);
+        }
+        let reserved = matches!(operation, RexOperation::Reserve)
+            && tx.execute(
+                "INSERT OR IGNORE INTO native_rex_views(attempt,terminal_session,checkout)
+             VALUES (?1,?2,?3)",
+                params![attempt, terminal.to_string(), checkout],
+            )? == 1;
+        let mut view = read(&tx, read_uuid(attempt.clone())?, claim.now)?;
+        if view.terminal != terminal || view.checkout != checkout {
+            return Err(UNAVAILABLE);
+        }
+        match operation {
+            RexOperation::Reserve if !reserved && view.pane.is_none() => return Err(UNAVAILABLE),
+            RexOperation::Confirm(window, block) => {
+                if tx.execute(
+                    "UPDATE native_rex_views SET window=?1,block=?2 WHERE attempt=?3 AND window IS NULL",
+                    params![window.to_string(),block.to_string(),attempt],
+                )? != 1 {
+                    return Err(UNAVAILABLE);
+                }
+                view.pane = Some((window, block));
+            }
+            _ => {}
+        }
+        tx.commit()?;
+        Ok(view)
+    }
+
+    pub fn provider_rex_peer(&self, attempt: Uuid, now: i64) -> Result<RexView> {
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        refresh(&tx, now)?;
+        let view = read(&tx, attempt, now)?;
+        tx.commit()?;
+        Ok(view)
+    }
+}

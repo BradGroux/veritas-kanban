@@ -50,3 +50,22 @@ Set `VERITAS_SYNTHETIC_REX=1` to offer the read-only fixture viewer. The local o
 - External account credentials, Mac consent and Keychain setup, a supported live Pi installation and Rex terminal resume require separate qualification. The inert executable and simulated peers do not establish live-provider availability.
 
 Run `node crates/veritas-api/src/task/providers/verify.mjs` after building the native `vk` binary with `cargo build --locked -p veritas-cli --bin vk`. The harness uses fictional input, disposable workspaces, simulated Pi and Rex peers and a loopback test model. It exercises private connection scoping, one-time callback handling, team model approval and the reviewed task save.
+
+## Local Rex viewer
+
+Rex is off by default. On macOS, set `VERITAS_NATIVE_REX=1` and configure the local host before starting the service.
+
+| Environment variable | Value |
+| --- | --- |
+| `VERITAS_NATIVE_REX_EXECUTABLE` | Canonical absolute path to the reviewed Rex CLI |
+| `VERITAS_NATIVE_REX_SHA256` | Lowercase SHA-256 of the CLI |
+| `VERITAS_NATIVE_REX_SOCKET` | Canonical path to the same-user Rex socket |
+| `VERITAS_NATIVE_REX_RELAY` | Dedicated socket path for this VERITAS instance in a canonical, same-user directory with mode `0700` |
+| `VERITAS_NATIVE_REX_WORKTREE` | Canonical path to the reviewed detached Git worktree |
+| `VERITAS_NATIVE_REX_REVISION` | Full lowercase commit ID of that checkout |
+
+Use the existing Rex installation guidance for the terminal. The host checks its window flags, the Git checkout and the local sockets. In the Personal Board, the local owner selects their current task attempt and enters the existing Rex session ID. Each attempt can open one viewer pane. The command creates the pane with `--shell=none` and runs the fixed native status viewer. The CLI cannot choose a session or run a repository script on the owner's behalf.
+
+The private relay accepts the read-only viewer from the same user. It serves fixed status text and a loopback link to the selected task. Before serving status it checks the current attempt, original browser session, terminal session, pane and reviewed checkout. The supported terminal protocol can restore the viewer process in the same pane. If the pane closes or moves, the browser loses access, or the checkout changes, the relay closes the view. Launch records survive service restart and are excluded from portable backups. If the service stops before recording the new pane, the reserved attempt stays unavailable to prevent a duplicate launch.
+
+Run `node crates/veritas-api/src/task/providers/rex_adapter/verify-rex-executable.mjs` after building `vk`. The check uses an inert terminal fixture and disposable Git worktrees. It exercises the native relay and console viewer, including reconnect, interruption and revocation. Production Rex and rich terminal rendering require separate qualification.

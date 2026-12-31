@@ -1,5 +1,6 @@
-//! Local Rex peer fixture. The endpoint cannot launch a terminal, read its
-//! contents or feed it commands. The persisted pane belongs to one attempt.
+//! The optional local Rex host opens a fixed status viewer. The in-memory
+//! fixture does not launch a terminal. Each pane belongs to one attempt.
+pub(in crate::task) mod native;
 use super::*;
 use std::{collections::BTreeMap, num::NonZeroU16, sync::Mutex};
 use veritas_worker::providers::rex;
@@ -115,17 +116,32 @@ pub(super) async fn monitor(
         return Err(MISSING_VIEW);
     }
     let command: Command = serde_json::from_value(input).map_err(|_| INVALID)?;
-    if command.reference.len() != 64 || !SESSIONS.contains(&command.session.as_str()) {
+    if command.reference.len() != 64 {
         return Err(UNAVAILABLE_VIEW);
     }
     let terminal_session = id(&command.session, "session:")?;
-    let expected = match (command.action, command.window, command.block) {
+    let expected = match (
+        command.action,
+        command.window.as_deref(),
+        command.block.as_deref(),
+    ) {
         (Action::Open, None, None) => None,
         (Action::Resume | Action::Poll | Action::Disconnect, Some(window), Some(block)) => {
-            Some((id(&window, "window:")?, id(&block, "block:")?))
+            Some((id(window, "window:")?, id(block, "block:")?))
         }
         _ => return Err(INVALID),
     };
+    if let Some(host) = preview
+        .providers
+        .native_rex
+        .as_ref()
+        .filter(|host| host.available())
+    {
+        return native::browser(host, &preview, who, command, terminal_session, expected).await;
+    }
+    if !preview.providers.rex_fixture || !SESSIONS.contains(&command.session.as_str()) {
+        return Err(UNAVAILABLE_VIEW);
+    }
     let store = preview.store.clone();
     let principal = who.principal;
     let view = provider_db(move || {
