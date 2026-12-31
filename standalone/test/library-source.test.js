@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { browserFor } from './browser-fixture.js';
 import { start } from './support.js';
+import { starters as skillStarters } from '../public/pilot-skills.js';
 
 test('Reference excerpts reject duplicates and replace only the reviewed source text', async (t) => {
   const server = await start();
@@ -133,6 +134,40 @@ test('Skill restore opens an editable draft and preserves the current edition un
   await page.getByRole('button', { name: 'Save skill', exact: true }).click();
   await page.waitForFunction(() => db.resources[0].versions.length === 2);
   assert.equal(await page.evaluate(() => db.resources[0].versions[1].body), 'Current instructions.');
+});
+
+test('Every Skill example fills the editable draft without saving it', async t => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage({ viewport: { width: 390, height: 820 }, colorScheme: 'dark' });
+  await page.goto(server.url + '/?personal');
+  await page.waitForSelector('header');
+  await page.evaluate(() => go('library', 3));
+  const newSkill = page.getByRole('button', { name: 'New skill', exact: true });
+  const menu = page.getByLabel('Skill example', { exact: true });
+  const form = page.locator('.screen form');
+  const data = async () => Object.fromEntries(await form.evaluate(form => [...new FormData(form)]));
+  const examples = [
+    { code: 'example', name: 'reviewing-release-notes' },
+    ...skillStarters,
+  ];
+  for (const example of examples) {
+    await newSkill.press('Enter');
+    assert.deepEqual(await menu.locator('option').evaluateAll(options => options.map(option => option.value)),
+      examples.map(item => item.code));
+    await menu.selectOption(example.code);
+    await page.getByRole('button', { name: 'Start with an example', exact: true }).press('Enter');
+    const { title, summary, body, examples: sample, tests } = await data();
+    assert.equal(title, example.name);
+    if (example.code !== 'example') {
+      assert.deepEqual([summary, body, sample, tests], [example.summary, example.body, example.examples, example.tests]);
+    } else assert.ok(summary && body && sample && tests);
+    assert.equal(await page.evaluate(() => (db.resources ?? []).length), 0);
+    await page.keyboard.press('Escape');
+    await form.waitFor({ state: 'hidden' });
+  }
+  assert.equal(await page.evaluate(() => (db.resources ?? []).length), 0);
 });
 
 test('Workflow import rejects invalid JSON, then requires confirmation to replace a draft', async (t) => {

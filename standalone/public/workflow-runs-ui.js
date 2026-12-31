@@ -3,9 +3,10 @@ export function scheduledRunPanel(root, workflow, context) {
   const edition = workflow.editions.at(-1);
   const timed = edition.trigger === 'manual';
   const eventTrigger = ['task', 'agent'].includes(edition.trigger);
+  const taskWatch = eventTrigger && !!context().task;
   const fromWebhook = edition.trigger === 'webhook' && !!context().webhook;
   const watchWebhook = edition.trigger === 'webhook' && !!context().watchGrant;
-  const eligible = !workflow.archived && (timed || eventTrigger || fromWebhook || watchWebhook);
+  const eligible = !workflow.archived && (timed || taskWatch || fromWebhook || watchWebhook);
   const canUseModel = session.workflowAgentModel && edition.steps.some(step => step.kind === "agent");
   const needsApproval = edition.steps.some(step => step.kind === "approval");
   const eligibleApprovers = db.accounts.filter(account => ["owner", "admin"].includes(account.role));
@@ -19,8 +20,9 @@ export function scheduledRunPanel(root, workflow, context) {
       '<div><button type="button" class="border" data-start>Run from approved receipt</button></div>' : watchWebhook ?
       '<p class="muted">Run this edition once after you approve the next eligible request from this connection.</p>' +
       '<div><button type="button" class="border" data-arm>Watch for approved webhook</button></div>' :
-      '<p class="muted">From a task, arm the workflow for the next matching change within 30 days.</p>' +
+      '<p class="muted">Watch for the next matching change on this task within 30 days.</p>' +
       '<div><button type="button" class="border" data-arm>Watch this task</button></div>') : '') +
+    (!workflow.archived && eventTrigger && !taskWatch ? '<p class="muted">Open this workflow from a task to watch it.</p>' : '') +
     '<p role="status"></p><div data-runs class="stack"></div><div><button type="button" class="border" data-refresh>Refresh runs</button></div>';
   const output = root.querySelector('[data-runs]');
   const status = root.querySelector('[role=status]');

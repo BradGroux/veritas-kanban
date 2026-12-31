@@ -2310,12 +2310,13 @@ function action(str) {
     case "openLibraryWorkflow": {
       const [, , workflowId, edition] = str.split(":");
       const record = db.workflows?.find(item => item.id === workflowId);
+      const historical = edition ? record?.editions.find(item => item.edition === Number(edition)) : undefined;
       if ((!record && (workflowId || b !== "library" || cannotEditBoard())) ||
-          (record?.archived && b !== "library")) return toast("Workflow unavailable.");
+          (record?.archived && b !== "library") || (edition && !historical)) return toast("Workflow unavailable.");
       const context = {
         source: b,
         record,
-        edition: edition ? record?.editions.find(item => item.edition === Number(edition)) : undefined,
+        edition: historical,
         task: b === "chat" ? chatContext().linkedTask?.id : b === "task" ? task()?.id : undefined,
         project: b === "chat" ? chatProject() : b === "project" ? p : undefined,
       };

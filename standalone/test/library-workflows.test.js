@@ -62,6 +62,9 @@ test('Library saves workflow editions and reopens them from each workspace surfa
   assert.equal(await page.getByLabel('Workflow name').inputValue(), 'Launch readiness');
   assert.equal(await page.locator('[data-store], [data-schedules]').count(), 0);
   await page.evaluate(() => { action('close'); action('close'); });
+  await page.evaluate(() => action('openLibraryWorkflow:history:' + db.workflows[0].id + ':999'));
+  await page.getByText('Workflow unavailable.', { exact: true }).waitFor();
+  assert.equal(await page.locator('[data-schedules]').count(), 0);
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await synced(page);
   await page.evaluate(() => action('libraryWorkflows:automation'));
@@ -71,6 +74,38 @@ test('Library saves workflow editions and reopens them from each workspace surfa
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await synced(page);
   await page.getByRole('button', { name: 'Edit workflow' }).waitFor();
+});
+
+test('Task and agent watches show a run control only when opened from a task', async t => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  await signup(page, server.url);
+  const click = name => page.getByRole('button', { name, exact: true }).click();
+  await click('New task');
+  await page.locator('.screen [name=title]').fill('Check rollout');
+  await click('Create task');
+  await synced(page);
+  const ids = await page.evaluate(() => {
+    const workflow = (trigger, name) => ({ id: crypto.randomUUID(), archived: false,
+      editions: [{ name, edition: 1, trigger, steps: [{ kind: 'result', label: 'Result', field: 'title' }] }],
+    });
+    const workflows = [workflow('task', 'Check task changes'), workflow('agent', 'Check agent results')];
+    db.workflows = workflows;
+    commit();
+    return workflows.map(({ id }) => id);
+  });
+  await synced(page);
+  for (const id of ids) {
+    await page.evaluate(id => action('openLibraryWorkflow:project:' + id), id);
+    await page.getByText('Open this workflow from a task to watch it.', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Watch this task', exact: true }).count(), 0);
+    await page.keyboard.press('Escape');
+    await page.evaluate(id => action('openLibraryWorkflow:task:' + id), id);
+    await page.getByRole('button', { name: 'Watch this task', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+  }
 });
 
 test('Board tools draft a task in Chat and wait for the normal create step', async (t) => {
