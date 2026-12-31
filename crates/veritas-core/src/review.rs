@@ -2,6 +2,8 @@
 //! chooses the current workspace, reviewer registry and principal. The caller
 //! commits all returned round updates together.
 
+mod archive;
+pub use archive::valid_archive;
 mod exchange;
 mod material;
 mod panel;

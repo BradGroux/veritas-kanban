@@ -1,0 +1,18 @@
+[
+  [
+    "export async function openPersonal() {",
+    "import { loadPersonalCore, ruleMessage, ruleResult } from \"./personal-core.js\";\nexport async function openPersonal() {\n  const personalCore = await loadPersonalCore();"
+  ],
+  [
+    "    const lastNote=update?.data?.workNotes?.at(-1);",
+    "    let graphRule, settingsRule;\n    if (personalCore && path === \"save\" && Array.isArray(update?.data?.tasks)) {\n      if (!key) update = structuredClone(update);\n      const tasks = update.data.tasks.map(task =>\n        task && typeof task === \"object\" ? {id:task.id, parent:task.parent, links:task.links} : task);\n      graphRule = await personalCore({action:\"board.links\", board:{tasks}});\n    }\n    if (personalCore && path === \"transfer-settings\" && update) {\n      update = structuredClone(update);\n      settingsRule = await personalCore({\n        action:\"settings.transfer\", actor:{id:update.actor,role:\"owner\"}, request:update,\n      });\n    }\n    const lastNote=update?.data?.workNotes?.at(-1);"
+  ],
+  [
+    "              const settings = settingsUpdate(state.accounts[0], update);",
+    "              const owner = state.accounts[0];\n              const settings = settingsRule && update.actor === owner.id && update.role === owner.role\n                ? ruleResult(settingsRule) : settingsUpdate(owner, update);"
+  ],
+  [
+    "            linkError(content) ||",
+    "            linkError(content) || ruleMessage(graphRule) ||"
+  ]
+]

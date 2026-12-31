@@ -357,8 +357,9 @@ async fn authorize_request(
     {
         return Err(INVALID);
     }
-    let personal_asset =
-        path == "/personal-worker.js" || (path == "/" && super::legacy::personal(request.uri()));
+    let personal_asset = super::assets::personal_core_path(path)
+        || path == "/personal-worker.js"
+        || (path == "/" && super::legacy::personal(request.uri()));
     if personal_asset {
         let store = preview.store.clone();
         if remote || database(move || store.preview_team()).await?.is_some() {

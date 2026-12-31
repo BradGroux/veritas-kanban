@@ -8,6 +8,7 @@ pub mod delivery;
 pub mod extract;
 pub mod library;
 pub mod migration;
+pub mod personal;
 pub mod planning;
 pub mod review;
 pub mod settings;

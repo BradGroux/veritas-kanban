@@ -62,6 +62,37 @@ export async function archives(host, owner, workspace, run) {
       const copy = path('earlier');
       assert.equal(cli('restore', file, copy).workspace, workspace);
       const doc = JSON.parse(raw);
+      // Recompute the archive checksum so these failures exercise the records.
+      const row = doc.payload.privateState.runs[0];
+      const original = row.record;
+      for (const change of [
+        (r) => {
+          r.events = [];
+        },
+        (r) => {
+          r.request.project = 999;
+        },
+        (r) => {
+          r.request.event.ready = 1;
+        },
+        (r) => {
+          r.request.watchGrant = crypto.randomUUID();
+        },
+        (r) => {
+          r.definition.steps = [];
+        },
+      ]) {
+        const record = JSON.parse(original);
+        change(record);
+        row.record = JSON.stringify(record);
+        doc.manifest.sha256 = sha(JSON.stringify(doc.payload));
+        await writeFile(damaged, JSON.stringify(doc));
+        assert.throws(() => verifyWorkspaceBackup(damaged));
+        assert.throws(() => cli('verify', damaged));
+        assert.throws(() => cli('restore', damaged, path('bad')));
+        await assert.rejects(access(path('bad')));
+      }
+      row.record = original;
       doc.payload.roomMessages[0].actor = crypto.randomUUID();
       doc.manifest.sha256 = sha(JSON.stringify(doc.payload));
       await writeFile(damaged, JSON.stringify(doc));

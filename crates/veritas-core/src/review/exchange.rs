@@ -14,7 +14,7 @@ pub struct AgentPrincipal<'a> {
     pub registered: Option<&'a Value>,
 }
 
-fn returned(input: &Value) -> Result<Value, BoardError> {
+pub(super) fn returned(input: &Value) -> Result<Value, BoardError> {
     let invalid = || invalid("Check the sealed review response.");
     if !expect_keys(
         input,

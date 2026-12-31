@@ -86,6 +86,15 @@ fn partner<'a>(ctx: &Context<'a>, actor: &'a str) -> Context<'a> {
     }
 }
 fn restored(value: &Value) -> Value {
+    assert!(valid_archive(value));
+    let mut invalid = value.clone();
+    invalid["closed"] = json!("unknown");
+    assert!(!valid_archive(&invalid));
+    if let Some((_, seal)) = invalid["seals"].as_object_mut().unwrap().iter_mut().next() {
+        seal["body"] = json!([]);
+        invalid["closed"] = value["closed"].clone();
+        assert!(!valid_archive(&invalid));
+    }
     serde_json::from_str(&value.to_string()).unwrap()
 }
 

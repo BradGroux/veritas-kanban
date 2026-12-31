@@ -39,6 +39,10 @@ pub async fn serve(request: Request) -> Response {
 
 pub async fn headers(request: Request, next: Next) -> Response {
     let path = request.uri().path();
+    let personal_wasm = personal_core_enabled()
+        && request.method() == Method::GET
+        && path == "/"
+        && super::legacy::personal(request.uri());
     let reference_route = (path.starts_with("/api/") && !path.starts_with("/api/native/"))
         || path.starts_with("/live/");
     let mut response = next.run(request).await;
@@ -48,7 +52,11 @@ pub async fn headers(request: Request, next: Next) -> Response {
     for (name, value) in [
         (
             header::CONTENT_SECURITY_POLICY,
-            "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+            if personal_wasm {
+                "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
+            } else {
+                "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
+            },
         ),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::REFERRER_POLICY, "no-referrer"),
@@ -59,4 +67,12 @@ pub async fn headers(request: Request, next: Next) -> Response {
             .insert(name, axum::http::HeaderValue::from_static(value));
     }
     response
+}
+
+fn personal_core_enabled() -> bool {
+    include_str!(concat!(env!("OUT_DIR"), "/personal-enabled")) == "1"
+}
+
+pub(crate) fn personal_core_path(path: &str) -> bool {
+    personal_core_enabled() && matches!(path, "/personal-core.js" | "/personal-core.wasm")
 }

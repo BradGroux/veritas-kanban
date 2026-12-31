@@ -206,6 +206,8 @@ The first comparison checks restart during choice and result collection, a busy 
 
 ## Compare clients and live updates
 
+See the [Personal core guide](PERSONAL-CORE.md) for the optional local WebAssembly build. The additional JavaScript and WebAssembly assets are available only in that build on a local Personal host.
+
 The [RS08 inventory](routes.json) records each route and the observed differences. A mapped handler still needs matching behavior. The operation directory describes the public contract, including operations still in development. Keep disabled providers off. These commands use disposable loopback services.
 
 ```sh

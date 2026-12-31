@@ -449,6 +449,11 @@ def compile_inventory(root=ROOT):
             {"source": anchor(root, SERVER, "const publicFiles ="), "asset": str(asset.relative_to(root)),
              "contentType": ASSET_MIME[asset.suffix[1:]], "sha256": hashlib.sha256(asset.read_bytes()).hexdigest()},
             {**source, "build": anchor(root, BUILD, "let public =")}, ("static-bytes",))
+    for extra in ("personal-core.js", "personal-core.wasm"):
+        add("GET", "/" + extra, "optional-asset", None,
+            {**source, "build": anchor(root, BUILD, '("' + extra + '",'),
+             "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation."},
+            ("additional-native", "static-bytes", "generated-worker"))
     add("GET", "/personal-worker.js", "generated-worker",
         {"source": anchor(root, SERVER, "function personalWorker("),
          "contentType": "text/javascript", "exactPath": True,
@@ -701,7 +706,7 @@ def anonymous_probes(inventory, port):
                 continue
             body = {} if test == "POST" else None
             statuses[test] = exchange(port, test, example, body=body,
-                                      fingerprint=row["kind"] in {"asset", "generated-worker"} and test == "GET")[0]
+                                      fingerprint=row["kind"] in {"asset", "generated-worker", "optional-asset"} and test == "GET")[0]
         observations[identifier] = statuses
     return observations
 

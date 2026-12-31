@@ -1025,7 +1025,7 @@
         }
       }
     },
-    "nativeBinarySha256": "6415e1e83f2a12a94b9fc8fab03381ffbe1a8075073f3953f3f3d7dd5cfad9e3",
+    "nativeBinarySha256": "f664a3cafafb98d7f2e44e797023c934e376b566c265921c19de6c9dcd60edb2",
     "perRoute": {
       "GET /": {
         "both": {
@@ -3198,8 +3198,137 @@
           }
         }
       },
+      "GET /personal-core.js": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "0402d73dca6a28558f97b368439df4801db8acca23a8daf948016f9df8a7fe63",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        }
+      },
+      "GET /personal-core.wasm": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/wasm",
+            "sha256": "63040f33eae8fb483778ca3650d4cc359d521aa6b6f89a9adc4dee82c82ea2ce",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        }
+      },
       "GET /personal-worker.js": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "c01369f3f3b70577fe056a9262a17f6b8d0a630d9f052e18458a369cf2017cb2",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
@@ -3226,7 +3355,32 @@
         }
       },
       "GET /personal.js": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "ae43a73a92b6a1192c2992f340d3425ec94f6e42b7b5ea408eaed54ad62d05fe",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
@@ -10646,7 +10800,7 @@
       "method": "GET",
       "native": {
         "handler": "health",
-        "source": "crates/veritas-api/src/lib.rs:30",
+        "source": "crates/veritas-api/src/lib.rs:38",
         "state": "additional"
       },
       "path": "/health",
@@ -11036,6 +11190,42 @@
         "sha256": "1ac32fef8f9acfa4d6c12315d5f4f179c20e448e74d61f1ef9b5f22e0d5d5591",
         "source": "standalone/server.js:104"
       }
+    },
+    {
+      "gaps": [
+        "additional-native",
+        "generated-worker",
+        "static-bytes"
+      ],
+      "kind": "optional-asset",
+      "method": "GET",
+      "native": {
+        "build": "crates/veritas-api/build.rs:64",
+        "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation.",
+        "handler": "assets::serve",
+        "source": "crates/veritas-api/src/assets.rs:21",
+        "state": "additional"
+      },
+      "path": "/personal-core.js",
+      "reference": null
+    },
+    {
+      "gaps": [
+        "additional-native",
+        "generated-worker",
+        "static-bytes"
+      ],
+      "kind": "optional-asset",
+      "method": "GET",
+      "native": {
+        "build": "crates/veritas-api/build.rs:65",
+        "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation.",
+        "handler": "assets::serve",
+        "source": "crates/veritas-api/src/assets.rs:21",
+        "state": "additional"
+      },
+      "path": "/personal-core.wasm",
+      "reference": null
     },
     {
       "gaps": [

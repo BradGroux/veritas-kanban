@@ -10,6 +10,7 @@ fn main() {
     println!("cargo:rerun-if-changed={}", worker.display());
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let source = fs::read_to_string(worker).unwrap();
+    let personal = personal_assets(&public, &out);
     let mut digest = Sha256::new();
     digest.update(&source);
     let mut names = Vec::new();
@@ -36,7 +37,11 @@ fn main() {
     digest.update("index.html");
     digest.update(fs::read(public.join("index.html")).unwrap());
     for name in names {
-        let path = public.join(&name);
+        let path = if personal && name == "personal.js" {
+            out.join("personal.js")
+        } else {
+            public.join(&name)
+        };
         let mime = match name.split_once('.').unwrap().1 {
             "html" => "text/html",
             "css" => "text/css",
@@ -54,6 +59,26 @@ fn main() {
             format!("/{name}")
         ));
     }
+    if personal {
+        for (name, mime) in [
+            ("personal-core.js", "text/javascript"),
+            ("personal-core.wasm", "application/wasm"),
+        ] {
+            let path = out.join(name);
+            assets.push(format!("/{name}"));
+            digest.update(name);
+            digest.update(fs::read(&path).unwrap());
+            code.push_str(&format!(
+                "{:?} => Some(({mime:?},include_bytes!({path:?}))),\n",
+                format!("/{name}")
+            ));
+        }
+    }
+    fs::write(
+        out.join("personal-enabled"),
+        if personal { "1" } else { "0" },
+    )
+    .unwrap();
     let revision = digest.finalize();
     // Approved asset names contain only ASCII letters, digits, dash and dot.
     let assets = assets
@@ -68,4 +93,44 @@ fn main() {
     .unwrap();
     code.push_str("_ => None }");
     fs::write(out.join("public.rs"), code).unwrap();
+}
+
+// An opt-in native build packages the locally built WebAssembly module without
+// changing the frozen standalone distribution.
+fn personal_assets(public: &std::path::Path, out: &std::path::Path) -> bool {
+    println!("cargo:rerun-if-env-changed=VERITAS_PERSONAL_WASM");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("personal");
+    println!("cargo:rerun-if-changed={}", root.display());
+    let Some(path) = env::var_os("VERITAS_PERSONAL_WASM")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+    else {
+        return false;
+    };
+    println!("cargo:rerun-if-changed={}", path.display());
+    assert!(
+        path.is_absolute(),
+        "Choose an absolute path to the local Personal WASM."
+    );
+    let wasm = fs::read(&path).expect("Read the built Personal WASM.");
+    assert!(
+        wasm.starts_with(b"\0asm\x01\0\0\0") && wasm.len() <= 4 * 1024 * 1024,
+        "Check the built Personal WASM."
+    );
+    let rules: Vec<[String; 2]> =
+        serde_json::from_slice(&fs::read(root.join("overrides.json")).unwrap())
+            .expect("Check the Personal bridge overlay.");
+    let mut source = fs::read_to_string(public.join("personal.js")).unwrap();
+    for [needle, replacement] in rules {
+        assert_eq!(
+            source.matches(&needle).count(),
+            1,
+            "The Personal bridge hook changed."
+        );
+        source = source.replacen(&needle, &replacement, 1);
+    }
+    fs::write(out.join("personal.js"), source).unwrap();
+    fs::copy(root.join("personal-core.js"), out.join("personal-core.js")).unwrap();
+    fs::write(out.join("personal-core.wasm"), wasm).unwrap();
+    true
 }

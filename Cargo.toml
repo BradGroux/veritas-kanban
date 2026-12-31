@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/veritas-core", "crates/veritas-storage", "crates/veritas-api", "crates/veritas-cli", "crates/veritas-worker"]
+members = ["crates/veritas-core", "crates/veritas-storage", "crates/veritas-api", "crates/veritas-cli", "crates/veritas-worker", "crates/veritas-browser", "crates/veritas-mac-bridge"]
 
 [workspace.package]
 version = "7.0.0"

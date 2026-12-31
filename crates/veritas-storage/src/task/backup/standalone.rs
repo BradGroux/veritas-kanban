@@ -336,6 +336,63 @@ fn history(
     Ok(())
 }
 
+fn workflow_history(row: &Value, r: &Value, people: &HashSet<&str>) -> Result<()> {
+    let request = &r["request"];
+    let event = &request["event"];
+    shape(event, "title units ready", "")?;
+    ensure(
+        event["title"].is_string() && event["units"].is_number() && event["ready"].is_boolean(),
+    )?;
+    uuid(&row["id"])?;
+    uuid(&row["workflow"])?;
+    number(&row["due"])?;
+    number(&request["due"])?;
+    for field in ["project", "task"] {
+        if let Some(n) = request.get(field) {
+            number(n)?;
+        }
+    }
+    if let Some(approver) = request.get("approver") {
+        ensure(people.contains(uuid(approver)?))?;
+    }
+    if let Some(hook) = request.get("webhook") {
+        shape(hook, "grantId job", "")?;
+        uuid(&hook["grantId"])?;
+        uuid(&hook["job"])?;
+    }
+    ensure(people.contains(uuid(&row["actor"])?)
+        && ["id","actor","workflow","status"].iter().all(|k|row[*k]==r[*k])
+        && ["id","workflow","project","approver","liveAgent"].iter().all(|k|request.get(*k)==r.get(*k))
+        && request.get("liveAgent").is_none_or(|v|v==true)
+        && number(&request["edition"])? >0
+        && r["definition"]["edition"]==request["edition"]
+        && number(&r["revision"])?>0
+        && !array(&r["events"])?.is_empty()
+        && "scheduled armed wait approval complete cancelled expired rejected failed agent dispatching uncertain".split_whitespace().any(|s|s==r["status"]))?;
+    if let Some(grant) = request.get("watchGrant") {
+        uuid(grant)?;
+        ensure(
+            r["initiation"] == "arm"
+                && r["definition"]["trigger"] == "webhook"
+                && request.get("task").is_none()
+                && request.get("project").is_some()
+                && request.get("webhook").is_none()
+                && r["watchGrant"] == *grant
+                && number(&r["watchGeneration"])? > 0,
+        )?;
+        if let Some(hook) = r.get("webhook") {
+            ensure(hook["grantId"] == *grant)?;
+            uuid(&hook["job"])?;
+            number(&r["task"])?;
+        } else {
+            ensure(r.get("task").is_none())?;
+        }
+    } else {
+        ensure(r.get("task") == request.get("task") && r.get("watchGrant").is_none())?;
+    }
+    ensure(veritas_core::workflow::simulate(&r["definition"], &r["event"], &json!([]), &[]).is_ok())
+}
+
 fn private(tx: &Transaction<'_>, id: &str, state: &Value, people: &HashSet<&str>) -> Result<()> {
     shape(
         state,
@@ -379,16 +436,7 @@ fn private(tx: &Transaction<'_>, id: &str, state: &Value, people: &HashSet<&str>
         for w in array(&r["withdrawn"])? {
             ensure(seats.contains(string(w)?))?;
         }
-        for (who, d) in r["drafts"].as_object().ok_or(INVALID)? {
-            ensure(seats.contains(who.as_str()) && d["text"].is_string() && d["version"].is_i64())?;
-        }
-        for (who, s) in r["seals"].as_object().ok_or(INVALID)? {
-            ensure(
-                seats.contains(who.as_str())
-                    && uuid(&s["receipt"]).is_ok()
-                    && number(&s["at"])? < number(&r["deadline"])?,
-            )?;
-        }
+        ensure(veritas_core::review::valid_archive(&r))?;
         tx.execute(
             "INSERT INTO preview_rounds(seq,workspace,task,id,data) VALUES(?,?,?,?,?)",
             params![seq, id, number(&row["task"])?, uuid(&row["id"])?, raw],
@@ -397,8 +445,7 @@ fn private(tx: &Transaction<'_>, id: &str, state: &Value, people: &HashSet<&str>
     for row in list(state, "runs")? {
         shape(row, "id workflow actor due status record", "")?;
         let r = parse(string(&row["record"])?)?;
-        let request = &r["request"];
-        ensure(people.contains(uuid(&row["actor"])?) && uuid(&row["workflow"]).is_ok() && number(&row["due"]).is_ok() && ["id","actor","workflow","status"].iter().all(|k|row[*k]==r[*k]) && request["id"]==r["id"] && request["workflow"]==r["workflow"] && r["definition"]["edition"]==request["edition"] && r["approver"]==request["approver"] && (r["approver"].is_null()||people.contains(uuid(&r["approver"])?)) && number(&r["revision"])?>0 && "scheduled armed wait approval complete cancelled expired rejected failed agent dispatching uncertain".split_whitespace().any(|s|s==r["status"]))?;
+        workflow_history(row, &r, people)?;
         tx.execute(
             "INSERT INTO preview_workflow_runs(id,record,due,held) VALUES(?,?,?,1)",
             params![

@@ -21,3 +21,6 @@ ryu-js = "1"
 lopdf = { version = "0.48", default-features = false, optional = true }
 roxmltree = { version = "0.21", default-features = false, features = ["std"], optional = true }
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uuid = { workspace = true, features = ["rng-getrandom"] }
