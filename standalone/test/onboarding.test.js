@@ -73,7 +73,7 @@ test("Getting started opens with the steps and About remains accessible from set
       await first.getByText("Explore demo projects").waitFor();
       await first.getByText("Browse templates").waitFor();
       assert.equal(await first.locator("h2 + ol.steps > li").count(), 3);
-      await first.getByText("Created by Brad Groux").waitFor();
+      assert.equal(await first.getByText("Created by Brad Groux").count(), 0);
       const visible = page.locator(".wordmark:visible");
       assert.equal(await visible.count(), 1);
       await aligned(visible.locator(".."));
@@ -92,7 +92,7 @@ test("Getting started opens with the steps and About remains accessible from set
         /Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy/,
       );
       assert.match(dialogText, /Veritas in actis. Truth in action./);
-      assert.match(dialogText, /Brad Groux/);
+      assert.match(dialogText, /Created by Brad Groux/);
       assert.deepEqual(
         await dialog
           .locator("a")
@@ -129,7 +129,7 @@ test("Getting started opens with the steps and About remains accessible from set
   await page.click('[data-a="tab:5"]');
   const guide = page.locator(".help-page section").first();
   await guide.locator("h2 + ol.steps").waitFor();
-  await guide.getByText("Created by Brad Groux").waitFor();
+  assert.equal(await guide.getByText("Created by Brad Groux").count(), 0);
   await aligned(guide);
   await guide.locator("[data-about]").press("Enter");
   await dialog.waitFor();

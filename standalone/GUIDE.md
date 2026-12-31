@@ -147,7 +147,7 @@ Open **Settings → Find settings**. The directory includes search terms for old
 | Completion gates | Use task checks. No global gate editor here. |
 | Document freshness | Open **Project options → Check documentation** in the project. [Review sources and follow up](../docs/v7/PROJECT-GUIDES.md#follow-up-on-missing-material). |
 | Retention & budgets | Check archive recovery and open workspace data. |
-| Backups & maintenance | Transfer settings and download your copy. Operators can verify a workspace backup and test a restore in a new directory. |
+| Backups & maintenance | On a personal board, open **Settings → Personal → Backups** to download or restore a full backup. Transfer settings and download your copy. Operators can verify a workspace backup and test a restore in a new directory. |
 | Projects & cleanup | Open Projects, task types or Library. |
 
 ## Provider and release limits

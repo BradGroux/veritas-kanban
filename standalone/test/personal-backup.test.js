@@ -23,7 +23,8 @@ test("backup warns about and preserves an autosaved task draft before creation",
   await settings.goto(host.url + "/?personal");
   await settings.waitForSelector("header");
   await synced(settings);
-  await settings.evaluate(() => visitSettings("maintenance", ""));
+  await settings.getByRole("button", { name: "Settings", exact: true }).click();
+  await settings.getByRole("button", { name: "Backups", exact: true }).click();
   await settings.waitForSelector("vk-backup input");
   assert.match(await settings.locator("vk-backup").innerText(), /task draft/);
   const download = settings.waitForEvent("download");
@@ -113,7 +114,8 @@ test("personal backup restores saved work offline, preserves history and protect
   await dest.evaluate(() => go("settings", 6));
   await dest.click("[data-history] summary");
   assert.match(await dest.innerText("[data-history]"), /Upgrading from 6.4/);
-  await settings(dest);
+  await dest.getByRole("button", { name: "Personal", exact: true }).click();
+  await dest.getByRole("button", { name: "Backups", exact: true }).click();
   await dest.setInputFiles("vk-backup input", file);
   await dest.waitForSelector("vk-backup button.primary:visible");
   await Promise.all([
@@ -232,4 +234,41 @@ test("Personal backups reject incomplete tasks even with a matching checksum", a
     { resourceArchive: [{ item: null, links: [] }] },
     { tasks: [{ ...task, procedure: { ...original, allowed: [null] } }] },
   ]) await rejectBoard({ ...library, ...change });
+});
+
+test("Personal and System expose full backup and restore without a settings search", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const width of [320, 1180]) {
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    page.setDefaultTimeout(5000);
+    await page.goto(host.url + "/?personal");
+    await page.waitForSelector("header");
+    await synced(page);
+    const sidebar = async (action) => {
+      if (width <= 1000) await page.click("header [data-a=menu]");
+      await page.click(`aside [data-a="${action}"]`);
+    };
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    for (const dark of [false, true]) {
+      if (await page.evaluate(() => db.dark) !== dark) {
+        await sidebar("theme");
+        await synced(page);
+      }
+      await sidebar("go:settings");
+      for (const entry of ["Backups", "System"]) {
+        await button("Personal").click();
+        const box = await button("Backups").boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width);
+        await button(entry).click();
+        await button("Download personal backup").waitFor();
+        assert.equal(await page.locator("vk-backup input").count(), 1);
+        assert.equal(await page.locator("#settings-search").count(), 0);
+        assert.match(await page.locator("main").innerText(), /partial export/);
+      }
+    }
+    await page.close();
+  }
 });

@@ -141,16 +141,17 @@ export function openImport(initial, migrate = false) {
       raw.closest("label").hidden =
         true;
     file.accept = ".json";
+    file.closest("label").firstChild.textContent = "Export file (tasks.json)";
     file
       .closest("label")
       .insertAdjacentHTML(
         "afterend",
-        '<label class="field">Backup report (required to import)<input name="inventory" type="file" accept=".json"></label><label class="field">Original attachment files (optional, up to 256 KiB each)<input name="attachments" type="file" multiple></label>',
+        '<label class="field">Backup report (rehearsal.json, required to import)<input name="inventory" type="file" accept=".json"></label><label class="field">Original attachment files (optional, up to 256 KiB each)<input name="attachments" type="file" multiple></label>',
       );
     find("[name=inventory]").onchange = reset;
     find("[name=attachments]").onchange = reset;
     find("#sources .muted").textContent =
-      "Choose data/sqlite/tasks.json (up to 64 MiB) to preview on this device. To import, add rehearsal.json from the 6.4 backup check. Keep the original database and files.";
+      "Choose data/sqlite/tasks.json (up to 64 MiB) from your 6.4 export. Add rehearsal.json from the backup check before importing. Preview shows the changes without saving them.";
   }
   let source,
     request,

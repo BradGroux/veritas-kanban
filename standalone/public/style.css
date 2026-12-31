@@ -2671,12 +2671,12 @@ body:has(.draft-failure, dialog[data-save-failure][open]) #save-status { display
 }
 
 /* Keep one visible wordmark when the welcome header or rail already shows it. */
-.guide-credit { margin-top: 16px; gap: 14px }
+.guide-brand { margin-top: var(--space-16) }
 @media (min-width: 1001px) {
-  aside:not(.collapsed) ~ main .guide-credit .brand-link { display: none }
+  aside:not(.collapsed) ~ main .guide-brand { display: none }
 }
 @media (min-width: 431px) and (max-width: 1000px) {
-  header.welcome ~ * .guide-credit .brand-link { display: none }
+  header.welcome ~ * .guide-brand { display: none }
 }
 @media (max-width: 430px) {
   header.welcome .mobile-brand { display: none }

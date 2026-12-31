@@ -46,7 +46,7 @@ Leave the earlier app and database intact. Read the [migration runbook](https://
 
 ## Move a personal board to another device
 
-Open **Settings → Find settings → Backups & maintenance**. Choose **Download personal backup**. Keep the file private. It’s unencrypted and can include a task draft even if you never chose Create task. Finish saving other edits before you download.
+On your personal board, open **Settings → Personal → Backups**. You can also open **Settings → System**. Choose **Download personal backup**. Keep the file private. It’s unencrypted and can include a task draft even if you never chose Create task. Finish saving other edits before you download.
 
 If your tasks have linked recordings, the backup includes the videos and their guides in one .vkbackup file. Otherwise you get a JSON file. A separate **Recording backup** covers visible task recordings on the same board. Use the personal backup to move to another Mac.
 
