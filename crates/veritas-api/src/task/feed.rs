@@ -1,12 +1,55 @@
+mod readers;
+
+pub(super) use readers::{Readers, reader};
+
 use axum::{
+    Json,
     extract::{Query, State, rejection::QueryRejection},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use veritas_storage::task::feed::FeedError;
 
-use super::{ApiError, INVALID, Preview, SIGN_IN, UNAVAILABLE, auth, now, validate_request};
+use super::{
+    ApiError, INVALID, Preview, Reply, SIGN_IN, UNAVAILABLE, actor, auth, now, validate_request,
+};
+
+const VERSION: ApiError = ApiError(StatusCode::NOT_ACCEPTABLE, "Use connection version 1.");
+
+pub(super) async fn capabilities(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
+    let workspace = validate_request(&preview, &headers).await?;
+    if headers.contains_key("x-veritas-reader") {
+        tokio::task::spawn_blocking(move || {
+            preview
+                .readers
+                .request(&preview.store, workspace, &headers, |_, _, _, _| Ok(()))
+        })
+        .await
+        .map_err(|_| UNAVAILABLE)??;
+    } else {
+        let hash = auth::cookie_hash(&headers, workspace).ok_or(SIGN_IN)?;
+        let current = actor(&preview, &hash).await?.ok_or(SIGN_IN)?;
+        if headers
+            .get("x-veritas-user")
+            .is_none_or(|id| id != current.id.to_string().as_str())
+        {
+            return Err(SIGN_IN);
+        }
+        if headers
+            .get("x-veritas-connection-version")
+            .is_none_or(|version| version != "1")
+        {
+            return Err(VERSION);
+        }
+    }
+    Ok(Json(json!({
+        "version": 1, "workspace": workspace, "direction": "read",
+        "caller": ["changes.read"], "subscriber": [], "worker": [], "reviewer": [],
+        "changes": {"path": "/api/changes", "maxPage": 200}
+    })))
+}
 
 impl From<FeedError> for ApiError {
     fn from(error: FeedError) -> Self {
@@ -39,21 +82,29 @@ pub(super) async fn changes(
         .get("x-veritas-connection-version")
         .is_some_and(|version| version != "1")
     {
-        return Err(ApiError(
-            StatusCode::NOT_ACCEPTABLE,
-            "Use connection version 1.",
-        ));
+        return Err(VERSION);
     }
-    let hash = auth::cookie_hash(&headers, workspace).ok_or(SIGN_IN)?;
-    let requested_actor = headers
-        .get("x-veritas-user")
-        .map(|actor| actor.to_str().unwrap_or("invalid"))
-        .map(str::to_owned);
-    let Query(query) = query.map_err(|_| INVALID)?;
+    let request_headers = headers.clone();
     let page = tokio::task::spawn_blocking(move || {
-        preview
+        if request_headers.contains_key("x-veritas-reader") {
+            return preview.readers.request(
+                &preview.store,
+                workspace,
+                &request_headers,
+                |store, session, authority, at| {
+                    let Query(query) = query.map_err(|_| INVALID)?;
+                    readers::granted_page(store, session, authority, at, query)
+                },
+            );
+        }
+        let hash = auth::cookie_hash(&request_headers, workspace).ok_or(SIGN_IN)?;
+        let requested_actor = request_headers
+            .get("x-veritas-user")
+            .map(|actor| actor.to_str().unwrap_or("invalid"));
+        let Query(query) = query.map_err(|_| INVALID)?;
+        Ok(preview
             .store
-            .preview_feed(&hash, now(), requested_actor.as_deref(), query)
+            .preview_feed(&hash, now(), requested_actor, query)?)
     })
     .await
     .map_err(|_| UNAVAILABLE)??;
@@ -114,6 +165,8 @@ mod tests {
             store: store.clone(),
             workspace: Arc::new(OnceCell::new()),
             save_limit: 8 * 1024 * 1024,
+            presence: Default::default(),
+            readers: Default::default(),
             auth: Default::default(),
             commits,
         };

@@ -3,9 +3,12 @@
 pub mod collaboration;
 mod commands;
 pub mod feed;
+pub mod git;
 pub mod jobs;
 mod plans;
 mod reports;
+pub mod reviews;
+pub mod settings;
 pub use commands::Command;
 use veritas_core::board;
 mod records;
@@ -130,7 +133,25 @@ pub struct History {
     pub more: bool,
 }
 
+pub type PresenceSnapshot = (Vec<Option<Actor>>, Option<Value>);
 impl Store {
+    /// Use one read snapshot for membership and board visibility in a pulse.
+    pub fn preview_presence(
+        &self,
+        sessions: &[String],
+        now: i64,
+    ) -> Result<PresenceSnapshot, TaskError> {
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let tx = db.transaction()?;
+        let actors = sessions
+            .iter()
+            .map(|hash| session(&tx, hash, now))
+            .collect::<Result<Vec<_>, _>>()?;
+        let board = records::read(&tx)?;
+        tx.commit()?;
+        Ok((actors, board))
+    }
+
     /// Prepare the preview schema and return its persistent workspace identity.
     pub fn preview_workspace(&self) -> Result<Uuid, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
@@ -146,9 +167,18 @@ impl Store {
         )?;
         records::initialize(&tx)?;
         identity::initialize(&tx)?;
+        // Migrate after the original owner table and its journal have been rebuilt.
+        if !tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('preview_journal') WHERE name='origin')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )? {
+            tx.execute_batch("ALTER TABLE preview_journal ADD COLUMN origin TEXT NOT NULL DEFAULT 'human' CHECK(origin IN ('human','system','agent'))")?;
+        }
         team::initialize(&tx)?;
         collaboration::initialize(&tx)?;
         jobs::initialize(&tx)?;
+        reviews::initialize(&tx)?;
         if tx.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))? < VERSION {
             tx.pragma_update(None, "user_version", VERSION)?;
         }
@@ -287,8 +317,14 @@ impl Store {
         let people = commands::people(&users);
         let scope = plans::Scope::read(&tx, &users)?;
         let planning = matches!(&input,Edit::Command(command) if matches!(command.body["action"].as_str(),Some("apply-plan"|"undo-plan")));
+        let evidence = matches!(&input, Edit::Git(..));
         let validated_by_command = !planning && matches!(&input, Edit::Command(_));
         let (mut board, mut prefs, next_name) = match input {
+            Edit::Git(edit, _) => (
+                edit.apply(&tx, &current, old_board.as_ref(), now)?,
+                old_prefs,
+                name.clone(),
+            ),
             Edit::Command(command) => {
                 if !veritas_core::access::allowed(&current.role, "edit") {
                     return Err(TaskError::Denied("Editing access required."));
@@ -325,6 +361,12 @@ impl Store {
                 )
             }
         };
+        if !evidence {
+            git::protect(old_board.as_ref(), &board)?;
+        }
+        if let Some(previous) = &old_board {
+            reviews::check(&tx, previous, &board, &users, &actor_id, now)?;
+        }
         if !validated_by_command {
             board::validate(old_board.as_ref(), &mut board, &people, current.slot, now)?;
         }
@@ -453,7 +495,7 @@ impl Store {
             |row| row.get(0),
         ).optional()?.ok_or(TaskError::Unauthenticated)?;
         let mut statement = tx.prepare(
-            "SELECT seq, revision, actor, at, created, delta FROM preview_journal
+            "SELECT seq, revision, actor, at, created, delta, origin FROM preview_journal
              WHERE task = ?1 AND seq < ?2 ORDER BY seq DESC LIMIT 51",
         )?;
         let mut results = statement.query(params![task, before])?;
@@ -468,7 +510,7 @@ impl Store {
                 "seq": row.get::<_, i64>(0)?, "revision": row.get::<_, i64>(1)?, "task": task,
                 "actor": row.get::<_, String>(2)?, "at": row.get::<_, i64>(3)?,
                 "created": row.get::<_, bool>(4)?, "delta": decode_json(&row.get::<_, String>(5)?)?,
-                "origin": "human",
+                "origin": row.get::<_,String>(6)?,
             }));
         }
         Ok(History {

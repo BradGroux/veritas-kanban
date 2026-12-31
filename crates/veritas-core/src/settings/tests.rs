@@ -1,0 +1,168 @@
+use super::*;
+
+fn millis(utc: &str) -> i64 {
+    utc.parse::<jiff::Timestamp>().unwrap().as_millisecond()
+}
+
+fn schedule(board: &mut Value, kind: &str, first: i64, extra: Value) {
+    let mut request = json!({
+        "action":"add","project":0,"kind":kind,"title":"Review","frequency":"daily","next":first
+    });
+    request
+        .as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    let id = Uuid::from_u128(1 + board["recurring"].as_array().map_or(0, Vec::len) as u128);
+    configure(board, &request, 0, first, id).unwrap();
+}
+
+use uuid::Uuid;
+
+#[test]
+fn personal_transfer_validates_exact_groups_and_confirms_role() {
+    let mut choices = defaults();
+    choices["highlight"] = json!(2);
+    choices["boardDefaults"]["layout"] = json!("list");
+    let mut request = json!({
+        "actor":"person","role":"viewer","operation":"import","confirmed":true,
+        "file":{"format":"veritas-settings","version":1,"settings":choices}
+    });
+    assert_eq!(transfer("person", "viewer", &request), Ok(choices));
+    assert_eq!(
+        transfer("person", "member", &request).unwrap_err().status,
+        403
+    );
+    request["file"]["settings"]["boardDefaults"]["privateDraft"] = json!("secret");
+    assert_eq!(
+        transfer("person", "viewer", &request).unwrap_err().status,
+        400
+    );
+    request["operation"] = json!("reset");
+    request["file"] = Value::Null;
+    assert_eq!(
+        transfer("person", "viewer", &request).unwrap_err().status,
+        400
+    );
+    request.as_object_mut().unwrap().remove("file");
+    assert_eq!(transfer("person", "viewer", &request), Ok(defaults()));
+}
+
+#[test]
+fn chicago_clock_matches_spring_gap_and_autumn_fold() {
+    let roles = ["owner".to_string()];
+    let mut board = json!({"projects":["Trial"],"tasks":[],"messages":[]});
+    schedule(
+        &mut board,
+        "task",
+        millis("2026-03-07T08:30Z"),
+        json!({"zone":"America/Chicago"}),
+    );
+    for instant in [
+        "2026-03-07T08:30Z",
+        "2026-03-08T08:30Z",
+        "2026-03-09T07:30Z",
+    ] {
+        let at = millis(instant);
+        assert_eq!(board["recurring"][0]["next"], at);
+        assert!(run_due(&mut board, &roles, at).unwrap());
+        assert!(!run_due(&mut board, &roles, at).unwrap());
+    }
+    assert_eq!(
+        board["tasks"][0]["events"][0][2],
+        "2026-03-09T07:30:00.000Z"
+    );
+    let mut board = json!({"projects":["Trial"],"tasks":[],"messages":[]});
+    schedule(
+        &mut board,
+        "task",
+        millis("2026-10-31T06:30Z"),
+        json!({
+            "zone":"America/Chicago","until":millis("2026-11-02T06:00Z")
+        }),
+    );
+    assert!(run_due(&mut board, &roles, millis("2026-10-31T06:30Z")).unwrap());
+    assert_eq!(board["recurring"][0]["next"], millis("2026-11-01T06:30Z"));
+    assert!(run_due(&mut board, &roles, millis("2026-11-01T06:30Z")).unwrap());
+    assert!(!run_due(&mut board, &roles, millis("2026-11-01T07:30Z")).unwrap());
+    assert_eq!(board["recurring"][0]["paused"], true);
+}
+
+#[test]
+fn skipped_runs_keep_budget_and_queue_requires_a_falling_sample() {
+    let mut board = json!({"projects":["Trial"],"tasks":[],"messages":[]});
+    let first = millis("2026-05-07T10:00Z");
+    let roles = ["admin".to_string()];
+    schedule(
+        &mut board,
+        "task",
+        first,
+        json!({"overlap":"skip","missed":"skip","budget":2}),
+    );
+    schedule(&mut board, "queue", first, json!({"stage":0,"threshold":1}));
+    assert!(run_due(&mut board, &roles, first + 60_000).unwrap());
+    assert_eq!(board["recurring"][0]["budget"], 2);
+    assert!(board["tasks"].as_array().unwrap().is_empty());
+    let next = board["recurring"][0]["next"].as_i64().unwrap();
+    assert!(run_due(&mut board, &roles, next).unwrap());
+    assert_eq!(board["recurring"][0]["budget"], 1);
+    assert_eq!(board["messages"], json!([]));
+    assert!(run_due(&mut board, &roles, next).unwrap());
+    assert!(!run_due(&mut board, &roles, next).unwrap());
+    assert_eq!(board["messages"].as_array().unwrap().len(), 1);
+    let due = board["recurring"][0]["next"].as_i64().unwrap();
+    assert!(run_due(&mut board, &roles, due).unwrap());
+    assert_eq!(board["recurring"][0]["budget"], 1);
+    assert_eq!(
+        board["recurring"][0]["receipt"]["result"],
+        "Skipped while the previous task is open"
+    );
+    board["tasks"][0]["s"] = json!(3);
+    assert!(run_due(&mut board, &roles, due).unwrap());
+    assert_eq!(board["recurring"][1]["triggered"], false);
+    assert!(run_due(&mut board, &["viewer".to_string()], due).unwrap());
+    assert!(
+        board["recurring"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|rule| rule["paused"] == true)
+    );
+    assert!(!run_due(&mut board, &roles, due).unwrap());
+}
+
+#[test]
+fn combined_update_keeps_private_text_out_and_honors_project_scope() {
+    let at = millis("2026-06-12T10:00Z");
+    let mut board = json!({
+        "projects":["Trial","Launch","Other"],"messages":[],
+        "tasks":[{"id":1,"p":0,"s":2,"costCents":105,"title":"private"},
+            {"id":2,"p":1,"s":2,"costCents":0,"block":"private"},
+            {"id":3,"p":2,"s":2,"costCents":900},{"id":4,"p":1,"s":0}]
+    });
+    let roles = ["owner".to_string()];
+    schedule(
+        &mut board,
+        "update",
+        at,
+        json!({"include":[1],"audience":"Leadership","days":7}),
+    );
+    assert!(run_due(&mut board, &roles, at).unwrap());
+    let task = &board["tasks"][0];
+    assert_eq!(
+        task["links"],
+        json!([{"v":1,"kind":"related","target":1},{"v":1,"kind":"related","target":2}])
+    );
+    let text = task["output"].as_str().unwrap();
+    for phrase in [
+        "Combined totals for 2 projects",
+        "2 awaiting review",
+        "USD 1.05",
+        "unknown costs · 1",
+    ] {
+        assert!(text.contains(phrase), "{text}");
+    }
+    assert!(!text.contains("private"));
+    board["archived"] = json!([1]);
+    assert!(run_due(&mut board, &roles, at).unwrap());
+    assert_eq!(board["recurring"][0]["paused"], true);
+}

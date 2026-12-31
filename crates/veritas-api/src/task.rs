@@ -5,9 +5,12 @@ mod auth;
 mod board;
 mod collaboration;
 mod feed;
+mod host;
 mod jobs;
 mod live;
 mod restore;
+mod reviews;
+mod settings;
 mod tokens;
 
 use std::{
@@ -39,6 +42,8 @@ struct Preview {
     save_limit: usize,
     workspace: Arc<OnceCell<Uuid>>,
     commits: watch::Sender<()>,
+    readers: feed::Readers,
+    presence: live::Presence,
     auth: auth::Security,
 }
 
@@ -57,11 +62,23 @@ pub fn router(
         save_limit,
         workspace: Arc::new(OnceCell::new()),
         commits,
+        readers: feed::Readers::default(),
+        presence: live::Presence::default(),
         auth: auth::Security::default(),
     };
+    settings::start(preview.clone());
     Router::new()
+        .merge(settings::routes())
         .merge(collaboration::routes())
         .merge(board::routes())
+        .route("/api/connections/capabilities", get(feed::capabilities))
+        .route("/api/connections/reader", post(feed::reader))
+        .route("/api/tailscale", post(host::tailscale))
+        .route("/api/git", post(host::git))
+        .route("/api/migration-receipt", post(restore::receipt))
+        .route("/api/operations", get(operations))
+        .route("/api/reviews", post(reviews::human))
+        .route("/api/connections/reviewer", post(reviews::agent))
         .route("/api/native/jobs", post(jobs::owner))
         .route("/api/native/worker", post(jobs::worker))
         .route("/api/state", get(state))
@@ -179,6 +196,9 @@ fn validate_origin(
         .get(header::HOST)
         .and_then(|value| value.to_str().ok());
     let is_remote = remote(preview, headers);
+    let localhost = preview
+        .origin
+        .replacen("http://127.0.0.1:", "http://localhost:", 1);
     let origin = if is_remote {
         if headers.get_all("x-forwarded-proto").iter().count() != 1
             || headers
@@ -199,10 +219,13 @@ fn validate_origin(
                 "Configure the team host before connecting through a proxy.",
             ));
         }
-        if host != Some(preview.origin.strip_prefix("http://").ok_or(UNAVAILABLE)?) {
+        if host == Some(preview.origin.strip_prefix("http://").ok_or(UNAVAILABLE)?) {
+            preview.origin.as_str()
+        } else if host == Some(localhost.strip_prefix("http://").ok_or(UNAVAILABLE)?) {
+            localhost.as_str()
+        } else {
             return Err(ApiError(StatusCode::FORBIDDEN, "Unrecognized origin."));
         }
-        preview.origin.as_str()
     };
     if headers.get_all(header::ORIGIN).iter().count() > 1 {
         return Err(ApiError(StatusCode::FORBIDDEN, "Unrecognized origin."));
@@ -222,11 +245,16 @@ async fn authorize_request(
 ) -> Result<Response, ApiError> {
     let headers = request.headers();
     let path = request.uri().path();
-    let upgrade = path.starts_with("/live/");
+    let upgrade = path.starts_with("/live/") && headers.contains_key(header::UPGRADE);
+    let retired = request.method() == Method::POST
+        && path
+            .strip_prefix("/api/automation/")
+            .and_then(|s| s.strip_suffix("/complete"))
+            .is_some_and(|id| !id.is_empty() && !id.contains('/'));
     validate_origin(
         &preview,
         headers,
-        upgrade || request.method() == Method::POST,
+        upgrade || (!retired && request.method() == Method::POST),
     )?;
     let remote = remote(&preview, headers);
     if headers.contains_key(header::AUTHORIZATION)
@@ -245,8 +273,8 @@ async fn authorize_request(
             "Caller grants require the local caller endpoint.",
         ),
     ] {
-        if name == "x-veritas-worker"
-            && path == "/api/native/worker"
+        if ((name == "x-veritas-worker" && path == "/api/native/worker")
+            || (name == "x-veritas-reviewer" && path == "/api/connections/reviewer"))
             && !remote
             && request.method() == Method::POST
             && request.uri().query().is_none()
@@ -275,17 +303,21 @@ async fn authorize_request(
     if path.starts_with("/api/") && request.uri().query().is_some() && path != "/api/changes" {
         return Err(UNKNOWN);
     }
-    if request.method() == Method::POST
-        && path
-            .strip_prefix("/api/automation/")
-            .and_then(|s| s.strip_suffix("/complete"))
-            .is_some_and(|id| !id.is_empty() && !id.contains('/'))
-    {
+    if retired {
         validate_request(&preview, headers).await?;
         return Err(ApiError(
             StatusCode::GONE,
             "VERITAS 7 retired task-only completion. Do not retry. Check the original attempt with agent/status or finish on the 6.4 host.",
         ));
+    }
+    if request.method() == Method::POST
+        && path.starts_with("/api/")
+        && (headers.get_all(header::CONTENT_TYPE).iter().count() != 1
+            || headers
+                .get(header::CONTENT_TYPE)
+                .is_none_or(|v| v != "application/json"))
+    {
+        return Err(INVALID);
     }
     let personal_asset =
         path == "/personal-worker.js" || (path == "/" && super::legacy::personal(request.uri()));
@@ -489,7 +521,11 @@ async fn personal(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
     Ok(Json(json!({"available":true})))
 }
 
-async fn save(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
+async fn save(
+    State(preview): State<Preview>,
+    headers: HeaderMap,
+    body: Input,
+) -> Result<Response, ApiError> {
     let workspace = validate_request(&preview, &headers).await?;
     let body = input(body, workspace, preview.save_limit)?;
     let (actor, hash) = authorize(&preview, &headers, workspace).await?;
@@ -507,11 +543,23 @@ async fn save(State(preview): State<Preview>, headers: HeaderMap, body: Input) -
         data: body.get("data").ok_or(INVALID)?.clone(),
     };
     let store = preview.store.clone();
-    let receipt = database(move || store.preview_save(actor.id, &hash, now(), save)).await?;
+    let receipt =
+        match tokio::task::spawn_blocking(move || store.preview_save(actor.id, &hash, now(), save))
+            .await
+            .map_err(|_| UNAVAILABLE)?
+        {
+            Ok(receipt) => receipt,
+            Err(TaskError::Board(code, message)) => {
+                return Ok((
+                    StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_REQUEST),
+                    Json(json!({"error":message})),
+                )
+                    .into_response());
+            }
+            Err(other) => return Err(other.into()),
+        };
     restore::notify(&preview).await;
-    Ok(Json(
-        json!({"revision":receipt.revision,"version":receipt.version}),
-    ))
+    Ok(Json(json!({"revision":receipt.revision,"version":receipt.version})).into_response())
 }
 
 async fn history(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
@@ -532,6 +580,26 @@ async fn history(State(preview): State<Preview>, headers: HeaderMap, body: Input
     Ok(Json(
         json!({"revision":result.revision,"rows":result.rows,"more":result.more}),
     ))
+}
+
+async fn operations(
+    State(preview): State<Preview>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let workspace = validate_request(&preview, &headers).await?;
+    let hash = auth::cookie_hash(&headers, workspace).ok_or(SIGN_IN)?;
+    let member = actor(&preview, &hash).await?.ok_or(SIGN_IN)?;
+    if headers
+        .get("x-veritas-user")
+        .is_none_or(|v| v != member.id.to_string().as_str())
+    {
+        return Err(SIGN_IN);
+    }
+    Ok((
+        [(header::CONTENT_TYPE, "application/json")],
+        include_str!("task/operations.json"),
+    )
+        .into_response())
 }
 
 #[cfg(test)]

@@ -15,6 +15,7 @@ veritas-storage = { path = "crates/veritas-storage" }
 veritas-api = { path = "crates/veritas-api" }
 axum = { version = "0.8", features = ["json", "ws"] }
 tokio = { version = "1", features = ["full"] }
+libc = "0.2"
 rusqlite = { version = "0.44", features = ["bundled", "backup"] }
 tempfile = "3"
 serde_json = { version = "1", features = ["preserve_order"] }

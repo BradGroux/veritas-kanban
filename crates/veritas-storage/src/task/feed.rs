@@ -3,6 +3,7 @@
 use rusqlite::{OpenFlags, params};
 use serde::Serialize;
 use time::{Date, OffsetDateTime, PrimitiveDateTime, format_description::well_known::Iso8601};
+use uuid::Uuid;
 
 use super::{MAX_NUMBER, TaskError, decode_json, session};
 use crate::{Error, Store};
@@ -145,7 +146,32 @@ fn cursor_position(cursor: &str, prefix: &str, tail: i64) -> Result<i64, FeedErr
     Ok(position)
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReaderAuthority {
+    pub actor: Uuid,
+    pub epoch: String,
+}
+
 impl Store {
+    /// Return the exact owner credential and stream generation behind a grant.
+    pub fn preview_reader_authority(
+        &self,
+        session_hash: &str,
+        now: i64,
+    ) -> Result<Option<ReaderAuthority>, TaskError> {
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let tx = db.transaction()?;
+        let Some(owner) = session(&tx, session_hash, now)?.filter(|actor| actor.role == "owner")
+        else {
+            return Ok(None);
+        };
+        let epoch = tx.query_row("SELECT epoch FROM preview_stream", [], |row| row.get(0))?;
+        Ok(Some(ReaderAuthority {
+            actor: owner.id,
+            epoch,
+        }))
+    }
+
     /// Read an authorized page from one SQLite snapshot, in commit order.
     /// The cursor identifies a workspace and stream position, never a principal.
     pub fn preview_feed(
@@ -155,19 +181,47 @@ impl Store {
         requested_actor: Option<&str>,
         params: Vec<(String, String)>,
     ) -> Result<ChangePage, FeedError> {
+        self.read_feed(session_hash, now, requested_actor, None, params)
+    }
+
+    /// Revalidate both the owner's session and the grant epoch in the same
+    /// read snapshot as the journal page.
+    pub fn preview_reader_feed(
+        &self,
+        session_hash: &str,
+        now: i64,
+        authority: &ReaderAuthority,
+        params: Vec<(String, String)>,
+    ) -> Result<ChangePage, FeedError> {
+        self.read_feed(session_hash, now, None, Some(authority), params)
+    }
+
+    fn read_feed(
+        &self,
+        session_hash: &str,
+        now: i64,
+        requested_actor: Option<&str>,
+        grant: Option<&ReaderAuthority>,
+        params: Vec<(String, String)>,
+    ) -> Result<ChangePage, FeedError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let tx = db.transaction()?;
         let actor = session(&tx, session_hash, now)?.ok_or(FeedError::Unauthenticated)?;
         if requested_actor.is_some_and(|id| !id.is_empty() && id != actor.id.to_string()) {
             return Err(FeedError::AccountChanged);
         }
-        let query = FeedQuery::parse(params)?;
         let (workspace, epoch) = tx.query_row(
             "SELECT preview_workspace.id, preview_stream.epoch
              FROM preview_workspace CROSS JOIN preview_stream",
             [],
             |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
         )?;
+        if grant.is_some_and(|grant| {
+            grant.actor != actor.id || actor.role != "owner" || grant.epoch != epoch
+        }) {
+            return Err(FeedError::Unauthenticated);
+        }
+        let query = FeedQuery::parse(params)?;
         let prefix = format!("{workspace}.{epoch}.");
         let mut position = 0;
         if let Some(cursor) = query.cursor.as_ref() {

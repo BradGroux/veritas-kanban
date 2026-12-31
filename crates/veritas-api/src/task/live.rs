@@ -1,40 +1,68 @@
-use std::time::Duration;
+mod presence;
+
+use std::{sync::Arc, time::Duration};
 
 use axum::{
     extract::{
         Path, State, WebSocketUpgrade,
-        ws::{CloseFrame, Message, WebSocket},
+        ws::{CloseFrame, Message, WebSocket, rejection::WebSocketUpgradeRejection},
     },
-    http::{HeaderMap, StatusCode},
-    response::Response,
+    http::{HeaderMap, StatusCode, Uri, header},
+    response::{IntoResponse, Response},
 };
 use serde_json::{Value, json};
 use tokio::time::{self, Instant, MissedTickBehavior};
 
-use super::{Actor, ApiError, Preview, Snapshot, actor, auth, snapshot, validate_request};
+use super::{Actor, ApiError, Preview, actor, auth, snapshot, validate_request};
+pub(super) use presence::Presence;
 
-const DENIED: ApiError = ApiError(StatusCode::FORBIDDEN, "Invalid live connection.");
+const CHECK_INTERVAL: Duration = Duration::from_secs(1);
+const PULSE_LIFETIME: Duration = Duration::from_secs(35);
+const SEND_LIMIT: Duration = Duration::from_secs(1);
 
 pub(super) async fn connect(
     State(preview): State<Preview>,
     Path(requested): Path<String>,
+    uri: Uri,
     headers: HeaderMap,
-    upgrade: WebSocketUpgrade,
-) -> Result<Response, ApiError> {
-    let workspace = validate_request(&preview, &headers)
-        .await
-        .map_err(|_| DENIED)?;
-    if requested != workspace.to_string() {
-        return Err(DENIED);
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+) -> Response {
+    let denied = || StatusCode::FORBIDDEN.into_response();
+    if !headers
+        .get(header::UPGRADE)
+        .is_some_and(|value| value.as_bytes().eq_ignore_ascii_case(b"websocket"))
+    {
+        return ApiError(StatusCode::NOT_FOUND, "Page not found.").into_response();
     }
-    let hash = auth::cookie_hash(&headers, workspace).ok_or(DENIED)?;
-    let actor = actor(&preview, &hash).await?.ok_or(DENIED)?;
-    Ok(upgrade
+    let Ok(workspace) = validate_request(&preview, &headers).await else {
+        return denied();
+    };
+    if uri.query().is_some()
+        || uri.path() != format!("/live/{workspace}")
+        || requested != workspace.to_string()
+    {
+        return denied();
+    }
+    let Some(hash) = auth::cookie_hash(&headers, workspace) else {
+        return denied();
+    };
+    let Ok(Some(actor)) = actor(&preview, &hash).await else {
+        return denied();
+    };
+    let upgrade = match upgrade {
+        Ok(upgrade) => upgrade,
+        Err(rejection) => return rejection.into_response(),
+    };
+    upgrade
+        .read_buffer_size(1024)
+        .write_buffer_size(0)
+        .max_write_buffer_size(65536)
         .max_message_size(128)
         .max_frame_size(128)
-        .on_upgrade(move |socket| live(preview, socket, hash, actor)))
+        .on_upgrade(move |socket| live(preview, socket, hash, actor))
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Pulse {
     away: bool,
     editing: Option<i64>,
@@ -48,10 +76,11 @@ impl Pulse {
         let away = map.get("away")?.as_bool()?;
         let editing = match map.get("editing")? {
             Value::Null => None,
-            field => Some(
-                field
-                    .as_i64()
-                    .filter(|id| (-9007199254740991..=9007199254740991).contains(id))?,
+            value => Some(
+                value
+                    .as_f64()
+                    .filter(|id| id.fract() == 0.0 && id.abs() <= 9007199254740991.0)?
+                    as i64,
             ),
         };
         let field = match map.get("field") {
@@ -78,57 +107,45 @@ impl Pulse {
             field,
         })
     }
+}
 
-    fn display(&self, state: &Snapshot) -> Value {
-        let current = state.shared.as_ref().and_then(Value::as_object);
-        let editing = self.editing.filter(|id| {
-            !self.away
-                && matches!(state.actor.role.as_str(), "owner" | "admin" | "member")
-                && current.is_some_and(|board| {
-                    board
-                        .get("tasks")
-                        .and_then(Value::as_array)
-                        .is_some_and(|tasks| {
-                            tasks.iter().any(|task| {
-                                task["id"].as_i64() == Some(*id)
-                                    && task["bin"].as_str() != Some("archive")
-                                    && !board
-                                        .get("archived")
-                                        .and_then(Value::as_array)
-                                        .is_some_and(|projects| projects.contains(&task["p"]))
-                            })
-                        })
-                })
-        });
-        let mut person = json!({"slot":state.actor.slot,"away":self.away,"editing":editing.into_iter().collect::<Vec<_>>()});
-        if let (Some(task), Some(field)) = (editing, &self.field) {
-            person["fields"] = json!({task.to_string(): field});
-        }
-        json!({"presence":[person]})
-    }
+async fn send(socket: &mut WebSocket, message: Message) -> bool {
+    matches!(
+        time::timeout(SEND_LIMIT, socket.send(message)).await,
+        Ok(Ok(()))
+    )
 }
 
 async fn close(socket: &mut WebSocket, code: u16, reason: &'static str) {
-    let _ = socket
-        .send(Message::Close(Some(CloseFrame {
+    send(
+        socket,
+        Message::Close(Some(CloseFrame {
             code,
             reason: reason.into(),
-        })))
-        .await;
+        })),
+    )
+    .await;
 }
 
 async fn live(preview: Preview, mut socket: WebSocket, hash: String, actor: Actor) {
+    let registration = preview.presence.register(&preview, &actor, &hash);
+    let mut presence = preview.presence.subscribe();
     let mut commits = preview.commits.subscribe();
-    let mut recheck = time::interval(Duration::from_secs(1));
+    let mut recheck = time::interval(CHECK_INTERVAL);
     recheck.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let mut last = None;
-    let mut pulse: Option<(Pulse, Instant)> = None;
-    let mut respond_to_pulse = false;
+    let mut last_presence: Option<Arc<str>> = None;
+    let mut pulse_at: Option<Instant> = None;
+    let mut pending = None;
+    let mut presence_after = Instant::now();
+
     loop {
+        let mut pulse = None;
         if last.is_some() {
             tokio::select! {
                 _ = recheck.tick() => {}
-                _ = commits.changed() => {}
+                _ = commits.changed() => { presence_after = Instant::now(); }
+                _ = presence.changed(), if pulse_at.is_some() => {}
                 message = socket.recv() => match message {
                     Some(Ok(Message::Text(text))) if text == "refresh" => {}
                     Some(Ok(Message::Text(text))) => {
@@ -136,8 +153,7 @@ async fn live(preview: Preview, mut socket: WebSocket, hash: String, actor: Acto
                             close(&mut socket, 1008, "Invalid presence").await;
                             return;
                         };
-                        pulse = Some((current, Instant::now()));
-                        respond_to_pulse = true;
+                        pulse = Some(current);
                     }
                     Some(Ok(Message::Binary(_))) => {
                         close(&mut socket, 1008, "Invalid presence").await;
@@ -149,6 +165,8 @@ async fn live(preview: Preview, mut socket: WebSocket, hash: String, actor: Acto
             }
         }
 
+        // Read the actor and revision in the same storage snapshot before
+        // delivering anything. Pulse participants cannot outlive access.
         let state = match snapshot(&preview, actor.id, &hash).await {
             Ok(state) => state,
             Err(error) if error.0 == StatusCode::UNAUTHORIZED => {
@@ -164,36 +182,62 @@ async fn live(preview: Preview, mut socket: WebSocket, hash: String, actor: Acto
             close(&mut socket, 4403, "Access changed").await;
             return;
         }
+        if let Some(pulse) = pulse {
+            let at = Instant::now();
+            pulse_at = Some(at);
+            pending = Some(registration.pulse(pulse, at));
+        }
+        if pulse_at.is_some_and(|at| at.elapsed() >= PULSE_LIFETIME) {
+            close(&mut socket, 4000, "Presence expired").await;
+            return;
+        }
         let version = (state.revision, state.version, state.chat_revision);
         if last != Some(version) {
             let mut frame = json!({"revision":state.revision,"version":state.version});
             if state.chat_revision > 0 {
                 frame["chat"] = json!(state.chat_revision);
             }
-            if socket
-                .send(Message::Text(frame.to_string().into()))
-                .await
-                .is_err()
-            {
+            if !send(&mut socket, Message::Text(frame.to_string().into())).await {
                 return;
             }
             last = Some(version);
         }
-        if let Some((pulse, at)) = &pulse {
-            if at.elapsed() >= Duration::from_secs(35) {
-                close(&mut socket, 4000, "Presence expired").await;
+        let frame = presence.borrow_and_update().clone();
+        if !commits.has_changed().unwrap_or(true)
+            && frame.checked_at >= presence_after
+            && registration.is_current(frame.generation)
+            && frame.recipients.contains(&registration.id)
+            && pending.is_none_or(|wanted| frame.generation >= wanted)
+            && (pending.is_some() || last_presence.as_ref() != Some(&frame.text))
+        {
+            if !send(&mut socket, Message::Text(frame.text.as_ref().into())).await {
                 return;
             }
-            if respond_to_pulse {
-                if socket
-                    .send(Message::Text(pulse.display(&state).to_string().into()))
-                    .await
-                    .is_err()
-                {
-                    return;
-                }
-                respond_to_pulse = false;
-            }
+            last_presence = Some(frame.text.clone());
+            pending = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pulse_matches_javascript_safe_integer_and_exact_fields() {
+        assert_eq!(
+            Pulse::parse(r#"{"away":false,"editing":4.0,"field":"Title"}"#)
+                .unwrap()
+                .editing,
+            Some(4)
+        );
+        for invalid in [
+            r#"{"away":false,"editing":9007199254740992}"#,
+            r#"{"away":false,"editing":1.5}"#,
+            r#"{"away":false,"editing":null,"field":"invalid"}"#,
+            r#"{"away":false,"editing":null,"extra":false}"#,
+        ] {
+            assert!(Pulse::parse(invalid).is_none());
         }
     }
 }

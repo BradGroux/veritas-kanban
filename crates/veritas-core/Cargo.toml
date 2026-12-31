@@ -12,3 +12,4 @@ regex.workspace = true
 uuid.workspace = true
 sha2.workspace = true
 serde.workspace = true
+jiff = { version = "0.2", features = ["tzdb-bundle-always"] }

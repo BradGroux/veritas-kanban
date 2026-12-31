@@ -14,6 +14,7 @@ pub(super) enum Edit {
     Save(Save),
     Command(Command),
     Restore(Restore),
+    Git(git::GitEdit, Uuid),
 }
 
 impl Edit {
@@ -21,6 +22,7 @@ impl Edit {
         match self {
             Self::Command(v) => (v.revision, v.version, v.mutation),
             Self::Save(v) => (v.revision, v.version, v.mutation),
+            Self::Git(v, id) => (v.revision, v.version, *id),
             Self::Restore(v) => (v.revision, v.version, v.mutation),
         }
     }
@@ -38,6 +40,7 @@ impl Edit {
                 normalized.sort_all_objects();
                 serde_json::to_vec(&("board-command", normalized))
             }
+            Self::Git(input, _) => serde_json::to_vec(&("git", input)),
             Self::Restore(input) => serde_json::to_vec(&("restore-field", input)),
         }
         .map_err(|_| Error::StoreUnavailable)?;
@@ -72,5 +75,32 @@ impl Restore {
         }
         target[&self.field] = value;
         Ok(board)
+    }
+}
+
+impl Store {
+    /// A lost response must be reconciled against this owner's durable mutation.
+    pub fn migration_receipt(
+        &self,
+        actor: Uuid,
+        hash: &str,
+        now: i64,
+        request: Uuid,
+    ) -> Result<Option<i64>, TaskError> {
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let tx = db.transaction()?;
+        let current = session(&tx, hash, now)?
+            .filter(|a| a.id == actor)
+            .ok_or(TaskError::Unauthenticated)?;
+        if current.role != "owner" {
+            return Err(TaskError::Denied("Owner access required."));
+        }
+        Ok(tx
+            .query_row(
+                "SELECT revision FROM preview_mutations WHERE actor=? AND request=?",
+                params![actor.to_string(), request.to_string()],
+                |r| r.get(0),
+            )
+            .optional()?)
     }
 }

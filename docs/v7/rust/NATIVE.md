@@ -119,7 +119,7 @@ The older-copy rehearsal uses the current identity and audit record to invalidat
 
 ## Compare board work and collaboration
 
-[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences to the task preview. Use disposable data. The first preview start upgrades older native copies to schema 4 after saving the original database. Keep the original file with its matching binary. Never downgrade an upgraded file in place.
+[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences to the task preview. Use disposable data. The first preview start upgrades older native copies to schema 5 after saving the original database. Keep the original file with its matching binary. Never downgrade an upgraded file in place.
 
 The existing browser and typed commands share the same revision, private version and mutation receipts. Board saves preserve omitted fields for older clients. A valid date must exist on the calendar. The task owner and reviewer are workspace members. Neither assignment enrolls a worker. Room messages have their own sequence. Live frames include the latest chat sequence once the first message exists. Session settings store coarse browser and platform labels.
 
@@ -152,7 +152,7 @@ Keep the remote enrollment key private. The service returns it once and stores i
 
 Each request permits at most 8,000 UTF-16 input units, 16,000 output bytes, five seconds and zero cents. The queue permits 32 pending jobs and two simultaneous leases. Consent expires after one minute. A job expires after 15 minutes. An unstarted lease can retry with backoff up to three attempts. On loss of a started attempt, inspect the result before recording confirmation, cancellation or proof of no effect. An uncertain attempt never retries on its own. A handoff request leaves the current holder in place until one recipient accepts.
 
-These limits apply to the preview checklist operation. Installed worker controls, external worker hosts, coding assignments and live providers still need their own checks. Release remains on hold.
+These limits apply to the preview checklist operation. Installed worker controls, external worker hosts and live providers still need their own checks. For isolated patch review, use the [local coding worker](../../../crates/veritas-worker/README.md). Release remains on hold.
 
 ## Exercise planning and Library records
 
@@ -181,3 +181,39 @@ The standalone browser test launcher accepts `VERITAS_TEST_NATIVE` for tests tha
 ```
 
 A legacy save without a mutation ID still checks the two counters. An older client cannot recover the receipt by replaying a lost request without its ID. Published task links now preserve supported tab and proof parameters after sign-in. A retired task-only completion route returns 410 and cannot select an active attempt. Full compatibility tracking remains under [RS08](https://github.com/BradGroux/veritas-kanban/issues/2615).
+
+## Check independent reviews
+
+[RS07](https://github.com/BradGroux/veritas-kanban/issues/2614) keeps private rounds in separate tables inside the native workspace database. Treat the entire file and all copies as private. A browser export excludes private rounds. Reopening an older authority record retires affected approvals, closes old sessions and pauses schedules. If a role changed in the interval, review the result again.
+
+In a disposable workspace, assign a reviewer other than the author. Open Results as that reviewer. A choice needs three independent responses. A result needs two human responses and any agreed panel requirements. Advice cannot approve work. A changed edition or withdrawn approval blocks completion and delivery. Private drafts, invitations and replies have no place in the shared change feed.
+
+The optional local reviewer endpoint reads the operator's version 1 file from `VERITAS_REVIEWERS` for each request. Use an absolute path to a regular file outside the workspace, limited to 64 KiB. Missing, invalid, ambiguous or foreign configuration grants no access. Holds follow provider and identity even when a key changes. The [reviewer fixture](../../../standalone/test/reviewer-host.test.js) uses synthetic callers. No provider is enabled by these checks.
+
+```sh
+node scripts/rust-reference/reviews.mjs "$PWD/target/debug/vk"
+(
+  cd standalone
+  VERITAS_TEST_NATIVE="$PWD/../target/debug/vk" node --test --test-concurrency=1 \
+    --test-name-pattern='assigned reviewer starts|temporary loss|personal Results|two independent local clients' \
+    test/review-rounds.test.js test/reviewer-host.test.js
+)
+```
+
+The first comparison checks restart during choice and result collection, a busy database, a replayed receipt, simultaneous decisions and participant-only history. The second exercises Chrome, lost access, sealed advice across restart and the reference validator for a native round.
+
+## Compare clients and live updates
+
+The [RS08 inventory](routes.json) records each route and the observed differences. A mapped handler still needs matching behavior. The operation directory describes the public contract, including operations still in development. Keep disabled providers off. These commands use disposable loopback services.
+
+```sh
+node scripts/rust-reference/operations.mjs "$PWD/target/debug/vk"
+node scripts/rust-reference/presence.mjs "$PWD/target/debug/vk"
+python3 -B scripts/rust-reference/routes.py --check
+```
+
+The operations comparison checks authenticated discovery, a migration receipt after restart and the exact offline worker. The live comparison pauses a reader, changes another member to Viewer, reconnects and resumes from a saved cursor. An expired cursor requires a refresh. A paused socket does not establish the maximum sustainable send rate. Local reader grants expire on restart. A restored workspace starts a new feed epoch.
+
+Personal settings transfers use the current account, role and private version. Recurring work uses the schedule's time zone. History identifies scheduled changes as system activity while preserving the responsible account. Recheck paused schedules before resuming on a restored copy. Dates after year 9999 in named time zones remain a compatibility gap.
+
+The local owner can link a Git commit from a host-configured project in `VERITAS_GIT_REPOSITORIES`. The browser supplies a task and abbreviated or full object ID. A link records the full commit, original timestamp, project and optional public repository name. The host path stays local. The [Git test](../../../standalone/test/git-evidence.test.js) runs against a disposable checkout and uses an online SQLite copy on native. Operator recovery needs its own rehearsal.

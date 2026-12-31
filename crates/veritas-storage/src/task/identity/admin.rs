@@ -283,11 +283,13 @@ impl Store {
                 )?;
                 if role == "viewer" && current.role != "viewer" {
                     crate::task::collaboration::prune_member_inbox(&tx, id)?;
+                    crate::task::reviews::withdraw(&tx, &id.to_string())?;
                 }
                 if current.role == "admin" && role != "admin" {
                     super::bump_after_revocations(
                         &tx,
                         [(id.to_string().as_str(), actor.id.to_string().as_str(), now)],
+                        false,
                     )?;
                 } else {
                     bump(&tx)?;
@@ -296,6 +298,7 @@ impl Store {
             }
             Admin::Remove { id, previous } => {
                 member(&tx, actor.id, id, previous.as_deref())?;
+                crate::task::reviews::withdraw(&tx, &id.to_string())?;
                 replace_credentials(&tx, id, None, None, false)?;
                 tx.execute(
                     "UPDATE preview_accounts SET role='removed',
@@ -310,6 +313,7 @@ impl Store {
                 super::bump_after_revocations(
                     &tx,
                     [(id.to_string().as_str(), actor.id.to_string().as_str(), now)],
+                    false,
                 )?;
                 id
             }

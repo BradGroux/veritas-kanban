@@ -18,3 +18,19 @@ An independent `veritas-worker` process reads one JSON request from standard inp
 Run `cargo test --locked -p veritas-worker` from the repository root. The suite uses isolated SQLite directories, fictional credentials, local child processes and disposable outputs. It checks the known zero-cost baseline from the Node checklist worker, queue limits, stale leases, backoff, both local adapters, handoff, cancellation, and interrupted host recovery. The host interruptions kill a disposable process before begin, after begin and after a synthetic persisted effect.
 
 The supported action has no paid provider calls or arbitrary commands. The durable packet is ready for separately authenticated transport. The local tests do not qualify an external host, provider, paid route or installed distribution. Task views and the browser workflow for requesting a handoff need their own integration evidence.
+
+## Local coding assignments
+
+The [RS11](https://github.com/BradGroux/veritas-kanban/issues/2618) coding commands run on the host where the destination repository is checked out. Use a dedicated local scratch directory that only the operator account can access. The OS account controls access to the commands, repository and records. Workspace, actor and reviewer UUIDs are attribution supplied by that trusted operator.
+
+1. Run `vk worker coding preflight < assignment.json` and save the JSON review. The assignment supplies `repository` as the absolute checkout root, `workspace`, `actor` and `attempt` as nonzero UUIDs, `task` as a positive integer, an optional full `expectedRevision`, the `title` and `description`, and the reviewed relative `allowedPaths`. Use `profile: "fixture"` and select `verification: "diff-check"` or the synthetic content check `"fixture-v1"`.
+2. After reviewing the destination, commit, file allowlist, verifier and limits, run `vk worker coding authorize SCRATCH < review.json`. The input object has the original `assignment` and the exact preflight output as `review`.
+3. Run `vk worker coding run SCRATCH ATTEMPT < candidate.patch`. The runner checks the patch on a detached checkout and stores the result in scratch. `vk worker coding inspect SCRATCH ATTEMPT` returns the patch, verifier outcome, short log and evidence digest again.
+4. Review the result and run `vk worker coding approve SCRATCH ATTEMPT EVIDENCE_SHA256 REVIEWER`. Approval binds the reviewer to that exact digest, destination and commit.
+5. Run `vk worker coding apply SCRATCH ATTEMPT EVIDENCE_SHA256` to stage the change on the approved checkout. Apply rechecks the clean destination and source commit. It creates no commit.
+
+Use `vk worker coding recover SCRATCH ATTEMPT` to remove the attempt's abandoned scratch checkout after a process interruption. Use `vk worker coding reconcile SCRATCH ATTEMPT EVIDENCE_SHA256` after an interrupted apply to check whether the approved patch reached the index. If the checkout is unchanged, review and authorize a fresh attempt. Inspect any uncertain checkout before proceeding.
+
+The runner uses fixed system Git commands and accepts a bounded patch as input. It has no network transport, provider calls, arbitrary programs or repository scripts. The authorization file keeps the local checkout path so an independent command can reopen it. Inspect output includes patch content and should stay with reviewers authorized to see it.
+
+Run `cargo test --locked -p veritas-worker -p veritas-cli --test coding` from the repository root. These checks use disposable Git repositories and verify independent CLI steps, changed and dirty destinations, cancellation, interrupted work and approval bound to evidence.

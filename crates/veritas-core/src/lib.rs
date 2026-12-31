@@ -6,6 +6,8 @@ pub mod board;
 pub mod delivery;
 pub mod library;
 pub mod planning;
+pub mod review;
+pub mod settings;
 pub mod task;
 
 /// The request limit follows the reference service's 8–64 MiB save envelope.

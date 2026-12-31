@@ -2,6 +2,8 @@
 
 //! Supervision for the fixed VERITAS worker operations.
 
+pub mod coding;
+
 use std::{
     io::{self, Read, Write},
     path::Path,

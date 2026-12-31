@@ -44,3 +44,32 @@ pub(super) async fn restore(
     notify(&preview).await;
     Ok(Json(json!(receipt)))
 }
+
+pub(super) async fn receipt(
+    State(preview): State<Preview>,
+    headers: HeaderMap,
+    body: Input,
+) -> Reply {
+    let workspace = validate_request(&preview, &headers).await?;
+    let doc = input(body, workspace, preview.save_limit)?;
+    if doc["workspace"] != workspace.to_string() {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "Choose the original workspace.",
+        ));
+    }
+    let (actor, hash) = authorize(&preview, &headers, workspace).await?;
+    let mutation = doc["mutation"]
+        .as_str()
+        .and_then(|v| Uuid::parse_str(v).ok())
+        .ok_or(INVALID)?;
+    let found = database(move || {
+        preview
+            .store
+            .migration_receipt(actor.id, &hash, now(), mutation)
+    })
+    .await?;
+    Ok(Json(
+        json!({"receipt":found.map(|revision|json!({"revision":revision}))}),
+    ))
+}

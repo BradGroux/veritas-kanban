@@ -300,7 +300,7 @@ pub(super) fn audit(
 }
 
 pub(super) fn bump(tx: &Transaction<'_>) -> Result<(), TaskError> {
-    bump_after_revocations(tx, std::iter::empty())
+    bump_after_revocations(tx, std::iter::empty(), false)
 }
 
 // Store withdrawn proof exceptions in the same board revision as the account
@@ -308,6 +308,7 @@ pub(super) fn bump(tx: &Transaction<'_>) -> Result<(), TaskError> {
 fn bump_after_revocations<'a>(
     tx: &Transaction<'_>,
     changes: impl IntoIterator<Item = (&'a str, &'a str, i64)>,
+    restoring: bool,
 ) -> Result<(), TaskError> {
     let revision: i64 = tx.query_row("SELECT revision FROM preview_workspace", [], |row| {
         row.get(0)
@@ -316,7 +317,11 @@ fn bump_after_revocations<'a>(
     let next = increment(revision)?;
     tx.execute("UPDATE preview_workspace SET revision=?1", [next])?;
     if let Some(mut board) = board {
+        if restoring {
+            veritas_core::settings::pause(&mut board, None);
+        }
         for (former_grantor, changed_by, at) in changes {
+            super::settings::pause_actor(tx, &mut board, former_grantor)?;
             veritas_core::planning::revoke_grants(&mut board, changed_by, former_grantor, at)?;
         }
         records::commit(tx, next, &board)?;

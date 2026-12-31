@@ -119,8 +119,19 @@ test("Local link, inspect, copy and audited unlink with no status or path disclo
     const download = page.waitForEvent("download");
     await page.evaluate(() => exportCopy(db));
     const file = await (await download).path();
-    const backup = join(root + "-moved", stage + ".json");
-    backupWorkspace(server.dir, backup);
+    const backup = join(root + "-moved", stage + (process.env.VERITAS_TEST_NATIVE ? ".sqlite" : ".json"));
+    if (process.env.VERITAS_TEST_NATIVE) {
+      // Exercise SQLite's online copy here. Operator backup and restore have separate fixtures.
+      const { DatabaseSync, backup: copy } = await import("node:sqlite");
+      const db = new DatabaseSync(join(server.dir, "veritas-rust.sqlite"), { readOnly: true });
+      try {
+        await copy(db, backup);
+      } finally {
+        db.close();
+      }
+    } else {
+      backupWorkspace(server.dir, backup);
+    }
     for (const path of [file, backup]) {
       const raw = await readFile(path, "utf8");
       assert.ok(raw.includes(hash));

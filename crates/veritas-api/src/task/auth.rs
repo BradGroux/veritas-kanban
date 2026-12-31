@@ -35,12 +35,14 @@ const WRONG_CREDENTIALS: ApiError =
 pub(super) struct Security {
     window: Arc<Mutex<Attempts>>,
     password_slots: Arc<Semaphore>,
+    host_window: Arc<Mutex<Attempts>>,
 }
 
 impl Default for Security {
     fn default() -> Self {
         Self {
             window: Arc::new(Mutex::new(Attempts::new())),
+            host_window: Arc::new(Mutex::new(Attempts::new())),
             password_slots: Arc::new(Semaphore::new(2)),
         }
     }
@@ -63,6 +65,18 @@ impl Attempts {
 }
 
 impl Security {
+    pub(super) fn host_limit(&self, action: &str, max: usize) -> Result<(), ApiError> {
+        let mut attempts = self.host_window.lock().map_err(|_| UNAVAILABLE)?;
+        if attempts.since.elapsed() >= AUTH_WINDOW {
+            *attempts = Attempts::new()
+        }
+        let count = attempts.accounts.entry(action.to_owned()).or_default();
+        if *count >= max {
+            return Err(THROTTLED);
+        }
+        *count += 1;
+        Ok(())
+    }
     fn allow(&self, username: &str) -> Result<(), ApiError> {
         let mut attempts = self.window.lock().map_err(|_| UNAVAILABLE)?;
         if attempts.since.elapsed() >= AUTH_WINDOW {

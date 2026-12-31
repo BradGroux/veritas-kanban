@@ -51,9 +51,9 @@ impl Store {
                 }
             };
             let mut statement = tx.prepare(
-                "SELECT seq,actor,at,task,created,delta FROM preview_journal
+                "SELECT seq,actor,at,task,created,delta,origin FROM preview_journal
                 WHERE (at,seq)<(?1,?2) AND task IN (SELECT value FROM json_each(?3))
-                AND (?4='' OR actor=?4) ORDER BY at DESC,seq DESC LIMIT 26",
+                AND (?4='' OR (CASE WHEN origin IN ('agent','system') THEN origin ELSE actor END)=?4) ORDER BY at DESC,seq DESC LIMIT 26",
             )?;
             let mut rows =
                 statement.query(params![bound("at")?, bound("seq")?, selection, actor])?;
@@ -65,7 +65,7 @@ impl Store {
                     .ok_or(Error::InvalidIdentity)?
                     .keys()
                     .collect::<Vec<_>>();
-                items.push(json!({"seq":r.get::<_,i64>(0)?,"actor":r.get::<_,String>(1)?,"origin":"human","at":r.get::<_,i64>(2)?,
+                items.push(json!({"seq":r.get::<_,i64>(0)?,"actor":r.get::<_,String>(1)?,"origin":r.get::<_,String>(6)?,"at":r.get::<_,i64>(2)?,
                     "task":r.get::<_,i64>(3)?,"created":r.get::<_,bool>(4)?,"fields":fields}));
             }
             let more = items.len() > 25;

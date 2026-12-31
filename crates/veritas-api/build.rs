@@ -55,9 +55,15 @@ fn main() {
         ));
     }
     let revision = digest.finalize();
+    // Approved asset names contain only ASCII letters, digits, dash and dot.
+    let assets = assets
+        .iter()
+        .map(|name| format!("{name:?}"))
+        .collect::<Vec<_>>()
+        .join(",");
     fs::write(
         out.join("worker.js"),
-        format!("const revision=\"{revision:x}\", assets={assets:?};\n{source}"),
+        format!("const revision=\"{revision:x}\", assets=[{assets}];\n{source}"),
     )
     .unwrap();
     code.push_str("_ => None }");

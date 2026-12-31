@@ -229,7 +229,11 @@ impl Store {
             .iter()
             .filter(|event| matches!(event.action.as_str(), "role" | "remove"))
             .filter_map(|event| Some((event.target.as_deref()?, event.actor.as_str(), event.at)));
-        bump_after_revocations(&tx, revoked)?;
+        // Older audit events lack role direction. Fail closed even after re-promotion.
+        for (target, _, _) in revoked.clone() {
+            crate::task::reviews::withdraw(&tx, target)?;
+        }
+        bump_after_revocations(&tx, revoked, true)?;
         tx.commit()?;
         Ok(())
     }
