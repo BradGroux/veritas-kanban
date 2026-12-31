@@ -65,7 +65,7 @@ See [the review record](https://github.com/BradGroux/veritas-kanban/issues/2565)
 
 ## Pull request lifecycle
 
-Use `hosted.mjs` for a closed interval of Security Gates workflow activity. Its feedback clock uses the last workflow update. GitHub can change that timestamp after completion. Use `lifecycle.mjs` to reconcile a repository inventory that spans the lifetime of each PR.
+Use `hosted.mjs` for a closed interval of Security Gates workflow activity. It also reports provisioned vCPU-seconds for known public runner classes. This measures allocated capacity. Its feedback clock uses the last workflow update. GitHub can change that timestamp after completion. Use `lifecycle.mjs` to reconcile a repository inventory that spans the lifetime of each PR.
 
 ```sh
 node scripts/verify/lifecycle.mjs prs.jsonl runs.jsonl attempts pushes.jsonl suites checks.jsonl pr-push-evidence.jsonl
