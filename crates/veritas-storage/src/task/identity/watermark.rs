@@ -2,7 +2,7 @@ use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{audit, bump};
+use super::{audit, bump_after_revocations};
 use crate::{
     Error, Store,
     task::{TaskError, read_uuid},
@@ -225,7 +225,11 @@ impl Store {
             Some(&current.workspace.to_string()),
             now,
         )?;
-        bump(&tx)?;
+        let revoked = current.audit[older.audit.len()..]
+            .iter()
+            .filter(|event| matches!(event.action.as_str(), "role" | "remove"))
+            .filter_map(|event| Some((event.target.as_deref()?, event.actor.as_str(), event.at)));
+        bump_after_revocations(&tx, revoked)?;
         tx.commit()?;
         Ok(())
     }

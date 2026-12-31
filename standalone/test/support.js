@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import { chromium } from "playwright";
 export const launch = () =>
@@ -13,12 +13,17 @@ export const launch = () =>
     channel: process.env.TEST_BROWSER || "chrome",
   });
 export async function start(extra = {}) {
+  // Only HTTP/browser comparisons opt in. Tests that open the reference
+  // SQLite database directly require their own native storage fixtures.
+  const native = process.env.VERITAS_TEST_NATIVE;
+  if (native && !isAbsolute(native)) throw Error("Choose an absolute path to vk.");
   const dir = await mkdtemp(join(tmpdir(), "vk7-test-"));
   // Let the server claim a free port atomically. Keep that origin on restart.
   let port = 0;
   let child;
   async function run() {
-    child = spawn(process.execPath, ["server.js"], {
+    const args = native ? ["serve", "--task-preview", "--port", String(port), "--data", dir] : ["server.js"];
+    child = spawn(native || process.execPath, args, {
       env: {
         PATH: process.env.PATH,
         PORT: String(port),
@@ -28,6 +33,7 @@ export async function start(extra = {}) {
       stdio: ["ignore", "pipe", "inherit"],
     });
     const output = createInterface({ input: child.stdout });
+    child.once("error", () => output.close());
     try {
       for await (const line of output) {
         const match = /^VERITAS listening at http:\/\/127\.0\.0\.1:([1-9]\d*)$/.exec(line);
@@ -44,11 +50,16 @@ export async function start(extra = {}) {
     }
   }
   async function stop() {
-    if (child.exitCode !== null || child.signalCode !== null) return;
+    if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
     child.kill();
     await once(child, "exit");
   }
-  await run();
+  try {
+    await run();
+  } catch (error) {
+    await rm(dir, { recursive: true, force: true });
+    throw error;
+  }
   return {
     url: "http://127.0.0.1:" + port,
     dir,

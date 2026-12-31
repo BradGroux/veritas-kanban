@@ -34,7 +34,9 @@ pub(super) fn people(users: &[Actor]) -> Vec<Person> {
 fn check_shape(action: &str, input: &Value) -> Result<(), TaskError> {
     let fields: &[&str] = match action {
         "read" => &["resource"],
-        "list" | "archive" | "restore" | "backlog" | "board" => &["task"],
+        "apply-plan" => &["task", "edition", "selected"],
+        "undo-plan" => &["task", "receipt"],
+        "preview-plan" | "list" | "archive" | "restore" | "backlog" | "board" => &["task"],
         "edit" | "assign" => &["task", "patch"],
         "add" | "remove" => &["task", "link"],
         "initialize" => &["project", "type"],
@@ -44,7 +46,7 @@ fn check_shape(action: &str, input: &Value) -> Result<(), TaskError> {
         ],
         _ => return Err(INVALID),
     };
-    let writing = !matches!(action, "read" | "list");
+    let writing = !matches!(action, "read" | "list" | "preview-plan");
     for key in input.as_object().ok_or(INVALID)?.keys().map(String::as_str) {
         if !(matches!(key, "action" | "workspace")
             || fields.contains(&key)
@@ -72,6 +74,7 @@ impl Store {
         let action = input["action"].as_str().ok_or(INVALID)?;
         check_shape(action, &input)?;
         match (route, action) {
+            ("workspace", "preview-plan") => self.plan_preview(actor, hash, now, &input),
             ("workspace", "read") | ("tasks" | "assignments" | "links", "list") => {
                 let state = self.preview_state_authorized(actor, hash, now)?;
                 let mut reply = json!({"revision":state.revision,"version":state.version});
@@ -112,7 +115,8 @@ impl Store {
             | ("links", "add" | "remove")
             | (
                 "workspace",
-                "initialize" | "create" | "replace" | "archive" | "restore" | "backlog" | "board",
+                "apply-plan" | "undo-plan" | "initialize" | "create" | "replace" | "archive"
+                | "restore" | "backlog" | "board",
             ) => {
                 let command = Command {
                     mutation: Uuid::parse_str(input["mutation"].as_str().ok_or(INVALID)?)

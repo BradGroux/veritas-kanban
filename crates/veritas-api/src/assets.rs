@@ -20,6 +20,12 @@ fn lookup(path: &str) -> Option<(&'static str, &'static [u8])> {
 
 pub async fn serve(request: Request) -> Response {
     if request.method() == Method::GET
+        && let Some(response) = super::legacy::redirect(request.uri())
+    {
+        return response;
+    }
+    if request.method() == Method::GET
+        && (request.uri().path() != "/personal-worker.js" || request.uri().query().is_none())
         && let Some((mime, bytes)) = lookup(request.uri().path())
     {
         return ([(header::CONTENT_TYPE, mime)], bytes).into_response();

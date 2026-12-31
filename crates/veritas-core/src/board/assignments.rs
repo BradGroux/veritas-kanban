@@ -71,6 +71,7 @@ pub(super) fn validate(
     people: &[Person],
     role: &str,
 ) -> Result<(), BoardError> {
+    profiles(old, new, people, role)?;
     let previous: HashMap<_, _> = old
         .into_iter()
         .flat_map(|old| rows(&old["tasks"]))
@@ -144,6 +145,71 @@ pub(super) fn validate(
         {
             return Err(invalid("Choose an available step helper."));
         }
+    }
+    Ok(())
+}
+
+fn profiles(
+    old: Option<&Value>,
+    board: &Value,
+    people: &[Person],
+    role: &str,
+) -> Result<(), BoardError> {
+    let bad = || invalid("Choose a valid project, helper and task types.");
+    let before = old.map_or(&[][..], |v| rows(&v["helperProfiles"]));
+    let after = match board.get("helperProfiles") {
+        None => &[][..],
+        Some(value) => value
+            .as_array()
+            .filter(|rows| rows.len() <= 2000)
+            .ok_or_else(bad)?
+            .as_slice(),
+    };
+    if before == after {
+        return Ok(());
+    }
+    if !matches!(role, "owner" | "admin") {
+        return Err(invalid("Only an owner or admin can edit helper profiles."));
+    }
+    let adapter = |row: &&Value| matches!(row["key"].as_str(), Some("Veritas" | "My harness"));
+    let mut pairs = HashSet::new();
+    let accounts = people.iter().map(|p| p.id.as_str()).collect::<HashSet<_>>();
+    for row in after {
+        let project = index(&row["project"])
+            .filter(|id| *id < rows(&board["projects"]).len())
+            .ok_or_else(bad)?;
+        let key = row["key"]
+            .as_str()
+            .filter(|v| !v.is_empty() && v.encode_utf16().count() <= 64)
+            .ok_or_else(bad)?;
+        let types = row["types"]
+            .as_array()
+            .filter(|v| v.len() <= 256)
+            .ok_or_else(bad)?;
+        let mut seen = HashSet::new();
+        if row.as_object().is_none_or(|v| v.len() != 7)
+            || !pairs.insert((project, key))
+            || (!adapter(&row) && !accounts.contains(key))
+            || types.iter().any(|v| {
+                index(v).is_none_or(|id| id >= rows(&board["types"]).len() || !seen.insert(id))
+            })
+            || number(&row["maxOpen"], 0, 999).is_none()
+            || !row["suspended"].is_boolean()
+            || !row["budgetHold"].is_boolean()
+            || row["limits"]
+                .as_str()
+                .is_none_or(|v| v.encode_utf16().count() > 300)
+        {
+            return Err(bad());
+        }
+    }
+    if role != "owner"
+        && !before
+            .iter()
+            .filter(adapter)
+            .eq(after.iter().filter(adapter))
+    {
+        return Err(invalid("Only the owner can edit agent profiles."));
     }
     Ok(())
 }

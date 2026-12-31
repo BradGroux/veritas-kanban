@@ -23,6 +23,7 @@ uuid = {version = "1", features = ["v4", "serde"]}
 argon2 = "0.5"
 sha2 = "0.10"
 regex = "1"
+form_urlencoded = "1"
 time = { version = "0.3", features = ["parsing", "large-dates"] }
 base64 = "0.22"
 getrandom = "0.4"

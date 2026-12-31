@@ -272,13 +272,23 @@ async fn authorize_request(
         ));
     }
 
-    let personal_asset = path == "/personal-worker.js"
-        || (path == "/"
-            && request.uri().query().is_some_and(|query| {
-                query
-                    .split('&')
-                    .any(|pair| pair.split('=').next() == Some("personal"))
-            }));
+    if path.starts_with("/api/") && request.uri().query().is_some() && path != "/api/changes" {
+        return Err(UNKNOWN);
+    }
+    if request.method() == Method::POST
+        && path
+            .strip_prefix("/api/automation/")
+            .and_then(|s| s.strip_suffix("/complete"))
+            .is_some_and(|id| !id.is_empty() && !id.contains('/'))
+    {
+        validate_request(&preview, headers).await?;
+        return Err(ApiError(
+            StatusCode::GONE,
+            "VERITAS 7 retired task-only completion. Do not retry. Check the original attempt with agent/status or finish on the 6.4 host.",
+        ));
+    }
+    let personal_asset =
+        path == "/personal-worker.js" || (path == "/" && super::legacy::personal(request.uri()));
     if personal_asset {
         let store = preview.store.clone();
         if remote || database(move || store.preview_team()).await?.is_some() {
@@ -454,7 +464,7 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
     };
     let mut gate = json!({
         "login": true, "remoteLogin": team && preview.team_origin.is_some(),
-        "personalAvailable": false, "teamInvite": team, "setup": setup
+        "personalAvailable": !team && !remote(&preview,&headers), "teamInvite": team, "setup": setup
     });
     if hash.is_some() {
         gate["expired"] = json!(true);
@@ -470,14 +480,13 @@ async fn personal(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
     })
     .await?
     .is_some();
-    Err(ApiError(
-        StatusCode::FORBIDDEN,
-        if team {
-            "Personal boards are only available on the local app."
-        } else {
-            "Personal boards are unavailable in the task preview."
-        },
-    ))
+    if team || remote(&preview, &headers) {
+        return Err(ApiError(
+            StatusCode::FORBIDDEN,
+            "Personal boards are only available on the local app.",
+        ));
+    }
+    Ok(Json(json!({"available":true})))
 }
 
 async fn save(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
@@ -487,8 +496,13 @@ async fn save(State(preview): State<Preview>, headers: HeaderMap, body: Input) -
     let save = Save {
         revision: body["revision"].as_i64().ok_or(INVALID)?,
         version: body["version"].as_i64().ok_or(INVALID)?,
-        mutation: Uuid::parse_str(body["mutation"].as_str().ok_or(INVALID)?)
-            .map_err(|_| INVALID)?,
+        // Older browser clients post both counters without a replay key.
+        // Give each such submission a unique internal receipt. An explicit
+        // malformed key must still fail, and stale counters still conflict.
+        mutation: match body.get("mutation") {
+            Some(value) => Uuid::parse_str(value.as_str().ok_or(INVALID)?).map_err(|_| INVALID)?,
+            None => Uuid::new_v4(),
+        },
         name: body["name"].as_str().ok_or(INVALID)?.to_owned(),
         data: body.get("data").ok_or(INVALID)?.clone(),
     };

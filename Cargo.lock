@@ -1064,7 +1064,9 @@ dependencies = [
  "argon2",
  "axum",
  "base64",
+ "form_urlencoded",
  "getrandom 0.4.4",
+ "regex",
  "serde",
  "serde_json",
  "sha2",
@@ -1097,7 +1099,10 @@ name = "veritas-core"
 version = "7.0.0"
 dependencies = [
  "regex",
+ "serde",
  "serde_json",
+ "sha2",
+ "uuid",
 ]
 
 [[package]]
@@ -1120,6 +1125,7 @@ version = "7.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "tokio",
  "uuid",

@@ -4,6 +4,7 @@
 mod archive;
 mod assignments;
 mod commands;
+mod imports;
 mod merge;
 mod preferences;
 mod project;
@@ -283,6 +284,7 @@ pub fn validate(
     crate::task::validate_workspace_change(old, next, members)
         .map_err(|_| invalid("Check the task and board fields."))?;
     project::validate(old, next)?;
+    imports::validate(old, next)?;
     relationships::validate(old, next)?;
     let role = usize::try_from(actor_slot)
         .ok()

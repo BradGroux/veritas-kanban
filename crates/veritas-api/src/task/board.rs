@@ -39,7 +39,10 @@ async fn command(
 ) -> Result<Response, ApiError> {
     let workspace = validate_request(&preview, &headers).await?;
     let document = input(body, workspace, preview.save_limit)?;
-    let reading = matches!(document["action"].as_str(), Some("list" | "read"));
+    let reading = matches!(
+        document["action"].as_str(),
+        Some("list" | "read" | "preview-plan")
+    );
     let (actor, hash) = authorize_session(&preview, &headers, workspace, !reading).await?;
     let route = uri.path().strip_prefix("/api/").ok_or(INVALID)?.to_string();
     let store = preview.store.clone();

@@ -284,7 +284,14 @@ impl Store {
                 if role == "viewer" && current.role != "viewer" {
                     crate::task::collaboration::prune_member_inbox(&tx, id)?;
                 }
-                bump(&tx)?;
+                if current.role == "admin" && role != "admin" {
+                    super::bump_after_revocations(
+                        &tx,
+                        [(id.to_string().as_str(), actor.id.to_string().as_str(), now)],
+                    )?;
+                } else {
+                    bump(&tx)?;
+                }
                 id
             }
             Admin::Remove { id, previous } => {
@@ -300,7 +307,10 @@ impl Store {
                     "DELETE FROM preview_invitations WHERE recipient=?1 AND accepted IS NULL",
                     [id.to_string()],
                 )?;
-                bump(&tx)?;
+                super::bump_after_revocations(
+                    &tx,
+                    [(id.to_string().as_str(), actor.id.to_string().as_str(), now)],
+                )?;
                 id
             }
             Admin::ResetMember { id, recovery_hash } => {

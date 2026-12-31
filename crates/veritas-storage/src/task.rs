@@ -4,6 +4,7 @@ pub mod collaboration;
 mod commands;
 pub mod feed;
 pub mod jobs;
+mod plans;
 mod reports;
 pub use commands::Command;
 use veritas_core::board;
@@ -282,20 +283,27 @@ impl Store {
         }
         let old_board = records::read(&tx)?;
         let old_prefs = decode_json(&prefs)?;
-        let people = commands::people(&identity::accounts(&tx)?);
-        let validated_by_command = matches!(&input, Edit::Command(_));
+        let users = identity::accounts(&tx)?;
+        let people = commands::people(&users);
+        let scope = plans::Scope::read(&tx, &users)?;
+        let planning = matches!(&input,Edit::Command(command) if matches!(command.body["action"].as_str(),Some("apply-plan"|"undo-plan")));
+        let validated_by_command = !planning && matches!(&input, Edit::Command(_));
         let (mut board, mut prefs, next_name) = match input {
             Edit::Command(command) => {
                 if !veritas_core::access::allowed(&current.role, "edit") {
                     return Err(TaskError::Denied("Editing access required."));
                 }
-                let board = board::apply(
-                    old_board.as_ref(),
-                    &command.body,
-                    &people,
-                    current.slot,
-                    now,
-                )?;
+                let board = if planning {
+                    scope.change(&current, now, old_board.as_ref(), &command)?
+                } else {
+                    board::apply(
+                        old_board.as_ref(),
+                        &command.body,
+                        &people,
+                        current.slot,
+                        now,
+                    )?
+                };
                 (board, old_prefs, name.clone())
             }
             Edit::Save(save) => {
@@ -320,6 +328,7 @@ impl Store {
         if !validated_by_command {
             board::validate(old_board.as_ref(), &mut board, &people, current.slot, now)?;
         }
+        scope.validate(&current, now, old_board.as_ref(), &mut board)?;
         board::prune_pins(&mut prefs, &board);
         identity::authorize_board(&current, old_board.as_ref(), &board)?;
         let next_version = increment(version)?;
@@ -523,7 +532,9 @@ fn split_board(old_prefs: &Value, data: Value) -> Result<(Value, Value), TaskErr
     for (key, mut value) in data {
         match key.as_str() {
             "projects" | "types" | "templates" | "messages" | "tasks" | "demoIds" | "order"
-            | "projectInfo" | "archived" | "swatches" => {
+            | "projectInfo" | "archived" | "swatches" | "actions" | "removedActions"
+            | "resources" | "resourceArchive" | "templateArchive" | "sops" | "helperProfiles"
+            | "recurring" | "workflows" | "workNotes" | "gallery" | "deliveries" | "goalEvents" => {
                 if key == "tasks"
                     && let Some(tasks) = value.as_array_mut()
                 {

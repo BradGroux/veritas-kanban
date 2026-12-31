@@ -153,3 +153,31 @@ Keep the remote enrollment key private. The service returns it once and stores i
 Each request permits at most 8,000 UTF-16 input units, 16,000 output bytes, five seconds and zero cents. The queue permits 32 pending jobs and two simultaneous leases. Consent expires after one minute. A job expires after 15 minutes. An unstarted lease can retry with backoff up to three attempts. On loss of a started attempt, inspect the result before recording confirmation, cancellation or proof of no effect. An uncertain attempt never retries on its own. A handoff request leaves the current holder in place until one recipient accepts.
 
 These limits apply to the preview checklist operation. Installed worker controls, external worker hosts, coding assignments and live providers still need their own checks. Release remains on hold.
+
+## Exercise planning and Library records
+
+[RS06](https://github.com/BradGroux/veritas-kanban/issues/2613) handles brief editions, preview, selection and undo in the workspace transaction. Changing a source or its evidence can invalidate a decision. A new task with a shared discussion cannot be undone by archiving it. A demoted administrator's grant stays withdrawn after promotion. A restored identity history reapplies intervening withdrawals. New agent citations require a separately authorized completed run and stay disabled until that route is available.
+
+The preview now serves the browser's existing personal board on a local installation without an enrolled team. Open `/?personal`, wait for the offline-ready message and reopen that address in the same browser profile. Anyone using the profile can open that board. Team accounts and native SQLite do not store the personal board.
+
+To compare the offline cases and browser behavior, run these commands from the repository root.
+
+```sh
+cargo build --locked -p veritas-core --example skill-check
+node scripts/rust-reference/skills.mjs "$PWD/target/debug/examples/skill-check"
+node scripts/rust-reference/planning.mjs "$PWD/target/debug/vk"
+node scripts/rust-reference/board-browser.mjs "$PWD/target/debug/vk"
+```
+
+The [planning fixture](../../../scripts/rust-reference/planning.mjs) applies the five shared case descriptions, changes the evidence, rejects stale decisions and compares the next edition across restart. It exercises the sixth case in a disconnected Chrome profile. The [skill fixture](../../../scripts/rust-reference/skills.mjs) compares all 44 pairs and checks missing or repeated evidence. It uses synthetic scores. Neither result replaces the original participant trials or a live provider decision.
+
+The standalone browser test launcher accepts `VERITAS_TEST_NATIVE` for tests that use HTTP and browser state only. Leave it unset for Node and any test that opens the reference database directly. For example, to exercise both archive orders and import behavior with the Rust executable, use a subshell.
+
+```sh
+(
+  cd standalone
+  VERITAS_TEST_NATIVE="$PWD/../target/debug/vk" node --test --test-concurrency=1 test/library-archive.test.js test/library-source.test.js
+)
+```
+
+A legacy save without a mutation ID still checks the two counters. An older client cannot recover the receipt by replaying a lost request without its ID. Published task links now preserve supported tab and proof parameters after sign-in. A retired task-only completion route returns 410 and cannot select an active attempt. Full compatibility tracking remains under [RS08](https://github.com/BradGroux/veritas-kanban/issues/2615).

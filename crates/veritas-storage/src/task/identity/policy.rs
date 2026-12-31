@@ -49,6 +49,10 @@ fn decision_allowed(prior: &Value, task: &Value, actor: &Actor, project_archived
 
 fn reviewer(actor: &Actor, old: &Value, new: &Value) -> Result<(), TaskError> {
     let mut expected = old.clone();
+    // Note authorship, thread continuity and anchors are checked by delivery.
+    if let Some(notes) = new.get("workNotes") {
+        expected["workNotes"] = notes.clone();
+    }
     let original = old["tasks"].as_array().ok_or_else(|| REVIEWER.clone())?;
     let current = new["tasks"].as_array().ok_or_else(|| REVIEWER.clone())?;
     if original.len() != current.len() {
@@ -64,6 +68,14 @@ fn reviewer(actor: &Actor, old: &Value, new: &Value) -> Result<(), TaskError> {
         }
         if !added.is_empty() {
             expected["tasks"][index]["events"] = task["events"].clone();
+        }
+        if prior["reviewer"] == actor.slot
+            && task["briefs"]
+                .as_array()
+                .and_then(|rows| rows.last())
+                .is_some_and(|last| matches!(last["kind"].as_str(), Some("accept" | "return")))
+        {
+            expected["tasks"][index]["briefs"] = task["briefs"].clone();
         }
         let archived = events(&old["archived"]).contains(&prior["p"]);
         if added.iter().any(|event| event[3] == "decision") {

@@ -378,3 +378,20 @@ fn full_save_rejects_malformed_checklist_rows() {
     }
     assert_eq!(board["tasks"][0]["checks"], json!([]));
 }
+
+#[test]
+fn helper_preferences_respect_project_and_agent_scope() {
+    let old = fixture();
+    let mut profiles = old.clone();
+    profiles["helperProfiles"] = json!([{"project":0,"key":"member-id","types":[0],"maxOpen":3,"suspended":false,"budgetHold":false,"limits":"No external work"}]);
+    assert!(assignments::validate(Some(&old), &profiles, &people(), "member").is_err());
+    assert!(assignments::validate(Some(&old), &profiles, &people(), "admin").is_ok());
+    profiles["helperProfiles"][0]["key"] = json!("My harness");
+    assert!(assignments::validate(Some(&old), &profiles, &people(), "admin").is_err());
+    assert!(assignments::validate(Some(&old), &profiles, &people(), "owner").is_ok());
+    let mut routed = profiles.clone();
+    routed["tasks"][0]["executor"] = json!("My harness");
+    assert!(assignments::validate(Some(&profiles), &routed, &people(), "owner").is_err());
+    profiles["helperProfiles"][0]["types"] = json!([0, 0]);
+    assert!(assignments::validate(Some(&old), &profiles, &people(), "owner").is_err());
+}

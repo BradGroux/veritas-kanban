@@ -199,3 +199,158 @@ fn schema_upgrade_and_marker_commit_together() {
     store.preview_workspace().unwrap();
     assert_eq!(version(), VERSION);
 }
+
+#[test]
+fn promotion_and_restore_cannot_revive_a_demoted_admin_exception() {
+    use std::os::unix::fs::OpenOptionsExt;
+    let (_dir, store, _, owner) = setup();
+    store
+        .preview_admin(
+            owner,
+            HASH,
+            1,
+            Admin::Invite {
+                label: "Reviewer".into(),
+                username: None,
+                role: None,
+                verified: false,
+                replace: None,
+                digest: "invite".into(),
+            },
+        )
+        .unwrap();
+    let admin = store
+        .preview_join(Join {
+            username: "reviewer".into(),
+            name: "Reviewer".into(),
+            password_hash: "secret".into(),
+            recovery_hash: "recovery".into(),
+            invitation_hash: "invite".into(),
+            existing_password_hash: None,
+            session_hash: Some("reviewer-session".into()),
+            now: 2,
+            hard_expires: 10000,
+        })
+        .unwrap()
+        .actor
+        .id;
+    let role = |now, role: &str| {
+        store
+            .preview_admin(
+                owner,
+                HASH,
+                now,
+                Admin::SetRole {
+                    id: admin,
+                    role: role.into(),
+                    previous: None,
+                },
+            )
+            .unwrap()
+    };
+    role(3, "admin");
+    let update = |at, actor, hash: &str, change: &dyn Fn(&mut Value)| {
+        let state = store.preview_state(actor).unwrap();
+        let mut data = state.shared.unwrap_or_else(|| board("Verify release"));
+        change(&mut data);
+        store
+            .preview_save(
+                actor,
+                hash,
+                at,
+                Save {
+                    revision: state.revision,
+                    version: state.version,
+                    mutation: Uuid::new_v4(),
+                    name: state.actor.name,
+                    data,
+                },
+            )
+            .unwrap();
+    };
+    update(4, owner, HASH, &|data| {
+        data["tasks"][0]["output"] = json!("Edition 1");
+    });
+    update(5, owner, HASH, &|data| {
+        data["tasks"][0]["gate"] = json!({"approval":true,"proof":1});
+    });
+    let task = store.preview_state(owner).unwrap().shared.unwrap()["tasks"][0].clone();
+    let scope = json!([
+        veritas_core::planning::review_evidence(&task),
+        1,
+        true,
+        "",
+        []
+    ])
+    .to_string();
+    let append = |at, actor, hash: &str, kind: &str, mut extra: Value| {
+        let id = Uuid::new_v4();
+        extra.as_object_mut().unwrap().extend(
+            json!({"id":id,"at":at,"actor":actor,"task":1,"kind":kind})
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        update(at, actor, hash, &|data| {
+            data.as_object_mut()
+                .unwrap()
+                .entry("goalEvents")
+                .or_insert_with(|| json!([]))
+                .as_array_mut()
+                .unwrap()
+                .push(extra.clone())
+        });
+        id
+    };
+    let goal = append(6, owner, HASH, "create", json!({"title":"Verify release"}));
+    let check = append(
+        7,
+        owner,
+        HASH,
+        "add",
+        json!({"goal":goal,"method":"Human review","title":"Check the copy"}),
+    );
+    let permission = append(
+        8,
+        owner,
+        HASH,
+        "allow",
+        json!({"goal":goal,"check":check,"scope":scope,"product":1,"revision":1,"edition":1}),
+    );
+    append(
+        9,
+        admin,
+        "reviewer-session",
+        "waive",
+        json!({"goal":goal,"check":check,"permission":permission,"expires":8000,"role":"admin","note":"Verify later"}),
+    );
+    let archive = tempfile::tempdir().unwrap();
+    let path = archive.path().canonicalize().unwrap().join(crate::DATABASE);
+    std::fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(&path)
+        .unwrap();
+    store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .unwrap()
+        .backup("main", &path, None::<fn(rusqlite::backup::Progress)>)
+        .unwrap();
+    role(10, "member");
+    role(11, "admin");
+    let restored = Store::open(archive.path()).unwrap();
+    restored
+        .preview_restore_authority(&store.preview_authority_watermark().unwrap(), 12)
+        .unwrap();
+    for copy in [&store, &restored] {
+        let state = copy.preview_state(owner).unwrap();
+        assert_eq!(state.accounts[1].role, "admin");
+        let data = state.shared.unwrap();
+        let log = data["goalEvents"].as_array().unwrap();
+        assert_eq!(log.len(), 5);
+        assert_eq!(log[4]["kind"], "revoke");
+        assert_eq!(log[4]["actor"], owner.to_string());
+        assert_eq!(log[4]["permission"], permission.to_string());
+    }
+}
