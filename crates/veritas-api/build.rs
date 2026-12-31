@@ -11,7 +11,9 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let source = fs::read_to_string(worker).unwrap();
     let offline_retry = offline_retry_assets(&public, &out);
+    chat_work_asset(&public, &out);
     let personal_overlays = personal_assets(&public, &out);
+    let library_overlays = library_assets(&public, &out, &personal_overlays);
     let personal = !personal_overlays.is_empty();
     let mut digest = Sha256::new();
     digest.update(&source);
@@ -39,7 +41,11 @@ fn main() {
     digest.update("index.html");
     digest.update(fs::read(public.join("index.html")).unwrap());
     for name in names {
-        let path = if offline_retry.contains(&name.as_str()) || personal_overlays.contains(&name) {
+        let path = if name == "chat.js"
+            || offline_retry.contains(&name.as_str())
+            || personal_overlays.contains(&name)
+            || library_overlays.contains(&name)
+        {
             out.join(&name)
         } else {
             public.join(&name)
@@ -96,6 +102,58 @@ fn main() {
     .unwrap();
     code.push_str("_ => None }");
     fs::write(out.join("public.rs"), code).unwrap();
+}
+
+fn library_assets(
+    public: &std::path::Path,
+    out: &std::path::Path,
+    personal: &[String],
+) -> Vec<String> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("library");
+    println!("cargo:rerun-if-changed={}", root.display());
+    let rules: std::collections::BTreeMap<String, Vec<[String; 2]>> =
+        serde_json::from_slice(&fs::read(root.join("overrides.json")).unwrap())
+            .expect("Check the native Library overlay.");
+    for (name, replacements) in &rules {
+        assert!(matches!(
+            name.as_str(),
+            "app.js" | "automation-editor.js" | "library.js" | "sops.js"
+        ));
+        // Layer Library over the optional Personal Workflow editor hooks.
+        let input = if personal.contains(name) { out } else { public };
+        let mut source = fs::read_to_string(input.join(name)).unwrap();
+        for [needle, replacement] in replacements {
+            assert!(
+                !needle.is_empty() && source.matches(needle).count() == 1,
+                "The Library overlay hook changed in {name}."
+            );
+            source = source.replacen(needle, replacement, 1);
+        }
+        if name == "library.js" {
+            source.push_str(&fs::read_to_string(root.join("editors.js")).unwrap());
+        }
+        fs::write(out.join(name), source).unwrap();
+    }
+    let mut styles = fs::read_to_string(public.join("style.css")).unwrap();
+    styles.push_str(&fs::read_to_string(root.join("editors.css")).unwrap());
+    fs::write(out.join("style.css"), styles).unwrap();
+    rules.into_keys().chain(["style.css".to_owned()]).collect()
+}
+
+// This entry uses the native host's existing local-owner worker and consent API.
+fn chat_work_asset(public: &std::path::Path, out: &std::path::Path) {
+    let addition = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("chat/work.js");
+    println!("cargo:rerun-if-changed={}", addition.display());
+    let source = fs::read_to_string(public.join("chat.js")).unwrap();
+    let hook = r#"  const picker = dock.querySelector(".agent-choice");"#;
+    assert_eq!(
+        source.matches(hook).count(),
+        1,
+        "Check the Chat work control hook."
+    );
+    let source = source.replacen(hook, &format!("  bindChatWork(dock, ctx);\n{hook}"), 1);
+    let addition = fs::read_to_string(addition).unwrap();
+    fs::write(out.join("chat.js"), format!("{source}\n{addition}")).unwrap();
 }
 
 // The native browser can retry the exact registration it already owns. Keep

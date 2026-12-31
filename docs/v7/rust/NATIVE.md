@@ -204,6 +204,10 @@ node scripts/rust-reference/reviews.mjs "$PWD/target/debug/vk"
 
 The first comparison checks restart during choice and result collection, a busy database, a replayed receipt, simultaneous decisions and participant-only history. The second exercises Chrome, lost access, sealed advice across restart and the reference validator for a native round.
 
+## Use Chat and Library in the native browser
+
+[Task work from Chat](CHAT-WORK.md) explains who can run a checklist action, which text reaches the worker and where to find its receipt. [Library editors](LIBRARY.md) covers all six tabs, including read views, restoration and execution limits. For personal API keys and workspace approval, see [Chat provider transport](../../../crates/veritas-api/src/task/providers/README.md).
+
 ## Compare clients and live updates
 
 See the [Personal core guide](PERSONAL-CORE.md) for the optional local WebAssembly build. The additional JavaScript and WebAssembly assets are available only in that build on a local Personal host.
@@ -221,7 +225,7 @@ The fixture cuts off the module response during a worker update and checks that 
 
 The `--in-place` check keeps the original tab open, chooses **Settings → Access → Retry offline update**, and verifies the board across two cold offline restarts. The control reuses the existing worker and exact Personal scope. In the separate cold-reopen check, WebKit can report `/` for a worker originally registered at `/?personal`. Personal keeps serving the last complete cache and leaves that registration alone. Export a personal backup from the working copy and restore it in a separate profile. Keep the existing profile until you verify the restored copy.
 
-The [RS08 inventory](routes.json) records each route and the observed differences. A mapped handler still needs matching behavior. The operation directory describes the public contract, including operations still in development. Keep disabled providers off. These commands use disposable loopback services.
+The [authorized route checks](ROUTES.md) distinguish recorded responses from cases that still need a current result. The [RS08 inventory](routes.json) records each route and the observed differences. A mapped handler still needs matching behavior. The operation directory describes the public contract, including operations still in development. Keep disabled providers off. These commands use disposable loopback services.
 
 ```sh
 node scripts/rust-reference/operations.mjs "$PWD/target/debug/vk"

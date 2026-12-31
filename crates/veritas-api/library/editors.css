@@ -1,0 +1,10 @@
+
+.field.library-name:not([hidden]) {
+  font-weight: 600;
+  gap: var(--space-10);
+}
+
+.sop-fields > .library-name,
+.sop-fields > .library-name + .library-pair {
+  grid-column: 1 / -1;
+}

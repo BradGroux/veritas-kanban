@@ -1025,7 +1025,7 @@
         }
       }
     },
-    "nativeBinarySha256": "373e11aa5d22f56b6a58fca30eb31cb02b806560a55eb2d0884c75f10aead6e5",
+    "nativeBinarySha256": "62d1d61bb655322b6e73b0437d47ccb2c026b16fe908d5f9796f97d8664ed9c7",
     "perRoute": {
       "GET /": {
         "both": {
@@ -1349,7 +1349,32 @@
         }
       },
       "GET /app.js": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "cd9da472f8e136d9e494804c5bffe1b347ae4ec8862118bc894e24d3882ef50a",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
@@ -1541,7 +1566,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "2f61c85a5edd83044a2a295fbb59edc8e0432e2c95223137551ba8a2cbed2751",
+            "sha256": "a96908c7d39d7f97d67d722a3460342292b8f738a89575348fd312c66d07e6a2",
             "status": 200
           },
           "HEAD": {
@@ -1777,7 +1802,32 @@
         }
       },
       "GET /chat.js": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "f0c2dd7bd2a9469e04292338c12367de366996efc041c560a4fdb9aa32925636",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
@@ -2955,7 +3005,32 @@
         }
       },
       "GET /library.js": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "f366ff9544b24df2677dbae4f7ab2b664e9a74591df1e5711535f8b7d0e8e33d",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
@@ -3332,7 +3407,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "4853c2d28d5e08f22e716d5cb1a331bb27f51e1f628eda16dd0f25d77fa23c67",
+            "sha256": "f56f546146ec2899797e8d81a1383fc6ff4982f170eab90e5f4b9b7a5bb17262",
             "status": 200
           },
           "HEAD": {
@@ -4156,7 +4231,32 @@
         }
       },
       "GET /session.js": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "b0c89e5e79a1ec4c9d5095624f0e36da6cb652222f965be90353cf805876e831",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
@@ -4210,7 +4310,32 @@
         }
       },
       "GET /sops.js": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "3ede2d622d825d36fece0cc2f0e92b6c2e084b9eafcb3af10a21cabeff32f107",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
@@ -4291,7 +4416,32 @@
         }
       },
       "GET /style.css": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/css",
+            "sha256": "7931d9afa38b0dec47b777523630dc4a8eda63278110797328ff9c1a49df1be3",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/css",
@@ -4451,7 +4601,32 @@
         }
       },
       "GET /team.js": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "e5a14348162649f69ea6a47d7fa154867b69c253563a615ed882a7c2754be516",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
@@ -7566,7 +7741,7 @@
       "method": "POST",
       "native": {
         "handler": "legacy",
-        "source": "crates/veritas-api/src/task/providers.rs:408",
+        "source": "crates/veritas-api/src/task/providers.rs:447",
         "state": "mapped"
       },
       "path": "/api/agent",
@@ -7610,7 +7785,7 @@
       "method": "POST",
       "native": {
         "handler": "cancel",
-        "source": "crates/veritas-api/src/task/providers.rs:412",
+        "source": "crates/veritas-api/src/task/providers.rs:451",
         "state": "mapped"
       },
       "path": "/api/agent/cancel",
@@ -7654,7 +7829,7 @@
       "method": "POST",
       "native": {
         "handler": "controls",
-        "source": "crates/veritas-api/src/task/providers.rs:409",
+        "source": "crates/veritas-api/src/task/providers.rs:448",
         "state": "mapped"
       },
       "path": "/api/agent/controls",
@@ -7698,7 +7873,7 @@
       "method": "POST",
       "native": {
         "handler": "launch",
-        "source": "crates/veritas-api/src/task/providers.rs:410",
+        "source": "crates/veritas-api/src/task/providers.rs:449",
         "state": "mapped"
       },
       "path": "/api/agent/launch",
@@ -7721,7 +7896,7 @@
       "method": "POST",
       "native": {
         "handler": "rex_adapter::monitor",
-        "source": "crates/veritas-api/src/task/providers.rs:418",
+        "source": "crates/veritas-api/src/task/providers.rs:457",
         "state": "mapped"
       },
       "path": "/api/agent/monitor",
@@ -7748,7 +7923,7 @@
       "method": "POST",
       "native": {
         "handler": "status",
-        "source": "crates/veritas-api/src/task/providers.rs:411",
+        "source": "crates/veritas-api/src/task/providers.rs:450",
         "state": "mapped"
       },
       "path": "/api/agent/status",
@@ -7947,7 +8122,7 @@
       "method": "POST",
       "native": {
         "handler": "connections::connection",
-        "source": "crates/veritas-api/src/task/providers.rs:414",
+        "source": "crates/veritas-api/src/task/providers.rs:453",
         "state": "mapped"
       },
       "path": "/api/chat/connection",
@@ -7970,7 +8145,7 @@
       "method": "POST",
       "native": {
         "handler": "connections::oauth",
-        "source": "crates/veritas-api/src/task/providers.rs:415",
+        "source": "crates/veritas-api/src/task/providers.rs:454",
         "state": "mapped"
       },
       "path": "/api/chat/oauth",
@@ -7996,7 +8171,7 @@
       "method": "POST",
       "native": {
         "handler": "models::update",
-        "source": "crates/veritas-api/src/task/providers.rs:413",
+        "source": "crates/veritas-api/src/task/providers.rs:452",
         "state": "mapped"
       },
       "path": "/api/chat/workspace-models",
@@ -9354,7 +9529,7 @@
       "method": "POST",
       "native": {
         "handler": "pi_adapter::check",
-        "source": "crates/veritas-api/src/task/providers.rs:417",
+        "source": "crates/veritas-api/src/task/providers.rs:456",
         "state": "mapped"
       },
       "path": "/api/pi/check",
@@ -10197,7 +10372,7 @@
       "method": "GET",
       "native": {
         "handler": "connections::callback",
-        "source": "crates/veritas-api/src/task/providers.rs:416",
+        "source": "crates/veritas-api/src/task/providers.rs:455",
         "state": "mapped"
       },
       "path": "/chat/oauth/google",
@@ -11250,7 +11425,7 @@
       "kind": "optional-asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:65",
+        "build": "crates/veritas-api/build.rs:72",
         "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation.",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:34",
@@ -11268,7 +11443,7 @@
       "kind": "optional-asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:66",
+        "build": "crates/veritas-api/build.rs:73",
         "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation.",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:34",
