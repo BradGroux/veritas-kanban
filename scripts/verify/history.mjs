@@ -56,6 +56,22 @@ export function environment(workers) {
   );
 }
 
+export function isOutcome(row) {
+  return (
+    row?.schema === schema &&
+    Number.isFinite(row.wall) &&
+    row.wall > 0 &&
+    Array.isArray(row.proposal?.selected) &&
+    Array.isArray(row.missed) &&
+    Array.isArray(row.order) &&
+    Array.isArray(row.cases) &&
+    row.results &&
+    Object.values(row.results).every(
+      (r) => r && Number.isFinite(r.ms) && r.ms >= 0 && typeof r.failed === 'boolean'
+    )
+  );
+}
+
 export function records(dir) {
   return readdirSync(dir)
     .filter((f) => f.endsWith('.run.json'))
@@ -64,21 +80,7 @@ export function records(dir) {
     .flatMap((file) => {
       try {
         const row = JSON.parse(readFileSync(join(dir, file), 'utf8'));
-        if (
-          row.schema === schema &&
-          Number.isFinite(row.wall) &&
-          row.wall > 0 &&
-          row.proposal &&
-          Array.isArray(row.proposal.selected) &&
-          Array.isArray(row.missed) &&
-          Array.isArray(row.order) &&
-          Array.isArray(row.cases) &&
-          row.results &&
-          Object.values(row.results).every(
-            (r) => r && Number.isFinite(r.ms) && r.ms >= 0 && typeof r.failed === 'boolean'
-          )
-        )
-          return [row];
+        if (isOutcome(row)) return [row];
       } catch {
         /* truncated records carry no evidence */
       }

@@ -132,25 +132,6 @@ function collect(from, until) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [from, until] = process.argv.slice(2);
   const runs = collect(from, until);
-  // Use confirmed merge commits, not every push to the default branch.
-  const merges = [];
-  for (const run of runs.filter((r) => r.event === 'push')) {
-    const pulls = JSON.parse(
-      gh('api', '--paginate', '--slurp', repo + '/commits/' + run.head + '/pulls?per_page=100')
-    ).flat();
-    for (const pr of pulls.filter((p) => p.merged_at && p.merge_commit_sha === run.head)) {
-      const checks = runs.filter((r) => r.event === 'pull_request' && r.head === pr.head.sha);
-      merges.push({
-        number: pr.number,
-        head: pr.head.sha,
-        merge: run.head,
-        mainRun: run.id,
-        prRuns: checks.map((c) => c.id),
-        openToMergeSeconds: seconds(pr.created_at, pr.merged_at),
-        matchedChecksSeconds: checks.length ? summarize([...checks, run]).seconds : null,
-      });
-    }
-  }
   const byEvent = Object.fromEntries(
     [...Map.groupBy(runs, (r) => r.event)].map(([event, rows]) => [event, summarize(rows)])
   );
@@ -160,5 +141,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       summarize(rows),
     ])
   );
-  console.log(JSON.stringify({ from, until, byEvent, byRevision, merges, runs }, null, 2));
+  console.log(JSON.stringify({ from, until, byEvent, byRevision, runs }, null, 2));
 }
