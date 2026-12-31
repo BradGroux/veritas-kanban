@@ -21,6 +21,43 @@ class AuthorizedCollectorTest(unittest.TestCase):
         with patch.dict(ROUTES, exchange=reply):
             return fixture.exchange(case, ROWS[case["route"]])
 
+    def test_native_worker_is_checked_before_revocation(self):
+        calls = []
+        fixture = MODULE["Fixture"](2000)
+        fixture.session = {"X-Veritas-Workspace": "workspace"}
+
+        def reply(path, body, headers=None):
+            action = body["command"]["action"]
+            calls.append((path, action, headers))
+            data = {"worker": "remote", "token": "fictional"} if action == "enroll" else []
+            return {"status": 200}, {"data": data}, None
+
+        fixture.call = reply
+        headers, body = fixture.machine.native_material("revoked-or-expired")
+        self.assertEqual(headers, {"X-Veritas-Worker": "fictional"})
+        self.assertEqual(body["command"], {"action": "pending-handoffs", "worker": "remote"})
+        self.assertEqual(calls, [
+            ("/api/native/jobs", "enroll", None),
+            ("/api/native/worker", "pending-handoffs", headers),
+            ("/api/native/jobs", "revoke", None),
+        ])
+
+    def test_native_session_and_worker_grant_bindings(self):
+        for suffix, status in [
+            ("jobs|admin|foreign-workspace", 404),
+            ("worker|owner|wrong-credential-class", 401),
+            ("worker|worker-grant|revoked-or-expired", 403),
+        ]:
+            slug = "POST /api/native/" + suffix
+            self.assertIn(slug, PLAN["collectorCases"])
+            case = PLAN["cases"][slug]
+            if "jobs|" in suffix:
+                self.assertEqual(case["expect_status"], status)
+                continue
+            for observed in (401, 403, 404):
+                result = MODULE["check_contract"](case, ({"status": observed}, {}, None), "native")
+                self.assertEqual(result, observed == status, slug)
+
     def test_anonymous_and_owner_wrong_methods_remain_distinct(self):
         calls = []
 

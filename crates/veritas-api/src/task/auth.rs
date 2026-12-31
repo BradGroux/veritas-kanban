@@ -35,14 +35,14 @@ const WRONG_CREDENTIALS: ApiError =
 pub(super) struct Security {
     window: Arc<Mutex<Attempts>>,
     password_slots: Arc<Semaphore>,
-    host_window: Arc<Mutex<Attempts>>,
+    host_windows: Arc<Mutex<HashMap<String, HostWindow>>>,
 }
 
 impl Default for Security {
     fn default() -> Self {
         Self {
             window: Arc::new(Mutex::new(Attempts::new())),
-            host_window: Arc::new(Mutex::new(Attempts::new())),
+            host_windows: Arc::new(Mutex::new(HashMap::new())),
             password_slots: Arc::new(Semaphore::new(2)),
         }
     }
@@ -64,19 +64,40 @@ impl Attempts {
     }
 }
 
+struct HostWindow {
+    since: Instant,
+    count: usize,
+}
+
 impl Security {
     pub(super) fn host_limit(&self, action: &str, max: usize) -> Result<(), ApiError> {
-        let mut attempts = self.host_window.lock().map_err(|_| UNAVAILABLE)?;
-        if attempts.since.elapsed() >= AUTH_WINDOW {
-            *attempts = Attempts::new()
-        }
-        let count = attempts.accounts.entry(action.to_owned()).or_default();
-        if *count >= max {
+        self.host_limit_with_clock(action, max, Instant::now)
+    }
+
+    fn host_limit_with_clock(
+        &self,
+        action: &str,
+        max: usize,
+        clock: impl FnOnce() -> Instant,
+    ) -> Result<(), ApiError> {
+        let mut windows = self.host_windows.lock().map_err(|_| UNAVAILABLE)?;
+        let at = clock();
+        windows.retain(|_, window| at.saturating_duration_since(window.since) < AUTH_WINDOW);
+        let window = windows.entry(action.to_owned()).or_insert(HostWindow {
+            since: at,
+            count: 0,
+        });
+        if window.count >= max {
             return Err(THROTTLED);
         }
-        *count += 1;
+        window.count += 1;
         Ok(())
     }
+
+    pub(super) fn agent_limit(&self, actor: Uuid) -> Result<(), ApiError> {
+        self.host_limit(&format!("agent:{actor}"), 20)
+    }
+
     fn allow(&self, username: &str) -> Result<(), ApiError> {
         let mut attempts = self.window.lock().map_err(|_| UNAVAILABLE)?;
         if attempts.since.elapsed() >= AUTH_WINDOW {
@@ -489,10 +510,12 @@ pub(super) async fn change_password(
     let workspace = validate_request(&preview, &headers).await?;
     let body = input(body, workspace, preview.save_limit)?;
     let (actor, previous_session) = authorize(&preview, &headers, workspace).await?;
+    preview
+        .auth
+        .host_limit(&format!("password:{}", actor.id), 8)?;
     let current = password_field(&body["current"])?;
     let next = password_field(&body["password"])?;
     verify_confirmation(&body, &next)?;
-    preview.auth.allow(&actor.username)?;
     let store = preview.store.clone();
     let username = actor.username;
     let stored = database(move || store.preview_login(&username))
@@ -552,4 +575,37 @@ pub(super) async fn logout(
     preview.providers.forget_personal(None, Some(removed));
     preview.commits.send_replace(());
     session_response(workspace, json!({}), "", 0, remote(&preview, &headers))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn host_budgets_expire_from_each_first_request() {
+        let security = Security::default();
+        let start = Instant::now();
+        let later = start + Duration::from_secs(59);
+        let reset = start + Duration::from_secs(60);
+        let limit = |action, max, at| security.host_limit_with_clock(action, max, || at);
+
+        for _ in 0..6 {
+            assert!(limit("pi-check", 6, start).is_ok());
+        }
+        for _ in 0..20 {
+            assert!(limit("monitor:owner", 20, later).is_ok());
+        }
+
+        assert!(matches!(
+            limit("pi-check", 6, later),
+            Err(ApiError(StatusCode::TOO_MANY_REQUESTS, _))
+        ));
+        assert!(limit("pi-check", 6, reset).is_ok());
+        assert!(matches!(
+            limit("monitor:owner", 20, reset),
+            Err(ApiError(StatusCode::TOO_MANY_REQUESTS, _))
+        ));
+        assert!(limit("monitor:other-owner", 20, reset).is_ok());
+        assert!(limit("monitor:owner", 20, later + Duration::from_secs(60)).is_ok());
+    }
 }

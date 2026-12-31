@@ -265,13 +265,7 @@
         }
       },
       "owner-empty /api/connections/caller": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Use the local workspace and version 1.",
@@ -279,13 +273,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/ack": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -293,13 +281,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/attachment": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -307,13 +289,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/attachment.download/{linkId}": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -321,13 +297,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/attachment.link": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -335,13 +305,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/brief.review": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -349,13 +313,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/cancel": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -363,13 +321,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/decision": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -377,13 +329,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/demo.record": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -391,13 +337,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/discover": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -405,13 +345,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/guide.generate": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -419,13 +353,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/history": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -433,13 +361,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/next": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -447,13 +369,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/prd.generate": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -461,13 +377,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/project.summary": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -475,13 +385,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/quorum.request": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -489,13 +393,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/status": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -503,13 +401,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/task.create": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -517,13 +409,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/task.update": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -531,13 +417,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/testReceipt": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -545,13 +425,7 @@
         }
       },
       "owner-empty /api/connections/caller/v1/workflow.start": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Caller grants require the local caller endpoint.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Could not process this request.",
@@ -1025,7 +899,7 @@
         }
       }
     },
-    "nativeBinarySha256": "e1e2f1cb4d45a27ff8b089e1e7eef4b6f331d403bd69e6ee90875a7dd929fc3e",
+    "nativeBinarySha256": "b7cd25bb05c06ff1936a1d3c6fc18cb3b13e1c32dc564870f0e7f9dee413a8dc",
     "perRoute": {
       "GET /": {
         "both": {
@@ -1353,7 +1227,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "cd9da472f8e136d9e494804c5bffe1b347ae4ec8862118bc894e24d3882ef50a",
+            "sha256": "a4e6255fba81eb55c315ee8581be88eb65f3ef11a4ee4d9d64debe4cfdff8e67",
             "status": 200
           },
           "HEAD": {
@@ -1508,7 +1382,32 @@
         }
       },
       "GET /attempts.js": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "e6b8006c5f2b536ca7e40076f213040886d812cc84ebacc31271aade368d16f4",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
@@ -3407,7 +3306,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "f56f546146ec2899797e8d81a1383fc6ff4982f170eab90e5f4b9b7a5bb17262",
+            "sha256": "87110f1c49b28fbcf53b87d71ae1a432a1b98b033854fe7d67c67ce9f0fefbdb",
             "status": 200
           },
           "HEAD": {
@@ -4283,7 +4182,32 @@
         }
       },
       "GET /settings.js": {
-        "both": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "ebd8e370daeeca454bc38382dbf23a74150211f10736f7031e68633c3eb10935",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
@@ -4420,7 +4344,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/css",
-            "sha256": "7931d9afa38b0dec47b777523630dc4a8eda63278110797328ff9c1a49df1be3",
+            "sha256": "92564957fd6037982147641a3ae0ba754489081d1f3dcd51f7eb645bcf0b70a6",
             "status": 200
           },
           "HEAD": {
@@ -7741,7 +7665,7 @@
       "method": "POST",
       "native": {
         "handler": "legacy",
-        "source": "crates/veritas-api/src/task/providers.rs:448",
+        "source": "crates/veritas-api/src/task/providers.rs:450",
         "state": "mapped"
       },
       "path": "/api/agent",
@@ -7785,7 +7709,7 @@
       "method": "POST",
       "native": {
         "handler": "cancel",
-        "source": "crates/veritas-api/src/task/providers.rs:452",
+        "source": "crates/veritas-api/src/task/providers.rs:454",
         "state": "mapped"
       },
       "path": "/api/agent/cancel",
@@ -7829,7 +7753,7 @@
       "method": "POST",
       "native": {
         "handler": "controls",
-        "source": "crates/veritas-api/src/task/providers.rs:449",
+        "source": "crates/veritas-api/src/task/providers.rs:451",
         "state": "mapped"
       },
       "path": "/api/agent/controls",
@@ -7873,7 +7797,7 @@
       "method": "POST",
       "native": {
         "handler": "launch",
-        "source": "crates/veritas-api/src/task/providers.rs:450",
+        "source": "crates/veritas-api/src/task/providers.rs:452",
         "state": "mapped"
       },
       "path": "/api/agent/launch",
@@ -7896,7 +7820,7 @@
       "method": "POST",
       "native": {
         "handler": "rex_adapter::monitor",
-        "source": "crates/veritas-api/src/task/providers.rs:458",
+        "source": "crates/veritas-api/src/task/providers.rs:460",
         "state": "mapped"
       },
       "path": "/api/agent/monitor",
@@ -7923,7 +7847,7 @@
       "method": "POST",
       "native": {
         "handler": "status",
-        "source": "crates/veritas-api/src/task/providers.rs:451",
+        "source": "crates/veritas-api/src/task/providers.rs:453",
         "state": "mapped"
       },
       "path": "/api/agent/status",
@@ -8122,7 +8046,7 @@
       "method": "POST",
       "native": {
         "handler": "connections::connection",
-        "source": "crates/veritas-api/src/task/providers.rs:454",
+        "source": "crates/veritas-api/src/task/providers.rs:456",
         "state": "mapped"
       },
       "path": "/api/chat/connection",
@@ -8145,7 +8069,7 @@
       "method": "POST",
       "native": {
         "handler": "connections::oauth",
-        "source": "crates/veritas-api/src/task/providers.rs:455",
+        "source": "crates/veritas-api/src/task/providers.rs:457",
         "state": "mapped"
       },
       "path": "/api/chat/oauth",
@@ -8171,7 +8095,7 @@
       "method": "POST",
       "native": {
         "handler": "models::update",
-        "source": "crates/veritas-api/src/task/providers.rs:453",
+        "source": "crates/veritas-api/src/task/providers.rs:455",
         "state": "mapped"
       },
       "path": "/api/chat/workspace-models",
@@ -9529,7 +9453,7 @@
       "method": "POST",
       "native": {
         "handler": "pi_adapter::check",
-        "source": "crates/veritas-api/src/task/providers.rs:457",
+        "source": "crates/veritas-api/src/task/providers.rs:459",
         "state": "mapped"
       },
       "path": "/api/pi/check",
@@ -10372,7 +10296,7 @@
       "method": "GET",
       "native": {
         "handler": "connections::callback",
-        "source": "crates/veritas-api/src/task/providers.rs:456",
+        "source": "crates/veritas-api/src/task/providers.rs:458",
         "state": "mapped"
       },
       "path": "/chat/oauth/google",
@@ -11425,7 +11349,7 @@
       "kind": "optional-asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:72",
+        "build": "crates/veritas-api/build.rs:75",
         "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation.",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:34",
@@ -11443,7 +11367,7 @@
       "kind": "optional-asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:73",
+        "build": "crates/veritas-api/build.rs:76",
         "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation.",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:34",

@@ -120,6 +120,7 @@ pub(super) async fn check(
             "No probe parameters allowed.",
         ));
     }
+    preview.auth.host_limit("pi-check", 6)?;
     if preview.providers.native_pi_configured {
         let report = if let Some(adapter) = &preview.providers.native_pi {
             adapter.probe().await

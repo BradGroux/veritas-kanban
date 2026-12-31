@@ -794,6 +794,9 @@ async fn start(
     let is_team = team(&who);
     let configured = !preview.providers.engines(is_team).is_empty()
         || !preview.providers.private_engines(&who).is_empty();
+    if configured {
+        preview.auth.agent_limit(who.principal.actor)?;
+    }
     let unavailable = || {
         if is_team {
             AGENT_ACCESS

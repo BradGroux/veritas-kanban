@@ -122,6 +122,9 @@ pub(super) async fn update(
     if configured.is_empty() {
         return Err(ApiError(StatusCode::CONFLICT, "Provider unavailable."));
     }
+    preview
+        .auth
+        .host_limit(&format!("chat-workspace-models:{}", who.principal.actor), 20)?;
     let policy = current(&preview.store, &who).await?;
     if input["revision"].as_str() != Some(&configuration_revision(policy.revision, &configured)) {
         return Err(CHANGED);

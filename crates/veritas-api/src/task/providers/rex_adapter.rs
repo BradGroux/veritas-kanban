@@ -115,6 +115,9 @@ pub(super) async fn monitor(
     {
         return Err(MISSING_VIEW);
     }
+    preview
+        .auth
+        .host_limit(&format!("monitor:{}", who.principal.actor), 20)?;
     let command: Command = serde_json::from_value(input).map_err(|_| INVALID)?;
     if command.reference.len() != 64 {
         return Err(UNAVAILABLE_VIEW);

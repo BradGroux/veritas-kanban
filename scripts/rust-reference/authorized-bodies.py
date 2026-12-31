@@ -23,7 +23,7 @@ def supported(case, row):
     if case["actor"] == "anonymous":
         return False  # anonymous caller diagnostic already has a dedicated input
     if case["actor"] in MACHINE:
-        return case["route"] != "POST /api/native/worker"
+        return True
     return case["actor"] in {"owner", "bootstrap", "invite-holder", "login-user", "recovery-holder"}
 
 

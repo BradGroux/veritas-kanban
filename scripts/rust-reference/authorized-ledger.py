@@ -117,6 +117,7 @@ EDIT_DENIALS = {"/api/tasks", "/api/assignments", "/api/links", "/api/room"}
 REVOKED_READS = {"/api/state", "/api/operations", "/api/changes", "/api/connections/capabilities"}
 MACHINE = runpy.run_path(str(HERE / "authorized-grants.py"))
 SCOPED_ROLES = runpy.run_path(str(HERE / "authorized-roles.py"))
+RATE = runpy.run_path(str(HERE / "authorized-rate.py"))
 
 
 def body_case(case, route_row):
@@ -133,9 +134,10 @@ def collectible_case(case, route_row):
         return False
     if actor == "team-owner":
         return scenario in {"team-scope", "team-cookie", "team-denied"}
-    if MACHINE["collectible"](case, path) or SCOPED_ROLES["supported"](case):
+    if (MACHINE["collectible"](case, path) or SCOPED_ROLES["supported"](case)
+            or RATE["supported"](case)):
         return True
-    if actor in ROLES and route_row["auth"] in SESSION_AUTH:
+    if actor in ROLES and (route_row["auth"] in SESSION_AUTH or path == "/api/native/jobs"):
         if scenario == "valid" and path in PEER_READS | ROLE_OPERATIONS | {"/api/logout"}:
             return path != "/api/reviews" or actor != "viewer"
         if scenario == "role-denied" and path in ROLE_DENIALS:
@@ -149,7 +151,7 @@ def collectible_case(case, route_row):
                 actor == "viewer" or path != "/api/room"
             )
         if scenario in {"wrong-actor", "foreign-workspace", "revoked-or-expired"}:
-            return case["actual_method"] == "POST" or path in REVOKED_READS
+            return case["actual_method"] == "POST" or path in REVOKED_READS or path == "/api/personal"
     if kind == "optional-asset" and scenario == "public":
         return True
     if route == "WS /live/{workspace}" and scenario == "valid":
@@ -293,7 +295,7 @@ def route_cases(row, policy):
                 add(role, "valid", "positive")
                 if path in SCOPED and (role != "owner" or path in {"/api/agent/status", "/api/agent/cancel", "/api/chat/oauth", "/api/chat/connection"}):
                     add(role, "scoped-denied", "denial")
-            add(role, "foreign-workspace", "denial", 404 if auth != "origin-only" or path == "/api/state" else None)
+            add(role, "foreign-workspace", "denial", 404 if auth != "origin-only" or path in {"/api/state", "/api/personal"} else None)
             add(role, "revoked-or-expired", "denial",
                 200 if path == "/api/state" else 401 if path in REVOKED_READS or method == "POST" else None)
             if method == "POST":
@@ -363,6 +365,9 @@ def route_cases(row, policy):
     if rate in policy["json"]["rateLimits"]:
         add(origin_actor, "rate-boundary", "limit")
         add(origin_actor, "rate-over", "limit", 429)
+        if rate == "authentication":
+            add(origin_actor, "installation-rate-boundary", "limit")
+            add(origin_actor, "installation-rate-over", "limit", 429)
 
     if path in {"/api/setup", "/api/login", "/api/recover", "/api/logout", "/api/password"}:
         add(ENTRY.get(path, "owner"), "local-cookie", "cookie")
@@ -544,7 +549,8 @@ def build_plan(inventory_path=INVENTORY, bindings_path=BINDINGS):
     plans = {
         name: {"sha256": digest((HERE / name).read_bytes()), "engines": ["node", "native"]}
         for name in ("routes.py", "authorized-collect.py", "authorized-grants.py",
-                     "authorized-bodies.py", "authorized-roles.py", "authorized-team.mjs", "identity-support.mjs")
+                     "authorized-bodies.py", "authorized-roles.py", "authorized-team.mjs", "identity-support.mjs",
+                     "authorized-rate.py")
     }
     for row in inventory["routes"]:
         route = key(row)
@@ -617,7 +623,8 @@ def build_plan(inventory_path=INVENTORY, bindings_path=BINDINGS):
 
     plan = {"format": 1, "inventorySha256": digest(inventory_bytes),
             "historicalNativeSha256": probes["nativeBinarySha256"],
-            "fixtures": plans, "routes": routes, "cases": cases}
+            "fixtures": plans, "routes": routes, "cases": cases,
+            "rateLimits": inventory["policies"]["json"]["rateLimits"]}
     historical(plan, probes)
     plan["collectorCases"] = {
         slug: True for slug, case in cases.items()

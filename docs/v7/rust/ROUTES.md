@@ -10,6 +10,7 @@ python3 scripts/rust-reference/authorized-test.py
 python3 scripts/rust-reference/authorized-bodies-test.py
 python3 scripts/rust-reference/authorized-collector-test.py
 python3 scripts/rust-reference/authorized-roles-test.py
+python3 scripts/rust-reference/authorized-rate-test.py
 python3 scripts/rust-reference/authorized-ledger.py --summary
 python3 scripts/rust-reference/authorized-ledger.py > "$VK_PRIVATE_EVIDENCE/authorized-plan.json"
 ```
@@ -18,14 +19,14 @@ Run these commands from the repository root. Use the complete ledger to filter
 by route, actual method, actor, scenario or category. The historical inventory
 has status observations for 988 cases. The fixture registry binds 190 cases to
 existing assertions. It records the source SHA-256 and preserves the engine
-scope of each fixture. The loopback collector supports 3,196 cases by default
-and four optional WASM asset cases. The summary identifies the 391 obligations
+scope of each fixture. The loopback collector supports 3,266 cases by default
+and four optional WASM asset cases. The summary identifies the 330 obligations
 that still need an automatic or named fixture.
 
 An empty owner request is a dispatch and validation probe. An HTTP 200 there
 does not prove the operation worked with valid input. A synthetic credential
 string likewise cannot prove that an issued grant was rejected. A saved status
-does not satisfy a current case. The 37 differing historical observations are
+does not satisfy a current case. The 17 differing historical observations are
 leads for the next comparison. They include native additions, and some may
 already have changed since the recorded executable.
 
@@ -133,6 +134,30 @@ python3 scripts/rust-reference/authorized-ledger.py \
 
 The reconciliation command exits with status 1 for any unresolved case. Invalid trace
 input returns status 2 and omits the input contents from the error message.
+
+## Rate boundaries
+
+The rate collector reads the limits in `routes.json`. It uses a fresh process
+for each route and budget and checks every response through the last allowed
+request and the first HTTP 429. The name-based authentication cases alternate
+the case of one fictional username. The installation cases use distinct
+usernames and count the fixture setup as the first attempt.
+
+Password changes use their own eight-attempt budget per actor. Legacy agent
+submit, agent launch, and handoff share a 20-attempt budget per actor. The
+fixture interleaves those routes and uses a nonexistent task and a loopback
+sentinel. Team checks use fictional settings. They disconnect local state
+or update the approval list without following a Google sign-in link or
+submitting to a model. Git, Pi, Rex monitor, and Tailscale rate cases need
+separate host fixtures.
+
+```sh
+python3 scripts/rust-reference/authorized-collect.py \
+  --native /absolute/path/to/vk \
+  --case 'POST /api/password|owner|rate-boundary' \
+  --case 'POST /api/password|owner|rate-over' \
+  > "$VK_PRIVATE_EVIDENCE/authorized-password-rate.json"
+```
 
 ## Trace format
 

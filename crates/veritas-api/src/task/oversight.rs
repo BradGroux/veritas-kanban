@@ -92,9 +92,7 @@ async fn handle(
         ));
     }
     if action == "handoff" {
-        preview
-            .auth
-            .host_limit(&format!("agent:{}", actor.id), 20)?;
+        preview.auth.agent_limit(actor.id)?;
     }
     let mut result = query(&preview, workspace, actor.id, &hash, action, doc).await?;
     if action == "attempts"

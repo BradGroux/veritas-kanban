@@ -29,6 +29,7 @@ SESSION_CHECKS = LEDGER["SESSION_CHECKS"]
 ROLES = LEDGER["ROLES"]
 MACHINE = LEDGER["MACHINE"]
 SCOPED_ROLES = LEDGER["SCOPED_ROLES"]
+RATE = LEDGER["RATE"]
 TRANSFER_FILE = {
     "format": "veritas-settings", "version": 1,
     "settings": {
@@ -569,6 +570,9 @@ class Fixture:
         if method == "POST":
             size = LIMITS.get((route, actor, scene))
             body = ROUTES["fixture_body"](size) if size else {}
+            if path == "/api/native/jobs" and scene in {"wrong-actor", "revoked-or-expired", "foreign-workspace"}:
+                body = {"workspace": headers["X-Veritas-Workspace"], "version": 1,
+                        "command": {"action": "capabilities", "kind": "builtin"}}
             if actor in LEDGER["ENTRY"].values():
                 body = self.credential(actor)
             if actor in ROLES and scene in {"valid", "role-denied", "scoped-denied"}:
@@ -613,6 +617,8 @@ def check_contract(case, current, engine):
             return False
     if SCOPED_ROLES["supported"](case):
         return summary.get("scopedRole") is True
+    if RATE["supported"](case):
+        return summary.get("rateContract") is True
     if "effect" in summary:
         if case["route"] == "POST /api/revoke-browser":
             return summary["effect"] and status == (404 if scene == "scoped-denied" else 200)
@@ -627,6 +633,11 @@ def check_contract(case, current, engine):
             "Max-Age": "0" if clearing else "1209600", "hasValue": not clearing,
             "nameClass": "vk7" if engine == "node" else "vk7_preview_<workspace>",
         }
+    if case["route"] == "GET /api/personal" and scene in {
+        "valid", "signed-out", "revoked-or-expired",
+    }:
+        # This local capability is public even without a current workspace.
+        return status == 200 and payload == {"available": True}
     if case["route"] == "GET /api/state":
         equivalent = {
             "valid": bool(payload.get("workspace")) if isinstance(payload, dict) else False,
@@ -649,8 +660,6 @@ def check_contract(case, current, engine):
                 and len(payload["counts"]) == 4
                 and all(type(count) is int and count >= 0 for count in payload["counts"]))
     if scene == "valid" and case["actor"] in ROLES and case["route"].split(" ", 1)[1] in LEDGER["PEER_READS"]:
-        if case["route"] == "GET /api/personal":
-            return status == 200 and payload == {"available": True}
         if case["route"] == "POST /api/tasks":
             return status == 200 and isinstance(payload, dict) and payload.get("title") == "Route fixture task"
         return status == 200 and isinstance(payload, (list, dict))
@@ -697,7 +706,7 @@ def collect(plan, rows, selected, node, native):
             and MACHINE["collectible"](case, MACHINE["REVIEWER"]) for case in selected.values()
         )
         regular = any(not LEDGER["body_case"](case, plan["routes"][case["route"]])
-                      for case in selected.values())
+                      and not RATE["supported"](case) for case in selected.values())
         for engine, executable in (("node", node), ("native", binary)) if regular else ():
             registry = None
             if needs_registry:
@@ -725,6 +734,24 @@ def collect(plan, rows, selected, node, native):
             return 2
 
         body_fixtures = {}
+        rate_fixtures = {}
+        rate_edges = {}
+        for case in selected.values():
+            if RATE["supported"](case):
+                rate_edges.setdefault(RATE["group"](case), set()).add(RATE["edge"](case))
+
+        def rate_result(engine, case):
+            route_group = RATE["group"](case)
+            cache = (engine, route_group)
+            if cache not in rate_fixtures:
+                executable = node if engine == "node" else binary
+                path = case["route"].removeprefix("POST ")
+                key = LEDGER["RATE_KEYS"].get(path, path.removeprefix("/api/"))
+                rate_fixtures[cache] = RATE["capture"](
+                    ROOT, temp / f"rate-{engine}-{len(rate_fixtures)}", engine, executable,
+                    ROUTES, Fixture, CREDS, plan["rateLimits"], key, case, rate_edges[route_group],
+                )
+            return rate_fixtures[cache].get(RATE["edge"](case))
 
         def parser_fixture(engine, case):
             size = BODIES["CONFIGURED_MIB"] if case["scenario"] in BODIES["CONFIGURED"] else 8
@@ -741,7 +768,9 @@ def collect(plan, rows, selected, node, native):
             row = rows[case["route"]]
             outcomes = {}
             for engine in expected_engines(case, row):
-                if LEDGER["body_case"](case, plan["routes"][case["route"]]):
+                if RATE["supported"](case):
+                    result = rate_result(engine, case)
+                elif LEDGER["body_case"](case, plan["routes"][case["route"]]):
                     result = BODIES["exercise"](parser_fixture(engine, case), case, row)
                 else:
                     result = fixtures[engine].exchange(case, row)

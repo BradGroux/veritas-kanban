@@ -14,6 +14,7 @@ from uuid import uuid4
 CALLER = "/api/connections/caller"
 NAMED = CALLER + "/v1/"
 WORKER = "/api/connections/worker"
+NATIVE = "/api/native/worker"
 REVIEWER = "/api/connections/reviewer"
 MACHINE_ACTORS = {"caller-grant", "worker-grant", "reviewer-grant"}
 RECEIPT_ACTIONS = {"status", "decision", "cancel", "history"}
@@ -44,7 +45,7 @@ BRIEF_FIELDS = (
 
 
 def machine_path(path):
-    return path in {CALLER, WORKER, REVIEWER} or path.startswith(NAMED)
+    return path in {CALLER, WORKER, REVIEWER, NATIVE} or path.startswith(NAMED)
 
 
 def operation(path):
@@ -81,7 +82,7 @@ def status_contract(case):
     if scene == "foreign-workspace":
         return 404
     if scene == "revoked-or-expired":
-        return 403 if path in {REVIEWER, WORKER} else 401
+        return 403 if path in {REVIEWER, WORKER, NATIVE} else 401
     return None
 
 
@@ -103,6 +104,7 @@ class MachineGrants:
         self.active = {}
         self.invalidated = set()
         self.worker = None
+        self.native = None
         self.reviewer = None
         self.attachment = None
 
@@ -387,11 +389,38 @@ class MachineGrants:
             self.registry.write_text(json.dumps({"workspace": self.workspace, "version": 1, "reviewers": []}))
         return {"X-Veritas-Reviewer": code}, dict(body)
 
+    def native_material(self, scene):
+        def jobs(command):
+            reply, payload, _ = self.fixture.call("/api/native/jobs", {
+                "workspace": self.workspace, "version": 1, "command": command,
+            })
+            return payload if reply["status"] == 200 else None
+
+        if self.native is None:
+            response = jobs({"action": "enroll", "kind": "remote"})
+            grant = (response or {}).get("data")
+            if not grant or not grant.get("worker") or not grant.get("token"):
+                return None
+            self.native = grant
+        worker = self.native["worker"]
+        headers = {"X-Veritas-Worker": self.native["token"]}
+        body = {"workspace": self.workspace, "version": 1,
+                "command": {"action": "pending-handoffs", "worker": worker}}
+        if scene == "revoked-or-expired":
+            # Verify access before revocation using the same read-only command.
+            reply, payload, _ = self.fixture.call(NATIVE, body, headers)
+            if (reply["status"] != 200 or payload.get("data") != []
+                    or jobs({"action": "revoke", "worker": worker}) is None):
+                return None
+        return headers, body
+
     def material(self, case, row):
         scene, actor = case["scenario"], case["actor"]
         path = row.get("example", row["path"])
         route = row["path"]
-        if route == REVIEWER:
+        if route == NATIVE:
+            selected = self.native_material(scene)
+        elif route == REVIEWER:
             selected = self.reviewer_material(scene)
         elif route == WORKER:
             selected = self.worker_material(scene)

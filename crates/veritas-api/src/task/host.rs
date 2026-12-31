@@ -19,7 +19,7 @@ pub(super) async fn git(
     if state.team.is_some() {
         return Err(denied);
     }
-    preview.auth.host_limit("git", 30)?;
+    preview.auth.host_limit(&format!("git:{}", actor.id), 30)?;
     let missing = ApiError(StatusCode::NOT_FOUND, "Open an active task.");
     let board = state.shared.as_ref().ok_or(INVALID)?;
     let task = doc["task"].as_i64().ok_or(INVALID)?;

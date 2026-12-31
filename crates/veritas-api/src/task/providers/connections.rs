@@ -466,6 +466,9 @@ pub(super) async fn oauth(
             StatusCode::FORBIDDEN,
             "Google sign-in unavailable.",
         ))?;
+    preview
+        .auth
+        .host_limit(&format!("chat-google:{}", who.principal.actor), 10)?;
     let provider = Provider::Gemini;
     if data["action"] == "disconnect" {
         preview
@@ -481,9 +484,6 @@ pub(super) async fn oauth(
             "Choose a sign-in action.",
         ));
     }
-    preview
-        .auth
-        .host_limit(&format!("chat-google:{}", who.principal.actor), 10)?;
     let links = &service.connections;
     if service.personal_fixtures {
         let state = links.begin(who.principal)?;
