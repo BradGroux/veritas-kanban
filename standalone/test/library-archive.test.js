@@ -23,6 +23,23 @@ test('Library archive and recovery preserve each item and its required links', a
     return { skill, reference, workflow };
   });
   await synced(page);
+  const searchFixtures = await page.evaluate(() => {
+    const kinds = ['Task template', 'SOP', 'Action', 'Skill', 'Reference', 'Workflow'];
+    return kinds.map(kind => {
+      const item = libraryEntries().find(row => row.kind === kind);
+      return { name: item.name, kind, action: item.action, key: item.key ?? item.action };
+    });
+  });
+  for (const item of searchFixtures) {
+    assert.ok(await page.evaluate(item => commandResults(item.name)
+      .some(row => row.group === 'Library' && row.detail === item.kind && row.action === item.action), item));
+    assert.ok(await page.evaluate(item => {
+      toggleFavorite(item.key);
+      const shown = libraryFavorites().includes(item.action);
+      toggleFavorite(item.key);
+      return shown;
+    }, item));
+  }
 
   async function open(tab) { await page.evaluate(index => go('library', index), tab); }
   async function operate(action) { await page.locator('[data-a="' + action + '"]').first().click(); }

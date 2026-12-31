@@ -49,3 +49,29 @@ test('Reference excerpts reject duplicates and replace only the reviewed source 
   await page.getByRole('button', { name: 'Clear preview' }).click();
   assert.equal(await add.count(), 0);
 });
+
+test('Library imports an SOP as a reviewable draft and rejects an invalid file', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  await page.goto(server.url + '/?personal');
+  await page.waitForSelector('header');
+  await page.evaluate(() => go('library', 1));
+  await page.getByRole('button', { name: 'New SOP', exact: true }).click();
+  await page.getByRole('button', { name: 'Browse catalog or import', exact: true }).click();
+  const file = page.locator('#import-sop');
+  await file.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"bad"}') });
+  await page.getByText(/Choose a valid Veritas playbook JSON/).waitFor();
+  const count = await page.evaluate(() => procedures().length);
+  const valid = { format: 'veritas-playbook', version: 1, type: 'Content',
+    procedure: { name: 'Check rollout handoff', steps: ['Confirm the handoff date.'], agent: false },
+  };
+  await file.setInputFiles({ name: 'rollout.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(valid)) });
+  await page.getByRole('heading', { name: 'Review imported SOP' }).waitFor();
+  assert.equal(await page.evaluate(() => procedures().length), count);
+  assert.equal(await page.locator('.screen [name=title]').inputValue(), valid.procedure.name);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert.equal(await page.evaluate(() => procedures().length), count);
+});

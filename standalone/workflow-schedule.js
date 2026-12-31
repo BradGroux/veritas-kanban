@@ -224,7 +224,9 @@ export function workflowSchedule(dir, store, now = Date.now, provider) {
           ? raw.approver && canManage(store.workflowContext(raw.approver).role)
           : raw.approver === undefined,
           'Choose an eligible owner or admin to decide on this run.', 409);
-        check(raw.due <= time + 30 * 86400000 && raw.due >= time - 60000, 'Choose a time in the next 30 days.');
+        check(raw.due >= time - 60000 &&
+          raw.due <= time + (action === 'schedule' ? 30 * 86400000 : 60000),
+          'Choose a current event or a time in the next 30 days.');
         check(hasSource(raw, board), 'The task or project is unavailable.', 409);
         check(countActive.get(store.workspace).count < 200, 'The workspace has too many active runs.', 429);
         const event = verifiedWebhook?.fields ?? pinEvent(raw, board);
