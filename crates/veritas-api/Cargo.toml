@@ -7,6 +7,8 @@ license.workspace = true
 publish = false
 
 [dependencies]
+base64.workspace = true
+getrandom.workspace = true
 axum.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

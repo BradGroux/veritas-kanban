@@ -1,9 +1,11 @@
 //! The loopback-only task preview used to compare the native and Node services.
 
+mod admin;
 mod auth;
 mod feed;
 mod live;
 mod restore;
+mod tokens;
 
 use std::{
     sync::Arc,
@@ -12,8 +14,9 @@ use std::{
 
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, State, rejection::JsonRejection},
-    http::{HeaderMap, StatusCode, header},
+    extract::{DefaultBodyLimit, Request, State, rejection::JsonRejection},
+    http::{HeaderMap, Method, StatusCode, header},
+    middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -29,18 +32,47 @@ use veritas_storage::{
 struct Preview {
     store: Store,
     origin: String,
+    team_origin: Option<String>,
     save_limit: usize,
     workspace: Arc<OnceCell<Uuid>>,
     commits: watch::Sender<()>,
     auth: auth::Security,
 }
 
-pub fn router(store: Store, origin: String, save_limit: usize) -> Router {
+pub fn router(
+    store: Store,
+    origin: String,
+    save_limit: usize,
+    team_origin: Option<String>,
+) -> Router {
     let (commits, _) = watch::channel(());
     restore::recover(store.clone(), commits.clone());
+    let preview = Preview {
+        store,
+        origin,
+        team_origin,
+        save_limit,
+        workspace: Arc::new(OnceCell::new()),
+        commits,
+        auth: auth::Security::default(),
+    };
     Router::new()
         .route("/api/state", get(state))
         .route("/api/setup", post(auth::setup))
+        .route("/api/join", post(auth::join))
+        .route("/api/recover", post(auth::recover))
+        .route("/api/password", post(auth::change_password))
+        .route("/api/invite", post(admin::invite))
+        .route("/api/revoke", post(admin::revoke))
+        .route("/api/role", post(admin::role))
+        .route("/api/remove", post(admin::remove))
+        .route("/api/resetMember", post(admin::reset))
+        .route("/api/browsers", post(admin::browsers))
+        .route("/api/revoke-browser", post(admin::revoke_browser))
+        .route("/api/audit", post(admin::audit))
+        .route("/api/issueToken", post(tokens::issue))
+        .route("/api/revokeToken", post(tokens::revoke))
+        .route("/api/agent/summary", get(tokens::summary))
         .route("/api/login", post(auth::login))
         .route("/api/logout", post(auth::logout))
         .route("/api/save", post(save))
@@ -49,16 +81,16 @@ pub fn router(store: Store, origin: String, save_limit: usize) -> Router {
         .route("/api/restore-field", post(restore::restore))
         .route("/api/personal", get(personal))
         .route("/live/{workspace}", get(live::connect))
+        .fallback(super::assets::serve)
         .layer(DefaultBodyLimit::max(save_limit))
-        .with_state(Preview {
-            store,
-            origin,
-            save_limit,
-            workspace: Arc::new(OnceCell::new()),
-            commits,
-            auth: auth::Security::default(),
-        })
+        .layer(middleware::from_fn_with_state(
+            preview.clone(),
+            authorize_request,
+        ))
+        .with_state(preview)
 }
+
+#[derive(Debug)]
 
 struct ApiError(StatusCode, &'static str);
 
@@ -95,6 +127,9 @@ impl From<TaskError> for ApiError {
                 ApiError(StatusCode::CONFLICT, "This request ID has been used.")
             }
             TaskError::InvalidInput(message) => ApiError(StatusCode::BAD_REQUEST, message),
+            TaskError::Denied(message) => ApiError(StatusCode::FORBIDDEN, message),
+            TaskError::Missing(message) => ApiError(StatusCode::NOT_FOUND, message),
+            TaskError::AccountChanged(message) => ApiError(StatusCode::CONFLICT, message),
         }
     }
 }
@@ -108,37 +143,133 @@ async fn database<T: Send + 'static>(
         .map_err(Into::into)
 }
 
+fn remote(preview: &Preview, headers: &HeaderMap) -> bool {
+    preview
+        .team_origin
+        .as_deref()
+        .and_then(|origin| origin.strip_prefix("https://"))
+        .is_some_and(|host| {
+            headers
+                .get(header::HOST)
+                .and_then(|value| value.to_str().ok())
+                == Some(host)
+        })
+}
+
 fn validate_origin(
     preview: &Preview,
     headers: &HeaderMap,
     mandatory: bool,
 ) -> Result<(), ApiError> {
-    let host = preview.origin.strip_prefix("http://").ok_or(UNAVAILABLE)?;
-    if headers
+    if headers.get_all(header::HOST).iter().count() != 1 {
+        return Err(ApiError(StatusCode::FORBIDDEN, "Unrecognized origin."));
+    }
+    let host = headers
         .get(header::HOST)
-        .and_then(|value| value.to_str().ok())
-        != Some(host)
-        || headers.keys().any(|key| {
+        .and_then(|value| value.to_str().ok());
+    let is_remote = remote(preview, headers);
+    let origin = if is_remote {
+        if headers.get_all("x-forwarded-proto").iter().count() != 1
+            || headers
+                .get("x-forwarded-proto")
+                .is_none_or(|scheme| scheme != "https")
+            || headers.contains_key("forwarded")
+        {
+            return Err(ApiError(StatusCode::FORBIDDEN, "Private HTTPS required."));
+        }
+        preview.team_origin.as_deref().ok_or(UNAVAILABLE)?
+    } else {
+        if headers.keys().any(|key| {
             let key = key.as_str();
             key == "forwarded" || key.starts_with("x-forwarded-") || key.starts_with("tailscale-")
-        })
-    {
+        }) {
+            return Err(ApiError(
+                StatusCode::FORBIDDEN,
+                "Configure the team host before connecting through a proxy.",
+            ));
+        }
+        if host != Some(preview.origin.strip_prefix("http://").ok_or(UNAVAILABLE)?) {
+            return Err(ApiError(StatusCode::FORBIDDEN, "Unrecognized origin."));
+        }
+        preview.origin.as_str()
+    };
+    if headers.get_all(header::ORIGIN).iter().count() > 1 {
         return Err(ApiError(StatusCode::FORBIDDEN, "Unrecognized origin."));
     }
     match headers.get(header::ORIGIN) {
-        Some(origin) if origin == preview.origin.as_str() => Ok(()),
+        Some(request_origin) if request_origin == origin => Ok(()),
         None if !mandatory => Ok(()),
         None => Err(ApiError(StatusCode::FORBIDDEN, "Local request required.")),
         _ => Err(ApiError(StatusCode::FORBIDDEN, "Unrecognized origin.")),
     }
 }
 
-async fn validate_request(
-    preview: &Preview,
-    headers: &HeaderMap,
-    mandatory_origin: bool,
-) -> Result<Uuid, ApiError> {
-    validate_origin(preview, headers, mandatory_origin)?;
+async fn authorize_request(
+    State(preview): State<Preview>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    let headers = request.headers();
+    let path = request.uri().path();
+    let upgrade = path.starts_with("/live/");
+    validate_origin(
+        &preview,
+        headers,
+        upgrade || request.method() == Method::POST,
+    )?;
+    let remote = remote(&preview, headers);
+    if headers.contains_key(header::AUTHORIZATION)
+        && (request.method() != Method::GET || path != "/api/agent/summary")
+    {
+        return Err(ApiError(
+            StatusCode::FORBIDDEN,
+            "Agent access is limited to board totals.",
+        ));
+    }
+    for (name, error) in [
+        ("x-veritas-worker", "Use the local worker endpoint."),
+        ("x-veritas-reviewer", "Use the local review endpoint."),
+        (
+            "x-veritas-caller",
+            "Caller grants require the local caller endpoint.",
+        ),
+    ] {
+        if headers.contains_key(name) {
+            return Err(ApiError(StatusCode::FORBIDDEN, error));
+        }
+    }
+    if headers.contains_key("x-veritas-reader")
+        && (remote
+            || headers.contains_key(header::COOKIE)
+            || request.method() != Method::GET
+            || !matches!(path, "/api/changes" | "/api/connections/capabilities"))
+    {
+        return Err(ApiError(
+            StatusCode::FORBIDDEN,
+            "Reader grants allow local change reads only.",
+        ));
+    }
+
+    let personal_asset = path == "/personal-worker.js"
+        || (path == "/"
+            && request.uri().query().is_some_and(|query| {
+                query
+                    .split('&')
+                    .any(|pair| pair.split('=').next() == Some("personal"))
+            }));
+    if personal_asset {
+        let store = preview.store.clone();
+        if remote || database(move || store.preview_team()).await?.is_some() {
+            return Err(ApiError(
+                StatusCode::FORBIDDEN,
+                "Personal boards are only available on the local app.",
+            ));
+        }
+    }
+    Ok(next.run(request).await)
+}
+
+async fn validate_request(preview: &Preview, headers: &HeaderMap) -> Result<Uuid, ApiError> {
     let workspace = *preview
         .workspace
         .get_or_try_init(|| async {
@@ -195,13 +326,33 @@ async fn actor(preview: &Preview, hash: &str) -> Result<Option<Actor>, ApiError>
     database(move || store.preview_session(&hash, now())).await
 }
 
+async fn touch_actor(preview: &Preview, hash: &str) -> Result<Option<Actor>, ApiError> {
+    let store = preview.store.clone();
+    let hash = hash.to_owned();
+    database(move || store.preview_touch_session(&hash, now())).await
+}
+
 async fn authorize(
     preview: &Preview,
     headers: &HeaderMap,
     workspace: Uuid,
 ) -> Result<(Actor, String), ApiError> {
+    authorize_session(preview, headers, workspace, true).await
+}
+
+async fn authorize_session(
+    preview: &Preview,
+    headers: &HeaderMap,
+    workspace: Uuid,
+    touch: bool,
+) -> Result<(Actor, String), ApiError> {
     let hash = auth::cookie_hash(headers, workspace).ok_or(SIGN_IN)?;
-    let actor = actor(preview, &hash).await?.ok_or(SIGN_IN)?;
+    let actor = if touch {
+        touch_actor(preview, &hash).await?
+    } else {
+        actor(preview, &hash).await?
+    }
+    .ok_or(SIGN_IN)?;
     if headers
         .get("x-veritas-user")
         .and_then(|value| value.to_str().ok())
@@ -215,34 +366,73 @@ async fn authorize(
     Ok((actor, hash))
 }
 
-async fn snapshot(preview: &Preview, actor: Actor) -> Result<Snapshot, ApiError> {
+async fn snapshot(preview: &Preview, actor: Uuid, hash: &str) -> Result<Snapshot, ApiError> {
     let store = preview.store.clone();
-    database(move || store.preview_state(actor.id)).await
+    let hash = hash.to_owned();
+    database(move || store.preview_state_authorized(actor, &hash, now())).await
 }
 
 async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
-    let workspace = validate_request(&preview, &headers, false).await?;
+    let workspace = validate_request(&preview, &headers).await?;
     let hash = auth::cookie_hash(&headers, workspace);
-    if let Some(hash) = hash.as_deref()
-        && let Some(actor) = actor(&preview, hash).await?
-    {
-        let state = snapshot(&preview, actor).await?;
-        return Ok(Json(json!({
-            "workspace": workspace.to_string(), "team": null, "slot": 0,
-            "revision": state.revision, "version": state.version,
-            "accounts": [{
-                "id": state.actor.id.to_string(), "username": state.actor.username,
-                "name": state.actor.name, "role": "owner"
-            }],
-            "invites": [], "agentTokens": [], "shared": state.shared,
-            "roomUnread": {}, "taskUnread": {}, "prefs": state.prefs,
-            "saveBytes": preview.save_limit, "local": true, "remoteLogin": false, "engines": [],
-            "personalChatConnection": false, "workflowAgentModel": null, "googleChatConnection": false
-        })));
+    if let Some(hash) = hash.as_deref() {
+        let active = if headers
+            .get("x-veritas-activity")
+            .is_some_and(|activity| activity == "1")
+        {
+            touch_actor(&preview, hash).await?
+        } else {
+            actor(&preview, hash).await?
+        };
+        if let Some(actor) = active {
+            let state = snapshot(&preview, actor.id, hash).await?;
+            let accounts: Vec<_> = state
+                .accounts
+                .iter()
+                .map(|account| {
+                    json!({
+                        "id": account.id.to_string(), "username": account.username,
+                        "name": account.name, "role": account.role
+                    })
+                })
+                .collect();
+            let can_manage = matches!(state.actor.role.as_str(), "owner" | "admin");
+            let mut state = json!({
+                "workspace": workspace.to_string(), "team": state.team,
+                "slot": state.actor.slot,
+                "revision": state.revision, "version": state.version,
+                "accounts": accounts, "invites": state.invites, "shared": state.shared,
+                "roomUnread": {}, "taskUnread": {}, "prefs": state.prefs,
+                "saveBytes": preview.save_limit,
+                "local": state.team.is_none() && !remote(&preview, &headers),
+                "remoteLogin": state.team.is_some() && preview.team_origin.is_some(),
+                "engines": [], "personalChatConnection": false,
+                "workflowAgentModel": null, "googleChatConnection": false
+            });
+            if can_manage {
+                state["agentTokens"] = json!(tokens::list(&preview, actor.id, hash).await?);
+            }
+            return Ok(Json(state));
+        }
     }
-    let setup = database(move || preview.store.preview_setup_pending()).await?;
+    let team = database({
+        let store = preview.store.clone();
+        move || store.preview_team()
+    })
+    .await?
+    .is_some();
+    let setup = if team {
+        false
+    } else {
+        database({
+            let store = preview.store.clone();
+            move || store.preview_setup_pending()
+        })
+        .await?
+    };
     let mut gate = json!({
-        "login": true, "remoteLogin": false, "personalAvailable": false, "teamInvite": false, "setup": setup
+        "login": true, "remoteLogin": team && preview.team_origin.is_some(),
+        "personalAvailable": false, "teamInvite": team, "setup": setup
     });
     if hash.is_some() {
         gate["expired"] = json!(true);
@@ -251,15 +441,25 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
 }
 
 async fn personal(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
-    validate_request(&preview, &headers, false).await?;
+    validate_request(&preview, &headers).await?;
+    let team = database({
+        let store = preview.store.clone();
+        move || store.preview_team()
+    })
+    .await?
+    .is_some();
     Err(ApiError(
         StatusCode::FORBIDDEN,
-        "Personal boards are unavailable in the task preview.",
+        if team {
+            "Personal boards are only available on the local app."
+        } else {
+            "Personal boards are unavailable in the task preview."
+        },
     ))
 }
 
 async fn save(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
-    let workspace = validate_request(&preview, &headers, true).await?;
+    let workspace = validate_request(&preview, &headers).await?;
     let body = input(body, workspace, preview.save_limit)?;
     let (actor, hash) = authorize(&preview, &headers, workspace).await?;
     let save = Save {
@@ -279,15 +479,20 @@ async fn save(State(preview): State<Preview>, headers: HeaderMap, body: Input) -
 }
 
 async fn history(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
-    let workspace = validate_request(&preview, &headers, true).await?;
+    let workspace = validate_request(&preview, &headers).await?;
     let body = input(body, workspace, preview.save_limit)?;
-    let (actor, _) = authorize(&preview, &headers, workspace).await?;
+    let (actor, hash) = authorize(&preview, &headers, workspace).await?;
     let task = body["task"].as_i64().filter(|id| *id >= 0).ok_or(INVALID)?;
     let before = body
         .get("before")
         .map(|v| v.as_i64().filter(|id| *id >= 0).ok_or(INVALID))
         .transpose()?;
-    let result = database(move || preview.store.preview_history(actor.id, task, before)).await?;
+    let result = database(move || {
+        preview
+            .store
+            .preview_history_authorized(actor.id, &hash, now(), task, before)
+    })
+    .await?;
     Ok(Json(
         json!({"revision":result.revision,"rows":result.rows,"more":result.more}),
     ))

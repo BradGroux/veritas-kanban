@@ -1,4 +1,4 @@
-//! Task rules shared by storage and history. The preview has a single owner.
+//! Task validation and history shared by all workspace commands.
 use regex::Regex;
 use serde_json::{Value, json};
 use std::{
@@ -27,6 +27,17 @@ fn id(task: &Value) -> Result<i64, TaskError> {
 }
 
 pub fn validate_board_change(old: Option<&Value>, new: &Value) -> Result<(), TaskError> {
+    validate_workspace_change(old, new, 1)
+}
+
+pub fn validate_workspace_change(
+    old: Option<&Value>,
+    new: &Value,
+    members: i64,
+) -> Result<(), TaskError> {
+    if !(1..=MAX_SAFE).contains(&members) {
+        return Err(TaskError);
+    }
     for field in ["projects", "types"] {
         let names = new[field].as_array().ok_or(TaskError)?;
         if names.is_empty()
@@ -56,7 +67,7 @@ pub fn validate_board_change(old: Option<&Value>, new: &Value) -> Result<(), Tas
             number(&task[key], 0, len as i64 - 1)?;
         }
         for field in ["owner", "reviewer"] {
-            number(&task[field], -1, 0)?;
+            number(&task[field], -1, members - 1)?;
         }
         number(&task["s"], 0, 3)?;
         for (key, max) in [("priority", 3), ("points", 9999), ("archivedAt", MAX_SAFE)] {

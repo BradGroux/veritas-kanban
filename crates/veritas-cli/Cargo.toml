@@ -11,7 +11,15 @@ name = "vk"
 path = "src/main.rs"
 
 [dependencies]
+base64.workspace = true
+getrandom.workspace = true
 veritas-api.workspace = true
 veritas-core.workspace = true
 veritas-storage.workspace = true
 tokio.workspace = true
+uuid.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

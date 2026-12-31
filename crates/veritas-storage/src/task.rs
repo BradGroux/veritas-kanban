@@ -4,8 +4,15 @@ pub mod feed;
 mod records;
 pub use records::{StandaloneSnapshot, read_standalone_snapshot};
 mod edits;
+mod identity;
+pub mod team;
 use edits::Edit;
 pub use edits::Restore;
+use identity::session;
+pub use identity::{
+    AccountFence, Actor, Admin, AuditCursor, AuditOutcome, AuditPage, AuditQuery,
+    AuthorityWatermark, BrowserSession, Invitation, Join, Joined, Login, Team,
+};
 use std::fmt;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
@@ -13,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
-use veritas_core::task::{changes, validate_board_change};
+use veritas_core::task::{changes, validate_workspace_change};
 
 use crate::{
     APPLICATION_ID, DATABASE, Error, Store, VERSION, connect, private_file_exists, reject_legacy,
@@ -30,49 +37,7 @@ CREATE TABLE IF NOT EXISTS preview_workspace (
     board TEXT
 ) STRICT;
 CREATE TABLE IF NOT EXISTS preview_stream (epoch TEXT PRIMARY KEY) STRICT;
-CREATE TABLE IF NOT EXISTS preview_owner (
-    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-    id TEXT NOT NULL UNIQUE,
-    username TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    password_hash TEXT NOT NULL,
-    prefs TEXT NOT NULL,
-    version INTEGER NOT NULL
-) STRICT;
-CREATE TABLE IF NOT EXISTS preview_sessions (
-    digest TEXT PRIMARY KEY,
-    actor TEXT NOT NULL REFERENCES preview_owner(id),
-    expires INTEGER NOT NULL
-) STRICT;
-CREATE TABLE IF NOT EXISTS preview_journal (
-    seq INTEGER PRIMARY KEY,
-    task INTEGER NOT NULL,
-    revision INTEGER NOT NULL,
-    actor TEXT NOT NULL REFERENCES preview_owner(id),
-    at INTEGER NOT NULL,
-    created INTEGER NOT NULL CHECK (created IN (0, 1)),
-    delta TEXT NOT NULL
-) STRICT;
-CREATE INDEX IF NOT EXISTS preview_journal_task ON preview_journal(task, seq);
-CREATE TRIGGER IF NOT EXISTS journal_update BEFORE UPDATE ON preview_journal
-BEGIN SELECT RAISE(ABORT, 'immutable journal'); END;
-CREATE TRIGGER IF NOT EXISTS journal_delete BEFORE DELETE ON preview_journal
-BEGIN SELECT RAISE(ABORT, 'immutable journal'); END;
-CREATE TABLE IF NOT EXISTS preview_pending (
-    seq INTEGER PRIMARY KEY AUTOINCREMENT,
-    actor TEXT NOT NULL,
-    request TEXT NOT NULL,
-    UNIQUE(actor,request),
-    FOREIGN KEY(actor,request) REFERENCES preview_mutations(actor,request)
-) STRICT;
-CREATE TABLE IF NOT EXISTS preview_mutations (
-    actor TEXT NOT NULL REFERENCES preview_owner(id),
-    request TEXT NOT NULL,
-    fingerprint BLOB NOT NULL,
-    revision INTEGER NOT NULL,
-    version INTEGER NOT NULL,
-    PRIMARY KEY (actor, request)
-) STRICT;";
+";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TaskError {
@@ -82,6 +47,9 @@ pub enum TaskError {
     Conflict,
     MutationUsed,
     InvalidInput(&'static str),
+    Denied(&'static str),
+    Missing(&'static str),
+    AccountChanged(&'static str),
 }
 
 impl fmt::Display for TaskError {
@@ -94,7 +62,10 @@ impl fmt::Display for TaskError {
                 formatter.write_str("A newer version is available. Reload before editing again.")
             }
             Self::MutationUsed => formatter.write_str("This request ID has been used."),
-            Self::InvalidInput(message) => formatter.write_str(message),
+            Self::InvalidInput(message)
+            | Self::Denied(message)
+            | Self::Missing(message)
+            | Self::AccountChanged(message) => formatter.write_str(message),
         }
     }
 }
@@ -113,24 +84,15 @@ impl From<rusqlite::Error> for TaskError {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
-pub struct Actor {
-    pub id: Uuid,
-    pub username: String,
-    pub name: String,
-}
-
-pub struct Login {
-    pub actor: Actor,
-    pub password_hash: String,
-}
-
 pub struct Snapshot {
     pub revision: i64,
     pub version: i64,
     pub cursor: i64,
     pub shared: Option<Value>,
     pub actor: Actor,
+    pub accounts: Vec<Actor>,
+    pub invites: Vec<Invitation>,
+    pub team: Option<Team>,
     pub prefs: Value,
 }
 
@@ -171,6 +133,8 @@ impl Store {
             [Uuid::new_v4().to_string()],
         )?;
         records::initialize(&tx)?;
+        identity::initialize(&tx)?;
+        team::initialize(&tx)?;
         if tx.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))? < VERSION {
             tx.pragma_update(None, "user_version", VERSION)?;
         }
@@ -180,129 +144,37 @@ impl Store {
         Ok(workspace)
     }
 
-    pub fn preview_setup_pending(&self) -> Result<bool, TaskError> {
-        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        Ok(db.query_row(
-            "SELECT NOT EXISTS (SELECT 1 FROM preview_owner)",
-            [],
-            |row| row.get(0),
-        )?)
+    pub fn preview_state(&self, actor: Uuid) -> Result<Snapshot, TaskError> {
+        self.read_state(actor, None, 0)
     }
 
-    /// Register one preview owner. Password and session arguments are hashes
-    /// prepared by the transport authentication boundary.
-    pub fn preview_setup(
-        &self,
-        username: &str,
-        name: &str,
-        password_hash: &str,
-        session_hash: &str,
-        expires_at: i64,
-    ) -> Result<Actor, TaskError> {
-        let name = display_name(name)?;
-        let actor = Actor {
-            id: Uuid::new_v4(),
-            username: username.to_owned(),
-            name: name.to_owned(),
-        };
-        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if tx.query_row("SELECT EXISTS (SELECT 1 FROM preview_owner)", [], |row| {
-            row.get::<_, bool>(0)
-        })? {
-            return Err(TaskError::AlreadySetup);
-        }
-        tx.execute(
-            "INSERT INTO preview_owner VALUES (1, ?1, ?2, ?3, ?4, ?5, 0)",
-            params![
-                actor.id.to_string(),
-                username,
-                name,
-                password_hash,
-                DEFAULT_PREFS
-            ],
-        )?;
-        tx.execute("UPDATE preview_workspace SET revision = 1", [])?;
-        insert_session(&tx, actor.id, session_hash, expires_at)?;
-        tx.commit()?;
-        Ok(actor)
-    }
-
-    pub fn preview_login(&self, username: &str) -> Result<Option<Login>, TaskError> {
-        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        let row = db
-            .query_row(
-                "SELECT id, name, password_hash FROM preview_owner WHERE username = ?1",
-                [username],
-                |row| {
-                    Ok((
-                        row.get(0)?,
-                        row.get::<_, String>(1)?,
-                        row.get::<_, String>(2)?,
-                    ))
-                },
-            )
-            .optional()?;
-        row.map(|(id, name, password_hash)| {
-            Ok(Login {
-                actor: Actor {
-                    id: read_uuid(id)?,
-                    username: username.to_owned(),
-                    name,
-                },
-                password_hash,
-            })
-        })
-        .transpose()
-    }
-
-    pub fn preview_sign_in(
+    pub fn preview_state_authorized(
         &self,
         actor: Uuid,
-        session_hash: &str,
-        expires_at: i64,
-    ) -> Result<(), TaskError> {
-        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        insert_session(&db, actor, session_hash, expires_at)
-    }
-
-    pub fn preview_session(
-        &self,
-        session_hash: &str,
+        hash: &str,
         now: i64,
-    ) -> Result<Option<Actor>, TaskError> {
-        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        session(&db, session_hash, now)
+    ) -> Result<Snapshot, TaskError> {
+        self.read_state(actor, Some(hash), now)
     }
 
-    pub fn preview_logout(&self, session_hash: &str) -> Result<(), TaskError> {
-        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        db.execute(
-            "DELETE FROM preview_sessions WHERE digest = ?1",
-            [session_hash],
-        )?;
-        Ok(())
-    }
-
-    pub fn preview_state(&self, actor: Uuid) -> Result<Snapshot, TaskError> {
+    fn read_state(&self, actor: Uuid, hash: Option<&str>, now: i64) -> Result<Snapshot, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let tx = db.transaction()?;
-        let (revision, version, username, name, prefs, cursor) = tx
+        let current = if let Some(hash) = hash {
+            session(&tx, hash, now)?
+        } else {
+            identity::account_by_id(&tx, actor)?
+        };
+        let current = current
+            .filter(|user| user.id == actor && user.role != "removed")
+            .ok_or(TaskError::Unauthenticated)?;
+        let (revision, version, prefs, cursor) = tx
             .query_row(
-                "SELECT w.revision, u.version, u.username, u.name, u.prefs,
+                "SELECT w.revision, u.version, u.prefs,
                 (SELECT coalesce(max(seq), 0) FROM preview_journal)
-             FROM preview_workspace w CROSS JOIN preview_owner u WHERE u.id = ?1",
+                FROM preview_workspace w CROSS JOIN preview_accounts u WHERE u.id = ?1",
                 [actor.to_string()],
-                |r| {
-                    Ok((
-                        r.get(0)?,
-                        r.get(1)?,
-                        r.get(2)?,
-                        r.get(3)?,
-                        r.get::<_, String>(4)?,
-                        r.get(5)?,
-                    ))
-                },
+                |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, String>(2)?, r.get(3)?)),
             )
             .optional()?
             .ok_or(TaskError::Unauthenticated)?;
@@ -310,11 +182,10 @@ impl Store {
             revision,
             version,
             cursor,
-            actor: Actor {
-                id: actor,
-                username,
-                name,
-            },
+            accounts: identity::accounts(&tx)?,
+            invites: identity::invitations(&tx, &current.role, now)?,
+            team: identity::state_team(&tx)?,
+            actor: current,
             shared: records::read(&tx)?,
             prefs: decode_json(&prefs)?,
         })
@@ -355,24 +226,29 @@ impl Store {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
-        if session(&tx, session_hash, now)?.is_none_or(|current| current.id != actor) {
-            return Err(TaskError::Unauthenticated);
-        }
+        let current = session(&tx, session_hash, now)?
+            .filter(|current| current.id == actor)
+            .ok_or(TaskError::Unauthenticated)?;
         let existing = tx.query_row(
-            "SELECT fingerprint, revision, version FROM preview_mutations WHERE actor = ?1 AND request = ?2",
+            "SELECT fingerprint, revision, version, role FROM preview_mutations WHERE actor = ?1 AND request = ?2",
             params![actor_id, request_id],
-            |row| Ok((row.get::<_, Vec<u8>>(0)?, Receipt { revision: row.get(1)?, version: row.get(2)? })),
+            |row| Ok((row.get::<_, Vec<u8>>(0)?, Receipt { revision: row.get(1)?, version: row.get(2)? }, row.get::<_,String>(3)?)),
         ).optional()?;
-        if let Some((previous, receipt)) = existing {
+        if let Some((previous, receipt, role)) = existing {
+            if !identity::may_replay(&current.role, &role, &input) {
+                return Err(TaskError::Denied("Access changed."));
+            }
             if previous.as_slice() != &fingerprint[..] {
                 return Err(TaskError::MutationUsed);
             }
+            identity::touch(&tx, session_hash, now)?;
+            tx.commit()?;
             return Ok(receipt);
         }
 
         let (revision, version, name, prefs) = tx.query_row(
             "SELECT w.revision, u.version, u.name, u.prefs
-             FROM preview_workspace w CROSS JOIN preview_owner u WHERE u.id = ?1",
+             FROM preview_workspace w CROSS JOIN preview_accounts u WHERE u.id = ?1",
             [&actor_id],
             |r| {
                 Ok((
@@ -393,13 +269,22 @@ impl Store {
                 let (board, prefs) = split_board(&old_prefs, save.data)?;
                 (board, prefs, display_name(&save.name)?.to_owned())
             }
-            Edit::Restore(restore) => (
-                restore.apply(&tx, old_board.as_ref())?,
-                old_prefs,
-                name.clone(),
-            ),
+            Edit::Restore(restore) => {
+                if !veritas_core::access::allowed(&current.role, "edit") {
+                    return Err(TaskError::Denied("Editing access required."));
+                }
+                (
+                    restore.apply(&tx, old_board.as_ref())?,
+                    old_prefs,
+                    name.clone(),
+                )
+            }
         };
-        validate_board_change(old_board.as_ref(), &board)
+        identity::authorize_board(&current, old_board.as_ref(), &board)?;
+        let members = tx.query_row("SELECT count(*) FROM preview_accounts", [], |row| {
+            row.get(0)
+        })?;
+        validate_workspace_change(old_board.as_ref(), &board, members)
             .map_err(|_| TaskError::InvalidInput("Check the task and board fields."))?;
         let next_version = increment(version)?;
         let mut next_revision = revision;
@@ -431,7 +316,7 @@ impl Store {
             }
         }
         tx.execute(
-            "UPDATE preview_owner SET name = ?1, prefs = ?2, version = ?3 WHERE id = ?4",
+            "UPDATE preview_accounts SET name = ?1, prefs = ?2, version = ?3 WHERE id = ?4",
             params![next_name, prefs.to_string(), next_version, actor_id],
         )?;
         let receipt = Receipt {
@@ -439,19 +324,21 @@ impl Store {
             version: next_version,
         };
         tx.execute(
-            "INSERT INTO preview_mutations VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO preview_mutations VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 actor_id,
                 request_id,
                 &fingerprint[..],
                 receipt.revision,
-                receipt.version
+                receipt.version,
+                current.role
             ],
         )?;
         tx.execute(
             "INSERT INTO preview_pending(actor, request) VALUES (?1,?2)",
             params![actor_id, request_id],
         )?;
+        identity::touch(&tx, session_hash, now)?;
         checkpoint(false)?;
         tx.commit()?;
         checkpoint(true)?;
@@ -477,6 +364,28 @@ impl Store {
         task: i64,
         before: Option<i64>,
     ) -> Result<History, TaskError> {
+        self.read_history(actor, None, 0, task, before)
+    }
+
+    pub fn preview_history_authorized(
+        &self,
+        actor: Uuid,
+        hash: &str,
+        now: i64,
+        task: i64,
+        before: Option<i64>,
+    ) -> Result<History, TaskError> {
+        self.read_history(actor, Some(hash), now, task, before)
+    }
+
+    fn read_history(
+        &self,
+        actor: Uuid,
+        hash: Option<&str>,
+        now: i64,
+        task: i64,
+        before: Option<i64>,
+    ) -> Result<History, TaskError> {
         let before = before.unwrap_or(MAX_NUMBER);
         if !(0..=MAX_NUMBER).contains(&task) || !(0..=MAX_NUMBER).contains(&before) {
             return Err(TaskError::InvalidInput(
@@ -485,8 +394,13 @@ impl Store {
         }
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let tx = db.transaction()?;
+        if let Some(hash) = hash {
+            session(&tx, hash, now)?
+                .filter(|user| user.id == actor)
+                .ok_or(TaskError::Unauthenticated)?;
+        }
         let revision = tx.query_row(
-            "SELECT w.revision FROM preview_workspace w CROSS JOIN preview_owner u WHERE u.id = ?1",
+            "SELECT w.revision FROM preview_workspace w CROSS JOIN preview_accounts u WHERE u.id = ?1 AND u.role<>'removed'",
             [actor.to_string()],
             |row| row.get(0),
         ).optional()?.ok_or(TaskError::Unauthenticated)?;
@@ -536,41 +450,6 @@ impl Store {
         connection.pragma_update(None, "foreign_keys", "ON")?;
         Ok(connection)
     }
-}
-
-fn insert_session(
-    db: &Connection,
-    actor: Uuid,
-    digest: &str,
-    expires: i64,
-) -> Result<(), TaskError> {
-    if db.execute(
-        "INSERT INTO preview_sessions SELECT ?1, id, ?3 FROM preview_owner WHERE id = ?2",
-        params![digest, actor.to_string(), expires],
-    )? != 1
-    {
-        return Err(TaskError::Unauthenticated);
-    }
-    Ok(())
-}
-
-fn session(db: &Connection, hash: &str, now: i64) -> Result<Option<Actor>, TaskError> {
-    let row = db
-        .query_row(
-            "SELECT u.id, u.username, u.name FROM preview_sessions s JOIN preview_owner u
-         ON s.actor = u.id WHERE s.digest = ?1 AND s.expires > ?2",
-            params![hash, now],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-        )
-        .optional()?;
-    row.map(|(id, username, name)| {
-        Ok(Actor {
-            id: read_uuid(id)?,
-            username,
-            name,
-        })
-    })
-    .transpose()
 }
 
 fn display_name(name: &str) -> Result<&str, TaskError> {

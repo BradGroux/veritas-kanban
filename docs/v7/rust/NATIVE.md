@@ -20,7 +20,7 @@ From another terminal run `curl --fail http://127.0.0.1:7030/health`. Expect sta
 | Port | `--port`, then `PORT`, then 7030. Use 0 to request a free port and read the bound address from stdout. Only the IPv4 loopback interface is used. |
 | Data | `--data`, then `VERITAS_DATA`, then `.data` relative to the working directory. Use an owner-controlled location. |
 | Save limit | `VERITAS_SAVE_MIB` accepts 8 through 64, default 8. The HTTP layer applies the limit to request body extraction. |
-| Host and credentials | Team mode is unavailable in this preview. Nonempty `VERITAS_TEAM_HOST`, `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` or `VERITAS_AUTH_LOCALHOST_BYPASS` stop startup. |
+| Host and credentials | The task preview accepts `VERITAS_TEAM_HOST` only for a matching enrolled team. Nonempty `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` or `VERITAS_AUTH_LOCALHOST_BYPASS` stop startup. |
 
 Flags override the corresponding environment setting. Unknown flags, repeated options, invalid values and legacy authentication settings fail before storage initialization. Configuration errors omit the supplied values. SIGINT and SIGTERM close the listener and allow three seconds for requests to drain. The runtime permits one more second for shutdown. A timed-out drain exits with an error.
 
@@ -57,7 +57,7 @@ node scripts/rust-reference/task-edit.mjs "$results/task.json" "$PWD/target/debu
 
 The script sets up one owner through the API in each isolated service. It opens the existing UI, saves the starter board, drafts and creates a task, edits its title and submits competing changes from two tabs. The browser receives the conflict and downloads the losing draft. The test withholds the winning response, confirms the committed state, kills the service and restarts on the same port. Retry must send the original bytes and return the original receipt. Expect one task, three history entries, revision and version 5, one reconnect revision notification and no second update. Either title can win. The report preserves the observed winner and compares each outcome by role.
 
-This proves a narrow path. The native setup response omits recovery until [RS04](https://github.com/BradGroux/veritas-kanban/issues/2611). Do not rely on the preview to recover a password. Personal boards, teams, complete field validation, other product routes, migrations and installed channels still need their own checks. The preview accepts a subset of fields and cannot safely round-trip a real workspace.
+This proves a narrow path. The first native setup response omitted recovery. The updated comparison requires a one-use key from both services. Personal boards, complete field validation, other product routes, migrations and installed channels still need their own checks. The preview accepts a subset of fields and cannot safely round-trip a real workspace.
 
 ### First local comparison
 
@@ -72,7 +72,7 @@ The first comparison covered the draft receipt. Review then found the native sto
 
 ## Transactions and recovery
 
-[RS03](https://github.com/BradGroux/veritas-kanban/issues/2610) reads an existing native board in a single transaction on first preview startup. It stores ordered fields and collection items with workspace and revision indexes. Unchanged records retain their content revision when moved. Schema 2 blocks a schema 1 executable from writing an outdated snapshot. Stop the old process and keep an independent copy before testing this upgrade. Restore that copy with the matching old binary to reverse the upgrade. Do not use a frozen snapshot to recover later writes.
+[RS03](https://github.com/BradGroux/veritas-kanban/issues/2610) reads an existing native board in a single transaction on first preview startup. It stores ordered fields and collection items with workspace and revision indexes. Unchanged records retain their content revision when moved. Schema 2 introduced the record layout. Schema 3 adds account and session history. The newer layout blocks a schema 1 executable from writing an outdated snapshot. Stop the old process and keep an independent copy before testing this upgrade. Restore that copy with the matching old binary to reverse the upgrade. Do not use a frozen snapshot to recover later writes.
 
 The standalone reader accepts only a closed, checkpointed schema 9 copy named `veritas.sqlite` at an absolute path. It refuses journal sidecars. It reads workspace identity, revision and shared board without enrolling accounts or converting data. [Migration](PLAN.md#cutover-and-reversal) remains a separate release requirement.
 
@@ -83,3 +83,36 @@ The same commit stores the changed records, append-only task history, receipt an
 With an active session, `GET /api/changes` returns the workspace, ordered events, a next cursor and a flag for more pages. Each event carries sequence, revision, task, actor, time in milliseconds, creation or update kind and changed field names. Values stay out of the feed. The default page size is 50 and the maximum is 200. Use an inclusive `since` timestamp in milliseconds or ISO format for the first read, then the opaque cursor. A cursor belongs to one workspace and journal generation. Refresh the snapshot on 410. An ETag can avoid retransmitting an unchanged page. Recheck authorization on every request. Reader grants and team access have separate gates.
 
 The Chrome comparison also races a title against an independent date edit, requires the automatic retry, cancels a field restore by keyboard and confirms another restore. Both edits must survive the merge. Only the selected field may change on restore. Run the focused storage tests with `cargo test --locked -p veritas-storage task::`. The recovery fixtures compare every application table after failure before and after commit, including replay and reopening. They also verify schema rollback, lock exhaustion and immutable history.
+
+## Exercise team access on loopback
+
+[RS04](https://github.com/BradGroux/veritas-kanban/issues/2611) supports a separate team in an isolated native directory. Keep the service stopped during enrollment or operator reset. The service and operator commands take an exclusive directory lock. A schema upgrade saves a private SQLite copy before changing existing data. A schema 2 owner keeps their identity and board. They must sign in again because the earlier session has no record of idle expiry.
+
+```sh
+export VERITAS_DATA="$(mktemp -d)/studio"
+target/debug/vk plan-team "$VERITAS_DATA" machine.example.ts.net Studio samlee
+```
+
+Check the directory, host, name and username. Planning reserves a stable workspace and future owner without creating an account. Repeat the same command after an interruption. The task preview refuses to start an unfinished plan. Substitute the returned workspace ID for `WORKSPACE_ID` when confirming.
+
+```sh
+target/debug/vk enroll-team "$VERITAS_DATA" machine.example.ts.net Studio samlee WORKSPACE_ID
+target/debug/vk serve --task-preview --data "$VERITAS_DATA" --port 7031
+```
+
+The enrollment record describes an empty workspace. It cannot restore user data. Confirmation commits one owner and an audit event before creating the private key file. Only the first successful operator receives the key path. Use **Forgot password** on loopback with the reserved username and file contents. Keep the replacement recovery key offline and remove the spent file. If publication of the local file fails after commit, repeat the same confirmation to inspect status. Stop the service and run `target/debug/vk reset samlee` with the same data directory to rotate credentials. Never send a key in an argument, issue or report.
+
+An enrolled service still binds to loopback. For private routing the configured host must match the enrolled DNS name. The private HTTPS proxy must preserve the host and origin, support socket upgrades and supply the HTTPS forwarding header. No command here enables a proxy or authorizes remote access.
+
+The identity fixture compares two disposable workspaces. It simulates forwarded headers locally. Keep its files outside the checkout.
+
+```sh
+results=$(mktemp -d)
+node scripts/rust-reference/identity.mjs reference > "$results/reference.json"
+node scripts/rust-reference/identity.mjs native "$PWD/target/debug/vk" > "$results/native.json"
+cmp "$results/reference.json" "$results/native.json"
+```
+
+Check all 12 directed changes between the four non-owner roles in each workspace. A role change ends the affected live subscription. Removal and password reset revoke the affected sessions. Elevated work checks the current session, role and credential generation before claiming work and accepting output. A later promotion cannot reactivate a withdrawn reservation. Agent tokens return only task counts and expire in 30 days.
+
+The older-copy rehearsal uses the current identity and audit record to invalidate stale credentials, retire sessions, grants and pending invitations, and start a new cursor generation. It requires the same owner, workspace and audit prefix. This is a storage test. Production restore, recovery without a trusted current record, private network qualification, and worker dispatch remain separate gates. Never start a raw backup as a live workspace.

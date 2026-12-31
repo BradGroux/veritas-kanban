@@ -10,14 +10,16 @@ use axum::{
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
+use veritas_storage::task::Join;
 
 use super::{
-    ApiError, INVALID, Input, Preview, UNAVAILABLE, authorize, database, input, now,
-    validate_request,
+    ApiError, INVALID, Input, Preview, SIGN_IN, UNAVAILABLE, authorize, database, input, now,
+    remote, validate_request,
 };
 
 const SESSION_SECONDS: i64 = 14 * 24 * 60 * 60;
@@ -96,12 +98,8 @@ impl Security {
     }
 }
 
-fn credential_fields(body: &Value) -> Result<(String, String), ApiError> {
-    let username = body["username"]
-        .as_str()
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase();
+pub(super) fn username(raw: &Value) -> Result<String, ApiError> {
+    let username = raw.as_str().unwrap_or_default().trim().to_ascii_lowercase();
     let valid = (2..=48).contains(&username.len())
         && username.as_bytes()[0].is_ascii_alphanumeric()
         && username
@@ -113,14 +111,43 @@ fn credential_fields(body: &Value) -> Result<(String, String), ApiError> {
             "Use 2–48 letters, numbers, periods, dashes or underscores.",
         ));
     }
-    let password = body["password"].as_str().unwrap_or_default();
+    Ok(username)
+}
+
+fn password_field(raw: &Value) -> Result<String, ApiError> {
+    let password = raw.as_str().unwrap_or_default();
     if !(12..=256).contains(&password.encode_utf16().count()) {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,
             "Use 12–256 characters for your password.",
         ));
     }
-    Ok((username, password.to_owned()))
+    Ok(password.to_owned())
+}
+
+pub(super) fn display_name(raw: &Value) -> Result<String, ApiError> {
+    let name = raw.as_str().unwrap_or_default().trim();
+    if name.is_empty() || name.encode_utf16().count() > 100 {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "Enter a display name."));
+    }
+    Ok(name.to_owned())
+}
+
+fn verify_confirmation(body: &Value, password: &str) -> Result<(), ApiError> {
+    if body
+        .get("confirm")
+        .is_some_and(|value| value.as_str() != Some(password))
+    {
+        return Err(INVALID);
+    }
+    Ok(())
+}
+
+fn verify_password(password: &str, password_hash: &str) -> Result<bool, ApiError> {
+    let hash = PasswordHash::new(password_hash).map_err(|_| UNAVAILABLE)?;
+    Ok(Argon2::default()
+        .verify_password(password.as_bytes(), &hash)
+        .is_ok())
 }
 
 fn hash_password(password: &str) -> Result<String, ApiError> {
@@ -132,7 +159,7 @@ fn hash_password(password: &str) -> Result<String, ApiError> {
         .map_err(|_| UNAVAILABLE)
 }
 
-fn digest(value: &str) -> String {
+pub(super) fn digest(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
 }
 
@@ -149,17 +176,36 @@ pub(super) fn cookie_hash(headers: &HeaderMap, workspace: Uuid) -> Option<String
         .split(';')
         .filter_map(|part| part.trim().split_once('='))
         .find_map(|(key, token)| (key == name).then_some(token))?;
-    if token.len() == 64 && token.bytes().all(|c| c.is_ascii_hexdigit()) {
+    if token.len() == 43
+        && token
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
+        || token.len() == 64 && token.bytes().all(|c| c.is_ascii_hexdigit())
+    {
         Some(digest(token))
     } else {
         None
     }
 }
 
-fn new_session() -> (String, String, i64) {
-    let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+pub(super) fn new_token() -> Result<(String, String), ApiError> {
+    let mut bytes = [0; 32];
+    getrandom::fill(&mut bytes).map_err(|_| UNAVAILABLE)?;
+    let token = URL_SAFE_NO_PAD.encode(bytes);
     let hash = digest(&token);
-    (token, hash, now().saturating_add(SESSION_SECONDS * 1000))
+    Ok((token, hash))
+}
+
+fn expiry(now: i64) -> i64 {
+    now.saturating_add(SESSION_SECONDS * 1000)
+}
+
+fn secret_field(body: &Value) -> Result<String, ApiError> {
+    body["code"]
+        .as_str()
+        .filter(|value| value.len() <= 256)
+        .map(digest)
+        .ok_or(INVALID)
 }
 
 fn session_response(
@@ -167,10 +213,12 @@ fn session_response(
     body: Value,
     token: &str,
     max_age: i64,
+    secure: bool,
 ) -> Result<Response, ApiError> {
     let cookie = format!(
-        "{}={token}; HttpOnly; Path=/; SameSite=Lax; Max-Age={max_age}",
-        cookie_name(workspace)
+        "{}={token}; HttpOnly; Path=/; SameSite=Lax; Max-Age={max_age}{}",
+        cookie_name(workspace),
+        if secure { "; Secure" } else { "" },
     );
     let mut response = axum::Json(body).into_response();
     response.headers_mut().insert(
@@ -185,38 +233,61 @@ pub(super) async fn setup(
     headers: HeaderMap,
     body: Input,
 ) -> Result<Response, ApiError> {
-    let workspace = validate_request(&preview, &headers, true).await?;
+    let workspace = validate_request(&preview, &headers).await?;
     let body = input(body, workspace, preview.save_limit)?;
-    let (username, password) = credential_fields(&body)?;
-    let name = body["name"].as_str().unwrap_or_default().trim();
-    if name.is_empty() || name.encode_utf16().count() > 100 {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "Enter a display name."));
+    let store = preview.store.clone();
+    let secure = remote(&preview, &headers);
+    if secure || database(move || store.preview_team()).await?.is_some() {
+        return Err(ApiError(
+            StatusCode::FORBIDDEN,
+            "Create the owner on the host.",
+        ));
     }
-    if body
-        .get("confirm")
-        .is_some_and(|value| value.as_str() != Some(password.as_str()))
-    {
-        return Err(INVALID);
-    }
+    let username = username(&body["username"])?;
+    let password = password_field(&body["password"])?;
+    let name = display_name(&body["name"])?;
+    verify_confirmation(&body, &password)?;
     preview.auth.allow(&username)?;
-    let name = name.to_owned();
     let password_hash = preview
         .auth
         .password(move || hash_password(&password))
         .await?;
-    let (token, hash, expiry) = new_session();
+    let (recovery, recovery_hash) = new_token()?;
+    let (session, session_hash) = new_token()?;
     let actor = database(move || {
-        preview
-            .store
-            .preview_setup(&username, &name, &password_hash, &hash, expiry)
+        let now = now();
+        preview.store.preview_setup_with_recovery(
+            &username,
+            &name,
+            &password_hash,
+            &recovery_hash,
+            &session_hash,
+            now,
+            expiry(now),
+        )
     })
     .await?;
     session_response(
         workspace,
-        json!({"actor":actor.id.to_string()}),
-        &token,
+        json!({"actor":actor.id.to_string(),"recovery":recovery}),
+        &session,
         SESSION_SECONDS,
+        secure,
     )
+}
+
+async fn record_denial(preview: &Preview) -> Result<(), ApiError> {
+    let store = preview.store.clone();
+    database(move || store.preview_auth_denied(now())).await
+}
+
+async fn auth_outcome<T>(preview: &Preview, result: Result<T, ApiError>) -> Result<T, ApiError> {
+    if let Err(error) = &result
+        && error.0 == StatusCode::FORBIDDEN
+    {
+        record_denial(preview).await?;
+    }
+    result
 }
 
 pub(super) async fn login(
@@ -224,42 +295,223 @@ pub(super) async fn login(
     headers: HeaderMap,
     body: Input,
 ) -> Result<Response, ApiError> {
-    let workspace = validate_request(&preview, &headers, true).await?;
+    let workspace = validate_request(&preview, &headers).await?;
     let body = input(body, workspace, preview.save_limit)?;
-    let (username, password) = credential_fields(&body)?;
+    let username = username(&body["username"])?;
+    let password = password_field(&body["password"])?;
     preview.auth.allow(&username)?;
     let store = preview.store.clone();
     let credential = database(move || store.preview_login(&username)).await?;
-    let actor = preview
+    let verified = preview
         .auth
         .password(move || {
             let Some(credential) = credential else {
-                // Keep the amount of password work consistent for an unknown username.
                 hash_password(&password)?;
-                return Err(WRONG_CREDENTIALS);
+                return Ok(None);
             };
-            let hash = PasswordHash::new(&credential.password_hash).map_err(|_| UNAVAILABLE)?;
-            Argon2::default()
-                .verify_password(password.as_bytes(), &hash)
-                .map_err(|_| WRONG_CREDENTIALS)?;
-            Ok(credential.actor.id)
+            Ok(verify_password(&password, &credential.password_hash)?
+                .then_some((credential.actor.id, credential.password_hash)))
         })
         .await?;
-    let (token, hash, expiry) = new_session();
+    let Some((actor, expected)) = verified else {
+        record_denial(&preview).await?;
+        return Err(WRONG_CREDENTIALS);
+    };
+    let (token, hash) = new_token()?;
     let prior = cookie_hash(&headers, workspace);
-    database(move || {
-        preview.store.preview_sign_in(actor, &hash, expiry)?;
-        if let Some(prior) = prior {
-            preview.store.preview_logout(&prior)?;
-        }
-        Ok(())
+    let secure = remote(&preview, &headers);
+    let store = preview.store.clone();
+    let issued = database(move || {
+        let now = now();
+        store.preview_sign_in_replacing(actor, &expected, &hash, prior.as_deref(), now, expiry(now))
     })
-    .await?;
+    .await;
+    auth_outcome(&preview, issued).await?;
+    preview.commits.send_replace(());
     session_response(
         workspace,
         json!({"actor":actor.to_string()}),
         &token,
         SESSION_SECONDS,
+        secure,
+    )
+}
+
+pub(super) async fn join(
+    State(preview): State<Preview>,
+    headers: HeaderMap,
+    body: Input,
+) -> Result<Response, ApiError> {
+    let workspace = validate_request(&preview, &headers).await?;
+    let body = input(body, workspace, preview.save_limit)?;
+    let secure = remote(&preview, &headers);
+    let username = username(&body["username"])?;
+    let password = password_field(&body["password"])?;
+    let name = display_name(&body["name"])?;
+    let invitation_hash = secret_field(&body)?;
+    verify_confirmation(&body, &password)?;
+    preview.auth.allow(&username)?;
+    let store = preview.store.clone();
+    let lookup = username.clone();
+    let (team, existing) = database(move || {
+        let team = store.preview_team()?.is_some();
+        let existing = if team {
+            store.preview_login(&lookup)?
+        } else {
+            None
+        };
+        Ok((team, existing))
+    })
+    .await?;
+    let credential = preview
+        .auth
+        .password(move || match existing {
+            Some(credential) => Ok(verify_password(&password, &credential.password_hash)?
+                .then_some((
+                    credential.password_hash.clone(),
+                    Some(credential.password_hash),
+                ))),
+            None => Ok(Some((hash_password(&password)?, None))),
+        })
+        .await?;
+    let Some((password_hash, existing_password_hash)) = credential else {
+        record_denial(&preview).await?;
+        return Err(ApiError(
+            StatusCode::FORBIDDEN,
+            "Invalid or expired invitation.",
+        ));
+    };
+    let (recovery, recovery_hash) = new_token()?;
+    let (token, session_hash) = new_token()?;
+    let request = Join {
+        username,
+        name,
+        password_hash,
+        recovery_hash,
+        invitation_hash,
+        existing_password_hash,
+        session_hash: (!team).then_some(session_hash),
+        now: now(),
+        hard_expires: expiry(now()),
+    };
+    let joined = database({
+        let store = preview.store.clone();
+        move || store.preview_join(request)
+    })
+    .await;
+    let result = auth_outcome(&preview, joined).await?;
+    preview.commits.send_replace(());
+    let mut body = json!({"actor":result.actor.id.to_string()});
+    if result.recovery_created {
+        body["recovery"] = json!(recovery);
+    }
+    if result.accepted {
+        body["accepted"] = json!(true);
+        Ok(axum::Json(body).into_response())
+    } else {
+        session_response(workspace, body, &token, SESSION_SECONDS, secure)
+    }
+}
+
+pub(super) async fn recover(
+    State(preview): State<Preview>,
+    headers: HeaderMap,
+    body: Input,
+) -> Result<Response, ApiError> {
+    let workspace = validate_request(&preview, &headers).await?;
+    let body = input(body, workspace, preview.save_limit)?;
+    let username = username(&body["username"])?;
+    let password = password_field(&body["password"])?;
+    let recovery_hash = secret_field(&body)?;
+    verify_confirmation(&body, &password)?;
+    preview.auth.allow(&username)?;
+    let password_hash = preview
+        .auth
+        .password(move || hash_password(&password))
+        .await?;
+    let (next_code, next_digest) = new_token()?;
+    let (token, session_hash) = new_token()?;
+    let secure = remote(&preview, &headers);
+    let store = preview.store.clone();
+    let recovered = database(move || {
+        let now = now();
+        store.preview_recover(
+            &username,
+            &recovery_hash,
+            &password_hash,
+            &next_digest,
+            &session_hash,
+            now,
+            expiry(now),
+        )
+    })
+    .await;
+    let actor = auth_outcome(&preview, recovered).await?;
+    preview.commits.send_replace(());
+    session_response(
+        workspace,
+        json!({"actor":actor.id.to_string(),"recovery":next_code}),
+        &token,
+        SESSION_SECONDS,
+        secure,
+    )
+}
+
+pub(super) async fn change_password(
+    State(preview): State<Preview>,
+    headers: HeaderMap,
+    body: Input,
+) -> Result<Response, ApiError> {
+    let workspace = validate_request(&preview, &headers).await?;
+    let body = input(body, workspace, preview.save_limit)?;
+    let (actor, previous_session) = authorize(&preview, &headers, workspace).await?;
+    let current = password_field(&body["current"])?;
+    let next = password_field(&body["password"])?;
+    verify_confirmation(&body, &next)?;
+    preview.auth.allow(&actor.username)?;
+    let store = preview.store.clone();
+    let username = actor.username;
+    let stored = database(move || store.preview_login(&username))
+        .await?
+        .ok_or(SIGN_IN)?;
+    let updated = preview
+        .auth
+        .password(move || {
+            if !verify_password(&current, &stored.password_hash)? {
+                return Ok(None);
+            }
+            Ok(Some((stored.password_hash, hash_password(&next)?)))
+        })
+        .await?;
+    let Some((expected, password_hash)) = updated else {
+        record_denial(&preview).await?;
+        return Err(ApiError(
+            StatusCode::FORBIDDEN,
+            "Current password is incorrect.",
+        ));
+    };
+    let (token, session_hash) = new_token()?;
+    let store = preview.store.clone();
+    database(move || {
+        let now = now();
+        store.preview_change_password(
+            actor.id,
+            &previous_session,
+            &expected,
+            &password_hash,
+            &session_hash,
+            now,
+            expiry(now),
+        )
+    })
+    .await?;
+    preview.commits.send_replace(());
+    session_response(
+        workspace,
+        json!({}),
+        &token,
+        SESSION_SECONDS,
+        remote(&preview, &headers),
     )
 }
 
@@ -268,11 +520,11 @@ pub(super) async fn logout(
     headers: HeaderMap,
     body: Input,
 ) -> Result<Response, ApiError> {
-    let workspace = validate_request(&preview, &headers, true).await?;
+    let workspace = validate_request(&preview, &headers).await?;
     input(body, workspace, preview.save_limit)?;
-    let (_, hash) = authorize(&preview, &headers, workspace).await?;
+    let (actor, hash) = authorize(&preview, &headers, workspace).await?;
     let store = preview.store.clone();
-    database(move || store.preview_logout(&hash)).await?;
+    database(move || store.preview_logout_authorized(actor.id, &hash, now())).await?;
     preview.commits.send_replace(());
-    session_response(workspace, json!({}), "", 0)
+    session_response(workspace, json!({}), "", 0, remote(&preview, &headers))
 }

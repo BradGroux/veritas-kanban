@@ -34,37 +34,7 @@ pub(super) async fn changes(
     headers: HeaderMap,
     query: Result<Query<Vec<(String, String)>>, QueryRejection>,
 ) -> Result<Response, ApiError> {
-    let workspace = validate_request(&preview, &headers, false).await?;
-    if headers.contains_key(header::AUTHORIZATION) {
-        return Err(ApiError(
-            StatusCode::FORBIDDEN,
-            "Agent access is limited to board totals.",
-        ));
-    }
-    if headers.contains_key("x-veritas-worker") {
-        return Err(ApiError(
-            StatusCode::FORBIDDEN,
-            "Use the local worker endpoint.",
-        ));
-    }
-    if headers.contains_key("x-veritas-reviewer") {
-        return Err(ApiError(
-            StatusCode::FORBIDDEN,
-            "Use the local review endpoint.",
-        ));
-    }
-    if headers.contains_key("x-veritas-caller") {
-        return Err(ApiError(
-            StatusCode::FORBIDDEN,
-            "Caller grants require the local caller endpoint.",
-        ));
-    }
-    if headers.contains_key("x-veritas-reader") && headers.contains_key(header::COOKIE) {
-        return Err(ApiError(
-            StatusCode::FORBIDDEN,
-            "Reader grants allow local change reads only.",
-        ));
-    }
+    let workspace = validate_request(&preview, &headers).await?;
     if headers
         .get("x-veritas-connection-version")
         .is_some_and(|version| version != "1")
@@ -140,6 +110,7 @@ mod tests {
         let (commits, _) = watch::channel(());
         let preview = Preview {
             origin: "http://127.0.0.1:7030".to_owned(),
+            team_origin: None,
             store: store.clone(),
             workspace: Arc::new(OnceCell::new()),
             save_limit: 8 * 1024 * 1024,
@@ -147,11 +118,13 @@ mod tests {
             commits,
         };
         store
-            .preview_setup(
+            .preview_setup_with_recovery(
                 "feed-owner",
                 "Feed Owner",
                 "fixture-password-digest",
+                "fixture-recovery-digest",
                 &digest,
+                now(),
                 now() + 30000,
             )
             .unwrap();

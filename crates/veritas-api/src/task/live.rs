@@ -11,7 +11,7 @@ use axum::{
 use serde_json::{Value, json};
 use tokio::time::{self, Instant, MissedTickBehavior};
 
-use super::{ApiError, Preview, Snapshot, actor, auth, snapshot, validate_request};
+use super::{Actor, ApiError, Preview, Snapshot, actor, auth, snapshot, validate_request};
 
 const DENIED: ApiError = ApiError(StatusCode::FORBIDDEN, "Invalid live connection.");
 
@@ -21,20 +21,18 @@ pub(super) async fn connect(
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
-    let workspace = validate_request(&preview, &headers, true)
+    let workspace = validate_request(&preview, &headers)
         .await
         .map_err(|_| DENIED)?;
     if requested != workspace.to_string() {
         return Err(DENIED);
     }
     let hash = auth::cookie_hash(&headers, workspace).ok_or(DENIED)?;
-    if actor(&preview, &hash).await?.is_none() {
-        return Err(DENIED);
-    }
+    let actor = actor(&preview, &hash).await?.ok_or(DENIED)?;
     Ok(upgrade
         .max_message_size(128)
         .max_frame_size(128)
-        .on_upgrade(move |socket| live(preview, socket, hash)))
+        .on_upgrade(move |socket| live(preview, socket, hash, actor)))
 }
 
 struct Pulse {
@@ -85,6 +83,7 @@ impl Pulse {
         let current = state.shared.as_ref().and_then(Value::as_object);
         let editing = self.editing.filter(|id| {
             !self.away
+                && matches!(state.actor.role.as_str(), "owner" | "admin" | "member")
                 && current.is_some_and(|board| {
                     board
                         .get("tasks")
@@ -101,8 +100,7 @@ impl Pulse {
                         })
                 })
         });
-        let mut person =
-            json!({"slot":0,"away":self.away,"editing":editing.into_iter().collect::<Vec<_>>()});
+        let mut person = json!({"slot":state.actor.slot,"away":self.away,"editing":editing.into_iter().collect::<Vec<_>>()});
         if let (Some(task), Some(field)) = (editing, &self.field) {
             person["fields"] = json!({task.to_string(): field});
         }
@@ -119,7 +117,7 @@ async fn close(socket: &mut WebSocket, code: u16, reason: &'static str) {
         .await;
 }
 
-async fn live(preview: Preview, mut socket: WebSocket, hash: String) {
+async fn live(preview: Preview, mut socket: WebSocket, hash: String, actor: Actor) {
     let mut commits = preview.commits.subscribe();
     let mut recheck = time::interval(Duration::from_secs(1));
     recheck.set_missed_tick_behavior(MissedTickBehavior::Skip);
@@ -151,9 +149,9 @@ async fn live(preview: Preview, mut socket: WebSocket, hash: String) {
             }
         }
 
-        let user = match actor(&preview, &hash).await {
-            Ok(Some(user)) => user,
-            Ok(None) => {
+        let state = match snapshot(&preview, actor.id, &hash).await {
+            Ok(state) => state,
+            Err(error) if error.0 == StatusCode::UNAUTHORIZED => {
                 close(&mut socket, 4401, "Sign in again").await;
                 return;
             }
@@ -162,10 +160,10 @@ async fn live(preview: Preview, mut socket: WebSocket, hash: String) {
                 return;
             }
         };
-        let Ok(state) = snapshot(&preview, user).await else {
-            close(&mut socket, 1011, "Cannot verify session").await;
+        if state.actor.role != actor.role {
+            close(&mut socket, 4403, "Access changed").await;
             return;
-        };
+        }
         let version = (state.revision, state.version);
         if last != Some(version) {
             let frame = json!({"revision":state.revision,"version":state.version});

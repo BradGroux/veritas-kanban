@@ -23,10 +23,13 @@ async fn send(
     body: &str,
 ) -> (u16, String, Value) {
     tokio::time::timeout(Duration::from_secs(5), async {
-        let extra = headers.iter().map(|(key, value)| format!("{key}: {value}\r\n")).collect::<String>();
+        let mut extra = headers.iter().map(|(key, value)| format!("{key}: {value}\r\n")).collect::<String>();
+        if !headers.iter().any(|(key, _)| key.eq_ignore_ascii_case("host")) {
+            extra.push_str(&format!("Host: {address}\r\n"));
+        }
         let mut request = TcpStream::connect(address).await.unwrap();
         request.write_all(format!(
-            "{method} {path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{extra}\r\n{body}",
+            "{method} {path} HTTP/1.1\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{extra}\r\n{body}",
             body.len()
         ).as_bytes()).await.unwrap();
         let mut response = String::new();
@@ -47,7 +50,7 @@ async fn preview_binds_writes_to_origin_workspace_and_signed_in_actor() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let origin = format!("http://{address}");
-    let app = router(store, origin.clone(), SAVE_BYTES_FOR_TEST);
+    let app = router(store, origin.clone(), SAVE_BYTES_FOR_TEST, None);
     let service = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let credentials = r#"{"username":"preview","name":"Preview Owner","password":"Fictional preview passphrase"}"#;
 
@@ -168,3 +171,242 @@ async fn preview_binds_writes_to_origin_workspace_and_signed_in_actor() {
 }
 
 const SAVE_BYTES_FOR_TEST: usize = 8 * 1024 * 1024;
+
+fn session_cookie(headers: &str) -> &str {
+    headers
+        .lines()
+        .find_map(|line| line.strip_prefix("set-cookie: "))
+        .and_then(|cookie| cookie.split(';').next())
+        .unwrap()
+}
+
+#[tokio::test]
+async fn enrolled_team_requires_private_origin_and_recovers_only_current_credentials() {
+    let fixture = FixtureDirectory(env::temp_dir().join(format!("vk-team-api-{}", Uuid::new_v4())));
+    let store = Store::open(&fixture.0).unwrap();
+    let workspace = store.preview_workspace().unwrap();
+    let host = "fixture.test.ts.net";
+    let team_origin = format!("https://{host}");
+    let enrollment = auth::new_token().unwrap();
+    store
+        .plan_team(host, "Fixture Team", "fixture-owner")
+        .unwrap();
+    store
+        .preview_enroll_team(
+            workspace,
+            host,
+            "Fixture Team",
+            "fixture-owner",
+            &enrollment.1,
+            now(),
+        )
+        .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let origin = format!("http://{address}");
+    let app = router(
+        store,
+        origin.clone(),
+        SAVE_BYTES_FOR_TEST,
+        Some(team_origin.clone()),
+    );
+    let service = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let private = [
+        ("host", host),
+        ("origin", team_origin.as_str()),
+        ("x-forwarded-proto", "https"),
+    ];
+    let enrollment = json!({
+        "username":"fixture-owner","password":"Fictional fixture owner password","code":enrollment.0
+    })
+    .to_string();
+    let initial = send(address, "GET", "/api/state", &[private[0]], "").await;
+    assert_eq!(initial.0, 403);
+    let initial = send(address, "GET", "/api/state", &private, "").await;
+    assert_eq!(initial.0, 200);
+    assert_eq!(initial.2["remoteLogin"], true);
+    assert_eq!(initial.2["teamInvite"], true);
+    assert_eq!(initial.2["setup"], false);
+    let person = send(address, "GET", "/api/personal", &private, "").await;
+    assert_eq!(person.0, 403);
+    let worker = send(address, "GET", "/personal-worker.js", &private, "").await;
+    assert_eq!(worker.0, 403);
+    let foreign = [
+        private[0],
+        ("origin", "https://elsewhere.test.ts.net"),
+        private[2],
+    ];
+    assert_eq!(
+        send(address, "POST", "/api/recover", &foreign, &enrollment)
+            .await
+            .0,
+        403
+    );
+    let enrolled = send(
+        address,
+        "POST",
+        "/api/recover",
+        &[("origin", &origin)],
+        &enrollment,
+    )
+    .await;
+    assert_eq!(enrolled.0, 200);
+    assert!(
+        enrolled.2["recovery"] != serde_json::from_str::<Value>(&enrollment).unwrap()["code"],
+        "enrollment should rotate the recovery key"
+    );
+    assert_eq!(
+        send(address, "POST", "/api/recover", &private, &enrollment)
+            .await
+            .0,
+        403
+    );
+    let owner = send(address, "POST", "/api/login", &private, &enrollment).await;
+    assert_eq!(owner.0, 200);
+    assert!(owner.1.contains("; Secure"));
+    let owner_authority = [
+        private[0],
+        private[1],
+        private[2],
+        ("cookie", session_cookie(&owner.1)),
+        ("x-veritas-user", owner.2["actor"].as_str().unwrap()),
+    ];
+
+    let invite = send(
+        address,
+        "POST",
+        "/api/invite",
+        &owner_authority,
+        r#"{
+        "username":"fixture-member","role":"member","label":"Fixture Member","verified":true
+    }"#,
+    )
+    .await;
+    assert_eq!(invite.0, 200);
+    let member = json!({
+        "username":"fixture-member","name":"Fixture Member","password":"Fictional fixture member password",
+        "code":invite.2["code"]
+    }).to_string();
+    let joined = send(address, "POST", "/api/join", &private, &member).await;
+    assert_eq!(joined.0, 200);
+    assert_eq!(joined.2["accepted"], true);
+    assert!(joined.2["recovery"].is_string());
+    assert!(!joined.1.contains("set-cookie: "));
+    let signed_in = send(address, "POST", "/api/login", &private, &member).await;
+    assert_eq!(signed_in.0, 200);
+    let member_id = signed_in.2["actor"].as_str().unwrap();
+    let member_authority = [
+        private[0],
+        private[1],
+        private[2],
+        ("cookie", session_cookie(&signed_in.1)),
+        ("x-veritas-user", member_id),
+    ];
+    let demotion = json!({"id":member_id,"previous":"member","role":"viewer"}).to_string();
+    assert_eq!(
+        send(address, "POST", "/api/role", &owner_authority, &demotion)
+            .await
+            .0,
+        200
+    );
+    let state = send(address, "GET", "/api/state", &member_authority, "").await;
+    assert_eq!(state.2["accounts"][1]["role"], "viewer");
+    assert_eq!(state.2["slot"], 1);
+    assert_eq!(
+        send(
+            address,
+            "POST",
+            "/api/invite",
+            &member_authority,
+            r#"{"label":"Denied"}"#
+        )
+        .await
+        .0,
+        403
+    );
+
+    let target = json!({"id":member_id}).to_string();
+    let reset = send(
+        address,
+        "POST",
+        "/api/resetMember",
+        &owner_authority,
+        &target,
+    )
+    .await;
+    assert_eq!(reset.0, 200);
+    assert_eq!(
+        send(address, "GET", "/api/changes", &member_authority, "")
+            .await
+            .0,
+        401
+    );
+    let recover_member = json!({
+        "username":"fixture-member","password":"Fictional replacement password","code":reset.2["code"]
+    }).to_string();
+    let recovered = send(address, "POST", "/api/recover", &private, &recover_member).await;
+    assert_eq!(recovered.0, 200);
+    assert_eq!(recovered.2["actor"], member_id);
+    assert!(
+        recovered.2["recovery"] != reset.2["code"],
+        "recovery should rotate the reset key"
+    );
+    assert_eq!(
+        send(address, "POST", "/api/remove", &owner_authority, &target)
+            .await
+            .0,
+        200
+    );
+    let removed_authority = [
+        private[0],
+        private[1],
+        private[2],
+        ("cookie", session_cookie(&recovered.1)),
+        ("x-veritas-user", member_id),
+    ];
+    assert_eq!(
+        send(address, "GET", "/api/changes", &removed_authority, "")
+            .await
+            .0,
+        401
+    );
+    assert_eq!(
+        send(address, "POST", "/api/login", &private, &recover_member)
+            .await
+            .0,
+        403
+    );
+
+    let (_, _, audit) = send(
+        address,
+        "POST",
+        "/api/audit",
+        &owner_authority,
+        r#"{"category":"access"}"#,
+    )
+    .await;
+    let actions: Vec<_> = audit["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["action"].as_str().unwrap())
+        .collect();
+    for expected in [
+        "enroll",
+        "invite",
+        "join",
+        "role",
+        "resetMember",
+        "recover",
+        "remove",
+        "denied",
+    ] {
+        assert!(
+            actions.contains(&expected),
+            "missing audit action: {expected}"
+        );
+    }
+
+    service.abort();
+    let _ = service.await;
+}

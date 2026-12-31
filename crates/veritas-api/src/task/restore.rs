@@ -35,7 +35,7 @@ pub(super) async fn restore(
     headers: HeaderMap,
     body: Input,
 ) -> Reply {
-    let workspace = validate_request(&preview, &headers, true).await?;
+    let workspace = validate_request(&preview, &headers).await?;
     let input: Restore =
         serde_json::from_value(input(body, workspace, preview.save_limit)?).map_err(|_| INVALID)?;
     let (actor, hash) = authorize(&preview, &headers, workspace).await?;

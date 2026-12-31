@@ -78,7 +78,16 @@ fn failures_on_both_sides_of_commit_survive_reopen() {
             }
         );
         if after {
-            assert_eq!(evidence(&store, actor), observed);
+            // A successful interactive retry refreshes the session idle limit.
+            // Every other column must remain unchanged, including hard expiry.
+            let mut expected = observed;
+            let idle = &mut expected["tables"]["preview_sessions"][0][4];
+            assert_eq!(*idle, json!(format!("Integer({})", identity::DAY + 2)));
+            *idle = json!(format!("Integer({})", identity::DAY + 3));
+            assert!(
+                evidence(&store, actor) == expected,
+                "Replay changed more than the session activity time"
+            );
         }
         let wakes = Cell::new(0);
         for _ in 0..2 {

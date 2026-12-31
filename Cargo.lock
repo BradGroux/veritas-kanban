@@ -1063,6 +1063,8 @@ version = "7.0.0"
 dependencies = [
  "argon2",
  "axum",
+ "base64",
+ "getrandom 0.4.4",
  "serde",
  "serde_json",
  "sha2",
@@ -1076,7 +1078,13 @@ dependencies = [
 name = "veritas-cli"
 version = "7.0.0"
 dependencies = [
+ "base64",
+ "getrandom 0.4.4",
+ "serde_json",
+ "sha2",
+ "tempfile",
  "tokio",
+ "uuid",
  "veritas-api",
  "veritas-core",
  "veritas-storage",

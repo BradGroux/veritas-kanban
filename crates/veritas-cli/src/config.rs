@@ -4,6 +4,7 @@ use veritas_core::SaveLimit;
 #[derive(Debug)]
 pub struct Config {
     pub task_preview: bool,
+    pub team_host: Option<String>,
     pub port: u16,
     pub data: PathBuf,
     pub save_limit: SaveLimit,
@@ -46,8 +47,14 @@ pub fn parse(
             return Err("Remove legacy authentication settings before startup.");
         }
     }
-    if env("VERITAS_TEAM_HOST").is_some_and(|v| !v.is_empty()) {
-        return Err("This native preview does not yet support team hosts.");
+    let team_host = env("VERITAS_TEAM_HOST")
+        .filter(|s| !s.is_empty())
+        .map(|s| s.into_string().map_err(|_| "Invalid private team host."))
+        .transpose()?;
+    if let Some(host) = &team_host
+        && (!task_preview || !veritas_core::access::valid_host(host))
+    {
+        return Err("Choose an enrolled private team host and explicit task preview.");
     }
     let data = PathBuf::from(
         data.or_else(|| env("VERITAS_DATA"))
@@ -72,6 +79,7 @@ pub fn parse(
             .ok_or("VERITAS_SAVE_MIB must be an integer from 8 to 64.")?,
     };
     Ok(Config {
+        team_host,
         task_preview,
         data,
         port,

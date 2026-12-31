@@ -244,7 +244,7 @@ async function capture(browser, root, binary) {
     assert.equal(setup.status, 200, 'POST /api/setup');
     const actor = setup.body.actor;
     assert.match(actor, /^[a-f0-9-]{36}$/i);
-    if (!binary) assert.ok(setup.body.recovery, 'Reference setup issues a recovery value');
+    assert.match(setup.body.recovery, /^[A-Za-z0-9_-]{43}$/, 'Setup issues a recovery value');
     const initial = await api('state');
     assert.equal(initial.status, 200);
     const workspace = initial.body.workspace;

@@ -1,0 +1,119 @@
+use serde_json::Value;
+
+use crate::task::{Actor, TaskError};
+
+const REVIEWER: TaskError =
+    TaskError::Denied("Reviewers can comment and decide their assigned reviews.");
+const READ_ONLY: TaskError = TaskError::Denied("Viewer access is read-only.");
+
+fn events(value: &Value) -> &[Value] {
+    value.as_array().map(Vec::as_slice).unwrap_or(&[])
+}
+
+fn timeline<'a>(before: &Value, after: &'a Value, slot: i64) -> Result<&'a [Value], TaskError> {
+    let before = events(before);
+    let after = events(after);
+    if !after.starts_with(before) {
+        return Err(TaskError::InvalidInput("Keep earlier activity intact."));
+    }
+    let added = &after[before.len()..];
+    if added.iter().any(|row| row[0].as_i64() != Some(slot)) {
+        return Err(TaskError::Denied("Activity author mismatch."));
+    }
+    Ok(added)
+}
+
+fn decision_allowed(prior: &Value, task: &Value, actor: &Actor, project_archived: bool) -> bool {
+    if prior["reviewer"].as_i64() != Some(actor.slot)
+        || prior["bin"] != ""
+        || prior["s"] != 2
+        || project_archived
+    {
+        return false;
+    }
+    let decision = task["decision"].as_str().unwrap_or_default();
+    match task["s"].as_i64() {
+        Some(3) => {
+            (decision == "Approved" || decision.starts_with("Approved · "))
+                && task
+                    .get("block")
+                    .is_none_or(|block| block.is_null() || block == "")
+                && task["checks"]
+                    .as_array()
+                    .is_some_and(|checks| checks.iter().all(|check| check[1] == true))
+        }
+        Some(1) => decision == "Changes requested" || decision.starts_with("Changes requested · "),
+        _ => false,
+    }
+}
+
+fn reviewer(actor: &Actor, old: &Value, new: &Value) -> Result<(), TaskError> {
+    let mut expected = old.clone();
+    let original = old["tasks"].as_array().ok_or_else(|| REVIEWER.clone())?;
+    let current = new["tasks"].as_array().ok_or_else(|| REVIEWER.clone())?;
+    if original.len() != current.len() {
+        return Err(REVIEWER);
+    }
+    for (index, (prior, task)) in original.iter().zip(current).enumerate() {
+        let added = timeline(&prior["events"], &task["events"], actor.slot)?;
+        if added
+            .iter()
+            .any(|event| !matches!(event[3].as_str(), Some("comment" | "decision")))
+        {
+            return Err(REVIEWER);
+        }
+        if !added.is_empty() {
+            expected["tasks"][index]["events"] = task["events"].clone();
+        }
+        let archived = events(&old["archived"]).contains(&prior["p"]);
+        if added.iter().any(|event| event[3] == "decision") {
+            if !decision_allowed(prior, task, actor, archived) {
+                return Err(REVIEWER);
+            }
+            expected["tasks"][index]["s"] = task["s"].clone();
+            expected["tasks"][index]["decision"] = task["decision"].clone();
+        }
+    }
+    if expected != *new {
+        return Err(REVIEWER);
+    }
+    Ok(())
+}
+
+pub(in crate::task) fn authorize_board(
+    actor: &Actor,
+    old: Option<&Value>,
+    new: &Value,
+) -> Result<(), TaskError> {
+    if !veritas_core::access::allowed(&actor.role, "read") {
+        return Err(TaskError::Unauthenticated);
+    }
+    if old == Some(new) {
+        return Ok(());
+    }
+    if actor.role == "viewer" {
+        return Err(READ_ONLY);
+    }
+    if actor.role == "reviewer" {
+        return reviewer(actor, old.ok_or(REVIEWER)?, new);
+    }
+    if !veritas_core::access::allowed(&actor.role, "edit") {
+        return Err(READ_ONLY);
+    }
+    let empty = Value::Null;
+    let old = old.unwrap_or(&empty);
+    timeline(&old["messages"], &new["messages"], actor.slot)?;
+    let previous: std::collections::HashMap<_, _> = events(&old["tasks"])
+        .iter()
+        .filter_map(|task| task["id"].as_i64().map(|id| (id, task)))
+        .collect();
+    for task in events(&new["tasks"]) {
+        let prior = task["id"]
+            .as_i64()
+            .and_then(|id| previous.get(&id))
+            .copied()
+            .unwrap_or(&empty);
+        timeline(&prior["events"], &task["events"], actor.slot)?;
+    }
+    Ok(())
+}

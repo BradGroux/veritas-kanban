@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod config;
+mod team;
 
 use std::{
     env,
@@ -15,8 +16,7 @@ use tokio::{
     signal::unix::{SignalKind, signal},
 };
 
-const HELP: &str =
-    "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk --version";
+const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview]\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk reset USER\n       vk --version";
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = env::args_os().skip(1).collect();
@@ -31,6 +31,14 @@ fn main() -> ExitCode {
         }
         [command, flags @ ..] if command == "serve" => {
             config::parse(flags, |name| env::var_os(name)).and_then(start)
+        }
+        [command, ..]
+            if matches!(
+                command.to_str(),
+                Some("plan-team" | "enroll-team" | "reset")
+            ) =>
+        {
+            team::run(&arguments)
         }
         _ => Err(HELP),
     };
@@ -67,6 +75,28 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
     let store = veritas_storage::Store::open(&config.data).map_err(
         |_| "Cannot open native storage. Use a private directory without earlier workspace files.",
     )?;
+    let _lock = store
+        .writer_lock()
+        .map_err(|_| "Stop the existing workspace writer before starting another one.")?;
+    if config.task_preview {
+        store
+            .snapshot_before_upgrade()
+            .map_err(|_| "Cannot save the original database before upgrade.")?;
+        store
+            .preview_workspace()
+            .map_err(|_| "Cannot initialize the native workspace.")?;
+        let team = store
+            .registered_team()
+            .map_err(|_| "Cannot verify enrollment.")?;
+        if team.as_ref().is_some_and(|team| !team.enrolled)
+            || config
+                .team_host
+                .as_ref()
+                .is_some_and(|host| team.as_ref().is_none_or(|team| team.host != *host))
+        {
+            return Err("Team owner or host does not match completed enrollment.");
+        }
+    }
     writeln!(io::stdout().lock(), "VERITAS listening at http://{address}")
         .map_err(|_| "Cannot report the listening address.")?;
     veritas_api::serve(
@@ -74,6 +104,7 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
         store,
         config.save_limit,
         config.task_preview,
+        config.team_host.map(|host| format!("https://{host}")),
         async move {
             tokio::select! {
                 _ = terminate.recv() => {},

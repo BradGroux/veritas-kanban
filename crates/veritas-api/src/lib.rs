@@ -48,6 +48,7 @@ pub async fn serve(
     store: Store,
     save_limit: SaveLimit,
     task_preview: bool,
+    team_origin: Option<String>,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> io::Result<()> {
     if !listener.local_addr()?.ip().is_loopback() {
@@ -60,12 +61,8 @@ pub async fn serve(
     let mut app = router(store.clone(), save_limit);
     if task_preview {
         let origin = format!("http://{}", listener.local_addr()?);
-        store
-            .preview_workspace()
-            .map_err(|_| io::Error::other("Cannot open task preview."))?;
         app = app
-            .merge(task::router(store, origin, save_limit.bytes()))
-            .fallback(assets::serve)
+            .merge(task::router(store, origin, save_limit.bytes(), team_origin))
             .layer(axum::middleware::from_fn(assets::headers));
     }
     serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await

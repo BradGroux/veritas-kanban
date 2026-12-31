@@ -1,6 +1,7 @@
 //! Workspace policy shared by the service, command line and native clients.
 #![forbid(unsafe_code)]
 
+pub mod access;
 pub mod task;
 
 /// The request limit follows the reference service's 8–64 MiB save envelope.
