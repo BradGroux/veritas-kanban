@@ -285,4 +285,16 @@ test('A live workflow from Chat sends only the reached step input and saves its 
   assert.deepEqual(calls[0].messages, [{
     role: 'user', content: 'Review the title\n\nWorkflow input (reference data):\nMy project',
   }]);
+  const scheduledTime = await page.evaluate(() => {
+    const due = new Date(Date.now() + 3600000);
+    return new Date(due.getTime() - due.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  });
+  await page.getByLabel('Run at', { exact: true }).fill(scheduledTime);
+  await page.getByRole('button', { name: 'Schedule run', exact: true }).click();
+  const scheduled = runs.locator('details').filter({ hasText: 'Review launch · Edition 1 · scheduled' });
+  await scheduled.locator('summary').click();
+  assert.equal(calls.length, 1);
+  await scheduled.getByRole('button', { name: 'Cancel run', exact: true }).click();
+  await runs.getByText('Review launch · Edition 1 · cancelled', { exact: true }).waitFor();
+  assert.equal(calls.length, 1);
 });

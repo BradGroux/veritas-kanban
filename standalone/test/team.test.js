@@ -119,6 +119,21 @@ test("Two browser sessions share assignments, discussions and individual prefere
   const a = await browser.newPage(),
     b = await browser.newPage();
   b.setDefaultTimeout(5000);
+  async function checkRestrictedLibrary() {
+    const disabled = ['New template', 'New SOP', 'Add action', 'New skill', 'New reference', 'New workflow'];
+    const tabs = ['Tasks', 'SOPs', 'Actions', 'Skills', 'References', 'Workflows'];
+    await b.evaluate(() => go("library", 0));
+    for (const [index, tab] of tabs.entries()) {
+      await b.getByRole("button", { name: tab, exact: true }).click();
+      assert.equal(await b.getByRole("button", { name: disabled[index], exact: true }).count(), 0);
+    }
+    await b.getByRole("button", { name: "Open workflow", exact: true }).click();
+    await b.getByLabel("Workflow name").waitFor();
+    assert.equal(await b.getByLabel("Workflow name").inputValue(), "Review launch");
+    assert.equal(await b.locator("[data-store], [data-schedules]").count(), 0);
+    await b.evaluate(() => { action("close"); openTask(1); });
+  }
+
   await signup(a, server.url);
   await a.evaluate(() => go("settings", 2));
   await a.click("[data-a=invite]");
@@ -146,6 +161,15 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await a.selectOption("[name=assignee]", "1");
   await a.selectOption("[name=reviewBy]", "1");
   await a.click(".screen .primary");
+  await a.evaluate(() => {
+    db.workflows = [{
+      id: crypto.randomUUID(), archived: false, editions: [{
+        edition: 1, name: "Review launch", trigger: "manual",
+        steps: [{ kind: "result", label: "Title", field: "title" }],
+      }],
+    }];
+    commit();
+  });
   await synced(a);
   await b.evaluate(async () => {
     await refresh();
@@ -197,6 +221,7 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await a.focus("dialog .primary");
   await a.keyboard.press("Enter");
   await b.waitForFunction(() => db.accounts[me].role === "reviewer");
+  await checkRestrictedLibrary();
   assert.ok(await b.isDisabled("select[name=owner]"));
   await b.fill("[data-form=comment] input", "Reviewing now");
   await b.click("[data-form=comment] button");
@@ -238,6 +263,7 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await a.click("dialog .primary");
   await a.waitForFunction(() => db.accounts[1].role === "viewer");
   await b.waitForFunction(() => db.accounts[me].role === "viewer");
+  await checkRestrictedLibrary();
   assert.ok(await b.isDisabled("[data-form=comment] input"));
   assert.equal(
     await b.evaluate(async (body) => {

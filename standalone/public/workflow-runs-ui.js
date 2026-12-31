@@ -68,7 +68,7 @@ export function scheduledRunPanel(root, workflow, context) {
       if (arm && !task) throw Error('Open the workflow from the task you want to watch.');
       const approver = root.querySelector('[data-approver]')?.value;
       if (needsApproval && !approver) throw Error('Choose an approver first.');
-      const due = useTime ? new Date(root.querySelector('input').value).getTime() : Date.now();
+      const due = useTime ? new Date(root.querySelector('input[type=datetime-local]').value).getTime() : Date.now();
       if (!Number.isFinite(due)) throw Error('Choose a run time.');
       const request = {
         action: fromWebhook ? 'webhook' : arm ? 'arm' : 'schedule', workflow: workflow.id, edition: edition.edition,
