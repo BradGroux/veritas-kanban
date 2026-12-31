@@ -41,6 +41,7 @@ Run `node --run check:local` from the root. It runs `check:public-docs`, `check:
 ## GitHub workflow
 
 - Run local checks first. Use existing hosted checks as needed and verify results on the tested revision. Security Gates runs CodeQL and Gitleaks. Keep the full standalone suite local when test selection is uncertain. Do not add or enable workflows, change billing or require new checks without maintainer approval.
+- When the final revision is already prepared and an intermediate revision needs no review or checkpoint, push the prepared commits together. Push revisions separately when a check, review or checkpoint is needed before continuing. Preserve all required checks for the revision being reviewed or merged.
 
 - Use the authenticated GitHub CLI (`gh`) as the default interface for GitHub issues, pull
   requests, releases, workflow runs, and API calls.
