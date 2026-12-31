@@ -144,3 +144,9 @@ test('caller submit and lookup cover every named proposal and its fields', () =>
     }
   }
 });
+
+test('Mac support and privacy guides match the bundled Help pages', () => {
+  execFileSync(process.execPath, ['mac/script/store-pages.mjs', '--check'], {
+    cwd: new URL('../', import.meta.url),
+  });
+});
