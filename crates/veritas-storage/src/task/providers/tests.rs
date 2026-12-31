@@ -1,5 +1,11 @@
 use super::*;
-use std::{sync::Barrier, thread};
+use std::{
+    sync::{
+        Barrier,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+};
 
 const NOW: i64 = 1_767_225_600_000;
 const HASH: &str = "fixture-provider-session-hash";
@@ -60,6 +66,115 @@ fn sample_launch() -> Launch {
         synthetic: true,
         model_revision: None,
     }
+}
+
+#[test]
+fn connection_lost_between_preflight_and_write_cannot_commit() {
+    let fixture = Fixture::new();
+    let claim = fixture.access();
+    let valid = AtomicBool::new(true);
+    let checked = Barrier::new(2);
+    let connection = || valid.load(Ordering::Acquire).then_some(());
+
+    let mut first = sample_launch();
+    first.engine = "My Gemini".to_owned();
+    let request = first.request;
+    let signature = first.signature.clone();
+    let (receipt, _) = fixture
+        .store
+        .provider_start_guarded(&claim, first, connection)
+        .unwrap();
+    let key = receipt.lookup(request);
+
+    // Hold the write lock while the executor passes its preflight. Releasing
+    // the lock after invalidation makes the ordering independent of scheduling.
+    let mut db = fixture
+        .store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+    let tx = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .unwrap();
+    let mut stale_launch = sample_launch();
+    stale_launch.engine = "My Gemini".to_owned();
+    let stale_key = Lookup {
+        request_id: stale_launch.request,
+        thread_id: stale_launch.thread,
+        queue_id: None,
+        attempt_id: None,
+    };
+    thread::scope(|scope| {
+        let writer = scope.spawn(|| {
+            assert!(connection().is_some());
+            checked.wait();
+            fixture
+                .store
+                .provider_complete(
+                    &claim,
+                    key,
+                    Outcome::Completed,
+                    Some("Stale reply"),
+                    connection,
+                )
+                .unwrap();
+            assert_eq!(
+                fixture
+                    .store
+                    .provider_start_guarded(&claim, stale_launch, connection),
+                Err(Error::Conflict(
+                    "Provider settings changed. Review the message again."
+                ))
+            );
+        });
+        checked.wait();
+        valid.store(false, Ordering::Release);
+        tx.commit().unwrap();
+        writer.join().unwrap();
+    });
+    let cancelled = fixture.store.provider_status(&claim, key, false).unwrap();
+    assert_eq!(cancelled.status, "cancelled");
+    assert_eq!(cancelled.reply, None);
+    assert_eq!(
+        fixture
+            .store
+            .provider_replay(&claim, key, &signature)
+            .unwrap(),
+        Some(cancelled)
+    );
+    assert_eq!(
+        fixture
+            .store
+            .provider_replay(&claim, stale_key, &signature)
+            .unwrap(),
+        None
+    );
+
+    // A refused launch rolled back its reservation. An unrelated provider can
+    // still start and complete while the private credential is invalid.
+    let next = sample_launch();
+    let request = next.request;
+    let (receipt, created) = fixture.store.provider_start(&claim, next).unwrap();
+    assert!(created);
+    let key = receipt.lookup(request);
+    fixture
+        .store
+        .provider_complete(
+            &claim,
+            key,
+            Outcome::Completed,
+            Some("Unrelated reply"),
+            || Some(()),
+        )
+        .unwrap();
+    assert_eq!(
+        fixture
+            .store
+            .provider_status(&claim, key, false)
+            .unwrap()
+            .reply
+            .as_deref(),
+        Some("Unrelated reply")
+    );
 }
 
 #[test]

@@ -87,21 +87,23 @@ impl Backend {
     }
 
     fn still_connected(&self, service: &Service, who: &Caller) -> bool {
+        if let Some((provider, generation)) = self.connection() {
+            return service
+                .connections
+                .generation(who.principal, provider, now())
+                == Some(generation);
+        }
         match self {
-            Self::Personal(provider, generation, ..) => {
-                service
-                    .connections
-                    .generation(who.principal, *provider, now())
-                    == Some(*generation)
-            }
-            Self::Cloud(account, generation) => {
-                service
-                    .connections
-                    .generation(who.principal, account.provider, now())
-                    == Some(*generation)
-            }
             Self::NativePi(adapter, qualified) => adapter.current().as_ref() == Some(qualified),
             _ => true,
+        }
+    }
+
+    fn connection(&self) -> Option<(connections::Provider, Uuid)> {
+        match self {
+            Self::Personal(provider, generation, ..) => Some((*provider, *generation)),
+            Self::Cloud(account, generation) => Some((account.provider, *generation)),
+            _ => None,
         }
     }
 
@@ -896,9 +898,9 @@ async fn start(
     let reviewed = catalog
         .preview(who.principal, &request)
         .map_err(map_worker)?;
-    if let Backend::Cloud(_, generation) | Backend::Personal(_, generation, ..) = &backend
-        && (*generation != reviewed.generation
-            || !backend.still_connected(&preview.providers, &who))
+    let fence = backend.connection();
+    if let Some((_, generation)) = fence
+        && generation != reviewed.generation
     {
         return Err(UPDATE_REVIEW);
     }
@@ -907,11 +909,12 @@ async fn start(
         let who = who.clone();
         let monthly_limit = preview.providers.limit(managed);
         let synthetic = backend.synthetic();
+        let connections = preview.providers.connections.clone();
         move || {
             let authorized = catalog
                 .authorize(who.principal, &request, &reviewed, true, |_| Ok(()))
                 .map_err(|_| storage::Error::Conflict("Review and approve what will be sent."))?;
-            let (receipt, created) = store.provider_start(
+            let (receipt, created) = store.provider_start_guarded(
                 &who.claim(),
                 storage::Launch {
                     request: launch.request_id,
@@ -930,6 +933,7 @@ async fn start(
                         storage::Billing::Actor
                     },
                 },
+                || connections.guard_if_private(who.principal, fence),
             )?;
             Ok((receipt, created.then_some(authorized)))
         }
@@ -988,13 +992,16 @@ async fn run(
     service: Service,
     attempts: Option<watch::Sender<u64>>,
 ) {
-    if !backend.still_connected(&service, &who) || !is_running(&store, &who, key).await {
+    let connections = &service.connections;
+    let fence = backend.connection();
+    if !is_running(&store, &who, key).await || !backend.still_connected(&service, &who) {
         finish_attempt(
             store,
             who,
             key,
             storage::Outcome::Cancelled,
             None,
+            (connections.clone(), fence),
             attempts.as_ref(),
         )
         .await;
@@ -1022,10 +1029,22 @@ async fn run(
             }
         }
     };
-    if outcome == storage::Outcome::Completed && !backend.still_connected(&service, &who) {
+    if fence.is_none()
+        && outcome == storage::Outcome::Completed
+        && !backend.still_connected(&service, &who)
+    {
         outcome = storage::Outcome::Cancelled;
     }
-    finish_attempt(store, who, key, outcome, reply, attempts.as_ref()).await;
+    finish_attempt(
+        store,
+        who,
+        key,
+        outcome,
+        reply,
+        (connections.clone(), fence),
+        attempts.as_ref(),
+    )
+    .await;
 }
 
 async fn finish_attempt(
@@ -1034,11 +1053,18 @@ async fn finish_attempt(
     key: storage::Lookup,
     outcome: storage::Outcome,
     reply: Option<String>,
+    (connections, fence): (
+        connections::Connections,
+        Option<(connections::Provider, Uuid)>,
+    ),
     attempts: Option<&watch::Sender<u64>>,
 ) {
-    let completed =
-        provider_db(move || store.provider_complete(&who.claim(), key, outcome, reply.as_deref()))
-            .await;
+    let completed = provider_db(move || {
+        store.provider_complete(&who.claim(), key, outcome, reply.as_deref(), || {
+            connections.guard_if_private(who.principal, fence)
+        })
+    })
+    .await;
     if completed.is_ok()
         && let Some(attempts) = attempts
     {

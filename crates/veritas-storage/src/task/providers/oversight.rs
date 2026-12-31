@@ -280,23 +280,25 @@ impl Store {
     /// Poll and finish are private executor operations. Browser requests always
     /// use the current controller's session and new attempt ID instead.
     pub fn provider_executing(&self, claim: &Access<'_>, key: Lookup) -> Result<bool> {
-        self.executor_change(claim, key, None)
+        self.executor_change(claim, key, None, || Some(()))
     }
-    pub fn provider_complete(
+    pub fn provider_complete<G>(
         &self,
         claim: &Access<'_>,
         key: Lookup,
         outcome: Outcome,
         reply: Option<&str>,
+        connection: impl FnOnce() -> Option<G>,
     ) -> Result<()> {
-        self.executor_change(claim, key, Some((outcome, reply)))
+        self.executor_change(claim, key, Some((outcome, reply)), connection)
             .map(|_| ())
     }
-    fn executor_change(
+    fn executor_change<G>(
         &self,
         claim: &Access<'_>,
         key: Lookup,
         completion: Option<(Outcome, Option<&str>)>,
+        connection: impl FnOnce() -> Option<G>,
     ) -> Result<bool> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -318,7 +320,8 @@ impl Store {
         } else {
             true
         };
-        if !allowed {
+        let connection = completion.and_then(|_| connection());
+        if !allowed || (completion.is_some() && connection.is_none()) {
             finish(
                 &tx,
                 claim.workspace,

@@ -1,7 +1,10 @@
 //! Session-bound personal connections. Fixture keys and the local one-time
 //! OAuth callback are isolated from the opt-in external transports.
 use super::*;
-use std::{collections::BTreeMap, sync::Mutex};
+use std::{
+    collections::BTreeMap,
+    sync::{Mutex, MutexGuard},
+};
 
 const OPENAI_KEY: &str = "sk-veritas-fixture-only-openai-key";
 const GEMINI_KEY: &str = "veritas-fixture-only-gemini-api-key";
@@ -79,6 +82,10 @@ struct Links {
 #[derive(Clone, Default)]
 pub(super) struct Connections(Arc<Mutex<Links>>);
 
+pub(super) struct ConnectionGuard<'a> {
+    _links: MutexGuard<'a, Links>,
+}
+
 struct GoogleWork {
     id: Uuid,
     pending: google::Pending,
@@ -120,6 +127,36 @@ impl Links {
 }
 
 impl Connections {
+    pub(super) fn guard_if_private(
+        &self,
+        principal: Principal,
+        expected: Option<(Provider, Uuid)>,
+    ) -> Option<Option<ConnectionGuard<'_>>> {
+        match expected {
+            Some((provider, generation)) => {
+                self.guard(principal, provider, Some(generation)).map(Some)
+            }
+            None => Some(None),
+        }
+    }
+
+    // Storage already holds its SQLite write transaction when it calls this.
+    // Keep that order and never await with either lock held.
+    pub(super) fn guard(
+        &self,
+        principal: Principal,
+        provider: Provider,
+        expected: Option<Uuid>,
+    ) -> Option<ConnectionGuard<'_>> {
+        let mut links = self.0.lock().ok()?;
+        links.sweep(now());
+        let generation = links
+            .active
+            .get(&(principal.into(), provider))
+            .map(|lease| lease.generation);
+        (generation == expected).then_some(ConnectionGuard { _links: links })
+    }
+
     pub(super) fn forget(&self, actor: Option<Uuid>, session: Option<Uuid>) {
         if let Ok(mut links) = self.0.lock() {
             let keep = |browser: &Browser| {
@@ -340,8 +377,12 @@ impl Connections {
                 "Google sign-in was cancelled.",
             ));
         }
-        links.active.remove(&(key, Provider::Gemini));
-        Ok(())
+        links.connect(
+            key,
+            Provider::Gemini,
+            now.saturating_add(CONNECTION_TTL),
+            None,
+        )
     }
 }
 
@@ -402,8 +443,6 @@ pub(super) async fn connection(
         };
         Some(service.cloud.account(provider, secret)?)
     };
-    links.disconnect(who.principal, provider)?;
-    clear_active(&preview, who.clone(), provider).await?;
     links.authorize(who.principal, provider, account)?;
     Ok(Json(json!({"connected":true})))
 }
@@ -514,9 +553,7 @@ async fn complete(
     };
     let links = &service.connections;
     if service.personal_fixtures {
-        links.finish(who.principal, state.parse().map_err(|_| INVALID)?, code)?;
-        clear_active(preview, who.clone(), Provider::Gemini).await?;
-        return links.authorize(who.principal, Provider::Gemini, None);
+        return links.finish(who.principal, state.parse().map_err(|_| INVALID)?, code);
     }
     let config = service.cloud.google.as_ref().ok_or(AGENT_ACCESS)?;
     let origin = preview.team_origin.as_deref().ok_or(AGENT_ACCESS)?;
@@ -571,7 +608,13 @@ async fn google_caller(preview: &Preview, headers: &HeaderMap) -> Result<Caller,
 
 async fn clear_active(preview: &Preview, who: Caller, provider: Provider) -> Result<(), ApiError> {
     let store = preview.store.clone();
-    provider_db(move || store.provider_cancel_route(&who.claim(), provider.name())).await
+    let links = preview.providers.connections.clone();
+    provider_db(move || {
+        store.provider_cancel_route(&who.claim(), provider.name(), || {
+            links.guard(who.principal, provider, None)
+        })
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -736,6 +779,11 @@ mod tests {
             .finish_google(other, start(other), account(), expires)
             .unwrap();
         let original = links.generation(user, Provider::Gemini, now()).unwrap();
+        assert!(
+            links
+                .guard(user, Provider::Gemini, Some(original))
+                .is_some()
+        );
         links
             .finish_google(user, start(user), account(), expires)
             .unwrap();
@@ -743,6 +791,32 @@ mod tests {
             links.generation(user, Provider::Gemini, now()),
             Some(original)
         );
+        assert!(
+            links
+                .guard(user, Provider::Gemini, Some(original))
+                .is_none()
+        );
+        assert!(links.guard(user, Provider::Gemini, None).is_none());
+        let replacement = links.generation(user, Provider::Gemini, now()).unwrap();
+        assert!(
+            links
+                .guard(user, Provider::Gemini, Some(replacement))
+                .is_some()
+        );
+        links
+            .0
+            .lock()
+            .unwrap()
+            .active
+            .get_mut(&(user.into(), Provider::Gemini))
+            .unwrap()
+            .expires = now();
+        assert!(
+            links
+                .guard(user, Provider::Gemini, Some(replacement))
+                .is_none()
+        );
+        assert!(links.guard(user, Provider::Gemini, None).is_some());
         links.forget(None, Some(user.session));
         assert!(links.generation(user, Provider::Gemini, now()).is_none());
         assert!(

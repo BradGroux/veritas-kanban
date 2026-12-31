@@ -7,8 +7,8 @@ mod rex;
 mod tests;
 use super::*;
 pub use models::ApprovedModels;
-pub use rex::{RexOperation, RexView};
 pub(super) use models::selected as approved_snapshot;
+pub use rex::{RexOperation, RexView};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS native_provider_attempts (
@@ -474,10 +474,18 @@ impl Store {
         Ok(task)
     }
 
-    pub fn provider_cancel_route(&self, claim: &Access<'_>, engine: &str) -> Result<()> {
+    pub fn provider_cancel_route<G>(
+        &self,
+        claim: &Access<'_>,
+        engine: &str,
+        disconnected: impl FnOnce() -> Option<G>,
+    ) -> Result<()> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let user = access(&tx, claim)?;
+        let Some(_connection) = disconnected() else {
+            return Ok(());
+        };
         tx.execute(
             "UPDATE native_provider_attempts SET status='cancelled',reply=NULL,revision=revision+1
              WHERE workspace=?1 AND actor=?2 AND session=?3 AND engine=?4 AND status='running'",
@@ -517,9 +525,20 @@ impl Store {
         Ok(receipt)
     }
 
+    pub fn provider_start(&self, claim: &Access<'_>, launch: Launch) -> Result<(Receipt, bool)> {
+        self.provider_start_guarded(claim, launch, || Some(()))
+    }
+
     /// One durable reservation holds the task and consumes the allowance.
     /// The caller may dispatch only when the returned created flag is true.
-    pub fn provider_start(&self, claim: &Access<'_>, launch: Launch) -> Result<(Receipt, bool)> {
+    /// A private connection guard must be acquired after SQLite takes its write
+    /// lock and remain held through commit. Exact replay needs no live connection.
+    pub fn provider_start_guarded<G>(
+        &self,
+        claim: &Access<'_>,
+        launch: Launch,
+        connection: impl FnOnce() -> Option<G>,
+    ) -> Result<(Receipt, bool)> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let user = access(&tx, claim)?;
@@ -602,6 +621,9 @@ impl Store {
         let receipt = lookup(&tx, claim.workspace, launch.request)?
             .ok_or(TaskError::Missing(REQUEST_UNAVAILABLE))?
             .receipt()?;
+        let _connection = connection().ok_or(Error::Conflict(
+            "Provider settings changed. Review the message again.",
+        ))?;
         tx.commit()?;
         Ok((receipt, true))
     }
