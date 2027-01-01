@@ -1029,6 +1029,21 @@ struct Veritas: App {
     }
   }
 
+  // SwiftUI can restore server windows from an earlier run. Only the
+  // loopback fixture requested for this check may connect during verification.
+  private func allowsServerWindow(_ port: String? = nil) -> Bool {
+    if Rehearsal.active { return false }
+    #if DEBUG
+      if ProcessInfo.processInfo.arguments.contains("--verify") {
+        guard let port, port == ProcessInfo.processInfo.environment["VK_VERIFY_PORT"] else {
+          print("Skipped unrelated server window during verification.")
+          return false
+        }
+      }
+    #endif
+    return true
+  }
+
   var body: some Scene {
     Window("VERITAS", id: "personal") {
       Board(workspace: Workspace(address: Address.personal))
@@ -1041,14 +1056,14 @@ struct Veritas: App {
       HelpPage(name: "privacy").frame(minWidth: 360, minHeight: 320)
     }.defaultSize(width: 720, height: 660)
     WindowGroup("Local Server", id: "local", for: String.self) { $port in
-      if !Rehearsal.active, let port, let url = Address.local(port) {
+      if let port, allowsServerWindow(port), let url = Address.local(port) {
         Board(workspace: Workspace(address: url))
       } else {
         Text("Choose File → Connect to Local Server.")
       }
     }.defaultSize(width: 1240, height: 800)
     WindowGroup("Team", id: "team", for: String.self) { $host in
-      if !Rehearsal.active, let host, let url = Address.team(host) {
+      if let host, allowsServerWindow(), let url = Address.team(host) {
         Board(workspace: Workspace(address: url))
       } else {
         Text("Open a team from your personal board.")
