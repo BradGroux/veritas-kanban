@@ -43,6 +43,8 @@ With Python 3 and SQLite available, run the [Caller examples](../../../../../doc
 node scripts/rust-reference/caller-examples.mjs "$PWD/target/debug/vk"
 ```
 
+With Chrome installed, run `node scripts/rust-reference/caller-browser.mjs "$PWD/target/debug/vk"` from the same directory. It checks access previews, webhook and subscriber setup, workflow approval and the separate steps to approve, share and withdraw a result. A reviewer’s approval alone leaves downloads disabled.
+
 ## Local demo recording
 
 Set `VERITAS_DEMO_RUNNER=1` on the native host after installing Chrome and FFmpeg with libx264. Follow the [owner and Caller example](../../../../../docs/v7/CONNECTION-CALLER.md#record-a-demo). The worker receives just a fixed scene and theme. It uses a fresh browser profile. Its captioned before and after views and chapter stay in the shared workspace. A Caller cannot download the clip.

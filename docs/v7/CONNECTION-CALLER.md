@@ -159,7 +159,7 @@ python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"key":"quote-4
 
 The owner sees the exact steps before choosing **Start workflow**. The new task keeps that edition and its checklist. A receipt marked `succeeded` confirms task creation. It does not certify that anyone finished the steps. No agent runs automatically.
 
-If the procedure changes while a request waits, the owner can still open the request. Check the original name and version, then choose **Return for changes** or **Reject**. While its code remains active, the app can read the decision and the cancelled receipt. To use a new version, create a new connection and submit a fresh request.
+If the procedure changes while a request waits, choose **Refresh connections**. Look for **blocked** beside the connection name. Open **View requests** and choose **Review request**. Check the original name and version, then choose **Return for changes** or **Reject**. While its code remains active, the app can read the decision and the cancelled receipt. To use a new version, create a new connection and submit a fresh request.
 
 ## Review a request
 

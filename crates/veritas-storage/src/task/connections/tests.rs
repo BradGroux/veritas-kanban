@@ -324,6 +324,27 @@ fn pinned_procedure_produces_one_checked_task_without_invoking_tools() {
             ["Confirm the result", false]
         ])
     );
+
+    let listed = |now| {
+        let page = fixture.manage(json!({"command":"list"}), now).unwrap();
+        let entry = &page["entries"][0];
+        assert_eq!(entry["grantId"], grant["grantId"]);
+        assert_eq!(entry["workflow"], grant["workflow"]);
+        entry.get("workflowBlocked").cloned()
+    };
+    assert_eq!(listed(10), None);
+    let mut edited = sop.clone();
+    edited["version"] = json!(2);
+    edited["change"] = json!("Review costs");
+    edited["steps"] = json!(["Check the new budget"]);
+    let mut previous = sop;
+    previous.as_object_mut().unwrap().remove("history");
+    edited["history"] = json!([previous]);
+    fixture.store.board_request(fixture.owner.id,&fixture.owner.session,11,"workspace",json!({
+        "workspace":fixture.workspace,"action":"replace","resource":"procedures","patch":{"sops":[edited]},
+        "revision":state.revision,"version":state.version,"mutation":Uuid::new_v4()
+    })).unwrap();
+    assert_eq!(listed(12), Some(json!(true)));
 }
 
 #[test]

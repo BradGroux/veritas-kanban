@@ -546,7 +546,7 @@ impl Store {
     }
 }
 
-fn list(tx: &Connection, before: i64) -> Result<Value, TaskError> {
+fn list(tx: &Transaction<'_>, before: i64) -> Result<Value, TaskError> {
     let mut query = tx.prepare(
         "SELECT seq,id FROM preview_connection_grants WHERE seq<?1 ORDER BY seq DESC LIMIT 26",
     )?;
@@ -555,14 +555,25 @@ fn list(tx: &Connection, before: i64) -> Result<Value, TaskError> {
             Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    let entries = rows
-        .iter()
-        .take(25)
-        .map(|(_, id)| {
-            let id = Uuid::parse_str(id).map_err(|_| crate::Error::InvalidIdentity)?;
-            grant_status(tx, &grant(tx, id)?)
-        })
-        .collect::<Result<Vec<_>, TaskError>>()?;
+    // A procedure can change without modifying its grants. Use the same
+    // snapshot as the list, loading the board only once for a workflow page.
+    let mut board = None;
+    let mut entries = Vec::new();
+    for (_, id) in rows.iter().take(25) {
+        let id = Uuid::parse_str(id).map_err(|_| crate::Error::InvalidIdentity)?;
+        let grant = grant(tx, id)?;
+        let mut entry = grant_status(tx, &grant)?;
+        if grant.policy.action == "workflow.start" {
+            let current = match &board {
+                Some(value) => value,
+                None => board.insert(records::read(tx)?.unwrap_or(Value::Null)),
+            };
+            if workflow::current(current, &grant).is_none() {
+                entry["workflowBlocked"] = json!(true);
+            }
+        }
+        entries.push(entry);
+    }
     Ok(
         json!({ "entries": entries, "paused": paused(tx)?, "next": rows.get(25).map(|_| rows[24].0) }),
     )
