@@ -22,5 +22,11 @@
       "Pi can read the host’s checkout. Tools and checkout writes are disabled.",
       "Pi receives only the context you approve. Tools and checkout access are disabled."
     ]
+  ],
+  "session.js": [
+    [
+      "  if (state.checklistHolds || session.checklistHolds)",
+      "  if (state.piReviewExport || session.piReviewExport) refreshPiReplyExports(state);\n  if (state.checklistHolds || session.checklistHolds)"
+    ]
   ]
 }

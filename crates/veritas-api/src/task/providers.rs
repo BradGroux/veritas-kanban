@@ -508,6 +508,21 @@ pub(super) async fn provider_state(
         if backend.synthetic() {
             view["syntheticPi"] = json!(true);
         }
+        if actor.role == "owner"
+            && let Backend::NativePi(adapter, qualified) = backend
+            && qualified.uses_worktree()
+        {
+            let session = browser_id(&preview.store, workspace, actor.id, hash).await?;
+            let owner = Principal {
+                workspace,
+                actor: actor.id,
+                session,
+                role: MemberRole::Owner,
+                surface: Surface::PersonalWeb,
+            };
+            view["piReviewExport"] = json!(true);
+            view["piReviewExports"] = json!(adapter.available_exports(owner));
+        }
     }
     if team {
         let policy = models::read(&preview.store, workspace, actor.id, hash).await?;
@@ -712,6 +727,12 @@ async fn local_profile(
 
 async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
     let (who, input) = provider_caller(&preview, &headers, body, LOCAL_OWNER, false).await?;
+    if matches!(
+        input["action"].as_str(),
+        Some("previewPiReview" | "savePiReview")
+    ) {
+        return pi_adapter::native::export::control(&preview, who, input).await;
+    }
     if !team(&who) && preview.providers.engines(false).is_empty() {
         return Err(LOCAL_OWNER);
     }
@@ -838,13 +859,17 @@ async fn launch(
     body: Input,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let (who, input) = caller(&preview, &headers, body).await?;
+    let owner = who.principal;
     let (_, receipt) = start(&preview, who, input, false).await?;
     let code = if receipt.status == "queued" {
         StatusCode::CREATED
     } else {
         StatusCode::OK
     };
-    Ok((code, Json(json!(receipt))))
+    Ok((
+        code,
+        Json(receipt_with_exports(&preview.providers, owner, receipt)),
+    ))
 }
 
 // Original local ticket clients have no preview fields. Recognize only
@@ -1135,17 +1160,43 @@ async fn inspect(preview: Preview, headers: HeaderMap, body: Input, cancel: bool
     }
     let key = serde_json::from_value(input).map_err(|_| INVALID)?;
     let store = preview.store;
+    let owner = who.principal;
     let (receipt, progress) =
         provider_db(move || store.provider_inspect(&who.claim(), key, cancel, !who.remote)).await?;
     if cancel {
         preview.providers.ready.notify_one();
         live::invalidate(&preview.attempts);
     }
-    let mut response = json!(receipt);
+    let mut response = receipt_with_exports(&preview.providers, owner, receipt);
     if let Some(progress) = progress {
         response["progress"] = progress;
     }
     Ok(Json(response))
+}
+
+fn receipt_with_exports(service: &Service, owner: Principal, receipt: storage::Receipt) -> Value {
+    let mut response = json!(receipt);
+    if receipt.status == "completed"
+        && receipt.agent == "Pi"
+        && !receipt.synthetic
+        && let (Some(adapter), Some(task)) = (&service.native_pi, receipt.task)
+        && adapter
+            .available_exports(owner)
+            .contains(&pi_adapter::native::export::Target {
+                task,
+                thread_id: receipt.thread_id,
+                attempt_id: receipt.attempt_id,
+            })
+    {
+        response["piReviewExport"] = json!(true);
+    }
+    response
+}
+
+struct PiReviewCompletion {
+    adapter: Arc<pi_adapter::native::Native>,
+    qualified: pi_adapter::native::Qualification,
+    target: pi_adapter::native::export::Target,
 }
 
 async fn run(
@@ -1164,10 +1215,10 @@ async fn run(
             store,
             who,
             key,
-            storage::Outcome::Cancelled,
-            None,
+            (storage::Outcome::Cancelled, None),
             (connections.clone(), fence),
             attempts.as_ref(),
+            None,
         )
         .await;
         return;
@@ -1175,6 +1226,7 @@ async fn run(
     let (stop, cancel) = watch::channel(false);
     let (headers, mut received) = tokio::sync::oneshot::channel();
     let mut track = attempts.is_some() && !team(&who) && matches!(backend, Backend::Loopback(_));
+    let task = authorized.preview().binding.task;
     let job = complete(
         authorized,
         backend.clone(),
@@ -1212,14 +1264,30 @@ async fn run(
     {
         outcome = storage::Outcome::Cancelled;
     }
+    let review = match (&backend, key.attempt_id, i64::try_from(task)) {
+        (Backend::NativePi(adapter, qualified), Some(attempt_id), Ok(task))
+            if qualified.uses_worktree() && outcome == storage::Outcome::Completed =>
+        {
+            Some(PiReviewCompletion {
+                adapter: adapter.clone(),
+                qualified: qualified.clone(),
+                target: pi_adapter::native::export::Target {
+                    task,
+                    thread_id: key.thread_id,
+                    attempt_id,
+                },
+            })
+        }
+        _ => None,
+    };
     finish_attempt(
         store,
         who,
         key,
-        outcome,
-        reply,
+        (outcome, reply),
         (connections.clone(), fence),
         attempts.as_ref(),
+        review,
     )
     .await;
 }
@@ -1228,18 +1296,35 @@ async fn finish_attempt(
     store: Store,
     who: Caller,
     key: storage::Lookup,
-    outcome: storage::Outcome,
-    reply: Option<String>,
+    (outcome, reply): (storage::Outcome, Option<String>),
     (connections, fence): (
         connections::Connections,
         Option<(connections::Provider, Uuid)>,
     ),
     attempts: Option<&watch::Sender<u64>>,
+    review: Option<PiReviewCompletion>,
 ) {
     let completed = provider_db(move || {
         store.provider_complete(&who.claim(), key, outcome, reply.as_deref(), || {
             connections.guard_if_private(who.principal, fence)
-        })
+        })?;
+        if let (Some(review), Some(reply)) = (review, reply.as_deref()) {
+            let target = review.target;
+            if store
+                .provider_pi_review(
+                    &who.claim(),
+                    target.attempt_id,
+                    target.thread_id,
+                    target.task,
+                )
+                .is_ok_and(|saved| saved == reply)
+            {
+                review
+                    .adapter
+                    .remember_export(who.principal, target, &review.qualified, reply);
+            }
+        }
+        Ok(())
     })
     .await;
     if completed.is_ok()

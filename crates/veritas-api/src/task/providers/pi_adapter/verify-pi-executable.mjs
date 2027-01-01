@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFile, mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, mkdir, readFile, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -197,7 +197,8 @@ async function checkWorktree(pin, thread) {
   const revision = git(main, 'rev-parse', 'HEAD');
   git(main, 'worktree', 'add', '--quiet', '--detach', path, revision);
   await mkdir(join(path, '.agents', 'skills'), { recursive: true });
-  const server = await start(pin, 'fixture-native-pi', executable, { path, revision });
+  const startReviewHost = () => start(pin, 'fixture-native-pi', executable, { path, revision });
+  let server = await startReviewHost();
   try {
     assert.equal((await server.call('pi/check', {})).reply.enabled, true);
     const consent = (await server.call('agent/controls', { action: 'preview', engine: 'Pi' })).reply;
@@ -236,6 +237,51 @@ async function checkWorktree(pin, thread) {
     assert.equal((await server.call('pi/check', {})).reply.enabled, false);
     git(path, 'switch', '--detach', revision);
     assert.equal((await server.call('pi/check', {})).reply.enabled, true);
+    const prepare = async () => {
+      const attempt = await launch(server, await request(server, thread, 'worktree-read-only export'));
+      const receipt = await settle(server, attempt, ({ status, piReviewExport }) =>
+        (status === 'completed' && piReviewExport === true) || !['running', 'completed'].includes(status));
+      assert.equal(receipt.piReviewExport, true);
+      const target = { task: 7, threadId: thread, attemptId: attempt.attemptId };
+      const preview = (await server.call('agent/controls', { action: 'previewPiReview', ...target })).reply;
+      assert.equal(preview.reply, receipt.reply);
+      assert.equal(preview.filename, 'VERITAS-review.txt');
+      assert.ok(preview.expires > Date.now());
+      assert.ok(!JSON.stringify(preview).includes(path));
+      assert.ok(!JSON.stringify(preview).includes(revision));
+      return { action: 'savePiReview', ...target, consent: preview.consent };
+    };
+    const filename = join(path, 'VERITAS-review.txt');
+    const staleExport = await prepare();
+    const other = await server.call('login', {
+      username: 'fixture-pi-owner', password: 'Fictional Pi owner phrase 19',
+    }, 200, {});
+    await server.call('agent/controls', staleExport, 409, { actor: other.reply.actor, cookie: other.cookie });
+    await server.call('agent/controls', { ...staleExport, attemptId: randomUUID() }, 409);
+    await server.call('agent/controls', { ...staleExport, path: canary }, 400);
+    await server.call('agent/controls', { ...staleExport, reply: 'An edited reply' }, 400);
+    await assert.rejects(stat(filename), { code: 'ENOENT' });
+    await writeFile(filename, 'Existing file');
+    await server.call('agent/controls', staleExport, 409);
+    assert.equal(await readFile(filename, 'utf8'), 'Existing file');
+    await rm(filename);
+    await server.call('agent/controls', staleExport, 409);
+
+    const exportRequest = await prepare();
+    assert.deepEqual((await server.call('agent/controls', exportRequest)).reply,
+      { filename: 'VERITAS-review.txt', saved: true });
+    assert.equal(await readFile(filename, 'utf8'), 'Inert Pi review reply.');
+    assert.equal((await stat(filename)).mode & 0o777, 0o600);
+    await server.call('agent/controls', exportRequest, 409);
+    await rm(filename);
+    const interruptedExport = await prepare();
+    await server.stop();
+    server = await startReviewHost();
+    assert.equal((await server.call('pi/check', {})).reply.enabled, true);
+    const recoveredState = (await server.call('state')).reply;
+    assert.deepEqual(recoveredState.piReviewExports, []);
+    await server.call('agent/controls', interruptedExport, 409);
+    await assert.rejects(stat(filename), { code: 'ENOENT' });
   } finally {
     await server.stop();
   }

@@ -175,8 +175,16 @@ fn pi_assets(public: &std::path::Path, out: &std::path::Path) -> Vec<String> {
     let patches: std::collections::BTreeMap<String, Vec<[String; 2]>> =
         serde_json::from_slice(&fs::read(rules).unwrap()).expect("Read the native Pi UI overlay.");
     for (name, replacements) in &patches {
-        assert!(matches!(name.as_str(), "settings.js" | "attempts.js"));
-        let mut source = fs::read_to_string(public.join(name)).unwrap();
+        assert!(matches!(
+            name.as_str(),
+            "settings.js" | "attempts.js" | "session.js"
+        ));
+        let original = if name == "session.js" {
+            out.join(name)
+        } else {
+            public.join(name)
+        };
+        let mut source = fs::read_to_string(original).unwrap();
         for [needle, replacement] in replacements {
             assert!(
                 !needle.is_empty() && source.matches(needle).count() == 1,
@@ -244,7 +252,9 @@ fn handoff_asset(public: &std::path::Path, out: &std::path::Path) {
 // This entry uses the native host's existing local-owner worker and consent API.
 fn chat_work_asset(public: &std::path::Path, out: &std::path::Path) {
     let addition = PathBuf::from("chat/work.js");
+    let export = PathBuf::from("pi/reply-export.js");
     println!("cargo:rerun-if-changed={}", addition.display());
+    println!("cargo:rerun-if-changed={}", export.display());
     let source = fs::read_to_string(public.join("chat.js")).unwrap();
     // All native server launches need the provider and control revisions
     // from a current preview, including task-linked loopback engines.
@@ -265,9 +275,29 @@ fn chat_work_asset(public: &std::path::Path, out: &std::path::Path) {
         1,
         "Check the Chat work control hook."
     );
-    let source = source.replacen(hook, &format!("  bindChatWork(dock, ctx);\n{hook}"), 1);
+    let source = source.replacen(
+        hook,
+        &format!("  bindChatWork(dock, ctx);\n  bindPiReplyExports(dock, c);\n{hook}"),
+        1,
+    );
+    let completed = "  if (result.status === \"completed\") {\n    c.messages.push({";
+    assert_eq!(
+        source.matches(completed).count(),
+        1,
+        "Check the Pi reply export hook."
+    );
+    let source = source.replacen(
+        completed,
+        "  if (result.status === \"completed\") {\n    rememberPiReplyExport(c, result);\n    c.messages.push({",
+        1,
+    );
     let addition = fs::read_to_string(addition).unwrap();
-    fs::write(out.join("chat.js"), format!("{source}\n{addition}")).unwrap();
+    let export = fs::read_to_string(export).unwrap();
+    fs::write(
+        out.join("chat.js"),
+        format!("{source}\n{addition}\n{export}"),
+    )
+    .unwrap();
 }
 
 // Keep the legacy offline entry, and move online native Personal boards to a

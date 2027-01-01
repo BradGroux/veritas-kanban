@@ -131,10 +131,10 @@ async fn dispatch(
                 store.clone(),
                 who,
                 key,
-                storage::Outcome::Cancelled,
-                None,
+                (storage::Outcome::Cancelled, None),
                 (service.connections.clone(), None),
                 watch.as_ref(),
+                None,
             )
             .await
         }

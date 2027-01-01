@@ -1,5 +1,6 @@
 //! One reviewed executable per process. The browser supplies task context
 //! only. Configuration, executable pin and isolation policy are host-owned.
+pub(in crate::task::providers) mod export;
 mod worktree;
 
 use super::{native_scratch::Runtime, *};
@@ -66,6 +67,7 @@ pub(in crate::task::providers) struct Native {
     // An unsuccessful probe clears it when the attempt ends.
     ready: RwLock<Option<Qualification>>,
     probing: AsyncMutex<Option<watch::Receiver<Option<Value>>>>,
+    exports: export::Exports,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -134,6 +136,7 @@ impl Native {
             runtime: Arc::new(Runtime::open(data).ok()?),
             ready: RwLock::new(None),
             probing: AsyncMutex::new(None),
+            exports: export::Exports::default(),
         }))
     }
 

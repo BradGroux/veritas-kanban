@@ -385,3 +385,71 @@ fn expired_exception_stops_delivery_of_the_same_work() {
         "Work changed. Preview the current results again."
     );
 }
+
+#[test]
+fn missed_report_keeps_its_draft_on_revocation_and_delivers_one_approved_edition() {
+    let accounts = directory();
+    let mut due = board();
+    let roles = ["owner".to_owned(), "member".to_owned(), "viewer".to_owned()];
+    let day = 86_400_000;
+    let now = 20 * day;
+    crate::settings::configure(
+        &mut due,
+        &json!({"action":"add","title":"Weekly update","project":0,"kind":"update",
+               "frequency":"weekly","audience":"Leadership","days":7,"missed":"once",
+               "overlap":"skip","next":day}),
+        0,
+        0,
+        uuid::Uuid::new_v4(),
+    )
+    .unwrap();
+    assert!(crate::settings::run_due(&mut due, &roles, now).unwrap());
+    assert!(!crate::settings::run_due(&mut due, &roles, now).unwrap());
+    assert_eq!(array(&due["tasks"]).len(), 3);
+    let draft = &mut due["tasks"][0];
+    assert_eq!(draft["id"], 3);
+    let text = draft["output"].clone();
+    assert!(text.as_str().unwrap().starts_with("Leadership · As of "));
+    assert_eq!(draft["s"], 0);
+    draft["s"] = json!(3);
+    assert!(received(&due, PEER, &accounts).is_empty());
+    let mut preview = plan(&due);
+    preview["name"] = json!("Weekly update");
+    preview["second"] = json!(false);
+    preview["inbox"] = json!(PEER);
+    preview["inboxRole"] = json!("member");
+    preview["target"] = json!("@peer");
+    preview["channel"] = json!("Team Inbox");
+    let planned = append(&due, "deliveries", preview);
+    check(&due, &planned, &accounts, OWNER).unwrap();
+    let mut vote = decision(VOTE, OWNER, "approve", "Checked totals", 2);
+    vote["target"] = json!("@peer");
+    let approved = append(&planned, "deliveries", vote);
+    check(&planned, &approved, &accounts, OWNER).unwrap();
+    let mut send = decision(EVENT, OWNER, "sent", "Reviewed", 3);
+    send["target"] = json!("@peer");
+    let delivered = append(&approved, "deliveries", send.clone());
+    let mut removed = accounts.clone();
+    removed[1]["role"] = json!("removed");
+    assert!(
+        check(&approved, &delivered, &removed, OWNER)
+            .unwrap_err()
+            .contains("active teammate")
+    );
+    assert_eq!(approved["tasks"][0]["output"], text);
+    assert!(received(&approved, PEER, &removed).is_empty());
+    check(&approved, &delivered, &accounts, OWNER).unwrap();
+    let inbox = received(&delivered, PEER, &accounts);
+    assert_eq!(inbox.len(), 1);
+    assert_eq!(inbox[0]["editions"][0]["text"], text);
+    send["id"] = json!(NEXT);
+    assert!(
+        check(
+            &delivered,
+            &append(&delivered, "deliveries", send),
+            &accounts,
+            OWNER
+        )
+        .is_err()
+    );
+}

@@ -14,6 +14,59 @@ pub(super) struct Worktree {
     revision: String,
 }
 
+pub(super) struct Destination {
+    admin: PathBuf,
+    revision: String,
+}
+
+impl Destination {
+    pub(super) fn check(&self, binding: &Binding) -> Result<(), Failure> {
+        use rustix::fs::{Mode, OFlags, open};
+        if Binding::inspect(&binding.root)? != *binding {
+            return Err(Failure::Changed);
+        }
+        let read_pointer = |path: &Path| {
+            let file = open(
+                path,
+                OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+                Mode::empty(),
+            )
+            .map(File::from)
+            .map_err(|_| Failure::Changed)?;
+            if !file
+                .metadata()
+                .is_ok_and(|info| info.is_file() && info.len() <= 4096)
+            {
+                return Err(Failure::Changed);
+            }
+            let mut text = String::new();
+            file.take(4097)
+                .read_to_string(&mut text)
+                .map_err(|_| Failure::Changed)?;
+            if text.len() > 4096 {
+                return Err(Failure::Changed);
+            }
+            Ok(text)
+        };
+        let pointer = read_pointer(&binding.root.join(".git"))?;
+        let admin = pointer
+            .strip_prefix("gitdir: ")
+            .and_then(|text| text.strip_suffix('\n'))
+            .ok_or(Failure::Changed)?;
+        if binding
+            .root
+            .join(admin)
+            .canonicalize()
+            .map_err(|_| Failure::Changed)?
+            != self.admin
+            || read_pointer(&self.admin.join("HEAD"))? != format!("{}\n", self.revision)
+        {
+            return Err(Failure::Changed);
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Binding {
     pub(super) root: PathBuf,
@@ -74,6 +127,35 @@ impl Worktree {
         timeout(WORKTREE_CHECK, self.measure())
             .await
             .map_err(|_| Failure::Timeout)?
+    }
+
+    pub(super) async fn export_destination(
+        &self,
+        binding: &Binding,
+    ) -> Result<Destination, Failure> {
+        timeout(WORKTREE_CHECK, async {
+            if self.measure().await? != *binding {
+                return Err(Failure::Changed);
+            }
+            let bytes = self.git(&["rev-parse", "--absolute-git-dir"]).await?;
+            let admin = std::str::from_utf8(&bytes)
+                .ok()
+                .and_then(|path| path.strip_suffix('\n'))
+                .map(PathBuf::from)
+                .ok_or(Failure::Changed)?;
+            if !admin.is_absolute() || admin.canonicalize().map_err(|_| Failure::Changed)? != admin
+            {
+                return Err(Failure::Changed);
+            }
+            let destination = Destination {
+                admin,
+                revision: self.revision.clone(),
+            };
+            destination.check(binding)?;
+            Ok(destination)
+        })
+        .await
+        .map_err(|_| Failure::Timeout)?
     }
 
     async fn measure(&self) -> Result<Binding, Failure> {

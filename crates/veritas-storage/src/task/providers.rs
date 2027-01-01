@@ -4,6 +4,7 @@ mod controls;
 pub(super) mod evidence;
 mod models;
 mod oversight;
+mod pi_export;
 mod pi_journal;
 pub use pi_journal::{MAX_PI_EVENTS, PiEvent, PiPhase, PiStep, PiUpdate, PiUsage};
 mod queue;
@@ -921,7 +922,7 @@ fn finish(
     let reply = if outcome == Outcome::Completed {
         Some(
             reply
-                .filter(|value| value.len() <= 50_000 && !value.trim().is_empty())
+                .filter(|value| usable_reply(value))
                 .ok_or(TaskError::InvalidInput(
                     "The model did not return a usable reply.",
                 ))?,
@@ -943,6 +944,10 @@ fn finish(
         ],
     )?;
     Ok(())
+}
+
+fn usable_reply(value: &str) -> bool {
+    value.len() <= 50_000 && !value.trim().is_empty()
 }
 
 fn spend(db: &Connection, claim: &Access<'_>, billing: Billing, limit: u32) -> Result<()> {

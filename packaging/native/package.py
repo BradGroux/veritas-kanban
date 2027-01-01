@@ -165,17 +165,14 @@ def main():
     if sys.platform == "darwin" and (sysroot / "lib/libLLVM.dylib").is_file():
         search = [str(sysroot / "lib"), env.get("DYLD_LIBRARY_PATH")]
         env["DYLD_LIBRARY_PATH"] = os.pathsep.join(filter(None, search))
-    # Constrain each child build to one target. The WASM backend deliberately
-    # provides no random capability to the pure browser operations.
-    target_flags = env.get("CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS", "")
-    wasm_env = dict(env, CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS=(
-        target_flags + ' --cfg=getrandom_backend="custom"'
-    ).strip())
     targets = cargo_metadata()
     artifacts = Path(targets["target_directory"])
 
     builds = [(WASM, "veritas-browser"), (args.target, "veritas-cli")]
-    build(*builds[0], wasm_env)
+    subprocess.run(
+        ("sh", "scripts/build-personal-wasm.sh"), cwd=ROOT,
+        env=dict(env, CARGO_NET_OFFLINE="true"), check=True,
+    )
     wasm = artifacts / WASM / "release" / "veritas_browser.wasm"
     build(*builds[1], dict(env, VERITAS_PERSONAL_WASM=str(wasm)))
     if not dirty and source_identity(False)[0] != revision:

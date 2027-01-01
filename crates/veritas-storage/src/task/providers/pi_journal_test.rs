@@ -26,11 +26,16 @@ fn prepare() -> (Fixture, Uuid) {
 }
 
 fn launch(fixture: &Fixture, thread: Uuid) -> Lookup {
+    launch_provider(fixture, thread, "Pi", true)
+}
+
+fn launch_provider(fixture: &Fixture, thread: Uuid, engine: &str, synthetic: bool) -> Lookup {
     let launch = Launch {
         thread,
         task: Some(7),
-        engine: "Pi".into(),
+        engine: engine.into(),
         monthly_limit: 200,
+        synthetic,
         ..sample_launch()
     };
     let request = launch.request;
@@ -40,6 +45,216 @@ fn launch(fixture: &Fixture, thread: Uuid) -> Lookup {
         .unwrap();
     assert!(created);
     receipt.lookup(request)
+}
+
+#[test]
+fn pi_export_keeps_exact_reply_and_original_browser_fence_through_publication() {
+    let (fixture, thread) = prepare();
+    let store = &fixture.store;
+    let claim = fixture.access();
+    let key = launch_provider(&fixture, thread, "Pi", false);
+    let attempt = key.attempt_id.unwrap();
+    assert!(
+        store
+            .provider_pi_review(&claim, attempt, thread, 7)
+            .is_err()
+    );
+    let text = "  Reviewed finding.\nSeparate context remains private.\n";
+    store
+        .provider_complete(&claim, key, Outcome::Completed, Some(text), || Some(()))
+        .unwrap();
+    assert_eq!(
+        store
+            .provider_pi_review(&claim, attempt, thread, 7)
+            .unwrap(),
+        text
+    );
+
+    let other = "pi-export-other-browser";
+    store
+        .preview_sign_in_checked(
+            claim.actor,
+            "fictional password",
+            other,
+            NOW,
+            NOW + identity::DAY,
+        )
+        .unwrap();
+    let peer = Access {
+        hash: other,
+        ..fixture.access()
+    };
+    let expired = Access {
+        now: NOW + identity::DAY,
+        ..fixture.access()
+    };
+    let foreign = Access {
+        workspace: Uuid::new_v4(),
+        ..fixture.access()
+    };
+    for (scope, id, thread_id, task) in [
+        (&peer, attempt, thread, 7),
+        (&expired, attempt, thread, 7),
+        (&foreign, attempt, thread, 7),
+        (&claim, Uuid::new_v4(), thread, 7),
+        (&claim, attempt, Uuid::new_v4(), 7),
+        (&claim, attempt, thread, 8),
+    ] {
+        assert!(
+            store
+                .provider_pi_review(scope, id, thread_id, task)
+                .is_err()
+        );
+        assert!(
+            store
+                .provider_pi_export::<()>(scope, id, thread_id, task, |_| panic!(
+                    "Out-of-scope reply reached publication"
+                ))
+                .is_err()
+        );
+    }
+
+    let competing = store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+    competing.busy_timeout(std::time::Duration::ZERO).unwrap();
+    let published = store
+        .provider_pi_export(&claim, attempt, thread, 7, |reply| {
+            // The callback holds the same writer reservation as the authority check.
+            let error = competing
+                .execute("DELETE FROM preview_sessions WHERE digest=?1", [HASH])
+                .unwrap_err();
+            assert_eq!(
+                error.sqlite_error_code(),
+                Some(rusqlite::ErrorCode::DatabaseBusy)
+            );
+            Ok(reply.to_owned())
+        })
+        .unwrap();
+    assert_eq!(published.as_bytes(), text.as_bytes());
+
+    competing.execute("UPDATE preview_accounts SET prefs=json_set(prefs,'$.chats[0].archived',json('true')) WHERE id=?1", [claim.actor.to_string()]).unwrap();
+    assert!(
+        store
+            .provider_pi_export::<()>(&claim, attempt, thread, 7, |_| panic!(
+                "An archived chat reached publication"
+            ))
+            .is_err()
+    );
+    competing.execute("UPDATE preview_accounts SET prefs=json_remove(prefs,'$.chats[0].archived') WHERE id=?1", [claim.actor.to_string()]).unwrap();
+    assert_eq!(
+        store
+            .provider_pi_review(&claim, attempt, thread, 7)
+            .unwrap(),
+        text
+    );
+    store.preview_logout(HASH).unwrap();
+    assert!(
+        store
+            .provider_pi_export::<()>(&claim, attempt, thread, 7, |_| panic!(
+                "A signed-out browser reached publication"
+            ))
+            .is_err()
+    );
+}
+
+#[test]
+fn pi_export_rejects_synthetic_other_engine_transferred_team_and_restored_attempts() {
+    let (fixture, thread) = prepare();
+    let claim = fixture.access();
+    let store = &fixture.store;
+    for (engine, synthetic) in [("Pi", true), ("Veritas", false)] {
+        let key = launch_provider(&fixture, thread, engine, synthetic);
+        store
+            .provider_complete(
+                &claim,
+                key,
+                Outcome::Completed,
+                Some("Export is unavailable for this outcome."),
+                || Some(()),
+            )
+            .unwrap();
+        assert!(
+            store
+                .provider_pi_review(&claim, key.attempt_id.unwrap(), thread, 7)
+                .is_err()
+        );
+    }
+    let failed = launch_provider(&fixture, thread, "Pi", false);
+    store
+        .provider_complete(&claim, failed, Outcome::Cancelled, None, || Some(()))
+        .unwrap();
+    assert!(
+        store
+            .provider_pi_review(&claim, failed.attempt_id.unwrap(), thread, 7)
+            .is_err()
+    );
+
+    let key = launch_provider(&fixture, thread, "Pi", false);
+    let attempt = key.attempt_id.unwrap();
+    store
+        .provider_complete(
+            &claim,
+            key,
+            Outcome::Completed,
+            Some("A complete, local reply."),
+            || Some(()),
+        )
+        .unwrap();
+    let db = store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+    db.execute(
+        "UPDATE native_provider_attempts SET executor_attempt=?1 WHERE attempt=?2",
+        params![Uuid::new_v4().to_string(), attempt.to_string()],
+    )
+    .unwrap();
+    assert!(
+        store
+            .provider_pi_review(&claim, attempt, thread, 7)
+            .is_err()
+    );
+    db.execute(
+        "UPDATE native_provider_attempts SET executor_attempt=NULL WHERE attempt=?1",
+        [attempt.to_string()],
+    )
+    .unwrap();
+    db.execute("INSERT INTO preview_team VALUES(1,'fixture.test-tailnet.ts.net','Fixture team','operator',?1)", [claim.actor.to_string()]).unwrap();
+    assert!(matches!(
+        store.provider_pi_review(&claim, attempt, thread, 7),
+        Err(Error::Task(TaskError::Denied(_)))
+    ));
+    db.execute("DELETE FROM preview_team", []).unwrap();
+    drop(db);
+
+    let archive = fixture.directory.path().join("pi-export.vknative");
+    let destination = fixture.directory.path().join("restored-export");
+    store.backup(&archive).unwrap();
+    crate::task::backup::restore(&archive, &destination, NOW + 10).unwrap();
+    let restored = Store::open(&destination).unwrap();
+    restored
+        .preview_reset_credentials("operator", "new recovery", NOW + 11)
+        .unwrap();
+    restored
+        .preview_recover(
+            "operator",
+            "new recovery",
+            "new password",
+            "next recovery",
+            "restored browser",
+            NOW + 12,
+            NOW + 10_000,
+        )
+        .unwrap();
+    let restored_claim = Access {
+        hash: "restored browser",
+        now: NOW + 12,
+        ..fixture.access()
+    };
+    assert!(matches!(
+        restored.provider_pi_review(&restored_claim, attempt, thread, 7),
+        Err(Error::Task(TaskError::Missing(_)))
+    ));
 }
 
 fn event(sequence: usize, activity: PiEvent, input: u64) -> PiUpdate {
