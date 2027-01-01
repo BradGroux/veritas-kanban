@@ -18,14 +18,16 @@ from inventory import (
     REPO, compare_live, digest, endpoint, gh, ordered_checklists, owner_comment,
     read_live, require, unique,
 )
+from reuse import EVERY, affected, changed_paths
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs/v7"
 REGISTER = DOCS / "rust/release/register.json"
+INHERITED = DOCS / "rust/release/inherited.json"
 COMMIT = re.compile(r"[0-9a-f]{40}")
 SHA = re.compile(r"[0-9a-f]{64}")
 ID = re.compile(r"[a-z0-9][a-z0-9.-]{0,62}")
-RESULT_ID = re.compile(r"issue:[1-9]\d*/(?:rust|original|build-12-criteria|workstream-criteria):\d+")
+RESULT_ID = re.compile(r"issue:[1-9]\d*/(?:rust|added|original|build-12-criteria|workstream-criteria):\d+")
 
 
 def content_digest(path):
@@ -62,7 +64,44 @@ def requirements(register, catalog):
     for issue, criteria in register["rust"].items():
         for n, text in enumerate(criteria, 1):
             checks[f"issue:{issue}/rust:{n}"] = (digest(text), "passed")
+    for issue, item in register["additions"].items():
+        if item["evidence"]:
+            for n, text in enumerate(item["criteria"], 1):
+                checks[f"issue:{issue}/added:{n}"] = (digest(text), "passed")
     return checks
+
+
+def useful_checks(register):
+    """Results to record when available. They do not block a release."""
+    return {f"issue:{issue}/{'rust' if issue in register['rust'] else 'added'}:{index}"
+            for issue, indexes in register["nonblocking"].items() for index in indexes}
+
+
+def dependencies(register):
+    """Map every required result to the must-pass checks that invalidate it."""
+    require(content_digest(INHERITED) == register["inherited"], "Inherited dependency map changed")
+    inherited = read_json(INHERITED)
+    require(all(groups and groups == sorted(set(groups)) and set(groups) <= EVERY for groups in inherited.values()),
+            "Invalid inherited dependency map")
+    return {**inherited, **register["mustPass"]}
+
+
+def check_scope(register):
+    """The approved scope must cover known criteria and name its owner decision."""
+    criteria = {**register["rust"], **{n: item["criteria"] for n, item in register["additions"].items()}}
+    require(not register["rust"].keys() & register["additions"].keys(), "Duplicate scope issue")
+    for issue, indexes in register["nonblocking"].items():
+        require(issue in criteria and indexes == sorted(set(indexes)) and
+                all(1 <= index <= len(criteria[issue]) for index in indexes), f"#{issue}: unknown nonblocking criterion")
+    evidence = {f"issue:{n}/rust:{i}" for n, texts in register["rust"].items() for i in range(1, len(texts) + 1)}
+    evidence |= {f"issue:{n}/added:{i}" for n, item in register["additions"].items() if item["evidence"]
+                 for i in range(1, len(item["criteria"]) + 1)}
+    evidence -= useful_checks(register)
+    require(register["mustPass"].keys() == evidence and
+            all(groups and set(groups) <= EVERY for groups in register["mustPass"].values()),
+            "Must-pass map does not match the required criteria")
+    decision = register["scope"]["comments"].get(str(register["scopeDecision"]))
+    require(decision is not None and decision["issue"] == 2641, "Missing owner scope decision")
 
 
 def load_register():
@@ -86,8 +125,12 @@ def load_register():
         rows = re.findall(fr"^- \*\*RS{track:02}\.([1-3])\*\* (.+)$", backlog, re.M)
         expected = [(str(index), text) for index, text in enumerate(register["rust"][str(2607 + track)], 1)]
         require(rows == expected, f"RS{track:02}: local backlog criterion changed")
+    check_scope(register)
     groups = read_json(DOCS / "build-12-criteria.json") + read_json(DOCS / "workstream-criteria.json")
-    return register, catalog, ordered_checklists(groups), requirements(register, catalog)
+    checks = requirements(register, catalog)
+    require(dependencies(register).keys() == checks.keys() - useful_checks(register),
+            "Dependency map does not cover every required result")
+    return register, catalog, ordered_checklists(groups), checks
 
 
 def stamp(text, label):
@@ -161,13 +204,14 @@ def mac_evidence(manifest, root, revision, packages, installed=None):
     if installed is None:
         for artifact in manifest["artifacts"]:
             channel = artifact["channel"]
-            if channel in MAC_CHANNELS:
+            if channel in MAC_CHANNELS and artifact.get("reused") is not True:
                 build = check_package(root / artifact["file"], channel, revision)
                 if channel == "mac-direct":
                     require(build == str(report.get("build")), "Mac report build differs from direct ZIP")
         args = ["preflight", revision, packages["mac-direct"], packages["mac-store"]]
     else:
-        paths = {a["channel"]: root / a["file"] for a in manifest["artifacts"] if a["channel"] in MAC_CHANNELS}
+        paths = {a["channel"]: root / a["file"] for a in manifest["artifacts"]
+                 if a["channel"] in MAC_CHANNELS and a.get("reused") is not True}
         args = ["signoff", revision, paths["mac-direct"], paths["mac-store"], *installed]
     result = subprocess.run(["node", ROOT / "scripts/rust-release/mac.mjs", *args],
                             input=json.dumps(report), text=True, capture_output=True,
@@ -275,7 +319,20 @@ def client_evidence(binding, root, revision, native):
     require(result.returncode == 0, "Invalid or incomplete client evidence")
 
 
-def verify_candidate(manifest, root, revision, checks, scope, now):
+# These results bind a measurement or package to the candidate binary, so they always run on it.
+CANDIDATE_ONLY = MAC_CASES | HOST_CASES | {CONTAINER_CASE} | CAPACITY_CHECKS | DOCUMENT_CHECKS
+
+
+def check_reuse(key, earlier, revision, must_pass):
+    """Accept an earlier result only if nothing it depends on has changed since."""
+    groups = must_pass.get(key)
+    require(groups and key not in CANDIDATE_ONLY, f"{key}: stale candidate revision")
+    stale = affected(changed_paths(ROOT, earlier, revision)) & set(groups)
+    require(not stale, f"{key}: later changes invalidate must-pass check " + ", ".join(map(str, sorted(stale))))
+
+
+def verify_candidate(manifest, root, revision, checks, scope, now, must_pass=None, useful=frozenset()):
+    must_pass = must_pass or {}
     require(manifest.get("schema") == 1 and COMMIT.fullmatch(revision) and manifest.get("revision") == revision,
             "Candidate revision changed or is missing")
     require(manifest.get("repository") == REPO and manifest.get("milestone") == 24,
@@ -292,10 +349,19 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
     artifact_files = set()
     for identifier, artifact in artifacts.items():
         require(ID.fullmatch(identifier), "Invalid artifact ID")
-        require(artifact.get("revision") == revision, f"Artifact {identifier}: stale candidate revision")
+        earlier = artifact.get("reused") is True
+        if earlier:
+            require(isinstance(artifact.get("revision"), str) and COMMIT.fullmatch(artifact["revision"]) and
+                    artifact["revision"] != revision, f"Artifact {identifier}: invalid reused revision")
+            require(stamp(artifact.get("builtAt"), f"Artifact {identifier}") <= built,
+                    f"Artifact {identifier}: reused build is newer than the candidate")
+        else:
+            require(artifact.get("revision") == revision, f"Artifact {identifier}: stale candidate revision")
         file = checked_file(root, artifact.get("file"), artifact.get("sha256"), f"Artifact {identifier}")
         require(file.resolve() not in artifact_files, f"Artifact {identifier}: duplicate file")
         artifact_files.add(file.resolve())
+        if earlier:
+            continue
         channel = artifact.get("channel")
         if channel in TARGETS:
             require(channel not in native, f"Artifact {identifier}: duplicate native target")
@@ -318,7 +384,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
         identifier = row.get("id")
         require(isinstance(identifier, str) and RESULT_ID.fullmatch(identifier), "Unexpected evidence result ID")
     rows = unique(manifest["results"], lambda row: row["id"], "Result")
-    missing = sorted(checks.keys() - rows.keys())
+    missing = sorted(checks.keys() - useful - rows.keys())
     extra = sorted(rows.keys() - checks.keys())
     require(not missing, "Missing required evidence for " + ", ".join(missing[:8]))
     require(not extra, "Unexpected evidence for " + ", ".join(extra[:8]))
@@ -332,9 +398,14 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
     connections = connection_evidence(manifest.get("connections"), root, revision)
     latest = built
     for key, (fingerprint, status) in checks.items():
+        if key in useful and key not in rows:
+            continue
         row = rows[key]
         require(row.get("criterion") == fingerprint, f"{key}: criterion changed")
-        require(row.get("revision") == revision, f"{key}: stale candidate revision")
+        source = row.get("revision")
+        require(isinstance(source, str) and COMMIT.fullmatch(source), f"{key}: stale candidate revision")
+        if source != revision:
+            check_reuse(key, source, revision, must_pass)
         require(row.get("status") == status, f"{key}: unchecked, failed or invalid result")
         require(row.get("scope", []) == scope["rescoped"].get(key, []), f"{key}: changed scope exception")
         observed = set()
@@ -346,16 +417,18 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
             observed.add((artifact, environment))
             require(artifact in artifacts and observation.get("artifactSha256") == artifacts[artifact]["sha256"],
                     f"{key}: disconnected artifact")
+            require(artifacts[artifact]["revision"] == source, f"{key}: artifact is from another revision")
             require(environment in environments and observation.get("environmentSha256") == json_digest(environments[environment]),
                     f"{key}: disconnected environment")
             used_artifacts.add(artifact)
             used_environments.add(environment)
             channel = artifacts[artifact].get("channel")
+            started = built if source == revision else stamp(artifacts[artifact]["builtAt"], key)
             if channel in TARGETS:
                 check_environment(channel, environments[environment])
             channels.add(channel)
             checked = stamp(observation.get("checkedAt"), key)
-            require(built <= checked <= now, f"{key}: stale or future evidence")
+            require(started <= checked <= now, f"{key}: stale or future evidence")
             latest = max(latest, checked)
             for label in ("steps", "expected", "observed"):
                 require(isinstance(observation.get(label), str) and observation[label].strip(),
@@ -399,7 +472,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
                         f"{key}: disconnected documentation evidence")
                 entry["documentationSha256"] = documentation
             entry.update({name: observation[name] for name in ("checkedAt", "steps", "expected", "observed", "gaps")})
-            require(recorded_digest == checksum and report.get("revision") == revision and
+            require(recorded_digest == checksum and report.get("revision") == source and
                     report.get("artifactSha256") == observation["artifactSha256"] and
                     report.get("environmentSha256") == observation["environmentSha256"] and
                     report.get("results", {}).get(key) == entry, f"{key}: disconnected or changed proof")
@@ -467,8 +540,10 @@ def main():
         manifest_path = args.evidence.resolve()
         raw = manifest_path.read_bytes()
         manifest = json.loads(raw, object_pairs_hook=checked_members)
-        latest = verify_candidate(manifest, manifest_path.parent, args.revision, checks, register["scope"], now)
-        print(f"Verified {len(checks)} evidence results. Post-publication checks remain scheduled.")
+        latest = verify_candidate(manifest, manifest_path.parent, args.revision, checks, register["scope"], now,
+                                  dependencies(register), useful_checks(register))
+        reused = sum(row["revision"] != args.revision for row in manifest["results"])
+        print(f"Verified {len(manifest['results'])} evidence results, {reused} reused from earlier commits. Post-publication checks remain scheduled.")
     elif args.revision:
         parser.error("--revision requires --evidence")
     if args.command == "preflight":

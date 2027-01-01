@@ -4,6 +4,25 @@
 
 The register contains the original 75 Rust checks. It pins the reference revision and inherited inventories with 389 milestone items and 823 frozen criteria and tracking entries. The 897 pre-release results include the 75 Rust checks and 822 inherited entries. One inherited check remains scheduled for after publication. Record evidence for retained behavior in each of the 16 rescoped entries and cite the approved decision. Their disposition is `rescoped`. The human reader and external qualification follow-ups remain out of the milestone. Keep the three unverified external routes disabled and retain the local and worker checks.
 
+## Apply the approved scope
+
+The maintainer approved the 7.0 scope in [#2641](https://github.com/BradGroux/veritas-kanban/issues/2641). The register records it without changing the frozen reference.
+
+- `scopeDecision` names the owner comment. Its text is fingerprinted under `scope.comments`.
+- `additions` holds the issues added to the milestone after the reference was frozen, with their title, body and criteria. Each needs evidence except the two trackers, #2641 and #2646.
+- `nonblocking` lists criteria that are useful but don't block. Their evidence and checkboxes are optional. If you include a result, it must pass. Record a failure in its issue, and check whether it also breaks a must-pass check.
+- `mustPass` links each required criterion to the numbered checks in #2641.
+
+The 822 inherited entries keep their wording and still need a result each. [`inherited.json`](inherited.json) links them to the same numbered checks. It starts from the work areas in the [RS00 reference](../reference/catalog.json) and adds any surface named in the criterion or its issue title. The register holds its SHA-256.
+
+## Reuse an earlier result
+
+A required criterion can use a result from an earlier commit when no later change affects its must-pass checks. [`reuse.py`](../../../../scripts/rust-release/reuse.py) maps changed files to checks. A file it doesn't recognize invalidates everything.
+
+Add the earlier package to `artifacts` with `"reused": true`, its own `revision` and `builtAt`. Give the result and its proof that same revision. The commit must be in the candidate's history. A change to shared code, storage, the server API, the browser interface or locked dependencies invalidates every inherited result. Release and sign-off entries never reuse one.
+
+Packages, installed Mac checks, containers, capacity, connections, documentation, traces, client logs and final sign-off always need the final candidate. A reused package never stands in for a candidate package.
+
 ## Bind the native comparison
 
 Use the [native comparison commands](../reference/README.md#compare-a-rust-candidate) with the exact executable from the tested Mac host archive. Store the private bundle’s relative `file`, `sha256` and host `target` in the manifest’s `traces` object. The target is `aarch64-apple-darwin` or `x86_64-apple-darwin`. Keep the two private debug files alongside the bundle. Add a `debugBinary` object and a `personalAsset` object under `traces`, each with its relative `file`, `sha256` and source `revision`. Include the bundle digest as `tracesSha256` in every RS23.2 observation and matching proof entry.

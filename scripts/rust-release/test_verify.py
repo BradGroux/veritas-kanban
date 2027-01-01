@@ -17,6 +17,10 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
+from unittest.mock import patch
+
+import verify
+from reuse import EVERY, affected, changed_paths
 from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, PACKAGE_SOURCES, ROOT, TARGETS, UPDATE_CASE, check_host_report, inspect_archive
 from test_oci import make_container_fixture
 from inventory import REPO, body_digest, compare_live, digest, endpoint
@@ -24,7 +28,7 @@ from connection_evidence import reconcile as reconcile_connections
 from verify import (
     connection_evidence,
     CAPACITY_CHECKS, DOCUMENT_CHECKS, capacity_evidence, content_digest, documentation_inventory, json_digest, load_register,
-    verify_candidate, verify_decision,
+    check_scope, dependencies, useful_checks, verify_candidate, verify_decision,
 )
 
 REVISION = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -382,11 +386,14 @@ class CandidateEvidence(unittest.TestCase):
         self.key = self.rows[0]["id"]
 
     def verify(self, fixture):
-        return verify_candidate(fixture, self.root, REVISION, self.requirements, self.scope, NOW)
+        return verify_candidate(fixture, self.root, REVISION, self.requirements, self.scope, NOW,
+                                dependencies(self.register), useful_checks(self.register))
 
     def test_complete_candidate_and_human_decision(self):
         latest = self.verify(self.valid)
-        self.assertEqual(len(self.rows), 897)
+        # 75 Rust, 822 inherited and the added 7.0 issues except the two trackers.
+        added = sum(len(item["criteria"]) for item in self.register["additions"].values() if item["evidence"])
+        self.assertEqual(len(self.rows), 897 + added)
         self.assertEqual(latest.hour, 19)
         result_bytes = json_digest(self.valid)
         decision = owner_comment(1950, 12, "\n".join([
@@ -416,7 +423,7 @@ class CandidateEvidence(unittest.TestCase):
             sys.executable, "-B", str(Path(__file__).with_name("verify.py")), "preflight",
             "--revision", REVISION, "--evidence", str(path),
         ], capture_output=True, text=True, check=True)
-        self.assertIn("Verified 897 evidence results", verified.stdout)
+        self.assertIn(f"Verified {len(self.rows)} evidence results, 0 reused", verified.stdout)
         self.assertIn("Live inventory and owner acceptance remain separate", verified.stdout)
 
     def test_missing_changed_duplicated_unchecked_stale_and_disconnected_results(self):
@@ -426,7 +433,7 @@ class CandidateEvidence(unittest.TestCase):
             ("duplicate", lambda x: x["results"].append(x["results"][0]), "duplicate"),
             ("criterion", lambda x: x["results"][0].update(criterion="f" * 64), "criterion changed"),
             ("unchecked", lambda x: x["results"][0].update(status="unchecked"), "unchecked"),
-            ("revision", lambda x: x["results"][0].update(revision="b" * 40), "stale candidate"),
+            ("revision", lambda x: x["results"][0].update(revision="b" * 40), "outside the candidate history"),
             ("time", lambda x: x["results"][0].update(checkedAt="2026-12-30T19:00:00Z"), "stale or future"),
             ("artifact", lambda x: x["results"][0].update(artifactSha256="f" * 64), "disconnected artifact"),
             ("environment", lambda x: x["environments"][0].update(runtime="changed runtime"), "disconnected environment"),
@@ -440,6 +447,76 @@ class CandidateEvidence(unittest.TestCase):
                 change(fixture)
                 with self.assertRaisesRegex(ValueError, reason):
                     self.verify(fixture)
+
+    def reuse(self, *paths, key="issue:2610/rust:1", built=BUILT, **artifact):
+        """Attach one result from an earlier build, then pretend these files changed since."""
+        earlier = "1" * 40
+        row = next(row for row in self.rows if row["id"] == key)
+        source = next(item for item in self.valid["artifacts"] if item["id"] == row["artifact"])
+        file = self.root / "earlier.bin"
+        file.write_bytes(b"earlier build")
+        reused = {"id": "earlier", "channel": source["channel"], "file": file.name, "sha256": content_digest(file),
+                  "revision": earlier, "reused": True, "builtAt": built, **artifact}
+        self.valid["artifacts"].append(reused)
+        shared = {"revision": earlier, "artifactSha256": reused["sha256"],
+                  "environmentSha256": row["environmentSha256"]}
+        names = ("criterion", "status", "checkedAt", "steps", "expected", "observed", "gaps")
+        proof = {**shared, "results": {key: {name: row[name] for name in names}}}
+        row.update(shared, artifact="earlier",
+                   proof={"file": "earlier.json", "sha256": write_json(self.root / "earlier.json", proof)})
+        with patch.object(verify, "changed_paths", return_value=list(paths)):
+            return self.verify(self.valid)
+
+    def test_earlier_result_survives_only_unrelated_changes(self):
+        self.reuse("mac/Sources/App.swift", "docs/v7/README.md", "crates/veritas-cli/src/main.rs")
+
+    def test_earlier_result_is_rejected_when_its_code_changed(self):
+        for path in ("crates/veritas-storage/src/lib.rs", "crates/veritas-core/src/task.rs", "Cargo.lock", "new/file"):
+            with self.subTest(path=path):
+                self.setUp()
+                with self.assertRaisesRegex(ValueError, "later changes invalidate must-pass check"):
+                    self.reuse("docs/v7/README.md", path)
+
+    def test_inherited_result_follows_its_own_dependencies(self):
+        # Team roles in the browser (#1906): independent of Mac code and docs, not of the page itself.
+        key = next(row["id"] for row in self.rows if row["id"].startswith("issue:1906/"))
+        self.reuse("mac/Info.plist", "docs/v7/README.md", key=key)
+        for path in ("standalone/public/app.js", "crates/veritas-api/src/lib.rs", "crates/veritas-storage/src/lib.rs"):
+            with self.subTest(path=path):
+                self.setUp()
+                with self.assertRaisesRegex(ValueError, "later changes invalidate"):
+                    self.reuse(path, key=key)
+
+    def test_measured_and_final_results_are_never_reused(self):
+        with self.assertRaisesRegex(ValueError, "stale candidate revision"):
+            self.reuse(key="issue:2628/rust:2")
+        inherited = next(row["id"] for row in self.rows if row["id"].startswith("issue:1950/"))
+        for key in ("issue:2629/rust:1", inherited):
+            with self.subTest(key=key):
+                self.setUp()
+                with self.assertRaisesRegex(ValueError, "invalidate must-pass check 12"):
+                    self.reuse(key=key)
+
+    def test_reused_build_cannot_replace_or_postdate_the_candidate(self):
+        with self.assertRaisesRegex(ValueError, "newer than the candidate"):
+            self.reuse(built=CHECKED)
+        self.setUp()
+        with self.assertRaisesRegex(ValueError, "invalid reused revision"):
+            self.reuse(revision=REVISION)
+        self.setUp()
+        self.valid["artifacts"][0].update(reused=True, revision="1" * 40, builtAt=BUILT)
+        with self.assertRaisesRegex(ValueError, "Distinct direct ZIP and Store PKG"):
+            self.verify(self.valid)
+
+    def test_useful_results_are_optional_but_required_ones_are_not(self):
+        useful = useful_checks(self.register)
+        self.assertIn("issue:2607/rust:1", useful)
+        self.valid["results"] = [row for row in self.rows if row["id"] not in useful]
+        # Keep proofs and artifacts connected through the remaining rows.
+        self.verify(self.valid)
+        self.valid["results"] = [row for row in self.rows if row["id"] != "issue:2647/added:3"]
+        with self.assertRaisesRegex(ValueError, "Missing required evidence for issue:2647/added:3"):
+            self.verify(self.valid)
 
     def test_connections_reject_short_changed_and_incomplete_results(self):
         binding = self.valid["connections"]
@@ -713,6 +790,66 @@ class CandidateEvidence(unittest.TestCase):
             self.verify(self.valid)
 
 
+class ScopeAndReuse(unittest.TestCase):
+    def test_paths_select_the_approved_checks(self):
+        for path, expected in {
+            "docs/v7/README.md": {10}, "docs/mac/index.html": {7, 10}, "mac/Info.plist": {7},
+            "docs/v7/examples/open_items.py": {4, 8, 10}, "standalone/public/app.js": {5, 7, 8},
+            "crates/veritas-worker/src/lib.rs": {4, 8, 9}, "packaging/native/compose.yaml": {8},
+            "crates/veritas-mac-bridge/src/lib.rs": {5, 7},
+        }.items():
+            with self.subTest(path=path):
+                self.assertEqual(affected([path]), expected | {12})
+        for unknown in ("standalone/server.js", "rust-toolchain.toml", "README.md.exe", "crates/new/src/lib.rs"):
+            self.assertEqual(affected([unknown]), EVERY)
+        self.assertEqual(affected([]), {12})
+
+    def test_changed_paths_follow_history_and_include_renames(self):
+        with tempfile.TemporaryDirectory() as root:
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                                                "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+                                               cwd=root, text=True, stderr=subprocess.DEVNULL).strip()
+            git("init", "-q")
+            (Path(root) / "old name").write_text("same")
+            git("add", ".")
+            git("commit", "-qm", "one")
+            first = git("rev-parse", "HEAD")
+            git("mv", "old name", "new")
+            git("commit", "-qm", "two")
+            second = git("rev-parse", "HEAD")
+            self.assertEqual(changed_paths(root, first, second), ["new", "old name"])
+            with self.assertRaisesRegex(ValueError, "outside the candidate history"):
+                changed_paths(root, second, first)
+
+    def test_inherited_map_is_pinned_and_follows_the_build(self):
+        register = load_register()[0]
+        inherited = {key: set(groups) for key, groups in dependencies(register).items()
+                     if "/rust:" not in key and "/added:" not in key}
+        self.assertEqual(len(inherited), 822)
+        for path in ("crates/veritas-core/src/task.rs", "crates/veritas-storage/src/lib.rs",
+                     "crates/veritas-api/src/lib.rs", "standalone/public/app.js", "Cargo.lock"):
+            with self.subTest(path=path):
+                self.assertTrue(all(groups & affected([path]) for groups in inherited.values()))
+        with self.assertRaisesRegex(ValueError, "Inherited dependency map changed"):
+            dependencies({**register, "inherited": "0" * 64})
+
+    def test_scope_map_must_match_criteria_and_owner_decision(self):
+        register = load_register()[0]
+        for change, reason in [
+            (lambda r: r["mustPass"].pop("issue:2610/rust:1"), "Must-pass map"),
+            (lambda r: r["mustPass"].update({"issue:2610/rust:1": [13]}), "Must-pass map"),
+            (lambda r: r["nonblocking"].update({"2610": [1]}), "Must-pass map"),
+            (lambda r: r["nonblocking"].update({"2610": [4]}), "unknown nonblocking"),
+            (lambda r: r.update(scopeDecision=1), "Missing owner scope decision"),
+        ]:
+            with self.subTest(reason=reason):
+                changed = copy.deepcopy(register)
+                change(changed)
+                with self.assertRaisesRegex(ValueError, reason):
+                    check_scope(changed)
+
+
 class LiveInventory(unittest.TestCase):
     def setUp(self):
         milestone = {"number": 24, "title": "v7.0.0", "description": "Retained release scope"}
@@ -725,6 +862,7 @@ class LiveInventory(unittest.TestCase):
             (2211, "Keep the hold open", None, [2605], []),
             (2605, "- [x] Accept the Rust port", None, [2607], [2607]),
             (2607, "- [x] Check the task", 2605, [], []),
+            (2647, "- [x] Host a team\n- [ ] Optional", None, [], []),
             (3010, "Fixture PR", None, [], []),
         ]:
             title = f"Fixture item {number}"
@@ -734,6 +872,8 @@ class LiveInventory(unittest.TestCase):
             else:
                 graph[number] = {"parent": parent, "blockedBy": blockers[:], "subIssues": children[:]}
             rows[number] = row
+            if number == 2647:
+                continue
             entries.append({"source": f"issue:{number}", "kind": "PR" if number == 3010 else "Issue",
                             "title": digest(title), "blockedBy": blockers, "subIssues": children})
         milestone["open_issues"] = len(rows)
@@ -743,7 +883,10 @@ class LiveInventory(unittest.TestCase):
         self.register = {
             "rust": rust, "releaseReview": {"13": "Review the candidate"},
             "milestone": {"number": 24, "title": milestone["title"], "description": digest(milestone["description"])},
-            "normalizedBodies": {str(n): body_digest(row["body"]) for n, row in rows.items()},
+            "normalizedBodies": {str(n): body_digest(row["body"]) for n, row in rows.items() if n != 2647},
+            "additions": {"2647": {"title": digest("Fixture item 2647"), "body": body_digest(rows[2647]["body"]),
+                                   "evidence": True, "criteria": ["Host a team", "Optional"]}},
+            "nonblocking": {"2647": [2]},
             "scope": {"comments": {"4": {"issue": 2211, "body": digest(exception["body"])}},
                       "nonblockingFollowups": {"2509": {"title": digest(followup["title"]), "body": body_digest(followup["body"])}}},
         }
@@ -757,6 +900,8 @@ class LiveInventory(unittest.TestCase):
         self.assertEqual(self.compare(self.snapshot), [])
         self.snapshot[1][2607]["body"] = "- [ ] Check the task"
         self.assertEqual(self.compare(self.snapshot), ["#2607 check 1"])
+        self.snapshot[1][2647]["body"] = "- [ ] Host a team\n- [ ] Optional"
+        self.assertEqual(self.compare(self.snapshot), ["#2607 check 1", "#2647 check 1"])
 
     def test_membership_parent_blocker_checklist_and_scope_changes(self):
         def replace_member(snapshot):
@@ -769,6 +914,8 @@ class LiveInventory(unittest.TestCase):
             ("blocker", lambda x: x[2][2605].update(blockedBy=[]), "#2605: blockedBy changed"),
             ("child", lambda x: x[2][2605].update(subIssues=[]), "#2605: subIssues changed"),
             ("checklist", lambda x: x[1][2607].update(body="- [x] Changed"), "#2607: checklist text or order changed"),
+            ("added body", lambda x: x[1][2647].update(body="- [x] Host a team\n- [ ] Optional\nMore"), "#2647: body or scope changed"),
+            ("added link", lambda x: x[2][2647].update(parent=2605), "#2647: issue links changed"),
             ("scope", lambda x: x[3]["4"].update(body="New scope"), "#2211: scope comment"),
             ("scope follow-up", lambda x: x[4]["2509"].update(body="New scope"), "#2509: scope follow-up changed"),
             ("hold", lambda x: x[1][2211].update(state="closed"), "keep release readiness and the hold open"),

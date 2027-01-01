@@ -113,12 +113,14 @@ def ordered_checklists(groups):
 
 def pending_checklists(register, frozen_checklists, rows):
     pending = []
-    for group in (frozen_checklists, {int(n): checks for n, checks in register["rust"].items()}):
+    useful = {f"#{n} check {index}" for n, indexes in register["nonblocking"].items() for index in indexes}
+    added = {int(n): item["criteria"] for n, item in register["additions"].items()}
+    for group in (frozen_checklists, {int(n): checks for n, checks in register["rust"].items()}, added):
         for n, expected in group.items():
             actual = boxes(rows[n]["body"])
             require([text for _, text in actual] == expected, f"#{n}: checklist text or order changed")
-            pending.extend(f"#{n} check {index}" for index, (checked, _) in enumerate(actual, 1)
-                           if not checked)
+            pending.extend(label for index, (checked, _) in enumerate(actual, 1)
+                           if not checked and (label := f"#{n} check {index}") not in useful)
     live_release = {}
     for checked, text in boxes(rows[1950]["body"]):
         require(text not in live_release, "#1950: duplicate checklist text")
@@ -147,8 +149,11 @@ def compare_live(register, catalog, frozen_checklists, snapshot):
     totals = milestone.get("open_issues", -1) + milestone.get("closed_issues", -1)
     require(totals == len(rows), "Milestone 24 pagination is incomplete")
     sources = {int(row["source"].split(":")[1]): row for row in catalog["entries"]}
-    require(sources.keys() == rows.keys(),
-            f"Milestone membership changed. Missing {sorted(sources.keys() - rows.keys())}; added {sorted(rows.keys() - sources.keys())}")
+    added = {int(n): item for n, item in register["additions"].items()}
+    require(not sources.keys() & added.keys(), "Added milestone item is already in the frozen reference")
+    known = sources.keys() | added.keys()
+    require(known == rows.keys(),
+            f"Milestone membership changed. Missing {sorted(known - rows.keys())}; added {sorted(rows.keys() - known)}")
     parents = {}
     for parent, source in sources.items():
         for child in source["subIssues"]:
@@ -168,6 +173,13 @@ def compare_live(register, catalog, frozen_checklists, snapshot):
             require(entry and entry["parent"] == parents.get(n), f"#{n}: parent link changed")
             for edge in ("blockedBy", "subIssues"):
                 require(entry[edge] == source[edge], f"#{n}: {edge} changed")
+    for n, item in added.items():
+        row = rows[n]
+        require("pull_request" not in row and digest(row["title"]) == item["title"] and
+                (row.get("milestone") or {}).get("number") == expected["number"],
+                f"#{n}: milestone item identity changed")
+        require(body_digest(row["body"]) == item["body"], f"#{n}: body or scope changed")
+        require(graph.get(n) == {"parent": None, "blockedBy": [], "subIssues": []}, f"#{n}: issue links changed")
     for n, source in register["scope"]["comments"].items():
         comment = comments[n]
         owner_comment(comment, source["issue"], int(n))
