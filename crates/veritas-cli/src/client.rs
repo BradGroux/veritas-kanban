@@ -254,6 +254,7 @@ fn run(args: &[&str]) -> Result<()> {
         ("logout", []) => return client.logout(),
         ("api", _) => api(&client, args)?,
         ("worker", ["once", "--stdin"]) => worker::once(&client)?,
+        ("worker", ["serve", repository, scratch]) => worker::serve(&client, repository, scratch)?,
         ("status", []) => client.health()?,
         ("diagnostics", []) => client.diagnostics(),
         ("run", []) => {

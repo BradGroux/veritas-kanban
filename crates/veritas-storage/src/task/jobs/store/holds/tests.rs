@@ -51,6 +51,7 @@ fn task_hold_projection_and_resolution_bind_the_visible_attempt() {
                 max_bytes: MAX_OUTPUT_BYTES,
                 max_cents: 0,
             },
+            coding: None,
         };
         let preview = store.job_preview(owner, now, work.clone()).unwrap();
         let key = Uuid::new_v4();

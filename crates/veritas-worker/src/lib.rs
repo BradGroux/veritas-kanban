@@ -484,6 +484,7 @@ mod tests {
                 max_millis: 200,
                 max_cents: 0,
             },
+            coding: None,
         };
         for revoke in [false, true] {
             if revoke {
@@ -574,6 +575,7 @@ mod tests {
                     max_bytes: MAX_OUTPUT_BYTES,
                     max_cents: 0,
                 },
+                coding: None,
             },
         };
         let mut command = Command::new("/bin/sleep");

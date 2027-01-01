@@ -115,6 +115,7 @@ function drawRoom() {
  ${roomChoice()}
  <div class="chat-meta"><b>${esc(name)}</b><small>Visible to all workspace members</small></div>
  ${taskChip()}
+ ${codingWork()}
  <div class="chat-log" role="log"></div>
  <small role="status" class="room-status"></small>
  ${viewer() ? '<p class="muted">View only</p>' : `<form data-form="room"><textarea rows="1" aria-label="Board message" maxlength="10000" placeholder="${view.task == null ? "Message the board…" : "Message VK-" + view.task + "…"}" required>${esc(unsent.get(key) || "")}</textarea><div class="row"><small class="grow">Board Chat</small><button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}

@@ -119,6 +119,7 @@ pub fn router(
         .route("/api/connections/reviewer", post(reviews::agent))
         .route("/api/native/jobs", post(jobs::owner))
         .route("/api/native/worker", post(jobs::worker))
+        .route("/api/native/coding", post(jobs::coding))
         .route("/api/state", get(state))
         .route("/api/setup", post(auth::setup))
         .route("/api/join", post(auth::join))
@@ -748,6 +749,7 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Result<Res
                 "roomUnread": state.room_unread, "taskUnread": state.task_unread, "prefs": state.prefs,
                 "saveBytes": preview.save_limit,
                 "local": state.team.is_none() && !remote(&preview, &headers),
+                "codingWorkers": true,
                 "remoteLogin": state.team.is_some() && preview.team_origin.is_some(),
                 "engines": [], "personalChatConnection": false,
                 "workflowAgentModel": null, "googleChatConnection": false

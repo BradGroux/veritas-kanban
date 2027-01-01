@@ -33,6 +33,7 @@ pub(super) enum Edit {
     Command(Command),
     Restore(Restore),
     Git(git::GitEdit, Uuid),
+    Coding(Box<jobs::CodingEdit>),
 }
 
 impl Edit {
@@ -42,6 +43,7 @@ impl Edit {
             Self::Save(v) | Self::LocalSave(v, _) | Self::ConnectionSave(v, _) => {
                 (v.revision, v.version, v.mutation)
             }
+            Self::Coding(v) => v.base(),
             Self::Git(v, id) => (v.revision, v.version, *id),
             Self::Restore(v) => (v.revision, v.version, v.mutation),
         }
@@ -65,6 +67,7 @@ impl Edit {
                 normalized.sort_all_objects();
                 serde_json::to_vec(&("board-command", normalized))
             }
+            Self::Coding(input) => input.fingerprint(),
             Self::Git(input, _) => serde_json::to_vec(&("git", input)),
             Self::Restore(input) => serde_json::to_vec(&("restore-field", input)),
         }

@@ -104,6 +104,17 @@ impl MacAction {
         &self.digest
     }
 
+    /// Whether this edition names the evidence a reviewed run needs. The run
+    /// negotiates it again. This lets a worker explain an old installation
+    /// before anyone approves work.
+    pub fn is_current(&self) -> bool {
+        self.files
+            .iter()
+            .find(|(path, _)| path == Path::new("run.mjs"))
+            .and_then(|(_, body)| std::str::from_utf8(body).ok())
+            .is_some_and(|body| body.contains("'attempt-v1'") && body.contains("'paths-v1'"))
+    }
+
     pub(in crate::coding) async fn run(
         self,
         directory: &Path,
@@ -221,8 +232,17 @@ impl MacAction {
                 {
                     continue;
                 }
-                if envelope["error"].is_string() {
-                    return Err(Error::MacAction);
+                // These two fixed sentences come from the action itself. Any other
+                // text may quote the provider, so it stays private.
+                match envelope["error"].as_str() {
+                    Some("The provider returned no file changes.") => {
+                        return Err(Error::NoChanges);
+                    }
+                    Some("The provider changed files outside the reviewed scope.") => {
+                        return Err(Error::OutsideScope);
+                    }
+                    Some(_) => return Err(Error::MacAction),
+                    None => {}
                 }
                 if !envelope["result"].is_object() {
                     return Err(Error::MacAction);

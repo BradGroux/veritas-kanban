@@ -358,7 +358,7 @@ async fn execute(command: Command) -> Result<Value, String> {
     }
 }
 
-fn installed_action() -> Result<MacAction, String> {
+pub(crate) fn installed_action() -> Result<MacAction, String> {
     if !cfg!(target_os = "macos") {
         return Err("The user-installed action requires macOS.".into());
     }

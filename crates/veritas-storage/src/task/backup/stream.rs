@@ -59,6 +59,7 @@ const OMIT: &[&str] = &[
     "pending_mutations",
     "worker_control",
     "worker_consent",
+    "worker_coding",
     "provider_attempts",
     "provider_monitors",
     "provider_controls",

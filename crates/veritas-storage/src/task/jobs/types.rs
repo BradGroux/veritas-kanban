@@ -9,6 +9,9 @@ pub const MAX_RUN_MILLIS: u32 = 5_000;
 pub const MAX_PENDING: i64 = 32;
 pub const MAX_PARALLEL: i64 = 2;
 pub const MAX_ATTEMPTS: i64 = 3;
+/// The Mac action gives an agent ten minutes. Checks before and after add more.
+pub const MAX_CODING_MILLIS: u32 = 720_000;
+pub const MAX_CODING_UNITS: usize = 16_000;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -32,6 +35,8 @@ impl WorkerKind {
 pub enum Action {
     #[serde(rename = "checklist.open")]
     ChecklistOpen,
+    #[serde(rename = "code.change")]
+    CodeChange,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -58,6 +63,55 @@ pub struct Work {
     pub worker: Uuid,
     pub input: Input,
     pub limits: Limits,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coding: Option<CodingPlan>,
+}
+
+/// What a member's coding worker can run now. It names the repository without
+/// saying where it is stored.
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct CodingOffer {
+    pub repository: String,
+    pub revision: String,
+    pub agent: String,
+    pub command: String,
+    pub max_millis: u32,
+    pub max_patch_bytes: u32,
+    /// SHA-256 of the installed Mac action, so an update needs a new review.
+    pub action: String,
+}
+
+/// Exactly what the member reviewed in Chat.
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodingPlan {
+    pub offer: CodingOffer,
+    pub title: String,
+    pub description: String,
+    pub files: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CodingOutcome {
+    /// A patch to review. `exit` says whether its tests passed.
+    Patch,
+    NoChanges,
+    OutsideFiles,
+    RepositoryChanged,
+    TimedOut,
+    AgentFailed,
+    Stopped,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodingReport {
+    pub outcome: CodingOutcome,
+    pub diff: String,
+    pub log: String,
+    pub exit: Option<i32>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]

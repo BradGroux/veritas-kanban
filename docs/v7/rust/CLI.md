@@ -57,7 +57,7 @@ From the checkout, run `node scripts/rust-reference/queue-cli.mjs "$PWD/target/d
 ## Additional native commands
 
 - Pipe a schedule, arm or webhook object to `vk run`. The client supplies the authenticated workspace and refuses mismatches. Read status and decide approvals through `vk api workflow/runs --stdin`.
-- Pipe one worker packet such as `{"command":"discover"}` to `vk worker stdio`. Use [`vk worker once --stdin`](../../../crates/veritas-worker/README.md#run-one-enrolled-checklist) for one enrolled checklist attempt. See `vk worker coding help` for the separate, reviewed Git workflow.
+- Pipe one worker packet such as `{"command":"discover"}` to `vk worker stdio`. Use [`vk worker once --stdin`](../../../crates/veritas-worker/README.md#run-one-enrolled-checklist) for one enrolled checklist attempt. Use `vk worker serve REPOSITORY PRIVATE_FOLDER` to run [coding work approved in Board Chat](CHAT-WORK.md#run-coding-work-from-board-chat). See `vk worker coding help` for the separate, reviewed Git workflow.
 - Use `vk migrate --help` or `vk migration --help` for read-only [migration reports](MIGRATION.md). Choose a new private output path. Most commands print a text acknowledgment. [Rollback review](MIGRATION.md#reconcile-changes-before-rollback) prints JSON with `status` and `unreviewed`. Exit 2 means the report still needs evidence. Exit 1 means the check failed. Exit 0 confirms complete dispositions and safeguards, without switching writers.
 
 ## Settings and limits

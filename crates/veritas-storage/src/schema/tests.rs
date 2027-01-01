@@ -199,7 +199,8 @@ fn an_interruption_at_any_point_leaves_the_saved_version() {
         loop {
             let mut remaining = stopped;
             let mut db = open(directory.path());
-            let result = upgrade_with(&mut db, MIGRATIONS, &mut |_| {
+            // The next test stops between later migrations.
+            let result = upgrade_with(&mut db, &MIGRATIONS[..1], &mut |_| {
                 if remaining == 0 {
                     return Err(Error::StoreUnavailable);
                 }
@@ -279,10 +280,10 @@ fn later_migrations_resume_after_the_last_completed_step() {
 fn an_altered_history_is_refused_without_changes() {
     for change in [
         "UPDATE schema_migrations SET checksum='other'",
-        "UPDATE schema_migrations SET name='other'",
+        "UPDATE schema_migrations SET name='other' WHERE number=1",
         "DELETE FROM schema_migrations",
         "DROP TABLE schema_migrations",
-        "INSERT INTO schema_migrations VALUES (2,'unknown','other',1)",
+        "INSERT INTO schema_migrations VALUES (3,'unknown','other',1)",
         "PRAGMA user_version=7",
     ] {
         let directory = tempfile::tempdir().unwrap();
@@ -347,11 +348,18 @@ fn opening_a_current_workspace_writes_nothing() {
 fn released_migrations_keep_their_order_and_text() {
     // A changed checksum locks every saved workspace out. Add a new numbered
     // file for a schema change, then add its checksum here.
-    let recorded = [(
-        1,
-        "baseline",
-        "94bc6a749eb1acfe8f0e2b1ca63e3e7dede713fb9d4e1243ddb941a5eacbb40f",
-    )];
+    let recorded = [
+        (
+            1,
+            "baseline",
+            "94bc6a749eb1acfe8f0e2b1ca63e3e7dede713fb9d4e1243ddb941a5eacbb40f",
+        ),
+        (
+            2,
+            "coding-workers",
+            "437a9fb3e4b767f40a977ebc64a96778e283a01be1cb76fbbe0ce2ddf93638cb",
+        ),
+    ];
     assert_eq!(MIGRATIONS.len(), recorded.len());
     for (migration, (number, name, checksum)) in MIGRATIONS.iter().zip(recorded) {
         assert_eq!(

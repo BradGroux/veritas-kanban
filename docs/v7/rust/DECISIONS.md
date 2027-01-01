@@ -284,3 +284,8 @@ These choices apply to the planned 7.0 work. Record revisions here with the affe
 | Finish refusals in one outer layer (#2635) | Format and log errors in each handler | Handlers that return their own sentence get a code too. New ones can't forget it. |
 | Report a crashed task as 500 and a busy workspace as 503 (#2635) | Keep one generic 503 | A crash may follow a commit, so its outcome is unknown. Busy means nothing was saved. The write queue reports busy when it is full or waits over two seconds. |
 | Log the route, code and SQLite result code (#2635) | Add a logging library or log error text | One line finds the cause. Error text and panic messages can quote workspace content. |
+| Run Board Chat coding work on the approver's own worker (#2648) | Run it on the host or on any enrolled worker | The agent sign-in and repository belong to one person. A teammate can't spend another member's account or read their files. |
+| Ask the approver to list exact files (#2648) | Accept folders or let the agent choose | The Mac action already accepts exact paths only. The list is part of what the member approves. |
+| End an interrupted coding run with a reason (#2648) | Hold the task as uncertain, as for checklist workers | The agent edits a private copy, so a lost run can't have changed the original. The member can approve it again. |
+| Keep the patch when its tests fail (#2648) | Discard it | A reviewer needs to see what failed. The result says so, and the task stays where it is. |
+| Apply a patch with the existing operator commands (#2648) | Add an Apply button to Chat | The original repository is on the member's computer. Applying there repeats the clean and commit checks at the moment of change. |

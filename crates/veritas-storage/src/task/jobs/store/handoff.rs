@@ -78,6 +78,8 @@ impl Store {
             let job = fetch(tx, run)?;
             if paused(tx)?
                 || job.worker == to
+                // Another member's account must not run approved coding work.
+                || job.plan().is_some()
                 || !worker_exists(tx, to, job.workspace)?
                 || !matches!(job.receipt.status, Status::Queued | Status::Leased)
             {

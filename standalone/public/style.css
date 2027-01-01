@@ -1860,6 +1860,60 @@ input[role="switch"]:checked::before {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+vk-coding-work {
+  display: block;
+  flex: 0 1 auto;
+  min-height: 44px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+vk-coding-work:has(details[open]) + .chat-log {
+  flex: 0 1 auto;
+  max-height: 20dvh;
+}
+vk-coding-work ~ form {
+  flex: none;
+  margin-top: auto;
+}
+vk-coding-work details {
+  border-top: 1px solid var(--line);
+  padding-block: var(--space-8);
+}
+vk-coding-work summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+vk-coding-work [data-body] {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+  padding-top: var(--space-8);
+}
+vk-coding-work :is(.field, .note, dl, textarea, code) {
+  width: 100%;
+  margin: 0;
+}
+vk-coding-work dt {
+  color: var(--sub);
+  font-size: var(--type-small);
+}
+vk-coding-work dd {
+  margin: 0 0 var(--space-8);
+}
+vk-coding-work .coding-task {
+  white-space: pre-wrap;
+  max-height: 20dvh;
+  overflow: auto;
+}
+vk-coding-work .note small {
+  display: block;
+}
+vk-coding-work textarea {
+  padding: var(--space-8);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
 .chat-log {
   min-height: 0;
   flex: 1;

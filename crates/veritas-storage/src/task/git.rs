@@ -40,6 +40,20 @@ pub(super) fn protect(previous: Option<&Value>, next: &Value) -> Result<(), Task
     Ok(())
 }
 
+/// The event time format the browser writes.
+pub(super) fn timestamp(now: i64) -> Result<String, TaskError> {
+    let at = time::OffsetDateTime::from_unix_timestamp_nanos(i128::from(now) * 1_000_000)
+        .map_err(|_| TaskError::Conflict)?;
+    Ok(format!(
+        "{}T{:02}:{:02}:{:02}.{:03}Z",
+        at.date(),
+        at.hour(),
+        at.minute(),
+        at.second(),
+        at.millisecond()
+    ))
+}
+
 impl GitEdit {
     pub(super) fn apply(
         self,
@@ -92,16 +106,7 @@ impl GitEdit {
             links.remove(found.ok_or(TaskError::Missing("Commit no longer linked."))?);
             "Unlinked"
         };
-        let at = time::OffsetDateTime::from_unix_timestamp_nanos(i128::from(now) * 1_000_000)
-            .map_err(|_| TaskError::Conflict)?;
-        let date = format!(
-            "{}T{:02}:{:02}:{:02}.{:03}Z",
-            at.date(),
-            at.hour(),
-            at.minute(),
-            at.second(),
-            at.millisecond()
-        );
+        let date = timestamp(now)?;
         task["events"]
             .as_array_mut()
             .ok_or(TaskError::Conflict)?

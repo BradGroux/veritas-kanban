@@ -55,4 +55,14 @@ The command connects to loopback on `PORT`. Leave `VERITAS_TEAM_HOST` unset. On 
 
 The worker claims at most one job. It validates the assignment, begins the lease, checks that it is still active and reads the open checklist items. It accepts no program or arguments. The owner can inspect the result on the host. Standard output contains only an idle status or the run ID, attempt ID and status. An oversized result leaves the attempt uncertain. If confirmation fails, inspect the host record before taking further action. The command never retries automatically.
 
+## Run approved coding work
+
+`vk worker serve REPOSITORY PRIVATE_FOLDER` runs work a member approved in [Board Chat](../../docs/v7/rust/CHAT-WORK.md#run-coding-work-from-board-chat). It reads the one-time connection from standard input and uses the same loopback connection rules as the checklist command. Press Control-C to stop it. Running work is cancelled and reported.
+
+Every 15 seconds the worker reports the repository's folder name, current commit, test command and limits. It never reports the full path. An assignment supplies only text, file names and the approved commit. The worker compares them with its own repository and the installed Mac action, then uses the same review, private copy and launch steps as `vk worker coding`. It replaces the repository, private folder and home paths in test output before sending it.
+
+The worker checks every two seconds that the work is still wanted. It stops the agent if the server withdraws the work or can't be reached for 45 seconds. The server ends a run after 60 seconds without a check. Sending the same result again returns the saved outcome.
+
+## Check the relay
+
 The [local relay check](../../scripts/rust-reference/enrolled-worker.mjs) uses separate processes on one host. A second machine still needs verification.

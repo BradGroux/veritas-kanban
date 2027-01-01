@@ -107,7 +107,7 @@ PEER_READS = {
     "/api/state", "/api/personal", "/api/operations", "/api/changes", "/api/connections/capabilities",
     "/api/activity", "/api/metrics", "/api/tasks", "/api/assignments", "/api/links",
     "/api/history", "/api/workspace", "/api/room", "/api/browsers", "/api/recordings",
-    "/api/squad", "/api/connections/reader", "/api/connections/owner", "/api/audit",
+    "/api/squad", "/api/connections/reader", "/api/connections/owner", "/api/audit", "/api/native/coding",
 }
 ROLE_WRITES = {"/api/invite", "/api/revoke", "/api/role", "/api/remove", "/api/resetMember",
                "/api/issueToken", "/api/revokeToken"}
@@ -187,7 +187,7 @@ def collectible_case(case, route_row):
             or RATE["supported"](case) or READERS["supported"](case) or FEED["supported"](case)
             or PROPOSALS["supported"](case) or ACCOUNTS["supported"](case)):
         return True
-    if actor in ROLES and (route_row["auth"] in SESSION_AUTH or path == "/api/native/jobs"):
+    if actor in ROLES and (route_row["auth"] in SESSION_AUTH or path in {"/api/native/jobs", "/api/native/coding"}):
         if scenario == "valid" and path in PEER_READS | ROLE_OPERATIONS | {"/api/logout"}:
             return path != "/api/reviews" or actor != "viewer"
         if scenario == "role-denied" and path in ROLE_DENIALS:
@@ -280,7 +280,7 @@ def route_cases(row, policy):
     kind, method, path = (row[k] for k in ("kind", "method", "path"))
     ref = row["reference"] or {}
     auth = ref.get("auth")
-    if path == "/api/native/jobs":
+    if path in {"/api/native/jobs", "/api/native/coding"}:
         auth = "browser-session"
     if path == "/api/native/worker":
         auth = "local-worker"

@@ -1,9 +1,12 @@
+mod coding;
 mod handoff;
 mod holds;
 
 use rusqlite::{OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
+
+pub(in crate::task) use coding::Finished as CodingEdit;
 
 use super::types::*;
 use crate::Store;
@@ -133,6 +136,8 @@ pub fn valid_work(work: &Work) -> bool {
     work.project >= 0
         && work.task.is_none_or(|id| id >= 0)
         && work.edition == 1
+        && work.input.action == Action::ChecklistOpen
+        && work.coding.is_none()
         && !work.input.text.is_empty()
         && work.input.text.encode_utf16().count() <= MAX_INPUT_UNITS
         && (1..=MAX_RUN_MILLIS).contains(&work.limits.max_millis)
@@ -237,8 +242,9 @@ fn backoff(tx: &Transaction<'_>, job: &Job, now: i64) -> Result<Receipt, TaskErr
 
 fn principal_active(tx: &Transaction<'_>, job: &Job, now: i64) -> Result<bool, TaskError> {
     Ok(session(tx, &job.session, now)?
-        .is_some_and(|actor| actor.id == job.actor && actor.role == "owner")
-        && worker_exists(tx, job.worker, job.workspace)?)
+        .is_some_and(|actor| actor.id == job.actor && coding::may_run(job, &actor.role))
+        && worker_exists(tx, job.worker, job.workspace)?
+        && coding::holds_worker(tx, job)?)
 }
 
 fn active_jobs(tx: &Transaction<'_>) -> Result<Vec<Job>, TaskError> {
@@ -251,6 +257,9 @@ fn active_jobs(tx: &Transaction<'_>) -> Result<Vec<Job>, TaskError> {
 }
 
 fn invalidate(tx: &Transaction<'_>, job: &Job, now: i64) -> Result<Receipt, TaskError> {
+    if job.plan().is_some() {
+        return coding::cancel(tx, job, now);
+    }
     let status = if job.receipt.status == Status::Running {
         "uncertain"
     } else {
@@ -274,7 +283,9 @@ pub(in crate::task) fn board_saved(
 ) -> Result<(), TaskError> {
     let mut changed = false;
     for job in active_jobs(tx)? {
-        if !destination_is_current(&job, Some(board)) {
+        if job.plan().is_some() {
+            coding::refresh(tx, &job, Some(board), now)?;
+        } else if !destination_is_current(&job, Some(board)) {
             invalidate(tx, &job, now)?;
             changed = true;
         }
@@ -292,6 +303,10 @@ fn refresh(tx: &Transaction<'_>, now: i64) -> Result<(), TaskError> {
     }
     let board = records::read(tx)?;
     for job in &jobs {
+        if job.plan().is_some() {
+            coding::refresh(tx, job, board.as_ref(), now)?;
+            continue;
+        }
         let valid = principal_active(tx, job, now)?
             && now < job.expires
             && destination_is_current(job, board.as_ref());
@@ -460,7 +475,9 @@ impl Store {
                 return Err(PAUSED);
             }
             let workspace = workspace_id(tx)?;
-            if !worker_exists(tx, request.worker, workspace)? {
+            if !worker_exists(tx, request.worker, workspace)?
+                || coding::is_coding_worker(tx, request.worker)?
+            {
                 return Err(INVALID_WORKER);
             }
             let name = destination(records::read(tx)?.as_ref(), &request).ok_or(CONFIRM)?;
@@ -613,6 +630,7 @@ impl Store {
     pub fn job_claim(&self, auth: WorkerAuth<'_>, now: i64) -> Result<Option<Packet>, TaskError> {
         self.jobs_transaction(|tx| {
             let (workspace, worker) = verify_worker(tx, auth)?;
+            coding::seen(tx, worker, now)?;
             refresh(tx, now)?;
             if paused(tx)? { return Ok(None); }
             let active =
@@ -639,7 +657,14 @@ impl Store {
             let Some(mut job) = next else { return Ok(None); };
             let attempt = Uuid::new_v4();
             let generation = job.generation+1;
-            let deadline = job.expires.min(now.saturating_add(i64::from(job.work.limits.max_millis)));
+            let limit = now.saturating_add(i64::from(job.work.limits.max_millis));
+            // Coding work gets its whole time limit, however long it waited.
+            let coding = job.plan().is_some();
+            let deadline = if coding { limit } else { job.expires.min(limit) };
+            if coding {
+                tx.execute("UPDATE worker_jobs SET expires=?1 WHERE id=?2",
+                    params![deadline,job.receipt.id.to_string()])?;
+            }
             tx.execute("INSERT INTO worker_job_attempts(id,job,generation,deadline,status) VALUES(?1,?2,?3,?4,'leased')",
                 params![attempt.to_string(),job.receipt.id.to_string(),generation,deadline])?;
             tx.execute("UPDATE worker_jobs SET attempt=?1,generation=?2,status='leased' WHERE id=?3",
@@ -697,6 +722,9 @@ impl Store {
         lease: &Lease,
     ) -> Result<bool, TaskError> {
         self.jobs_transaction(|tx| {
+            if let Ok((_, worker)) = verify_worker(tx, auth) {
+                coding::seen(tx, worker, now)?;
+            }
             refresh(tx, now)?;
             if verify_worker(tx, auth).is_err() {
                 return Ok(false);
@@ -720,6 +748,9 @@ impl Store {
             let job = checked_lease(tx, auth, lease)?;
             if !principal_active(tx, &job, now)? || paused(tx)? {
                 return Err(STALE_LEASE);
+            }
+            if job.plan().is_some() {
+                return Err(INVALID);
             }
             let (status, output) = match &outcome {
                 Outcome::Succeeded { output, cents }
@@ -851,7 +882,9 @@ fn pause_all(tx: &Transaction<'_>, now: i64, restored: bool) -> Result<(), TaskE
         .query_map([], job_row)?
         .collect::<Result<Vec<_>, _>>()?;
     for job in &jobs {
-        if job.receipt.status == Status::Running {
+        if job.plan().is_some() {
+            coding::pause(tx, job, now)?;
+        } else if job.receipt.status == Status::Running {
             stop_attempt(tx, job, "uncertain", now)?;
             transition(tx, job, "uncertain", now, None)?;
         } else {
