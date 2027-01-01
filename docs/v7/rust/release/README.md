@@ -14,7 +14,9 @@ Preflight compares the submitted events again with the current plan, verifies th
 
 Follow the [capacity guide](../../../../standalone/CAPACITY.md) with the same debug executable recorded in `traces.debugBinary`. Save `capacity.json` beside all six raw logs. Set `capacity.file` to the report path relative to the evidence directory and `capacity.sha256` to its digest. Include that digest as `capacitySha256` on each of the three #2627 Rust observations and matching proof entries.
 
-Preflight recomputes the team, planning and scale reports from the logs. It checks the revision, executable, Node driver, machine details, workload counts and budgets. Short fixture runs cannot qualify. Record the actual host and power settings, review unsupported sizes and supply separate connection and recovery evidence. A matching report alone cannot establish those results.
+Preflight recomputes the team, planning and scale reports from the logs. It checks the revision, executable, Node driver, machine details, workload counts and budgets. Short fixture runs cannot qualify. Record the actual host and power settings, review unsupported sizes and explain each refusal.
+
+Follow [Compare connection timings](../../../../standalone/CAPACITY.md#compare-connection-timings) on Darwin. Keep `connections.json`, all 11 inputs and the storage test executable in the evidence directory. Record the report’s relative path and digest in `connections.file` and `connections.sha256`. Record the executable’s relative path in `connections.storageBinary`. Include `connectionsSha256` beside `capacitySha256` in all three observations and proofs. The verifier reads the saved measurements for 1, 10 and 100 requests per second and both 60,000-row recoveries. It checks that one interrupted job remains uncertain on each engine. It does not run the retained executable.
 
 ## Check retained clients
 
@@ -97,7 +99,7 @@ Use UTF-8 JSON and UTC timestamps in the form `2026-12-31T19:00:00Z`. Use relati
 
 | Record | Fields |
 | --- | --- |
-| Manifest | `schema` set to 1, `repository` set to `BradGroux/veritas-kanban`, `milestone` set to 24, tested `revision`, `builtAt`, `artifacts`, `environments`, `mac`, `documentation`, `traces`, `clients`, `capacity` and `results` |
+| Manifest | `schema` set to 1, `repository` set to `BradGroux/veritas-kanban`, `milestone` set to 24, tested `revision`, `builtAt`, `artifacts`, `environments`, `mac`, `documentation`, `traces`, `clients`, `capacity`, `connections` and `results` |
 | Artifact | Unique `id`, `revision`, `file`, `sha256` and release `channel`. Supply distinct `mac-direct` ZIP and `mac-store` PKG artifacts. Use other channel values for the additional native artifacts under test. |
 | Environment | Unique `id`, `platform`, `architecture`, `runtime` and `details`. Include version and setup details someone else can reproduce. Compute the environment digest from compact UTF-8 JSON with keys sorted and literal Unicode. |
 | Result | Criterion `id`, exact `criterion` SHA-256, candidate `revision`, `status` of `passed` or `rescoped`, scope comment IDs in `scope` when prescribed, and one observation. Use `additional` for more artifact and environment observations of the same criterion. |

@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 
+from connection_evidence import reconcile as reconcile_connections
 from mac_artifact import check_package
 from oci import check_container_observation
 from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, TARGETS, check_environment, inspect_archive
@@ -201,6 +202,17 @@ def trace_evidence(binding, root, revision, native):
 CAPACITY_CHECKS = {f"issue:2627/rust:{i}" for i in range(1, 4)}
 
 
+def connection_evidence(binding, root, revision):
+    require(isinstance(binding, dict), "Missing candidate connection evidence")
+    file = checked_file(root, binding.get("file"), binding.get("sha256"), "Connection evidence")
+    report = read_json(file)
+    require(report["revision"] == revision, "Stale connection evidence")
+    checked_file(root, binding.get("storageBinary"), report["testBinarySha256"], "Storage test executable")
+    require(json_digest(reconcile_connections(file.parent)) == json_digest(report),
+            "Connection evidence differs from retained results")
+    return binding["sha256"]
+
+
 def capacity_evidence(binding, root, revision, binary):
     require(isinstance(binding, dict), "Missing candidate capacity evidence")
     path = checked_file(root, binding.get("file"), binding.get("sha256"), "Capacity report")
@@ -317,6 +329,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
     clients = binding["sha256"]
     capacity = capacity_evidence(manifest.get("capacity"), root, revision,
                                  manifest["traces"]["debugBinary"]["sha256"])
+    connections = connection_evidence(manifest.get("connections"), root, revision)
     latest = built
     for key, (fingerprint, status) in checks.items():
         row = rows[key]
@@ -372,6 +385,8 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
             if key in CAPACITY_CHECKS:
                 require(observation.get("capacitySha256") == capacity, f"{key}: disconnected capacity evidence")
                 entry["capacitySha256"] = capacity
+                require(observation.get("connectionsSha256") == connections, f"{key}: disconnected connection evidence")
+                entry["connectionsSha256"] = connections
             if key in DOCUMENT_CHECKS:
                 require(observation.get("documentationSha256") == documentation,
                         f"{key}: disconnected documentation evidence")

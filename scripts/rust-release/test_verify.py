@@ -1,6 +1,7 @@
 import io
 from functools import lru_cache
 import plistlib
+import runpy
 import struct
 import zipfile
 import zlib
@@ -19,7 +20,9 @@ from pathlib import Path
 from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, PACKAGE_SOURCES, ROOT, TARGETS, inspect_archive
 from test_oci import make_container_fixture
 from inventory import REPO, body_digest, compare_live, digest, endpoint
+from connection_evidence import reconcile as reconcile_connections
 from verify import (
+    connection_evidence,
     CAPACITY_CHECKS, DOCUMENT_CHECKS, capacity_evidence, content_digest, documentation_inventory, json_digest, load_register,
     verify_candidate, verify_decision,
 )
@@ -111,6 +114,29 @@ def synthetic_clients(binary):
         """, REVISION, binary], cwd=ROOT))
 
 
+def synthetic_connections(root):
+    fixture = runpy.run_path(str(ROOT / "scripts/rust-reference/connection_fixture.py"))["fixture"]
+    storage = root / "storage-test"
+    storage.write_bytes(b"synthetic storage test")
+    common = dict(cpu="Fixture CPU", os="27", arch="arm64", platform="darwin", clean=True,
+                  revision=REVISION, preflight=False)
+    node = dict(common, engine="node", fixture=False, node="v26", nodeSha256="a"*64, executableSha256="a"*64)
+    rust = dict(common, exitCode=0, testBinarySha256=content_digest(storage))
+    for rate in (1, 10, 100):
+        row, samples = fixture(rate)
+        latency = root / f"native-{rate}.latency.json"
+        write_json(latency, list(samples.values()))
+        write_json(root / f"native-{rate}.json", dict(row, **rust, latencyFile=latency.name,
+                                                      latencyColumns=list(samples)))
+        write_json(root / f"node-{rate}.json", dict(row, **node, samples=samples))
+    recovery = dict(case="recovery", count=60000, verified=60000, uncertain=1, restoreMs=2, peakKiB=10)
+    write_json(root / "node-recovery.json", dict(node, **recovery))
+    write_json(root / "native-recovery.json", dict(rust, **recovery, billedUnits=0, cents=0, bytes=10))
+    file = root / "connections.json"
+    return {"file": file.name, "storageBinary": storage.name,
+            "sha256": write_json(file, reconcile_connections(root))}
+
+
 class CandidateEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -188,6 +214,7 @@ class CandidateEvidence(unittest.TestCase):
             file = self.root / name
             file.write_text(f"Synthetic {name}")
             debug[name] = {"revision": REVISION, "file": name, "sha256": content_digest(file)}
+        connections = synthetic_connections(self.root)
         self.capacity_binary = debug["debugBinary"]["sha256"]
         subprocess.run([
             "node", "--input-type=module", "--eval", """
@@ -247,6 +274,7 @@ class CandidateEvidence(unittest.TestCase):
                     assertion["clientsSha256"] = clients["sha256"]
                 if key in CAPACITY_CHECKS:
                     assertion["capacitySha256"] = capacity["sha256"]
+                    assertion["connectionsSha256"] = connections["sha256"]
                 if key in DOCUMENT_CHECKS:
                     assertion["documentationSha256"] = documentation["sha256"]
                 report[key] = assertion
@@ -272,7 +300,7 @@ class CandidateEvidence(unittest.TestCase):
                 event["proof"] = receipt
         self.valid = {
             "schema": 1, "repository": REPO, "milestone": 24, "revision": REVISION,
-            "mac": mac, "documentation": documentation, "traces": traces, "clients": clients, "capacity": capacity, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
+            "mac": mac, "documentation": documentation, "traces": traces, "clients": clients, "capacity": capacity, "connections": connections, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
         }
         self.key = self.rows[0]["id"]
 
@@ -335,6 +363,27 @@ class CandidateEvidence(unittest.TestCase):
                 change(fixture)
                 with self.assertRaisesRegex(ValueError, reason):
                     self.verify(fixture)
+
+    def test_connections_reject_short_changed_and_incomplete_results(self):
+        binding = self.valid["connections"]
+        for name, field, value, reason in [
+            ("node-10", "preflight", True, "full run mismatch"),
+            ("native-100", "deliveries", 1, "Effect totals"),
+            ("node-1", "revision", "0" * 40, "full run mismatch"),
+            ("native-recovery", "uncertain", 0, "interrupted recovery"),
+            ("node-recovery", "verified", 59999, "interrupted recovery"),
+            ("node-recovery", "restoreMs", 17, "differs from retained"),
+        ]:
+            with self.subTest(name=name, field=field):
+                path = self.root / (name + ".json")
+                data = path.read_bytes()
+                write_json(path, {**json.loads(data), field: value})
+                with self.assertRaisesRegex(ValueError, reason):
+                    connection_evidence(binding, self.root, REVISION)
+                path.write_bytes(data)
+        (self.root / binding["storageBinary"]).write_bytes(b"other")
+        with self.assertRaisesRegex(ValueError, "Storage test executable: evidence bytes changed"):
+            connection_evidence(binding, self.root, REVISION)
 
     def test_capacity_recomputes_every_pair_for_the_traced_binary(self):
         binding = self.valid["capacity"]

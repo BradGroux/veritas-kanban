@@ -338,7 +338,7 @@ After diagnosing a failure, find the case ID and check `missingEngines`. Replace
 
 Use a new output file and append its path to the evidence command. The original failure remains in the report. A single-host retry counts toward a pair only if the original completed stream verified the other host. Discard interrupted streams. Keep different revisions, inventories and host binaries in separate reports.
 
-For connection storage on Darwin, build with `cargo test --release --locked -p veritas-storage --lib --no-run --message-format=json`. Use the executable reported for the veritas_storage test target. Run `python3 scripts/rust-reference/connection-capacity-native.py "$TEST_BINARY" 1 "$evidence/one.json"`. Repeat with 10, 100 and recovery, each with a new output name. Use the same idle host for the reference. Keep the raw latency files with the observer output. The optional `--preflight` checks just 12 requests and cannot establish capacity. Follow the [capacity contract](../../../standalone/CAPACITY.md) for the remaining browser, team and planning workloads.
+For connection storage on Darwin, build with `cargo test --release --locked -p veritas-storage --lib --no-run --message-format=json`. Use the executable reported for the veritas_storage test target. Set `TEST_BINARY` to its absolute path and follow [Compare connection timings](../../../standalone/CAPACITY.md#compare-connection-timings). The two engines need the same idle Darwin host. Save all raw latency files, both restore reports and the storage executable. The optional `--preflight` checks just 12 requests and cannot establish capacity.
 
 ## Check request limits
 

@@ -127,6 +127,9 @@ def main():
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Use the same Darwin host for the native and reference measurements.")
+    root = Path(__file__).resolve().parents[2]
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    clean = not subprocess.check_output(["git", "status", "--porcelain"], cwd=root)
     binary = args.test_binary.resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
         parser.error("Choose the compiled storage test executable.")
@@ -154,8 +157,9 @@ def main():
             report["latencyFile"] = latency.name
     with binary.open("rb") as stream:
         report["testBinarySha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+    report.update(revision=revision, clean=clean, platform=sys.platform)
     report["os"] = platform.release()
-    report["arch"] = platform.machine()
+    report["arch"] = "x64" if platform.machine() == "x86_64" else platform.machine()
     report["cpu"] = subprocess.check_output(
         ["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"], text=True
     ).strip()

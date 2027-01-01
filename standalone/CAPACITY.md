@@ -118,16 +118,20 @@ On the same idle Darwin host, use the [native storage test executable](../docs/v
   : "${TEST_BINARY:?Set TEST_BINARY to the absolute storage test executable path}"
   evidence=$(mktemp -d)
   echo "$evidence"
+  unset VERITAS_TEST_NATIVE
+  cp "$TEST_BINARY" "$evidence/storage-test"
   for rate in 1 10 100; do
     reference="$evidence/node-$rate.json"
     native="$evidence/native-$rate.json"
     VERITAS_CAPACITY_RAW=1 node standalone/test/connection-capacity.js "$rate" > "$reference"
-    python3 scripts/rust-reference/connection-capacity-native.py "$TEST_BINARY" "$rate" "$native"
-    python3 scripts/rust-reference/connection_comparison.py "$reference" "$native" "$rate" > "$evidence/pair-$rate.json"
+    python3 scripts/rust-reference/connection-capacity-native.py "$evidence/storage-test" "$rate" "$native"
   done
+  VERITAS_CAPACITY_RAW=1 node standalone/test/recovery-capacity.js > "$evidence/node-recovery.json"
+  python3 scripts/rust-reference/connection-capacity-native.py "$evidence/storage-test" recovery "$evidence/native-recovery.json"
+  python3 scripts/rust-release/connection_evidence.py "$evidence" > "$evidence/connections.json"
 )
 ```
 
 Keep the native latency files beside the reports. The comparison checks the recorded CPU model, architecture and OS version. Confirm the same physical host separately. It recomputes the 95th percentile and maximum from each series, checks delivery order within each request, and verifies counts, zero charges and the original receipt budget below 2,000 ms at 1 and 10 requests per second. At 100, report the observed latency even though this tier has no receipt budget. The Node process reports its high-water memory mark through load. The native observer samples resident memory during load. Retain both methods in the comparison.
 
-For a short harness check, append `--preflight` to each of the three commands before output redirection. Each engine exercises 12 requests without pacing. The normal comparison rejects those files. Keep the separate recovery-only checks for both hosts.
+For a short harness check, use a fresh directory and append `--preflight` to both drivers for each rate and both recovery commands before output redirection. Inside the loop, compare each short pair with `python3 scripts/rust-reference/connection_comparison.py "$reference" "$native" "$rate" --preflight`. Skip the final release report command. Each engine exercises 12 requests without pacing. The normal comparison rejects those files. Keep the separate recovery-only checks for both hosts.

@@ -8,10 +8,13 @@ import os from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';
 import { connectionRuns } from '../connection-runs.js';
 import { readPrivate, validatePrivate, restorePrivate } from '../private-backup.js';
+import { identify } from '../../scripts/rust-reference/capacity-report.mjs';
 const rate = Number(process.argv[2]);
 assert.ok([1, 10, 100].includes(rate));
 const preflight = process.argv[3] === '--preflight';
 assert.equal(process.argv.length, preflight ? 4 : 3);
+const build = identify('connections', preflight);
+assert.ok(!build.engine || build.engine === 'node', 'Unset VERITAS_TEST_NATIVE for reference storage');
 const seconds = preflight ? 0 : 600,
   count = preflight ? 12 : seconds * rate;
 const dir = mkdtempSync(join(os.tmpdir(), 'veritas-capacity-'));
@@ -125,6 +128,7 @@ try {
   assert.throws(() => db.history(identity), /unavailable/);
   console.log(
     JSON.stringify({
+      ...build,
       case: 'connections',
       preflight,
       rate,
