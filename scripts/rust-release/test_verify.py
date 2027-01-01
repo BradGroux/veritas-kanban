@@ -215,7 +215,7 @@ class CandidateEvidence(unittest.TestCase):
             file.write_text(f"Synthetic {name}")
             debug[name] = {"revision": REVISION, "file": name, "sha256": content_digest(file)}
         connections = synthetic_connections(self.root)
-        self.capacity_binary = debug["debugBinary"]["sha256"]
+        self.capacity_binary = package["binarySha256"]
         subprocess.run([
             "node", "--input-type=module", "--eval", """
             import { capacityFixtures } from './scripts/rust-reference/capacity-fixtures.mjs';
@@ -408,6 +408,8 @@ class CandidateEvidence(unittest.TestCase):
         self.assertEqual(check(), binding["sha256"])
         with self.assertRaisesRegex(ValueError, "different candidate"):
             check("0" * 64)
+        with self.assertRaisesRegex(ValueError, "different candidate"):
+            check(self.valid["traces"]["debugBinary"]["sha256"])
         for log in (self.root / f"{workload}-{engine}.jsonl"
                     for workload in ("team", "planning", "scale") for engine in ("node", "rust")):
             data = log.read_bytes()

@@ -328,7 +328,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
     require(isinstance(binding, dict) and isinstance(binding.get("sha256"), str), "Missing candidate client evidence")
     clients = binding["sha256"]
     capacity = capacity_evidence(manifest.get("capacity"), root, revision,
-                                 manifest["traces"]["debugBinary"]["sha256"])
+                                 native[manifest["traces"]["target"]]["binarySha256"])
     connections = connection_evidence(manifest.get("connections"), root, revision)
     latest = built
     for key, (fingerprint, status) in checks.items():

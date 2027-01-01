@@ -12,7 +12,7 @@ Preflight compares the submitted events again with the current plan, verifies th
 
 ## Check capacity measurements
 
-Follow the [capacity guide](../../../../standalone/CAPACITY.md) with the same debug executable recorded in `traces.debugBinary`. Save `capacity.json` beside all six raw logs. Set `capacity.file` to the report path relative to the evidence directory and `capacity.sha256` to its digest. Include that digest as `capacitySha256` on each of the three #2627 Rust observations and matching proof entries.
+Follow the [capacity guide](../../../../standalone/CAPACITY.md) with the packaged `vk` executable from the Mac host archive selected by `traces.target`. The file in `traces.debugBinary` runs the Swift desktop checks only. Save `capacity.json` beside all six raw logs. Set `capacity.file` to the report path relative to the evidence directory and `capacity.sha256` to its digest. Include that digest as `capacitySha256` on each of the three #2627 Rust observations and matching proof entries.
 
 Preflight recomputes the team, planning and scale reports from the logs. It checks the revision, executable, Node driver, machine details, workload counts and budgets. Short fixture runs cannot qualify. Record the actual host and power settings, review unsupported sizes and explain each refusal.
 

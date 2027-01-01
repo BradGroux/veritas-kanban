@@ -64,7 +64,7 @@ with more simultaneous reviews.
 
 ## Compare the native host
 
-Build the [native preview](../docs/v7/rust/NATIVE.md) and install the standalone test dependencies. Use the same idle host, Node executable, checkout and power settings for both measurements. Record the executable digest, revision and working tree status before each run. Keep the raw output outside the checkout.
+Build the [native package](../packaging/native/RUNTIME.md) and install the standalone test dependencies. Set `VK_CAPACITY_BINARY` to the absolute path of the extracted `vk` executable from the same archive used for [candidate traces](../docs/v7/rust/release/README.md#bind-the-native-comparison). Use the same idle host, Node executable, checkout and power settings for both measurements. Record the executable digest, revision and working tree status before each run. Keep the raw output outside the checkout.
 
 From the repository root, run the reference and native measurements separately. Remove `VERITAS_TEST_NATIVE` for the reference runs. A test driver still uses Node to send requests. The native server and stdio workers run with an empty executable search path.
 
@@ -72,6 +72,9 @@ From the repository root, run the reference and native measurements separately. 
 (
   set -e
   umask 077
+  : "${VK_CAPACITY_BINARY:?Set the absolute path of the packaged vk executable}"
+  case "$VK_CAPACITY_BINARY" in /*) ;; *) exit 1 ;; esac
+  test -f "$VK_CAPACITY_BINARY" && test -x "$VK_CAPACITY_BINARY" || exit 1
   evidence=$(mktemp -d "${TMPDIR:-/tmp}/vk-capacity.XXXXXXXXXX")
   echo "$evidence"
   export VERITAS_CAPACITY_RAW=1
@@ -79,7 +82,7 @@ From the repository root, run the reference and native measurements separately. 
   (cd standalone && node test/capacity.js) > "$evidence/team-node.jsonl"
   (cd standalone && node test/planning-capacity.js) > "$evidence/planning-node.jsonl"
   node scripts/rust-reference/scale.mjs --reference > "$evidence/scale-node.jsonl"
-  export VERITAS_TEST_NATIVE="$PWD/target/debug/vk"
+  export VERITAS_TEST_NATIVE="$VK_CAPACITY_BINARY"
   (cd standalone && node test/capacity.js) > "$evidence/team-rust.jsonl"
   (cd standalone && node test/planning-capacity.js) > "$evidence/planning-rust.jsonl"
   node scripts/rust-reference/scale.mjs "$VERITAS_TEST_NATIVE" > "$evidence/scale-rust.jsonl"
