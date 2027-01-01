@@ -111,20 +111,20 @@ pub(super) async fn update(
     headers: HeaderMap,
     body: Input,
 ) -> Reply {
-    let (who, input) = caller(&preview, &headers, body).await?;
+    const ADMIN_REQUIRED: ApiError =
+        ApiError(StatusCode::FORBIDDEN, "Workspace administrator required.");
+    let (who, input) = caller_with_denial(&preview, &headers, body, ADMIN_REQUIRED).await?;
     if !team(&who) || !matches!(who.principal.role, MemberRole::Owner | MemberRole::Admin) {
-        return Err(ApiError(
-            StatusCode::FORBIDDEN,
-            "Workspace model settings unavailable.",
-        ));
+        return Err(ADMIN_REQUIRED);
     }
     let configured = configured(&preview.providers);
     if configured.is_empty() {
-        return Err(ApiError(StatusCode::CONFLICT, "Provider unavailable."));
+        return Err(ADMIN_REQUIRED);
     }
-    preview
-        .auth
-        .host_limit(&format!("chat-workspace-models:{}", who.principal.actor), 20)?;
+    preview.auth.host_limit(
+        &format!("chat-workspace-models:{}", who.principal.actor),
+        20,
+    )?;
     let policy = current(&preview.store, &who).await?;
     if input["revision"].as_str() != Some(&configuration_revision(policy.revision, &configured)) {
         return Err(CHANGED);

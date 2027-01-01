@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { expect, privateKey, workspaceFixture } from './identity-support.mjs';
+import { openLive } from './live-support.mjs';
+import { expect, privateKey, withDeadline, workspaceFixture } from './identity-support.mjs';
 
 const local = { remote: false };
 const title = 'Review the local live journal';
@@ -15,6 +16,17 @@ const select = (events) =>
 async function compare(directory, tag, binary) {
   const source = await workspaceFixture(directory, tag, binary);
   const restored = await workspaceFixture(directory, tag + '-restore', binary);
+  const sockets = new Set();
+  const subscribe = async (host, client, workspace, status = 101) => {
+    const live = openLive(host.origin, workspace, {
+      Origin: host.origin,
+      Cookie: client.session.cookie,
+    });
+    sockets.add(live.socket);
+    assert.equal(await live.result, status);
+    if (status === 101) await live.frame((frame) => 'revision' in frame);
+    return live;
+  };
   const call = async (client, route, body, status = 200, headers = {}) =>
     expect(await client.call(route, body, { ...local, headers }), status, route);
   try {
@@ -89,11 +101,19 @@ async function compare(directory, tag, binary) {
         tasks: [{ ...current.shared.tasks[0], title: next }],
       });
     }
+    const connected = await subscribe(source, owner, workspace);
     const first = await revise('First committed update');
+    await connected.frame((frame) => frame.revision === first.revision);
     assert.equal((await source.stop('SIGKILL')).signal, 'SIGKILL');
     await source.start({ teamMode: false });
+    await withDeadline(connected.closed, 'restart drops previous transport');
+    const rejoined = await subscribe(source, owner, workspace);
+    assert.equal(rejoined.frames[0].revision, first.revision);
     assert.equal((await call(peer, 'state')).shared.tasks[0].title, 'First committed update');
     const final = await revise('Second committed update');
+    await rejoined.frame((frame) => frame.revision === final.revision);
+    rejoined.socket.close();
+    await withDeadline(rejoined.closed, 'close before backup');
 
     const recovered = await Promise.all(
       clients.map(async (client, index) => {
@@ -145,6 +165,7 @@ async function compare(directory, tag, binary) {
     assert.equal(reset.code, 0);
     const code = await privateKey(restored, reset.body.keyFile);
     await restored.start({ teamMode: false });
+    await subscribe(restored, owner, workspace, 403);
     const stale = restored.client(owner.session);
     await call(stale, cachedRoute, undefined, 401, { 'If-None-Match': cached.headers.etag });
     const recoveredOwner = restored.client();
@@ -155,6 +176,7 @@ async function compare(directory, tag, binary) {
       password: 'Fictional replacement feed phrase 463',
     });
     assert.equal(recoveredOwner.session.actor, ownerID);
+    const restoredLive = await subscribe(restored, recoveredOwner, workspace);
     for (const position of [cursors[0], recovered[0]]) {
       const expired = await call(
         recoveredOwner,
@@ -165,6 +187,9 @@ async function compare(directory, tag, binary) {
       assert.equal(expired.error, 'Expired change cursor. Read the workspace again.');
     }
     const refreshed = await call(recoveredOwner, 'state');
+    assert.equal(restoredLive.frames[0].revision, refreshed.revision);
+    restoredLive.socket.close();
+    await withDeadline(restoredLive.closed, 'close restored subscription');
     assert.equal(refreshed.workspace, workspace);
     assert.equal(refreshed.shared.tasks[0].title, 'Second committed update');
     assert.equal(refreshed.prefs.taskDraft.title, privateDraft);
@@ -185,6 +210,7 @@ async function compare(directory, tag, binary) {
         ' PASS two sessions, crash restart, ordered cursor resume, conditional read, genuine restore epoch and retained draft'
     );
   } finally {
+    for (const socket of sockets) socket.terminate();
     await Promise.all([source.stop(), restored.stop()]);
   }
 }

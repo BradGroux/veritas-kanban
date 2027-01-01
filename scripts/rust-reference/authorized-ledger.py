@@ -117,6 +117,14 @@ EDIT_DENIALS = {"/api/tasks", "/api/assignments", "/api/links", "/api/room"}
 REVOKED_READS = {"/api/state", "/api/operations", "/api/changes", "/api/connections/capabilities"}
 MACHINE = runpy.run_path(str(HERE / "authorized-grants.py"))
 SCOPED_ROLES = runpy.run_path(str(HERE / "authorized-roles.py"))
+BOARD = runpy.run_path(str(HERE / "authorized-board.py"))
+LOCAL_AGENT = runpy.run_path(str(HERE / "authorized-local-agent.py"))
+CHAT_CASES = frozenset(json.loads((HERE / "authorized-chat.json").read_text()))
+ACCOUNTS = runpy.run_path(str(HERE / "authorized-accounts.py"))
+PROPOSALS = runpy.run_path(str(HERE / "authorized-proposals.py"))
+FEED = runpy.run_path(str(HERE / "authorized-feed.py"))
+READERS = runpy.run_path(str(HERE / "authorized-readers.py"))
+HOSTS = runpy.run_path(str(HERE / "authorized-hosts.py"))
 RATE = runpy.run_path(str(HERE / "authorized-rate.py"))
 
 
@@ -126,16 +134,40 @@ def body_case(case, route_row):
             and BODIES["supported"](case, route_row))
 
 
+def javascript_fixture(case):
+    route, actor, scene = (case[name] for name in ("route", "actor", "scenario"))
+    if case_key(route, actor, scene) in CHAT_CASES:
+        return "authorized-chat.mjs"
+    if route == "POST /api/agent/monitor" and (
+        actor in ROLES[1:] and scene == "role-denied"
+        or actor == "owner" and scene in {"rate-boundary", "rate-over", "unavailable-dependency"}
+    ):
+        return "authorized-monitor.mjs"
+    if (actor in ROLES[1:] and scene == "valid"
+            and route in {"POST /api/agent/" + part for part in ("controls", "launch", "status", "cancel")}):
+        return "authorized-agents.mjs"
+    if actor == "team-owner":
+        return "authorized-team.mjs"
+    return None
+
+
 def collectible_case(case, route_row):
     route, actor, scenario = (case[name] for name in ("route", "actor", "scenario"))
     kind = route_row["kind"]
     path = route.split(" ", 1)[1]
+    if actor != "team-owner" and javascript_fixture(case):
+        return True
+    if BOARD["supported"](case) or LOCAL_AGENT["supported"](case):
+        return True
+    if route == "GET /health" and scenario == "store-unavailable":
+        return True
     if actor != "anonymous" and path in HOST_ACTIONS:
-        return False
+        return HOSTS["supported"](case) or (actor == "team-owner" and scenario == "team-scope")
     if actor == "team-owner":
         return scenario in {"team-scope", "team-cookie", "team-denied"}
     if (MACHINE["collectible"](case, path) or SCOPED_ROLES["supported"](case)
-            or RATE["supported"](case)):
+            or RATE["supported"](case) or READERS["supported"](case) or FEED["supported"](case)
+            or PROPOSALS["supported"](case) or ACCOUNTS["supported"](case)):
         return True
     if actor in ROLES and (route_row["auth"] in SESSION_AUTH or path == "/api/native/jobs"):
         if scenario == "valid" and path in PEER_READS | ROLE_OPERATIONS | {"/api/logout"}:
@@ -174,7 +206,7 @@ def collectible_case(case, route_row):
                     route in TRANSIENT_READS)
         return (scenario == "valid" and route in TRANSIENT_READS or
                 scenario == "upgrade" and kind == "websocket" or
-                scenario == "public" and kind == "http-fallback")
+                scenario == "public" and kind in {"http-fallback", "retired"})
     if actor == "reader-grant":
         if route == "POST /api/history":
             return scenario == "wrong-credential-class"
@@ -292,7 +324,17 @@ def route_cases(row, policy):
             if path in OWNER | ADMIN and not owner_allowed(path, role):
                 add(role, "role-denied", "denial")
             else:
-                add(role, "valid", "positive")
+                # A well-formed request can still require a more privileged role.
+                restricted = (
+                    path == "/api/defaultAgent" and role != "owner"
+                    or path == "/api/reviews" and role == "viewer"
+                    or role in {"viewer", "reviewer"} and path in {
+                        "/api/restore-field", "/api/workflow/runs", "/api/agent/controls",
+                        "/api/agent/launch", "/api/agent/status", "/api/agent/cancel",
+                        "/api/chat/connection", "/api/chat/oauth",
+                    }
+                )
+                add(role, "valid", "denial" if restricted else "positive", 403 if restricted else None)
                 if path in SCOPED and (role != "owner" or path in {"/api/agent/status", "/api/agent/cancel", "/api/chat/oauth", "/api/chat/connection"}):
                     add(role, "scoped-denied", "denial")
             add(role, "foreign-workspace", "denial", 404 if auth != "origin-only" or path in {"/api/state", "/api/personal"} else None)
@@ -385,7 +427,10 @@ def route_cases(row, policy):
             expected = None if status == "default" else int(status)
             # The published response describes operation-specific evidence,
             # so an unrelated anonymous 403 cannot satisfy the obligation.
-            add(origin_actor if path != "/api/changes" else "reader-grant",
+            reader = path == "/api/changes" or (
+                path == "/api/connections/capabilities" and status in {"403", "429"}
+            )
+            add("reader-grant" if reader else origin_actor,
                 "published-" + status, "protocol", expected)
 
     return result
@@ -550,7 +595,11 @@ def build_plan(inventory_path=INVENTORY, bindings_path=BINDINGS):
         name: {"sha256": digest((HERE / name).read_bytes()), "engines": ["node", "native"]}
         for name in ("routes.py", "authorized-collect.py", "authorized-grants.py",
                      "authorized-bodies.py", "authorized-roles.py", "authorized-team.mjs", "identity-support.mjs",
-                     "authorized-rate.py")
+                     "authorized-rate.py", "authorized-hosts.py", "authorized-readers.py", "authorized-feed.py",
+                     "authorized-proposals.py", "authorized-accounts.py", "live-support.mjs",
+                     "authorized-agents.mjs", "authorized-chat.mjs", "authorized-chat.json",
+                     "authorized-monitor.mjs", "authorized-board.py", "authorized-local-agent.py",
+                     "network.mjs")
     }
     for row in inventory["routes"]:
         route = key(row)

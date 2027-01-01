@@ -22,6 +22,7 @@ const UNAVAILABLE_AGENT: ApiError = ApiError(
     StatusCode::SERVICE_UNAVAILABLE,
     "No local agent configured.",
 );
+const LOCAL_OWNER: ApiError = ApiError(StatusCode::FORBIDDEN, "Local owner required.");
 const AGENT_ACCESS: ApiError = ApiError(
     StatusCode::FORBIDDEN,
     "Agent access is unavailable for this account.",
@@ -455,7 +456,10 @@ pub(super) fn routes() -> Router<Preview> {
         .route("/api/chat/workspace-models", post(models::update))
         .route("/api/chat/connection", post(connections::connection))
         .route("/api/chat/oauth", post(connections::oauth))
-        .route("/chat/oauth/google", get(connections::callback))
+        .route(
+            "/chat/oauth/google",
+            get(connections::callback).head(wrong_method),
+        )
         .route("/api/pi/check", post(pi_adapter::check))
         .route("/api/agent/monitor", post(rex_adapter::monitor))
 }
@@ -582,6 +586,15 @@ async fn caller(
     headers: &HeaderMap,
     body: Input,
 ) -> Result<(Caller, Value), ApiError> {
+    caller_with_denial(preview, headers, body, AGENT_ACCESS).await
+}
+
+async fn caller_with_denial(
+    preview: &Preview,
+    headers: &HeaderMap,
+    body: Input,
+    denial: ApiError,
+) -> Result<(Caller, Value), ApiError> {
     let workspace = validate_request(preview, headers).await?;
     let data = input(body, workspace, preview.save_limit)?;
     if serde_json::to_vec(&data).map_err(|_| INVALID)?.len() > BODY_LIMIT {
@@ -594,7 +607,7 @@ async fn caller(
     let store = preview.store.clone();
     let team = database(move || store.preview_team()).await?.is_some();
     if !allows(&actor, team) || (!team && remote(preview, headers)) {
-        return Err(AGENT_ACCESS);
+        return Err(denial);
     }
     let role = member_role(&actor)?;
     let session = browser_id(&preview.store, workspace, actor.id, &hash).await?;
@@ -659,7 +672,10 @@ fn model_revision(engine: &str, policy: &storage::ApprovedModels) -> i64 {
 }
 
 async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
-    let (who, input) = caller(&preview, &headers, body).await?;
+    let (who, input) = caller_with_denial(&preview, &headers, body, LOCAL_OWNER).await?;
+    if !team(&who) && preview.providers.engines(false).is_empty() {
+        return Err(LOCAL_OWNER);
+    }
     if input["action"] != "preview" {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
@@ -758,10 +774,31 @@ async fn launch(State(preview): State<Preview>, headers: HeaderMap, body: Input)
     Ok(Json(json!(start(&preview, who, input).await?.1)))
 }
 
+fn reply_only_engine(input: &Value) -> Option<&str> {
+    let fields = input.as_object()?;
+    let engine = fields.get("engine")?.as_str()?;
+    (fields.len() == 2
+        && fields.get("messages")?.is_array()
+        && matches!(engine, "Veritas" | "My harness"))
+    .then_some(engine)
+}
+
 async fn legacy(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
     let (who, mut input) = caller(&preview, &headers, body).await?;
     if team(&who) {
         return Err(AGENT_ACCESS);
+    }
+    // Original reply-only clients send just an engine and messages. Resolve
+    // that explicit local choice against the process-bound loopback adapter.
+    // Never supply a missing review for task, team, private or Pi requests.
+    if let Some(engine) = reply_only_engine(&input)
+        && let Some(backend @ Backend::Loopback(_)) = preview.providers.selected(&who, engine)
+    {
+        let revision = preview
+            .providers
+            .revision(who.principal, engine, &backend, 0);
+        input["providerRevision"] = json!(revision);
+        input["previewRevision"] = json!(0);
     }
     if input["requestId"].is_null() {
         input["requestId"] = json!(Uuid::new_v4());
@@ -1188,4 +1225,36 @@ pub(super) async fn provider_db<T: Send + 'static>(
             storage::Error::Conflict(reason) => ApiError(StatusCode::CONFLICT, reason),
             storage::Error::Quota(reason) => ApiError(StatusCode::TOO_MANY_REQUESTS, reason),
         })
+}
+
+#[cfg(test)]
+mod reply_only_tests {
+    use super::*;
+
+    #[test]
+    fn only_original_local_requests_can_use_reply_only_defaults() {
+        for engine in ["Veritas", "My harness"] {
+            let original =
+                json!({"engine": engine, "messages": [{"role": "user", "content": "Hi"}]});
+            assert_eq!(reply_only_engine(&original), Some(engine));
+            for key in [
+                "providerRevision",
+                "previewRevision",
+                "task",
+                "requestId",
+                "threadId",
+                "mode",
+            ] {
+                let mut extended = original.clone();
+                extended[key] = Value::Null;
+                assert_eq!(reply_only_engine(&extended), None);
+            }
+        }
+        for engine in ["Pi", "Workspace model", "Gemini", ""] {
+            assert_eq!(
+                reply_only_engine(&json!({"engine":engine,"messages":[]})),
+                None
+            );
+        }
+    }
 }

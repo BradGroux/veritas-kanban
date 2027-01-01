@@ -110,9 +110,9 @@ pub(super) async fn check(
     headers: HeaderMap,
     body: Input,
 ) -> Reply {
-    let (who, input) = caller(&preview, &headers, body).await?;
+    let (who, input) = caller_with_denial(&preview, &headers, body, LOCAL_OWNER).await?;
     if team(&who) || who.remote || who.principal.role != MemberRole::Owner {
-        return Err(ApiError(StatusCode::FORBIDDEN, "Local owner required."));
+        return Err(LOCAL_OWNER);
     }
     if !input.as_object().is_some_and(serde_json::Map::is_empty) {
         return Err(ApiError(

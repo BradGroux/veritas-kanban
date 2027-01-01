@@ -107,7 +107,7 @@ pub(super) async fn monitor(
     headers: HeaderMap,
     body: Input,
 ) -> Reply {
-    let (who, input) = caller(&preview, &headers, body).await?;
+    let (who, input) = caller_with_denial(&preview, &headers, body, MISSING_VIEW).await?;
     if team(&who)
         || who.remote
         || !preview.providers.rex_available()

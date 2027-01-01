@@ -531,9 +531,19 @@ pub(super) async fn resolve_commit(
     )
     .await
     .map_err(|_| unavailable)?;
-    let committed = string(checked(timestamp, unavailable)?, unavailable)?
-        .trim_end()
-        .to_owned();
+    let committed = commit_time(string(checked(timestamp, unavailable)?, unavailable)?.trim_end())?;
+    Ok(GitCommit {
+        revision,
+        committed,
+    })
+}
+
+fn commit_time(raw: &str) -> Result<String, Error> {
+    // Git versions differ on the UTC spelling. The stored evidence uses a numeric offset.
+    let committed = match raw.strip_suffix('Z') {
+        Some(local) if local.len() == 19 => format!("{local}+00:00"),
+        _ => raw.to_owned(),
+    };
     let bytes = committed.as_bytes();
     if bytes.len() != 25
         || !bytes.iter().enumerate().all(|(i, byte)| match i {
@@ -546,10 +556,7 @@ pub(super) async fn resolve_commit(
     {
         return Err(Error::CommitTimeUnavailable);
     }
-    Ok(GitCommit {
-        revision,
-        committed,
-    })
+    Ok(committed)
 }
 
 fn classify_objects(text: &str) -> Result<&str, Error> {
@@ -567,6 +574,20 @@ fn classify_objects(text: &str) -> Result<&str, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn git_utc_spelling_preserves_the_stored_offset_format() {
+        for zone in ["Z", "+00:00", "-06:00", "+05:30"] {
+            let expected = if zone == "Z" { "+00:00" } else { zone };
+            assert_eq!(
+                commit_time(&format!("2025-01-06T01:02:03{zone}")).unwrap(),
+                format!("2025-01-06T01:02:03{expected}")
+            );
+        }
+        for suffix in ["", "z", "ZZ", "+00:00Z", "+0000"] {
+            assert!(commit_time(&format!("2025-01-06T01:02:03{suffix}")).is_err());
+        }
+    }
+
     #[test]
     fn a_disambiguation_response_must_identify_exactly_one_object() {
         let one = "1111111111111111111111111111111111111111";

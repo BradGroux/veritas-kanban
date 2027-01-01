@@ -161,13 +161,7 @@
         }
       },
       "owner-empty /api/agent/controls": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Agent controls unavailable.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Local owner required.",
@@ -251,13 +245,7 @@
         }
       },
       "owner-empty /api/chat/workspace-models": {
-        "native": {
-          "Cache-Control": "no-store",
-          "Content-Type": "application/json",
-          "error": "Workspace model settings unavailable.",
-          "status": 403
-        },
-        "reference": {
+        "both": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Workspace administrator required.",
@@ -899,7 +887,7 @@
         }
       }
     },
-    "nativeBinarySha256": "b7cd25bb05c06ff1936a1d3c6fc18cb3b13e1c32dc564870f0e7f9dee413a8dc",
+    "nativeBinarySha256": "8c5c2d8fea79b9294d7fdb4aebbec3711512d962cad2d80a6de10fe53e7cae75",
     "perRoute": {
       "GET /": {
         "both": {
@@ -1761,8 +1749,8 @@
           },
           "HEAD": {
             "Cache-Control": "no-store",
-            "Location": "/#provider-error",
-            "status": 303
+            "Content-Type": "application/json",
+            "status": 404
           },
           "OPTIONS": {
             "Allow": "GET,HEAD",
@@ -7665,7 +7653,7 @@
       "method": "POST",
       "native": {
         "handler": "legacy",
-        "source": "crates/veritas-api/src/task/providers.rs:450",
+        "source": "crates/veritas-api/src/task/providers.rs:451",
         "state": "mapped"
       },
       "path": "/api/agent",
@@ -7709,7 +7697,7 @@
       "method": "POST",
       "native": {
         "handler": "cancel",
-        "source": "crates/veritas-api/src/task/providers.rs:454",
+        "source": "crates/veritas-api/src/task/providers.rs:455",
         "state": "mapped"
       },
       "path": "/api/agent/cancel",
@@ -7753,7 +7741,7 @@
       "method": "POST",
       "native": {
         "handler": "controls",
-        "source": "crates/veritas-api/src/task/providers.rs:451",
+        "source": "crates/veritas-api/src/task/providers.rs:452",
         "state": "mapped"
       },
       "path": "/api/agent/controls",
@@ -7797,7 +7785,7 @@
       "method": "POST",
       "native": {
         "handler": "launch",
-        "source": "crates/veritas-api/src/task/providers.rs:452",
+        "source": "crates/veritas-api/src/task/providers.rs:453",
         "state": "mapped"
       },
       "path": "/api/agent/launch",
@@ -7820,7 +7808,7 @@
       "method": "POST",
       "native": {
         "handler": "rex_adapter::monitor",
-        "source": "crates/veritas-api/src/task/providers.rs:460",
+        "source": "crates/veritas-api/src/task/providers.rs:464",
         "state": "mapped"
       },
       "path": "/api/agent/monitor",
@@ -7847,7 +7835,7 @@
       "method": "POST",
       "native": {
         "handler": "status",
-        "source": "crates/veritas-api/src/task/providers.rs:453",
+        "source": "crates/veritas-api/src/task/providers.rs:454",
         "state": "mapped"
       },
       "path": "/api/agent/status",
@@ -7933,7 +7921,7 @@
       "method": "POST",
       "native": {
         "handler": "authorize",
-        "source": "crates/veritas-api/src/task.rs:363",
+        "source": "crates/veritas-api/src/task.rs:366",
         "state": "mapped"
       },
       "path": "/api/automation/{task}/complete",
@@ -8046,7 +8034,7 @@
       "method": "POST",
       "native": {
         "handler": "connections::connection",
-        "source": "crates/veritas-api/src/task/providers.rs:456",
+        "source": "crates/veritas-api/src/task/providers.rs:457",
         "state": "mapped"
       },
       "path": "/api/chat/connection",
@@ -8069,7 +8057,7 @@
       "method": "POST",
       "native": {
         "handler": "connections::oauth",
-        "source": "crates/veritas-api/src/task/providers.rs:457",
+        "source": "crates/veritas-api/src/task/providers.rs:458",
         "state": "mapped"
       },
       "path": "/api/chat/oauth",
@@ -8095,7 +8083,7 @@
       "method": "POST",
       "native": {
         "handler": "models::update",
-        "source": "crates/veritas-api/src/task/providers.rs:455",
+        "source": "crates/veritas-api/src/task/providers.rs:456",
         "state": "mapped"
       },
       "path": "/api/chat/workspace-models",
@@ -9453,7 +9441,7 @@
       "method": "POST",
       "native": {
         "handler": "pi_adapter::check",
-        "source": "crates/veritas-api/src/task/providers.rs:459",
+        "source": "crates/veritas-api/src/task/providers.rs:463",
         "state": "mapped"
       },
       "path": "/api/pi/check",
@@ -10296,7 +10284,7 @@
       "method": "GET",
       "native": {
         "handler": "connections::callback",
-        "source": "crates/veritas-api/src/task/providers.rs:458",
+        "source": "crates/veritas-api/src/task/providers.rs:459",
         "state": "mapped"
       },
       "path": "/chat/oauth/google",

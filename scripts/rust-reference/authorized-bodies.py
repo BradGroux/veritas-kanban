@@ -16,6 +16,8 @@ MACHINE = {"caller-grant", "reviewer-grant", "worker-grant"}
 
 
 def supported(case, row):
+    if case["scenario"] == "published-413":
+        return case["route"] == "POST /api/connections/caller" and case["actor"] == "caller-grant"
     if case["scenario"] not in SCENARIOS or case["actual_method"] != "POST":
         return False
     if case["scenario"] in CONFIGURED:
@@ -64,6 +66,8 @@ def probe(port, path, headers, scene, budget):
 
 def exercise(fixture, case, row):
     scene, actor = case["scenario"], case["actor"]
+    if scene == "published-413":
+        scene = "body-over"
     path = row.get("example", row["path"])
     budget = BUDGET[(row.get("reference") or {}).get("body")]
     if scene in CONFIGURED and actor != "anonymous":

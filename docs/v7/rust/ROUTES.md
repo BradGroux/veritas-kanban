@@ -17,16 +17,17 @@ python3 scripts/rust-reference/authorized-ledger.py > "$VK_PRIVATE_EVIDENCE/auth
 
 Run these commands from the repository root. Use the complete ledger to filter
 by route, actual method, actor, scenario or category. The historical inventory
-has status observations for 988 cases. The fixture registry binds 190 cases to
+has status observations for 988 cases. The fixture registry binds 199 cases to
 existing assertions. It records the source SHA-256 and preserves the engine
-scope of each fixture. The loopback collector supports 3,266 cases by default
-and four optional WASM asset cases. The summary identifies the 330 obligations
-that still need an automatic or named fixture.
+scope of each fixture. The loopback collector supports 3,595 cases by default
+and four optional WASM asset cases. All 3,659 cases now have a source
+binding or an automatic check. The two sets overlap. Sixty cases rely on
+named fixtures alone. A source binding does not prove a passing run.
 
 An empty owner request is a dispatch and validation probe. An HTTP 200 there
 does not prove the operation worked with valid input. A synthetic credential
 string likewise cannot prove that an issued grant was rejected. A saved status
-does not satisfy a current case. The 17 differing historical observations are
+does not satisfy a current case. The 16 differing historical observations are
 leads for the next comparison. They include native additions, and some may
 already have changed since the recorded executable.
 
@@ -75,7 +76,7 @@ already have changed since the recorded executable.
    case manifest to select retained tests. Some source bindings cover one
    engine. Keep the counterpart open until the same assertion runs on the other
    engine. These fixtures do not emit ledger records automatically.
-4. Add parameterized fixtures for the remaining roles, actions and limits.
+4. Check the paired results for each role, action and limit.
    Exercise accepted and denied operations with valid fixtures for that
    operation. A real grant case should use a grant issued inside the fixture.
    For inclusive byte limits, run the exact-size and over-limit inputs on the
@@ -104,9 +105,24 @@ already have changed since the recorded executable.
 Use `--list` to see the automatic case IDs without starting any processes.
 Repeat `--route` for a route smoke run or `--case` for specific operations.
 Include `--wasm-enabled` when checking
-a candidate that embeds the optional Personal core. The collector leaves
-authenticated status or operations for Tailscale, Git, Pi, and backups to
-dedicated synthetic fixtures.
+a candidate that embeds the optional Personal core. Run the complete collector
+on macOS with Git, OpenSSL and the standalone dependencies installed. The
+private team, Chat and host checks use macOS process restrictions. Use
+`--case` to run a supported subset on another platform.
+
+A `valid` request has a well-formed payload. Read `category` and
+`expect_status` before interpreting it. For example, a viewer can send a
+well-formed launch request but must receive 403. The team fixture holds a
+fictional model request open, checks who can read and cancel it, then verifies
+the terminal status and the number of calls. Other fixtures check that a
+HEAD request cannot use a Google consent link and that a proposal stays
+pending without changing the board. The local availability check moves only
+a disposable store, expects 503, restores the directory and checks recovery.
+
+The WebSocket fixtures cover role changes, a rejected attempt to change the
+owner's fixed role, a paused client, reconnection after a crash and invalid
+cursors following restore. A paused client proves another session can keep
+working. Sustained backpressure still needs the separate capacity run.
 
 ```sh
 python3 scripts/rust-reference/authorized-collect.py --list
@@ -148,8 +164,12 @@ submit, agent launch, and handoff share a 20-attempt budget per actor. The
 fixture interleaves those routes and uses a nonexistent task and a loopback
 sentinel. Team checks use fictional settings. They disconnect local state
 or update the approval list without following a Google sign-in link or
-submitting to a model. Git, Pi, Rex monitor, and Tailscale rate cases need
-separate host fixtures.
+submitting to a model. The collector routes Git, Pi, Rex and Tailscale to
+separate fixtures. Git runs against disposable commits. Pi and Rex use inert
+programs. The reference Rex host runs its own Git sandbox, so it cannot run
+inside a second macOS sandbox. The fixture checks that no terminal command
+or model request occurs. Tailscale discovery and execution are blocked on
+the test host. Connected Tailscale behavior needs separate evidence.
 
 ```sh
 python3 scripts/rust-reference/authorized-collect.py \

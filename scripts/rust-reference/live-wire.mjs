@@ -222,9 +222,39 @@ async function check(temp, tag, binary) {
     const viewer = start(state.workspace, { Cookie: member.session.cookie });
     assert.equal(await viewer.result, 101);
     await viewer.frame((value) => 'revision' in value);
+    // Every role change ends the old subscription, even a promotion.
+    let current = viewer;
+    for (const [previous, role] of [
+      ['viewer', 'reviewer'],
+      ['reviewer', 'admin'],
+      ['admin', 'viewer'],
+    ]) {
+      expect(
+        await owner.call('role', { id: member.session.actor, previous, role }, local),
+        200,
+        previous + ' to ' + role
+      );
+      assert.deepEqual(await withDeadline(current.closed, previous + ' subscription ends'), {
+        code: 4403,
+        reason: 'Access changed',
+      });
+      current = start(state.workspace, { Cookie: member.session.cookie });
+      assert.equal(await current.result, 101, role + ' reconnects');
+      await current.frame((frame) => 'revision' in frame);
+    }
+    // The owner role is fixed. A rejected self-demotion must keep the owner socket alive.
+    expect(
+      await owner.call(
+        'role',
+        { id: owner.session.actor, previous: 'owner', role: 'member' },
+        local
+      ),
+      400,
+      'owner role cannot change'
+    );
     const oldCookie = member.session.cookie;
     expect(await member.call('logout', {}, local), 200, 'viewer logout');
-    assert.deepEqual(await withDeadline(viewer.closed, 'signed-out viewer closes'), {
+    assert.deepEqual(await withDeadline(current.closed, 'signed-out viewer closes'), {
       code: 4401,
       reason: 'Sign in again',
     });
@@ -235,6 +265,10 @@ async function check(temp, tag, binary) {
       200,
       'owner stays signed in'
     );
+    const slow = start(state.workspace);
+    assert.equal(await slow.result, 101);
+    await slow.frame((frame) => 'revision' in frame);
+    slow.socket.pause();
     const edited = expect(
       await owner.call(
         'save',
@@ -259,6 +293,12 @@ async function check(temp, tag, binary) {
     );
     assert.equal(
       (await accepted.frame((value) => value.revision === edited.revision)).version,
+      edited.version
+    );
+    assert.ok(!slow.frames.some((frame) => frame.revision === edited.revision));
+    slow.socket.resume();
+    assert.equal(
+      (await slow.frame((frame) => frame.revision === edited.revision)).version,
       edited.version
     );
     return { slashSuffix, version8, version12, invalidKey, postUpgrade, payloadLimit };

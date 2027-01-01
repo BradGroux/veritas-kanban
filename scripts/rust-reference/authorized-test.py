@@ -23,6 +23,33 @@ def observation(case=CASE, engine="node", status=403, contract=True, fixture="au
 
 
 class AuthorizedLedgerTest(unittest.TestCase):
+    def test_every_obligation_has_a_runner_or_a_named_assertion(self):
+        automatic = PLAN["collectorCases"]
+        unbound = [slug for slug, case in PLAN["cases"].items()
+                   if slug not in automatic and not case["fixtures"]]
+        self.assertEqual(unbound, [])
+        for name in ("authorized-accounts.py", "authorized-board.py", "authorized-proposals.py",
+                     "authorized-chat.json", "authorized-agents.mjs", "authorized-monitor.mjs",
+                     "authorized-hosts.py", "authorized-readers.py", "authorized-feed.py",
+                     "authorized-local-agent.py", "live-support.mjs", "network.mjs"):
+            self.assertIn(name, PLAN["fixtures"])
+
+    def test_private_javascript_cases_are_distinct_and_complete(self):
+        batches = {}
+        for slug, case in PLAN["cases"].items():
+            script = LEDGER["javascript_fixture"](case)
+            if script:
+                self.assertIn(slug, PLAN["collectorCases"])
+                batches.setdefault(script, set()).add(slug)
+        self.assertEqual(batches["authorized-chat.mjs"], LEDGER["CHAT_CASES"])
+        self.assertEqual(len(batches["authorized-monitor.mjs"]), 7)
+        self.assertEqual(len(batches["authorized-agents.mjs"]), 16)
+        for actor in ("reviewer", "viewer"):
+            for route in ("agent/launch", "agent/status", "agent/cancel", "agent/controls",
+                          "defaultAgent", "restore-field", "workflow/runs", "chat/connection", "chat/oauth"):
+                case = PLAN["cases"][f"POST /api/{route}|{actor}|valid"]
+                self.assertEqual((case["category"], case["expect_status"]), ("denial", 403))
+
     def setUp(self):
         self.plan = LEDGER["build_plan"]()
         self.directory = TemporaryDirectory()
@@ -74,7 +101,7 @@ class AuthorizedLedgerTest(unittest.TestCase):
         self.assertEqual(report["counts"]["dispositions"],
                          {"pending": len(self.plan["cases"])})
         self.assertGreater(report["counts"]["historicalCases"], 0)
-        self.assertGreater(report["counts"]["unboundCases"], 0)
+        self.assertEqual(report["counts"]["unboundCases"], 0)
         serialized = json.dumps(report)
         self.assertNotIn("Fictional route passphrase", serialized)
         self.assertNotIn("historyWrongActor\":", serialized)

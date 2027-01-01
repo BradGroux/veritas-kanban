@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { backupWorkspace } from "../store.js";
 import { resolveCommit } from "../git-evidence.js";
 
-function repository(t) {
+function repository(t, committed = "2026-01-05T17:45:20-06:00") {
   const dir = mkdtempSync(join(tmpdir(), "vk-git-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const root = join(dir, "private-repository");
@@ -26,7 +26,7 @@ function repository(t) {
         GIT_COMMITTER_EMAIL: "demo@localhost",
         GIT_AUTHOR_EMAIL: "demo@localhost",
         GIT_AUTHOR_DATE: "2025-06-10T18:00:00+01:00",
-        GIT_COMMITTER_DATE: "2026-01-05T17:45:20-06:00",
+        GIT_COMMITTER_DATE: committed,
       },
     }).trim();
   git(["init", "--quiet", "--object-format=sha1", root]);
@@ -54,6 +54,11 @@ test("Exact commit, original committer offset, ambiguity, wrong type and moved c
       hash,
       date: "2026-01-05T17:45:20-06:00",
     });
+  const utc = repository(t, "2025-01-06T01:02:03Z");
+  assert.deepEqual(await resolveCommit(utc.root, utc.hash), {
+    hash: utc.hash,
+    date: "2025-01-06T01:02:03+00:00",
+  });
   const blobs = new Map();
   for (let i = 0; i < 65537; i++) {
     const body = String(i),

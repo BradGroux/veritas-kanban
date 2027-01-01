@@ -295,6 +295,7 @@ pub(super) fn caller_action(
             let event = inbound::proposal(tx, grant, input, now)?;
             submit(tx, grant, &event, board, actor, now, false)
         }
+        "status" if !input["job"].is_string() => Err(TaskError::InvalidInput("Invalid request.")),
         "status" => Ok(job(tx, grant.id, id(input, "job")?)?.receipt),
         "decision" => {
             let current = job(tx, grant.id, id(input, "job")?)?;

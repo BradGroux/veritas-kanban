@@ -116,6 +116,8 @@
       ["POST /api/agent/cancel", "owner", "valid", "const cancelled = await call(owner, 'agent/cancel'"]
     ],
     "live-recovery.mjs": [
+      ["WS /live/{workspace}", "owner", "restart-reconnect", "const rejoined = await subscribe(source, owner, workspace)"],
+      ["WS /live/{workspace}", "owner", "old-cursor-after-restore", "const restoredLive = await subscribe(restored, recoveredOwner, workspace)"],
       ["GET /api/changes", "owner,member", "valid", "const page = await call(client, 'changes?limit=1')"],
       ["GET /api/changes", "owner", "conditional-page", "assert.equal(conditional.status, 304)"],
       ["GET /api/changes", "owner", "expired-cursor", "const expired = await call("],
@@ -124,6 +126,10 @@
       ["GET /api/changes", "member", "paged-replay", "assert.deepEqual(events, ["]
     ],
     "live-wire.mjs": [
+      ["WS /live/{workspace}", "owner", "role-changed-live", "owner role cannot change"],
+      ["WS /live/{workspace}", "admin,reviewer,viewer", "role-changed-live", "previous + ' subscription ends'"],
+      ["WS /live/{workspace}", "admin,reviewer,viewer", "valid", "role + ' reconnects'"],
+      ["WS /live/{workspace}", "owner", "stalled-reader", "slow.socket.resume()"],
       ["GET /live/{workspace}", "owner", "public", "assert.equal(plain.status, 404)"],
       ["WS /live/{workspace}", "owner", "valid", "assert.equal(await accepted.result, 101)"],
       ["WS /live/{workspace}", "owner", "oversize-message", "129-byte presence closes socket"],

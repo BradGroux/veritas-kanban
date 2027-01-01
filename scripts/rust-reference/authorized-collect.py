@@ -29,6 +29,13 @@ SESSION_CHECKS = LEDGER["SESSION_CHECKS"]
 ROLES = LEDGER["ROLES"]
 MACHINE = LEDGER["MACHINE"]
 SCOPED_ROLES = LEDGER["SCOPED_ROLES"]
+HOSTS = LEDGER["HOSTS"]
+READERS = LEDGER["READERS"]
+FEED = LEDGER["FEED"]
+PROPOSALS = LEDGER["PROPOSALS"]
+ACCOUNTS = LEDGER["ACCOUNTS"]
+BOARD = LEDGER["BOARD"]
+LOCAL_AGENT = LEDGER["LOCAL_AGENT"]
 RATE = LEDGER["RATE"]
 TRANSFER_FILE = {
     "format": "veritas-settings", "version": 1,
@@ -609,14 +616,36 @@ def check_contract(case, current, engine):
     summary, payload, cookie = current
     status = summary["status"]
     scene = case["scenario"]
+    if scene == "store-unavailable":
+        return status == 503 and summary.get("restoredHealth") is True
+    if case["route"] == "POST /api/automation/{task}/complete" and scene in {"public", "retired-no-origin"}:
+        return status == 410 and payload == {
+            "error": "VERITAS 7 retired task-only completion. Do not retry. Check the original attempt with agent/status or finish on the 6.4 host."
+        }
+    if BOARD["supported"](case):
+        return summary.get("boardContract") is True
+    if LOCAL_AGENT["supported"](case):
+        return summary.get("localAgent") is True
+    if ACCOUNTS["supported"](case):
+        return summary.get("accountContract") is True
+    if PROPOSALS["supported"](case):
+        return summary.get("proposalContract") is True
     if case["actor"] in MACHINE["MACHINE_ACTORS"] or scene == "wrong-credential-class" and (
         MACHINE["machine_path"](case["route"].split(" ", 1)[1])
     ):
         expected = MACHINE["status_contract"](case)
         if expected is not None and status != expected:
             return False
+        if scene == "published-default" or scene in MACHINE["CALLER_FAILURES"]:
+            return summary.get("callerError") is True
     if SCOPED_ROLES["supported"](case):
         return summary.get("scopedRole") is True
+    if FEED["supported"](case):
+        return summary.get("feedContract") is True
+    if READERS["supported"](case):
+        return summary.get("readerContract") is True
+    if HOSTS["supported"](case):
+        return summary.get("hostContract") is True
     if RATE["supported"](case):
         return summary.get("rateContract") is True
     if "effect" in summary:
@@ -691,28 +720,60 @@ def collect(plan, rows, selected, node, native):
         binary = temp / "vk"
         shutil.copy2(native, binary)
         artifacts = {"node": reference_digest(node), "native": sha256(binary.read_bytes()).hexdigest()}
-        team = sorted(slug for slug, case in selected.items() if case["actor"] == "team-owner")
-        if team:
+        batches = {}
+        for slug, case in selected.items():
+            if script := LEDGER["javascript_fixture"](case):
+                batches.setdefault(script, []).append(slug)
+        for script, batch in batches.items():
             result = subprocess.run(
-                [node, HERE / "authorized-team.mjs", binary, json.dumps(team)],
+                [node, HERE / script, binary, json.dumps(sorted(batch))],
                 cwd=temp, env={"HOME": str(temp), "PATH": "/usr/bin:/bin", "LANG": "C"},
-                capture_output=True, check=True,
+                capture_output=True, check=True, timeout=240,
             )
-            output.extend(json.loads(result.stdout))
-            selected = {slug: case for slug, case in selected.items() if slug not in team}
+            observations = json.loads(result.stdout)
+            expected = {(slug, engine) for slug in batch
+                        for engine in expected_engines(selected[slug], rows[selected[slug]["route"]])}
+            if (len(observations) != len(expected)
+                    or {(item["case"], item["engine"]) for item in observations} != expected):
+                raise ValueError("Incomplete or unexpected JavaScript fixture output")
+            output.extend(observations)
+        selected = {slug: case for slug, case in selected.items() if not LEDGER["javascript_fixture"](case)}
         fixtures = {}
         needs_registry = any(
             case["route"] == "POST " + MACHINE["REVIEWER"]
             and MACHINE["collectible"](case, MACHINE["REVIEWER"]) for case in selected.values()
         )
-        regular = any(not LEDGER["body_case"](case, plan["routes"][case["route"]])
-                      and not RATE["supported"](case) for case in selected.values())
-        for engine, executable in (("node", node), ("native", binary)) if regular else ():
-            registry = None
-            if needs_registry:
-                executable, registry = MACHINE["registry_launcher"](temp, engine, executable)
-            port = stack.enter_context(ROUTES["local_server"](ROOT, executable, engine == "native"))
-            fixtures[engine] = Fixture(port, registry)
+        host_cases = {slug: case for slug, case in selected.items() if HOSTS["supported"](case)}
+        hosts = {}
+        if host_cases:
+            for engine, executable in (("node", node), ("native", binary)):
+                hosts[engine] = HOSTS["capture"](
+                    ROOT, temp / ("host-" + engine), engine, executable, Fixture,
+                    host_cases, rows, plan["rateLimits"], BODIES, RATE,
+                )
+        dispatchers = {}
+        isolated = {}
+        proposals = {}
+
+        def ordinary_fixture(engine):
+            if engine not in fixtures:
+                executable = node if engine == "node" else binary
+                registry = None
+                if needs_registry:
+                    executable, registry = MACHINE["registry_launcher"](temp, engine, executable)
+                port = stack.enter_context(ROUTES["local_server"](ROOT, executable, engine == "native"))
+                fixtures[engine] = Fixture(port, registry)
+            return fixtures[engine]
+
+        def proposal_fixture(engine):
+            if engine not in proposals:
+                directory = temp / ("proposals-" + engine)
+                directory.mkdir()
+                executable = node if engine == "node" else binary
+                launcher = RATE["launcher"](directory, engine, executable, {"VERITAS_DEMO_RUNNER": "1"})
+                port = stack.enter_context(ROUTES["local_server"](ROOT, launcher, engine == "native"))
+                proposals[engine] = Fixture(port)
+            return proposals[engine]
 
         def order(slug):
             case = selected[slug]
@@ -753,6 +814,72 @@ def collect(plan, rows, selected, node, native):
                 )
             return rate_fixtures[cache].get(RATE["edge"](case))
 
+        def health_failure():
+            directory = temp / "health"
+            directory.mkdir()
+            data = directory / "data"
+            saved = directory / "isolated"
+            launcher = RATE["launcher"](directory, "native", binary, {}, data)
+            with ROUTES["local_server"](ROOT, launcher, True) as port:
+                def read():
+                    return ROUTES["exchange"](port, "GET", "/health")
+
+                before = read()
+                data.rename(saved)
+                try:
+                    unavailable = read()
+                finally:
+                    saved.rename(data)
+                recovered = read()
+                unavailable[0]["restoredHealth"] = (
+                    before[0]["status"] == recovered[0]["status"] == 200
+                    and before[1] == recovered[1] and before[1].get("status") == "ok"
+                    and unavailable[1] == {"status": "unavailable"}
+                )
+                return unavailable
+
+        def isolated_fixture(engine, module):
+            key = engine, module["__file__"]
+            if key not in isolated:
+                def fresh():
+                    executable = node if engine == "node" else binary
+                    port = stack.enter_context(ROUTES["local_server"](ROOT, executable, engine == "native"))
+                    return Fixture(port)
+
+                if module is FEED:
+                    isolated[key] = FEED["BrowserFeedFixture"](fresh(), READERS, fresh)
+                else:
+                    isolated[key] = READERS["ReaderFixture"](fresh(), fresh)
+            return isolated[key]
+
+        def dispatcher_fixture(engine):
+            if engine not in dispatchers:
+                directory = temp / ("dispatcher-" + engine)
+                directory.mkdir()
+                model, endpoint = stack.enter_context(RATE["sentinel"]())
+                env = RATE["fixture_environment"]("/api/agent", endpoint)
+                executable = node if engine == "node" else binary
+                launcher = RATE["launcher"](directory, engine, executable, env)
+                port = stack.enter_context(ROUTES["local_server"](ROOT, launcher, engine == "native"))
+                fixture = Fixture(port)
+                fixture.dispatch_count = lambda: model.calls
+                dispatchers[engine] = fixture
+            return dispatchers[engine]
+
+        def board_case(engine, case):
+            executable = node if engine == "node" else binary
+            with ExitStack() as scope:
+                if BOARD["requires_dispatcher"](case):
+                    directory = Path(scope.enter_context(TemporaryDirectory(dir=temp)))
+                    model, endpoint = scope.enter_context(RATE["sentinel"]())
+                    env = RATE["fixture_environment"]("/api/agent", endpoint)
+                    executable = RATE["launcher"](directory, engine, executable, env)
+                port = scope.enter_context(ROUTES["local_server"](ROOT, executable, engine == "native"))
+                fixture = Fixture(port)
+                if BOARD["requires_dispatcher"](case):
+                    fixture.dispatch_count = lambda: model.calls
+                return BOARD["BoardFixture"](fixture).capture(case)
+
         def parser_fixture(engine, case):
             size = BODIES["CONFIGURED_MIB"] if case["scenario"] in BODIES["CONFIGURED"] else 8
             key = engine, size
@@ -768,12 +895,37 @@ def collect(plan, rows, selected, node, native):
             row = rows[case["route"]]
             outcomes = {}
             for engine in expected_engines(case, row):
-                if RATE["supported"](case):
+                if case["scenario"] == "store-unavailable":
+                    result = health_failure()
+                elif BOARD["supported"](case):
+                    result = board_case(engine, case)
+                elif LOCAL_AGENT["supported"](case):
+                    if case["scenario"] == "valid":
+                        executable = node if engine == "node" else binary
+                        result = LOCAL_AGENT["one_shot"](ROOT, temp / ("legacy-" + engine), engine,
+                                                         executable, ROUTES, Fixture, RATE)
+                    else:
+                        result = LOCAL_AGENT["unavailable"](ordinary_fixture(engine), case)
+                elif ACCOUNTS["supported"](case):
+                    executable = node if engine == "node" else binary
+                    with ROUTES["local_server"](ROOT, executable, engine == "native") as port:
+                        result = ACCOUNTS["Accounts"](lambda: Fixture(port), CREDS, MEMBER, engine).capture(case)
+                elif PROPOSALS["supported"](case):
+                    result = PROPOSALS["capture"](proposal_fixture(engine), case)
+                elif FEED["supported"](case):
+                    result = isolated_fixture(engine, FEED).capture(case)
+                elif READERS["supported"](case):
+                    result = isolated_fixture(engine, READERS).capture(case)
+                elif HOSTS["supported"](case):
+                    result = hosts[engine].get(slug)
+                elif RATE["supported"](case):
                     result = rate_result(engine, case)
+                elif SCOPED_ROLES["requires_dispatcher"](case):
+                    result = dispatcher_fixture(engine).exchange(case, row)
                 elif LEDGER["body_case"](case, plan["routes"][case["route"]]):
                     result = BODIES["exercise"](parser_fixture(engine, case), case, row)
                 else:
-                    result = fixtures[engine].exchange(case, row)
+                    result = ordinary_fixture(engine).exchange(case, row)
                 if result is not None:
                     outcomes[engine] = result
             pair = list(outcomes.values())
@@ -825,7 +977,7 @@ def main():
             raise ValueError("Need a Node executable and compiled vk executable")
         print(json.dumps(collect(plan, rows, selection, args.node.resolve(), args.native.resolve()),
                          indent=2, sort_keys=True))
-    except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         parser.exit(2, f"Authorized trace collection stopped ({type(error).__name__}).\n")
 
 

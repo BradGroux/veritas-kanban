@@ -171,6 +171,9 @@ const UNAVAILABLE: ApiError = ApiError(
 impl From<TaskError> for ApiError {
     fn from(error: TaskError) -> Self {
         match error {
+            TaskError::Board(429, message) if message == "Notification limit reached." => {
+                ApiError(StatusCode::TOO_MANY_REQUESTS, "Notification limit reached.")
+            }
             TaskError::Board(status, _) => ApiError(
                 StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_REQUEST),
                 "Check the board change.",

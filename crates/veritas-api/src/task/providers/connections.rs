@@ -390,31 +390,31 @@ fn google_exchanging(links: &Links, browser: &Browser, id: Uuid) -> bool {
     matches!(links.google.get(browser), Some(google::Phase::Exchanging(attempt)) if attempt.id == id)
 }
 
+const NO_PERSONAL: ApiError = ApiError(
+    StatusCode::FORBIDDEN,
+    "Personal provider access unavailable.",
+);
+const NO_GOOGLE: ApiError = ApiError(StatusCode::FORBIDDEN, "Google sign-in unavailable.");
+
 pub(super) async fn connection(
     State(preview): State<Preview>,
     headers: HeaderMap,
     body: Input,
 ) -> Reply {
-    let (who, mut data) = caller(&preview, &headers, body).await?;
+    let (who, mut data) = caller_with_denial(&preview, &headers, body, NO_PERSONAL).await?;
     if !who.remote || !team(&who) {
-        return Err(ApiError(
-            StatusCode::FORBIDDEN,
-            "Personal provider access unavailable.",
-        ));
+        return Err(NO_PERSONAL);
     }
     let provider = match data.get("provider") {
         None => Provider::OpenAi,
         Some(value) if value == "gemini" => Provider::GeminiApi,
         _ => {
-            return Err(ApiError(
-                StatusCode::FORBIDDEN,
-                "Personal provider access unavailable.",
-            ));
+            return Err(NO_PERSONAL);
         }
     };
     let service = &preview.providers;
     if !service.personal_fixtures && service.cloud.model(provider).is_none() {
-        return Err(AGENT_ACCESS);
+        return Err(NO_PERSONAL);
     }
     preview
         .auth
@@ -452,7 +452,7 @@ pub(super) async fn oauth(
     headers: HeaderMap,
     body: Input,
 ) -> Reply {
-    let (who, data) = caller(&preview, &headers, body).await?;
+    let (who, data) = caller_with_denial(&preview, &headers, body, NO_GOOGLE).await?;
     let service = &preview.providers;
     let origin = preview
         .team_origin
@@ -462,10 +462,7 @@ pub(super) async fn oauth(
                 && team(&who)
                 && (service.personal_fixtures || service.cloud.google.is_some())
         })
-        .ok_or(ApiError(
-            StatusCode::FORBIDDEN,
-            "Google sign-in unavailable.",
-        ))?;
+        .ok_or(NO_GOOGLE)?;
     preview
         .auth
         .host_limit(&format!("chat-google:{}", who.principal.actor), 10)?;

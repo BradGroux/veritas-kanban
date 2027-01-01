@@ -1,13 +1,65 @@
 // Reuse the private reference edge. Only the local proxy sees requests and
 // the one-day certificate is trusted solely by this fixture's HTTPS client.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, realpath, rm, stat } from 'node:fs/promises';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { privateKey, workspaceFixture } from './identity-support.mjs';
 import { certificate, connection, proxy, transport } from './network.mjs';
+
+const hostActions = new Map([
+  ['backups', null],
+  ['git', 'Local owner required.'],
+  ['pi/check', 'Local owner required.'],
+  ['tailscale', 'Check from the host as owner.'],
+]);
+const tailscalePrograms = [
+  '/Applications/Tailscale.app/Contents/MacOS/Tailscale',
+  '/opt/homebrew/bin/tailscale', '/usr/bin/tailscale', '/usr/local/bin/tailscale',
+];
+const canary = '/usr/bin/true';
+
+export function hostScope(slug) {
+  const [route, actor, scene] = slug.split('|');
+  return actor === 'team-owner' && scene === 'team-scope' && route.startsWith('POST /api/')
+    && hostActions.has(route.slice(10));
+}
+
+export async function hostSandbox() {
+  assert.equal(process.platform, 'darwin', 'The team host-action fixture requires macOS process isolation.');
+  const paths = [canary, ...tailscalePrograms];
+  for (const path of tailscalePrograms) {
+    try {
+      paths.push(await realpath(path));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  const targets = [...new Set(paths)].map(path => `(literal ${JSON.stringify(path)})`).join(' ');
+  return `(version 1)(allow default)(deny process-exec ${targets})`;
+}
+
+export async function checkHostScope(owner, fixture, engine, action, workspace) {
+  if (!hostActions.has(action)) return false;
+  const body = action === 'backups' ? { verify: true } : action === 'git'
+    ? { workspace, action: 'link', task: 1, ref: 'ffff' } : {};
+  const reply = await owner.call(action, body, { 'x-veritas-workspace': workspace });
+  if (!reply.authorized || reply.cookie) return false;
+  const message = hostActions.get(action);
+  if (message) return reply.status === 403 && reply.body.error === message;
+  if (action !== 'backups' || reply.status !== 200 || reply.body.error !== false
+    || reply.body.restoredAt !== null || typeof reply.body.last !== 'string'
+    || !/^\d{4}-\d{2}-\d{2}$/.test(reply.body.last)) return false;
+  const backup = join(fixture.dir, 'automatic-backups', reply.body.last + (engine === 'native' ? '.vknative' : '.json'));
+  const entry = await stat(backup).catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  return !!entry && entry.isFile() && entry.size > 0 && (entry.mode & 0o077) === 0;
+}
 
 function cookieMatches(value, name, cleared = false) {
   if (!value) return false;
@@ -125,6 +177,9 @@ async function run(root, engine, binary, selected) {
       );
       let valid =
         reply.status === 404 && reply.body.error === 'Unknown workspace.' && !reply.cookie;
+      if (hostScope(slug)) {
+        valid = (await checkHostScope(owner, fixture, engine, action, workspace)) && valid;
+      }
       if (['agent', 'connections/owner', 'personal'].includes(action)) {
         const input =
           action === 'personal'
@@ -173,18 +228,35 @@ async function run(root, engine, binary, selected) {
   }
 }
 
-const root = await mkdtemp(join(tmpdir(), 'vk-team-routes-'));
-try {
-  const selected = JSON.parse(process.argv[3]);
-  const observations = [];
-  for (const [engine, binary] of [
-    ['node', undefined],
-    ['native', process.argv[2]],
-  ]) {
-    const cases = selected.filter((slug) => binary || !slug.endsWith('|team-denied'));
-    if (cases.length) observations.push(...(await run(root, engine, binary, cases)));
+export async function observe(native, selected) {
+  if (selected.some(hostScope)) {
+    const blocked = spawnSync(canary, [], { stdio: 'ignore', timeout: 5000 });
+    assert.ok(['EACCES', 'EPERM'].includes(blocked.error?.code), 'Team host fixture is outside its process sandbox.');
   }
-  console.log(JSON.stringify(observations));
-} finally {
-  await rm(root, { recursive: true, force: true });
+  const root = await mkdtemp(join(tmpdir(), 'vk-team-routes-'));
+  try {
+    const observations = [];
+    for (const [engine, binary] of [['node', undefined], ['native', native]]) {
+      const cases = selected.filter((slug) => binary || !slug.endsWith('|team-denied'));
+      if (cases.length) observations.push(...(await run(root, engine, binary, cases)));
+    }
+    return observations;
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.main) {
+  const [native, raw] = process.argv.slice(2);
+  const selected = JSON.parse(raw);
+  if (selected.some(hostScope)) {
+    const source = `import { observe } from ${JSON.stringify(import.meta.url)};
+      console.log(JSON.stringify(await observe(process.argv[1], JSON.parse(process.argv[2]))));`;
+    const result = spawnSync('/usr/bin/sandbox-exec', ['-p', await hostSandbox(), process.execPath,
+      '--input-type=module', '-e', source, native, raw], { encoding: 'utf8', timeout: 120_000 });
+    assert.ok(result.status === 0, 'Isolated private HTTPS host fixture failed.');
+    process.stdout.write(result.stdout);
+  } else {
+    console.log(JSON.stringify(await observe(native, selected)));
+  }
 }

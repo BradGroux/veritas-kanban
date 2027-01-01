@@ -96,7 +96,15 @@ class AuthorizedCollectorTest(unittest.TestCase):
     def test_host_operations_require_a_dedicated_synthetic_fixture(self):
         cases = PLAN["collectorCases"]
         self.assertIn("POST /api/tailscale|anonymous|anonymous-empty-body", cases)
-        self.assertFalse(any(slug.startswith("POST /api/tailscale|owner|") for slug in cases))
+        self.assertIn("POST /api/tailscale|owner|valid", cases)
+        for slug in cases:
+            case = PLAN["cases"][slug]
+            path = case["route"].removeprefix("POST ")
+            if path in MODULE["LEDGER"]["HOST_ACTIONS"] and case["actor"] != "anonymous":
+                if case["actor"] == "team-owner":
+                    self.assertEqual(MODULE["LEDGER"]["javascript_fixture"](case), "authorized-team.mjs")
+                else:
+                    self.assertTrue(MODULE["HOSTS"]["supported"](case), slug)
 
     def test_all_browser_roles_cover_shared_protected_post_guards(self):
         cases = PLAN["collectorCases"]

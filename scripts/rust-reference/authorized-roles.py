@@ -1,13 +1,15 @@
 """Action-specific authorization checks against disposable workspace records."""
 
 from base64 import b64encode
-from time import time
+from time import monotonic, sleep, time
 from uuid import uuid4
 
 EDITOR_ROLES = {"admin", "member"}
 PEER_ROLES = EDITOR_ROLES | {"reviewer", "viewer"}
 TASK_READS = {"/api/tasks", "/api/assignments", "/api/links"}
 ROLE_ONLY = {"/api/migration-receipt", "/api/native/jobs"}
+PROVIDER_ROLE_ONLY = {"/api/agent", "/api/agent/attempts", "/api/agent/capacity", "/api/agent/handoff"}
+PROVIDER_PEER_SCOPES = {"/api/agent/launch", "/api/agent/status", "/api/defaultAgent", "/api/squad"}
 ALL_PEER_SCOPES = {
     "/api/recordings", "/api/restore-field", "/api/save-inbox",
     "/api/workflow/runs", "/api/workspace",
@@ -21,7 +23,23 @@ OPINION = {
 }
 
 
+def requires_dispatcher(case):
+    path = case["route"].removeprefix("POST ")
+    role, scenario = case["actor"], case["scenario"]
+    if scenario == "role-denied":
+        return role in PEER_ROLES and path in PROVIDER_ROLE_ONLY
+    if scenario != "scoped-denied":
+        return False
+    if path == "/api/agent/cancel":
+        return role in PEER_ROLES | {"owner"}
+    if path in {"/api/agent/controls", "/api/save"}:
+        return role in EDITOR_ROLES
+    return role in PEER_ROLES and path in PROVIDER_PEER_SCOPES
+
+
 def supported(case):
+    if requires_dispatcher(case):
+        return True
     path = case["route"].removeprefix("POST ")
     role, scenario = case["actor"], case["scenario"]
     if scenario == "role-denied":
@@ -46,6 +64,8 @@ class ScopedRoles:
         self.restore_source = None
         self.review = None
         self.workflow = None
+        self.provider_attempt = None
+        self.provider_default = False
 
     @property
     def owner(self):
@@ -163,6 +183,136 @@ class ScopedRoles:
         if self.success("/api/native/jobs", body) is None:
             return None
         return self.verified(self.request("/api/native/jobs", body, headers), 403, True)
+
+    def prepare_provider_attempt(self):
+        if self.provider_attempt is not None:
+            return self.provider_attempt
+        # The collector exposes this only for a loopback model that returns an
+        # inert error. Never submit the positive control on the regular host.
+        calls = getattr(self.fixture, "dispatch_count", None)
+        if not callable(calls) or calls() != 0:
+            return None
+        task = self.fixture.create_task("Private provider scope fixture")
+        state = self.read()
+        if task is None or not state or "Veritas" not in state.get("engines", []):
+            return None
+        thread = str(uuid4())
+        chat = {"id": thread, "project": 0, "task": task,
+                "title": "Private fixture conversation", "messages": []}
+        chats = [*state["prefs"].get("chats", []), chat]
+        if self.success("/api/save", self.save(state, self.owner, chats=chats)) is None:
+            return None
+        preview = self.success("/api/agent/controls", {"action": "preview", "engine": "Veritas"})
+        if preview is None or "revision" not in preview:
+            return None
+        launch = {"requestId": str(uuid4()), "threadId": thread, "task": task,
+                  "engine": "Veritas", "mode": "start", "previewRevision": preview["revision"],
+                  "messages": [{"role": "user", "content": "Fictional private scope check"}]}
+        if isinstance(preview.get("providerRevision"), str):
+            launch["providerRevision"] = preview["providerRevision"]
+        response, admitted, _ = self.request("/api/agent/launch", launch)
+        if response["status"] not in {200, 201} or not all(
+            isinstance(admitted.get(key), str) for key in ("queueId", "attemptId")
+        ):
+            return None
+        ticket = {key: launch[key] for key in ("requestId", "threadId")}
+        ticket.update({key: admitted[key] for key in ("queueId", "attemptId")})
+        deadline = monotonic() + 5
+        while monotonic() < deadline:
+            receipt = self.success("/api/agent/status", ticket)
+            if not receipt:
+                return None
+            if receipt.get("status") not in {"queued", "running"}:
+                if (calls() != 1 or receipt.get("attemptId") != ticket["attemptId"]
+                        or receipt.get("status") != "failed" or receipt.get("reply")):
+                    return None
+                self.provider_attempt = (task, launch, ticket, receipt)
+                return self.provider_attempt
+            sleep(0.025)
+        return None
+
+    def provider_preference_denial(self, path, headers):
+        owner_state = self.read()
+        if not owner_state or "Veritas" not in owner_state.get("engines", []):
+            return None
+        if not self.provider_default:
+            body = {"revision": owner_state["revision"], "version": owner_state["version"], "engine": "Veritas"}
+            if self.success("/api/defaultAgent", body) is None:
+                return None
+            owner_state = self.read()
+            if not owner_state or owner_state["prefs"].get("defaultAgent") != "Veritas":
+                return None
+            self.provider_default = True
+        state = self.read(headers)
+        if not state or state["prefs"].get("defaultAgent") is not None:
+            return None
+        if path == "/api/save":
+            if self.success(path, self.save(state, headers), headers) is None:
+                return None
+            state = self.read(headers)
+            if not state or state["prefs"].get("defaultAgent") is not None:
+                return None
+            body = self.save(state, headers, defaultAgent="Veritas")
+        else:
+            body = {"revision": state["revision"], "version": state["version"], "engine": "Veritas"}
+        reply = self.request(path, body, headers)
+        after = self.read(headers)
+        owner_after = self.read()
+        return reply, bool(after and owner_after
+                           and after["prefs"] == state["prefs"] and after["version"] == state["version"]
+                           and owner_after["prefs"] == owner_state["prefs"]
+                           and owner_after["version"] == owner_state["version"]
+                           and owner_after["revision"] == owner_state["revision"])
+
+    def provider_denial(self, path, role, headers):
+        prepared = self.prepare_provider_attempt()
+        if not prepared:
+            return None
+        task, launch, ticket, receipt = prepared
+        calls = self.fixture.dispatch_count
+        expected, scoped = 403, True
+        if path in {"/api/defaultAgent", "/api/save"}:
+            preference = self.provider_preference_denial(path, headers)
+            if preference is None:
+                return None
+            result, scoped = preference
+        elif path == "/api/squad":
+            body = {"project": -1}
+            baseline = self.success(path, body)
+            if not isinstance(baseline, list) or not any(
+                row.get("attemptId") == ticket["attemptId"] for row in baseline
+            ):
+                return None
+            result = self.request(path, body, headers)
+            expected, scoped = 200, result[1] == [] and self.success(path, body) == baseline
+        else:
+            baseline = None
+            if path in {"/api/agent", "/api/agent/launch"}:
+                body = {**launch, "requestId": str(uuid4())}
+            elif path == "/api/agent/controls":
+                body = {"action": "preview", "engine": "Veritas"}
+                baseline = self.success(path, body)
+                if baseline is None:
+                    return None
+            elif path == "/api/agent/handoff":
+                body = {"action": "request", "task": task, "session": "0" * 10}
+            elif path == "/api/agent/attempts":
+                body = {"task": task}
+                baseline = self.success(path, body)
+                if not baseline or not baseline.get("items"):
+                    return None
+            elif path == "/api/agent/capacity":
+                body = {}
+                baseline = self.success(path, body)
+                if baseline is None:
+                    return None
+            else:
+                body = ticket if role != "owner" else {**ticket, "attemptId": str(uuid4())}
+                expected = 404 if role == "owner" else 403
+            result = self.request(path, body, headers)
+            scoped = baseline is None or self.success(path, body) == baseline
+        retained = self.success("/api/agent/status", ticket)
+        return self.verified(result, expected, scoped and retained == receipt and calls() == 1)
 
     def history_denial(self, role, headers):
         if self.restore_source is None:
@@ -351,6 +501,8 @@ class ScopedRoles:
         headers = self.fixture.join_role(role)
         if not headers:
             return None
+        if requires_dispatcher(case):
+            return self.provider_denial(path, role, headers)
         if path in TASK_READS | {"/api/room", "/api/recordings"}:
             if path == "/api/recordings" and role == "viewer":
                 return self.readonly_recording(headers)

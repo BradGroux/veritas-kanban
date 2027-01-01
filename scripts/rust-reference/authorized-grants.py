@@ -27,6 +27,9 @@ SAFE_POSITIVE = {
     "discover", "testReceipt", *RECEIPT_ACTIONS, "project.summary", "task.create",
     "task.update", "next", "ack", *ATTACHMENTS,
 }
+CALLER_FAILURES = {
+    "published-400": 400, "published-401": 401, "published-403": 403, "published-404": 404,
+}
 SCOPED_BOUNDARIES = {
     "foreign-workspace", "mixed-browser-credential", "foreign-origin", "no-origin",
     "untrusted-forwarding", "wrong-mime", "revoked-or-expired", "unknown-version",
@@ -60,6 +63,10 @@ def collectible(case, path):
         return scene == "wrong-credential-class"
     if case["category"] == "method":
         return True
+    if scene == "published-default":
+        return path.startswith(NAMED)
+    if scene in CALLER_FAILURES:
+        return path == CALLER
     if scene in SCOPED_BOUNDARIES:
         return True
     if scene in {"valid", "published-200"}:
@@ -70,6 +77,10 @@ def collectible(case, path):
 def status_contract(case):
     scene = case["scenario"]
     path = case["route"].split(" ", 1)[1]
+    if scene == "published-default":
+        return 404
+    if scene in CALLER_FAILURES:
+        return CALLER_FAILURES[scene]
     if case["category"] == "method" or scene in {
         "foreign-origin", "untrusted-forwarding", "mixed-browser-credential", "no-origin",
         "unknown-path-version", "unknown-version", "missing-version",
@@ -122,14 +133,14 @@ class MachineGrants:
         reply, payload, _ = self.fixture.call(path, body, {"X-Veritas-Caller": code})
         return payload if reply["status"] == 200 else None
 
-    def grant(self, action="project.summary", fields=("revision",), paused=False, partition=None, **extra):
-        name = (action, paused, partition)
+    def grant(self, action="project.summary", fields=("revision",), paused=False, partition=None, maximum=40, **extra):
+        name = (action, paused, partition, maximum)
         if name in self.active:
             return self.active[name]
         policy = {
             "caller": "Route machine fixture", "project": "0", "edition": "1",
             "action": action, "fields": list(fields), "approval": action != "project.summary",
-            "maxRequests": 40, "maxConcurrent": 1, "maxMillis": 15000,
+            "maxRequests": maximum, "maxConcurrent": 1, "maxMillis": 15000,
             "maxCents": 0, "expires": int(time() * 1000) + 300_000,
         }
         if self.fixture.create_task(TASK_TITLE) is None:
@@ -301,24 +312,30 @@ class MachineGrants:
         })
         return self.fixture.actor_state(self.fixture.session) if reply["status"] == 200 else None
 
+    def saved_brief(self):
+        task = self.fixture.create_task("Route worker brief")
+        state = self.fixture.actor_state(self.fixture.session)
+        if task is None or not state:
+            return None
+        values = dict.fromkeys(BRIEF_FIELDS, "")
+        values.update(audience="Fixture audience", problem="Missing number", promise="Show the number",
+                      exclusions="Keep the existing links", evidence=REVIEW_OUTPUT)
+        draft = {
+            "kind": "draft", "edition": 1, "actor": state["slot"], "workspace": self.workspace,
+            "values": values, "outcomes": [{
+                "id": str(uuid4()), "checkId": str(uuid4()), "label": "Show the number",
+                "proof": "Check the result", "verifier": "Fixture reviewer", "targets": [],
+                "proposal": "", "change": "",
+            }],
+        }
+        if not self.save_task(task, briefs=[draft]):
+            return None
+        return task
+
     def worker_material(self, scene):
         if self.worker is None:
-            task = self.fixture.create_task("Route worker brief")
-            state = self.fixture.actor_state(self.fixture.session)
-            if task is None or not state:
-                return None
-            values = dict.fromkeys(BRIEF_FIELDS, "")
-            values.update(audience="Fixture audience", problem="Missing number", promise="Show the number",
-                          exclusions="Keep the existing links", evidence=REVIEW_OUTPUT)
-            draft = {
-                "kind": "draft", "edition": 1, "actor": state["slot"], "workspace": self.workspace,
-                "values": values, "outcomes": [{
-                    "id": str(uuid4()), "checkId": str(uuid4()), "label": "Show the number",
-                    "proof": "Check the result", "verifier": "Fixture reviewer", "targets": [],
-                    "proposal": "", "change": "",
-                }],
-            }
-            if not self.save_task(task, briefs=[draft]):
+            task = self.saved_brief()
+            if task is None:
                 return None
             grant = self.grant("brief.review", ("task", "revision", "edition"))
             body = self.proposal(task=str(task), edition="1")
@@ -440,7 +457,13 @@ class MachineGrants:
             headers["Forwarded"] = "proto=https"
         elif scene == "wrong-mime":
             headers["Content-Type"] = "text/plain"
-        elif scene == "foreign-workspace":
+        elif scene == "published-400":
+            body["command"] = "status"  # missing required receipt ID
+        elif scene == "published-401":
+            headers = {}
+        elif scene == "published-403":
+            body["version"] = 2
+        elif scene in {"foreign-workspace", "published-default", "published-404"}:
             body["workspace"] = WRONG_WORKSPACE
         elif scene in {"unknown-version", "extra-body-version"}:
             body["version"] = 2
@@ -502,6 +525,12 @@ class MachineGrants:
             self.fixture.port, method, path, headers=headers,
             body=body if method == "POST" else None, origin=scene != "no-origin",
         )
+        if scene == "published-default" or scene in CALLER_FAILURES:
+            error = payload.get("error") if isinstance(payload, dict) else None
+            reply["callerError"] = (
+                not cookie and isinstance(error, str) and bool(error) and set(payload) == {"error"}
+                and (reply["status"] != 404 or error == "Unknown workspace.")
+            )
         if scene in {"valid", "published-200"}:
             reply["effect"] = reply["status"] == 200 and self.effect(row["path"], headers, body, payload)
         return reply, payload, cookie
