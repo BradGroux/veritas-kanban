@@ -420,7 +420,7 @@ fn alive(pid: Pid) -> bool {
 
 struct Lease {
     path: PathBuf,
-    _lock: File,
+    lock: File,
 }
 
 impl Lease {
@@ -474,7 +474,7 @@ impl Lease {
             })?;
         Ok(Self {
             path: path.into(),
-            _lock: file,
+            lock: file,
         })
     }
 }
@@ -482,5 +482,26 @@ impl Lease {
 impl Drop for Lease {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(self.path.join("owner"));
+        // Closing the file isn't enough. A program that starts at this moment
+        // briefly holds a copy, which would keep the recording in use.
+        let _ = fs::flock(&self.lock, FlockOperation::Unlock);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_released_recording_is_free_even_if_a_starting_program_copied_its_lock() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("recording");
+    use std::os::unix::fs::DirBuilderExt as _;
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&path)
+        .unwrap();
+    let lease = Lease::claim(&path).unwrap();
+    let copied = lease.lock.try_clone().unwrap();
+    assert!(Lease::claim(&path).is_err());
+    drop(lease);
+    assert!(Lease::claim(&path).is_ok());
+    drop(copied);
 }

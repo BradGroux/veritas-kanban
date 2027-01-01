@@ -31,7 +31,7 @@ ticket = json.load(sys.stdin)
 with (root / "dispatch").open("x") as marker:
     json.dump(ticket, marker)
 if sys.argv[2] == "late":
-    until = time.monotonic() + 4
+    until = time.monotonic() + 30
     while not (root / "release").is_file():
         assert time.monotonic() < until
         time.sleep(0.01)
@@ -54,7 +54,8 @@ fn controlled_peer(root: &Path, mode: &str) -> tokio::process::Command {
 }
 
 async fn wait_for_dispatch(root: &Path) {
-    for _ in 0..200 {
+    // A busy computer can take seconds to start Python.
+    for _ in 0..2000 {
         if fs::read(root.join("dispatch"))
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
