@@ -89,7 +89,11 @@ fn check_profile(profile: &Reviewer<'_>, grant: &Grant) -> bool {
             .is_none_or(|cents| (0..=MAX_NUMBER).contains(&cents))
 }
 
-fn packet(material: &Material<'_>, omit_output: bool) -> Result<Value, TaskError> {
+fn packet(
+    material: &Material<'_>,
+    text: impl Fn(&str) -> Result<&str, TaskError>,
+    omit_output: bool,
+) -> Result<Value, TaskError> {
     if material.round.is_nil()
         || !(1..=200).contains(&material.checks.len())
         || !(1..=MAX_NUMBER).contains(&material.deadline)
@@ -101,17 +105,17 @@ fn packet(material: &Material<'_>, omit_output: bool) -> Result<Value, TaskError
         .iter()
         .map(|check| {
             Ok(json!({
-                "key":bounded_text(check["key"].as_str().ok_or(INVALID)?,LIMIT)?,
-                "title":bounded_text(check["title"].as_str().ok_or(INVALID)?,LIMIT)?,
+                "key":text(check["key"].as_str().ok_or(INVALID)?)?,
+                "title":text(check["title"].as_str().ok_or(INVALID)?)?,
             }))
         })
         .collect::<Result<_, TaskError>>()?;
     Ok(json!({
         "round":material.round,
-        "revision":bounded_text(material.revision,LIMIT)?,
-        "question":bounded_text(material.question,LIMIT)?,
+        "revision":text(material.revision)?,
+        "question":text(material.question)?,
         "checks":checks,
-        "output":if omit_output && material.output.is_empty() { "" } else { bounded_text(material.output,LIMIT)? },
+        "output":if omit_output && material.output.is_empty() { "" } else { text(material.output)? },
         "deadline":material.deadline,
     }))
 }
@@ -168,7 +172,14 @@ fn incoming(
     let omit_output = bound
         .as_ref()
         .is_some_and(|bound| bound.packet["output"] == "");
-    let mut packet = packet(material, omit_output)?;
+    let mut packet = packet(
+        material,
+        |input| {
+            let trimmed = bounded_text(input, LIMIT)?;
+            Ok(if bound.is_some() { input } else { trimmed })
+        },
+        omit_output,
+    )?;
     let native = if let Some(bound) = bound {
         if bound.packet != packet {
             return Err(conflict(CHANGED));

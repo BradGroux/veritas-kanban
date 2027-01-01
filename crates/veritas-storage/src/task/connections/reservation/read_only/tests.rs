@@ -89,7 +89,7 @@ fn native_round_connection_checks_current_exchange_without_sealing_a_reply() {
                 name: "Owner".into(),
                 data: json!({"projects":["launch"],"types":["Work"],"templates":[],"messages":[],"tasks":[{
                     "id":1,"title":title,"p":0,"s":2,"type":0,"owner":0,"reviewer":1,
-                    "bin":"","date":"","minutes":0,"checks":[["Verify the result",true]],"events":[],"output":"Original result"
+                    "bin":"","date":"","minutes":0,"checks":[["Verify the result",true]],"events":[],"output":"Original result\n"
                 }]})
             }).unwrap();
         };
