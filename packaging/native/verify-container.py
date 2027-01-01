@@ -114,6 +114,11 @@ def evidence_recorder(args):
     return (config_id, *chain), save
 
 
+def compose_command(args, docker):
+    command = [args.compose, "--context", args.context] if args.compose else [*docker, "compose"]
+    return [*command, "-f", str(HERE / "compose.yaml")]
+
+
 def verify(args):
     if not __debug__:
         raise SystemExit("Container checks require assertions. Disable Python optimization.")
@@ -132,10 +137,7 @@ def verify(args):
         raise SystemExit("Choose a disposable Docker context on the local computer.")
     docker = ["docker", "--context", args.context]
     project = f"veritas-native-check-{secrets.token_hex(5)}"
-    compose = [*docker, "compose"] if not args.compose else [
-        args.compose, "--context", args.context
-    ]
-    compose.extend(("-f", str(HERE / "compose.yaml"), "-p", project))
+    compose = [*compose_command(args, docker), "-p", project]
     env = dict(os.environ, VERITAS_NATIVE_IMAGE=args.image, VERITAS_PORT=str(port))
     images = json.loads(run([*docker, "image", "inspect", args.image], env).stdout)
     if record:
@@ -321,8 +323,24 @@ def verify(args):
         record[1](runtime)
 
     print("PASS Node-free server, authority, nonroot runtime, persistence, shutdown and restore")
+    team(args, docker, project, port, env)
     if args.update_image:
         print("PASS replacement image mounted the same workspace")
+
+
+def team(args, docker, project, port, env):
+    # A separate project and volume. The single-owner evidence above is already saved.
+    sys.path.insert(0, str(HERE))
+    from verify_team import verify_team
+    verify_team(docker, compose_command(args, docker), args.image, project, port, run, env, health, args.update_image)
+
+
+def team_only(args):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    team(args, ["docker", "--context", args.context], f"veritas-native-check-{secrets.token_hex(5)}",
+         port, dict(os.environ))
 
 
 REFERENCE = "12a54909d7841ff91eff2b616afe9abde95e8446"
@@ -400,6 +418,7 @@ def main():
     parser.add_argument("wasm_sha256", help="Personal module hash from manifest.json")
     parser.add_argument("--update-image", help="A second local image for the update rehearsal")
     parser.add_argument("--reference-image", help="Reopen the frozen Node image on its own volume after the trial")
+    parser.add_argument("--team-only", action="store_true", help="Run only the shared team rehearsal")
     parser.add_argument("--compose", help="Optional standalone Docker Compose command")
     parser.add_argument("--receipt", type=Path, help="Write a new digest-bound OCI runtime receipt")
     parser.add_argument("--evidence-root", type=Path, help="Local candidate evidence directory")
@@ -422,6 +441,8 @@ def main():
         if not __debug__ or args.receipt:
             parser.error("Run fallback separately with assertions enabled and without a candidate receipt.")
         reference_fallback(args)
+    elif args.team_only:
+        team_only(args)
     else:
         verify(args)
 

@@ -1,4 +1,4 @@
-# Run a local VERITAS 7 server with Compose
+# Run a VERITAS 7 server with Compose
 
 Use the native image for a local preview with disposable data. Keep the existing image and volume together for rollback. This recipe needs Docker with Compose v2 and an image built for your Linux architecture. See the [native package instructions](../../packaging/native/RUNTIME.md) and [release hold](rust/README.md).
 
@@ -24,7 +24,71 @@ docker compose -f packaging/native/compose.yaml -p veritas7 port veritas "$VERIT
 
 Confirm the binding is 127.0.0.1. Open the reported address and create a test owner. Save the recovery key privately. If the port is busy, choose an unused port before the first visit. Use the same address and browser profile when reopening a Personal Board. The native health check tests availability. Sign in and save a task to check the application.
 
-This recipe serves a local workspace. Set up a private team proxy on a [separate native host](../TEAM-BROWSER.md#set-up-one-team-server). If the container is healthy but the Mac cannot connect, check `docker context show`, the published port and the URL from the Mac. Preserve the project and its volume while diagnosing connection problems.
+This recipe serves a local workspace. To share one with other people, [set up a team](#set-up-a-team). If the container is healthy but the Mac cannot connect, check `docker context show`, the published port and the URL from the Mac. Preserve the project and its volume while diagnosing connection problems.
+
+## Set up a team
+
+Use a separate project, volume and port for a team. Members connect through a private HTTPS proxy on the Docker host, such as Tailscale Serve. The container port stays on host loopback. VERITAS accepts the local address and the one team name you configure. It refuses every other name and any request for the team name that didn't arrive over HTTPS.
+
+Build the image as described above. Choose the host's private name and an owner, and replace the sample values. Enter the name without `https://` or a port.
+
+```sh
+export VERITAS_NATIVE_IMAGE=vk-native:local
+export VERITAS_PORT=7031
+export TEAM_NAME=host.example.ts.net
+unset VERITAS_TEAM_HOST
+team() { docker compose -f packaging/native/compose.yaml -p veritas7-team "$@"; }
+team run --rm -T veritas plan-team /data/workspace "$TEAM_NAME" Studio samlee
+```
+
+Check the host, name and username in the plan. Set `WORKSPACE_ID` to the `workspace` value it returned, then confirm the same details.
+
+```sh
+team run --rm -T veritas enroll-team /data/workspace "$TEAM_NAME" Studio samlee "$WORKSPACE_ID"
+```
+
+The result names a private key file in the volume. Set `KEY_FILE` to that path. Start the server for local use and copy the key to a private folder on the host.
+
+```sh
+team up -d --wait
+private=$(umask 077; mktemp -d)
+team cp "veritas:$KEY_FILE" "$private/owner.key"
+```
+
+On the Docker host, open `http://127.0.0.1:7031` and choose **Forgot password**. Enter the owner's username, the contents of the key file and a new password. Save the replacement recovery key offline, then delete the copied file. Finish this step before you open the team address.
+
+Set the team name and start the server again. VERITAS stops with an explanation if the name doesn't match the enrolled team.
+
+```sh
+export VERITAS_TEAM_HOST="$TEAM_NAME"
+team up -d --wait
+```
+
+Point the private HTTPS proxy at the published port. With Tailscale Serve, run `tailscale serve --bg http://127.0.0.1:7031` and check `tailscale serve status`. Keep Tailscale Funnel off. Another proxy must preserve `Host`, `Origin` and WebSocket upgrades, replace any `X-Forwarded-Proto` value with `https`, and accept private connections only.
+
+From a second device on the private network, open `https://` followed by the team name. Sign in as the owner, then [invite a person](../TEAM-BROWSER.md#invite-a-person). Confirm that both devices show the same task. Keep `VERITAS_TEAM_HOST` set whenever you restart or update this project. Without it, the server accepts local connections only.
+
+### Update a team
+
+Back up the workspace and check the copy on the host first. Use the commands in [Restart and copy](#restart-and-copy) with `-p veritas7-team`. Set `VERITAS_NATIVE_IMAGE` to the new image and run `team up -d --wait`. Accounts, sessions and work stay in the volume. Keep the previous image and the backup until you have signed in and checked a task.
+
+### Restore a team
+
+An older archive doesn't know about people you removed later. Stop the server and take those removals from the current workspace. Use a new directory in the volume.
+
+```sh
+team stop
+team run --rm -T veritas operator restore /data/ARCHIVE.vk /data/restored --authority-from /data/workspace
+team run --rm -T -e VERITAS_DATA=/data/restored veritas operator reset samlee
+```
+
+Every account starts locked. The last command creates a new owner key. Start the restored copy while the original stays stopped, and copy the key out as before.
+
+```sh
+team run -d --service-ports --name veritas7-restored veritas serve --container --data /data/restored
+```
+
+Recover the owner on the Docker host, then reset the password of each current member from **Settings → People**. Removed people stay removed. If the current workspace is lost, a restore can only use the archive. Keep the proxy off until you have checked everyone's access. Read [how access restrictions are preserved](rust/MIGRATION.md#preserve-later-access-restrictions) for the full rules.
 
 ## Restart and copy
 

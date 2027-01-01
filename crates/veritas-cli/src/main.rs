@@ -206,7 +206,9 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
             .as_ref()
             .is_some_and(|host| team.as_ref().is_none_or(|team| team.host != *host))
     {
-        return Err("Team owner or host does not match completed enrollment.");
+        return Err(
+            "This workspace isn't enrolled for that team host. Finish vk enroll-team, then set VERITAS_TEAM_HOST to the same host name.",
+        );
     }
     let local_url = std::net::SocketAddrV4::new(Ipv4Addr::LOCALHOST, address.port());
     writeln!(
@@ -220,17 +222,11 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
             _ = interrupt.recv() => {},
         }
     };
+    let team = config.team_host.map(|host| format!("https://{host}"));
     let outcome = if config.container {
-        veritas_api::serve_container(listener, store, config.save_limit, shutdown).await
+        veritas_api::serve_container(listener, store, config.save_limit, team, shutdown).await
     } else {
-        veritas_api::serve(
-            listener,
-            store,
-            config.save_limit,
-            config.team_host.map(|host| format!("https://{host}")),
-            shutdown,
-        )
-        .await
+        veritas_api::serve(listener, store, config.save_limit, team, shutdown).await
     };
     outcome
         .map_err(|_| "The service stopped unexpectedly or could not drain within the time limit.")

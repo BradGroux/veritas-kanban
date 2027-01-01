@@ -99,11 +99,13 @@ pub async fn serve(
     serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await
 }
 
-/// Serve inside a Linux container. Publish the container port only on host loopback.
+/// Serve inside a Linux container. Publish the container port only on host
+/// loopback. Team members connect through a private HTTPS proxy on that host.
 pub async fn serve_container(
     listener: TcpListener,
     store: Store,
     save_limit: SaveLimit,
+    team_origin: Option<String>,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> io::Result<()> {
     let address = listener.local_addr()?;
@@ -113,51 +115,79 @@ pub async fn serve_container(
             "Container mode requires a Linux IPv4 container listener.",
         ));
     }
-    let port = address.port();
-    let origin = format!("http://127.0.0.1:{port}");
-    let app = product_router(store, save_limit, origin, None)
-        .layer(axum::middleware::from_fn_with_state(
-            [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
-            container_authority,
-        ))
-        .layer(axum::middleware::from_fn(assets::headers))
-        .layer(axum::middleware::from_fn(refusal::finish));
+    let app = container_router(store, save_limit, address.port(), team_origin);
     serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await
 }
 
+fn container_router(
+    store: Store,
+    save_limit: SaveLimit,
+    port: u16,
+    team_origin: Option<String>,
+) -> Router {
+    let origin = format!("http://127.0.0.1:{port}");
+    let authorities = Authorities {
+        local: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
+        team: team_origin.clone(),
+    };
+    product_router(store, save_limit, origin, team_origin)
+        .layer(axum::middleware::from_fn_with_state(
+            authorities,
+            container_authority,
+        ))
+        .layer(axum::middleware::from_fn(assets::headers))
+        .layer(axum::middleware::from_fn(refusal::finish))
+}
+
+#[derive(Clone)]
+struct Authorities {
+    local: [String; 2],
+    /// The one HTTPS origin that the private proxy serves.
+    team: Option<String>,
+}
+
+/// Check every path here, including `/health` and the app's own files. The
+/// listener can be reached by more than the host's loopback interface.
 async fn container_authority(
-    State(authorities): State<[String; 2]>,
+    State(authorities): State<Authorities>,
     request: Request,
     next: Next,
 ) -> Response {
     let headers = request.headers();
     let host = headers
         .get(header::HOST)
-        .and_then(|host| host.to_str().ok());
-    let allowed = host.is_some_and(|host| {
-        authorities.iter().any(|authority| authority == host)
-            && request
-                .uri()
-                .authority()
-                .is_none_or(|value| value.as_str() == host)
+        .and_then(|host| host.to_str().ok())
+        .filter(|host| {
+            headers.get_all(header::HOST).iter().count() == 1
+                && request
+                    .uri()
+                    .authority()
+                    .is_none_or(|value| value.as_str() == *host)
+        });
+    let team = authorities
+        .team
+        .as_deref()
+        .filter(|origin| host.is_some() && origin.strip_prefix("https://") == host);
+    let origin = if let Some(team) = team {
+        // Only the proxy's own HTTPS marker proves the connection was private.
+        let mut schemes = headers.get_all("x-forwarded-proto").iter();
+        let secure = schemes.next().is_some_and(|scheme| scheme == "https")
+            && schemes.next().is_none()
+            && !headers.contains_key("forwarded");
+        secure.then(|| team.to_owned())
+    } else {
+        let forwarded = headers.keys().any(|name| {
+            let key = name.as_str();
+            key == "forwarded" || key.starts_with("x-forwarded-") || key.starts_with("tailscale-")
+        });
+        host.filter(|host| !forwarded && authorities.local.iter().any(|local| local == host))
+            .map(|host| format!("http://{host}"))
+    };
+    let mut origins = headers.get_all(header::ORIGIN).iter();
+    let allowed = origin.is_some_and(|expected| {
+        origins.next().is_none_or(|sent| sent == expected.as_str()) && origins.next().is_none()
     });
-    let forwarded = headers.keys().any(|name| {
-        let key = name.as_str();
-        key == "forwarded" || key.starts_with("x-forwarded-") || key.starts_with("tailscale-")
-    });
-    let origin_matches = headers.get(header::ORIGIN).is_none_or(|origin| {
-        origin
-            .to_str()
-            .ok()
-            .and_then(|value| value.strip_prefix("http://"))
-            == host
-    });
-    if !allowed
-        || !origin_matches
-        || forwarded
-        || headers.get_all(header::HOST).iter().count() != 1
-        || headers.get_all(header::ORIGIN).iter().count() > 1
-    {
+    if !allowed {
         return (
             StatusCode::FORBIDDEN,
             Json(json!({ "error": "Unrecognized origin." })),
@@ -215,6 +245,71 @@ mod tests {
     use tokio::{io::AsyncWriteExt, net::TcpStream, sync::Notify};
 
     use super::*;
+
+    #[tokio::test]
+    async fn a_container_accepts_only_its_local_address_and_team_proxy() {
+        use tokio::io::AsyncReadExt;
+        const TEAM: &str = "team.fixture.ts.net";
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::open(directory.path()).unwrap();
+        store.preview_workspace().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let app = |team: Option<&str>| {
+            container_router(
+                store.clone(),
+                SaveLimit::DEFAULT,
+                address.port(),
+                team.map(|host| format!("https://{host}")),
+            )
+        };
+        let other = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let without_team = other.local_addr().unwrap();
+        let (with, without) = (app(Some(TEAM)), app(None));
+        tokio::spawn(async move { axum::serve(listener, with).await });
+        tokio::spawn(async move { axum::serve(other, without).await });
+        let status = |to: std::net::SocketAddr, path: &'static str, headers: String| async move {
+            let mut client = TcpStream::connect(to).await.unwrap();
+            let request = format!("GET {path} HTTP/1.1\r\nConnection: close\r\n{headers}\r\n");
+            client.write_all(request.as_bytes()).await.unwrap();
+            let mut reply = Vec::new();
+            client.read_to_end(&mut reply).await.unwrap();
+            String::from_utf8_lossy(&reply[9..12])
+                .parse::<u16>()
+                .unwrap()
+        };
+        let local = format!("Host: {address}\r\n");
+        let proxied = format!("Host: {TEAM}\r\nX-Forwarded-Proto: https\r\n");
+        for path in ["/health", "/", "/api/state"] {
+            assert_eq!(status(address, path, local.clone()).await, 200);
+            let real = format!(
+                "{proxied}X-Forwarded-For: 100.64.0.9\r\nTailscale-User-Login: a@example.org\r\nOrigin: https://{TEAM}\r\n"
+            );
+            assert_eq!(status(address, path, real).await, 200, "{path}");
+            for refused in [
+                // No HTTPS proxy, the wrong scheme, or two answers.
+                format!("Host: {TEAM}\r\n"),
+                format!("Host: {TEAM}\r\nX-Forwarded-Proto: http\r\n"),
+                format!("{proxied}X-Forwarded-Proto: http\r\n"),
+                format!("{proxied}Forwarded: proto=https\r\n"),
+                // Another site, port or name.
+                format!("{proxied}Origin: http://{TEAM}\r\n"),
+                format!("{proxied}Origin: https://{TEAM}\r\nOrigin: https://{TEAM}\r\n"),
+                format!("Host: {TEAM}:443\r\nX-Forwarded-Proto: https\r\n"),
+                "Host: other.fixture.ts.net\r\nX-Forwarded-Proto: https\r\n".into(),
+                // A proxied request can't claim to be local.
+                format!("{local}X-Forwarded-Proto: https\r\n"),
+                format!("{local}Host: {TEAM}\r\nX-Forwarded-Proto: https\r\n"),
+            ] {
+                assert_eq!(
+                    status(address, path, refused.clone()).await,
+                    403,
+                    "{refused}"
+                );
+            }
+            assert_eq!(status(without_team, path, proxied.clone()).await, 403);
+        }
+    }
 
     #[tokio::test]
     async fn graceful_shutdown_does_not_wait_indefinitely_for_a_request() {
