@@ -110,3 +110,17 @@ Each observation for RS21.1–3 and RS23.1 and its matching proof entry must inc
 On macOS 27.2.1 on Apple silicon with Python 3.15.3, the offline source preflight and nine focused tests passed. A complete synthetic candidate exercised 897 results, both Mac channels and the owner-decision format. Negative fixtures rejected missing, changed, duplicate, unchecked, stale and disconnected records, changed scope decisions and an absent or mismatched owner decision.
 
 The authenticated, read-only milestone comparison matched all 389 entries at the time of this review. It found 76 unchecked criteria, including 75 Rust checks and the release review requirement on #1950. No real release candidate evidence or owner decision was used. Keep the release on hold.
+
+### Record the Linux container checks
+
+For RS19.2, use a separate disposable Docker context on each matching Linux host. Prepare the clean native archive, its environment JSON and the local OCI layout of the same image under the evidence root. Use the platform manifest digest, including `sha256:`, and the Personal module hash from the archive. Keep the layout with the receipt. The verifier reads plain or gzip layers locally.
+
+```sh
+python3 -B packaging/native/verify-container.py "$context" "$image" "$wasm_digest" \
+  --receipt "$evidence/$target.json" --evidence-root "$evidence" \
+  --oci-layout "$evidence/$target-layout" --image-digest "$image_digest" \
+  --native-archive "$archive" --environment "$environment_json" \
+  --target "$target" --revision "$revision"
+```
+
+Copy the printed observation fields into that target’s record. Preserve the exact `checkedAt`, `artifactSha256`, `environmentSha256` and `container` values. Set the matching proof result’s `containerSha256` to the receipt hash in `container.sha256`. The verifier compares the image, installed executable, served module, restart, backup and restored task. Run the update rehearsal separately. The synthetic tests in `scripts/rust-release/test_oci.py` check the verifier alone.

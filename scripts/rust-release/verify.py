@@ -10,6 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from mac_artifact import check_package
+from oci import check_container_observation
 from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, TARGETS, check_environment, inspect_archive
 
 from inventory import (
@@ -260,6 +261,9 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
                 proofs[path] = (checksum, read_json(file))
             recorded_digest, report = proofs[path]
             entry = {"criterion": fingerprint, "status": status}
+            if key == CONTAINER_CASE and channel in LINUX:
+                check_container_observation(observation, environments[environment], native[channel], root)
+                entry["containerSha256"] = observation["container"]["sha256"]
             if key in MAC_CASES and channel in MAC_CHANNELS:
                 host = environments[environment]
                 require(host["platform"] == "macOS" and host["architecture"] in {"arm64", "x86_64"},

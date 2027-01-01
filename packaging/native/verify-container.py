@@ -2,6 +2,7 @@
 """Rehearse install, restart and restore with disposable local Docker resources."""
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import http.client
 import json
@@ -10,6 +11,7 @@ from pathlib import Path
 import secrets
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from uuid import uuid4
@@ -52,16 +54,75 @@ def health(port):
         try:
             status, _, data = request(port, "/health")
             if status == 200 and json.loads(data) == {"status": "ok", "version": "7.0.0"}:
-                return
+                return json.loads(data)
         except OSError:
             pass
         time.sleep(0.2)
     raise AssertionError("Preview did not become healthy.")
 
 
+def sha256(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def evidence_recorder(args):
+    """Bind an explicitly staged, independently obtained image and native archive."""
+    sys.path.insert(0, str(HERE.parents[1] / "scripts/rust-release"))
+    from native_artifact import check_environment, inspect_archive
+    from oci import checked_document, check_container_observation, fingerprint, image_config, unique_fields
+
+    root = args.evidence_root.resolve(strict=True)
+    layout = args.oci_layout.resolve(strict=True).relative_to(root).as_posix()
+    output = args.receipt.resolve()
+    output.relative_to(root)
+    if output.exists() or not output.parent.is_dir():
+        raise ValueError("Choose a new receipt path in the evidence directory.")
+    environment = checked_document(args.environment)
+    archive = inspect_archive(args.native_archive, args.target, args.revision, unique_fields)
+    check_environment(args.target, environment)
+    config_id, _ = image_config(root / layout, args.image_digest, archive)
+    if args.wasm_sha256 != archive["personalWasmSha256"]:
+        raise ValueError("The requested WebAssembly hash differs from the native archive.")
+    observation = {
+        "artifactSha256": sha256(args.native_archive),
+        "environmentSha256": fingerprint(environment),
+    }
+
+    def save(runtime):
+        observation["checkedAt"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        record = {
+            "schema": "veritas-native-oci/v1", "revision": args.revision, "target": args.target,
+            "checkedAt": observation["checkedAt"], "artifactSha256": observation["artifactSha256"],
+            "environmentSha256": observation["environmentSha256"], "ociLayout": layout,
+            "imageDigest": args.image_digest, "runtime": runtime,
+        }
+        stage = tempfile.NamedTemporaryFile(dir=output.parent, prefix=".oci-check-", delete=False)
+        temporary = Path(stage.name)
+        try:
+            with stage:
+                stage.write(json.dumps(record, indent=2).encode() + b"\n")
+            observation["container"] = {"file": temporary.relative_to(root).as_posix(),
+                                        "sha256": sha256(temporary)}
+            check_container_observation(observation, environment, archive, root)
+            os.link(temporary, output)
+            observation["container"]["file"] = output.relative_to(root).as_posix()
+        finally:
+            temporary.unlink()
+        print(json.dumps(observation))
+
+    return config_id, save
+
+
 def verify(args):
     if not __debug__:
         raise SystemExit("Container checks require assertions. Disable Python optimization.")
+    record = evidence_recorder(args) if args.receipt else None
+    runtime = {"missingPrograms": [], "authorityDenials": 0, "shutdownExitCodes": []}
+
+    def task_digest(task):
+        return hashlib.sha256(json.dumps(task, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -76,7 +137,12 @@ def verify(args):
     ]
     compose.extend(("-f", str(HERE / "compose.yaml"), "-p", project))
     env = dict(os.environ, VERITAS_NATIVE_IMAGE=args.image, VERITAS_PORT=str(port))
-    run([*docker, "image", "inspect", args.image], env)
+    images = json.loads(run([*docker, "image", "inspect", args.image], env).stdout)
+    if record:
+        assert images[0]["Id"] == record[0], "Choose the local tag for the staged OCI image."
+        runtime["daemonPlatform"] = run(
+            [*docker, "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}"], env,
+        ).stdout.strip()
 
     def command(*values, check=True, stdin=None):
         return run([*compose, *values], env, check=check, stdin=stdin)
@@ -91,31 +157,45 @@ def verify(args):
 
     try:
         command("up", "-d")
-        health(port)
+        runtime["health"] = health(port)
         service = command("ps", "-q", "veritas").stdout.strip()
         inspected = json.loads(run([*docker, "inspect", service], env).stdout)[0]
+        runtime["imageId"] = inspected["Image"]
+        runtime["user"] = inspected["Config"]["User"]
+        runtime["readOnlyRootfs"] = inspected["HostConfig"]["ReadonlyRootfs"]
+        volume, = [mount["Name"] for mount in inspected["Mounts"]
+                   if mount["Type"] == "volume" and mount["Destination"] == "/data"]
+        assert volume == f"{project}_workspace"
         assert inspected["Config"]["User"] == "10001:10001"
         assert inspected["HostConfig"]["ReadonlyRootfs"]
         with tempfile.TemporaryDirectory(prefix="veritas-fixture-binary-") as scratch:
             installed = Path(scratch) / "vk"
             run([*docker, "cp", f"{service}:{VK}", str(installed)], env)
-            with installed.open("rb") as stream:
-                binary_hash = hashlib.file_digest(stream, "sha256").hexdigest()
+            binary_hash = sha256(installed)
+        runtime["binarySha256"] = binary_hash
         assert inspected["Config"]["Labels"]["io.veritas.vk.sha256"] == binary_hash
         assert inspected["HostConfig"]["PortBindings"] == {
             f"{port}/tcp": [{"HostIp": "127.0.0.1", "HostPort": str(port)}]
         }
-        command("exec", "-T", "veritas", VK, "health")
+        runtime["publishedHost"] = inspected["HostConfig"]["PortBindings"][f"{port}/tcp"][0]["HostIp"]
+        runtime["healthCommandExit"] = command("exec", "-T", "veritas", VK, "health").returncode
         worker = command("exec", "-T", "veritas", VK, "worker", "stdio",
                          stdin='{"command":"discover"}')
-        assert json.loads(worker.stdout)["actions"] == ["checklist.open"]
+        runtime["workerActions"] = json.loads(worker.stdout)["actions"]
+        assert runtime["workerActions"] == ["checklist.open"]
         for program in ["/bin/sh", "node", "python3"]:
             result = command("exec", "-T", "veritas", program, "--version", check=False)
             assert result.returncode != 0, f"Runtime unexpectedly contains {program}."
+            if record:
+                assert any(text in result.stderr.lower() for text in ("executable file not found", "no such file or directory")), (
+                    f"Could not prove {program} was absent."
+                )
+            runtime["missingPrograms"].append(program)
         assert request(port, "/")[0] == 200
         status, _, wasm = request(port, "/personal-core.wasm")
         assert status == 200 and wasm.startswith(b"\x00asm")
-        assert hashlib.sha256(wasm).hexdigest() == args.wasm_sha256
+        runtime["wasmSha256"] = hashlib.sha256(wasm).hexdigest()
+        assert runtime["wasmSha256"] == args.wasm_sha256
 
         for path in ["/health", "/", "/api/state", "/live/not-a-workspace"]:
             for header in [
@@ -126,6 +206,7 @@ def verify(args):
                 {"Tailscale-User-Login": "synthetic@example.org"},
             ]:
                 assert request(port, path, headers=header)[0] == 403
+                runtime["authorityDenials"] += 1
         assert request(port, "/health", headers={
             "Host": f"localhost:{port}", "Origin": f"http://localhost:{port}"
         })[0] == 200
@@ -150,10 +231,17 @@ def verify(args):
             },
         }
         assert request(port, "/api/save", payload=save, headers=headers)[0] == 200
-        assert state(headers)["shared"]["tasks"][0]["title"] == task["title"]
-        command("exec", "-T", "veritas", VK, "operator", "backup", "/data/archive.vk")
-        command("exec", "-T", "veritas", VK, "operator", "verify", "/data/archive.vk")
-        command("exec", "-T", "veritas", VK, "operator", "restore", "/data/archive.vk", "/data/restored")
+        saved = state(headers)["shared"]["tasks"][0]
+        assert saved["title"] == task["title"]
+        runtime["savedTaskSha256"] = task_digest(saved)
+        for action, field, extra in [
+            ("backup", "backupSha256", ()),
+            ("verify", "backupVerifySha256", ()),
+            ("restore", "restoreArchiveSha256", ("/data/restored",)),
+        ]:
+            result = command("exec", "-T", "veritas", VK, "operator", action, "/data/archive.vk", *extra)
+            runtime[field] = json.loads(result.stdout)["sha256"]
+        assert runtime["restoreArchiveSha256"] == runtime["backupVerifySha256"] == runtime["backupSha256"]
         reset = command("exec", "-T", "-e", "VERITAS_DATA=/data/restored", "veritas",
                         VK, "operator", "reset", OWNER["username"])
         path = json.loads(reset.stdout)["keyFile"]
@@ -164,6 +252,7 @@ def verify(args):
 
         command("stop")
         inspected = json.loads(run([*docker, "inspect", service], env).stdout)[0]
+        runtime["shutdownExitCodes"].append(inspected["State"]["ExitCode"])
         assert inspected["State"]["ExitCode"] == 0
         if args.update_image:
             run([*docker, "image", "inspect", args.update_image], env)
@@ -172,13 +261,18 @@ def verify(args):
         health(port)
         status, response, data = request(port, "/api/login", payload=OWNER)
         assert status == 200 and json.loads(data)["actor"] == actor
-        assert state(session_headers(response))["shared"]["tasks"][0]["title"] == task["title"]
+        reopened = state(session_headers(response))["shared"]["tasks"][0]
+        assert reopened["title"] == task["title"]
+        runtime["reopenedTaskSha256"] = task_digest(reopened)
         current = command("ps", "-q", "veritas").stdout.strip()
+        actual = json.loads(run([*docker, "inspect", current], env).stdout)[0]
+        runtime["restartedImageId"] = actual["Image"]
         if args.update_image:
             inspected_image = json.loads(run([*docker, "image", "inspect", args.update_image], env).stdout)[0]
-            actual = json.loads(run([*docker, "inspect", current], env).stdout)[0]
             assert actual["Image"] == inspected_image["Id"]
         command("stop")
+        after_restart = json.loads(run([*docker, "inspect", current], env).stdout)[0]
+        runtime["shutdownExitCodes"].append(after_restart["State"]["ExitCode"])
         restored = f"{project}-restore"
         try:
             run([*docker, "run", "--pull=never", "-d", "--name", restored, "--init", "--read-only",
@@ -188,20 +282,30 @@ def verify(args):
                  "-p", f"127.0.0.1:{port}:{port}", env["VERITAS_NATIVE_IMAGE"],
                  "serve", "--task-preview", "--container", "--data", "/data/restored"], env)
             health(port)
-            assert request(port, "/api/login", payload=OWNER)[0] == 403
+            runtime["restoredOldLoginStatus"] = request(port, "/api/login", payload=OWNER)[0]
+            assert runtime["restoredOldLoginStatus"] == 403
             recovered = {**OWNER, "password": "Rehearsed-new-local-password-5729", "code": code}
             status, response, data = request(port, "/api/recover", payload=recovered)
             assert status == 200 and json.loads(data)["actor"] == actor
-            assert state(session_headers(response))["shared"]["tasks"][0]["title"] == task["title"]
+            recovered_task = state(session_headers(response))["shared"]["tasks"][0]
+            assert recovered_task["title"] == task["title"]
+            runtime["restoredTaskSha256"] = task_digest(recovered_task)
             run([*docker, "stop", "--time", "6", restored], env)
-            state = json.loads(run([*docker, "inspect", restored], env).stdout)[0]["State"]
-            assert state["ExitCode"] == 0
+            result = json.loads(run([*docker, "inspect", restored], env).stdout)[0]
+            runtime["restoredImageId"] = result["Image"]
+            runtime["shutdownExitCodes"].append(result["State"]["ExitCode"])
+            assert result["State"]["ExitCode"] == 0
         finally:
             if run([*docker, "container", "inspect", restored], env, check=False).returncode == 0:
                 run([*docker, "stop", "--time", "6", restored], env)
                 run([*docker, "container", "rm", restored], env)
     finally:
         command("down", "--timeout", "6", "--volumes", "--remove-orphans")
+
+    if record:
+        volumes = run([*docker, "volume", "ls", "--filter", f"label=com.docker.compose.project={project}", "--quiet"], env)
+        runtime["disposableVolumeRemoved"] = not volumes.stdout.strip()
+        record[1](runtime)
 
     print("PASS Node-free preview, authority, nonroot runtime, persistence, shutdown and restore")
     if args.update_image:
@@ -215,7 +319,21 @@ def main():
     parser.add_argument("wasm_sha256", help="Personal module hash from manifest.json")
     parser.add_argument("--update-image", help="A second local image for the update rehearsal")
     parser.add_argument("--compose", help="Optional standalone Docker Compose command")
+    parser.add_argument("--receipt", type=Path, help="Write a new digest-bound OCI runtime receipt")
+    parser.add_argument("--evidence-root", type=Path, help="Local candidate evidence directory")
+    parser.add_argument("--oci-layout", type=Path, help="Staged OCI image layout in the evidence directory")
+    parser.add_argument("--image-digest", help="Independently recorded OCI image manifest digest")
+    parser.add_argument("--native-archive", type=Path, help="Matching native Linux tarball")
+    parser.add_argument("--environment", type=Path, help="JSON environment object for the same Linux runner")
+    parser.add_argument("--target", choices=("aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"))
+    parser.add_argument("--revision", help="Exact reviewed source revision")
     args = parser.parse_args()
+    evidence = (args.evidence_root, args.oci_layout, args.image_digest, args.native_archive,
+                args.environment, args.target, args.revision)
+    if (args.receipt and not all(evidence)) or (not args.receipt and any(evidence)):
+        parser.error("Provide all OCI receipt options together.")
+    if args.receipt and args.update_image:
+        parser.error("Capture same-image RS19.2 lifecycle independently from the update rehearsal.")
     if args.context in ("default", "colima", "desktop-linux"):
         parser.error("Choose a separate disposable Docker context.")
     verify(args)

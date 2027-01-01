@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, PACKAGE_SOURCES, ROOT, TARGETS, inspect_archive
+from test_oci import make_container_fixture
 from inventory import REPO, body_digest, compare_live, digest, endpoint
 from verify import (
     DOCUMENT_CHECKS, content_digest, documentation_inventory, json_digest, load_register,
@@ -164,6 +165,11 @@ class CandidateEvidence(unittest.TestCase):
                 observation = {
                     **shared, **assertion, "artifact": artifact["id"], "environment": environment["id"],
                 }
+                if key == CONTAINER_CASE and artifact["channel"] in LINUX:
+                    package = inspect_archive(self.root / artifact["file"], artifact["channel"], REVISION, dict)
+                    binding = make_container_fixture(self.root, observation, package)
+                    observation["container"] = binding
+                    assertion["containerSha256"] = binding["sha256"]
                 if key in bindings:
                     bindings[key].setdefault("additional", []).append(observation)
                 else:
@@ -317,6 +323,19 @@ class CandidateEvidence(unittest.TestCase):
         row.pop("additional")
         with self.assertRaisesRegex(ValueError, "separate evidence required for both Mac channels"):
             self.verify(self.valid)
+
+    def test_linux_requires_own_installed_container_proof(self):
+        row = next(item for item in self.rows if item["id"] == CONTAINER_CASE)
+        linux = [item for item in row["additional"] if "container" in item]
+        self.assertEqual(len(linux), 2)
+        for first, other in (linux, linux[::-1]):
+            saved = first.pop("container")
+            with self.assertRaisesRegex(ValueError, "Missing installed OCI"):
+                self.verify(self.valid)
+            first["container"] = other["container"]
+            with self.assertRaisesRegex(ValueError, "different revision or target"):
+                self.verify(self.valid)
+            first["container"] = saved
 
     def test_native_host_package_and_observations(self):
         for key in sorted(HOST_CASES | {CONTAINER_CASE}):
