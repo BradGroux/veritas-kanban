@@ -42,6 +42,17 @@ pub(super) fn secret(value: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
+fn valid_token(path: &str, value: &str) -> bool {
+    if path != "connections/reviewer" {
+        return secret(value);
+    }
+    // Operators register a digest of their own key. Preserve its exact bytes
+    // and reject values that HTTP would trim or interpret as control data.
+    (1..=8192).contains(&value.len())
+        && value.trim() == value
+        && value.bytes().all(|b| b == b' ' || b.is_ascii_graphic())
+}
+
 fn valid_cookie(cookie: &str, workspace: Option<Uuid>) -> bool {
     let Some((key, value)) = cookie.split_once('=') else {
         return false;
@@ -160,7 +171,7 @@ impl Client {
             headers.push(("x-veritas-connection-version", "1".into()))
         }
         if let Some(code) = token {
-            if !secret(code) || auth.is_some() {
+            if !valid_token(path, code) || auth.is_some() {
                 return Err(INVALID.into());
             }
             if path == "agent/summary" {
@@ -381,6 +392,36 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_registered_reviewers_use_operator_defined_key_formats() {
+        let route = "connections/reviewer";
+        let hex = "ab".repeat(32);
+        assert!(valid_token(route, &hex));
+        assert!(valid_token(route, "fixture/with+padding="));
+        assert!(valid_token(route, &"x".repeat(8192)));
+        for value in [
+            "",
+            " extra",
+            "extra ",
+            "x\r\ny",
+            "x\ty",
+            "x\0",
+            "é",
+            &"x".repeat(8193),
+        ] {
+            assert!(!valid_token(route, value));
+        }
+        for other in [
+            "connections/caller",
+            "connections/caller/v1/discover",
+            "connections/worker",
+            "agent/summary",
+        ] {
+            assert!(!valid_token(other, &hex));
+            assert!(valid_token(other, &"x".repeat(43)));
+        }
+    }
 
     #[test]
     fn session_cookie_names_require_the_exact_workspace_format() {
