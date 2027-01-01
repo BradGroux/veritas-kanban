@@ -1,6 +1,7 @@
 //! Loopback workflow controls. Decisions and source checks occur under the
 //! same write lock as the run. No external operation holds that lock.
 use super::*;
+use crate::task::stopped;
 use std::time::Duration;
 
 use providers::loopback::Endpoint;
@@ -152,7 +153,7 @@ pub(super) async fn command(
         Ok(r)
     })
     .await
-    .map_err(|_| UNAVAILABLE)?;
+    .map_err(stopped)?;
     match result {
         Ok(r) => {
             if !reconcile {

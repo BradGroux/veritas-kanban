@@ -1719,6 +1719,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "regex",
+ "rusqlite",
  "rustix",
  "serde",
  "serde_json",

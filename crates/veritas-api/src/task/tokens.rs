@@ -105,8 +105,8 @@ pub(super) async fn summary(State(preview): State<Preview>, headers: HeaderMap) 
         .await
         .map(Json)
         .map_err(|e| {
-            if e.0 == StatusCode::UNAUTHORIZED {
-                ApiError(e.0, "Agent access expired or revoked.")
+            if e.status == StatusCode::UNAUTHORIZED {
+                ApiError(e.status, "Agent access expired or revoked.")
             } else {
                 e
             }

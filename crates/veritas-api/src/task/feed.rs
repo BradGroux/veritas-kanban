@@ -2,6 +2,7 @@ mod readers;
 
 pub(super) use readers::{Readers, reader};
 
+use crate::task::stopped;
 use axum::{
     Json,
     extract::{Query, State, rejection::QueryRejection},
@@ -27,7 +28,7 @@ pub(super) async fn capabilities(State(preview): State<Preview>, headers: Header
                 .request(&preview.store, workspace, &headers, |_, _, _, _| Ok(()))
         })
         .await
-        .map_err(|_| UNAVAILABLE)??;
+        .map_err(stopped)??;
     } else {
         let hash = auth::cookie_hash(&headers, workspace).ok_or(SIGN_IN)?;
         let current = actor(&preview, &hash).await?.ok_or(SIGN_IN)?;
@@ -107,7 +108,7 @@ pub(super) async fn changes(
             .preview_feed(&hash, now(), requested_actor, query)?)
     })
     .await
-    .map_err(|_| UNAVAILABLE)??;
+    .map_err(stopped)??;
     let bytes = serde_json::to_vec(&page).map_err(|_| UNAVAILABLE)?;
     let etag = format!("\"{:x}\"", Sha256::digest(&bytes));
     let mut response = if headers

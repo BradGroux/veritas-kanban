@@ -222,6 +222,7 @@ impl Client {
                 message: format!(
                     "Operation unavailable. Open the task in {view} and check its current state before trying again."
                 ),
+                refusal: None,
             });
         }
         let cookie = response
@@ -230,6 +231,11 @@ impl Client {
             .and_then(|h| h.to_str().ok())
             .and_then(|v| v.split(';').next())
             .map(str::to_owned);
+        let retry_after = response
+            .headers()
+            .get("retry-after")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse().ok());
         let raw = response
             .body_mut()
             .with_config()
@@ -245,6 +251,17 @@ impl Client {
             return Err(Failure {
                 status,
                 message: message.to_owned(),
+                // The Node server and earlier versions send no code.
+                refusal: data["code"]
+                    .as_str()
+                    .and_then(Code::parse)
+                    .map(|code| Refusal {
+                        code,
+                        retry_after,
+                        request: data["request"]
+                            .as_str()
+                            .and_then(|id| Uuid::parse_str(id).ok()),
+                    }),
             });
         }
         Ok(Response { data, cookie })

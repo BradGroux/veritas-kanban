@@ -6,6 +6,8 @@ import json
 from urllib.parse import urlencode, urlsplit
 from uuid import uuid4
 
+import refusals
+
 FEED = "/api/changes"
 CAPABILITIES = "/api/connections/capabilities"
 MANAGE = "/api/connections/reader"
@@ -49,7 +51,7 @@ def read_http(port, path, headers):
             if (value := response.getheader(name)) is not None:
                 summary[name] = value
         if raw and summary.get("Content-Type", "").startswith("application/json"):
-            payload = json.loads(raw)
+            payload = refusals.sentence(response.status, json.loads(raw))
             if isinstance(payload, dict) and isinstance(payload.get("error"), str):
                 summary["error"] = payload["error"]
         else:

@@ -16,6 +16,7 @@ import { scenario, captureWorkspace } from './candidate-invitation.mjs';
 import { workspaceFixture, privateKey } from './identity-support.mjs';
 import { captureAutomation, captureReconciliationBoundary } from './candidate-server-automation.mjs';
 import { certificate, connection, proxy, transport } from './network.mjs';
+import { sentence } from './refusals.mjs';
 
 // Generated IDs and clock fields are inspected through presence and equality.
 // Native error text, status codes and stable response fields remain observable.
@@ -616,7 +617,7 @@ async function captureConnection(binary) {
         body: data ? JSON.stringify(data) : undefined,
         signal: AbortSignal.timeout(10000),
       });
-      const result = await res.json();
+      const result = sentence(res.status, await res.json());
       if (!code && res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0];
       if (!code && result.actor) actor = result.actor;
       events.push({

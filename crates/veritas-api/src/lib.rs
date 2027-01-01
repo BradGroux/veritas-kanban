@@ -10,6 +10,7 @@ pub fn demo_asset_revision() -> &'static str {
     env!("VK_DEMO_REVISION")
 }
 mod legacy;
+mod refusal;
 mod task;
 pub use task::run_rex_viewer;
 pub use task::supervise_pi_peer;
@@ -34,7 +35,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 use tokio::{net::TcpListener, sync::oneshot, time};
 use veritas_core::SaveLimit;
 use veritas_storage::Store;
@@ -48,16 +49,28 @@ fn router(store: Store, save_limit: SaveLimit) -> Router {
         .with_state(store)
 }
 
-async fn health(State(store): State<Store>) -> (StatusCode, Json<Value>) {
+async fn health(State(store): State<Store>) -> Response {
     match tokio::task::spawn_blocking(move || store.health()).await {
-        Ok(Ok(())) => (
-            StatusCode::OK,
-            Json(json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") })),
-        ),
-        _ => (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({ "status": "unavailable" })),
-        ),
+        Ok(Ok(())) => {
+            Json(json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") })).into_response()
+        }
+        failed => {
+            let cause = match failed {
+                Ok(Err(error)) => refusal::Cause::Storage(error),
+                _ => refusal::Cause::Panic,
+            };
+            let mut response = (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({ "status": "unavailable" })),
+            )
+                .into_response();
+            response.extensions_mut().insert(refusal::Detail {
+                code: veritas_core::refusal::Code::StorageFailed,
+                cause: Some(cause),
+                retry_after: 0,
+            });
+            response
+        }
     }
 }
 
@@ -81,7 +94,8 @@ pub async fn serve(
 
     let origin = format!("http://{}", listener.local_addr()?);
     let app = product_router(store, save_limit, origin, team_origin)
-        .layer(axum::middleware::from_fn(assets::headers));
+        .layer(axum::middleware::from_fn(assets::headers))
+        .layer(axum::middleware::from_fn(refusal::finish));
     serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await
 }
 
@@ -106,7 +120,8 @@ pub async fn serve_container(
             [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
             container_authority,
         ))
-        .layer(axum::middleware::from_fn(assets::headers));
+        .layer(axum::middleware::from_fn(assets::headers))
+        .layer(axum::middleware::from_fn(refusal::finish));
     serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await
 }
 

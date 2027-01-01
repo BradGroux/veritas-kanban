@@ -9,6 +9,7 @@ mod queue;
 pub(super) use queue::start as start_queue;
 mod rex_adapter;
 use super::*;
+use crate::task::stopped;
 pub use pi_adapter::native::supervise_pi_peer;
 pub use rex_adapter::native::run_viewer as run_rex_viewer;
 pub(super) use rex_adapter::native::start as start_rex;
@@ -1443,7 +1444,7 @@ pub(super) async fn provider_db<T: Send + 'static>(
 ) -> Result<T, ApiError> {
     tokio::task::spawn_blocking(operation)
         .await
-        .map_err(|_| UNAVAILABLE)?
+        .map_err(stopped)?
         .map_err(|error| match error {
             storage::Error::Task(error) => error.into(),
             storage::Error::Conflict(reason) => ApiError(StatusCode::CONFLICT, reason),

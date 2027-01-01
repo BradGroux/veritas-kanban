@@ -11,6 +11,7 @@ import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
 import { captureWorkspace } from './candidate-invitation.mjs';
 import { fileURLToPath } from 'node:url';
+import { sentence } from './refusals.mjs';
 
 const source = fileURLToPath(new URL(
   '../../crates/veritas-api/src/task/providers/pi_adapter/inert-peer.rs', import.meta.url));
@@ -79,7 +80,7 @@ async function fixture(binary, rustc, version, run, options = {}) {
             },
             body: JSON.stringify(body),
           });
-          const value = await response.json();
+          const value = sentence(response.status, await response.json());
           return { status: response.status, body: value,
             session: { cookie: response.headers.get('set-cookie')?.split(';', 1)[0], actor: value.actor } };
         }

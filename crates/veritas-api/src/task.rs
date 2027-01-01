@@ -27,6 +27,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use crate::refusal::{Cause, Detail};
 use axum::{
     Json, Router,
     body::{Body, HttpBody, to_bytes},
@@ -39,6 +40,7 @@ use axum::{
 use serde_json::{Value, json};
 use tokio::sync::{OnceCell, Semaphore, watch};
 use uuid::Uuid;
+use veritas_core::refusal::Code;
 use veritas_storage::{
     Store,
     task::{Actor, Save, Snapshot, TaskError},
@@ -155,13 +157,60 @@ pub fn router(
 }
 
 #[derive(Debug)]
+struct ApiError {
+    status: StatusCode,
+    message: &'static str,
+    detail: Detail,
+}
 
-struct ApiError(StatusCode, &'static str);
+/// Most refusals need only a status and sentence. The status gives the code.
+#[allow(non_snake_case)]
+const fn ApiError(status: StatusCode, message: &'static str) -> ApiError {
+    ApiError {
+        status,
+        message,
+        detail: Detail {
+            code: Code::for_status(status.as_u16()),
+            cause: None,
+            retry_after: 0,
+        },
+    }
+}
+
+impl ApiError {
+    const fn code(mut self, code: Code) -> Self {
+        self.detail.code = code;
+        self
+    }
+
+    const fn rate_limited(mut self, seconds: u16) -> Self {
+        self.detail.code = Code::RateLimited;
+        self.detail.retry_after = seconds;
+        self
+    }
+
+    const fn cause(mut self, cause: Cause) -> Self {
+        self.detail.cause = Some(cause);
+        self
+    }
+}
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        (self.0, Json(json!({"error":self.1}))).into_response()
+        let mut response = (self.status, Json(json!({"error":self.message}))).into_response();
+        response.extensions_mut().insert(self.detail);
+        response
     }
+}
+
+/// A crashed task may have saved first, so its outcome is unknown. Clients keep
+/// the request ID and check, as they do for any other 500.
+fn stopped(_: tokio::task::JoinError) -> ApiError {
+    ApiError(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "The server failed. Check whether the change was saved before trying again.",
+    )
+    .cause(Cause::Panic)
 }
 
 type Reply = Result<Json<Value>, ApiError>;
@@ -179,6 +228,13 @@ const UNAVAILABLE: ApiError = ApiError(
     "Could not process this request.",
 );
 
+/// Refused before any write. The same request can be sent again.
+const BUSY: ApiError = ApiError(
+    StatusCode::SERVICE_UNAVAILABLE,
+    "The workspace is busy. Try again in a moment.",
+)
+.code(Code::Busy);
+
 impl From<TaskError> for ApiError {
     fn from(error: TaskError) -> Self {
         match error {
@@ -189,17 +245,29 @@ impl From<TaskError> for ApiError {
                 StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_REQUEST),
                 "Check the board change.",
             ),
-            TaskError::Storage(_) => UNAVAILABLE,
+            TaskError::Storage(error) => {
+                let (code, message) = match error {
+                    veritas_storage::Error::Busy => (Code::Busy, BUSY.message),
+                    veritas_storage::Error::Full => (Code::StorageFull, error.message()),
+                    _ => (Code::StorageFailed, UNAVAILABLE.message),
+                };
+                ApiError(StatusCode::SERVICE_UNAVAILABLE, message)
+                    .code(code)
+                    .cause(Cause::Storage(error))
+            }
             TaskError::AlreadySetup => {
                 ApiError(StatusCode::CONFLICT, "This workspace already has an owner.")
+                    .code(Code::AlreadySetUp)
             }
             TaskError::Unauthenticated => SIGN_IN,
             TaskError::Conflict => ApiError(
                 StatusCode::CONFLICT,
                 "A newer version is available. Reload before editing again.",
-            ),
+            )
+            .code(Code::StaleRevision),
             TaskError::MutationUsed => {
                 ApiError(StatusCode::CONFLICT, "This request ID has been used.")
+                    .code(Code::RequestIdUsed)
             }
             TaskError::InvalidInput(message) => ApiError(StatusCode::BAD_REQUEST, message),
             TaskError::Denied(message) => ApiError(StatusCode::FORBIDDEN, message),
@@ -214,7 +282,7 @@ async fn database<T: Send + 'static>(
 ) -> Result<T, ApiError> {
     tokio::task::spawn_blocking(operation)
         .await
-        .map_err(|_| UNAVAILABLE)?
+        .map_err(stopped)?
         .map_err(Into::into)
 }
 
@@ -293,7 +361,7 @@ async fn authorize_request(
     let upgrade = live::upgrade_requested(request.headers());
     match check_request(preview, request, next, upgrade).await {
         // The live protocol rejects unauthorized upgrades without a JSON diagnostic.
-        Err(ApiError(StatusCode::FORBIDDEN, _)) if upgrade => {
+        Err(error) if upgrade && error.status == StatusCode::FORBIDDEN => {
             Ok(StatusCode::FORBIDDEN.into_response())
         }
         result => result,
@@ -823,7 +891,7 @@ async fn save(
         }
     })
     .await
-    .map_err(|_| UNAVAILABLE)?
+    .map_err(stopped)?
     {
         Ok(receipt) => receipt,
         Err(TaskError::Board(code, message)) => {
@@ -882,5 +950,7 @@ async fn operations(
         .into_response())
 }
 
+#[cfg(test)]
+mod refusal_tests;
 #[cfg(test)]
 mod tests;

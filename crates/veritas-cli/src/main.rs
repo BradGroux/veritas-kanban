@@ -149,6 +149,13 @@ fn report(result: Result<(), impl std::fmt::Display>) -> ExitCode {
 }
 
 fn start(config: config::Config) -> Result<(), &'static str> {
+    // A panic message can quote workspace content. Keep only its location.
+    std::panic::set_hook(Box::new(|panic| {
+        let place = panic
+            .location()
+            .map_or_else(|| "unknown".to_owned(), ToString::to_string);
+        eprintln!("vk: internal error at {place}");
+    }));
     let runtime = Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()

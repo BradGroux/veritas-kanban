@@ -1,3 +1,4 @@
+use crate::task::stopped;
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -27,7 +28,8 @@ const AUTH_WINDOW: Duration = Duration::from_secs(60);
 const THROTTLED: ApiError = ApiError(
     StatusCode::TOO_MANY_REQUESTS,
     "Too many attempts. Try again in a minute.",
-);
+)
+.rate_limited(60);
 const WRONG_CREDENTIALS: ApiError =
     ApiError(StatusCode::FORBIDDEN, "Incorrect username or password.");
 
@@ -129,7 +131,7 @@ impl Security {
             operation()
         })
         .await
-        .map_err(|_| UNAVAILABLE)?
+        .map_err(stopped)?
     }
 }
 
@@ -328,7 +330,7 @@ async fn record_denial(preview: &Preview) -> Result<(), ApiError> {
 
 async fn auth_outcome<T>(preview: &Preview, result: Result<T, ApiError>) -> Result<T, ApiError> {
     if let Err(error) = &result
-        && error.0 == StatusCode::FORBIDDEN
+        && error.status == StatusCode::FORBIDDEN
     {
         record_denial(preview).await?;
     }
@@ -598,12 +600,18 @@ mod tests {
 
         assert!(matches!(
             limit("pi-check", 6, later),
-            Err(ApiError(StatusCode::TOO_MANY_REQUESTS, _))
+            Err(ApiError {
+                status: StatusCode::TOO_MANY_REQUESTS,
+                ..
+            })
         ));
         assert!(limit("pi-check", 6, reset).is_ok());
         assert!(matches!(
             limit("monitor:owner", 20, reset),
-            Err(ApiError(StatusCode::TOO_MANY_REQUESTS, _))
+            Err(ApiError {
+                status: StatusCode::TOO_MANY_REQUESTS,
+                ..
+            })
         ));
         assert!(limit("monitor:other-owner", 20, reset).is_ok());
         assert!(limit("monitor:owner", 20, later + Duration::from_secs(60)).is_ok());

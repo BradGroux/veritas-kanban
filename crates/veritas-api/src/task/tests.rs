@@ -15,7 +15,7 @@ impl Drop for FixtureDirectory {
     }
 }
 
-async fn send(
+pub(super) async fn send(
     address: SocketAddr,
     method: &str,
     path: &str,

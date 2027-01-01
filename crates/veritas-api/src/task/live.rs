@@ -243,7 +243,7 @@ async fn live(preview: Preview, mut socket: WebSocket, hash: String, actor: Acto
         let state =
             match database(move || store.preview_live_state(actor_id, &session, now())).await {
                 Ok(state) => state,
-                Err(error) if error.0 == StatusCode::UNAUTHORIZED => {
+                Err(error) if error.status == StatusCode::UNAUTHORIZED => {
                     close(&mut socket, 4401, "Sign in again").await;
                     return;
                 }

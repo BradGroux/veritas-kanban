@@ -1,3 +1,4 @@
+use crate::task::stopped;
 use std::sync::{Arc, Mutex};
 
 use axum::{
@@ -300,7 +301,7 @@ pub(in crate::task) async fn reader(
             .manage(&preview.store, workspace, owner.id, session, command)
     })
     .await
-    .map_err(|_| UNAVAILABLE)??;
+    .map_err(stopped)??;
     Ok(Json(result))
 }
 

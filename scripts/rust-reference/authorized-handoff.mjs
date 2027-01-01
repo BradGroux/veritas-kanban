@@ -8,6 +8,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { credentials, start } from '../../standalone/test/support.js';
+import { sentence } from './refusals.mjs';
 
 const paths = {
   capacity: 'POST /api/agent/capacity|owner|valid',
@@ -40,7 +41,7 @@ function browser(url, statuses) {
     statuses.set(route, response.status);
     assert.equal(response.headers.get('cache-control'), 'no-store', route);
     assert.match(response.headers.get('content-type') ?? '', /^application\/json(?:;|$)/);
-    const data = await response.json();
+    const data = sentence(response.status, await response.json());
     const setCookie = response.headers.get('set-cookie');
     if (['setup', 'login', 'logout'].includes(route)) {
       assert.ok(setCookie, route);

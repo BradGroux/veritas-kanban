@@ -1,4 +1,5 @@
 use super::*;
+use crate::task::stopped;
 
 pub(super) async fn recordings(
     State(preview): State<Preview>,
@@ -14,7 +15,7 @@ pub(super) async fn recordings(
     let result =
         tokio::task::spawn_blocking(move || preview.store.recording(actor.id, &hash, now(), &doc))
             .await
-            .map_err(|_| UNAVAILABLE)?;
+            .map_err(stopped)?;
     match result {
         Ok(value) => Ok(Json(value).into_response()),
         Err(TaskError::Board(status, message)) => Ok((

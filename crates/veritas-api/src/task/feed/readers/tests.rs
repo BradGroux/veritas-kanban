@@ -88,7 +88,7 @@ fn reader_rotation_is_single_use_and_pause_preserves_remaining_budget() {
     assert!(fixture.request(&headers).is_ok());
     fixture.manage(Manage::Pause(id.clone())).unwrap();
     assert_eq!(
-        fixture.request(&headers).unwrap_err().0,
+        fixture.request(&headers).unwrap_err().status,
         StatusCode::FORBIDDEN
     );
     let listed = fixture.manage(Manage::List).unwrap();
@@ -98,11 +98,11 @@ fn reader_rotation_is_single_use_and_pause_preserves_remaining_budget() {
     fixture.manage(Manage::Resume(id.clone())).unwrap();
     fixture.manage(Manage::PauseAll).unwrap();
     assert_eq!(
-        fixture.request(&headers).unwrap_err().0,
+        fixture.request(&headers).unwrap_err().status,
         StatusCode::FORBIDDEN
     );
     assert_eq!(
-        fixture.manage(Manage::Issue).unwrap_err().0,
+        fixture.manage(Manage::Issue).unwrap_err().status,
         StatusCode::FORBIDDEN
     );
     fixture.manage(Manage::ResumeAll).unwrap();
@@ -113,7 +113,7 @@ fn reader_rotation_is_single_use_and_pause_preserves_remaining_budget() {
     assert_eq!(rotated["remaining"], GRANT_REQUESTS - 1);
     assert_ne!(rotated["code"], issued["code"]);
     assert_eq!(
-        fixture.request(&headers).unwrap_err().0,
+        fixture.request(&headers).unwrap_err().status,
         StatusCode::UNAUTHORIZED
     );
     let headers = fixture.headers(&rotated);
@@ -125,13 +125,13 @@ fn reader_rotation_is_single_use_and_pause_preserves_remaining_budget() {
     });
     assert_eq!(outcomes.iter().filter(|outcome| outcome.is_ok()).count(), 1);
     assert_eq!(
-        outcomes.into_iter().find_map(Result::err).unwrap().0,
+        outcomes.into_iter().find_map(Result::err).unwrap().status,
         StatusCode::TOO_MANY_REQUESTS
     );
     fixture.manage(Manage::Disconnect(id.clone())).unwrap();
     fixture.manage(Manage::Disconnect(id)).unwrap();
     assert_eq!(
-        fixture.request(&headers).unwrap_err().0,
+        fixture.request(&headers).unwrap_err().status,
         StatusCode::UNAUTHORIZED
     );
 }
@@ -148,12 +148,12 @@ fn credentials_are_scoped_and_revoked_on_expiry_restart_and_restore() {
     ] {
         let mut missing = headers.clone();
         missing.remove(name);
-        assert_eq!(fixture.request(&missing).unwrap_err().0, status);
+        assert_eq!(fixture.request(&missing).unwrap_err().status, status);
     }
     let mut mixed = headers.clone();
     mixed.insert(header::COOKIE, HeaderValue::from_static("vk7=unrelated"));
     assert_eq!(
-        fixture.request(&mixed).unwrap_err().0,
+        fixture.request(&mixed).unwrap_err().status,
         StatusCode::FORBIDDEN
     );
     assert_eq!(
@@ -165,12 +165,12 @@ fn credentials_are_scoped_and_revoked_on_expiry_restart_and_restore() {
                 |_, _, _, _| Ok(())
             )
             .unwrap_err()
-            .0,
+            .status,
         StatusCode::UNAUTHORIZED,
     );
     fixture.readers.0.lock().unwrap().current[0].expires = now();
     assert_eq!(
-        fixture.request(&headers).unwrap_err().0,
+        fixture.request(&headers).unwrap_err().status,
         StatusCode::UNAUTHORIZED
     );
 
@@ -182,7 +182,7 @@ fn credentials_are_scoped_and_revoked_on_expiry_restart_and_restore() {
         .preview_restore_authority(&watermark, now())
         .unwrap();
     assert_eq!(
-        fixture.request(&headers).unwrap_err().0,
+        fixture.request(&headers).unwrap_err().status,
         StatusCode::UNAUTHORIZED
     );
 }

@@ -1,3 +1,4 @@
+use crate::task::stopped;
 use std::time::Duration;
 
 use super::*;
@@ -89,7 +90,7 @@ async fn write(
         }
     })
     .await
-    .map_err(|_| UNAVAILABLE)?;
+    .map_err(stopped)?;
     match result {
         Ok(value) => {
             preview.commits.send_replace(());

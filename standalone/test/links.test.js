@@ -139,7 +139,13 @@ test("Task relationships survive old clients, retries, rollback, archive and res
   sql.exec(`CREATE TRIGGER rollback_link BEFORE UPDATE ON ${table} BEGIN SELECT RAISE(ABORT,'rollback'); END;`);
   try {
     const failure = await call(await change(1, 2, "remove"), native ? 503 : 500);
-    if (native) assert.deepEqual(failure, { error: "Could not process this request." });
+    if (native) {
+      const { request, ...reply } = failure;
+      assert.deepEqual(reply, {
+        error: "Could not process this request.", code: "storage_failed", retryable: false,
+      });
+      assert.match(request, /^[\da-f-]{36}$/);
+    }
   } finally {
     sql.exec("DROP TRIGGER rollback_link");
     sql.close();

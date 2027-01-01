@@ -10,6 +10,7 @@ pub mod library;
 pub mod migration;
 pub mod personal;
 pub mod planning;
+pub mod refusal;
 pub mod review;
 pub mod settings;
 pub mod task;
