@@ -3,6 +3,23 @@ import { randomUUID } from 'node:crypto';
 import { join, dirname, relative, isAbsolute } from 'node:path';
 import { writeFile, realpath, lstat } from 'node:fs/promises';
 
+// Follow the Node selected by the action shebang, even with a version manager.
+// A GUI launch must not pick up the rest of the installer’s interactive PATH.
+export function actionPath(node, home) {
+  const nodeBin = dirname(node);
+  if (nodeBin.includes(':'))
+    throw Error('Choose a Node installation outside paths containing a colon.');
+  return (
+    nodeBin +
+    ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
+    join(home, '.local/bin') +
+    ':' +
+    join(home, '.grok/bin') +
+    ':' +
+    join(home, '.npm-global/bin')
+  );
+}
+
 const acp = {
   copilot: [
     'copilot',

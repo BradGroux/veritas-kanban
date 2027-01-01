@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { constants, copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { checkInstalled } from '../runner/installed.mjs';
+import { checkInstalled, codexPairing } from '../runner/installed.mjs';
 import { profiles } from '../runner/providers.mjs';
 import { verifyAssignments } from './coding-results.mjs';
 import { inspect } from './inspect-signed.mjs';
@@ -50,8 +50,10 @@ try {
     console.log(output.trim().split('\n').at(-1));
   }
   const assignments = selected === '--chatgpt' ? [] : selected === '--all' ? profiles : [selected];
+  let pairing;
   const passed = verifyAssignments(assignments, (profile) => {
-    checkInstalled(homedir(), true);
+    if (profile === 'codex-sdk') pairing = codexPairing(homedir(), true);
+    else checkInstalled(homedir(), true);
     return spawnSync(signed.binary, [
       '--rehearse-release', '--coding-check', '--isolated-action', '--provider=' + profile,
     ], {
@@ -60,7 +62,8 @@ try {
       timeout: 660000,
     });
   }, (result) => {
-    console.log(JSON.stringify({ channel, build: signed.build, revision: signed.commit, ...result }));
+    console.log(JSON.stringify({ channel, build: signed.build, revision: signed.commit, ...result,
+      ...(result.profile === 'codex-sdk' ? { pairing } : {}) }));
   });
   if (!passed) process.exitCode = 1;
 } finally {

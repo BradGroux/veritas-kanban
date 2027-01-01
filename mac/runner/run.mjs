@@ -16,7 +16,7 @@ import {
 } from 'node:fs/promises';
 import { dirname, join, isAbsolute } from 'node:path';
 import { tmpdir, homedir, userInfo } from 'node:os';
-import { dispatch, profiles, providerCommand, openClawOptions } from './providers.mjs';
+import { actionPath, dispatch, profiles, providerCommand, openClawOptions } from './providers.mjs';
 import { verifyFixture } from './fixture.mjs';
 
 const tests = {
@@ -26,23 +26,11 @@ const tests = {
   python: ['python3', '-m', 'unittest', 'discover'],
 };
 const home = homedir();
-// Follow the Node selected by the action shebang, even with a version manager.
-// A GUI launch must not pick up the rest of the installer’s interactive PATH.
-const nodeBin = dirname(process.execPath);
-if (nodeBin.includes(':'))
-  throw Error('Choose a Node installation outside paths containing a colon.');
 const env = {
   HOME: home,
   USER: userInfo().username,
   LANG: 'en_US.UTF-8',
-  PATH:
-    nodeBin +
-    ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
-    join(home, '.local/bin') +
-    ':' +
-    join(home, '.grok/bin') +
-    ':' +
-    join(home, '.npm-global/bin'),
+  PATH: actionPath(process.execPath, home),
   GIT_TERMINAL_PROMPT: '0',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_CONFIG_GLOBAL: '/dev/null',
