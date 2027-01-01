@@ -1,8 +1,8 @@
 # RS08 authorized route coverage
 
 The ledger turns the route inventory into a list of checks for the unchanged
-Node service and the Rust candidate. It covers all 219 canonical route rows,
-including 87 HTTP API or service routes, the WebSocket upgrade, its plain HTTP
+Node service and the Rust candidate. It covers all 221 canonical route rows,
+including 88 HTTP API or service routes, the WebSocket upgrade, its plain HTTP
 fallback, redirects, and static and generated assets.
 
 ```sh
@@ -17,17 +17,17 @@ python3 scripts/rust-reference/authorized-ledger.py > "$VK_PRIVATE_EVIDENCE/auth
 
 Run these commands from the repository root. Use the complete ledger to filter
 by route, actual method, actor, scenario or category. The historical inventory
-has status observations for 988 cases. The fixture registry binds 199 cases to
+has status observations for 1,006 cases. The fixture registry binds 199 cases to
 existing assertions. It records the source SHA-256 and preserves the engine
-scope of each fixture. The loopback collector supports 3,672 cases by default.
-Include the four optional Personal module cases with `--wasm-enabled` to cover all 3,676.
+scope of each fixture. The loopback collector supports 3,712 cases by default.
+Include the four optional Personal module cases with `--wasm-enabled` to cover all 3,716.
 Every case has a runner. The ledger still starts with all results pending.
 Only recorded observations count toward verification.
 
 An empty owner request is a dispatch and validation probe. An HTTP 200 there
 does not prove the operation worked with valid input. A synthetic credential
 string likewise cannot prove that an issued grant was rejected. A saved status
-does not satisfy a current case. The 16 differing historical observations are
+does not satisfy a current case. The 17 differing historical observations are
 leads for the next comparison. They include native additions, and some may
 already have changed since the recorded executable.
 

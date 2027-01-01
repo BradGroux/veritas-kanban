@@ -411,6 +411,10 @@ class Fixture:
             if self.create_task() is None:
                 return None
             return {"workspace": workspace, "action": "read", "resource": "projects"}
+        if path == "/api/native/coding":
+            if (task := self.create_task()) is None:
+                return None
+            return {"workspace": workspace, "version": 1, "command": {"action": "view", "task": task}}
         if path == "/api/connections/reader":
             return {"workspace": workspace, "version": 1, "manage": "list"}
         if path == "/api/connections/owner":
@@ -578,9 +582,10 @@ class Fixture:
         if method == "POST":
             size = LIMITS.get((route, actor, scene))
             body = ROUTES["fixture_body"](size) if size else {}
-            if path == "/api/native/jobs" and scene in {"wrong-actor", "revoked-or-expired", "foreign-workspace"}:
+            if path in {"/api/native/jobs", "/api/native/coding"} and scene in {"wrong-actor", "revoked-or-expired", "foreign-workspace"}:
                 body = {"workspace": headers["X-Veritas-Workspace"], "version": 1,
-                        "command": {"action": "capabilities", "kind": "builtin"}}
+                        "command": {"action": "view", "task": 1} if path == "/api/native/coding"
+                        else {"action": "capabilities", "kind": "builtin"}}
             if actor in LEDGER["ENTRY"].values():
                 body = self.credential(actor)
             if actor in ROLES and scene in {"valid", "role-denied", "scoped-denied"}:

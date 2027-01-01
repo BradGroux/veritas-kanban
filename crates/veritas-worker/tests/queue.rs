@@ -119,6 +119,7 @@ impl Fixture {
                 max_millis: 5000,
                 max_cents: 0,
             },
+            coding: None,
         }
     }
 

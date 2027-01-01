@@ -2,7 +2,8 @@
 use super::*;
 use serde::Deserialize;
 use veritas_storage::task::jobs::{
-    Lease, Outcome, Owner, Reconcile, Status, TaskHold, VERSION, Work, WorkerAuth, WorkerKind,
+    CodingOffer, CodingPlan, CodingReport, Lease, Outcome, Owner, Reconcile, Status, TaskHold,
+    VERSION, Work, WorkerAuth, WorkerKind,
 };
 
 #[derive(Deserialize)]
@@ -109,6 +110,39 @@ enum Operation {
     Unavailable {
         lease: Lease,
     },
+    OfferCoding {
+        worker: Uuid,
+        offer: Option<CodingOffer>,
+    },
+    FinishCoding {
+        lease: Lease,
+        report: CodingReport,
+    },
+}
+
+/// Coding work from shared Chat. Members use this from any signed-in browser,
+/// including over the team address. Workers stay on the local endpoint.
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "kebab-case", deny_unknown_fields)]
+enum Coding {
+    Connect {
+        name: String,
+    },
+    Disconnect {},
+    View {
+        task: i64,
+    },
+    Approve {
+        key: Uuid,
+        task: i64,
+        plan: CodingPlan,
+    },
+    Cancel {
+        run: Uuid,
+    },
+    Pause {
+        paused: bool,
+    },
 }
 
 async fn parse<C: serde::de::DeserializeOwned>(
@@ -119,6 +153,14 @@ async fn parse<C: serde::de::DeserializeOwned>(
     if remote(preview, headers) {
         return Err(ApiError(StatusCode::FORBIDDEN, "Use the local app."));
     }
+    parse_any(preview, headers, body).await
+}
+
+async fn parse_any<C: serde::de::DeserializeOwned>(
+    preview: &Preview,
+    headers: &HeaderMap,
+    body: Input,
+) -> Result<RequestBody<C>, ApiError> {
     let workspace = validate_request(preview, headers).await?;
     let request: RequestBody<C> =
         serde_json::from_value(input(body, workspace, preview.save_limit)?).map_err(|_| INVALID)?;
@@ -251,6 +293,47 @@ pub(super) async fn owner(
     )
 }
 
+pub(super) async fn coding(
+    State(preview): State<Preview>,
+    headers: HeaderMap,
+    body: Input,
+) -> Reply {
+    let RequestBody {
+        workspace, command, ..
+    } = parse_any::<Coding>(&preview, &headers, body).await?;
+    // Checking progress is automatic. It must not keep a session signed in.
+    let touch = !matches!(command, Coding::View { .. });
+    let (actor, hash) = authorize_session(&preview, &headers, workspace, touch).await?;
+    let grant = matches!(command, Coding::Connect { .. })
+        .then(auth::new_token)
+        .transpose()?;
+    let store = preview.store;
+    reply(
+        database(move || {
+            let who = Owner {
+                actor: actor.id,
+                session: &hash,
+            };
+            let at = now();
+            Ok(match command {
+                Coding::Connect { name } => {
+                    let (token, digest) = grant.ok_or(TaskError::InvalidInput("Try again."))?;
+                    let worker = store.coding_connect(who, at, &name, &digest)?;
+                    json!({"workspace":workspace,"worker":worker,"actor":actor.id,"token":token})
+                }
+                Coding::Disconnect {} => json!(store.coding_disconnect(who, at)?),
+                Coding::View { task } => store.coding_view(who, at, task)?,
+                Coding::Approve { key, task, plan } => {
+                    json!(store.coding_approve(who, at, key, task, plan)?)
+                }
+                Coding::Pause { paused } => json!(store.job_set_paused(who, at, paused)?),
+                Coding::Cancel { run } => json!(store.coding_cancel(who, at, run)?),
+            })
+        })
+        .await?,
+    )
+}
+
 pub(super) async fn worker(
     State(preview): State<Preview>,
     headers: HeaderMap,
@@ -269,16 +352,22 @@ pub(super) async fn worker(
     let worker = match &command {
         Operation::Claim { worker }
         | Operation::PendingHandoffs { worker }
+        | Operation::OfferCoding { worker, .. }
         | Operation::AnswerHandoff { worker, .. } => *worker,
         Operation::Begin { lease }
         | Operation::Active { lease }
         | Operation::Finish { lease, .. }
+        | Operation::FinishCoding { lease, .. }
         | Operation::Unavailable { lease } => lease.worker,
     };
     // Even an empty claim refreshes leases in an immediate transaction.
     // Keep worker polling separate from chat and never queue completion or
     // cancellation behind a burst of claims.
-    let claim = if matches!(command, Operation::Claim { .. }) {
+    let saves = matches!(command, Operation::FinishCoding { .. });
+    let claim = if matches!(
+        command,
+        Operation::Claim { .. } | Operation::OfferCoding { .. }
+    ) {
         Some(preview.worker_claims.admit().await?)
     } else {
         None
@@ -293,7 +382,13 @@ pub(super) async fn worker(
             };
             let store = preview.store;
             let at = now();
-            Ok(match command {
+            let data = match command {
+                Operation::OfferCoding { offer, .. } => {
+                    json!(store.coding_offer(auth, at, offer)?)
+                }
+                Operation::FinishCoding { lease, report } => {
+                    json!(store.coding_finish(auth, at, &lease, report)?)
+                }
                 Operation::Claim { .. } => json!(store.job_claim(auth, at)?),
                 Operation::PendingHandoffs { .. } => json!(store.job_pending_handoffs(auth, at)?),
                 Operation::AnswerHandoff {
@@ -305,7 +400,13 @@ pub(super) async fn worker(
                     json!(store.job_finish(auth, at, &lease, outcome)?)
                 }
                 Operation::Unavailable { lease } => json!(store.job_unavailable(auth, at, &lease)?),
-            })
+            };
+            if saves {
+                store.publish_pending(|| {
+                    preview.commits.send_replace(());
+                })?;
+            }
+            Ok(data)
         })
         .await?,
     )

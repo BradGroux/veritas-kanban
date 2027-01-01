@@ -414,6 +414,11 @@ impl Store {
         };
         let validated_by_command = !planning && matches!(&input, Edit::Command(_));
         let (mut board, mut prefs, next_name) = match input {
+            Edit::Coding(edit) => (
+                edit.apply(&tx, &current, old_board.as_ref(), now)?,
+                old_prefs,
+                name.clone(),
+            ),
             Edit::Git(edit, _) => (
                 edit.apply(&tx, &current, old_board.as_ref(), now)?,
                 old_prefs,

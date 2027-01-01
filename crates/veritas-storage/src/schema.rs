@@ -27,11 +27,18 @@ impl Migration {
     }
 }
 
-pub(crate) const MIGRATIONS: &[Migration] = &[Migration {
-    number: 1,
-    name: "baseline",
-    sql: include_str!("../schema/0001-baseline.sql"),
-}];
+pub(crate) const MIGRATIONS: &[Migration] = &[
+    Migration {
+        number: 1,
+        name: "baseline",
+        sql: include_str!("../schema/0001-baseline.sql"),
+    },
+    Migration {
+        number: 2,
+        name: "coding-workers",
+        sql: include_str!("../schema/0002-coding-workers.sql"),
+    },
+];
 
 /// Pre-release builds used versions 1 through 7 without recording each change.
 const PRERELEASE: i64 = 7;

@@ -180,7 +180,8 @@ Send version 1 JSON with `workspace`, `version` and a `command` object to the fo
 | Endpoint | Authorization | Actions |
 | --- | --- | --- |
 | `/api/native/jobs` | Current local owner session and actor | Inspect capabilities, enroll or revoke a worker, pause or resume, preview, submit, pump a local worker, inspect runs and attempts, manage handoffs, cancel or reconcile |
-| `/api/native/worker` | One separately enrolled worker key in `x-veritas-worker`, without cookies or a browser identity | Claim, begin, check activity, finish, report unavailability before starting, inspect and answer pending handoffs |
+| `/api/native/worker` | One separately enrolled worker key in `x-veritas-worker`, without cookies or a browser identity | Claim, begin, check activity, finish, report unavailability before starting, inspect and answer pending handoffs. A coding worker also offers its repository and returns its patch |
+| `/api/native/coding` | Any current session, including over the team address | View a task's coding work. Editors connect their own computer, approve work and cancel it. The owner can cancel any run and allow or pause workers |
 
 Use [the enrolled worker command](../../../crates/veritas-worker/README.md#run-one-enrolled-checklist) to claim one checklist job with a separate worker identity. Keep the remote enrollment key private. The service returns it once and stores its digest. The relay accepts local requests only. It does not open an external listener. A local pump processes one eligible job. Only the built-in checklist reader and the bundled adapter using `/usr/bin/python3` can run locally. Worker requests cannot supply programs or arguments.
 

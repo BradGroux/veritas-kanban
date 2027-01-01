@@ -375,6 +375,55 @@ async fn enrolled_team_requires_private_origin_and_recovers_only_current_credent
         ("cookie", session_cookie(&signed_in.1)),
         ("x-veritas-user", member_id),
     ];
+    // Members start coding work over the team address. Workers stay local.
+    let command =
+        |command: Value| json!({"workspace":workspace,"version":1,"command":command}).to_string();
+    let connect = command(json!({"action":"connect","name":"Studio"}));
+    let coding = "/api/native/coding";
+    assert_eq!(
+        send(address, "POST", coding, &foreign, &connect).await.0,
+        403
+    );
+    assert_eq!(
+        send(address, "POST", coding, &private, &connect).await.0,
+        401
+    );
+    let connected = send(address, "POST", coding, &member_authority, &connect).await;
+    assert_eq!(connected.0, 200);
+    let token = connected.2["data"]["token"].as_str().unwrap();
+    let claim = command(json!({"action":"claim","worker":connected.2["data"]["worker"]}));
+    let remote_worker = [
+        private[0],
+        private[1],
+        private[2],
+        ("x-veritas-worker", token),
+    ];
+    let worker = "/api/native/worker";
+    assert_eq!(
+        send(address, "POST", worker, &remote_worker, &claim)
+            .await
+            .0,
+        403
+    );
+    let local_worker = [("origin", origin.as_str()), ("x-veritas-worker", token)];
+    let claimed = send(address, "POST", worker, &local_worker, &claim).await;
+    assert_eq!((claimed.0, &claimed.2["data"]), (200, &Value::Null));
+    // The credential can't read the board or approve work.
+    let pause = command(json!({"action":"pause","paused":false}));
+    for request in [&connect, &pause] {
+        assert_eq!(
+            send(address, "POST", coding, &local_worker, request)
+                .await
+                .0,
+            403
+        );
+    }
+    assert_eq!(
+        send(address, "POST", coding, &member_authority, &pause)
+            .await
+            .0,
+        403
+    );
     let demotion = json!({"id":member_id,"previous":"member","role":"viewer"}).to_string();
     assert_eq!(
         send(address, "POST", "/api/role", &owner_authority, &demotion)

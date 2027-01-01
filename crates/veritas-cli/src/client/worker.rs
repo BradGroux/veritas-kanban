@@ -1,7 +1,9 @@
 // One bounded checklist over an operator-provided private loopback forward.
 // This process never loads a browser identity, spawns a program or opens a listener.
 use super::*;
+mod serve;
 use serde::Deserialize;
+pub(super) use serve::serve;
 use veritas_storage::task::jobs::{Outcome, Packet, VERSION, valid_work};
 
 #[derive(Deserialize)]

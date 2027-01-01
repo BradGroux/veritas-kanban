@@ -33,6 +33,7 @@ fn holds(
          JOIN workers w ON w.workspace=j.workspace AND w.id=j.worker
          WHERE j.workspace=?1 AND j.task IS NOT NULL AND (?2 IS NULL OR j.task=?2)
            AND j.status IN ('leased','running','uncertain')
+           AND json_extract(j.work,'$.input.action')='checklist.open'
          ORDER BY j.task,j.seq",
     )?;
     let mut rows = stmt.query(params![workspace.to_string(), task])?;

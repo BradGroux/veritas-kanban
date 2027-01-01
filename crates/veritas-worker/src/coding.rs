@@ -53,6 +53,7 @@ pub enum Error {
     Busy,
     Evidence,
     MacAction,
+    NoChanges,
     Approval,
     Uncertain,
 }
@@ -85,6 +86,7 @@ impl std::fmt::Display for Error {
             Self::Busy => "This assignment is already in use.",
             Self::Evidence => "The verified result is missing or changed.",
             Self::MacAction => "The reviewed local Mac action is unavailable or failed.",
+            Self::NoChanges => "The agent made no changes.",
             Self::Approval => "Approve the exact verified result before applying changes.",
             Self::Uncertain => {
                 "Check the selected checkout before retrying this interrupted apply."

@@ -151,6 +151,7 @@ fn local_worker_admission_shares_native_slots_and_releases_expired_leases() {
                 max_bytes: 100,
                 max_cents: 0,
             },
+            coding: None,
         };
         let consent = f.store.job_preview(owner, 5, work.clone()).unwrap().consent;
         let receipt = f
