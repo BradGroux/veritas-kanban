@@ -16,6 +16,11 @@ TARGETS = {
     "x86_64-unknown-linux-musl": ("linux", "x86_64"),
 }
 LINUX = {key for key, (platform, _) in TARGETS.items() if platform == "linux"}
+PACKAGE_SOURCES = {
+    "LICENSE": "LICENSE",
+    "RUNTIME.md": "packaging/native/RUNTIME.md",
+    "notices/Lucide-LICENSE": "standalone/LUCIDE-LICENSE",
+}
 HOST_CASES = {
     "issue:2608/rust:2", "issue:2623/rust:2",
     "issue:2626/rust:1", "issue:2626/rust:3", "issue:2630/rust:2",
@@ -41,7 +46,7 @@ def binary_target(header, target):
 
 
 def inspect_archive(path, target, revision, checked_members, source=ROOT):
-    required = {"manifest.json", "vk", "LICENSE", "RUNTIME.md", "notices/Lucide-LICENSE",
+    required = {"manifest.json", "vk", *PACKAGE_SOURCES,
                 "notices/Rust/COPYRIGHT-library.html", "notices/cargo-dependencies.json"}
     names = set()
     total = 0
@@ -65,6 +70,10 @@ def inspect_archive(path, target, revision, checked_members, source=ROOT):
                     for chunk in iter(lambda: stream.read(1048576), b""):
                         value.update(chunk)
                     binary_hash = value.hexdigest()
+                elif name in PACKAGE_SOURCES:
+                    expected = (source / PACKAGE_SOURCES[name]).read_bytes()
+                    require(entry.size == len(expected) and archive.extractfile(entry).read() == expected,
+                            f"{target}: {name} differs from the reviewed source")
                 elif name in {"manifest.json", "notices/cargo-dependencies.json"}:
                     require(entry.size <= 4 * 1024 * 1024, f"{target}: oversized package metadata")
                     data = json.loads(archive.extractfile(entry).read(), object_pairs_hook=checked_members)

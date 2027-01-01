@@ -60,6 +60,8 @@ def health(port):
 
 
 def verify(args):
+    if not __debug__:
+        raise SystemExit("Container checks require assertions. Disable Python optimization.")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -179,7 +181,7 @@ def verify(args):
         command("stop")
         restored = f"{project}-restore"
         try:
-            run([*docker, "run", "-d", "--name", restored, "--init", "--read-only",
+            run([*docker, "run", "--pull=never", "-d", "--name", restored, "--init", "--read-only",
                  "--cap-drop=ALL", "--security-opt=no-new-privileges",
                  "--tmpfs=/tmp:rw,noexec,nosuid,nodev,mode=1777",
                  "-v", f"{project}_workspace:/data", "-e", f"PORT={port}",
@@ -199,7 +201,7 @@ def verify(args):
                 run([*docker, "stop", "--time", "6", restored], env)
                 run([*docker, "container", "rm", restored], env)
     finally:
-        command("down", "--timeout", "6", "--volumes", "--remove-orphans", check=False)
+        command("down", "--timeout", "6", "--volumes", "--remove-orphans")
 
     print("PASS Node-free preview, authority, nonroot runtime, persistence, shutdown and restore")
     if args.update_image:

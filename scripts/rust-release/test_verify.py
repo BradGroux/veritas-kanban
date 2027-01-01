@@ -11,7 +11,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, ROOT, TARGETS, inspect_archive
+from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, PACKAGE_SOURCES, ROOT, TARGETS, inspect_archive
 from inventory import REPO, body_digest, compare_live, digest, endpoint
 from verify import content_digest, json_digest, load_register, verify_candidate, verify_decision
 
@@ -35,7 +35,7 @@ def owner_comment(issue, number, text):
     }
 
 
-def native_package(path, target, **overrides):
+def native_package(path, target, *, stale_file=None, **overrides):
     platform, machine = TARGETS[target]
     arm = machine == "arm64"
     if platform == "linux":
@@ -54,8 +54,9 @@ def native_package(path, target, **overrides):
     }
     with tarfile.open(path, "w:gz") as archive:
         for name, data in {
-            "manifest.json": json.dumps(manifest).encode(), "vk": binary, "LICENSE": b"fixture",
-            "RUNTIME.md": b"fixture", "notices/Lucide-LICENSE": b"fixture",
+            "manifest.json": json.dumps(manifest).encode(), "vk": binary,
+            **{name: b"stale" if name == stale_file else (ROOT / source).read_bytes()
+               for name, source in PACKAGE_SOURCES.items()},
             "notices/Rust/COPYRIGHT-library.html": b"fixture", "notices/Rust/licenses/MIT": b"fixture",
             "notices/cargo-dependencies.json": json.dumps([notice]).encode(),
             f"notices/libsqlite3-sys-{sqlite['version']}/SQLite-NOTICE": b"fixture",
@@ -235,6 +236,15 @@ class CandidateEvidence(unittest.TestCase):
         item.update(environment=other["id"], environmentSha256=json_digest(other))
         with self.assertRaisesRegex(ValueError, "wrong platform or architecture"):
             self.verify(self.valid)
+
+    def test_native_package_requires_reviewed_guide_and_licenses(self):
+        path = self.root / "stale.tar.gz"
+        target = next(iter(TARGETS))
+        for name in ("RUNTIME.md", "LICENSE", "notices/Lucide-LICENSE"):
+            with self.subTest(name=name):
+                native_package(path, target, stale_file=name)
+                with self.assertRaisesRegex(ValueError, "differs from the reviewed source"):
+                    inspect_archive(path, target, REVISION, dict)
 
     def test_dirty_stale_or_changed_native_payload(self):
         path = self.root / "native-test.tar.gz"

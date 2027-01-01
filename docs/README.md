@@ -70,6 +70,11 @@ In VERITAS, open **Library → SOPs → New SOP** and choose **Browse catalog or
 
 Use the [6.4 tree](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for the earlier Electron, React, CLI and MCP stack. The [design map](design/V7-JOURNEYS.md) records proposals. The journeys above describe the redesigned application. For [historical release notes](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs/releases), use the matching tag.
 
+Two published notes link to files on `main` that changed after publication.
+
+- For 6.0.1, use the [agent template from 6.0.1](https://github.com/BradGroux/veritas-kanban/blob/v6.0.1/docs/AGENTS-TEMPLATE.md).
+- For 6.0.1 and 6.2.0, the [archived evidence packet](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/V6-RC-EVIDENCE-PACKET.md) records checks before publication. It still lists the 6.2.0 upload as pending. Check the [published 6.2.0 downloads](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.2.0) for the final artifacts.
+
 ## Documentation maintenance
 
 Brad Groux maintains the 7.0 planning and review guidance, including the in-app help, handbook, examples, release notes and recorded journeys. Recheck the affected steps whenever a label, permission or decision rule changes.

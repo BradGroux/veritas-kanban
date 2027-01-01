@@ -15,7 +15,7 @@ import uuid
 from contextlib import closing, contextmanager
 
 from inventory import require
-from native_artifact import ROOT, TARGETS, inspect_archive
+from native_artifact import PACKAGE_SOURCES, ROOT, TARGETS, inspect_archive
 from verify import checked_members, content_digest
 
 spec = importlib.util.spec_from_file_location("smoke", ROOT / "scripts/rust-reference/native-smoke.py")
@@ -34,8 +34,9 @@ def install(package, target, stage):
         while chunk := source.read(1048576):
             copy.write(chunk)
     require(content_digest(archive) == expected, "Archive differs from the reviewed digest")
-    for filename in ("Cargo.lock", "rust-toolchain.toml"):
+    for filename in ("Cargo.lock", "rust-toolchain.toml", *PACKAGE_SOURCES.values()):
         data = subprocess.check_output(["git", "show", f"{revision}:{filename}"], cwd=ROOT)
+        (stage / filename).parent.mkdir(parents=True, exist_ok=True)
         (stage / filename).write_bytes(data)
     manifest = inspect_archive(archive, target, revision, checked_members, stage)
     binary = stage / "vk"
