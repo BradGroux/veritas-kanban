@@ -170,6 +170,7 @@ mod tests {
             presence: Default::default(),
             room_writes: Default::default(),
             worker_claims: Default::default(),
+            board_reads: Arc::new(tokio::sync::Semaphore::new(4)),
             backups: Default::default(),
             readers: Default::default(),
             auth: Default::default(),

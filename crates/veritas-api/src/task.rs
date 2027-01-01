@@ -37,7 +37,7 @@ use axum::{
     routing::{get, post},
 };
 use serde_json::{Value, json};
-use tokio::sync::{OnceCell, watch};
+use tokio::sync::{OnceCell, Semaphore, watch};
 use uuid::Uuid;
 use veritas_storage::{
     Store,
@@ -61,6 +61,7 @@ struct Preview {
     presence: live::Presence,
     room_writes: writes::WriteQueue,
     worker_claims: writes::WriteQueue,
+    board_reads: Arc<Semaphore>,
     auth: auth::Security,
 }
 
@@ -88,6 +89,7 @@ pub fn router(
         presence: live::Presence::default(),
         room_writes: Default::default(),
         worker_claims: Default::default(),
+        board_reads: Arc::new(Semaphore::new(4)),
         auth: auth::Security::default(),
     };
     providers::start_rex(&preview);
@@ -633,10 +635,17 @@ async fn snapshot(preview: &Preview, actor: Uuid, hash: &str) -> Result<Snapshot
     database(move || store.preview_state_authorized(actor, &hash, now())).await
 }
 
-async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
+async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Result<Response, ApiError> {
     let workspace = validate_request(&preview, &headers).await?;
     let hash = auth::cookie_hash(&headers, workspace);
     if let Some(hash) = hash.as_deref() {
+        // Each snapshot can expand thousands of records. Bound the number
+        // materialized through serialization, and check access after waiting.
+        let _read = preview
+            .board_reads
+            .acquire()
+            .await
+            .map_err(|_| UNAVAILABLE)?;
         let active = if headers
             .get("x-veritas-activity")
             .is_some_and(|activity| activity == "1")
@@ -651,6 +660,7 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
             let state =
                 database(move || store.preview_browser_state(actor.id, &session, now())).await?;
             let photos = state.photos;
+            let shared = state.shared.unwrap_or(Value::Null);
             let accounts: Vec<_> = state
                 .accounts
                 .iter()
@@ -666,7 +676,7 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
                 "workspace": workspace.to_string(), "team": state.team,
                 "slot": state.actor.slot,
                 "revision": state.revision, "version": state.version,
-                "accounts": accounts, "invites": state.invites, "shared": state.shared,
+                "accounts": accounts, "invites": state.invites,
                 "roomUnread": state.room_unread, "taskUnread": state.task_unread, "prefs": state.prefs,
                 "saveBytes": preview.save_limit,
                 "local": state.team.is_none() && !remote(&preview, &headers),
@@ -674,6 +684,7 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
                 "engines": [], "personalChatConnection": false,
                 "workflowAgentModel": null, "googleChatConnection": false
             });
+            state["shared"] = shared;
             if !photos.is_empty() {
                 state["photos"] = Value::Object(photos);
             }
@@ -719,7 +730,7 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
                 }
                 state["agentTokens"] = json!(tokens::list(&preview, actor.id, hash).await?);
             }
-            return Ok(Json(state));
+            return Ok(Json(state).into_response());
         }
     }
     let team = database({
@@ -744,7 +755,7 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
     if hash.is_some() {
         gate["expired"] = json!(true);
     }
-    Ok(Json(gate))
+    Ok(Json(gate).into_response())
 }
 
 async fn personal(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
