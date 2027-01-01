@@ -40,6 +40,7 @@ From the repository root, install the standalone test dependencies and use a nat
 - Run `VERITAS_TEST_NATIVE="$PWD/target/debug/vk" node --test scripts/rust-reference/project-examples.test.mjs` for the published project guide inputs, a launch rehearsal that stops on a changed title and an external reviewer reply after restart.
 - Run `VERITAS_TEST_NATIVE="$PWD/target/debug/vk" node --test scripts/rust-reference/standalone-guide.test.mjs` for a competing review and a board transfer into a workspace with existing tasks.
 - Run `node scripts/rust-reference/cli-grants.mjs "$PWD/target/debug/vk"` for local Caller downloads, one-use worker access and a registered reviewer reply. Add `grants` or `reviewer` to check one group.
+- Run `node scripts/rust-reference/cli-admin.mjs "$PWD/target/debug/vk"` on macOS with jq and Python 3. Add `plan` for plan approval and the import receipt, `operators` for backup and private team setup, or `controls` for queued cancellation. The diagnostic runs with access to the Tailscale program blocked. It checks how the command reports unavailable access.
 - Follow the [connection checks](../../../crates/veritas-api/src/task/connections/README.md#verify-a-change-reader) for the literal JavaScript reader example and the Python clients.
 
 ### Accepted historical links
