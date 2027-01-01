@@ -1,4 +1,4 @@
-//! The loopback-only task preview used to compare the native and Node services.
+//! Workspace routes for the native service.
 
 mod admin;
 mod auth;

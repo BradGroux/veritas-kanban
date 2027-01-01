@@ -61,7 +61,7 @@ export function fixtureFetch(observation) {
 export async function start(root, fixture, binary, environment) {
   assert.equal(process.platform, 'darwin', 'Use a local service with the verified macOS loopback sandbox.');
   const command = binary ?? process.execPath;
-  const argv = binary ? ['serve', '--task-preview', '--data', fixture.dir, '--port', '0'] : [upstream];
+  const argv = binary ? ['serve', '--data', fixture.dir, '--port', '0'] : [upstream];
   const child = spawn('/usr/bin/sandbox-exec', ['-p', sandbox, command, ...argv], {
     cwd: root, env: { HOME: root, PATH: '/usr/bin:/bin', LANG: 'C', PORT: '0',
       VERITAS_DATA: fixture.dir, VERITAS_TEAM_HOST: fixture.host, ...environment },

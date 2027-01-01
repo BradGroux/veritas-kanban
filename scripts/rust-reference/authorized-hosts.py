@@ -126,7 +126,7 @@ def service(root, directory, engine, executable, path, variant):
     # Only the Tailscale route can discover absolute external executables.
     # Pi already isolates its own inert probe and cannot nest that sandbox.
     sandbox = isolated_command(directory, env) if path == "/api/tailscale" else []
-    command = ([str(executable), "serve", "--task-preview", "--data", str(data), "--port", "0"]
+    command = ([str(executable), "serve", "--data", str(data), "--port", "0"]
                if engine == "native" else [str(executable), str(root / "standalone/server.js")])
     child = subprocess.Popen([*sandbox, *command], cwd=directory, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)

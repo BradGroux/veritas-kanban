@@ -72,7 +72,7 @@ def sentinel():
 
 def launcher(directory, engine, executable, env, team_data=None):
     script = directory / "launch"
-    arguments = (f"serve --task-preview --data {quote(str(team_data))} --port 0"
+    arguments = (f"serve --data {quote(str(team_data))} --port 0"
                  if engine == "native" and team_data is not None else '"$@"')
     script.write_text("#!/bin/sh\n" + "".join(
         f"export {key}={quote(str(value))}\n" for key, value in env.items()

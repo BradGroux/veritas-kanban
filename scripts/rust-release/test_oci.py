@@ -59,7 +59,7 @@ def make_container_fixture(root, observation, native_archive_manifest, *, layer_
         "architecture": arch, "os": "linux",
         "rootfs": {"type": "layers", "diff_ids": [diff]},
         "config": {"User": "10001:10001", "Entrypoint": [VK],
-                   "Cmd": ["serve", "--task-preview", "--container", "--data", "/data/workspace"],
+                   "Cmd": ["serve", "--container", "--data", "/data/workspace"],
                    "Labels": {"org.opencontainers.image.revision": archive["sourceRevision"],
                               "io.veritas.vk.dirty-rehearsal": "false",
                               "io.veritas.vk.sha256": archive["binarySha256"]}},

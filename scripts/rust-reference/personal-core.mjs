@@ -21,7 +21,7 @@ await mkdir(home, { mode: 0o700 });
 const evidence = {};
 
 async function host(program) {
-  child = spawn(program, ['serve', '--task-preview', '--data', join(root, 'data'), '--port', String(port)], {
+  child = spawn(program, ['serve', '--data', join(root, 'data'), '--port', String(port)], {
     cwd: root, env: { HOME: home, PATH: '' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stderr.resume();

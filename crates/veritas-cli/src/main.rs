@@ -26,7 +26,7 @@ use tokio::{
     signal::unix::{SignalKind, signal},
 };
 
-const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-preview [--container]]\n       vk health\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk extract FILE\n       vk compare-agents FILE\n       vk rehearse FILE [--confirm KEY]\n       vk studio [MANIFEST]\n       vk demo-capture review|skills light|dark\n       vk migration --help\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY [--authority-from STOPPED_SOURCE_COPY | --model-approvals-from STOPPED_SOURCE_COPY]\n       vk reset USER\n       vk worker stdio\n       vk worker once --stdin\n       vk worker coding help\n       vk operator backup|verify|restore|plan-team|enroll-team|reset|check-tailnet [ARGS]\n       vk status | diagnostics | run | migrate --help\n       vk login USER | logout | api [NAME [--stdin | key=value ...]]\n       vk list | show ID | read RESOURCE | preview-plan ID\n       vk initialize | create | archive | restore | backlog | board | replace | apply-plan | undo-plan\n       vk update ID REVISION VERSION [UUID] | links ID | assignments ID\n       vk add|remove ID KIND TARGET REVISION VERSION [UUID]\n       vk assign ID REVISION VERSION PATCH [UUID]\n       vk mcp [--tasks] [--assignments]\n       vk --version\nSet VERITAS_LINK_SESSION to a private path and pipe passwords and JSON on stdin.";
+const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--container]\n       vk health\n       vk plan-team DIRECTORY HOST NAME USER\n       vk enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID\n       vk backup FILE\n       vk extract FILE\n       vk compare-agents FILE\n       vk rehearse FILE [--confirm KEY]\n       vk studio [MANIFEST]\n       vk demo-capture review|skills light|dark\n       vk migration --help\n       vk verify FILE\n       vk restore FILE NEW_DIRECTORY [--authority-from STOPPED_SOURCE_COPY | --model-approvals-from STOPPED_SOURCE_COPY]\n       vk reset USER\n       vk worker stdio\n       vk worker once --stdin\n       vk worker coding help\n       vk operator backup|verify|restore|plan-team|enroll-team|reset|check-tailnet [ARGS]\n       vk status | diagnostics | run | migrate --help\n       vk login USER | logout | api [NAME [--stdin | key=value ...]]\n       vk list | show ID | read RESOURCE | preview-plan ID\n       vk initialize | create | archive | restore | backlog | board | replace | apply-plan | undo-plan\n       vk update ID REVISION VERSION [UUID] | links ID | assignments ID\n       vk add|remove ID KIND TARGET REVISION VERSION [UUID]\n       vk assign ID REVISION VERSION PATCH [UUID]\n       vk mcp [--tasks] [--assignments]\n       vk --version\nSet VERITAS_LINK_SESSION to a private path and pipe passwords and JSON on stdin.";
 
 fn main() -> ExitCode {
     let mut arguments: Vec<_> = env::args_os().skip(1).collect();
@@ -180,27 +180,25 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
     let _lock = store
         .writer_lock()
         .map_err(|_| "Stop the existing workspace writer before starting another one.")?;
-    if config.task_preview {
-        store
-            .snapshot_before_upgrade()
-            .map_err(|_| "Cannot save the original database before upgrade.")?;
-        let workspace = store
-            .preview_workspace()
-            .map_err(|_| "Cannot initialize the native workspace.")?;
-        store
-            .provider_interrupt_pending(workspace, 0)
-            .map_err(|_| "Cannot reconcile interrupted private provider attempts.")?;
-        let team = store
-            .registered_team()
-            .map_err(|_| "Cannot verify enrollment.")?;
-        if team.as_ref().is_some_and(|team| !team.enrolled)
-            || config
-                .team_host
-                .as_ref()
-                .is_some_and(|host| team.as_ref().is_none_or(|team| team.host != *host))
-        {
-            return Err("Team owner or host does not match completed enrollment.");
-        }
+    store
+        .snapshot_before_upgrade()
+        .map_err(|_| "Cannot save the original database before upgrade.")?;
+    let workspace = store
+        .preview_workspace()
+        .map_err(|_| "Cannot initialize the native workspace.")?;
+    store
+        .provider_interrupt_pending(workspace, 0)
+        .map_err(|_| "Cannot reconcile interrupted private provider attempts.")?;
+    let team = store
+        .registered_team()
+        .map_err(|_| "Cannot verify enrollment.")?;
+    if team.as_ref().is_some_and(|team| !team.enrolled)
+        || config
+            .team_host
+            .as_ref()
+            .is_some_and(|host| team.as_ref().is_none_or(|team| team.host != *host))
+    {
+        return Err("Team owner or host does not match completed enrollment.");
     }
     let local_url = std::net::SocketAddrV4::new(Ipv4Addr::LOCALHOST, address.port());
     writeln!(
@@ -221,7 +219,6 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
             listener,
             store,
             config.save_limit,
-            config.task_preview,
             config.team_host.map(|host| format!("https://{host}")),
             shutdown,
         )

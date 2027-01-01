@@ -57,7 +57,7 @@ def server(package, root, data):
     env = {"HOME": str(root), "PATH": "", "TMPDIR": str(root), "VERITAS_LINK_SESSION": str(link),
            "VERITAS_DATA": str(data), "PORT": "invalid"}
     service = subprocess.Popen(
-        [binary, "serve", "--task-preview", "--data", data, "--port", "0"],
+        [binary, "serve", "--data", data, "--port", "0"],
         cwd=root, env={**env, "VERITAS_DATA": "/dev/null"}, start_new_session=True,
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )

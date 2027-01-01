@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inventory the active 7.0 Node routes and the current native task preview.
+"""Inventory the active 7.0 Node routes and the current native server.
 
 Run without arguments to write the source inventory. --check verifies that
 inventory without starting servers. --probe --native PATH adds local protocol
@@ -490,7 +490,7 @@ def compile_inventory(root=ROOT):
         "format": 1,
         "scope": {
             "reference": "VERITAS 7 standalone Node",
-            "native": "Rust task preview. Only /health is exposed by the default serve command.",
+            "native": "VERITAS 7 native server as started by vk serve.",
             "selection": "All operative API dispatchers and named Caller routes, all regular matching public assets, legacy redirect families, generated worker, OAuth callback, retired compatibility route, HTTP and WebSocket live entry, and native-only paths.",
             "coverage": "Source inventory. A native mapping is not a parity decision. Local probes cover anonymous/default boundaries and a synthetic browser session. Authenticated operation variants, private HTTPS and configured external capabilities remain open.",
             "oldRouteModuleInventory": {"source": DEPRECATED, "entries": len(former), "scope": "6.4 source modules and dispositions"},
@@ -513,7 +513,7 @@ def compile_inventory(root=ROOT):
 def local_server(root, executable, native, save_mib="8"):
     with tempfile.TemporaryDirectory(prefix="vk-routes-") as tmp:
         data = str(Path(tmp) / "data")
-        args = ([str(executable), "serve", "--task-preview", "--data", data, "--port", "0"]
+        args = ([str(executable), "serve", "--data", data, "--port", "0"]
                 if native else [str(executable), str(root / "standalone/server.js")])
         # Do not inherit provider credentials, proxies, user git config or a
         # preexisting VERITAS workspace. Direct HTTP targets only the bound

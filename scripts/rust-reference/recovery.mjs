@@ -164,7 +164,7 @@ try {
   await mkdir(interrupted, { mode: 0o700 });
   await writeFile(join(interrupted, '.restoring'), 'stop', { mode: 0o600 });
   assert.throws(() =>
-    execFileSync(binary, ['serve', '--task-preview', '--port', '0', '--data', interrupted], {
+    execFileSync(binary, ['serve', '--port', '0', '--data', interrupted], {
       timeout: 3000,
       stdio: 'ignore',
     })
@@ -172,7 +172,7 @@ try {
   assert.deepEqual(await readdir(interrupted), ['.restoring']);
   const { keyFile } = run(dest, 'reset', report.owner);
   const code = (await readFile(keyFile, 'utf8')).trim();
-  child = spawn(binary, ['serve', '--task-preview', '--port', '0', '--data', dest], {
+  child = spawn(binary, ['serve', '--port', '0', '--data', dest], {
     env: { PATH: '' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });

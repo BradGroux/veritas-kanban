@@ -109,7 +109,7 @@ async function start(root, binary, mode, configured, endpoint) {
   await mkdir(dir, { mode: 0o700 });
   const data = join(dir, 'data');
   const command = binary ?? process.execPath;
-  const args = binary ? ['serve', '--task-preview', '--data', data, '--port', '0'] : [standalone];
+  const args = binary ? ['serve', '--data', data, '--port', '0'] : [standalone];
   // Node runs its own sandbox-exec for the linked checkout. macOS rejects
   // nesting those profiles. The reference uses only this fixture's private
   // Git repository, fake CLI, local socket and loopback model.

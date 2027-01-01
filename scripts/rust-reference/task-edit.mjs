@@ -53,7 +53,7 @@ async function processFixture(work, binary) {
   async function start() {
     const started = performance.now();
     const args = binary
-      ? ['serve', '--port', port, '--data', data, '--task-preview']
+      ? ['serve', '--port', port, '--data', data]
       : ['server.js'];
     const next = spawn(binary ?? process.execPath, args, {
       cwd: binary ? cwd : standalone,

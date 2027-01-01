@@ -1,4 +1,4 @@
-# VERITAS native preview
+# VERITAS native server
 
 This package includes the native server, command-line client and stdio worker in
 one executable. It embeds the browser files, including the Personal WebAssembly
@@ -9,9 +9,9 @@ notices in `notices/`.
 If you unpacked the archive, run `./vk` from its directory in place of `vk`
 in the commands below. In the container, use `/usr/local/bin/vk`.
 
-Use disposable data for the preview. Keep your existing standalone deployment
-and backups intact. On a native host, start the preview with
-`vk serve --task-preview --data /path/to/disposable-workspace`. The service binds
+Until 7.0 is released, use disposable data. Keep your existing standalone deployment
+and backups intact. On a native host, start the app with
+`vk serve --data /path/to/workspace`. The service binds
 to host loopback. Set `PORT` to choose a port for both `vk serve` and `vk health`.
 
 The Linux container uses a static musl executable and an empty base image.
@@ -19,7 +19,7 @@ It runs as UID and GID 10001. The source checkout’s
 `packaging/native/compose.yaml` publishes the port on
 host loopback, uses a named data volume, gives recovery commands temporary
 storage and runs the health check with `vk health`. Keep the guest port and
-published port equal. Keep untrusted containers off the preview network.
+published port equal. Keep untrusted containers off the VERITAS network.
 The container accepts local HTTP authority and rejects forwarded identity.
 Use a native host for private team proxy configuration.
 

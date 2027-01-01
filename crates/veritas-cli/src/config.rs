@@ -3,7 +3,6 @@ use veritas_core::SaveLimit;
 
 #[derive(Debug)]
 pub struct Config {
-    pub task_preview: bool,
     pub container: bool,
     pub team_host: Option<String>,
     pub port: u16,
@@ -17,13 +16,11 @@ pub fn parse(
 ) -> Result<Config, &'static str> {
     let mut port = None;
     let mut data = None;
-    let mut task_preview = false;
     let mut container = false;
     let mut args = args.iter();
     while let Some(flag) = args.next() {
-        if flag == "--task-preview" && !task_preview {
-            task_preview = true;
-            continue;
+        if flag == "--task-preview" {
+            return Err("Remove --task-preview. vk serve starts the app without it.");
         }
         if flag == "--container" && !container {
             container = true;
@@ -41,11 +38,8 @@ pub fn parse(
             _ => return Err("Unknown or repeated option. Run vk --help."),
         }
     }
-    if container && (!cfg!(target_os = "linux") || !task_preview) {
-        return Err("Container mode requires Linux and an explicit --task-preview.");
-    }
-    if task_preview && data.is_none() {
-        return Err("Choose an isolated --data directory for the task preview.");
+    if container && !cfg!(target_os = "linux") {
+        return Err("Container mode requires Linux.");
     }
     for key in [
         "VERITAS_ADMIN_KEY",
@@ -64,9 +58,9 @@ pub fn parse(
         return Err("Container mode requires local access without a private team proxy.");
     }
     if let Some(host) = &team_host
-        && (!task_preview || !veritas_core::access::valid_host(host))
+        && !veritas_core::access::valid_host(host)
     {
-        return Err("Choose an enrolled private team host and explicit task preview.");
+        return Err("Choose an enrolled private team host.");
     }
     let data = PathBuf::from(
         data.or_else(|| env("VERITAS_DATA"))
@@ -89,7 +83,6 @@ pub fn parse(
     };
     Ok(Config {
         team_host,
-        task_preview,
         container,
         data,
         port,
@@ -110,17 +103,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn preview_needs_explicit_storage() {
+    fn the_former_preview_flag_is_refused() {
         let flags = ["--task-preview", "--data", "scratch"].map(OsString::from);
-        assert!(parse(&flags[..1], |_| Some("ignored".into())).is_err());
-        assert!(parse(&flags, |_| None).unwrap().task_preview);
+        let refusal = parse(&flags, |_| None).unwrap_err();
+        assert!(refusal.starts_with("Remove --task-preview."));
+        assert!(parse(&flags[1..], |_| None).is_ok());
+    }
+
+    #[test]
+    fn a_team_host_must_be_a_private_name() {
+        let host = |value: &'static str| {
+            parse(&[], move |name| {
+                (name == "VERITAS_TEAM_HOST").then(|| value.into())
+            })
+        };
+        assert_eq!(
+            host("host.example.ts.net").unwrap().team_host.as_deref(),
+            Some("host.example.ts.net")
+        );
+        assert!(host("https://host.example.ts.net").is_err());
     }
 
     #[test]
     fn container_is_explicit_and_local() {
-        let options = ["--container", "--task-preview", "--data", "scratch"].map(OsString::from);
+        let options = ["--container", "--data", "scratch"].map(OsString::from);
         assert_eq!(parse(&options, |_| None).is_ok(), cfg!(target_os = "linux"));
-        assert!(parse(&options[..1], |_| None).is_err());
         assert!(parse(&options, |name| (name == "PORT").then(|| "0".into())).is_err());
         assert!(
             parse(&options, |name| {

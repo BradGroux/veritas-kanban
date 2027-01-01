@@ -280,7 +280,7 @@ setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]}
   const data = join(root, 'data');
 
   async function start(environment = settings) {
-    const host = child(['serve', '--task-preview', '--data', data, '--port', '0'], environment);
+    const host = child(['serve', '--data', data, '--port', '0'], environment);
     const url = await until(() => {
       assert.equal(host.subprocess.exitCode, null, host.output.stderr);
       return /VERITAS listening at (http:\/\/127\.0\.0\.1:\d+)/.exec(host.output.stdout)?.[1];

@@ -207,7 +207,7 @@ def image_config(layout, image_digest, archive):
     require(isinstance(application, dict)
             and application.get("User") == "10001:10001"
             and application.get("Entrypoint") == [VK]
-            and application.get("Cmd") == ["serve", "--task-preview", "--container", "--data", "/data/workspace"],
+            and application.get("Cmd") == ["serve", "--container", "--data", "/data/workspace"],
             "OCI image must launch the non-root native runtime")
     labels = application.get("Labels")
     require(isinstance(labels, dict)
