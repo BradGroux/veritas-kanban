@@ -135,6 +135,16 @@ def rollback_plan(root, candidate, baseline, after, frozen, copy):
             "after": plan["anchors"]["postCutover"]["revision"]}
 
 
+def check_backup_report(previous, verified):
+    # Earlier native previews did not enumerate the omitted access fields.
+    # Only this exact disclosure may be added to a report during an update.
+    exclusions = ["sessions", "invites", "users.password", "users.recovery",
+                  "server environment and provider tokens", "agent_tokens"]
+    require(verified.get("excluded") == exclusions and
+            verified == {"excluded": exclusions, **previous},
+            "Earlier backup metadata changed")
+
+
 def exercise(root, previous, candidate):
     clean_id = clean_install(root, candidate)
     workspace, backup = root / "workspace", root / "before.vk"
@@ -175,7 +185,7 @@ def exercise(root, previous, candidate):
         for field in ("shared", "workspace", "prefs"):
             require(original[field] == current[field], f"Update changed {field}")
         require(vk("run", payload=packet) == scheduled, "Update lost the original scheduling receipt")
-        require(vk("verify", backup) == info, "Earlier backup metadata changed")
+        check_backup_report(info, vk("verify", backup))
         report = root / "migration.json"
         vk("migrate", "server", backup, report, raw=True)
         require(report.stat().st_mode & 0o777 == 0o600 and json.loads(report.read_bytes()),

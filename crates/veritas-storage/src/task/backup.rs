@@ -184,8 +184,27 @@ fn load(file: File, path: &Path) -> Result<(Store, Value)> {
     tx.commit()?;
     Ok((store, report))
 }
+
+// The default temporary directory mode depends on the operator's umask.
+// A verified copy can contain every task and private conversation.
+fn private_workspace() -> Result<tempfile::TempDir> {
+    tempfile::Builder::new()
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir()
+        .map_err(|_| FAILED)
+}
+
+#[test]
+fn verification_workspace_is_private() {
+    let temp = private_workspace().unwrap();
+    assert_eq!(
+        fs::metadata(temp.path()).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+}
+
 pub fn verify(file: &Path) -> Result<Value> {
-    let tmp = tempfile::tempdir().map_err(|_| FAILED)?;
+    let tmp = private_workspace()?;
     let (_, report) = load(source(file)?, tmp.path())?;
     Ok(report)
 }
@@ -455,7 +474,7 @@ fn restore_publication_never_replaces_a_competing_directory() {
 /// This private report describes the verified copy before access is reset.
 /// A later native backup can be inspected independently to identify changes.
 pub fn inventory(file: &Path) -> Result<Value> {
-    let tmp = tempfile::tempdir().map_err(|_| FAILED)?;
+    let tmp = private_workspace()?;
     let (store, report) = load(source(file)?, tmp.path())?;
     let mut db = store.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let tx = db.transaction()?;

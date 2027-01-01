@@ -137,6 +137,22 @@ def synthetic_connections(root):
             "sha256": write_json(file, reconcile_connections(root))}
 
 
+class BackupCompatibility(unittest.TestCase):
+    def test_only_the_access_exclusion_disclosure_may_be_added(self):
+        from host import check_backup_report
+        previous = {"workspace": "test", "revision": 3, "sha256": "1" * 64}
+        current = {**previous, "excluded": ["sessions", "invites", "users.password",
+                                            "users.recovery", "server environment and provider tokens",
+                                            "agent_tokens"]}
+        check_backup_report(previous, current)
+        check_backup_report(current, current)
+        for change in ({"revision": 4}, {"excluded": []}, {"other": True}, {"sha256": "2" * 64}):
+            with self.assertRaisesRegex(ValueError, "metadata changed"):
+                check_backup_report(previous, {**current, **change})
+        with self.assertRaisesRegex(ValueError, "metadata changed"):
+            check_backup_report({**previous, "excluded": []}, current)
+
+
 class CandidateEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

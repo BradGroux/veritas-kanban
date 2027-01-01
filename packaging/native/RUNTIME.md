@@ -53,6 +53,11 @@ C toolchain and linker. The Rust installation must include the standard library
 copyright and license files in `share/doc/rust`. Stage the Cargo dependencies
 before the offline build. Use a new output directory outside the checkout.
 
+The packager keeps clean build outputs under `veritas-archives` in Cargo’s
+target directory, separated by revision and compiler. This prevents a build
+script from another checkout from bundling older browser files. Rehearsals
+use a separate cache and cannot qualify as release packages.
+
 The packager uses the same `scripts/build-personal-wasm.sh` as local browser
 builds. If the matching WebAssembly standard library is installed separately,
 set `VERITAS_WASM_SYSROOT` to its absolute sysroot. The script applies this

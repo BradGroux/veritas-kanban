@@ -144,6 +144,32 @@ class OCI(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "binding"):
             self.check()
 
+    def test_index_id_requires_the_selected_platform_on_every_start(self):
+        layout = self.root / self.original["ociLayout"]
+        index = layout / "index.json"
+        nested = index.read_bytes()
+        checksum = hashlib.sha256(nested).hexdigest()
+        (layout / "blobs" / "sha256" / checksum).write_bytes(nested)
+        identity = "sha256:" + checksum
+        write_json(index, {"schemaVersion": 2, "manifests": [{
+            "mediaType": "application/vnd.oci.image.index.v1+json",
+            "size": len(nested), "digest": identity,
+        }]})
+        runtime = self.original["runtime"]
+        runtime.update(imageId=identity, restartedImageId=identity, restoredImageId=identity)
+        manifest = self.original["imageDigest"]
+        self.mutate("platformManifests", [manifest] * 3, runtime=True)
+        self.assertEqual(self.check(), manifest)
+        for values in (None, [manifest] * 2, [manifest, identity, manifest]):
+            self.mutate("platformManifests", values, runtime=True)
+            with self.assertRaisesRegex(ValueError, "selected platform"):
+                self.check()
+        other = "sha256:" + "f" * 64
+        runtime.update(imageId=other, restartedImageId=other, restoredImageId=other)
+        self.mutate("platformManifests", [manifest] * 3, runtime=True)
+        with self.assertRaisesRegex(ValueError, "Unrelated OCI"):
+            self.check()
+
     def test_runtime_negatives(self):
         for field, bad in (
             ("imageId", "sha256:" + "a" * 64), ("restartedImageId", None), ("restoredImageId", None),

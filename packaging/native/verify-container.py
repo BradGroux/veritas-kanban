@@ -81,7 +81,7 @@ def evidence_recorder(args):
     environment = checked_document(args.environment)
     archive = inspect_archive(args.native_archive, args.target, args.revision, unique_fields)
     check_environment(args.target, environment)
-    config_id, _ = image_config(root / layout, args.image_digest, archive)
+    config_id, _, chain = image_config(root / layout, args.image_digest, archive)
     if args.wasm_sha256 != archive["personalWasmSha256"]:
         raise ValueError("The requested WebAssembly hash differs from the native archive.")
     observation = {
@@ -111,7 +111,7 @@ def evidence_recorder(args):
             temporary.unlink()
         print(json.dumps(observation))
 
-    return config_id, save
+    return (config_id, *chain), save
 
 
 def verify(args):
@@ -139,10 +139,19 @@ def verify(args):
     env = dict(os.environ, VERITAS_NATIVE_IMAGE=args.image, VERITAS_PORT=str(port))
     images = json.loads(run([*docker, "image", "inspect", args.image], env).stdout)
     if record:
-        assert images[0]["Id"] == record[0], "Choose the local tag for the staged OCI image."
+        assert images[0]["Id"] in record[0], "Choose the local tag for the staged OCI image."
         runtime["daemonPlatform"] = run(
             [*docker, "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}"], env,
         ).stdout.strip()
+
+    def observe_image(key, container):
+        runtime[key] = container["Image"]
+        if record:
+            assert container["Image"] == images[0]["Id"], "Container image changed."
+            descriptor = container.get("ImageManifestDescriptor")
+            if descriptor or container["Image"] != record[0][0]:
+                assert descriptor and descriptor["digest"] == args.image_digest, "Unexpected platform."
+                runtime.setdefault("platformManifests", []).append(descriptor["digest"])
 
     def command(*values, check=True, stdin=None):
         return run([*compose, *values], env, check=check, stdin=stdin)
@@ -160,7 +169,7 @@ def verify(args):
         runtime["health"] = health(port)
         service = command("ps", "-q", "veritas").stdout.strip()
         inspected = json.loads(run([*docker, "inspect", service], env).stdout)[0]
-        runtime["imageId"] = inspected["Image"]
+        observe_image("imageId", inspected)
         runtime["user"] = inspected["Config"]["User"]
         runtime["readOnlyRootfs"] = inspected["HostConfig"]["ReadonlyRootfs"]
         volume, = [mount["Name"] for mount in inspected["Mounts"]
@@ -187,7 +196,11 @@ def verify(args):
             result = command("exec", "-T", "veritas", program, "--version", check=False)
             assert result.returncode != 0, f"Runtime unexpectedly contains {program}."
             if record:
-                assert any(text in result.stderr.lower() for text in ("executable file not found", "no such file or directory")), (
+                # Compose may relay the runtime's exec error on either stream.
+                diagnostic = (result.stdout + "\n" + result.stderr).lower()
+                assert result.returncode == 127 and f'exec: "{program}"' in diagnostic and any(
+                    text in diagnostic for text in ("executable file not found", "no such file or directory")
+                ), (
                     f"Could not prove {program} was absent."
                 )
             runtime["missingPrograms"].append(program)
@@ -266,7 +279,7 @@ def verify(args):
         runtime["reopenedTaskSha256"] = task_digest(reopened)
         current = command("ps", "-q", "veritas").stdout.strip()
         actual = json.loads(run([*docker, "inspect", current], env).stdout)[0]
-        runtime["restartedImageId"] = actual["Image"]
+        observe_image("restartedImageId", actual)
         if args.update_image:
             inspected_image = json.loads(run([*docker, "image", "inspect", args.update_image], env).stdout)[0]
             assert actual["Image"] == inspected_image["Id"]
@@ -292,7 +305,7 @@ def verify(args):
             runtime["restoredTaskSha256"] = task_digest(recovered_task)
             run([*docker, "stop", "--time", "6", restored], env)
             result = json.loads(run([*docker, "inspect", restored], env).stdout)[0]
-            runtime["restoredImageId"] = result["Image"]
+            observe_image("restoredImageId", result)
             runtime["shutdownExitCodes"].append(result["State"]["ExitCode"])
             assert result["State"]["ExitCode"] == 0
         finally:

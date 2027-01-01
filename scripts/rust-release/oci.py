@@ -102,22 +102,22 @@ def matching_manifest(layout, image_digest):
     found = []
     visited = set()
 
-    def traverse(items, depth):
-        require(depth <= 4 and len(visited) <= 64, "OCI image index is too complex")
+    def traverse(items, ancestors):
+        require(len(ancestors) <= 4 and len(visited) <= 64, "OCI image index is too complex")
         for item in items:
             require(isinstance(item, dict), "Invalid OCI index entry")
             if item.get("mediaType") in INDEX:
                 path, checksum, _ = blob(layout, item, INDEX)
                 require(checksum not in visited and len(visited) < 64, "Repeated OCI image index")
                 visited.add(checksum)
-                traverse(statements(checked_document(path, checksum)), depth + 1)
+                traverse(statements(checked_document(path, checksum)), (*ancestors, item["digest"]))
             elif item.get("digest") == image_digest:
-                found.append(item)
+                found.append((item, ancestors))
 
-    traverse(statements(index), 0)
+    traverse(statements(index), ())
     require(len(found) == 1, "OCI index does not identify exactly one selected image")
-    path, checksum, _ = blob(layout, found[0], MANIFEST)
-    return checked_document(path, checksum)
+    path, checksum, _ = blob(layout, found[0][0], MANIFEST)
+    return checked_document(path, checksum), found[0][1]
 
 
 class LayerBytes:
@@ -196,7 +196,7 @@ def image_layers(layout, layers, diffs, archive):
 
 
 def image_config(layout, image_digest, archive):
-    image = matching_manifest(layout, image_digest)
+    image, ancestors = matching_manifest(layout, image_digest)
     require(image.get("schemaVersion") == 2, "Invalid OCI image manifest")
     path, checksum, _ = blob(layout, image.get("config"), CONFIG)
     config = checked_document(path, checksum)
@@ -222,13 +222,19 @@ def image_config(layout, image_digest, archive):
             and all(isinstance(digest, str) and DIGEST.fullmatch(digest) for digest in rootfs["diff_ids"]),
             "Missing OCI filesystem layers")
     image_layers(layout, layers, rootfs["diff_ids"], archive)
-    return "sha256:" + checksum, architecture
+    return "sha256:" + checksum, architecture, (*ancestors, image_digest)
 
 
-def check_runtime(runtime, config_id, architecture, archive):
+def check_runtime(runtime, config_id, architecture, archive, image_chain):
     require(isinstance(runtime, dict), "Missing installed OCI runtime evidence")
-    require(runtime.get("imageId") == config_id and runtime.get("restartedImageId") == config_id
-            and runtime.get("restoredImageId") == config_id,
+    # Older daemons report the config digest. Newer daemons may return
+    # the manifest or an enclosing index, which alone cannot identify a platform.
+    identity = runtime.get("imageId")
+    require(identity == config_id or identity in image_chain, "Unrelated OCI image identity")
+    if identity != config_id or "platformManifests" in runtime:
+        require(runtime.get("platformManifests") == [image_chain[-1]] * 3,
+                "Each container must run the selected platform manifest")
+    require(runtime.get("restartedImageId") == identity and runtime.get("restoredImageId") == identity,
             "Running, reopened or restored container came from a different OCI configuration")
     daemon = runtime.get("daemonPlatform")
     require(isinstance(daemon, str) and daemon.startswith("linux/")
@@ -281,6 +287,6 @@ def check_container_observation(observation, environment, native_archive_manifes
     require(isinstance(image_digest, str) and DIGEST.fullmatch(image_digest), "Missing OCI image digest")
     layout = private_path(root, receipt.get("ociLayout"))
     require(layout.is_dir(), "Missing local OCI layout")
-    config_id, architecture = image_config(layout, image_digest, archive)
-    check_runtime(receipt.get("runtime"), config_id, architecture, archive)
+    config_id, architecture, image_chain = image_config(layout, image_digest, archive)
+    check_runtime(receipt.get("runtime"), config_id, architecture, archive, image_chain)
     return image_digest

@@ -166,7 +166,14 @@ def main():
         search = [str(sysroot / "lib"), env.get("DYLD_LIBRARY_PATH")]
         env["DYLD_LIBRARY_PATH"] = os.pathsep.join(filter(None, search))
     targets = cargo_metadata()
-    artifacts = Path(targets["target_directory"])
+    # A shared target directory can retain a different checkout's build
+    # script even when Cargo sees newer source files in the previous tree.
+    # Keep clean packages separate by source and compiler, including WASM.
+    cache = Path(targets["target_directory"]) / "veritas-archives"
+    toolchain = hashlib.sha256(compiler.encode()).hexdigest()[:16]
+    artifacts = cache / ("rehearsal" if dirty else revision) / toolchain
+    env["CARGO_TARGET_DIR"] = str(artifacts)
+    env["CARGO_BUILD_BUILD_DIR"] = str(artifacts)
 
     builds = [(WASM, "veritas-browser"), (args.target, "veritas-cli")]
     subprocess.run(

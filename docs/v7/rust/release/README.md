@@ -83,7 +83,7 @@ Record separate observations for all four archives on RS01.2, RS16.2, RS19.1, RS
 
 The validator reads each archive without installing it. It compares the revision, compiler pin, lockfile, target, executable architecture and hash. It checks for the runtime guide, licenses, Rust notices and the dependency notice files named in the archive. Use a checkout with the tested lockfile and toolchain. These checks do not prove an archive runs or that the dependency list is exhaustive. Preserve the offline package build inventory and installation results.
 
-On a matching host, use the following command with trusted local archives. Obtain the full commit IDs and reviewed SHA-256 values independently. The checkout must contain the corresponding Git objects. This launches local processes and uses disposable storage. Omitting `--previous` checks restart only. An update requires two different revisions and executables.
+On a matching host, use the following command with trusted local archives. Obtain the full commit IDs and reviewed SHA-256 values independently. The checkout must contain the corresponding Git objects. This launches local processes and uses disposable storage. When the previous preview uses the system default permissions for temporary backup folders, run the upgrade in a subshell with `umask 077`. Check the candidate separately with the normal host permissions. The update compares all earlier backup metadata and permits only the addition of the exact list of excluded access fields. Omitting `--previous` checks restart only. An update requires two different revisions and executables.
 
 ```sh
 python3 -B scripts/rust-release/host.py "$target" \
@@ -135,7 +135,7 @@ The authenticated, read-only milestone comparison matched all 389 entries at the
 
 ### Record the Linux container checks
 
-For RS19.2, use a separate disposable Docker context on each matching Linux host. Prepare the clean native archive, its environment JSON and the local OCI layout of the same image under the evidence root. Use the platform manifest digest, including `sha256:`, and the Personal module hash from the archive. Keep the layout with the receipt. The verifier reads plain or gzip layers locally.
+For RS19.2, use a separate disposable Docker context on each matching Linux host. Prepare the clean native archive, its environment JSON and the local OCI layout of the same image under the evidence root. Use the platform manifest digest, including `sha256:`, and the Personal module hash from the archive. Keep the layout with the receipt. Some Docker versions identify containers by the image index. In that case the receipt must also show the same platform manifest on first start, restart and restore. The index must contain that manifest. The verifier reads plain or gzip layers locally.
 
 ```sh
 python3 -B packaging/native/verify-container.py "$context" "$image" "$wasm_digest" \
