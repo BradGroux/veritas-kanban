@@ -1,0 +1,30 @@
+name: Rust checks
+
+# GitHub reads schedules only from main, and the Rust code isn't here yet. This
+# file checks the VERITAS 7 branch every day. That branch's own version also
+# tests pull requests, and replaces this one when it merges.
+on:
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  advisories:
+    name: Known vulnerabilities in Rust crates
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: feature/2605-rust-core
+      - name: Compare Cargo.lock with OSV
+        run: python3 scripts/check-rust-advisories.py
