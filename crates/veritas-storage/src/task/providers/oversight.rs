@@ -26,7 +26,7 @@ fn label(session: &str) -> String {
 
 fn sweep(tx: &Transaction<'_>, now: i64) -> Result<()> {
     refresh(tx, now)?;
-    tx.execute("UPDATE native_provider_transfers SET binding=NULL,status='Ended',resolved=?1 WHERE binding IS NOT NULL AND NOT EXISTS(SELECT 1 FROM native_provider_attempts p WHERE p.attempt=native_provider_transfers.attempt AND p.status='running')",[now])?;
+    tx.execute("UPDATE native_provider_transfers SET binding=NULL,status='Ended',resolved=?1 WHERE binding IS NOT NULL AND NOT EXISTS(SELECT 1 FROM native_provider_attempts p WHERE p.attempt=native_provider_transfers.attempt AND p.status IN ('queued','running'))",[now])?;
     tx.execute("UPDATE native_provider_transfers SET binding=NULL,status='Expired',resolved=?1 WHERE binding IS NOT NULL AND (created+60000<=?1 OR NOT EXISTS(SELECT 1 FROM preview_sessions s JOIN preview_accounts a ON a.id=s.actor AND s.credential=a.credential WHERE s.id=native_provider_transfers.binding AND s.actor=native_provider_transfers.actor AND a.role='owner' AND s.expires>?1 AND s.idle>?1))",[now])?;
     Ok(())
 }
@@ -42,6 +42,7 @@ fn holders(tx: &Transaction<'_>, user: &Bound) -> Result<Value> {
         let status: String = row.get(3)?;
         let session: String = row.get(4)?;
         let state = match status.as_str() {
+            "queued" => "Queued",
             "running" => "Working",
             "interrupted" => "Interrupted",
             _ => "Released",
@@ -81,7 +82,15 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
         return Err(BAD.into());
     }
     let actor = user.actor.id.to_string();
-    let (attempt,holder,thread):(String,String,String)=tx.query_row("SELECT attempt,session,thread FROM native_provider_attempts WHERE actor=? AND task=? AND status='running'",params![actor,task],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?.ok_or(CHANGED)?;
+    let (attempt, holder, thread, queued): (String, String, String, bool) = tx
+        .query_row(
+            "SELECT attempt,session,thread,status='queued' FROM native_provider_attempts
+             WHERE actor=?1 AND task=?2 AND status IN ('queued','running') AND deadline>?3",
+            params![actor, task, now],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .optional()?
+        .ok_or(CHANGED)?;
     if doc["session"] != short(&attempt) {
         return Err(CHANGED);
     }
@@ -116,7 +125,18 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
         return Ok(());
     }
     let id = doc["id"].as_str().ok_or(EXPIRED)?;
-    let (binding,created):(String,i64)=tx.query_row("SELECT binding,created FROM native_provider_transfers WHERE id=? AND attempt=? AND binding IS NOT NULL",params![id,attempt],|r|Ok((r.get(0)?,r.get(1)?))).optional()?.ok_or(EXPIRED)?;
+    let (binding, created): (String, i64) = tx
+        .query_row(
+            "SELECT t.binding,t.created FROM native_provider_transfers t
+             JOIN preview_sessions s ON s.id=t.binding AND s.actor=t.actor
+             JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
+             WHERE t.id=?1 AND t.attempt=?2 AND t.created+60000>?3
+               AND s.expires>?3 AND s.idle>?3 AND a.role='owner'",
+            params![id, attempt, now],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?
+        .ok_or(EXPIRED)?;
     if !(if matches!(action, "cancel" | "recover") {
         binding == user.session
     } else {
@@ -140,7 +160,26 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
         "accept" => {
             let next = Uuid::new_v4().to_string();
             successor = Some(short(&next));
-            tx.execute("UPDATE native_provider_attempts SET executor_attempt=coalesce(executor_attempt,attempt),executor_session=coalesce(executor_session,?), attempt=?,session=?,revision=revision+1 WHERE attempt=?",params![digest(claim.hash),next,binding,attempt])?;
+            if queued {
+                if tx.execute(
+                    "UPDATE native_provider_pending SET approved=0
+                     WHERE request=(SELECT request FROM native_provider_attempts
+                                    WHERE attempt=?1 AND status='queued')",
+                    [&attempt],
+                )? != 1 {
+                    return Err(CHANGED);
+                }
+                if tx.execute(
+                    "UPDATE native_provider_attempts SET attempt=?1,session=?2,revision=revision+1
+                     WHERE attempt=?3 AND status='queued' AND executor_attempt IS NULL
+                       AND executor_session IS NULL",
+                    params![next, binding, attempt],
+                )? != 1 {
+                    return Err(CHANGED);
+                }
+            } else {
+                tx.execute("UPDATE native_provider_attempts SET executor_attempt=coalesce(executor_attempt,attempt),executor_session=coalesce(executor_session,?), attempt=?,session=?,revision=revision+1 WHERE attempt=? AND status='running'",params![digest(claim.hash),next,binding,attempt])?;
+            }
             "Accepted"
         }
         _ => return Err(BAD.into()),
@@ -265,10 +304,11 @@ impl Store {
             }
             "capacity" => {
                 let busy = tx
-                    .prepare("SELECT engine FROM native_provider_attempts WHERE status='running'")?
-                    .query_map([], |r| r.get::<_, String>(0))?
+                    .prepare("SELECT engine,status='queued' FROM native_provider_attempts WHERE status IN ('queued','running')")?
+                    .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?)))?
                     .collect::<Result<Vec<_>, _>>()?;
-                json!({"full":busy.len()>=4,"busy":engines.iter().filter(|name|busy.contains(name)).collect::<Vec<_>>()})
+                let pending = busy.iter().filter(|(_, queued)| *queued).count() as u32;
+                json!({"full":pending>=MAX_PENDING,"busy":engines.iter().filter(|name|busy.iter().any(|(engine, _)|engine==*name)).collect::<Vec<_>>()})
             }
             "squad" | "attempts" => history(&tx, &user, doc, action == "squad")?,
             _ => return Err(BAD.into()),

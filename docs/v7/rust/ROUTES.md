@@ -206,7 +206,9 @@ the plan and trace tied to the same artifact and source digests.
 
 ## Owner controls and handoff
 
-Run `node scripts/rust-reference/owner-controls.mjs "$PWD/target/debug/vk"` with a local build. The test holds one fictional response while the owner pauses dispatch. It checks the exact profile sent, stale settings, peer denial, idle expiry, cancellation, and the monthly limit after resume. Held approvals and durable queue behavior still require separate verification.
+Run `node scripts/rust-reference/owner-controls.mjs "$PWD/target/debug/vk"` with a local build. The test holds one fictional response while the owner pauses dispatch. It checks the exact profile sent, stale settings, peer denial, idle expiry, cancellation, and the monthly limit after resume. Run `node scripts/rust-reference/owner-queue.mjs "$PWD/target/debug/vk"` for the five local launch modes, restart, held approvals, rejection, logout and quota. Queued receipts use HTTP 201 and keep the original queue and attempt IDs through promotion.
+
+Run `node scripts/rust-reference/owner-notices.mjs "$PWD/target/debug/vk"` to check a reserved task while it waits and while it runs. Move and archive must fail. Only the controlling local owner can append a verified completion or failure. Journal entries include the status alone. The fixture checks replay, duplicate entries, replacements, deletion and other browser sessions.
 
 The [handoff fixture](../../../scripts/rust-reference/authorized-handoff.mjs) transfers control between two browsers owned by the same account. It counts model requests as well as checking the response, former browser denial and recipient access. Both hosts returned 200 on acceptance. Node requeued the running request and sent it twice. Rust kept the original call and moved control to the recipient. The Node observation fails the single-call check. Keep this difference visible when reviewing RS08.
 

@@ -116,12 +116,6 @@ impl Scope {
             &self.context(actor, now),
             initial_brief,
         )?;
-        let previous = old
-            .and_then(|b| b["goalEvents"].as_array())
-            .map_or(0, Vec::len);
-        if !board["goalEvents"][previous]["run"].is_null() {
-            return Err(TaskError::Denied("Agent attempt unavailable."));
-        }
         Ok(())
     }
 }

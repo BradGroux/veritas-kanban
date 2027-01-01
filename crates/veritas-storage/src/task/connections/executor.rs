@@ -43,7 +43,14 @@ pub(super) fn available(
             return Err(conflict(UNAVAILABLE));
         }
     }
-    let busy=tx.query_row("SELECT EXISTS(SELECT 1 FROM native_provider_attempts WHERE engine=?1 AND status='running' AND deadline>?2)",
+    let busy=tx.query_row("SELECT EXISTS(SELECT 1 FROM native_provider_attempts p
+        WHERE p.engine=?1 AND p.deadline>?2 AND (
+            p.status='running' OR (p.status='queued' AND EXISTS(
+                SELECT 1 FROM preview_sessions s JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
+                WHERE s.id=p.session AND s.actor=p.actor AND s.expires>?2 AND s.idle>?2
+                  AND a.role IN ('owner','admin','member')
+            ))
+        ))",
         params![engine,now],|row|row.get::<_,bool>(0))?;
     if busy {
         return Err(conflict(UNAVAILABLE));

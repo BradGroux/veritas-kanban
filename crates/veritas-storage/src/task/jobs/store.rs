@@ -644,7 +644,14 @@ impl Store {
             if active >= MAX_PARALLEL || occupied { return Ok(None); }
             let next = tx.query_row(
                 &format!("SELECT {JOB_FIELDS} FROM native_jobs j WHERE j.worker=?1 AND j.status='queued' AND j.available<=?2
-                AND NOT EXISTS(SELECT 1 FROM native_provider_attempts p WHERE p.workspace=j.workspace AND p.task=j.task AND p.status='running' AND p.deadline>?2)
+                AND NOT EXISTS(SELECT 1 FROM native_provider_attempts p
+                    WHERE p.workspace=j.workspace AND p.task=j.task AND p.deadline>?2 AND (
+                        p.status='running' OR (p.status='queued' AND EXISTS(
+                            SELECT 1 FROM preview_sessions s JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
+                            WHERE s.id=p.session AND s.actor=p.actor AND s.expires>?2 AND s.idle>?2
+                              AND a.role IN ('owner','admin','member')
+                        ))
+                    ))
                 AND NOT EXISTS(SELECT 1 FROM native_jobs b WHERE b.id<>j.id AND b.task=j.task
                 AND b.status IN ('leased','running','uncertain')) ORDER BY j.seq LIMIT 1"),
                 params![worker.to_string(),now], job_row,

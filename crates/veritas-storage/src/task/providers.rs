@@ -1,8 +1,15 @@
-//! Private provider attempt receipts. Prompts never enter this store. Only the
-//! content-free usage and model settings tables belong to the portable backup.
+//! Private agent attempts. A waiting local turn holds its reviewed messages
+//! only until promotion or cancellation. Portable backups exclude both tables.
 mod controls;
+pub(super) mod evidence;
 mod models;
 mod oversight;
+mod queue;
+#[cfg(test)]
+mod queue_tests;
+#[cfg(test)]
+mod queued_handoff_test;
+pub use queue::{Dispatch, Pending};
 mod rex;
 #[cfg(test)]
 mod tests;
@@ -18,11 +25,11 @@ CREATE TABLE IF NOT EXISTS native_provider_attempts (
     actor TEXT NOT NULL, session TEXT NOT NULL, signature TEXT NOT NULL,
     thread TEXT NOT NULL, task INTEGER, engine TEXT NOT NULL, mode TEXT NOT NULL,
     created INTEGER NOT NULL, deadline INTEGER NOT NULL, revision INTEGER NOT NULL,
-    status TEXT NOT NULL CHECK(status IN ('running','completed','cancelled','interrupted','failed','timeout','unavailable')),
-    reply TEXT, synthetic INTEGER NOT NULL DEFAULT 1 CHECK(synthetic IN (0,1)), notice TEXT
+    status TEXT NOT NULL CHECK(status IN ('queued','running','completed','cancelled','interrupted','failed','timeout','unavailable')),
+    reply TEXT, synthetic INTEGER NOT NULL DEFAULT 1 CHECK(synthetic IN (0,1)), notice TEXT, executor_attempt TEXT, executor_session TEXT
 ) STRICT;
-CREATE UNIQUE INDEX IF NOT EXISTS native_provider_active_thread ON native_provider_attempts(workspace,actor,thread) WHERE status='running';
-CREATE UNIQUE INDEX IF NOT EXISTS native_provider_active_task ON native_provider_attempts(workspace,task) WHERE status='running' AND task IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS native_provider_active_thread ON native_provider_attempts(workspace,actor,thread) WHERE status IN ('queued','running');
+CREATE UNIQUE INDEX IF NOT EXISTS native_provider_active_task ON native_provider_attempts(workspace,task) WHERE status IN ('queued','running') AND task IS NOT NULL;
 CREATE TABLE IF NOT EXISTS native_provider_usage (
     workspace TEXT NOT NULL REFERENCES preview_workspace(id), actor TEXT NOT NULL,
     month TEXT NOT NULL, billing TEXT NOT NULL CHECK(billing IN ('actor','workspace')),
@@ -36,9 +43,8 @@ CREATE TABLE IF NOT EXISTS native_provider_monitors (
 
 pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError> {
     tx.execute_batch(SCHEMA)?;
-    tx.execute_batch(controls::SCHEMA)?;
+    controls::initialize(tx)?;
     tx.execute_batch(models::SCHEMA)?;
-    tx.execute_batch(oversight::SCHEMA)?;
     tx.execute_batch(rex::SCHEMA)?;
     if !tx.prepare("SELECT 1 FROM pragma_table_info('native_provider_attempts') WHERE name='executor_attempt'")?.exists([])?{
         tx.execute_batch("ALTER TABLE native_provider_attempts ADD COLUMN executor_attempt TEXT;ALTER TABLE native_provider_attempts ADD COLUMN executor_session TEXT;")?;
@@ -53,6 +59,8 @@ pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError
              ALTER TABLE native_provider_attempts ADD COLUMN notice TEXT;",
         )?;
     }
+    queue::initialize(tx)?;
+    tx.execute_batch(oversight::SCHEMA)?;
     Ok(())
 }
 
@@ -75,6 +83,7 @@ const THREAD_BUSY: &str = "A reply is already pending for this chat.";
 const SIGNATURE_CONFLICT: &str = "Request ID already used for another message.";
 const CANCEL_IDS: &str = "Both queue and attempt IDs are required.";
 const LIMIT: &str = "Monthly run limit reached.";
+const MAX_PENDING: u32 = 20;
 const FULL: &str = "Agent queue full. Try later.";
 
 pub struct Access<'a> {
@@ -189,6 +198,10 @@ pub struct Receipt {
     pub revision: i64,
     pub enqueued_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry_after_ms: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limiting_scopes: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub reply: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice: Option<&'static str>,
@@ -299,6 +312,7 @@ struct Row {
 impl Row {
     fn receipt(self) -> Result<Receipt> {
         let (status, notice) = match self.status.as_str() {
+            "queued" => ("queued", None),
             "running" => ("running", None),
             "completed" => ("completed", None),
             "cancelled" => ("cancelled", None),
@@ -325,6 +339,9 @@ impl Row {
             synthetic: self.synthetic,
             revision: self.revision,
             enqueued_at: self.created,
+            retry_after_ms: (status == "queued").then_some(1000),
+            limiting_scopes: (status == "queued")
+                .then(|| json!([{"scope":"global","scopeId":"global"}])),
             reply: self.reply.filter(|_| status == "completed"),
             notice,
         })
@@ -361,6 +378,13 @@ fn matching(row: Row, user: &Bound, key: Lookup) -> Result<Row> {
 }
 
 fn refresh(db: &Connection, now: i64) -> Result<()> {
+    db.execute(
+        "UPDATE native_provider_attempts SET status='cancelled',revision=revision+1
+         WHERE status='queued' AND NOT EXISTS (
+           SELECT 1 FROM preview_sessions s JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
+           WHERE s.id=native_provider_attempts.session AND s.actor=native_provider_attempts.actor
+           AND s.expires>?1 AND s.idle>?1 AND a.role='owner'
+         )",[now])?;
     db.execute(
         "UPDATE native_provider_attempts SET status='interrupted',reply=NULL,revision=revision+1
          WHERE status='running' AND (deadline<=?1 OR NOT EXISTS (
@@ -552,7 +576,7 @@ impl Store {
         launch: Launch,
         connection: impl FnOnce() -> Option<G>,
     ) -> Result<(Receipt, bool)> {
-        self.provider_start_reviewed(claim, launch, 0, connection)
+        self.provider_start_reviewed(claim, launch, 0, None, connection)
     }
 
     /// Resolve only the local profile selected for this launch. Admission checks
@@ -580,6 +604,7 @@ impl Store {
         claim: &Access<'_>,
         launch: Launch,
         revision: u64,
+        pending: Option<Pending>,
         connection: impl FnOnce() -> Option<G>,
     ) -> Result<(Receipt, bool)> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
@@ -622,7 +647,13 @@ impl Store {
                 "Provider settings changed. Review the message again.",
             ));
         }
-        if !tx.prepare("SELECT 1 FROM preview_team")?.exists([])? {
+        let mut hold = false;
+        let waiting: u32 =
+            tx.query_row("SELECT count(*) FROM native_provider_pending", [], |r| {
+                r.get(0)
+            })?;
+        let local = !tx.prepare("SELECT 1 FROM preview_team")?.exists([])?;
+        if local {
             let config = controls::settings(&tx, claim.workspace)?;
             if config["revision"] != revision {
                 return Err(Error::Conflict(controls::CHANGED));
@@ -630,13 +661,14 @@ impl Store {
             if config["paused"] == true {
                 return Err(Error::Conflict(controls::PAUSED));
             }
-            if config["approve"] == true {
+            hold = config["approve"] == true;
+            if hold && pending.as_ref().is_none_or(|p| p.legacy) {
                 return Err(Error::Conflict("Use the approval-aware launch endpoint."));
             }
             if config["hard"] == true
                 && let Some(limit) = config["limit"].as_u64()
                 && limit > 0
-                && controls::used(&tx, claim)? >= limit
+                && controls::used(&tx, claim)? + u64::from(waiting) >= limit
             {
                 return Err(Error::Quota(LIMIT));
             }
@@ -648,7 +680,7 @@ impl Store {
             check_task(&tx, claim.actor, launch.thread, task)?;
             let busy: bool = tx.query_row(
                 "SELECT EXISTS(SELECT 1 FROM native_jobs WHERE workspace=?1 AND task=?2 AND status IN ('leased','running','uncertain'))
-                 OR EXISTS(SELECT 1 FROM native_provider_attempts WHERE workspace=?1 AND task=?2 AND status='running')",
+                 OR EXISTS(SELECT 1 FROM native_provider_attempts WHERE workspace=?1 AND task=?2 AND status IN ('running','queued'))",
                 params![claim.workspace.to_string(), task], |row| row.get(0),
             )?;
             if busy {
@@ -656,7 +688,7 @@ impl Store {
             }
         }
         let busy: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM native_provider_attempts WHERE workspace=?1 AND actor=?2 AND thread=?3 AND status='running')",
+            "SELECT EXISTS(SELECT 1 FROM native_provider_attempts WHERE workspace=?1 AND actor=?2 AND thread=?3 AND status IN ('running','queued'))",
             params![claim.workspace.to_string(), claim.actor.to_string(), launch.thread.to_string()], |row| row.get(0),
         )?;
         if busy {
@@ -667,19 +699,48 @@ impl Store {
             [],
             |row| row.get(0),
         )?;
-        if active >= 4 {
-            return Err(Error::Quota(FULL));
+        let queue = if let Some(ref data) = pending {
+            if !local
+                || !matches!(launch.engine.as_str(), "My harness" | "Veritas")
+                || launch.billing != Billing::Actor
+                || launch.synthetic
+                || data.payload.len() > 196608
+                || data.endpoint.len() != 64
+                || !data.endpoint.bytes().all(|b| b.is_ascii_hexdigit())
+            {
+                return Err(TaskError::InvalidInput("Invalid request.").into());
+            }
+            if waiting >= MAX_PENDING {
+                return Err(Error::Quota(FULL));
+            }
+            if controls::used(&tx, claim)? + u64::from(waiting) >= u64::from(launch.monthly_limit) {
+                return Err(Error::Quota(LIMIT));
+            }
+            hold || active != 0 || waiting != 0
+        } else {
+            if active >= 4 {
+                return Err(Error::Quota(FULL));
+            }
+            false
+        };
+        if !queue {
+            spend(&tx, claim, launch.billing, launch.monthly_limit)?;
         }
-        spend(&tx, claim, &launch)?;
         tx.execute(
             "INSERT INTO native_provider_attempts
              (request,queue,attempt,workspace,actor,session,signature,thread,task,engine,mode,created,deadline,revision,status,synthetic)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,1,'running',?14)",
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,1,?15,?14)",
             params![launch.request.to_string(), Uuid::new_v4().to_string(), launch.attempt.to_string(),
                 claim.workspace.to_string(), claim.actor.to_string(), user.session,
                 launch.signature, launch.thread.to_string(), launch.task, launch.engine, launch.mode,
-                claim.now, claim.now.saturating_add(31_000), launch.synthetic],
+                claim.now, if queue {i64::MAX}else{claim.now.saturating_add(31_000)}, launch.synthetic, if queue {"queued"}else{"running"}],
         )?;
+        if queue && let Some(data) = pending {
+            tx.execute(
+                "INSERT INTO native_provider_pending(request,payload,endpoint) VALUES(?1,?2,?3)",
+                params![launch.request.to_string(), data.payload, data.endpoint],
+            )?;
+        }
         let receipt = lookup(&tx, claim.workspace, launch.request)?
             .ok_or(TaskError::Missing(REQUEST_UNAVAILABLE))?
             .receipt()?;
@@ -687,7 +748,7 @@ impl Store {
             "Provider settings changed. Review the message again.",
         ))?;
         tx.commit()?;
-        Ok((receipt, true))
+        Ok((receipt, !queue))
     }
 
     pub fn provider_status(
@@ -707,8 +768,8 @@ impl Store {
             return Err(Error::Conflict(CANCEL_IDS));
         }
         let stopped = match (row.status.as_str(), row.task, cancel) {
-            ("running", _, true) => true,
-            ("running", Some(task), false) => {
+            ("running" | "queued", _, true) => true,
+            ("running" | "queued", Some(task), false) => {
                 match check_task(&tx, claim.actor, key.thread_id, task) {
                     Ok(()) => false,
                     Err(Error::Conflict(_)) => true,
@@ -811,7 +872,7 @@ fn finish(
     let notice = (outcome == Outcome::Quota).then_some("quota");
     db.execute(
         "UPDATE native_provider_attempts SET status=?1,reply=?2,revision=revision+1,notice=?3
-         WHERE workspace=?4 AND request=?5 AND attempt=?6 AND status='running'",
+         WHERE workspace=?4 AND request=?5 AND attempt=?6 AND (status='running' OR (status='queued' AND ?1='cancelled'))",
         params![
             outcome.name(),
             reply,
@@ -824,7 +885,7 @@ fn finish(
     Ok(())
 }
 
-fn spend(db: &Connection, claim: &Access<'_>, launch: &Launch) -> Result<()> {
+fn spend(db: &Connection, claim: &Access<'_>, billing: Billing, limit: u32) -> Result<()> {
     let month: String = db.query_row(
         "SELECT strftime('%Y-%m',?1/1000.0,'unixepoch')",
         [claim.now],
@@ -833,16 +894,16 @@ fn spend(db: &Connection, claim: &Access<'_>, launch: &Launch) -> Result<()> {
     let used: u32 = db.query_row(
         "SELECT coalesce(sum(used),0) FROM native_provider_usage WHERE workspace=?1 AND month=?2 AND billing=?3
          AND (billing='workspace' OR actor=?4)",
-        params![claim.workspace.to_string(), month, launch.billing.name(), claim.actor.to_string()],
+        params![claim.workspace.to_string(), month, billing.name(), claim.actor.to_string()],
         |row| row.get(0),
     )?;
-    if used >= launch.monthly_limit {
+    if used >= limit {
         return Err(Error::Quota(LIMIT));
     }
     db.execute(
         "INSERT INTO native_provider_usage (workspace,actor,month,billing,used) VALUES (?1,?2,?3,?4,1)
          ON CONFLICT(workspace,actor,month,billing) DO UPDATE SET used=used+1",
-        params![claim.workspace.to_string(), claim.actor.to_string(), month, launch.billing.name()],
+        params![claim.workspace.to_string(), claim.actor.to_string(), month, billing.name()],
     )?;
     Ok(())
 }

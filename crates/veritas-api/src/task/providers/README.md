@@ -20,6 +20,16 @@ Use HTTP with an explicit port and an exact loopback host. The adapter maps `loc
 
 Set `VERITAS_TEAM_MODEL_MONTHLY_REQUESTS` to a positive integer. Configure up to 20 distinct IDs by listing extra models in `VERITAS_TEAM_MODEL_EXTRA_MODELS`. The primary model is initially approved. Workspace owners and admins can change approvals in Settings. Members see only approved choices. All managed choices share the same monthly allowance. A stale change fails and an approval update cancels active managed work. The workflow scheduler can reuse the fixed host endpoint through `Service::workspace_endpoint` and `Endpoint::complete` after enforcing its own authority and budget.
 
+## Owner admission and restart
+
+Personal Veritas and My harness loopback calls share one running slot and up to 20 waiting turns. A configured monthly cap can reduce available space. The oldest eligible turn runs first. A pending turn reserves its task and thread. The service rechecks the controlling browser, task, model endpoint, approval and budget before starting it. Starting a turn removes the queued messages and charges usage in one transaction.
+
+The local owner can require approval, reject a waiting turn or pause agents. Pausing cancels active work and retains spent usage. Changing an engine's instructions discards its waiting turns. Accepting a waiting handoff requires a fresh approval when approval is enabled. A running handoff keeps one executor. The old browser loses control. The new browser receives the reply.
+
+During a restart, interrupted calls stay interrupted. Waiting local turns can resume on the same configured endpoint. Removing the endpoint, changing its address or model, signing out or losing the task cancels the waiting turn. No waiting payload is included in a portable archive. Private cloud, team and Pi adapters do not enter this local queue.
+
+The original five-field My harness ticket can run only on the explicitly enabled personal loopback adapter, without a linked task and before any profile changes. Explicit review fields always take precedence. Modern browser launches still require the reviewed settings and provider revisions.
+
 ## Personal API keys on a team
 
 The Rust team preview accepts personal API keys over its configured private HTTPS origin. This is opt-in. Keep credentials out of environment variables, logs and issue reports. In particular, disable request body logging at the proxy. The team host can see the submitted key and the reviewed context.
@@ -74,7 +84,7 @@ Set `VERITAS_SYNTHETIC_REX=1` to offer the read-only fixture viewer. The local o
 
 ## Decisions and recovery
 
-- Admission reserves one bounded attempt and charges its allowance in the same SQLite transaction. A linked task cannot have overlapping provider and checklist execution. A managed allowance spans all workspace members and models. A personal allowance applies to the authenticated actor.
+- Starting execution marks one attempt running and charges its allowance in the same SQLite transaction. A linked task cannot have overlapping provider and checklist execution. A managed allowance spans all workspace members and models. A personal allowance applies to the authenticated actor.
 - Status and cancellation require the current controlling browser session. A local owner can accept a handoff to another authenticated browser. The service changes control and the public attempt ID without sending a second prompt. Signing out of the old browser then leaves the new controller in charge. Run `node scripts/rust-reference/agent-handoff.mjs "$PWD/target/debug/vk"` from the checkout to verify this behavior. Cancellation also requires both queue and attempt IDs. An exact retry reports the existing receipt. Reusing an ID with changed content fails. Completion arriving after cancellation or loss of access cannot overwrite the terminal decision.
 - Startup marks in-flight attempts interrupted. Backups save usage balances and approved model IDs without the private queue. Replies already saved as chat history follow the existing backup rules. A restored workspace has no pending provider attempt to replay. Task state and approved task effects remain in the board and its journal.
 - External account credentials, Mac consent and Keychain setup, a supported live Pi installation and Rex terminal resume require separate qualification. The inert executable and simulated peers do not establish live-provider availability.

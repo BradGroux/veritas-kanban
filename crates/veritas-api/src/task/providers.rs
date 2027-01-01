@@ -5,6 +5,8 @@ mod google;
 pub(crate) mod loopback;
 mod models;
 mod pi_adapter;
+mod queue;
+pub(super) use queue::start as start_queue;
 mod rex_adapter;
 use super::*;
 pub use rex_adapter::native::run_viewer as run_rex_viewer;
@@ -38,6 +40,7 @@ const INSTRUCTIONS: &str = "Local synthetic fixture. Does not contact a provider
 #[derive(Clone)]
 pub(super) struct Service {
     generation: Uuid,
+    ready: Arc<tokio::sync::Notify>,
     fixture: Option<Fixture>,
     fixture_timeout: Duration,
     monthly_limit: u32,
@@ -191,6 +194,7 @@ impl Service {
         };
         Self {
             generation: Uuid::new_v4(),
+            ready: Default::default(),
             fixture,
             fixture_timeout,
             monthly_limit,
@@ -709,12 +713,13 @@ async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Inpu
                 "Agent controls unavailable.",
             ));
         }
-        let pause = input["action"] == "pause";
+        let changed = input["action"] != "read";
         let engines = preview.providers.engines(false);
         let store = preview.store.clone();
         let result =
             provider_db(move || store.provider_controls(&who.claim(), &input, &engines)).await?;
-        if pause {
+        if changed {
+            preview.providers.ready.notify_one();
             live::invalidate(&preview.attempts);
         }
         return Ok(Json(result));
@@ -812,9 +817,31 @@ fn digest(data: Vec<u8>) -> String {
     format!("{:x}", Sha256::digest(data))
 }
 
-async fn launch(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
+async fn launch(
+    State(preview): State<Preview>,
+    headers: HeaderMap,
+    body: Input,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
     let (who, input) = caller(&preview, &headers, body).await?;
-    Ok(Json(json!(start(&preview, who, input).await?.1)))
+    let (_, receipt) = start(&preview, who, input, false).await?;
+    let code = if receipt.status == "queued" {
+        StatusCode::CREATED
+    } else {
+        StatusCode::OK
+    };
+    Ok((code, Json(json!(receipt))))
+}
+
+// Original local ticket clients have no preview fields. Recognize only
+// the exact five-field form, before any owner settings have been changed.
+fn original_harness_ticket(input: &Value) -> bool {
+    input.as_object().is_some_and(|fields| {
+        fields.len() == 5
+            && ["requestId", "threadId", "engine", "mode", "messages"]
+                .iter()
+                .all(|key| fields.contains_key(*key))
+            && input["engine"] == "My harness"
+    })
 }
 
 fn reply_only_engine(input: &Value) -> Option<&str> {
@@ -850,9 +877,9 @@ async fn legacy(State(preview): State<Preview>, headers: HeaderMap, body: Input)
     if input["threadId"].is_null() {
         input["threadId"] = json!(Uuid::new_v4());
     }
-    let (key, mut receipt) = start(&preview, who.clone(), input).await?;
+    let (key, mut receipt) = start(&preview, who.clone(), input, true).await?;
     let deadline = tokio::time::Instant::now() + Duration::from_secs(31);
-    while receipt.status == "running" && tokio::time::Instant::now() < deadline {
+    while matches!(receipt.status, "running" | "queued") && tokio::time::Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(40)).await;
         let store = preview.store.clone();
         let who = who.clone();
@@ -871,6 +898,7 @@ async fn start(
     preview: &Preview,
     who: Caller,
     input: Value,
+    legacy: bool,
 ) -> Result<(storage::Lookup, storage::Receipt), ApiError> {
     let is_team = team(&who);
     let configured = !preview.providers.engines(is_team).is_empty()
@@ -924,14 +952,16 @@ async fn start(
     if !configured {
         return Err(unavailable());
     }
-    if matches!(launch.mode, Mode::Resume | Mode::Acp) {
-        return Err(ApiError(StatusCode::CONFLICT, "Choose an available agent."));
-    }
     let backend = preview
         .providers
         .selected(&who, &launch.engine)
         .ok_or(ApiError(StatusCode::CONFLICT, "Choose an available agent."))?;
     let policy = models::current(&preview.store, &who).await?;
+    if matches!(launch.mode, Mode::Resume | Mode::Acp)
+        && (is_team || !matches!(backend, Backend::Loopback(_)))
+    {
+        return Err(ApiError(StatusCode::CONFLICT, "Choose an available agent."));
+    }
     let managed = managed(&launch.engine);
     if managed && !models::approved(&policy, &launch.engine, backend.model()) {
         return Err(ApiError(StatusCode::CONFLICT, "Choose an available agent."));
@@ -942,11 +972,15 @@ async fn start(
         &backend,
         model_revision(&launch.engine, &policy),
     );
-    if launch.provider_revision.as_deref() != Some(&revision) {
+    let (control_revision, profile) = local_profile(preview, &who, &launch.engine).await?;
+    let original = !is_team
+        && matches!(backend, Backend::Loopback(_))
+        && control_revision == 0
+        && original_harness_ticket(&input);
+    if !original && launch.provider_revision.as_deref() != Some(&revision) {
         return Err(UPDATE_REVIEW);
     }
-    let (control_revision, profile) = local_profile(preview, &who, &launch.engine).await?;
-    if launch.preview_revision != Some(control_revision) {
+    if !original && launch.preview_revision != Some(control_revision) {
         return Err(ApiError(
             StatusCode::CONFLICT,
             "Agent settings changed. Review the message again.",
@@ -967,6 +1001,9 @@ async fn start(
         move || store.provider_thread_task(&who.claim(), launch.thread_id)
     })
     .await?;
+    if original && task.is_some() {
+        return Err(UPDATE_REVIEW);
+    }
     if launch
         .task
         .is_some_and(|expected| task != Some(expected as i64))
@@ -1004,6 +1041,7 @@ async fn start(
         return Err(UPDATE_REVIEW);
     }
     let store = preview.store.clone();
+    let pending = queue::pending(&backend, is_team, &request, legacy)?;
     let (receipt, authorized) = provider_db({
         let who = who.clone();
         let monthly_limit = preview.providers.limit(managed);
@@ -1033,6 +1071,7 @@ async fn start(
                     },
                 },
                 control_revision,
+                pending,
                 || connections.guard_if_private(who.principal, fence),
             )?;
             Ok((receipt, created.then_some(authorized)))
@@ -1047,9 +1086,16 @@ async fn start(
         if let Some(attempts) = &attempts {
             live::invalidate(attempts);
         }
-        tokio::spawn(
-            async move { run(store, who, key, authorized, backend, service, attempts).await },
-        );
+        let ready = service.ready.clone();
+        tokio::spawn(async move {
+            run(store, who, key, authorized, backend, service, attempts).await;
+            ready.notify_one();
+        });
+    } else if receipt.status == "queued" {
+        if task.is_some() {
+            live::invalidate(&preview.attempts);
+        }
+        preview.providers.ready.notify_one();
     }
     Ok((key, receipt))
 }
@@ -1071,7 +1117,8 @@ async fn inspect(preview: Preview, headers: HeaderMap, body: Input, cancel: bool
         move || store.provider_status(&who.claim(), key, cancel)
     })
     .await?;
-    if cancel && receipt.task.is_some() {
+    if cancel {
+        preview.providers.ready.notify_one();
         live::invalidate(&preview.attempts);
     }
     let mut response = json!(receipt);
@@ -1290,6 +1337,22 @@ pub(super) async fn provider_db<T: Send + 'static>(
 #[cfg(test)]
 mod reply_only_tests {
     use super::*;
+
+    #[test]
+    fn original_ticket_never_defaults_explicit_review_fields() {
+        let ticket = json!({"requestId":Uuid::new_v4(),"threadId":Uuid::new_v4(),"mode":"start","engine":"My harness","messages":[]});
+        assert!(original_harness_ticket(&ticket));
+        for key in ["previewRevision", "providerRevision", "task", "other"] {
+            let mut changed = ticket.clone();
+            changed[key] = Value::Null;
+            assert!(!original_harness_ticket(&changed));
+        }
+        for engine in ["Veritas", "Pi", "Workspace model", "My OpenAI"] {
+            let mut changed = ticket.clone();
+            changed["engine"] = json!(engine);
+            assert!(!original_harness_ticket(&changed));
+        }
+    }
 
     #[test]
     fn only_original_local_requests_can_use_reply_only_defaults() {

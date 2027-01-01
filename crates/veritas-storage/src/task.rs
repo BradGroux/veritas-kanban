@@ -260,6 +260,16 @@ impl Store {
         self.apply_edit(actor, session_hash, now, Edit::Save(input), |_| Ok(()))
     }
 
+    pub fn preview_local_save(
+        &self,
+        actor: Uuid,
+        session_hash: &str,
+        now: i64,
+        input: Save,
+    ) -> Result<Receipt, TaskError> {
+        self.apply_edit(actor, session_hash, now, Edit::LocalSave(input), |_| Ok(()))
+    }
+
     pub fn preview_restore(
         &self,
         actor: Uuid,
@@ -335,6 +345,7 @@ impl Store {
         let scope = plans::Scope::read(&tx, &users)?;
         let planning = matches!(&input,Edit::Command(command) if matches!(command.body["action"].as_str(),Some("apply-plan"|"undo-plan")));
         let evidence = matches!(&input, Edit::Git(..));
+        let local = matches!(&input, Edit::LocalSave(_)).then_some(session_hash);
         let validated_by_command = !planning && matches!(&input, Edit::Command(_));
         let (mut board, mut prefs, next_name) = match input {
             Edit::Git(edit, _) => (
@@ -362,7 +373,7 @@ impl Store {
                 };
                 (board, old_prefs, name.clone())
             }
-            Edit::Save(save) | Edit::ConnectionSave(save, _) => {
+            Edit::Save(save) | Edit::LocalSave(save) | Edit::ConnectionSave(save, _) => {
                 let (mut board, mut prefs) = split_board(&old_prefs, save.data.clone())?;
                 board::preserve_omitted(old_board.as_ref(), &mut board, &current.role)?;
                 collaboration::save_preferences(
@@ -381,6 +392,7 @@ impl Store {
                 )
             }
         };
+        providers::evidence::protect(&tx, old_board.as_ref(), &board, local, now)?;
         if !evidence {
             git::protect(old_board.as_ref(), &board)?;
         }

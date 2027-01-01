@@ -83,6 +83,7 @@ pub fn router(
         auth: auth::Security::default(),
     };
     providers::start_rex(&preview);
+    providers::start_queue(&preview);
     backups::start(&preview);
     workflows::start(&preview);
     settings::start(preview.clone());
@@ -717,21 +718,27 @@ async fn save(
         data: body.get("data").ok_or(SCHEMA)?.clone(),
     };
     let store = preview.store.clone();
-    let receipt =
-        match tokio::task::spawn_blocking(move || store.preview_save(actor.id, &hash, now(), save))
-            .await
-            .map_err(|_| UNAVAILABLE)?
-        {
-            Ok(receipt) => receipt,
-            Err(TaskError::Board(code, message)) => {
-                return Ok((
-                    StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_REQUEST),
-                    Json(json!({"error":message})),
-                )
-                    .into_response());
-            }
-            Err(other) => return Err(other.into()),
-        };
+    let local = !remote(&preview, &headers);
+    let receipt = match tokio::task::spawn_blocking(move || {
+        if local {
+            store.preview_local_save(actor.id, &hash, now(), save)
+        } else {
+            store.preview_save(actor.id, &hash, now(), save)
+        }
+    })
+    .await
+    .map_err(|_| UNAVAILABLE)?
+    {
+        Ok(receipt) => receipt,
+        Err(TaskError::Board(code, message)) => {
+            return Ok((
+                StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_REQUEST),
+                Json(json!({"error":message})),
+            )
+                .into_response());
+        }
+        Err(other) => return Err(other.into()),
+    };
     restore::notify(&preview).await;
     Ok(Json(json!({"revision":receipt.revision,"version":receipt.version})).into_response())
 }
