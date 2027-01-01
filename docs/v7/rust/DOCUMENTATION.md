@@ -32,6 +32,15 @@ Use `python3 -B scripts/rust-reference/documentation-ledger.py --candidate HEAD`
 
 Check inline commands as well as fenced examples and HTML code blocks. Review each example in its documented environment. When a page contains only identifiers, record why execution does not apply. Keep the original commands in archived editions and check their historical context.
 
+### Accepted historical links
+
+The maintainer accepted two historical destinations for the 7.0 documentation review. The original notes match the published release bodies. Preserve their exact contents.
+
+- The [6.0.1 notes](../../releases/v6.0.1.md) link to the agent template and release evidence packet on `main`.
+- The [6.2.0 notes](../../releases/v6.2.0.md) link to that same packet twice.
+
+These four references can resolve to later content. Use [Earlier versions](../../README.md#earlier-versions) to find the original template, the archived prepublication record and the final 6.2.0 downloads. The exceptions cover only these references in the frozen notes. All current instructions, other links and release checks still apply.
+
 ### Bind local observations to a revision
 
 Use a private directory outside this checkout. The first step lists every path and applicable check. The second records structural checks on JSON, CSV and YAML, preservation of each historical file, and earlier media observations only when the exact bytes match. Use Python 3.11 or newer and Ruby with YAML support. The preview uses the installed Chrome, FFmpeg and ffprobe. It checks all public HTML pages in `docs` and `site`. The request form and application HTML have their own Studio and client cases.
