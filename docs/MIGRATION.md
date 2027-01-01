@@ -1,6 +1,8 @@
 # Moving from Veritas Kanban 6.4 to VERITAS 7
 
-The [Rust release plan](v7/rust/README.md) adds a separate rehearsal for pre-release 7.0 data. Keep an independently restorable copy and reconcile all records before switching. The steps below apply to the current implementation.
+For a 6.4 export, use the [native migration reports](v7/rust/MIGRATION.md) alongside the source and restore checks below. The Node comparison tools check the original database and exports. Keep those checks even when the destination runs Rust.
+
+For an existing pre-release 7.0 server, [compare its archive in a fresh Rust workspace](v7/rust/NATIVE.md#compare-an-existing-server-archive). Keep an independently restorable copy and reconcile all records before switching. Never open the reference server’s data directory with the Rust preview.
 
 **Keep 6.4, its complete workspace and a tested backup.** Version 7 creates a separate installation. It can import task data from a 6.4 SQLite export. An import does **not** move your entire installation. If you need editable historical results, original approvals, automation or an integration that has no equivalent, keep 6.4 as the working system until the gap is resolved.
 
@@ -125,7 +127,7 @@ If you select any attachments, VERITAS checks all stored filenames in the import
 4. Confirm you verified your backup and reviewed access. Choose **Import** only after reviewing the exceptions. Wait for **Save your ID map**, choose **Download import report** before closing the dialog and reload. The normal board save applies revision checks. If a response is lost use **Retry** on the same operation or reopen and check IDs. Never create a new request blindly. Existing legacy IDs or destination project names block a second import.
 5. Compare the preview and final reports by source ID, including each skipped row. Protect both files like the original workspace. A report marked `unconfirmed` cannot establish that a save succeeded. Check the destination before retrying. A rehearsal assumes an empty board. Existing destination IDs change assigned numbers. If all rows are deleted, you can preview the exclusions but cannot import them. Preview counts the encoded save request including existing board data and selected files. It warns at 80% and blocks oversized imports. The checker’s empty-board estimate excludes the destination and selected files.
 
-Keep linked projects together. For shared boards above the default 8 MiB, follow the [host sizing instructions](../standalone/README.md#large-workspaces) before retrying. Personal imports allow up to 64 MiB subject to device storage. If the combined data exceeds capacity, keep the original installation, omit optional files only with owner approval and document every exception. Never split interdependent projects to force a save.
+Keep linked projects together. For shared boards above the default 8 MiB, check the [Rust save limit](v7/rust/NATIVE.md#build-and-start) or the [Node host sizing instructions](../standalone/README.md#large-workspaces) before retrying. Personal imports allow up to 64 MiB subject to device storage. If the combined data exceeds capacity, keep the original installation, omit optional files only with owner approval and document every exception. Never split interdependent projects to force a save.
 
 The report includes the source workspace, destination, base revision, committed revision when known, task titles, original and assigned IDs, dependencies, converted states, excluded field names and attachment metadata. It omits transcripts, file contents and descriptions. Attachments labelled `selected` belong to the proposed import until the report says `committed`. Keep the separate bundle inventory for all other entities. Closing the dialog discards its in-memory report.
 
@@ -320,7 +322,9 @@ Old Settings links such as `/#settings/maintenance/maintenance-backup` open the 
 
 For **every** task verify the original ID, target number, project, status, priority, bin, type, description, complete checklist and dependency set. Compare counts by project and state, including deleted rows. Verify the comment transcript, minute totals and every backup-only field. Verify every attachment and version against the archive. Confirm each role using its own sign-in. Confirm old jobs cannot run concurrently. Record each discrepancy and keep the old system authoritative until the owner accepts the reconciliation.
 
-For a shared server, [back up and restore](../standalone/README.md#back-up-and-recover-a-used-workspace) the new workspace into a separate directory. For personal boards, reopen the same app or browser profile offline. In **Backups & maintenance**, check a saved backup. Restore it in a fresh profile and compare the tasks and files with the original. A server backup excludes personal boards. Rehearse rollback before allowing new writes. Retain the original installation and its verified archive for as long as any historical record depends on them.
+For a shared server, back up the new workspace and restore it into a separate directory. Use the [native recovery commands](v7/rust/NATIVE.md#rehearse-native-server-recovery) for Rust or the [reference recovery commands](../standalone/README.md#back-up-and-recover-a-used-workspace) for Node.
+
+For personal boards, reopen the same app or browser profile offline. In **Backups & maintenance**, check a saved backup. Restore it in a fresh profile and compare the tasks and files with the original. A server backup excludes personal boards. Rehearse rollback before allowing new writes. Retain the original installation and its verified archive for as long as any historical record depends on them.
 
 ## Roll back
 
@@ -356,7 +360,7 @@ There is no automatic downgrade or migration batch undo. Keep the new copy for i
 
 ## Rehearse with the installed Mac exporter
 
-On a Mac with the 6.4.0 app installed, Chrome and the 7.0 dependencies, run the following from the repository root.
+On a Mac with the 6.4.0 app installed, Chrome and the 7.0 dependencies, run the following from the repository root. The test uses the Node reference server when `VERITAS_TEST_NATIVE` is unset. For the Rust rehearsal, [build the preview](v7/rust/NATIVE.md#build-and-start) and run `export VERITAS_TEST_NATIVE="$PWD/target/debug/vk"` before changing directories. Use the same selection for WebKit.
 
 ```sh
 cd standalone
@@ -393,7 +397,9 @@ failed attempt into the retry. Compare counts and IDs before switching
 writers. A successful retry cannot establish that a production backup is
 complete without comparison to its source.
 
-Run `node --test test/migrate.test.js test/recovery.test.js test/enrollment.test.js`
+For the Rust preview, follow [native recovery](v7/rust/NATIVE.md#rehearse-native-server-recovery) and [transaction checks](v7/rust/NATIVE.md#transactions-and-recovery). Keep the original until every interrupted operation is accounted for.
+
+For the Node reference, unset `VERITAS_TEST_NATIVE`. Run `node --test test/migrate.test.js test/recovery.test.js test/enrollment.test.js`
 from `standalone/` to rehearse interrupted saves, process termination before and
 after commit, simulated disk exhaustion, owner-only storage and recovery
 into a fresh directory. These tests use disposable workspaces.

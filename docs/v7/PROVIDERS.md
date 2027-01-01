@@ -227,7 +227,7 @@ To offer an opt-in model to team members, see [Workspace Chat and Library workfl
 | On this Mac | Apple Intelligence on a compatible Mac with macOS 26 or later and the model downloaded. Processing stays on device. |
 | ChatGPT via Codex | Sign in to Codex with ChatGPT and install the coding action. Review the message before sending. Your plan limits apply. |
 | OpenAI | Personal Board uses GPT-4.1 mini. Add your API key under Settings → Personal → OpenAI. Keychain storage is optional. Preview the request in chat and approve one send or follow-ups with unchanged context in the same open chat. A Codex subscription does not configure this connection. |
-| Model and harness | [Server setup](../../standalone/README.md) uses loopback OpenAI-compatible Chat Completions endpoints. Set VERITAS_MODEL_URL and VERITAS_MODEL_NAME or VERITAS_HARNESS_URL and VERITAS_HARNESS_NAME. Keep optional tokens on the server. |
+| Model and harness | For the [Rust preview](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint), enable `VERITAS_NATIVE_LOOPBACK_CHAT=1`. Set `VERITAS_MODEL_URL` and `VERITAS_MODEL_NAME` or `VERITAS_HARNESS_URL` and `VERITAS_HARNESS_NAME`. Use a loopback HTTP Chat Completions endpoint with an explicit port. Only the managed workspace route accepts a host token in this adapter. See [Node reference setup](../../standalone/README.md#waiting-for-a-local-agent) for the earlier host. |
 
 A v6.4 configuration for AMP, Gemini, Codex Cloud, Ollama (local or cloud) or LM Studio does not register a Mac coding client. Check a local service's Chat Completions compatibility separately. An exported SKILL.md supplies instructions and grants no tool access.
 

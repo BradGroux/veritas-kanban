@@ -13,12 +13,13 @@
 
 ## VERITAS 7 comes first
 
-Follow the [Rust release plan](docs/v7/rust/README.md) for 7.0. Preserve reference behavior and frozen acceptance records. Keep using the current Node commands until the native replacements pass the matching checks.
+Follow the [Rust release plan](docs/v7/rust/README.md) for 7.0. Preserve reference behavior and frozen acceptance records. Use the native quick start for Rust work. Retain each Node reference command until the matching native checks pass.
 
-Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [current workspace contracts](standalone/README.md). The redesigned browser and server live in standalone/. The SwiftUI and WebKit client lives in mac/. The Electron build belongs to 6.4. Preserve the existing GitHub, cadence, security and publication rules below across both stacks.
+Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [current workspace contracts](standalone/README.md). The Rust server, CLI and workers live in `crates/`. The shared browser and Node reference server live in `standalone/`. The SwiftUI and WebKit client lives in mac/. The Electron build belongs to 6.4. Preserve the existing GitHub, cadence, security and publication rules below across both stacks.
 
 - Never use edge highlights. Keep icons flat and centered, use fills for selection and preserve keyboard focus rings. Check the sidebar, header and picker in both themes.
-- Use Node 24 or newer for v7. The web app, Mac asset build and optional coding action have separate npm locks in `standalone/`, `mac/` and `mac/runner/`. From standalone/ use `npm ci`, `npm start` and focused `node --test test/guide.test.js` checks as applicable. Run the full verification plan at release.
+- Use the [pinned Rust toolchain](rust-toolchain.toml) and a C compiler for bundled SQLite. From the repository root, follow the [native quick start](README.md#start-the-web-app). Select a test for the changed behavior, for example `cargo test --locked -p veritas-cli session_cookie_names_require_the_exact_workspace_format` for workspace cookie binding. See the [native development guide](docs/v7/rust/NATIVE.md) for paired checks.
+- Use Node 24 or newer for the reference server, JavaScript checks, Mac asset build and optional coding action. The web app, Mac asset build and optional coding action have separate npm locks in `standalone/`, `mac/` and `mac/runner/`. From standalone/ use `npm ci`, `npm start` and focused `node --test test/guide.test.js` checks as applicable. Run the full verification plan at release.
 - Use [Mac build instructions](mac/README.md) for Swift 6 and macOS 14 or later. Validate direct and Store packages independently. Include `--direct-zip` and `--store-pkg` with absolute paths in the full 7.0 release validation command below.
 - Protect the distinction between local drafts and committed work. Exercise collisions with separate profiles. Use disposable directories and fictional accounts. Keep provider secrets, signing material and recovery data outside the repository.
 - Update journeys, worked examples and transcripts with behavior changes. Report actual coverage and unverified environments separately. The [sample AGENTS.md](docs/v7/examples/AGENTS.md) is for a product launch.

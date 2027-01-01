@@ -1,6 +1,6 @@
 # Product launch practice kit
 
-The Node examples use the current source CLI. Verify them against the native CLI before switching tools. See the [7.0 Rust requirements](../rust/README.md).
+Commands beginning with `vk` use the [Rust CLI](../rust/CLI.md). For a local build, substitute the absolute path to `target/debug/vk`. Commands beginning with `node` use the reference implementation or comparison tools. See the [7.0 Rust requirements](../rust/README.md).
 
 Use an isolated project. Choose the file for the tool you want to try. Only the Jira, Linear and GitHub samples below belong in **Import issues**.
 
@@ -107,8 +107,7 @@ To practice recovery, change the example title to **Launch dates**. Rehearsal sh
 On the shared host, sign in locally as the owner. Open **Settings → Access → View connections → Add checklist worker**.
 Choose **Open items** for the built-in reader. To also offer **Checklist reader**,
 install Python 3 and set `VERITAS_CHECKLIST_PY` to the absolute path of this
-edition of [open_items.py](open_items.py) before starting the host. Restart after
-a change. VERITAS checks the script when the owner first opens connections. A missing or modified file leaves that reader unavailable. Once loaded, the server uses its copy until restart.
+edition of [open_items.py](open_items.py) before starting the host. Use a regular file. The Rust server checks it against its embedded copy at startup. This adapter requires a host with `/usr/bin/python3`. The Node reference checks the script when it initializes local connections. A missing or modified file leaves that reader unavailable. Restart after replacing the script.
 
 1. Choose a project and select **Add paused worker**. Resume the connection.
 2. Choose **Check a list**. Paste one line per item. Use `- [ ]` for open work and `- [x]` for finished work.
@@ -121,13 +120,15 @@ has five seconds. Neither reader can change a task through this connection.
 There is no automatic fallback. If the result is uncertain, check the receipt
 and revoke the connection before starting a new one.
 
-From standalone run `node --test test/worker-adapter.test.js test/worker-owner.test.js` with Python 3, Chrome and the development dependencies installed.
+For the [native worker](../../../crates/veritas-worker/README.md), build the Rust preview and run `node scripts/rust-reference/connections.mjs "$PWD/target/debug/vk"` from the repository root with the reference dependencies installed. This uses disposable local connections on both hosts.
+
+For the Node reference alone, from standalone run `node --test test/worker-adapter.test.js test/worker-owner.test.js` with Python 3, Chrome and the development dependencies installed.
 The test gives the same fictional checklist to the built-in open-item
 reader and [a Python worker](open_items.py). Each returns the unchecked
 lines. Neither sends data over a network. Only a local owner can start a run.
 These readers run on the host. You cannot call them from another computer.
 
-Local checks covered version 1 of both readers with Node.js 26.15.1. The
+Earlier reference checks covered version 1 of both readers with Node.js 26.15.1. The
 separate Python process used Python 3.9.6. The adapter starts `python3`
 with a minimal environment, so your terminal may show a different version.
 These checks cover checklist text only. Neither reader accepts code assignments,

@@ -85,3 +85,28 @@ The scale driver isolates board size, concurrent HTTP reads under a single princ
 For 1, 5, 10 and 25 workers, the driver starts independent native processes and verifies every attempt and output. It separately queues requests through the workspace API. Two simultaneous leases and 32 pending jobs are the workspace limits. At the largest tier, the next submission must fail. Compare the event sequence, durable result and one successful attempt per job after restart. This measures local synthetic work only. Record provider timings separately.
 
 The `--fixture-check` option exercises the test harness during development. Its timings are ineligible for qualification. A release needs every tier, the full ten-minute connection runs, restore-only checks and the remaining [release plan](../docs/v7/rust/PLAN.md#local-verification-and-capacity).
+
+## Compare connection timings
+
+On the same idle Darwin host, use the [native storage test executable](../docs/v7/rust/NATIVE.md#reproduce-compatibility-and-load-checks) for `TEST_BINARY`. From the checkout root, save each report in a new private directory. Record both executables, their hashes, the commit, host identity and power settings. Keep each command's exit status. Stop on a failure and preserve the output.
+
+```sh
+(
+  set -eu
+  umask 077
+  : "${TEST_BINARY:?Set TEST_BINARY to the absolute storage test executable path}"
+  evidence=$(mktemp -d)
+  echo "$evidence"
+  for rate in 1 10 100; do
+    reference="$evidence/node-$rate.json"
+    native="$evidence/native-$rate.json"
+    VERITAS_CAPACITY_RAW=1 node standalone/test/connection-capacity.js "$rate" > "$reference"
+    python3 scripts/rust-reference/connection-capacity-native.py "$TEST_BINARY" "$rate" "$native"
+    python3 scripts/rust-reference/connection_comparison.py "$reference" "$native" "$rate" > "$evidence/pair-$rate.json"
+  done
+)
+```
+
+Keep the native latency files beside the reports. The comparison checks the recorded CPU model, architecture and OS version. Confirm the same physical host separately. It recomputes the 95th percentile and maximum from each series, checks delivery order within each request, and verifies counts, zero charges and the original receipt budget below 2,000 ms at 1 and 10 requests per second. At 100, report the observed latency even though this tier has no receipt budget. The Node process reports its high-water memory mark through load. The native observer samples resident memory during load. Retain both methods in the comparison.
+
+For a short harness check, append `--preflight` to each of the three commands before output redirection. Each engine exercises 12 requests without pacing. The normal comparison rejects those files. Keep the separate recovery-only checks for both hosts.

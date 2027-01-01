@@ -114,11 +114,15 @@ check=$(mktemp -d) &&
 
 ## Connect to a local server
 
-1. Start the [standalone server](../standalone/README.md) on this Mac. To use agents, set the [provider environment variables](../standalone/README.md#waiting-for-a-local-agent) before starting it. For example, if your own compatible provider already listens on port 8080, run this from `standalone/` after installing dependencies.
+1. Follow the [Rust quick start](../README.md#start-the-web-app) on this Mac. Keep the temporary workspace path for restarts. For an optional [local model](../crates/veritas-api/src/task/providers/README.md#local-model-endpoint), set these variables in the server terminal **before** the quick start. Use the actual address and model ID of your trusted provider.
 
    ```sh
-   VERITAS_MODEL_URL=http://127.0.0.1:8080/v1/chat/completions VERITAS_MODEL_NAME=local npm start
+   export VERITAS_NATIVE_LOOPBACK_CHAT=1
+   export VERITAS_MODEL_URL=http://127.0.0.1:8080/v1/chat/completions
+   export VERITAS_MODEL_NAME=local
    ```
+
+   To compare the [Node reference server](../standalone/README.md#waiting-for-a-local-agent), use its own data directory and a different port. Sign out before switching servers.
 
 2. Choose **File → Connect to Local Server** (⌘2). Use the VERITAS port, normally 7030. Verify the address and sign in as owner. The server window and a browser at the same address share saved server tasks. Sign in separately in each client.
 3. Open a task, choose **Chat → Private**, select the configured provider and send a message. Check the response in Chat. Use **Settings → Automation** to manage instructions, approvals and the queue. A reply does not execute shell commands or approve work.
@@ -136,7 +140,7 @@ The Mac app opens separate windows instead of browser tabs. It does not start th
 
 ## Connect to a team
 
-1. Connect the Mac to the team’s Tailscale network. Use the team operator’s private HTTPS hostname. See [team server setup](../standalone/README.md#separate-team-installation).
+1. Connect the Mac to the team’s Tailscale network. Use the team operator’s private HTTPS hostname. See [native team setup](../docs/TEAM-BROWSER.md#set-up-one-team-server) or the [Node reference installation](../standalone/README.md#separate-team-installation).
 2. Choose **File → Connect to Team** or press Shift-Command-K. Enter a hostname like `board.example.ts.net`. Check it against the address from the team owner before signing in.
 3. Sign in to VERITAS in the team window. Tailscale provides the network path. Workspace membership determines access. Use **File → Personal Board** to return to your offline work.
 
