@@ -21,11 +21,20 @@ function rawUpgrade(fixture, workspace, headers, method = 'GET') {
           Connection: 'Upgrade',
           'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==',
           'Sec-WebSocket-Version': '13',
-          ...headers,
+          ...Object.fromEntries(Object.entries(headers).filter(([, value]) => value !== undefined)),
         },
         signal: AbortSignal.timeout(8_000),
       });
       req.on('response', (response) => {
+        if (response.statusCode === 403) {
+          let bytes = 0;
+          response.on('data', (chunk) => (bytes += chunk.length));
+          response.on('error', reject);
+          response.on('end', () =>
+            resolve({ status: 403, bytes, type: response.headers['content-type'] })
+          );
+          return;
+        }
         response.resume();
         resolve({
           status: response.statusCode,
@@ -114,8 +123,14 @@ async function check(temp, tag, binary) {
         { Authorization: 'Bearer fixture-marker' },
       ],
     ];
-    for (const [label, path, fields] of denied)
+    for (const [label, path, fields] of denied) {
       assert.equal(await start(path, fields).result, 403, label);
+      assert.deepEqual(
+        await rawUpgrade(fixture, path, { ...headers, ...fields }),
+        { status: 403, bytes: 0, type: undefined },
+        label
+      );
+    }
 
     const slashSuffix = await start(state.workspace + '/').result;
     const v8 = start(state.workspace, {}, { protocolVersion: 8 });

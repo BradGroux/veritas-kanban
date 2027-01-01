@@ -280,9 +280,24 @@ async fn authorize_request(
     request: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
+    let upgrade = live::upgrade_requested(request.headers());
+    match check_request(preview, request, next, upgrade).await {
+        // The live protocol rejects unauthorized upgrades without a JSON diagnostic.
+        Err(ApiError(StatusCode::FORBIDDEN, _)) if upgrade => {
+            Ok(StatusCode::FORBIDDEN.into_response())
+        }
+        result => result,
+    }
+}
+
+async fn check_request(
+    preview: Preview,
+    request: Request,
+    next: Next,
+    upgrade: bool,
+) -> Result<Response, ApiError> {
     let headers = request.headers();
     let path = request.uri().path();
-    let upgrade = live::upgrade_requested(headers);
     let retired = request.method() == Method::POST
         && path
             .strip_prefix("/api/automation/")
