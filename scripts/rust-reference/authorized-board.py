@@ -11,6 +11,7 @@ WORKFLOWS = "/api/workflow/runs"
 EDITORS = {"admin", "member"}
 RESTRICTED = {"reviewer", "viewer"}
 PEERS = EDITORS | RESTRICTED
+ALL_ROLES = PEERS | {"owner"}
 OPINION = {
     "recommendation": "Keep the reviewed option",
     "alternative": "Hold the result",
@@ -20,7 +21,7 @@ OPINION = {
 
 
 def requires_dispatcher(case):
-    return case["route"] == "POST " + DEFAULT and case["scenario"] == "valid" and case["actor"] in PEERS
+    return case["route"] == "POST " + DEFAULT and case["scenario"] == "valid" and case["actor"] in ALL_ROLES
 
 
 def supported(case):
@@ -30,9 +31,9 @@ def supported(case):
     if scene != "valid":
         return False
     return (
-        requires_dispatcher(case) or route == "POST " + RESTORE and actor in PEERS
-        or route == "POST " + SAVE and actor == "reviewer"
-        or route == "POST " + WORKFLOWS and actor in {"admin", "reviewer", "viewer"}
+        requires_dispatcher(case) or route == "POST " + RESTORE and actor in ALL_ROLES
+        or route == "POST " + SAVE and actor in ALL_ROLES
+        or route == "POST " + WORKFLOWS and actor in ALL_ROLES
     )
 
 
@@ -97,6 +98,11 @@ class BoardFixture:
         if not before or before["prefs"].get("defaultAgent") == "Veritas":
             return None
         fields = {"revision": owner["revision"], "version": owner["version"], "engine": "Veritas"}
+        if headers == self.owner:
+            result = self.request(DEFAULT, fields)
+            updated = self.state()
+            return proved(result, 200, updated["prefs"].get("defaultAgent") == "Veritas"
+                          and updated["version"] == owner["version"] + 1 and calls() == prior_calls)
         accepted = self.success(DEFAULT, fields)
         control = self.state()
         if (accepted is None or not control or control["prefs"].get("defaultAgent") != "Veritas"
@@ -179,6 +185,27 @@ class BoardFixture:
         result = self.request(REVIEWS, body, headers)
         return proved(result, 403, self.success(REVIEWS, body, lead) == before)
 
+    def save_by_role(self, role, headers):
+        if role == "reviewer":
+            return self.reviewer_save(headers)
+        task = self.fixture.create_task("Editable task for " + role)
+        state = self.state(headers)
+        if task is None or not state or not task_in(state, task):
+            return None
+        if role == "viewer":
+            dark = not state["prefs"].get("dark")
+            result = self.request(SAVE, self.save(state, dark=dark), headers)
+            after = self.state(headers)
+            return proved(result, 200, after["prefs"].get("dark") is dark
+                          and after["shared"] == state["shared"]
+                          and after["version"] == state["version"] + 1)
+        title = "Edited by " + role
+        tasks = [{**row, "title": title} if row["id"] == task else row for row in state["shared"]["tasks"]]
+        result = self.request(SAVE, self.save(state, tasks=tasks), headers)
+        after = self.state()
+        return proved(result, 200, task_in(after, task).get("title") == title
+                      and after["revision"] == state["revision"] + 1)
+
     def reviewer_save(self, headers):
         task = self.fixture.create_task("Fictional review comment fixture")
         if task is None or self.record(task, "/api/assignments", action="assign", patch={
@@ -249,5 +276,5 @@ class BoardFixture:
         if path == REVIEWS:
             return self.read_review(headers) if scene == "valid" else self.review_version(scene)
         if path == SAVE:
-            return self.reviewer_save(headers)
+            return self.save_by_role(actor, headers)
         return self.schedule(actor, headers)

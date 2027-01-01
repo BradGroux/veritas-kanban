@@ -595,6 +595,18 @@ async fn caller_with_denial(
     body: Input,
     denial: ApiError,
 ) -> Result<(Caller, Value), ApiError> {
+    provider_caller(preview, headers, body, denial, true).await
+}
+
+// The Home view polls controls. Only successful control changes should renew
+// the idle deadline, in the same transaction that saves the owner's action.
+async fn provider_caller(
+    preview: &Preview,
+    headers: &HeaderMap,
+    body: Input,
+    denial: ApiError,
+    touch: bool,
+) -> Result<(Caller, Value), ApiError> {
     let workspace = validate_request(preview, headers).await?;
     let data = input(body, workspace, preview.save_limit)?;
     if serde_json::to_vec(&data).map_err(|_| INVALID)?.len() > BODY_LIMIT {
@@ -603,7 +615,7 @@ async fn caller_with_denial(
             "Agent request is too large.",
         ));
     }
-    let (actor, hash) = authorize(preview, headers, workspace).await?;
+    let (actor, hash) = authorize_session(preview, headers, workspace, touch).await?;
     let store = preview.store.clone();
     let team = database(move || store.preview_team()).await?.is_some();
     if !allows(&actor, team) || (!team && remote(preview, headers)) {
@@ -671,16 +683,41 @@ fn model_revision(engine: &str, policy: &storage::ApprovedModels) -> i64 {
     if managed(engine) { policy.revision } else { 0 }
 }
 
+async fn local_profile(
+    preview: &Preview,
+    who: &Caller,
+    engine: &str,
+) -> Result<(u64, String), ApiError> {
+    if team(who) {
+        return Ok((0, String::new()));
+    }
+    let store = preview.store.clone();
+    let who = who.clone();
+    let engine = engine.to_owned();
+    provider_db(move || store.provider_profile(&who.claim(), &engine)).await
+}
+
 async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
-    let (who, input) = caller_with_denial(&preview, &headers, body, LOCAL_OWNER).await?;
+    let (who, input) = provider_caller(&preview, &headers, body, LOCAL_OWNER, false).await?;
     if !team(&who) && preview.providers.engines(false).is_empty() {
         return Err(LOCAL_OWNER);
     }
     if input["action"] != "preview" {
-        return Err(ApiError(
-            StatusCode::FORBIDDEN,
-            "Agent controls unavailable.",
-        ));
+        if team(&who) {
+            return Err(ApiError(
+                StatusCode::FORBIDDEN,
+                "Agent controls unavailable.",
+            ));
+        }
+        let pause = input["action"] == "pause";
+        let engines = preview.providers.engines(false);
+        let store = preview.store.clone();
+        let result =
+            provider_db(move || store.provider_controls(&who.claim(), &input, &engines)).await?;
+        if pause {
+            live::invalidate(&preview.attempts);
+        }
+        return Ok(Json(result));
     }
     let engine = input["engine"].as_str().ok_or(INVALID)?;
     let policy = models::current(&preview.store, &who).await?;
@@ -704,8 +741,14 @@ async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Inpu
     } else {
         "This request sends the reviewed context to a model on this host.".to_owned()
     };
+    let (revision, profile) = local_profile(&preview, &who, engine).await?;
+    let instructions = if profile.is_empty() {
+        instructions
+    } else {
+        format!("{instructions}\n\n{profile}")
+    };
     Ok(Json(json!({
-        "revision": 0,
+        "revision": revision,
         "instructions": instructions,
         "providerRevision": preview.providers.revision(who.principal, engine, &backend, model_revision(engine, &policy)),
         "synthetic": backend.synthetic()
@@ -745,7 +788,7 @@ struct Launch {
     #[serde(default = "start_mode")]
     mode: Mode,
     messages: Vec<Message>,
-    preview_revision: Option<u32>,
+    preview_revision: Option<u64>,
     provider_revision: Option<String>,
 }
 
@@ -761,7 +804,7 @@ struct Signature<'a> {
     engine: &'a str,
     mode: &'a Mode,
     payload: &'a Value,
-    preview_revision: Option<u32>,
+    preview_revision: Option<u64>,
     provider_revision: &'a Option<String>,
 }
 
@@ -797,8 +840,9 @@ async fn legacy(State(preview): State<Preview>, headers: HeaderMap, body: Input)
         let revision = preview
             .providers
             .revision(who.principal, engine, &backend, 0);
+        let (settings, _) = local_profile(&preview, &who, engine).await?;
         input["providerRevision"] = json!(revision);
-        input["previewRevision"] = json!(0);
+        input["previewRevision"] = json!(settings);
     }
     if input["requestId"].is_null() {
         input["requestId"] = json!(Uuid::new_v4());
@@ -841,7 +885,7 @@ async fn start(
             UNAVAILABLE_AGENT
         }
     };
-    let launch: Launch = serde_json::from_value(input.clone())
+    let mut launch: Launch = serde_json::from_value(input.clone())
         .map_err(|_| if configured { INVALID } else { unavailable() })?;
     if launch.request_id.is_nil()
         || launch.thread_id.is_nil()
@@ -898,9 +942,24 @@ async fn start(
         &backend,
         model_revision(&launch.engine, &policy),
     );
-    if launch.preview_revision != Some(0) || launch.provider_revision.as_deref() != Some(&revision)
-    {
+    if launch.provider_revision.as_deref() != Some(&revision) {
         return Err(UPDATE_REVIEW);
+    }
+    let (control_revision, profile) = local_profile(preview, &who, &launch.engine).await?;
+    if launch.preview_revision != Some(control_revision) {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Agent settings changed. Review the message again.",
+        ));
+    }
+    if !profile.is_empty() && !launch.messages.is_empty() {
+        launch.messages.insert(
+            0,
+            Message {
+                role: worker::MessageRole::User,
+                content: profile,
+            },
+        );
     }
     let task = provider_db({
         let store = preview.store.clone();
@@ -954,7 +1013,7 @@ async fn start(
             let authorized = catalog
                 .authorize(who.principal, &request, &reviewed, true, |_| Ok(()))
                 .map_err(|_| storage::Error::Conflict("Review and approve what will be sent."))?;
-            let (receipt, created) = store.provider_start_guarded(
+            let (receipt, created) = store.provider_start_reviewed(
                 &who.claim(),
                 storage::Launch {
                     request: launch.request_id,
@@ -973,6 +1032,7 @@ async fn start(
                         storage::Billing::Actor
                     },
                 },
+                control_revision,
                 || connections.guard_if_private(who.principal, fence),
             )?;
             Ok((receipt, created.then_some(authorized)))

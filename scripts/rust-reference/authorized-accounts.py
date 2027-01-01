@@ -11,7 +11,9 @@ SUMMARY = "/api/agent/summary"
 PASSWORD = "/api/password"
 LOGIN = "/api/login"
 RECOVER = "/api/recover"
-PASSWORD_ROLES = {"member", "reviewer", "viewer"}
+PASSWORD_ROLES = {"owner", "admin", "member", "reviewer", "viewer"}
+JOIN = "/api/join"
+SETUP = "/api/setup"
 COOKIE_ROUTES = {LOGIN: "login-user", RECOVER: "recovery-holder", PASSWORD: "owner"}
 VERSIONS = {"missing-version", "unknown-version"}
 MANAGEMENT = {"reader-list", "reader-pause", "reader-resume", "reader-rotate"}
@@ -23,10 +25,14 @@ NEW_PASSWORD = "Fictional replacement account passphrase 864!"
 def supported(case):
     route, actor, scene = case["route"], case["actor"], case["scenario"]
     if route == "GET " + SUMMARY:
-        return actor == "owner" and scene == "wrong-credential-class"
+        return ((actor, scene) in {("owner", "wrong-credential-class"), ("totals-token", "foreign-workspace")})
     if not route.startswith("POST "):
         return False
     path = route.removeprefix("POST ")
+    if scene == "invalid-or-used-credential":
+        return actor == "anonymous" and path in {LOGIN, JOIN, RECOVER, SETUP}
+    if scene == "valid" and path in {LOGIN, JOIN, RECOVER}:
+        return actor == ("invite-holder" if path == JOIN else COOKIE_ROUTES[path])
     if scene == "local-cookie":
         return COOKIE_ROUTES.get(path) == actor
     if path == PASSWORD:
@@ -224,14 +230,56 @@ class Accounts:
                      and current["status"] == (403 if paused else 200))
         return checked(reply, 200, valid and other_status["status"] == 200 and not reply[2])
 
-    def summary(self, fixture):
+    def join(self, fixture, replay):
+        credentials = fixture.credential("invite-holder")
+        if not credentials:
+            return None
+        reply = fixture.call(JOIN, credentials, {})
+        actor = reply[1].get("actor")
+        if not isinstance(actor, str) or actor == fixture.session["X-Veritas-User"]:
+            return None
+        peer = {**fixture.session, "X-Veritas-User": actor}
+        valid = self.accepted_browser(fixture, peer, reply)
+        if replay:
+            retry = fixture.call(JOIN, {**credentials, "username": "fictional-again"}, {})
+            return checked(retry, 403, valid and not retry[2])
+        return checked(reply, 200, valid)
+
+    def invalid(self, fixture, path):
+        if path == JOIN:
+            return self.join(fixture, True)
+        if path == SETUP:
+            attempt = fixture.call(SETUP, dict(self.peer_credentials), {})
+            current = self.state(fixture, fixture.session)
+            return checked(attempt, 409, not attempt[2] and signed_in(
+                current, fixture.session["X-Veritas-User"], self.workspace(fixture)))
+        code = fixture.setup[1].get("recovery")
+        if not isinstance(code, str):
+            return None
+        change = {**self.credentials, "code": code, "password": NEW_PASSWORD}
+        changed = fixture.call(RECOVER, change, {})
+        if not self.accepted_browser(fixture, fixture.session, changed):
+            return None
+        denied = fixture.call(path, change if path == RECOVER else self.credentials, {})
+        return checked(denied, 403, not denied[2] and signed_in(
+            self.state(fixture, {**fixture.session, "Cookie": changed[2].split(";", 1)[0]}),
+            fixture.session["X-Veritas-User"], self.workspace(fixture)))
+
+    def summary(self, fixture, foreign=False):
         grant = fixture.grant_headers("totals-token")
         if not grant:
             return None
         allowed = fixture.call(SUMMARY, headers=grant)
         if allowed[0]["status"] != 200 or allowed[1].keys() != {"agent", "counts"}:
             return None
-        denied = fixture.call(SUMMARY, headers=fixture.session)
+        if foreign:
+            sibling = self.fresh()
+            sibling.start_owner()
+            if not sibling.session or self.workspace(sibling) == self.workspace(fixture):
+                return None
+            denied = sibling.call(SUMMARY, headers=grant)
+        else:
+            denied = fixture.call(SUMMARY, headers=fixture.session)
         still_allowed = fixture.call(SUMMARY, headers=grant)
         return checked(denied, 401, not denied[2] and still_allowed[0]["status"] == 200
                        and still_allowed[1] == allowed[1])
@@ -245,6 +293,10 @@ class Accounts:
             return None
         route, scene = (case[key] for key in ("route", "scenario"))
         path = route.split(" ", 1)[1]
+        if scene == "invalid-or-used-credential":
+            return self.invalid(fixture, path)
+        if path == JOIN:
+            return self.join(fixture, False)
         if path == LOGIN:
             return self.login(fixture)
         if path == PASSWORD:
@@ -255,4 +307,4 @@ class Accounts:
             return self.version(fixture, path, scene)
         if path == READER:
             return self.manage_reader(fixture, scene)
-        return self.summary(fixture)
+        return self.summary(fixture, scene == "foreign-workspace")

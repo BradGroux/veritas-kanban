@@ -1,5 +1,6 @@
 //! Private provider attempt receipts. Prompts never enter this store. Only the
 //! content-free usage and model settings tables belong to the portable backup.
+mod controls;
 mod models;
 mod oversight;
 mod rex;
@@ -35,6 +36,7 @@ CREATE TABLE IF NOT EXISTS native_provider_monitors (
 
 pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError> {
     tx.execute_batch(SCHEMA)?;
+    tx.execute_batch(controls::SCHEMA)?;
     tx.execute_batch(models::SCHEMA)?;
     tx.execute_batch(oversight::SCHEMA)?;
     tx.execute_batch(rex::SCHEMA)?;
@@ -51,6 +53,17 @@ pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError
              ALTER TABLE native_provider_attempts ADD COLUMN notice TEXT;",
         )?;
     }
+    Ok(())
+}
+
+/// Restored data cannot authorize dispatch with a prior installation's profile.
+pub(super) fn pause_restored(db: &Connection) -> Result<(), TaskError> {
+    db.execute(
+        "INSERT INTO native_provider_controls(workspace,revision,paused,hard,monthly_limit,profiles)
+         SELECT id,1,1,0,0,'{}' FROM preview_workspace WHERE singleton=1
+         ON CONFLICT(workspace) DO UPDATE SET paused=1,revision=revision+1",
+        [],
+    )?;
     Ok(())
 }
 
@@ -539,6 +552,36 @@ impl Store {
         launch: Launch,
         connection: impl FnOnce() -> Option<G>,
     ) -> Result<(Receipt, bool)> {
+        self.provider_start_reviewed(claim, launch, 0, connection)
+    }
+
+    /// Resolve only the local profile selected for this launch. Admission checks
+    /// the same revision again under the write lock after the adapter review.
+    pub fn provider_profile(&self, claim: &Access<'_>, engine: &str) -> Result<(u64, String)> {
+        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let user = access(&db, claim)?;
+        if user.actor.role != "owner" || db.prepare("SELECT 1 FROM preview_team")?.exists([])? {
+            return Err(TaskError::Denied(AGENT_ACCESS).into());
+        }
+        let config = controls::settings(&db, claim.workspace)?;
+        Ok((
+            config["revision"]
+                .as_u64()
+                .ok_or(TaskError::InvalidInput("Invalid agent settings."))?,
+            config["profiles"][engine]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned(),
+        ))
+    }
+
+    pub fn provider_start_reviewed<G>(
+        &self,
+        claim: &Access<'_>,
+        launch: Launch,
+        revision: u64,
+        connection: impl FnOnce() -> Option<G>,
+    ) -> Result<(Receipt, bool)> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let user = access(&tx, claim)?;
@@ -578,6 +621,25 @@ impl Store {
             return Err(Error::Conflict(
                 "Provider settings changed. Review the message again.",
             ));
+        }
+        if !tx.prepare("SELECT 1 FROM preview_team")?.exists([])? {
+            let config = controls::settings(&tx, claim.workspace)?;
+            if config["revision"] != revision {
+                return Err(Error::Conflict(controls::CHANGED));
+            }
+            if config["paused"] == true {
+                return Err(Error::Conflict(controls::PAUSED));
+            }
+            if config["approve"] == true {
+                return Err(Error::Conflict("Use the approval-aware launch endpoint."));
+            }
+            if config["hard"] == true
+                && let Some(limit) = config["limit"].as_u64()
+                && limit > 0
+                && controls::used(&tx, claim)? >= limit
+            {
+                return Err(Error::Quota(LIMIT));
+            }
         }
         if linked_task(&tx, claim.actor, launch.thread)? != launch.task {
             return Err(Error::Conflict(TASK_UNAVAILABLE));

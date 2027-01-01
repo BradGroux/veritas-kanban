@@ -19,10 +19,10 @@ Run these commands from the repository root. Use the complete ledger to filter
 by route, actual method, actor, scenario or category. The historical inventory
 has status observations for 988 cases. The fixture registry binds 199 cases to
 existing assertions. It records the source SHA-256 and preserves the engine
-scope of each fixture. The loopback collector supports 3,595 cases by default
-and four optional WASM asset cases. All 3,659 cases now have a source
-binding or an automatic check. The two sets overlap. Sixty cases rely on
-named fixtures alone. A source binding does not prove a passing run.
+scope of each fixture. The loopback collector supports 3,655 cases by default.
+Include the four Personal asset cases with `--wasm-enabled` to cover all 3,659.
+Every case has a runner. The ledger still starts with all results pending.
+Only recorded observations count toward verification.
 
 An empty owner request is a dispatch and validation probe. An HTTP 200 there
 does not prove the operation worked with valid input. A synthetic credential
@@ -75,7 +75,10 @@ already have changed since the recorded executable.
    existing browser, storage and provider fixtures. Use the existing client
    case manifest to select retained tests. Some source bindings cover one
    engine. Keep the counterpart open until the same assertion runs on the other
-   engine. These fixtures do not emit ledger records automatically.
+   engine. The collector records measured responses from live subscriptions,
+   recovery, owner attempts and native job fixtures after the full scenario
+   succeeds. The other named assertions remain separate checks. A route
+   observation alone cannot establish full client behavior.
 4. Check the paired results for each role, action and limit.
    Exercise accepted and denied operations with valid fixtures for that
    operation. A real grant case should use a grant issued inside the fixture.
@@ -200,6 +203,12 @@ response pending or partial. This format excludes captured bodies, error text,
 URLs, cookies, credentials, user-supplied identifiers, timestamps, and hashes
 of personal data. Placeholder route parameters come from the inventory. Keep
 the plan and trace tied to the same artifact and source digests.
+
+## Owner controls and handoff
+
+Run `node scripts/rust-reference/owner-controls.mjs "$PWD/target/debug/vk"` with a local build. The test holds one fictional response while the owner pauses dispatch. It checks the exact profile sent, stale settings, peer denial, idle expiry, cancellation, and the monthly limit after resume. Held approvals and durable queue behavior still require separate verification.
+
+The [handoff fixture](../../../scripts/rust-reference/authorized-handoff.mjs) transfers control between two browsers owned by the same account. It counts model requests as well as checking the response, former browser denial and recipient access. Both hosts returned 200 on acceptance. Node requeued the running request and sent it twice. Rust kept the original call and moved control to the recipient. The Node observation fails the single-call check. Keep this difference visible when reviewing RS08.
 
 ## Decision record
 

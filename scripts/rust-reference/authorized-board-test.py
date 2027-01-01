@@ -16,15 +16,14 @@ def case(path, actor, scene="valid"):
 class BoardFixtureTest(unittest.TestCase):
     def test_scope_keeps_the_positive_inputs_and_version_checks(self):
         relevant = [
-            *[("/api/defaultAgent", role, "valid") for role in ("admin", "member", "reviewer", "viewer")],
-            *[("/api/restore-field", role, "valid") for role in ("admin", "member", "reviewer", "viewer")],
-            *[("/api/workflow/runs", role, "valid") for role in ("admin", "reviewer", "viewer")],
-            ("/api/save", "reviewer", "valid"),
+            *[(route, role, "valid") for route in ("/api/defaultAgent", "/api/restore-field",
+                                                    "/api/workflow/runs", "/api/save")
+              for role in ("owner", "admin", "member", "reviewer", "viewer")],
             ("/api/reviews", "viewer", "valid"),
             ("/api/reviews", "owner", "missing-version"),
             ("/api/reviews", "owner", "unknown-version"),
         ]
-        self.assertEqual(len(relevant), 15)
+        self.assertEqual(len(relevant), 23)
         for route, role, scene in relevant:
             with self.subTest(route=route, role=role, scene=scene):
                 row = case(route, role, scene)
@@ -32,7 +31,7 @@ class BoardFixtureTest(unittest.TestCase):
                 self.assertEqual(BOARD["requires_dispatcher"](row), route == "/api/defaultAgent")
         self.assertFalse(BOARD["supported"](case("/api/restore-field", "admin", "scoped-denied")))
         self.assertFalse(BOARD["supported"](case("/api/reviews", "owner")))
-        self.assertFalse(BOARD["supported"](case("/api/workflow/runs", "member")))
+        self.assertFalse(BOARD["supported"](case("/api/workflow/runs", "member", "role-denied")))
 
     def test_review_versions_keep_the_same_operation_and_task(self):
         for scene, wanted in (("missing-version", None), ("unknown-version", 2)):

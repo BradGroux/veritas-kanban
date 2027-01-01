@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { capture, fixtureFetch, supports } from './authorized-chat.mjs';
 
-test('unbound private Chat cases have narrow actor and route bindings', async () => {
-  for (const slug of ['POST /api/chat/oauth|reviewer|scoped-denied',
+test('private Chat cases have narrow actor and route bindings', async () => {
+  for (const slug of ['POST /api/chat/oauth|member|valid', 'POST /api/chat/oauth|reviewer|scoped-denied',
     'GET /chat/oauth/google|team-member|linked-provider', 'GET /chat/oauth/google|team-member|method-head',
     'POST /api/chat/connection|team-member|unavailable-dependency', 'POST /api/chat/workspace-models|owner|valid']) {
     assert.ok(supports(slug));
   }
-  for (const slug of ['POST /api/chat/oauth|member|valid', 'POST /api/agent/launch|owner|valid',
+  for (const slug of ['POST /api/chat/oauth|guest|valid', 'POST /api/agent/launch|owner|valid',
     'GET /chat/oauth/google|anonymous|invalid-state', 'POST /api/chat/oauth|admin|valid|extra']) {
     assert.equal(supports(slug), false);
     await assert.rejects(capture('/unused', [slug]), /Unknown private Chat fixture case/);

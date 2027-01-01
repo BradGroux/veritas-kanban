@@ -49,3 +49,18 @@ export function openLive(origin, workspace, headers, options = {}) {
   };
   return { socket, frames, result, closed, frame };
 }
+
+// A ledger observation is emitted only after the complete scenario has passed.
+// The HTTP status is the actual upgrade. Role changes and recovery also check
+// subsequent frames, close codes and HTTP cursor responses in the caller.
+export function liveObservations(selected, reports, fixture) {
+  return Object.entries(reports).flatMap(([engine, results]) =>
+    selected.map((slug) => {
+      const [route, actor, scenario, extra] = slug.split('|');
+      const httpStatus = results[actor + '|' + scenario];
+      if (extra !== undefined || route !== 'WS /live/{workspace}' || httpStatus !== 101)
+        throw Error('No successful live subscription for this case');
+      return { case: slug, method: 'WS', engine, httpStatus, contract: true, fixture };
+    })
+  );
+}

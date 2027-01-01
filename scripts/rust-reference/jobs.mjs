@@ -21,9 +21,17 @@ try {
   };
   await start();
   const owner = fixture.client(), peer = fixture.client(), relay = fixture.client();
-  const call = async (client, path, request, status = 200, headers) =>
-    expect(await client.call(path, request, { ...local, headers }), status,
-      path + ' ' + (request?.command?.action ?? ''));
+  const observed = new Map();
+  const call = async (client, path, request, status = 200, headers) => {
+    const response = await client.call(path, request, { ...local, headers });
+    const action = request?.command?.action;
+    const body = expect(response, status, path + ' ' + (action ?? ''));
+    if (response.status === 200 && path === 'native/jobs' && action === 'submit' && body.data?.status === 'queued')
+      observed.set('POST /api/native/jobs|owner|valid', response.status);
+    if (response.status === 200 && path === 'native/worker' && action === 'claim' && body.data?.lease?.run)
+      observed.set('POST /api/native/worker|worker-grant|valid', response.status);
+    return body;
+  };
   await call(owner, 'setup', fixture.login);
   const { code } = await call(owner, 'invite', { label: 'Second' });
   await call(peer, 'join', { code, username: 'helper', name: 'Fixture helper', password: 'Fictional member phrase 433' });
@@ -119,7 +127,14 @@ try {
   await jobs({ action: 'revoke', worker });
   await send(claim, 403);
   assert.equal((await jobs({ action: 'history', limit: 20 })).length, 6);
-  console.log('Verified enrollment, consent, scoped transport, four host interruptions, reconciliation, replay, scoped handoff, cancellation and revocation.');
+  if (process.argv[3]) {
+    const rows = JSON.parse(process.argv[3]).map(slug => {
+      assert.ok(observed.has(slug), 'Missing native job or lease evidence');
+      return { case: slug, method: 'POST', engine: 'native', httpStatus: observed.get(slug),
+               contract: true, fixture: 'jobs.mjs' };
+    });
+    console.log(JSON.stringify(rows));
+  } else console.log('Verified enrollment, consent, scoped transport, four host interruptions, reconciliation, replay, scoped handoff, cancellation and revocation.');
 } finally {
   await fixture?.stop();
   await rm(root, { recursive: true, force: true });

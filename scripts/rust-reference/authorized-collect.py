@@ -765,15 +765,18 @@ def collect(plan, rows, selected, node, native):
                 fixtures[engine] = Fixture(port, registry)
             return fixtures[engine]
 
-        def proposal_fixture(engine):
-            if engine not in proposals:
-                directory = temp / ("proposals-" + engine)
+        def proposal_fixture(engine, case):
+            # A second brief review cannot reuse the first saved brief.
+            group = "valid" if case["scenario"] == "valid" else "published"
+            key = (engine, group)
+            if key not in proposals:
+                directory = temp / ("proposals-" + engine + "-" + group)
                 directory.mkdir()
                 executable = node if engine == "node" else binary
                 launcher = RATE["launcher"](directory, engine, executable, {"VERITAS_DEMO_RUNNER": "1"})
                 port = stack.enter_context(ROUTES["local_server"](ROOT, launcher, engine == "native"))
-                proposals[engine] = Fixture(port)
-            return proposals[engine]
+                proposals[key] = Fixture(port)
+            return proposals[key]
 
         def order(slug):
             case = selected[slug]
@@ -908,10 +911,12 @@ def collect(plan, rows, selected, node, native):
                         result = LOCAL_AGENT["unavailable"](ordinary_fixture(engine), case)
                 elif ACCOUNTS["supported"](case):
                     executable = node if engine == "node" else binary
-                    with ROUTES["local_server"](ROOT, executable, engine == "native") as port:
-                        result = ACCOUNTS["Accounts"](lambda: Fixture(port), CREDS, MEMBER, engine).capture(case)
+                    with ExitStack() as scope:
+                        def fresh():
+                            return Fixture(scope.enter_context(ROUTES["local_server"](ROOT, executable, engine == "native")))
+                        result = ACCOUNTS["Accounts"](fresh, CREDS, MEMBER, engine).capture(case)
                 elif PROPOSALS["supported"](case):
-                    result = PROPOSALS["capture"](proposal_fixture(engine), case)
+                    result = PROPOSALS["capture"](proposal_fixture(engine, case), case)
                 elif FEED["supported"](case):
                     result = isolated_fixture(engine, FEED).capture(case)
                 elif READERS["supported"](case):

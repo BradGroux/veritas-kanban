@@ -14,7 +14,7 @@ def supported(case):
         return False
     if case["route"] == "POST " + BASE:
         return case["scenario"] in {"published-409", "published-429"}
-    return case["scenario"] == "published-200" and case["route"] in {"POST " + PREFIX + action for action in ACTIONS}
+    return case["scenario"] in {"valid", "published-200"} and case["route"] in {"POST " + PREFIX + action for action in ACTIONS}
 
 
 def result(reply, valid):

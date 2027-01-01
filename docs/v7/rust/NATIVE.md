@@ -257,6 +257,8 @@ A native archive contains shared work, private preferences, discussions, review 
 
 Restore creates a new directory. A directory with a `.restoring` marker is incomplete. Preserve it for investigation and retry to another new directory. A successful restore locks accounts, resets active non-owners to Viewer, pauses schedules and dispatch, and starts a fresh change feed. A running job may require manual reconciliation. The restore report identifies the owner for the local `reset` command. Use the restored directory as `VERITAS_DATA` for that command, then sign in through recovery and reissue access individually. Never reuse an old login or worker key.
 
+Local agent profiles and owner controls belong to the installation. A portable restore omits the profile text and starts with agents paused. Review the provider, reapply instructions and spending limits, and resume from the local owner account. The monthly usage counter travels with the archive.
+
 The task preview checks daily backups on startup and every 15 minutes. Once the workspace has an owner, the first check of a UTC day writes or verifies that day's copy. The server retains seven dated copies under `automatic-backups`. The owner's verification action checks the current copy again. A damaged file stays in place and the check reports an error.
 
 Run `node scripts/rust-reference/recovery.mjs "$PWD/target/debug/vk"` to create two test accounts, compare automatic and manual backups, verify without the source directory, restore to a new destination and recover the owner. The test checks that prior access fails and that the original migration receipt survives. The storage fixtures separately inject a full destination and compare both editions after a later source write.

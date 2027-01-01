@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { openLive } from './live-support.mjs';
+import { openLive, liveObservations } from './live-support.mjs';
 import { expect, privateKey, withDeadline, workspaceFixture } from './identity-support.mjs';
 
 const local = { remote: false };
@@ -205,10 +205,15 @@ async function compare(directory, tag, binary) {
     const invalid = await call(recoveredOwner, 'changes?cursor=' + prefix + 'x', undefined, 400);
     assert.equal(invalid.error, 'Invalid change cursor.');
     assert.deepEqual(await readFile(archive), frozen);
-    console.log(
-      tag +
-        ' PASS two sessions, crash restart, ordered cursor resume, conditional read, genuine restore epoch and retained draft'
-    );
+    if (!process.argv[3])
+      console.log(
+        tag +
+          ' PASS two sessions, crash restart, ordered cursor resume, conditional read, genuine restore epoch and retained draft'
+      );
+    return {
+      'owner|restart-reconnect': await rejoined.result,
+      'owner|old-cursor-after-restore': await restoredLive.result,
+    };
   } finally {
     for (const socket of sockets) socket.terminate();
     await Promise.all([source.stop(), restored.stop()]);
@@ -221,8 +226,14 @@ const directory = await mkdtemp(join(tmpdir(), 'vk-live-recovery-'));
 const binary = join(directory, 'vk');
 try {
   await cp(native, binary, { force: false });
-  await compare(directory, 'node', undefined);
-  await compare(directory, 'native', binary);
+  const node = await compare(directory, 'node', undefined);
+  const rust = await compare(directory, 'native', binary);
+  if (process.argv[3])
+    console.log(
+      JSON.stringify(
+        liveObservations(JSON.parse(process.argv[3]), { node, native: rust }, 'live-recovery.mjs')
+      )
+    );
 } finally {
   await rm(directory, { recursive: true, force: true });
 }

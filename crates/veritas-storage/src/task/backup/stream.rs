@@ -57,6 +57,7 @@ const OMIT: &[&str] = &[
     "native_worker_consent",
     "native_provider_attempts",
     "native_provider_monitors",
+    "native_provider_controls",
     "native_rex_views",
 ];
 

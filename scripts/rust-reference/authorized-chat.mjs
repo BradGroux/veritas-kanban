@@ -202,7 +202,10 @@ function isEligible(role) {
 async function modelSettings(sender, owner, peer, scene) {
   const initial = (await owner('/api/state')).data.workspaceChatSettings;
   assert.ok(typeof initial?.revision === 'string', 'Read the private workspace model choices.');
-  const doc = { revision: initial.revision, models: [second] };
+  const enableSecond = !initial.models.some(model => model.model === second && model.approved);
+  const selected = enableSecond ? second : primary;
+  const disabled = enableSecond ? primary : second;
+  const doc = { revision: initial.revision, models: [selected] };
   const reply = await sender('/api/chat/workspace-models', doc);
   const updated = (await owner('/api/state')).data.workspaceChatSettings;
   if (scene !== 'valid') {
@@ -212,10 +215,10 @@ async function modelSettings(sender, owner, peer, scene) {
   const peerState = await peer('/api/state');
   return [reply, ok(reply, 200) && reply.data.revision !== initial.revision
     && JSON.stringify(reply.data) === JSON.stringify(updated)
-    && reply.data.monthlyLimit === 7 && reply.data.models?.some(model => model.model === second && model.approved)
-    && !reply.data.models?.some(model => model.model === primary && model.approved)
-    && ok(stale, 409) && offers(peerState, 'Workspace model:' + second)
-    && !offers(peerState, 'Workspace model') && !peerState.data.workspaceChatSettings];
+    && reply.data.monthlyLimit === 7 && reply.data.models?.some(model => model.model === selected && model.approved)
+    && !reply.data.models?.some(model => model.model === disabled && model.approved)
+    && ok(stale, 409) && offers(peerState, enableSecond ? 'Workspace model:' + second : 'Workspace model')
+    && !offers(peerState, enableSecond ? 'Workspace model' : 'Workspace model:' + second) && !peerState.data.workspaceChatSettings];
 }
 
 async function keyConnection(sender, other, role, scene, engine, local) {

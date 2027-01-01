@@ -7,7 +7,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { expect, withDeadline, workspaceFixture } from './identity-support.mjs';
-import { openLive } from './live-support.mjs';
+import { openLive, liveObservations } from './live-support.mjs';
 
 const local = { remote: false };
 
@@ -148,9 +148,11 @@ async function check(temp, tag, binary) {
     accepted.socket.ping('local fixture');
     assert.equal((await withDeadline(pong, 'ping/pong'))[0].toString(), 'local fixture');
     const payloadLimit = [];
+    const upgrades = {};
     for (const fragmented of [false, true]) {
       const oversize = start(state.workspace);
       assert.equal(await oversize.result, 101);
+      upgrades['owner|oversize-message'] = await oversize.result;
       await oversize.frame((value) => 'revision' in value);
       const data = pulse.padEnd(129);
       if (fragmented) {
@@ -223,6 +225,14 @@ async function check(temp, tag, binary) {
     assert.equal(await viewer.result, 101);
     await viewer.frame((value) => 'revision' in value);
     // Every role change ends the old subscription, even a promotion.
+    for (const [role, live] of [
+      ['member', joined],
+      ['owner', accepted],
+      ['viewer', viewer],
+    ]) {
+      upgrades[role + '|valid'] = await live.result;
+      upgrades[role + '|role-changed-live'] = await live.result;
+    }
     let current = viewer;
     for (const [previous, role] of [
       ['viewer', 'reviewer'],
@@ -238,9 +248,11 @@ async function check(temp, tag, binary) {
         code: 4403,
         reason: 'Access changed',
       });
+      upgrades[previous + '|role-changed-live'] = await current.result;
       current = start(state.workspace, { Cookie: member.session.cookie });
       assert.equal(await current.result, 101, role + ' reconnects');
       await current.frame((frame) => 'revision' in frame);
+      upgrades[role + '|valid'] = await current.result;
     }
     // The owner role is fixed. A rejected self-demotion must keep the owner socket alive.
     expect(
@@ -301,7 +313,8 @@ async function check(temp, tag, binary) {
       (await slow.frame((frame) => frame.revision === edited.revision)).version,
       edited.version
     );
-    return { slashSuffix, version8, version12, invalidKey, postUpgrade, payloadLimit };
+    upgrades['owner|stalled-reader'] = await slow.result;
+    return { upgrades, slashSuffix, version8, version12, invalidKey, postUpgrade, payloadLimit };
   } finally {
     for (const socket of sockets) socket.terminate();
     await Promise.all([fixture.stop(), foreign.stop()]);
@@ -316,11 +329,23 @@ try {
   await cp(native, binary, { force: false });
   const node = await check(temp, 'node', undefined);
   const rust = await check(temp, 'native', binary);
-  console.log(JSON.stringify({ node, native: rust }));
   assert.deepEqual(rust, node);
-  console.log(
-    'PASS authenticated live wire, exact payload limit, refresh, access and protocol versions'
-  );
+  if (process.argv[3]) {
+    console.log(
+      JSON.stringify(
+        liveObservations(
+          JSON.parse(process.argv[3]),
+          { node: node.upgrades, native: rust.upgrades },
+          'live-wire.mjs'
+        )
+      )
+    );
+  } else {
+    console.log(JSON.stringify({ node, native: rust }));
+    console.log(
+      'PASS authenticated live wire, exact payload limit, refresh, access and protocol versions'
+    );
+  }
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

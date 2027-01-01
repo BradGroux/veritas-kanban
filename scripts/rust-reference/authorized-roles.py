@@ -9,7 +9,7 @@ PEER_ROLES = EDITOR_ROLES | {"reviewer", "viewer"}
 TASK_READS = {"/api/tasks", "/api/assignments", "/api/links"}
 ROLE_ONLY = {"/api/migration-receipt", "/api/native/jobs"}
 PROVIDER_ROLE_ONLY = {"/api/agent", "/api/agent/attempts", "/api/agent/capacity", "/api/agent/handoff"}
-PROVIDER_PEER_SCOPES = {"/api/agent/launch", "/api/agent/status", "/api/defaultAgent", "/api/squad"}
+PROVIDER_PEER_SCOPES = {"/api/agent/controls", "/api/agent/launch", "/api/agent/status", "/api/defaultAgent", "/api/squad"}
 ALL_PEER_SCOPES = {
     "/api/recordings", "/api/restore-field", "/api/save-inbox",
     "/api/workflow/runs", "/api/workspace",
@@ -32,7 +32,7 @@ def requires_dispatcher(case):
         return False
     if path == "/api/agent/cancel":
         return role in PEER_ROLES | {"owner"}
-    if path in {"/api/agent/controls", "/api/save"}:
+    if path == "/api/save":
         return role in EDITOR_ROLES
     return role in PEER_ROLES and path in PROVIDER_PEER_SCOPES
 
@@ -42,6 +42,8 @@ def supported(case):
         return True
     path = case["route"].removeprefix("POST ")
     role, scenario = case["actor"], case["scenario"]
+    if scenario == "valid":
+        return role == "owner" and path == "/api/migration-receipt"
     if scenario == "role-denied":
         return role in PEER_ROLES and path in ROLE_ONLY
     if scenario != "scoped-denied":
@@ -175,6 +177,8 @@ class ScopedRoles:
         if positive != {"receipt": {"revision": revision}}:
             return None
         result = self.request("/api/migration-receipt", body, headers)
+        if headers == self.owner:
+            return self.verified(result, 200, result[1] == positive and not result[2])
         return self.verified(result, 403, self.success("/api/migration-receipt", body) == positive)
 
     def worker_management_denial(self, headers):

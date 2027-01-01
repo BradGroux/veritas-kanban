@@ -1,12 +1,14 @@
-// Compare local monitor authorization and its request budget without opening Rex.
+// Compare local monitor authorization and its request budget with an inert Rex CLI.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, mkdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createServer as createSocket } from 'node:net';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const route = '/api/agent/monitor';
@@ -15,7 +17,8 @@ const slug = (role, scene) => 'POST ' + route + '|' + role + '|' + scene;
 export const boundary = slug('owner', 'rate-boundary');
 export const over = slug('owner', 'rate-over');
 export const unavailable = slug('owner', 'unavailable-dependency');
-export const cases = Object.freeze([...roles.map(role => slug(role, 'role-denied')), boundary, over, unavailable]);
+export const valid = slug('owner', 'valid');
+export const cases = Object.freeze([...roles.map(role => slug(role, 'role-denied')), boundary, over, unavailable, valid]);
 export const supports = value => cases.includes(value);
 
 const denied = 'Local viewer unavailable.';
@@ -27,6 +30,13 @@ const unpublishedAttempt = Object.freeze({
   ref: '0'.repeat(64),
   session: 'session:10000000-0000-4000-8000-000000000001',
 });
+const pane = Object.freeze({
+  window: 'window:cbd2e6db-0d49-430a-9ea7-2337a19acabc',
+  block: 'block:cf7c54b8-49e1-4e43-93f2-b5377092d92c',
+});
+const message = 'Fictional local monitor request';
+const modelReply = 'Fictional monitor reply.';
+const viewer = fileURLToPath(new URL('../../standalone/rex-viewer.js', import.meta.url));
 const standalone = fileURLToPath(new URL('../../standalone/server.js', import.meta.url));
 const sandbox = '(version 1)(allow default)(deny network-outbound)' +
   '(allow network-outbound (remote ip "localhost:*"))';
@@ -50,7 +60,7 @@ function fixtureEnvironment(home) {
   };
 }
 
-async function configuredRex(root, socket, marker) {
+async function configuredRex(root, socket, marker, opens) {
   const source = join(root, 'source');
   const worktree = join(root, 'worktree');
   await mkdir(source);
@@ -66,12 +76,30 @@ async function configuredRex(root, socket, marker) {
 
   const binary = join(root, 'rex-fixture.cjs');
   await writeFile(binary, `#!${process.execPath}
-    if (JSON.stringify(process.argv.slice(2)) === '["window","new","--help"]') {
+    const { writeFileSync, appendFileSync } = require('node:fs');
+    const args = process.argv.slice(2);
+    const same = (actual, expected) => JSON.stringify(actual) === JSON.stringify(expected);
+    const session = ${JSON.stringify(unpublishedAttempt.session)};
+    const { window, block } = ${JSON.stringify(pane)};
+    if (same(args, ['window', 'new', '--help'])) {
       console.log('--shell --cwd --json --session --focus');
-    } else {
-      require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'Unexpected terminal command');
-      process.exitCode = 2;
+      process.exit();
     }
+    const prefix = ['-S', ${JSON.stringify('unix://' + socket)}, '--autostart=false'];
+    if (same(args, [...prefix, 'session', 'inspect', session, '--json'])) {
+      console.log(JSON.stringify({ session_id: session, windows: [{ window_id: window, focused_block_id: block }] }));
+      process.exit();
+    }
+    const open = [...prefix, 'window', 'new', '-s', session, '--focus=false', '--shell=none',
+      '--json', '--cwd', ${JSON.stringify(worktree)}, 'VERITAS', '--',
+      process.execPath, ${JSON.stringify(viewer)}, '--monitor'];
+    if (same(args.slice(0, -1), open) && /^[a-f0-9-]{36}$/.test(args.at(-1))) {
+      appendFileSync(${JSON.stringify(opens)}, args.at(-1) + '\\n', { mode: 0o600 });
+      console.log(JSON.stringify({ window_id: window, block_ids: [block] }));
+      process.exit();
+    }
+    writeFileSync(${JSON.stringify(marker)}, 'Unexpected terminal command');
+    process.exitCode = 2;
   `, { mode: 0o700 });
   return JSON.stringify({ binary, socket, worktree, revision: git('rev-parse', 'HEAD') });
 }
@@ -167,8 +195,50 @@ async function state(client, role) {
   return snapshot;
 }
 
-async function exercise(root, binary, engine, selected, configured, endpoint) {
-  const service = await start(root, binary, engine + (configured ? '-active' : '-inactive'), configured, endpoint);
+async function openMonitor(owner, snapshot) {
+  const task = 7;
+  const threadId = randomUUID();
+  const requestId = randomUUID();
+  success(await owner('/api/save', {
+    name: credentials('owner').name, mutation: randomUUID(),
+    revision: snapshot.revision, version: snapshot.version,
+    data: {
+      ...snapshot.shared, ...snapshot.prefs, projects: ['Fixture project'], types: ['Work'],
+      tasks: [{ id: task, p: 0, s: 0, type: 0, bin: '', title: 'Fixture task', desc: '', date: '',
+        priority: 2, owner: -1, reviewer: -1, events: [], checks: [], minutes: 0, output: '' }],
+      templates: [], messages: [],
+      chats: [{ id: threadId, task, project: 0, title: 'Fixture chat', messages: [] }],
+    },
+  }), 'Save task and linked chat.');
+  const engine = 'Veritas';
+  const { revision: previewRevision, providerRevision } = success(
+    await owner('/api/agent/controls', { action: 'preview', engine }), 'Review local model request.');
+  assert.ok(Number.isInteger(previewRevision));
+  const launch = success(await owner('/api/agent/launch', {
+    task, threadId, requestId, mode: 'start', engine, previewRevision, providerRevision,
+    messages: [{ role: 'user', content: message }],
+  }), 'Launch the inert loopback model.');
+  const { attemptId, queueId } = launch;
+  assert.ok(attemptId && queueId);
+  let receipt;
+  for (let count = 0; count < 40; count++) {
+    receipt = success(await owner('/api/agent/status', { attemptId, queueId, requestId, threadId }),
+      'Read the current attempt.');
+    if (receipt.status === 'completed') break;
+    assert.ok(['running', 'queued'].includes(receipt.status), 'Wait for the inert model reply.');
+    await pause(25);
+  }
+  assert.ok(receipt.status === 'completed' && receipt.reply === modelReply, 'Confirm the inert model reply.');
+  const { current } = success(await owner('/api/agent/attempts', { task }), 'Find the current task attempt.');
+  assert.match(current.ref, /^[a-f0-9]{64}$/);
+  const reply = await owner(route, { task, ref: current.ref, session: unpublishedAttempt.session });
+  return { reply, attemptId };
+}
+
+async function exercise(root, binary, engine, selected, configured, endpoint, opens) {
+  const positive = selected.includes(valid);
+  const mode = positive ? 'positive' : configured ? 'active' : 'inactive';
+  const service = await start(root, binary, engine + '-' + mode, configured, endpoint);
   try {
     const owner = browser(service.origin);
     const setup = await owner('/api/setup', credentials('owner'));
@@ -180,6 +250,24 @@ async function exercise(root, binary, engine, selected, configured, endpoint) {
       case: name, engine, method: 'POST', httpStatus: reply.status, contract,
       fixture: 'authorized-collect.py',
     });
+
+    if (positive) {
+      const { reply, attemptId } = await openMonitor(owner, snapshot);
+      const { window, block, synthetic, status } = reply.body;
+      let opened;
+      if (binary) {
+        opened = synthetic === true && status === 'finished';
+      } else {
+        const attempts = await readFile(opens, 'utf8').catch(error => {
+          if (error.code !== 'ENOENT') throw error;
+          return '';
+        });
+        opened = window === pane.window && block === pane.block && attempts === attemptId + '\n';
+      }
+      return [observe(valid, reply, reply.status === 200 && !reply.setCookie &&
+        reply.mime?.split(';', 1)[0] === 'application/json' && opened &&
+        /^window:[a-f0-9-]{36}$/.test(window) && /^block:[a-f0-9-]{36}$/.test(block))];
+    }
 
     if (!configured) {
       const reply = await owner(route, unpublishedAttempt);
@@ -228,11 +316,23 @@ export async function capture(native, selected) {
   const root = await realpath(await mkdtemp('/tmp/veritas-monitor-'));
   const socket = join(root, 'rex.sock');
   const marker = join(root, 'unexpected-terminal-command');
+  const opens = join(root, 'monitor-opens');
   let modelCalls = 0;
+  let modelMismatches = 0;
   let socketCalls = 0;
-  const model = createServer((_, response) => {
+  const model = createServer(async (request, response) => {
     modelCalls++;
-    response.writeHead(503).end();
+    let text = '';
+    try {
+      for await (const chunk of request.setEncoding('utf8')) text += chunk;
+      if (!selected.includes(valid) || request.method !== 'POST' || request.url !== '/model' ||
+        JSON.parse(text).messages.at(-1).content !== message) throw Error('Unexpected loopback request');
+      response.writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ choices: [{ message: { content: modelReply } }] }));
+    } catch {
+      modelMismatches++;
+      response.writeHead(503).end();
+    }
   });
   const terminal = createSocket(connection => {
     socketCalls++;
@@ -243,16 +343,24 @@ export async function capture(native, selected) {
     terminal.listen(socket);
     await Promise.all([once(model, 'listening'), once(terminal, 'listening')]);
     const endpoint = 'http://127.0.0.1:' + model.address().port + '/model';
-    const active = selected.filter(name => name !== unavailable);
-    const configured = active.length ? await configuredRex(root, socket, marker) : undefined;
+    const active = selected.filter(name => name !== unavailable && name !== valid);
+    const configured = active.length || selected.includes(valid)
+      ? await configuredRex(root, socket, marker, opens) : undefined;
     const outcomes = [];
     for (const [engine, binary] of [['node', undefined], ['native', await realpath(native)]]) {
       if (active.length) outcomes.push(...await exercise(root, binary, engine, active, configured, endpoint));
+      if (selected.includes(valid)) {
+        const before = modelCalls;
+        outcomes.push(...await exercise(root, binary, engine, [valid], configured, endpoint, opens));
+        assert.equal(modelCalls - before, 1, 'Only the approved launch calls the inert loopback model.');
+      }
       if (selected.includes(unavailable)) {
         outcomes.push(...await exercise(root, binary, engine, [unavailable], undefined, endpoint));
       }
     }
-    assert.equal(modelCalls, 0, 'Monitor probes must not call a model.');
+    assert.equal(modelCalls, selected.includes(valid) ? 2 : 0, 'Only the two setup launches may call the inert model.');
+    assert.equal(modelMismatches, 0, 'All loopback model requests must match the fixture.');
+    if (!selected.includes(valid)) await assert.rejects(stat(opens), { code: 'ENOENT' });
     assert.equal(socketCalls, 0, 'Monitor probes must not connect to a terminal.');
     await assert.rejects(stat(marker), { code: 'ENOENT' }, 'Monitor probes must not issue a terminal command.');
     return outcomes;

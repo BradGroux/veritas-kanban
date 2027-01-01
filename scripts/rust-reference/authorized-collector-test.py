@@ -90,8 +90,13 @@ class AuthorizedCollectorTest(unittest.TestCase):
     def test_websocket_handshake_is_a_distinct_case(self):
         cases = PLAN["collectorCases"]
         self.assertIn("WS /live/{workspace}|owner|upgrade", cases)
-        self.assertNotIn("WS /live/{workspace}|owner|valid", cases)
-        self.assertNotIn("WS /live/{workspace}|owner|oversize-message", cases)
+        fixture = MODULE["LEDGER"]["javascript_fixture"]
+        self.assertIsNone(fixture(PLAN["cases"]["WS /live/{workspace}|owner|upgrade"]))
+        for scene in ("valid", "oversize-message", "restart-reconnect"):
+            slug = "WS /live/{workspace}|owner|" + scene
+            self.assertIn(slug, cases)
+            expected = "live-recovery.mjs" if scene == "restart-reconnect" else "live-wire.mjs"
+            self.assertEqual(fixture(PLAN["cases"][slug]), expected)
 
     def test_host_operations_require_a_dedicated_synthetic_fixture(self):
         cases = PLAN["collectorCases"]

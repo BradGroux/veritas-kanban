@@ -210,6 +210,7 @@ fn lock_copy(store: &Store, now: i64) -> Result<String> {
     workflows::hold(&tx)?;
     jobs::pause_restored(&tx, now)?;
     connections::pause_restored(&tx, now)?;
+    providers::pause_restored(&tx)?;
     identity::audit(&tx, "operator", "restore", None, now)?;
     let digest = stream::dump(&tx, std::io::sink())?;
     tx.commit()?;
@@ -236,6 +237,7 @@ fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
           OR EXISTS(SELECT 1 FROM preview_connection_jobs WHERE status='running')
           OR EXISTS(SELECT 1 FROM preview_workflow_runs WHERE held<>1)
           OR EXISTS(SELECT 1 FROM native_provider_attempts)
+          OR NOT EXISTS(SELECT 1 FROM native_provider_controls WHERE paused=1 AND profiles='{}')
           OR EXISTS(SELECT 1 FROM native_provider_monitors)
           OR EXISTS(SELECT 1 FROM native_rex_views)
           OR EXISTS(SELECT 1 FROM native_provider_transfers WHERE binding IS NOT NULL OR status='Pending')",

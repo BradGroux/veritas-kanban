@@ -70,14 +70,13 @@ class ScopedRoleTest(unittest.TestCase):
     def test_provider_bindings_require_a_local_dispatcher(self):
         paths = {"/api/agent", "/api/agent/attempts", "/api/agent/capacity", "/api/agent/handoff"}
         scopes = {
-            "/api/agent/cancel", "/api/agent/launch", "/api/agent/status", "/api/defaultAgent", "/api/squad",
+            "/api/agent/controls", "/api/agent/cancel", "/api/agent/launch", "/api/agent/status", "/api/defaultAgent", "/api/squad",
         }
         expected = {f"POST {path}|{role}|role-denied" for path in paths for role in ROLES["PEER_ROLES"]}
         expected.update(f"POST {path}|{role}|scoped-denied" for path in scopes for role in ROLES["PEER_ROLES"])
-        expected.update(f"POST {path}|{role}|scoped-denied"
-                        for path in ("/api/agent/controls", "/api/save") for role in ROLES["EDITOR_ROLES"])
+        expected.update(f"POST /api/save|{role}|scoped-denied" for role in ROLES["EDITOR_ROLES"])
         expected.add("POST /api/agent/cancel|owner|scoped-denied")
-        self.assertEqual(len(expected), 41)
+        self.assertEqual(len(expected), 43)
         self.assertEqual(expected, {slug for slug, case in PLAN["cases"].items() if ROLES["requires_dispatcher"](case)})
         self.assertTrue(expected <= PLAN["collectorCases"].keys())
         self.assertTrue(all(ROLES["supported"](PLAN["cases"][slug]) for slug in expected))

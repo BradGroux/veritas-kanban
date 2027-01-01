@@ -96,7 +96,7 @@ TRANSIENT_READS = {
     "GET /api/connections/capabilities", "GET /api/changes", "WS /live/{workspace}",
 }
 # Authenticated requests to these routes require dedicated synthetic fixtures.
-# Keep them out of this collector even when the intended boundary denies them.
+# Keep them out of the ordinary dispatcher even when the request should fail.
 HOST_ACTIONS = {"/api/tailscale", "/api/git", "/api/pi/check", "/api/backups"}
 
 PEER_READS = {
@@ -136,16 +136,30 @@ def body_case(case, route_row):
 
 def javascript_fixture(case):
     route, actor, scene = (case[name] for name in ("route", "actor", "scenario"))
+    if scene == "valid" and (route, actor) in {
+        ("POST /api/native/jobs", "owner"), ("POST /api/native/worker", "worker-grant"),
+    }:
+        return "jobs.mjs"
+    if route == "WS /live/{workspace}":
+        if scene in {"restart-reconnect", "old-cursor-after-restore"}:
+            return "live-recovery.mjs"
+        if scene in {"valid", "role-changed-live", "oversize-message", "stalled-reader"}:
+            return "live-wire.mjs"
     if case_key(route, actor, scene) in CHAT_CASES:
         return "authorized-chat.mjs"
+    if actor == "owner" and (
+        scene == "valid" and route in {"POST /api/agent/attempts", "POST /api/agent/capacity", "POST /api/agent/handoff"}
+        or scene == "scoped-denied" and route == "POST /api/agent/status"
+    ):
+        return "authorized-handoff.mjs"
     if route == "POST /api/agent/monitor" and (
         actor in ROLES[1:] and scene == "role-denied"
-        or actor == "owner" and scene in {"rate-boundary", "rate-over", "unavailable-dependency"}
+        or actor == "owner" and scene in {"valid", "rate-boundary", "rate-over", "unavailable-dependency"}
     ):
         return "authorized-monitor.mjs"
-    if (actor in ROLES[1:] and scene == "valid"
+    if (actor in ROLES and scene == "valid"
             and route in {"POST /api/agent/" + part for part in ("controls", "launch", "status", "cancel")}):
-        return "authorized-agents.mjs"
+        return "live-attempts.mjs" if actor == "owner" else "authorized-agents.mjs"
     if actor == "team-owner":
         return "authorized-team.mjs"
     return None
@@ -186,8 +200,6 @@ def collectible_case(case, route_row):
             return case["actual_method"] == "POST" or path in REVOKED_READS or path == "/api/personal"
     if kind == "optional-asset" and scenario == "public":
         return True
-    if route == "WS /live/{workspace}" and scenario == "valid":
-        return False
     if (route, actor, scenario) in SESSION_CHECKS | LIMITS.keys():
         return True
     if case["category"] == "method":
@@ -597,7 +609,7 @@ def build_plan(inventory_path=INVENTORY, bindings_path=BINDINGS):
                      "authorized-bodies.py", "authorized-roles.py", "authorized-team.mjs", "identity-support.mjs",
                      "authorized-rate.py", "authorized-hosts.py", "authorized-readers.py", "authorized-feed.py",
                      "authorized-proposals.py", "authorized-accounts.py", "live-support.mjs",
-                     "authorized-agents.mjs", "authorized-chat.mjs", "authorized-chat.json",
+                     "authorized-agents.mjs", "authorized-handoff.mjs", "authorized-chat.mjs", "authorized-chat.json",
                      "authorized-monitor.mjs", "authorized-board.py", "authorized-local-agent.py",
                      "network.mjs")
     }
@@ -719,7 +731,9 @@ def load_traces(path, plan):
             raise ValueError("Observation method does not match the case")
         case = plan["cases"][slug]
         allowed = {binding.split("#", 1)[0] for binding in case["fixtures"]}
-        if plan["collectorCases"].get(slug, False):
+        if plan["collectorCases"].get(slug, False) and javascript_fixture(case) not in {
+            "live-wire.mjs", "live-recovery.mjs", "live-attempts.mjs", "jobs.mjs",
+        }:
             allowed.add("authorized-collect.py")
         if "historical" in case:
             allowed.add("routes.py")

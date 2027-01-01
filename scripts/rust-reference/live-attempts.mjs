@@ -22,8 +22,15 @@ async function verify(directory, tag, binary, model, harness) {
     const owner = fixture.client();
     const member = fixture.client();
     const admin = fixture.client();
-    const call = async (client, action, body, status = 200) =>
-      expect(await client.call(action, body, local), status, action);
+    const observed = new Map();
+    const call = async (client, action, body, status = 200) => {
+      const reply = await client.call(action, body, local);
+      const value = expect(reply, status, action);
+      if (client === owner && action.startsWith('agent/')) {
+        observed.set('POST /api/' + action + '|owner|valid', reply.status);
+      }
+      return value;
+    };
     await call(owner, 'setup', fixture.login);
     const { code } = await call(owner, 'invite', { label: 'Live observer' });
     await call(member, 'join', {
@@ -187,6 +194,19 @@ async function verify(directory, tag, binary, model, harness) {
       connections[2].frames.some((frame) => 'attempts' in frame),
       false
     );
+    if (process.argv[3]) {
+      return JSON.parse(process.argv[3]).map((slug) => {
+        assert.equal(observed.get(slug), 200, 'Missing owner attempt observation');
+        return {
+          case: slug,
+          method: 'POST',
+          engine: tag,
+          httpStatus: observed.get(slug),
+          contract: true,
+          fixture: 'live-attempts.mjs',
+        };
+      });
+    }
     console.log(
       tag +
         ' PASS two owner tabs receive task launch, finish and cancellation; member, admin and detached chat stay silent'
@@ -226,8 +246,9 @@ try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const harness = 'http://127.0.0.1:' + server.address().port + '/v1/chat/completions';
-  await verify(directory, 'node', undefined, server, harness);
-  await verify(directory, 'native', binary, server, harness);
+  const reference = await verify(directory, 'node', undefined, server, harness);
+  const native = await verify(directory, 'native', binary, server, harness);
+  if (process.argv[3]) console.log(JSON.stringify([...reference, ...native]));
 } finally {
   server.closeAllConnections();
   await new Promise((done) => server.close(done));
