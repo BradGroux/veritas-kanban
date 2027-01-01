@@ -1826,6 +1826,7 @@ dependencies = [
  "tokio",
  "uuid",
  "veritas-storage",
+ "veritas-worker",
 ]
 
 [[package]]

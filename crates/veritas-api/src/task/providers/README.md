@@ -1,5 +1,7 @@
 # Chat provider transport
 
+Test providers exist only in builds made with `cargo build -p veritas-cli --features fixtures`. Packages leave them out.
+
 By default, the service starts with no configured provider. For local verification, the operator can set `VERITAS_SYNTHETIC_CHAT=1` on an isolated server. The picker shows the synthetic Veritas route on a personal workspace or a synthetic Workspace model on a team. The preview identifies the fixture before sending. The fixture never calls an external endpoint, reads a credential, executes a tool or writes a task.
 
 The browser first asks `/api/agent/controls` for the current provider preview. When the panel is closed, Send opens the preview before saving any provider turn. Launch requires the current settings and provider revisions, including for a local task sent to My harness. The server binds the request to its browser session, workspace, conversation, selected provider generation and task. The stored signature also binds the messages. Chat replies go back to the same browser session for review. Saving or approving a task still uses the board or coding workflow and its own current revision checks.
@@ -103,7 +105,7 @@ Set `VERITAS_SYNTHETIC_REX=1` to offer the read-only fixture viewer. The local o
 - Startup marks in-flight attempts interrupted. Backups save usage balances and approved model IDs without the private queue. Replies already saved as chat history follow the existing backup rules. A restored workspace has no pending provider attempt to replay. Task state and approved task effects remain in the board and its journal.
 - External account credentials, Mac consent and Keychain setup, a supported live Pi installation and Rex terminal resume require separate qualification. The inert executable and simulated peers do not establish live-provider availability.
 
-Run `node crates/veritas-api/src/task/providers/verify.mjs` after building the native `vk` binary with `cargo build --locked -p veritas-cli --bin vk`. The harness uses fictional input, disposable workspaces, simulated Pi and Rex peers and a loopback test model. It exercises private connection scoping, one-time callback handling, team model approval and the reviewed task save.
+Run `node crates/veritas-api/src/task/providers/verify.mjs` after building a test `vk` with `cargo build --locked -p veritas-cli --bin vk --features fixtures`. The harness uses fictional input, disposable workspaces, simulated Pi and Rex peers and a loopback test model. It exercises private connection scoping, one-time callback handling, team model approval and the reviewed task save.
 
 ## Local Rex viewer
 

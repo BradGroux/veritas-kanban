@@ -1,6 +1,6 @@
 # Run the native 7.0 development service
 
-See the [command migration guide](CLI.md) for native scripts, environment settings and remaining limits. See [refused requests](ERRORS.md) for error codes and the server log.
+See the [command migration guide](CLI.md) for native scripts, environment settings and remaining limits. See [refused requests](ERRORS.md) for error codes and the server log, and [settings](SETTINGS.md) for every environment setting.
 
 [RS01](https://github.com/BradGroux/veritas-kanban/issues/2608) provides the native service. `vk serve` starts the app, first-owner setup and the API. For a guided first task, use the [quick start](../../../README.md#quick-start). Keep the [reference application](../../../standalone/README.md) available for comparison. Never point the development service at a real workspace.
 
@@ -14,6 +14,8 @@ target/debug/vk --version
 work=$(mktemp -d)
 target/debug/vk serve --port 7030 --data "$work"
 ```
+
+The comparison and provider scripts need test providers. Build for them with `cargo build --locked -p veritas-cli --features fixtures`. Packages never include test providers, and the packaging script stops if it finds them.
 
 From another terminal run `curl --fail http://127.0.0.1:7030/health`. Expect status 200 and a JSON object containing `status` equal to `ok` and `version` equal to `7.0.0`. A failed read returns 503 without a path or database error. Press Control-C to stop. Keep the temporary directory if you want to check that the next run reopens the same store.
 

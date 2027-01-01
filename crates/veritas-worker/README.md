@@ -33,6 +33,8 @@ The supported action has no paid provider calls or arbitrary commands. The durab
 
 The [RS11](https://github.com/BradGroux/veritas-kanban/issues/2618) coding commands run on the host where the destination repository is checked out. Use a dedicated local scratch directory that only the operator account can access. The OS account controls access to the commands, repository and records. Workspace, actor and reviewer UUIDs are attribution supplied by that trusted operator.
 
+These five steps use a test build made with `cargo build -p veritas-cli --features fixtures`. Packages do not accept a patch this way. They take patches only from the [reviewed Mac action](src/coding/README.md#run-the-installed-action-from-the-operator).
+
 1. Run `vk worker coding preflight < assignment.json` and save the JSON review. The assignment supplies `repository` as the absolute checkout root, `workspace`, `actor` and `attempt` as nonzero UUIDs, `task` as a positive integer, an optional full `expectedRevision`, the `title` and `description`, and the reviewed relative `allowedPaths`. Use `profile: "fixture"` and select `verification: "diff-check"` or the synthetic content check `"fixture-v1"`.
 2. After reviewing the destination, commit, file allowlist, verifier and limits, run `vk worker coding authorize SCRATCH < review.json`. The input object has the original `assignment` and the exact preflight output as `review`.
 3. Run `vk worker coding run SCRATCH ATTEMPT < candidate.patch`. The runner checks the patch on a detached checkout and stores the result in scratch. `vk worker coding inspect SCRATCH ATTEMPT` returns the patch, verifier outcome, short log and evidence digest again.

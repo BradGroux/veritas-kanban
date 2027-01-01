@@ -6,6 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+# Test providers. Never enable this in a package.
+fixtures = ["veritas-worker/fixtures"]
+
 [dependencies]
 regex.workspace = true
 form_urlencoded.workspace = true

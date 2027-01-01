@@ -137,7 +137,7 @@ for (const runner of runners) {
         });
         assert.equal(evidence.revision, revision);
         assert.equal(evidence.profile, request.profile);
-        assert.equal(evidence.log, 'git diff --check passed.');
+        assert.equal(evidence.log, 'git diff --check passed. It looks for whitespace errors and conflict markers. It ran no tests.');
         assert.equal(evidence.outcome, scenario === 'fail' ? 'failed' : 'verified');
         assert.deepEqual(call(['inspect', scratch, attempt]), evidence);
 

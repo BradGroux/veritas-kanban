@@ -10,6 +10,7 @@ mod extract;
 mod health;
 mod migration;
 mod rehearse;
+mod settings;
 mod studio;
 mod team;
 
@@ -149,6 +150,9 @@ fn report(result: Result<(), impl std::fmt::Display>) -> ExitCode {
 }
 
 fn start(config: config::Config) -> Result<(), &'static str> {
+    for name in settings::unknown(env::vars_os().map(|(name, _)| name)) {
+        eprintln!("vk: Ignoring unknown setting {name}.");
+    }
     // A panic message can quote workspace content. Keep only its location.
     std::panic::set_hook(Box::new(|panic| {
         let place = panic

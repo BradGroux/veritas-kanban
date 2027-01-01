@@ -62,6 +62,8 @@ From the checkout, run `node scripts/rust-reference/queue-cli.mjs "$PWD/target/d
 
 ## Settings and limits
 
+[Every environment setting](SETTINGS.md) is listed in one place. The notes below explain how they work together.
+
 - Explicit server `--data` and `--port` win over `VERITAS_DATA` and `PORT`. Defaults are `.data` under the working directory and 7030. Pass `--data` or set `VERITAS_DATA` so the same workspace opens from any directory. Set `VERITAS_SAVE_MIB` from 8 through 64. Remove `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` and `VERITAS_AUTH_LOCALHOST_BYPASS` before startup.
 - `VERITAS_TEAM_HOST` selects an enrolled private host and takes precedence over loopback in the client. Protect `VERITAS_LINK_SESSION` with owner-only permissions. The client refuses links, redirects and inherited proxies. Its request timeout is ten seconds. Use `VERITAS_REVIEWERS` for the review registry and `VERITAS_GIT_REPOSITORIES` for local Git evidence.
 - [Model settings](../../../crates/veritas-api/src/task/providers/README.md) cover the URL and NAME suffixes of `VERITAS_MODEL`, `VERITAS_HARNESS` and `VERITAS_TEAM_MODEL`, plus `VERITAS_TEAM_MODEL_EXTRA_MODELS` and `VERITAS_TEAM_MODEL_MONTHLY_REQUESTS`. Only explicitly enabled loopback endpoints work. The managed route accepts a host-only bearer token through `VERITAS_TEAM_MODEL_TOKEN`. These custom endpoints cannot use remote URLs. Workflows need their own `VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS` allowance.

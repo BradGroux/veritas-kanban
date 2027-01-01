@@ -10,6 +10,10 @@ publish = false
 name = "vk"
 path = "src/main.rs"
 
+[features]
+# Test providers and the coding fixture check. Never enable this in a package.
+fixtures = ["veritas-api/fixtures", "veritas-worker/fixtures"]
+
 [dependencies]
 veritas-worker.workspace = true
 base64.workspace = true
@@ -31,3 +35,7 @@ rustix = { version = "1", features = ["process", "fs"] }
 form_urlencoded.workspace = true
 serde.workspace = true
 time.workspace = true
+
+[dev-dependencies]
+veritas-api = { workspace = true, features = ["fixtures"] }
+veritas-worker = { workspace = true, features = ["fixtures"] }

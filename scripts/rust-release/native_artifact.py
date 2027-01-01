@@ -69,6 +69,10 @@ def binary_target(header, target):
             int.from_bytes(header[4:8], "little") == (0x0100000C if arch == "arm64" else 0x01000007))
 
 
+# Text that only test builds of vk contain.
+TEST_ONLY = (b"VERITAS_SYNTHETIC", b"fixture-v1")
+
+
 def inspect_archive(path, target, revision, checked_members, source=ROOT):
     required = {"manifest.json", "vk", *PACKAGE_SOURCES,
                 "notices/Rust/COPYRIGHT-library.html", "notices/cargo-dependencies.json"}
@@ -91,8 +95,12 @@ def inspect_archive(path, target, revision, checked_members, source=ROOT):
                     header = stream.read(64)
                     require(binary_target(header, target), f"{target}: wrong executable architecture")
                     value = hashlib.sha256(header)
+                    tail = header
                     for chunk in iter(lambda: stream.read(1048576), b""):
                         value.update(chunk)
+                        require(not any(mark in tail + chunk for mark in TEST_ONLY),
+                                f"{target}: test providers or fixture checks in the package")
+                        tail = chunk[-64:]
                     binary_hash = value.hexdigest()
                 elif name in PACKAGE_SOURCES:
                     expected = (source / PACKAGE_SOURCES[name]).read_bytes()

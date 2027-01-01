@@ -51,13 +51,14 @@ def owner_comment(issue, number, text):
     }
 
 
-def native_package(path, target, *, stale_file=None, **overrides):
+def native_package(path, target, *, stale_file=None, contains=b"", **overrides):
     platform, machine = TARGETS[target]
     arm = machine == "arm64"
     if platform == "linux":
         binary = b"\x7fELF\x02\x01" + bytes(12) + (183 if arm else 62).to_bytes(2, "little")
     else:
         binary = b"\xcf\xfa\xed\xfe" + (0x0100000C if arm else 0x01000007).to_bytes(4, "little")
+    binary += contains
     lock = (ROOT / "Cargo.lock").read_bytes()
     pin = tomllib.loads((ROOT / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
     sqlite = next(p for p in tomllib.loads(lock.decode())["package"] if p["name"] == "libsqlite3-sys")
@@ -767,6 +768,17 @@ class CandidateEvidence(unittest.TestCase):
                 native_package(path, target, stale_file=name)
                 with self.assertRaisesRegex(ValueError, "differs from the reviewed source"):
                     inspect_archive(path, target, REVISION, dict)
+
+    def test_native_package_refuses_test_providers(self):
+        path = self.root / "fixtures.tar.gz"
+        target = next(iter(TARGETS))
+        for mark in (b"VERITAS_SYNTHETIC_CHAT", b"fixture-v1"):
+            # The second position splits the text across two reads.
+            for start in (0, 1048576 + 64 - 20 - 4):
+                with self.subTest(mark=mark, start=start):
+                    native_package(path, target, contains=bytes(start) + mark + bytes(64))
+                    with self.assertRaisesRegex(ValueError, "test providers or fixture checks"):
+                        inspect_archive(path, target, REVISION, dict)
 
     def test_dirty_stale_or_changed_native_payload(self):
         path = self.root / "native-test.tar.gz"
