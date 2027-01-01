@@ -89,7 +89,8 @@ function checkPlanning(row, scale) {
   assert.equal(row.scale, scale);
   assert.equal(row.tasks, 6 * scale);
   assert.equal(row.rounds, 5 * scale);
-  assert.equal(row.conflicts, 1);
+  const contestants = Math.min(scale + 1, 20);
+  assert.equal(row.conflicts, contestants - 1);
   assert.deepEqual(row.budgets, planning);
   assert.ok(positive(row.disk) && row.disk < 100000000 && positive(row.backup));
   const counts = {
@@ -99,7 +100,7 @@ function checkPlanning(row, scale) {
     submit: row.rounds * 2,
     decisionDelay: row.rounds,
     decision: row.rounds,
-    contest: 2,
+    contest: contestants,
     backup: 1,
     restore: 1,
   };

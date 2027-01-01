@@ -47,7 +47,9 @@ The input backup still needs to fit in memory.
 Run `node test/planning-capacity.js` from standalone. Use three local accounts,
 one active review at a time and two simultaneous replies. Run the six fictional
 cases at 1×, 10× and 100×. The largest tier starts with 600 tasks, 500 of them with briefs.
-Open the 500 reviews one at a time. A separate burst adds one task and checks for duplicate writes.
+Open the 500 reviews one at a time. A separate burst sends 2, 11 and 20 competing edits at the respective tiers.
+Require one accepted edit and 1, 10 and 19 conflicts. Replay the winning edit
+and verify that the board gained exactly one task.
 
 At each tier, 95% of plan reads and first Inbox checks must finish within
 500 ms. For decisions the limit is 750 ms. Each restore must take at most

@@ -413,6 +413,31 @@ async fn check_request(
     // them expand the login, provider, worker or ordinary API request budget.
     // The Caller handler applies its own smaller cap and credential ordering.
     let default_bytes = veritas_core::SaveLimit::DEFAULT.bytes();
+    // A large save can still be in flight when we refuse it. Closing on
+    // unread bytes can reset the connection and hide the 413 from the client.
+    // Discard bounded, known-length uploads without allocating a board or
+    // refreshing the session. Streaming requests still use the byte counter.
+    if request.method() == Method::POST
+        && matches!(path, "/api/save" | "/api/workspace")
+        && preview.save_limit == default_bytes
+        && let Some(length) = request.body().size_hint().exact()
+        && length > preview.save_limit as u64
+    {
+        if length <= (preview.save_limit + default_bytes) as u64
+            && !headers.contains_key(header::EXPECT)
+        {
+            use http_body_util::BodyExt;
+            let mut body = request.into_body();
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+                while let Some(Ok(_)) = body.frame().await {}
+            })
+            .await;
+        }
+        return Err(ApiError(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Workspace exceeds 8 MiB.",
+        ));
+    }
     if reference_api
         && request.method() == Method::POST
         && !connections::caller_path(path)

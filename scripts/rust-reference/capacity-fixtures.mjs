@@ -158,7 +158,7 @@ function measuredTier(workload, n) {
       submit: 10 * n,
       decisionDelay: 5 * n,
       decision: 5 * n,
-      contest: 2,
+      contest: Math.min(n + 1, 20),
       backup: 1,
       restore: 1,
     };
@@ -175,7 +175,7 @@ function measuredTier(workload, n) {
       samples,
       tasks: 6 * n,
       rounds: 5 * n,
-      conflicts: 1,
+      conflicts: counts.contest - 1,
       disk: 120,
       backup: 50,
       budgets: { preview: 500, inboxDelay: 500, decisionDelay: 500, decision: 750, restore: 5000 },

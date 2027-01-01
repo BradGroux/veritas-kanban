@@ -64,6 +64,9 @@ for (const workload of ['team', 'planning']) {
     } else {
       assert.throws(() => check((a) => (a[3].disk = 100000000)));
       assert.throws(() => check((a) => a[2].rounds--));
+      assert.deepEqual(inputs('planning', 'rust').slice(1).map((row) => row.conflicts), [1, 10, 19]);
+      assert.throws(() => check((a) => (a[2].conflicts = 1)));
+      assert.throws(() => check((a) => a[3].samples.contest.pop()));
       assert.throws(
         () =>
           check((a) => {
