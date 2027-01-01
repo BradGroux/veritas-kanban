@@ -1,9 +1,10 @@
 // Native operator recovery from a live, disposable two-user workspace.
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { readFile, readdir, mkdir, writeFile, access } from 'node:fs/promises';
+import { readFile, readdir, mkdir, writeFile, access, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { credentials, start } from '../../standalone/test/support.js';
@@ -142,7 +143,20 @@ try {
   assert.ok(!JSON.stringify(info).includes('My private text'));
   assert.throws(() => run(host.dir, 'backup', file));
   assert.throws(() => run(host.dir, 'restore', file, host.dir));
-  const report = run(absent, 'restore', file, dest);
+  // Two independent commands may pass the same initial destination check.
+  const restore = () => promisify(execFile)(binary, ['restore', file, dest], {
+    env: { VERITAS_DATA: absent, PATH: '' }, timeout: 30000,
+  });
+  const runs = await Promise.allSettled([restore(), restore()]);
+  const completed = runs.filter(result => result.status === 'fulfilled');
+  assert.equal(completed.length, 1);
+  const loser = runs.find(result => result.status === 'rejected');
+  assert.match(loser.reason.stderr, /Choose a new destination/);
+  assert.deepEqual(await readdir(dest), ['veritas-rust.sqlite']);
+  assert.equal((await stat(dest)).mode & 0o077, 0);
+  assert.equal((await stat(join(dest, 'veritas-rust.sqlite'))).nlink, 1);
+  assert.deepEqual(run(absent, 'verify', file), info);
+  const report = JSON.parse(completed[0].value.stdout);
   assert.equal(report.locked, 2);
   assert.equal(report.owner, credentials.username);
   assert.equal(report.revision, saved.revision);

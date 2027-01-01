@@ -288,7 +288,10 @@ pub fn restore_with_model_approvals(
     if destination.try_exists().map_err(|_| FAILED)? {
         return Err(EXISTS);
     }
-    let tmp = tempfile::tempdir_in(parent).map_err(|_| FAILED)?;
+    let tmp = tempfile::Builder::new()
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir_in(parent)
+        .map_err(|_| FAILED)?;
     let (store, mut report) = load(source(file)?, tmp.path())?;
     if stopped_source.is_some() {
         ensure(matches!(
@@ -319,23 +322,57 @@ pub fn restore_with_model_approvals(
     File::open(&db)
         .and_then(|f| f.sync_all())
         .map_err(|_| FAILED)?;
-    // Publish only the verified database. A directory left by interruption has
-    // a startup guard until the file and directory entries have been synced.
+    // Keep SQLite scratch files out of the published directory. The destination
+    // must never be visible as an empty workspace, even on a process crash.
+    let ready = tmp.path().join("ready");
     DirBuilder::new()
         .mode(0o700)
-        .create(destination)
-        .map_err(|_| EXISTS)?;
-    let marker = destination.join(".restoring");
-    File::create_new(&marker)
-        .and_then(|m| m.sync_all())
+        .create(&ready)
         .map_err(|_| FAILED)?;
-    sync(destination)?;
-    fs::hard_link(&db, destination.join(DATABASE)).map_err(|_| FAILED)?;
-    sync(destination)?;
-    fs::remove_file(marker).map_err(|_| FAILED)?;
-    sync(destination)?;
-    sync(parent)?;
+    fs::rename(db, ready.join(DATABASE)).map_err(|_| FAILED)?;
+    sync(&ready)?;
+    sync(tmp.path())?;
+    publish(&ready, destination)?;
+    sync(parent).map_err(|_| {
+        TaskError::InvalidInput(
+            "Restore published. Directory sync failed. Check the destination before retrying.",
+        )
+    })?;
     Ok(report)
+}
+
+fn publish(ready: &Path, destination: &Path) -> Result<()> {
+    use rustix::fs::{CWD, RenameFlags, renameat_with};
+    use rustix::io::Errno;
+    // A second restore or a new workspace may have won the race after verification.
+    // Plain rename can replace an existing empty directory.
+    match renameat_with(CWD, ready, CWD, destination, RenameFlags::NOREPLACE) {
+        Ok(()) => Ok(()),
+        Err(Errno::EXIST | Errno::NOTEMPTY) => Err(EXISTS),
+        Err(_) => Err(FAILED),
+    }
+}
+
+#[test]
+fn restore_publication_never_replaces_a_competing_directory() {
+    let root = tempfile::tempdir().unwrap();
+    let destination = root.path().join("destination");
+    let ready = root.path().join("ready");
+    fs::create_dir(&ready).unwrap();
+    fs::write(ready.join(DATABASE), b"verified").unwrap();
+    assert!(!destination.exists());
+    fs::create_dir(&destination).unwrap();
+    assert_eq!(publish(&ready, &destination), Err(EXISTS));
+    assert_eq!(fs::read_dir(&destination).unwrap().count(), 0);
+    fs::remove_dir(&destination).unwrap();
+    publish(&ready, &destination).unwrap();
+    assert!(!ready.exists());
+    assert_eq!(fs::read(destination.join(DATABASE)).unwrap(), b"verified");
+    fs::create_dir(&ready).unwrap();
+    fs::write(ready.join(DATABASE), b"second").unwrap();
+    assert_eq!(publish(&ready, &destination), Err(EXISTS));
+    assert_eq!(fs::read(destination.join(DATABASE)).unwrap(), b"verified");
+    assert_eq!(fs::read(ready.join(DATABASE)).unwrap(), b"second");
 }
 
 /// This private report describes the verified copy before access is reset.
