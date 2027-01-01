@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 use uuid::Uuid;
 
 const COMMANDS: [&str; 3] = ["get_state", "get_session_stats", "get_available_models"];
-const MAX_EVENTS: usize = 1024;
+use veritas_storage::task::providers::MAX_PI_EVENTS;
+pub use veritas_storage::task::providers::{PiEvent as Event, PiPhase as Status, PiUsage as Usage};
 const MAX_WIRE_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -153,43 +154,6 @@ fn row_id(row: &Value) -> Option<Uuid> {
     row["id"].as_str()?.parse().ok()
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Event {
-    Accepted,
-    AgentStart,
-    AgentEnd,
-    Streaming,
-    Assistant,
-    Incomplete,
-    AutoRetryStart,
-    AutoRetryEnd,
-    CompactionStart,
-    CompactionEnd,
-    Settled,
-    UnexpectedTool,
-}
-
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
-pub struct Usage {
-    pub input: u64,
-    pub output: u64,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Status {
-    Review,
-    Handled,
-    Rejected,
-    Denied,
-    Cancelled,
-    Timeout,
-    Failed,
-    Interrupted,
-    Invalid,
-}
-
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct Progress {
     pub events: Vec<Event>,
@@ -279,6 +243,10 @@ impl Turn {
         }
     }
 
+    pub fn progress(&self) -> &Progress {
+        &self.progress
+    }
+
     pub fn status(&self) -> Option<Status> {
         self.progress.status
     }
@@ -322,7 +290,7 @@ impl Turn {
     }
 
     fn event(&mut self, event: Event) -> Result<(), ()> {
-        if self.progress.events.len() >= MAX_EVENTS {
+        if self.progress.events.len() >= MAX_PI_EVENTS {
             return Err(());
         }
         self.progress.events.push(event);
@@ -427,7 +395,11 @@ impl Turn {
         self.failed = message["stopReason"] != "stop";
         self.reply.clear();
         if self.failed {
-            return self.event(Event::Incomplete);
+            return self.event(if message["stopReason"] == "error" {
+                Event::ProviderError
+            } else {
+                Event::Incomplete
+            });
         }
         for part in contents
             .ok_or(())?

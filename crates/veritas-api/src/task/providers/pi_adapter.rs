@@ -1,7 +1,6 @@
-//! The in-memory Pi fixture and optional native adapter share the worker turn protocol.
+//! The synthetic Pi fixture and optional native adapter share the worker turn protocol.
 //! Only the explicitly configured native adapter launches an executable.
 use super::*;
-use std::{collections::BTreeMap, sync::Mutex};
 use veritas_worker::providers::pi;
 pub(super) mod native;
 
@@ -145,44 +144,57 @@ pub(super) async fn check(
     }
 }
 
-#[derive(Clone, Default)]
-pub(super) struct Progresses(Arc<Mutex<BTreeMap<Attempt, pi::Progress>>>);
+pub(super) struct Journal {
+    store: Store,
+    owner: Caller,
+    key: storage::Lookup,
+    recorded: usize,
+}
 
-impl Progresses {
-    fn publish(&self, binding: Attempt, progress: pi::Progress) {
-        if let Ok(mut runs) = self.0.lock() {
-            if runs.len() >= 128 && !runs.contains_key(&binding) {
-                if let Some(terminal) = runs
-                    .iter()
-                    .find(|(_, status)| status.status.is_some())
-                    .map(|(id, _)| *id)
-                {
-                    runs.remove(&terminal);
-                } else {
-                    return;
-                }
-            }
-            runs.insert(binding, progress);
+impl Journal {
+    pub(super) fn new(store: Store, owner: Caller, key: storage::Lookup) -> Self {
+        Self {
+            store,
+            owner,
+            key,
+            recorded: 0,
         }
     }
 
-    pub(super) fn read(&self, who: &Caller, attempt: Uuid) -> Option<Value> {
-        let runs = self.0.lock().ok()?;
-        let (_, progress) = runs.iter().find(|(binding, _)| {
-            binding.workspace == who.principal.workspace
-                && binding.session == who.principal.session
-                && binding.attempt == attempt
-        })?;
-        let phase = progress.status.map_or_else(
-            || {
-                progress
-                    .events
-                    .last()
-                    .and_then(|event| serde_json::to_value(event).ok())
-            },
-            |status| serde_json::to_value(status).ok(),
-        )?;
-        Some(json!({"phase":phase,"usage":progress.usage}))
+    async fn append(&self, update: storage::PiUpdate) -> bool {
+        let store = self.store.clone();
+        let owner = self.owner.clone();
+        let key = self.key;
+        provider_db(move || store.record_pi_activity(&owner.claim(), key, update))
+            .await
+            .unwrap_or(false)
+    }
+
+    async fn record_event(&mut self, progress: &pi::Progress) -> bool {
+        let sequence = progress.events.len();
+        if sequence == self.recorded {
+            return true;
+        }
+        let (Some(&event), true) = (progress.events.last(), sequence == self.recorded + 1) else {
+            return false;
+        };
+        let step = storage::PiStep {
+            sequence,
+            event,
+            usage: progress.usage,
+        };
+        if !self.append(storage::PiUpdate::Event(step)).await {
+            return false;
+        }
+        self.recorded = sequence;
+        true
+    }
+
+    async fn finish(&self, progress: &pi::Progress) -> bool {
+        match progress.status {
+            Some(phase) => self.append(storage::PiUpdate::Terminal(phase)).await,
+            None => false,
+        }
     }
 }
 
@@ -192,10 +204,9 @@ pub(super) async fn turn(
     fixture: Fixture,
     timeout: Duration,
     mut cancel: watch::Receiver<bool>,
-    progress: Progresses,
+    mut journal: Journal,
 ) -> (storage::Outcome, Option<String>) {
     use storage::Outcome;
-    let binding = authorized.preview().binding;
     let Ok(model) = mode.readiness() else {
         return (Outcome::Unavailable, None);
     };
@@ -212,20 +223,22 @@ pub(super) async fn turn(
         })
     };
     if fixture == Fixture::Unavailable {
-        frame(&mut turn, response(false));
-        progress.publish(binding, turn.finish(true).progress);
+        if !frame(&mut turn, &mut journal, response(false)).await {
+            return (Outcome::Failed, None);
+        }
+        let _ = journal.finish(&turn.finish(true).progress).await;
         return (Outcome::Unavailable, None);
     }
-    frame(&mut turn, response(true));
-    frame(&mut turn, json!({"type":"agent_start"}));
-    frame(
-        &mut turn,
+    for value in [
+        response(true),
+        json!({"type":"agent_start"}),
         json!({"type":"message_update","assistantMessageEvent":{
             "type":"text_delta","delta":"Fictional partial text"
         }}),
-    );
-    if let Ok(current) = turn.resume(binding, true) {
-        progress.publish(binding, current.clone());
+    ] {
+        if !frame(&mut turn, &mut journal, value).await {
+            return (Outcome::Failed, None);
+        }
     }
     let delay = if fixture == Fixture::Slow {
         Duration::from_secs(10)
@@ -244,35 +257,47 @@ pub(super) async fn turn(
             // A simulated peer receives the single abort. Even a late success
             // frame cannot revive the stopped attempt.
             if command["type"] == "abort" {
-                frame(&mut turn, json!({"type":"agent_settled","aborted":false}));
+                let _ = frame(
+                    &mut turn,
+                    &mut journal,
+                    json!({"type":"agent_settled","aborted":false}),
+                )
+                .await;
             }
         }
-        progress.publish(binding, turn.finish(false).progress);
+        let _ = journal.finish(&turn.finish(false).progress).await;
         return (outcome, None);
     }
-    frame(
-        &mut turn,
+    for value in [
         json!({"type":"message_end","message":{
             "role":"assistant",
             "stopReason":if fixture == Fixture::Failure {"error"} else {"stop"},
             "content":[{"type":"text","text":"Pi fixture reply for review."}],
             "usage":{"input":12,"output":8}
         }}),
-    );
-    frame(&mut turn, json!({"type":"agent_end"}));
-    frame(&mut turn, json!({"type":"agent_settled","aborted":false}));
+        json!({"type":"agent_end"}),
+        json!({"type":"agent_settled","aborted":false}),
+    ] {
+        if !frame(&mut turn, &mut journal, value).await {
+            return (Outcome::Failed, None);
+        }
+    }
     let result = turn.finish(true);
     let outcome = if result.progress.status == Some(pi::Status::Review) {
         Outcome::Completed
     } else {
         Outcome::Failed
     };
-    progress.publish(binding, result.progress);
+    if !journal.finish(&result.progress).await {
+        return (Outcome::Failed, None);
+    }
     (outcome, result.reply)
 }
 
-fn frame(turn: &mut pi::Turn, value: Value) {
-    if let Ok(bytes) = serde_json::to_vec(&value) {
-        turn.receive(&bytes);
-    }
+async fn frame(turn: &mut pi::Turn, journal: &mut Journal, value: Value) -> bool {
+    let Ok(bytes) = serde_json::to_vec(&value) else {
+        return false;
+    };
+    turn.receive(&bytes);
+    journal.record_event(turn.progress()).await
 }

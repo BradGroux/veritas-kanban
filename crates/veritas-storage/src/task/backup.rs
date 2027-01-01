@@ -237,6 +237,7 @@ fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
           OR EXISTS(SELECT 1 FROM preview_connection_jobs WHERE status='running')
           OR EXISTS(SELECT 1 FROM preview_workflow_runs WHERE held<>1)
           OR EXISTS(SELECT 1 FROM native_provider_attempts)
+          OR EXISTS(SELECT 1 FROM native_pi_journal)
           OR NOT EXISTS(SELECT 1 FROM native_provider_controls WHERE paused=1 AND profiles='{}')
           OR EXISTS(SELECT 1 FROM native_provider_monitors)
           OR EXISTS(SELECT 1 FROM native_rex_views)

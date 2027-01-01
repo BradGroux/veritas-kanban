@@ -486,3 +486,6 @@ fn managed_budget_is_shared_by_members_and_demotion_fences_completion() {
     assert_eq!(interrupted.status, "interrupted");
     assert!(interrupted.reply.is_none());
 }
+
+#[path = "pi_journal_test.rs"]
+mod pi_journal_test;

@@ -59,6 +59,7 @@ const OMIT: &[&str] = &[
     "native_provider_monitors",
     "native_provider_controls",
     "native_provider_pending",
+    "native_pi_journal",
     "native_rex_views",
 ];
 

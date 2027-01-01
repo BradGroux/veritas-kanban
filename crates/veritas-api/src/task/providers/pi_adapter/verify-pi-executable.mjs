@@ -198,6 +198,11 @@ try {
   assert.equal(reply.reply, 'Inert Pi review reply.');
   assert.deepEqual(reply.progress.usage, { input: 10, output: 5 });
   assert.equal(reply.progress.phase, 'review');
+  assert.deepEqual(reply.progress.events.map(e => e.event), [
+    'accepted', 'agent_start', 'streaming', 'assistant', 'agent_end', 'settled',
+  ]);
+  assert.deepEqual(reply.progress.events.map(e => e.sequence), [1, 2, 3, 4, 5, 6]);
+  assert.doesNotMatch(JSON.stringify(reply.progress), /review reply|partial Pi text|Fictional reviewed Pi prompt/);
   assert.equal((await server.call('state')).reply.shared.tasks[0].output, '');
 
   const retry = await launch(server, await request(server, thread, 'retry-and-compact'));
@@ -205,6 +210,12 @@ try {
   assert.equal(retried.status, 'completed');
   assert.equal(retried.reply, reply.reply);
   assert.deepEqual(retried.progress.usage, { input: 16, output: 8 });
+  assert.deepEqual(retried.progress.events.map(e => e.event), [
+    'accepted', 'agent_start', 'streaming', 'provider_error', 'auto_retry_start',
+    'auto_retry_end', 'compaction_start', 'compaction_end', 'assistant', 'agent_end', 'settled',
+  ]);
+  assert.deepEqual(retried.progress.events[3].usage, { input: 4, output: 2 });
+  assert.deepEqual(retried.progress.events[7].usage, { input: 6, output: 3 });
 
   for (const [mode, expected] of [
     ['wrong-correlation', 'failed'], ['oversize-frame', 'failed'], ['missing-settle', 'interrupted'],
@@ -218,6 +229,12 @@ try {
     assert.doesNotMatch(JSON.stringify(result), /fixture private/);
     if (mode === 'handled-without-run') assert.equal(result.progress.phase, 'handled');
     if (mode === 'trailing-frame') assert.equal(result.progress.phase, 'invalid');
+    if (mode === 'provider-error') {
+      assert.equal(result.progress.events.find(e => e.event === 'provider_error').usage.input, 2);
+    }
+    if (mode === 'unexpected-tool') {
+      assert.equal(result.progress.events.at(-1).event, 'unexpected_tool');
+    }
   }
 
   if (browserCheck) await checkBrowser(server);
@@ -241,12 +258,16 @@ try {
 
   const payload = await request(server, thread, 'stall-for-stop');
   const interrupted = await launch(server, payload);
-  await settle(server, interrupted, ({ progress }) => progress?.phase === 'streaming');
+  const beforeKill = await settle(server, interrupted, ({ progress }) => progress?.phase === 'streaming');
   await server.stop('SIGKILL');
   server = await start(pin);
   const stopped = (await server.call('agent/status', interrupted)).reply;
   assert.equal(stopped.status, 'interrupted');
   assert.equal(stopped.attemptId, interrupted.attemptId);
+  assert.equal(stopped.progress.phase, 'interrupted');
+  assert.deepEqual(stopped.progress.events, beforeKill.progress.events);
+  assert.deepEqual((await server.call('agent/status', completed)).reply.progress, reply.progress);
+  await server.call('agent/status', interrupted, 404, { cookie: other.cookie, actor: other.reply.actor });
   assert.equal((await server.call('state')).reply.piReview, undefined);
   assert.equal((await server.call('agent/launch', payload)).reply.attemptId, interrupted.attemptId);
   await server.call('pi/check', {});

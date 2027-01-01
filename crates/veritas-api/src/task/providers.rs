@@ -55,7 +55,6 @@ pub(super) struct Service {
     pi_mode: pi_adapter::ProbeMode,
     native_pi_configured: bool,
     native_pi: Option<Arc<pi_adapter::native::Native>>,
-    pi_progress: pi_adapter::Progresses,
     rex_fixture: bool,
     native_rex: Option<Arc<rex_adapter::native::Host>>,
     monitors: rex_adapter::Monitors,
@@ -209,7 +208,6 @@ impl Service {
             pi_mode: pi_adapter::ProbeMode::Disabled,
             native_pi_configured: false,
             native_pi: None,
-            pi_progress: pi_adapter::Progresses::default(),
             rex_fixture: false,
             native_rex: None,
             monitors: rex_adapter::Monitors::default(),
@@ -1132,19 +1130,14 @@ async fn inspect(preview: Preview, headers: HeaderMap, body: Input, cancel: bool
     }
     let key = serde_json::from_value(input).map_err(|_| INVALID)?;
     let store = preview.store;
-    let receipt = provider_db({
-        let who = who.clone();
-        move || store.provider_status(&who.claim(), key, cancel)
-    })
-    .await?;
+    let (receipt, progress) =
+        provider_db(move || store.provider_inspect(&who.claim(), key, cancel, !who.remote)).await?;
     if cancel {
         preview.providers.ready.notify_one();
         live::invalidate(&preview.attempts);
     }
     let mut response = json!(receipt);
-    if receipt.agent == "Pi"
-        && let Some(progress) = preview.providers.pi_progress.read(&who, receipt.attempt_id)
-    {
+    if let Some(progress) = progress {
         response["progress"] = progress;
     }
     Ok(Json(response))
@@ -1181,7 +1174,7 @@ async fn run(
         authorized,
         backend.clone(),
         cancel,
-        service.pi_progress.clone(),
+        pi_adapter::Journal::new(store.clone(), who.clone(), key),
         track.then_some(headers),
     );
     tokio::pin!(job);
@@ -1263,7 +1256,7 @@ async fn complete(
     authorized: Authorized,
     backend: Backend,
     cancel: watch::Receiver<bool>,
-    progress: pi_adapter::Progresses,
+    journal: pi_adapter::Journal,
     headers: Option<tokio::sync::oneshot::Sender<()>>,
 ) -> (storage::Outcome, Option<String>) {
     use storage::Outcome;
@@ -1281,10 +1274,10 @@ async fn complete(
             (outcome, result.reply)
         }
         Backend::Pi(mode, fixture, timeout) => {
-            pi_adapter::turn(mode, authorized, fixture, timeout, cancel, progress).await
+            pi_adapter::turn(mode, authorized, fixture, timeout, cancel, journal).await
         }
         Backend::NativePi(adapter, qualified) => {
-            adapter.turn(qualified, authorized, cancel, progress).await
+            adapter.turn(qualified, authorized, cancel, journal).await
         }
         Backend::Loopback(endpoint) => {
             model_result(complete_loopback(&endpoint, authorized.payload(), headers).await)

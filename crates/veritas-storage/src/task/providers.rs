@@ -4,6 +4,8 @@ mod controls;
 pub(super) mod evidence;
 mod models;
 mod oversight;
+mod pi_journal;
+pub use pi_journal::{MAX_PI_EVENTS, PiEvent, PiPhase, PiStep, PiUpdate, PiUsage};
 mod queue;
 #[cfg(test)]
 mod queue_tests;
@@ -69,6 +71,7 @@ pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError
         tx.execute_batch("ALTER TABLE native_provider_attempts ADD COLUMN endpoint_id TEXT;")?;
     }
     tx.execute_batch(oversight::SCHEMA)?;
+    tx.execute_batch(pi_journal::SCHEMA)?;
     Ok(())
 }
 
@@ -765,6 +768,17 @@ impl Store {
         key: Lookup,
         cancel: bool,
     ) -> Result<Receipt> {
+        self.provider_inspect(claim, key, cancel, false)
+            .map(|(receipt, _)| receipt)
+    }
+
+    pub fn provider_inspect(
+        &self,
+        claim: &Access<'_>,
+        key: Lookup,
+        cancel: bool,
+        include_activity: bool,
+    ) -> Result<(Receipt, Option<Value>)> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let user = access(&tx, claim)?;
@@ -786,7 +800,7 @@ impl Store {
             }
             _ => false,
         };
-        if stopped {
+        let row = if stopped {
             finish(
                 &tx,
                 claim.workspace,
@@ -795,15 +809,19 @@ impl Store {
                 Outcome::Cancelled,
                 None,
             )?;
-            let receipt = lookup(&tx, claim.workspace, key.request_id)?
+            lookup(&tx, claim.workspace, key.request_id)?
                 .ok_or(TaskError::Missing(REQUEST_UNAVAILABLE))?
-                .receipt()?;
-            tx.commit()?;
-            return Ok(receipt);
-        }
+        } else {
+            row
+        };
         let receipt = row.receipt()?;
+        let activity = if include_activity && receipt.agent == "Pi" {
+            pi_journal::read(&tx, claim, receipt.lookup(key.request_id))?
+        } else {
+            None
+        };
         tx.commit()?;
-        Ok(receipt)
+        Ok((receipt, activity))
     }
 
     pub fn provider_finish(

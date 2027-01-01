@@ -211,10 +211,9 @@ impl Native {
         qualified: Qualification,
         authorized: Authorized,
         mut cancel: watch::Receiver<bool>,
-        progress: Progresses,
+        mut journal: Journal,
     ) -> (storage::Outcome, Option<String>) {
         use storage::Outcome;
-        let binding = authorized.preview().binding;
         let deadline = Instant::now() + TURN_TIMEOUT;
         let setup = tokio::select! {
             biased;
@@ -257,15 +256,7 @@ impl Native {
         let mut ended = if let Err(outcome) = dispatched {
             Some(outcome)
         } else {
-            stream(
-                &mut peer,
-                &mut turn,
-                binding,
-                &mut cancel,
-                &progress,
-                deadline,
-            )
-            .await
+            stream(&mut peer, &mut turn, &mut cancel, &mut journal, deadline).await
         };
         let abort = match ended {
             Some(Outcome::Cancelled | Outcome::Timeout) => {
@@ -291,7 +282,9 @@ impl Native {
             result.progress.status = Some(pi::Status::Invalid);
         }
         let outcome = ended.unwrap_or_else(|| status_outcome(result.progress.status));
-        progress.publish(binding, result.progress);
+        if !journal.finish(&result.progress).await {
+            return (ended.unwrap_or(Outcome::Failed), None);
+        }
         // The only retained content is a complete reply for review.
         let reply = result.reply.filter(|_| outcome == Outcome::Completed);
         (outcome, reply)
@@ -382,9 +375,8 @@ fn status_outcome(status: Option<pi::Status>) -> storage::Outcome {
 async fn stream(
     peer: &mut Peer,
     turn: &mut pi::Turn,
-    binding: Attempt,
     cancel: &mut watch::Receiver<bool>,
-    progress: &Progresses,
+    journal: &mut Journal,
     deadline: Instant,
 ) -> Option<storage::Outcome> {
     while turn.status().is_none() {
@@ -403,8 +395,8 @@ async fn stream(
             }
         };
         turn.receive(&line);
-        if let Ok(snapshot) = turn.resume(binding, true) {
-            progress.publish(binding, snapshot.clone());
+        if !journal.record_event(turn.progress()).await {
+            return Some(storage::Outcome::Failed);
         }
     }
     None
