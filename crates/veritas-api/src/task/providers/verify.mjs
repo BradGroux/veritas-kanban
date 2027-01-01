@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { createServer as createSecureServer } from 'node:https';
 import { spawn, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
@@ -11,7 +12,7 @@ import { createServer, request as httpRequest } from 'node:http';
 const args = process.argv.slice(2);
 const personalKeysOnly = args.includes('--personal-keys');
 const googleOnly = args.includes('--google-oauth');
-const binary = resolve(args.find((arg) => !['--personal-keys', '--google-oauth'].includes(arg))
+const binary = resolve(args.find((arg) => !['--managed', '--loopback-tls', '--personal-keys', '--google-oauth'].includes(arg))
   ?? fileURLToPath(new URL('../../../../../target/debug/vk', import.meta.url)));
 const directory = await mkdtemp(join(tmpdir(), 'vk-providers-'));
 const children = new Set();
@@ -438,6 +439,58 @@ async function verifyGoogleOAuth() {
   console.log('Google sign-in URL, local error callbacks, role denial and synthetic isolation passed without an external connection.');
 }
 
+async function verifyLoopbackTls() {
+  const generate = (...args) => execFileSync('openssl', args, {
+    cwd: directory, stdio: 'ignore', timeout: 10_000,
+  });
+  generate('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'ca.key', '-out', 'ca.pem',
+    '-days', '1', '-subj', '/CN=Local fixture authority', '-addext', 'basicConstraints=critical,CA:TRUE');
+  generate('req', '-new', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'server.key', '-out', 'server.csr',
+    '-subj', '/CN=localhost');
+  await writeFile(join(directory, 'extensions'), 'subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\n');
+  generate('x509', '-req', '-in', 'server.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key', '-CAcreateserial',
+    '-days', '1', '-out', 'server.pem', '-extfile', 'extensions');
+  const calls = [];
+  model = createSecureServer({
+    key: await readFile(join(directory, 'server.key')), cert: await readFile(join(directory, 'server.pem')),
+  }, (req, res) => {
+    calls.push([req.method, req.url, req.headers.host, req.headers.authorization]);
+    req.resume();
+    res.end(JSON.stringify({ choices: [{ message: { content: 'Trusted fixture reply' } }] }));
+  });
+  await new Promise((ready, reject) => model.once('error', reject).listen(0, '127.0.0.1', ready));
+  const port = model.address().port;
+  const path = '/chat%20model?version=2&format=json';
+  for (const [host, trust] of [['localhost', false], ['127.0.0.1', true], ['localhost', true]]) {
+    const server = await start({
+      VERITAS_NATIVE_LOOPBACK_CHAT: '1',
+      VERITAS_MODEL_URL: `https://${host}:${port}${path}`,
+      VERITAS_MODEL_TOKEN: 'fictional-tls-token',
+      ...(trust ? { VERITAS_NATIVE_LOOPBACK_CA: join(directory, 'ca.pem') } : {}),
+    });
+    if (!account.actor) {
+      const { data, cookie } = await server.call('setup', {
+        username: 'local-fixture', name: 'Fixture Owner', password: 'Fictional fixture phrase 71',
+      });
+      Object.assign(account, { cookie, actor: data.actor });
+      account.workspace = (await server.call('state')).data.workspace;
+    }
+    const request = await reviewed(server, sample(), false);
+    const launch = await server.call('agent/launch', request);
+    const receipt = await settled(server, lookup(request, launch.data));
+    if (host === 'localhost' && trust) {
+      assert.equal(receipt.reply, 'Trusted fixture reply');
+      assert.deepEqual(calls, [['POST', path, `localhost:${port}`, 'Bearer fictional-tls-token']]);
+    } else {
+      assert.equal(receipt.status, 'failed');
+      assert.deepEqual(calls, []);
+    }
+    assert.doesNotMatch(JSON.stringify(receipt), /fictional-tls-token|version=2/);
+    await server.stop();
+  }
+  console.log('Verified local TLS trust, host identity, path, query and scoped token.');
+}
+
 async function verifyProviders() {
   const plain = await start({});
   const { data: setup, cookie } = await plain.call('setup', {
@@ -697,6 +750,12 @@ async function verifyProviders() {
   await server.call('agent/monitor', { ...viewerA, action: 'resume' }, 409);
   await server.stop();
 
+  await verifyManaged(endpoint, observed);
+  console.log('RS12 native HTTP passed reviewed work product, cancellation, restart, replay, quotas, bounded loopback replies, managed approval, private connections and Pi/Rex fixtures.');
+}
+
+async function verifyManaged(endpoint, observed, onlyModels = false) {
+  const initialCalls = observed.length;
   const teamDirectory = join(directory, 'team');
   const host = 'board-providers.fixture.ts.net';
   const teamOwner = { username: 'fixture-owner', name: 'Fixture Team Owner', password: 'Fictional team owner phrase 23' };
@@ -716,7 +775,7 @@ async function verifyProviders() {
     VERITAS_TEAM_MODEL_EXTRA_MODELS: 'fixture-fast',
     VERITAS_TEAM_MODEL_MONTHLY_REQUESTS: '2',
   };
-  server = await start(teamConfiguration, teamOptions);
+  let server = await start(teamConfiguration, teamOptions);
   const claimed = await server.call('recover', { ...teamOwner, code: activation });
   Object.assign(owner, { cookie: claimed.cookie, actor: claimed.data.actor, workspace: plan.workspace });
   const { data: originalModels } = await server.call('state');
@@ -734,15 +793,19 @@ async function verifyProviders() {
   const member = { cookie: signedIn.cookie, actor: signedIn.data.actor, workspace: plan.workspace };
   assert.equal((await server.call('state', undefined, 200, {}, member)).data.workspaceChatSettings, undefined);
   await server.call('chat/workspace-models', { revision: initialSettings.revision, models: ['fixture-fast'] }, 403, {}, member);
-  await server.call('agent/controls', { action: 'preview', engine: 'Workspace model:fixture-fast' }, 409, {}, member);
+  const deniedPreview = await server.call('agent/controls', {
+    action: 'preview', engine: 'Workspace model:fixture-fast',
+  }, 403, {}, member);
+  assert.equal(deniedPreview.data.error, 'Local owner required.');
   await server.call('chat/workspace-models', { revision: initialSettings.revision, models: ['wrong-model'] }, 400);
   const active = await reviewed(server, {
     ...sample(), engine: 'Workspace model', messages: [{ role: 'user', content: 'stall' }],
   }, false);
   const { data: activeReceipt } = await server.call('agent/launch', active);
   const activeKey = lookup(active, activeReceipt);
-  for (let count = 0; count < 20 && observed.length < 8; count++) await pause(20);
-  assert.equal(observed.length, 8);
+  for (let count = 0; count < 20 && observed.length === initialCalls; count++) await pause(20);
+  assert.equal(observed.length, initialCalls + 1);
+  assert.equal(observed.at(-1), 'stall');
   await server.call('agent/status', activeKey, 404, {}, member);
   const { data: updated } = await server.call('chat/workspace-models', {
     revision: initialSettings.revision, models: ['fixture-fast'],
@@ -752,6 +815,10 @@ async function verifyProviders() {
   await server.call('chat/workspace-models', { revision: initialSettings.revision, models: ['fixture-model'] }, 409);
   const { data: memberState } = await server.call('state', undefined, 200, {}, member);
   assert.deepEqual(memberState.engines, ['Workspace model:fixture-fast']);
+  const retiredPreview = await server.call('agent/controls', {
+    action: 'preview', engine: 'Workspace model',
+  }, 403, {}, member);
+  assert.equal(retiredPreview.data.error, 'Local owner required.');
   assert.equal(memberState.workspaceChatModel, undefined);
   const memberRequest = await reviewed(server, { ...sample(), engine: 'Workspace model:fixture-fast' }, false, member);
   const memberResponse = await server.call('agent/launch', memberRequest, 200, {}, member);
@@ -764,6 +831,7 @@ async function verifyProviders() {
   assert.deepEqual((await server.call('state', undefined, 200, {}, member)).data.engines, ['Workspace model:fixture-fast']);
   await server.stop();
 
+  if (onlyModels) return;
   const connections = { VERITAS_SYNTHETIC_CHAT: '1', VERITAS_SYNTHETIC_CHAT_CONNECTIONS: '1' };
   server = await start(connections, teamOptions);
   await server.call('chat/connection', { action: 'connect', secret: 'invalid' }, 400, {}, member);
@@ -801,11 +869,29 @@ async function verifyProviders() {
   server = await start(connections, teamOptions);
   assert.deepEqual((await server.call('state', undefined, 200, {}, member)).data.engines, []);
   await server.stop();
-  console.log('RS12 native HTTP passed reviewed work product, cancellation, restart, replay, quotas, bounded loopback replies, managed approval, private connections and Pi/Rex fixtures.');
+}
+
+async function verifyManagedOnly() {
+  const observed = [];
+  model = createServer(async (request, response) => {
+    let data = '';
+    for await (const chunk of request) data += chunk;
+    const packet = JSON.parse(data);
+    const text = packet.messages.at(-1).content;
+    observed.push(text);
+    assert.equal(packet.model, text === 'stall' ? 'fixture-model' : 'fixture-fast');
+    if (text !== 'stall') response.end(JSON.stringify({ choices: [{ message: { content: 'Fixture' } }] }));
+  });
+  await new Promise((ready, reject) => model.once('error', reject).listen(0, '127.0.0.1', ready));
+  await verifyManaged(`http://127.0.0.1:${model.address().port}/model`, observed, true);
+  assert.deepEqual(observed, ['stall', 'Fictional private conversation']);
+  console.log('Verified managed previews, model withdrawal, budget and restart.');
 }
 
 try {
-  if (googleOnly) await verifyGoogleOAuth();
+  if (args.includes('--managed')) await verifyManagedOnly();
+  else if (args.includes('--loopback-tls')) await verifyLoopbackTls();
+  else if (googleOnly) await verifyGoogleOAuth();
   else if (personalKeysOnly) await verifyPersonalKeys();
   else await verifyProviders();
 } finally {

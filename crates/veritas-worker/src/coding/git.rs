@@ -6,6 +6,7 @@ use std::{
     process::Stdio,
 };
 
+use rustix::fs::{Mode, OFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -64,6 +65,36 @@ impl Checkout {
         ]);
         let data = serde_json::to_vec(&record).map_err(|_| Error::Repository)?;
         Ok(format!("{:x}", Sha256::digest(data)))
+    }
+
+    /// Share a kernel lock across attempts, scratch roots and linked worktrees.
+    /// Use the existing directory inode so a release never removes a lock file.
+    pub(super) async fn lock_repository(
+        &self,
+        tooling: &Tooling,
+        clean: bool,
+        deadline: &Deadline<'_>,
+    ) -> Result<fs::File, Error> {
+        let (actual, common) = inspect_location(tooling, &self.root, clean, deadline).await?;
+        if &actual != self {
+            return Err(Error::Changed);
+        }
+        let directory = rustix::fs::open(
+            &common,
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .map(fs::File::from)
+        .map_err(|_| Error::Repository)?;
+        let metadata = directory.metadata().map_err(|_| Error::Repository)?;
+        if !metadata.is_dir() || (metadata.dev(), metadata.ino()) != self.common_id {
+            return Err(Error::Changed);
+        }
+        match directory.try_lock() {
+            Ok(()) => Ok(directory),
+            Err(fs::TryLockError::WouldBlock) => Err(Error::Busy),
+            Err(_) => Err(Error::Repository),
+        }
     }
 }
 
@@ -224,6 +255,17 @@ pub(super) async fn inspect(
     clean: bool,
     deadline: &Deadline<'_>,
 ) -> Result<Checkout, Error> {
+    Ok(inspect_location(tooling, repository, clean, deadline)
+        .await?
+        .0)
+}
+
+async fn inspect_location(
+    tooling: &Tooling,
+    repository: &Path,
+    clean: bool,
+    deadline: &Deadline<'_>,
+) -> Result<(Checkout, PathBuf), Error> {
     deadline.check()?;
     if !repository.is_absolute()
         || repository
@@ -356,7 +398,7 @@ pub(super) async fn inspect(
     if clean && !status(tooling, &root, deadline).await?.is_empty() {
         return Err(Error::Uncommitted);
     }
-    Ok(Checkout {
+    let checkout = Checkout {
         root,
         revision,
         linked,
@@ -364,7 +406,8 @@ pub(super) async fn inspect(
         root_id,
         metadata_id: id(&administration)?,
         common_id: id(&common)?,
-    })
+    };
+    Ok((checkout, common))
 }
 
 async fn status(tooling: &Tooling, root: &Path, deadline: &Deadline<'_>) -> Result<Vec<u8>, Error> {

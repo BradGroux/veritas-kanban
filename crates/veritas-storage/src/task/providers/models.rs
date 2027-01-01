@@ -40,11 +40,23 @@ pub(in crate::task) fn selected(
                 approved: Some(approved),
             })
         }
-        None => Ok(ApprovedModels::default()),
+        None => {
+            // Previously restored copies may predate explicit restore policy.
+            let restored = db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM preview_team)
+                 AND EXISTS(SELECT 1 FROM preview_identity_audit WHERE actor='operator' AND action='restore')",
+                [],
+                |row| row.get::<_, bool>(0),
+            )?;
+            Ok(ApprovedModels {
+                revision: 0,
+                approved: restored.then(Vec::new),
+            })
+        }
     }
 }
 
-fn valid_names(names: &[String]) -> bool {
+pub(in crate::task) fn valid_names(names: &[String]) -> bool {
     names.len() <= 20
         && names.iter().collect::<BTreeSet<_>>().len() == names.len()
         && names.iter().all(|name| {

@@ -425,7 +425,7 @@ pub fn read_standalone_snapshot(path: &Path) -> Result<StandaloneSnapshot, TaskE
     read_legacy(&database)
 }
 
-fn immutable_uri(path: &Path) -> String {
+pub(super) fn immutable_uri(path: &Path) -> String {
     use std::fmt::Write as _;
 
     let mut uri = "file:".to_owned();

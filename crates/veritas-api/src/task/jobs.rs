@@ -43,6 +43,12 @@ enum Command {
         run: Uuid,
         recipient: Uuid,
     },
+    AnswerLocalHandoff {
+        worker: Uuid,
+        kind: WorkerKind,
+        handoff: Uuid,
+        accept: bool,
+    },
     CancelHandoff {
         handoff: Uuid,
     },
@@ -183,6 +189,22 @@ pub(super) async fn owner(
                 Command::Attempts { run } => json!(store.job_attempts(owner, at, run)?),
                 Command::RequestHandoff { run, recipient } => {
                     json!(store.job_request_handoff(owner, at, run, recipient)?)
+                }
+                Command::AnswerLocalHandoff {
+                    worker,
+                    kind,
+                    handoff,
+                    accept,
+                } => {
+                    if kind == WorkerKind::Remote {
+                        return Err(TaskError::InvalidInput("Use the enrolled worker key."));
+                    }
+                    let auth = WorkerAuth::Local {
+                        workspace,
+                        worker,
+                        kind,
+                    };
+                    json!(store.job_answer_local_handoff(owner, auth, at, handoff, accept)?)
                 }
                 Command::CancelHandoff { handoff } => {
                     json!(store.job_cancel_handoff(owner, at, handoff)?)

@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS native_jobs (
     UNIQUE(workspace,actor,request)
 ) STRICT;
 CREATE INDEX IF NOT EXISTS native_jobs_dispatch ON native_jobs(worker,status,available,seq);
+CREATE INDEX IF NOT EXISTS native_jobs_active ON native_jobs(seq)
+    WHERE status IN ('queued','leased','running');
 CREATE TABLE IF NOT EXISTS native_job_attempts (
     id TEXT PRIMARY KEY, job TEXT NOT NULL REFERENCES native_jobs(id),
     generation INTEGER NOT NULL, deadline INTEGER NOT NULL,
@@ -289,13 +291,53 @@ fn principal_active(tx: &Transaction<'_>, job: &Job, now: i64) -> Result<bool, T
         && worker_exists(tx, job.worker, job.workspace)?)
 }
 
-fn refresh(tx: &Transaction<'_>, now: i64) -> Result<(), TaskError> {
-    let jobs = tx
+fn active_jobs(tx: &Transaction<'_>) -> Result<Vec<Job>, TaskError> {
+    Ok(tx
         .prepare(&format!(
-            "SELECT {JOB_FIELDS} FROM native_jobs WHERE status IN ('queued','leased','running')",
+            "SELECT {JOB_FIELDS} FROM native_jobs WHERE status IN ('queued','leased','running') ORDER BY seq",
         ))?
         .query_map([], job_row)?
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, _>>()?)
+}
+
+fn invalidate(tx: &Transaction<'_>, job: &Job, now: i64) -> Result<(), TaskError> {
+    let status = if job.receipt.status == Status::Running {
+        "uncertain"
+    } else {
+        "cancelled"
+    };
+    if job.receipt.status != Status::Queued {
+        stop_attempt(tx, job, status, now)?;
+    }
+    transition(tx, job, status, now, None)?;
+    Ok(())
+}
+
+fn destination_is_current(job: &Job, board: Option<&serde_json::Value>) -> bool {
+    destination(board, &job.work).as_deref() == Some(&job.destination)
+}
+
+/// Retire affected leases before a later save can restore the old destination.
+pub(in crate::task) fn board_saved(
+    tx: &Transaction<'_>,
+    board: &serde_json::Value,
+    now: i64,
+) -> Result<(), TaskError> {
+    let mut changed = false;
+    for job in active_jobs(tx)? {
+        if !destination_is_current(&job, Some(board)) {
+            invalidate(tx, &job, now)?;
+            changed = true;
+        }
+    }
+    if changed {
+        handoff::expire(tx, now)?;
+    }
+    Ok(())
+}
+
+fn refresh(tx: &Transaction<'_>, now: i64) -> Result<(), TaskError> {
+    let jobs = active_jobs(tx)?;
     if jobs.is_empty() {
         return Ok(());
     }
@@ -303,17 +345,9 @@ fn refresh(tx: &Transaction<'_>, now: i64) -> Result<(), TaskError> {
     for job in &jobs {
         let valid = principal_active(tx, job, now)?
             && now < job.expires
-            && destination(board.as_ref(), &job.work).as_deref() == Some(&job.destination);
+            && destination_is_current(job, board.as_ref());
         if !valid {
-            let status = if job.receipt.status == Status::Running {
-                "uncertain"
-            } else {
-                "cancelled"
-            };
-            if job.receipt.status != Status::Queued {
-                stop_attempt(tx, job, status, now)?;
-            }
-            transition(tx, job, status, now, None)?;
+            invalidate(tx, job, now)?;
         } else if let Some(attempt) = job.receipt.attempt
             && matches!(job.receipt.status, Status::Leased | Status::Running)
         {

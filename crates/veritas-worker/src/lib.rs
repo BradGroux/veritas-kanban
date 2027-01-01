@@ -9,6 +9,7 @@ use std::{
     io::{self, Read, Write},
     path::Path,
     process::Stdio,
+    sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -16,15 +17,18 @@ use serde::{Deserialize, Serialize};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     process::{Child, Command},
+    sync::{Mutex, Semaphore, SemaphorePermit},
+    task::AbortHandle,
+    time::Instant,
 };
 use uuid::Uuid;
 use veritas_storage::{
-    Store,
+    Error as StoreError, Store,
     task::{
         TaskError,
         jobs::{
-            Action, Input, MAX_INPUT_UNITS, MAX_OUTPUT_BYTES, Outcome, Packet, Receipt, VERSION,
-            WorkerAuth, WorkerKind,
+            Action, Input, MAX_INPUT_UNITS, MAX_OUTPUT_BYTES, MAX_PARALLEL, Outcome, Packet,
+            Receipt, VERSION, WorkerAuth, WorkerKind,
         },
     },
 };
@@ -32,8 +36,9 @@ use veritas_storage::{
 const PYTHON: &str = "/usr/bin/python3";
 const CHECKLIST_ADAPTER: &str = include_str!("../../../docs/v7/examples/open_items.py");
 const INVALID: TaskError = TaskError::InvalidInput("Worker operation unavailable.");
-const STOPPED: TaskError = TaskError::Denied("Worker lease is no longer current.");
+const STORAGE_UNAVAILABLE: TaskError = TaskError::Storage(StoreError::StoreUnavailable);
 const PROTOCOL_LIMIT: u64 = 100_000;
+static LOCAL_DISPATCH: Semaphore = Semaphore::const_new(MAX_PARALLEL as usize);
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -138,43 +143,126 @@ fn now() -> i64 {
 /// Process one eligible job in the operator process. Remote workers use the
 /// store's authenticated protocol and are never launched by this entry point.
 pub async fn run_next(store: &Store, auth: WorkerAuth<'_>) -> Result<Option<Receipt>, TaskError> {
-    let WorkerAuth::Local { kind, .. } = auth else {
+    let WorkerAuth::Local {
+        workspace,
+        worker,
+        kind,
+    } = auth
+    else {
         return Err(INVALID);
     };
-    let Some(packet) = store.job_claim(auth, now())? else {
+    if kind == WorkerKind::Remote {
+        return Err(INVALID);
+    }
+    let Some(dispatch) = Dispatch::new(
+        store,
+        WorkerAuth::Local {
+            workspace,
+            worker,
+            kind,
+        },
+        &LOCAL_DISPATCH,
+    ) else {
         return Ok(None);
     };
+    let Some(packet) = dispatch
+        .db(|store, auth| store.job_claim(auth, now()))
+        .await?
+    else {
+        return Ok(None);
+    };
+    let lease = packet.lease.clone();
     if kind == WorkerKind::Python && !Path::new(PYTHON).is_file() {
-        return store.job_unavailable(auth, now(), &packet.lease).map(Some);
+        return dispatch
+            .db(move |store, auth| store.job_unavailable(auth, now(), &lease))
+            .await
+            .map(Some);
     }
-    store.job_begin(auth, now(), &packet.lease)?;
+    dispatch
+        .db(move |store, auth| store.job_begin(auth, now(), &lease))
+        .await?;
     let outcome = match kind {
-        WorkerKind::Builtin => Outcome::Succeeded {
+        WorkerKind::Builtin if !remaining(&packet).is_zero() => Outcome::Succeeded {
             output: open_items(&packet.request.input.text),
             cents: 0,
         },
-        WorkerKind::Python => process(store, auth, &packet).await,
-        WorkerKind::Remote => return Err(INVALID),
+        WorkerKind::Python => process(&dispatch, &packet).await,
+        _ => Outcome::Uncertain,
     };
-    store
-        .job_finish(auth, now(), &packet.lease, outcome)
+    dispatch
+        .db(move |store, auth| store.job_finish(auth, now(), &packet.lease, outcome))
+        .await
         .map(Some)
 }
 
-async fn process(store: &Store, auth: WorkerAuth<'_>, packet: &Packet) -> Outcome {
+struct Dispatch {
+    store: Store,
+    auth: WorkerAuth<'static>,
+    slot: Arc<Mutex<SemaphorePermit<'static>>>,
+}
+
+impl Dispatch {
+    fn new(store: &Store, auth: WorkerAuth<'static>, slots: &'static Semaphore) -> Option<Self> {
+        Some(Self {
+            store: store.clone(),
+            auth,
+            slot: Arc::new(Mutex::new(slots.try_acquire().ok()?)),
+        })
+    }
+
+    async fn db<T: Send + 'static>(
+        &self,
+        operation: impl FnOnce(&Store, WorkerAuth<'static>) -> Result<T, TaskError> + Send + 'static,
+    ) -> Result<T, TaskError> {
+        let slot = self.slot.clone().lock_owned().await;
+        let store = self.store.clone();
+        let auth = self.auth;
+        let task = tokio::task::spawn_blocking(move || {
+            // A detached SQLite call still owns its slot until it exits.
+            let _slot = slot;
+            operation(&store, auth)
+        });
+        let _abort_if_pending = AbortPending(task.abort_handle());
+        task.await.map_err(|_| STORAGE_UNAVAILABLE)?
+    }
+}
+
+struct AbortPending(AbortHandle);
+
+impl Drop for AbortPending {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+fn remaining(packet: &Packet) -> Duration {
+    Duration::from_millis(
+        packet
+            .lease
+            .deadline
+            .saturating_sub(now())
+            .clamp(0, i64::from(packet.request.limits.max_millis)) as u64,
+    )
+}
+
+async fn process(dispatch: &Dispatch, packet: &Packet) -> Outcome {
     let mut command = Command::new(PYTHON);
     command
         .args(["-I", "-S", "-c", CHECKLIST_ADAPTER])
         .env_clear();
-    supervise(command, store, auth, packet).await
+    supervise(command, packet, monitor(dispatch, packet)).await
 }
 
 async fn supervise(
     mut command: Command,
-    store: &Store,
-    auth: WorkerAuth<'_>,
     packet: &Packet,
+    stop: impl std::future::Future<Output = ()>,
 ) -> Outcome {
+    let time_left = remaining(packet);
+    if time_left.is_zero() {
+        return Outcome::Uncertain;
+    }
+    let deadline = Instant::now() + time_left;
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -183,15 +271,11 @@ async fn supervise(
     let Ok(mut child) = command.spawn() else {
         return Outcome::Uncertain;
     };
-    let time_left = packet
-        .lease
-        .deadline
-        .saturating_sub(now())
-        .clamp(0, i64::from(packet.request.limits.max_millis)) as u64;
     let outcome = tokio::select! {
+        biased;
+        _ = tokio::time::sleep_until(deadline) => Outcome::Uncertain,
+        _ = stop => Outcome::Uncertain,
         result = exchange(&mut child, packet) => result.unwrap_or(Outcome::Uncertain),
-        _ = tokio::time::sleep(Duration::from_millis(time_left)) => Outcome::Uncertain,
-        _ = monitor(store, auth, packet) => Outcome::Uncertain,
     };
     if !matches!(outcome, Outcome::Succeeded { .. }) {
         let _ = child.kill().await;
@@ -199,13 +283,17 @@ async fn supervise(
     outcome
 }
 
-async fn monitor(store: &Store, auth: WorkerAuth<'_>, packet: &Packet) -> TaskError {
+async fn monitor(dispatch: &Dispatch, packet: &Packet) {
     loop {
         tokio::time::sleep(Duration::from_millis(50)).await;
-        match store.job_active(auth, now(), &packet.lease) {
-            Ok(true) => {}
-            Ok(false) => return STOPPED,
-            Err(error) => return error,
+        let lease = packet.lease.clone();
+        if !matches!(
+            dispatch
+                .db(move |store, auth| store.job_active(auth, now(), &lease))
+                .await,
+            Ok(true)
+        ) {
+            return;
         }
     }
 }
@@ -305,7 +393,7 @@ mod tests {
     use serde_json::json;
     use veritas_storage::task::{
         Save,
-        jobs::{Limits, Owner, Status, Work},
+        jobs::{Lease, Limits, Owner, Status, Work},
     };
 
     #[test]
@@ -380,6 +468,8 @@ mod tests {
             worker,
             kind: WorkerKind::Builtin,
         };
+        static TEST_DISPATCH: Semaphore = Semaphore::const_new(1);
+        let dispatch = Dispatch::new(&store, auth, &TEST_DISPATCH).unwrap();
         let mut input = Work {
             project: 0,
             task: None,
@@ -408,14 +498,15 @@ mod tests {
             let mut command = Command::new("/bin/sleep");
             command.env_clear().arg("30");
             let start = tokio::time::Instant::now();
+            let stopped = monitor(&dispatch, &packet);
             let outcome = if revoke {
                 let cancel = async {
                     tokio::time::sleep(Duration::from_millis(100)).await;
                     store.job_revoke(owner, now(), worker).unwrap();
                 };
-                tokio::join!(supervise(command, &store, auth, &packet), cancel).0
+                tokio::join!(supervise(command, &packet, stopped), cancel).0
             } else {
-                supervise(command, &store, auth, &packet).await
+                supervise(command, &packet, stopped).await
             };
             assert_eq!(outcome, Outcome::Uncertain);
             assert!(start.elapsed() < Duration::from_secs(3));
@@ -433,6 +524,92 @@ mod tests {
                 Status::Uncertain
             );
         }
+    }
+
+    #[tokio::test]
+    async fn deadline_and_dropped_dispatch_do_not_wait_for_busy_storage() {
+        static TEST_DISPATCH: Semaphore = Semaphore::const_new(1);
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::open(directory.path()).unwrap();
+        let workspace = Uuid::new_v4();
+        let worker = Uuid::new_v4();
+        let auth = WorkerAuth::Local {
+            workspace,
+            worker,
+            kind: WorkerKind::Builtin,
+        };
+        let dispatch = Dispatch::new(&store, auth, &TEST_DISPATCH).unwrap();
+        let (entered, mut started) = tokio::sync::oneshot::channel();
+        let (release, blocked) = std::sync::mpsc::channel();
+        let contend = async {
+            let _ = dispatch
+                .db(move |_, _| {
+                    entered.send(()).unwrap();
+                    blocked.recv_timeout(Duration::from_secs(3)).unwrap();
+                    Ok(())
+                })
+                .await;
+        };
+        let packet = Packet {
+            lease: Lease {
+                version: VERSION,
+                workspace,
+                worker,
+                run: Uuid::new_v4(),
+                attempt: Uuid::new_v4(),
+                generation: 1,
+                deadline: now() + 200,
+            },
+            request: Work {
+                project: 0,
+                task: None,
+                edition: 1,
+                worker,
+                input: Input {
+                    action: Action::ChecklistOpen,
+                    text: "- [ ] Fixture".into(),
+                },
+                limits: Limits {
+                    max_millis: 200,
+                    max_bytes: MAX_OUTPUT_BYTES,
+                    max_cents: 0,
+                },
+            },
+        };
+        let mut command = Command::new("/bin/sleep");
+        command.env_clear().arg("30");
+        assert_eq!(
+            supervise(command, &packet, contend).await,
+            Outcome::Uncertain
+        );
+        assert_eq!(
+            started.try_recv(),
+            Ok(()),
+            "Storage entered before the deadline"
+        );
+        let (called, mut follow_up) = tokio::sync::oneshot::channel();
+        let pending = dispatch.db(move |_, _| {
+            called.send(()).unwrap();
+            Ok(())
+        });
+        assert!(
+            tokio::time::timeout(Duration::from_millis(25), pending)
+                .await
+                .is_err()
+        );
+        drop(dispatch);
+        assert!(Dispatch::new(&store, auth, &TEST_DISPATCH).is_none());
+        release
+            .send(())
+            .expect("The blocking call outlived the expired child");
+        let _available = tokio::time::timeout(Duration::from_secs(1), TEST_DISPATCH.acquire())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            follow_up.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Closed)
+        );
     }
 }
 

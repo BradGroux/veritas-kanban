@@ -783,7 +783,19 @@ pub async fn apply_approved(
         &approval.evidence_digest,
     )?;
     let deadline = Deadline::new(cancel);
-    if scratch.apply_started(approval.attempt)? {
+    let started = scratch.apply_started(approval.attempt)?;
+    let _repository = authorization
+        .checkout
+        .lock_repository(tooling, !started, &deadline)
+        .await
+        .map_err(|error| {
+            if started && error != Error::Busy {
+                Error::Uncertain
+            } else {
+                error
+            }
+        })?;
+    if started {
         if observed_apply(authorization, tooling, &evidence, &deadline).await?
             == ApplyState::Applied
         {
@@ -806,6 +818,12 @@ pub async fn apply_approved(
     .await?;
     recheck(authorization, tooling, true, &deadline).await?;
     scratch.publish_intent(approval)?;
+    // Publishing and syncing the intent can take time. Recheck under the
+    // repository lock before any destination write, leaving the intent for
+    // reconciliation if the approved checkout has changed in the meantime.
+    recheck(authorization, tooling, true, &deadline)
+        .await
+        .map_err(|_| Error::Uncertain)?;
     if git::apply(tooling, &authorization.checkout.root, &file, &deadline)
         .await
         .is_err()
@@ -873,7 +891,17 @@ pub async fn reconcile_apply(
         &approval.evidence_digest,
     )?;
     let cancel = Cancellation::default();
-    let state = observed_apply(authorization, tooling, &evidence, &Deadline::new(&cancel)).await?;
+    let deadline = Deadline::new(&cancel);
+    let _repository = match authorization
+        .checkout
+        .lock_repository(tooling, false, &deadline)
+        .await
+    {
+        Ok(repository) => repository,
+        Err(Error::Busy) => return Err(Error::Busy),
+        Err(_) => return Ok(ApplyState::Uncertain),
+    };
+    let state = observed_apply(authorization, tooling, &evidence, &deadline).await?;
     if state == ApplyState::Applied {
         scratch.publish_applied(approval)?;
     }

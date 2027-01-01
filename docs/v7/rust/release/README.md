@@ -10,6 +10,12 @@ Use the [native comparison commands](../reference/README.md#compare-a-rust-candi
 
 Preflight compares the submitted events again with the current plan, verifies the candidate revision and checks the binary against the archive. The debug checks use their own executable and Personal asset hashes. Both installed channels still require separate proof.
 
+## Check retained clients
+
+Use the [client checks](../NATIVE.md#reproduce-compatibility-and-load-checks) with the executable from the tested Mac host archive and the same Node version used for discovery. Keep the raw JSONL logs private. In the manifest’s `clients` object, record the summary’s relative `file` and `sha256`, the Mac archive `target`, the reviewed WebKit executable’s `webkitSha256` and an ordered `streams` array of relative log paths. Use the order shown in the summary’s `reports`. Include failed runs before their retries. Copy the summary digest to `clientsSha256` in each RS23.2 observation and matching proof.
+
+The validator discovers current test registrations and reads the logs offline. It checks each case and nested result against the packaged host and compares the entire regenerated summary. It does not launch browsers or workers. Installed providers, archive checks, companion programs and separately enabled branches still need their own evidence.
+
 ## Run the checks
 
 From the repository root, use Python 3.11 or newer. Candidate evidence checks also use the repository’s Node toolchain for the existing Mac verification scripts. Live reads use the authenticated GitHub CLI. Keep raw reports, packages and the candidate manifest in a private directory outside the checkout.
@@ -85,7 +91,7 @@ Use UTF-8 JSON and UTC timestamps in the form `2026-12-31T19:00:00Z`. Use relati
 
 | Record | Fields |
 | --- | --- |
-| Manifest | `schema` set to 1, `repository` set to `BradGroux/veritas-kanban`, `milestone` set to 24, tested `revision`, `builtAt`, `artifacts`, `environments`, `mac`, `documentation` and `results` |
+| Manifest | `schema` set to 1, `repository` set to `BradGroux/veritas-kanban`, `milestone` set to 24, tested `revision`, `builtAt`, `artifacts`, `environments`, `mac`, `documentation`, `traces`, `clients` and `results` |
 | Artifact | Unique `id`, `revision`, `file`, `sha256` and release `channel`. Supply distinct `mac-direct` ZIP and `mac-store` PKG artifacts. Use other channel values for the additional native artifacts under test. |
 | Environment | Unique `id`, `platform`, `architecture`, `runtime` and `details`. Include version and setup details someone else can reproduce. Compute the environment digest from compact UTF-8 JSON with keys sorted and literal Unicode. |
 | Result | Criterion `id`, exact `criterion` SHA-256, candidate `revision`, `status` of `passed` or `rescoped`, scope comment IDs in `scope` when prescribed, and one observation. Use `additional` for more artifact and environment observations of the same criterion. |

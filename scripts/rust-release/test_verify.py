@@ -1,4 +1,5 @@
 import io
+from functools import lru_cache
 import plistlib
 import struct
 import zipfile
@@ -75,6 +76,41 @@ def native_package(path, target, *, stale_file=None, **overrides):
             archive.addfile(member, io.BytesIO(data))
 
 
+@lru_cache(maxsize=1)
+def synthetic_clients(binary):
+    # Register the current cases once. Do not launch a browser or either host.
+    return json.loads(subprocess.check_output([
+        "node", "--input-type=module", "--eval", """
+        import { inventory, expectedBrowser } from './scripts/rust-reference/client-cases.mjs';
+        import { clientEvidence } from './scripts/rust-reference/client-evidence.mjs';
+        const [revision, nativeSha256] = process.argv.slice(1);
+        const candidate = { revision, nativeSha256, webkitSha256: 'c'.repeat(64) };
+        const plan = inventory();
+        const lines = rows => rows.map(row => JSON.stringify(row)).join('\\n') + '\\n';
+        const streams = ['paired', 'reference'].map(scope => {
+          const paired = scope === 'paired';
+          const cases = plan.cases.filter(row => !row.kind.startsWith('installed-') && (row.kind === 'paired') === paired);
+          return lines([
+            { event: 'start', ...candidate, nativeSha256: paired ? nativeSha256 : null, clean: true,
+              scope, inventoryId: plan.inventoryId, selected: cases.map(row => row.id) },
+            ...cases.map(row => ({
+              event: 'case', id: row.id, result: 'pass',
+              runs: (paired ? ['reference', 'native'] : ['reference']).map(engine => ({
+                engine, result: 'pass', status: 0, signal: null, expired: false, overflow: false,
+                nativeAttempts: engine === 'native' ? 2 : null, nativeCommands: 1, nativeServers: 1,
+                environment: { isolation: 'macOS loopback-only', home: 'disposable', browser: expectedBrowser(row) },
+                argv: [...row.argv.slice(0, 2), '--test-reporter', 'client-cases-report.mjs', ...row.argv.slice(2)],
+                stdout: lines([row, ...row.subtests].map(({ name, line }, i) =>
+                  ({ name, line, level: Number(i > 0), type: 'test:pass' }))),
+              })),
+            })),
+            { event: 'end', completed: true, exitCode: 0 },
+          ]);
+        });
+        console.log(JSON.stringify({ streams, report: clientEvidence(plan, candidate, streams) }));
+        """, REVISION, binary], cwd=ROOT))
+
+
 class CandidateEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -141,6 +177,12 @@ class CandidateEvidence(unittest.TestCase):
         documentation = {"file": self.docs.name, "sha256": write_json(self.docs, self.findings)}
         target = "aarch64-apple-darwin"
         package = inspect_archive(self.root / f"{target}.tar.gz", target, REVISION, dict)
+        fixture = synthetic_clients(package["binarySha256"])
+        clients = {"target": target, "file": "clients.json", "webkitSha256": "c" * 64,
+                   "sha256": write_json(self.root / "clients.json", fixture["report"]),
+                   "streams": ["paired.jsonl", "reference.jsonl"]}
+        for name, text in zip(clients["streams"], fixture["streams"]):
+            (self.root / name).write_text(text)
         debug = {}
         for name in ("debugBinary", "personalAsset"):
             file = self.root / name
@@ -186,6 +228,7 @@ class CandidateEvidence(unittest.TestCase):
                     assertion["macSha256"] = mac["sha256"]
                 if key == "issue:2630/rust:2":
                     assertion["tracesSha256"] = traces["sha256"]
+                    assertion["clientsSha256"] = clients["sha256"]
                 if key in DOCUMENT_CHECKS:
                     assertion["documentationSha256"] = documentation["sha256"]
                 report[key] = assertion
@@ -211,7 +254,7 @@ class CandidateEvidence(unittest.TestCase):
                 event["proof"] = receipt
         self.valid = {
             "schema": 1, "repository": REPO, "milestone": 24, "revision": REVISION,
-            "mac": mac, "documentation": documentation, "traces": traces, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
+            "mac": mac, "documentation": documentation, "traces": traces, "clients": clients, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
         }
         self.key = self.rows[0]["id"]
 
@@ -274,6 +317,39 @@ class CandidateEvidence(unittest.TestCase):
                 change(fixture)
                 with self.assertRaisesRegex(ValueError, reason):
                     self.verify(fixture)
+
+    def test_clients_require_complete_logs_and_matching_package(self):
+        from verify import client_evidence
+        binding = self.valid.pop("clients")
+        with self.assertRaisesRegex(ValueError, "Missing candidate client"):
+            self.verify(self.valid)
+        self.valid["clients"] = binding
+        target = binding["target"]
+        native = {target: inspect_archive(self.root / f"{target}.tar.gz", target, REVISION, dict)}
+        for updates, reason in [
+            ({"streams": ["paired.jsonl"]}, "Missing client streams"),
+            ({"streams": binding["streams"][::-1]}, "bytes changed"),
+            ({"webkitSha256": "0" * 64}, "Wrong client candidate"),
+            ({"target": next(iter(LINUX))}, "packaged Mac"),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                client_evidence({**binding, **updates}, self.root, REVISION, native)
+        path = self.root / "paired.jsonl"
+        lines = path.read_text().splitlines()
+        header = json.loads(lines[0])
+        header["selected"].pop()
+        lines.pop(-2)
+        lines[0] = json.dumps(header)
+        path.write_text("\n".join(lines) + "\n")
+        summary = self.root / binding["file"]
+        report = json.loads(summary.read_text())
+        report["reports"][0]["sha256"] = content_digest(path)
+        report["reports"][0]["cases"] -= 1
+        binding["sha256"] = write_json(summary, report)
+        with self.assertRaisesRegex(ValueError, "incomplete client evidence"):
+            client_evidence(binding, self.root, REVISION, native)
+        with self.assertRaisesRegex(ValueError, "disconnected client evidence"):
+            self.verify(self.valid)
 
     def test_candidate_traces_require_matching_package_and_every_observation(self):
         binding = self.valid.pop("traces")

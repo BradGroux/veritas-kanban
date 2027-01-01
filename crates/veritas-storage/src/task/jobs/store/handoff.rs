@@ -148,7 +148,37 @@ impl Store {
         id: Uuid,
         accept: bool,
     ) -> Result<Handoff, TaskError> {
+        self.answer_handoff(None, auth, now, id, accept)
+    }
+
+    /// The local owner operates built-in and Python workers. A remote worker
+    /// must always answer through its own enrollment key.
+    pub fn job_answer_local_handoff(
+        &self,
+        owner: Owner<'_>,
+        auth: WorkerAuth<'_>,
+        now: i64,
+        id: Uuid,
+        accept: bool,
+    ) -> Result<Handoff, TaskError> {
+        if !matches!(auth, WorkerAuth::Local { .. }) {
+            return Err(INVALID_WORKER);
+        }
+        self.answer_handoff(Some(owner), auth, now, id, accept)
+    }
+
+    fn answer_handoff(
+        &self,
+        owner: Option<Owner<'_>>,
+        auth: WorkerAuth<'_>,
+        now: i64,
+        id: Uuid,
+        accept: bool,
+    ) -> Result<Handoff, TaskError> {
         self.jobs_transaction(|tx| {
+            if let Some(owner) = owner {
+                authorize_owner(tx, owner, now)?;
+            }
             let (workspace, worker) = verify_worker(tx, auth)?;
             refresh(tx, now)?;
             expire(tx, now)?;

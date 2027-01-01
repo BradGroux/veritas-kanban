@@ -198,6 +198,44 @@ def trace_evidence(binding, root, revision, native):
     return binding["sha256"]
 
 
+def client_evidence(binding, root, revision, native):
+    require(isinstance(binding, dict), "Missing candidate client evidence")
+    target = binding.get("target")
+    require(target in native and target not in LINUX, "Client evidence requires a packaged Mac host")
+    path = checked_file(root, binding.get("file"), binding.get("sha256"), "Client summary")
+    report = read_json(path)
+    webkit = binding.get("webkitSha256")
+    require(isinstance(webkit, str) and SHA.fullmatch(webkit), "Missing client WebKit digest")
+    candidate = {"revision": revision, "nativeSha256": native[target]["binarySha256"], "webkitSha256": webkit}
+    require(isinstance(report, dict) and report.get("candidate") == candidate, "Wrong client candidate")
+    logs = binding.get("streams")
+    reports = report.get("reports")
+    require(isinstance(logs, list) and logs and isinstance(reports, list) and len(logs) == len(reports),
+            "Missing client streams")
+    paths = []
+    for name, row in zip(logs, reports):
+        require(isinstance(row, dict), "Invalid client stream")
+        paths.append(str(checked_file(root, name, row.get("sha256"), "Client stream").resolve()))
+    require(len(set(paths)) == len(paths), "Duplicate client stream")
+    # Recreate the complete summary from current registrations and raw logs.
+    # Never execute a command, test callback or executable supplied as evidence.
+    result = subprocess.run(
+        ["node", "--input-type=module", "--eval", """
+        import assert from 'node:assert/strict';
+        import { readFileSync } from 'node:fs';
+        import { inventory } from './scripts/rust-reference/client-cases.mjs';
+        import { clientEvidence } from './scripts/rust-reference/client-evidence.mjs';
+        const { report, paths } = JSON.parse(readFileSync(0, 'utf8'));
+        const actual = clientEvidence(inventory(), report.candidate, paths.map(path => readFileSync(path)));
+        assert.equal(actual.localComplete, true);
+        assert.deepEqual(actual, report);
+        """],
+        cwd=ROOT, input=json.dumps({"report": report, "paths": paths}, allow_nan=False),
+        text=True, capture_output=True, timeout=90,
+    )
+    require(result.returncode == 0, "Invalid or incomplete client evidence")
+
+
 def verify_candidate(manifest, root, revision, checks, scope, now):
     require(manifest.get("schema") == 1 and COMMIT.fullmatch(revision) and manifest.get("revision") == revision,
             "Candidate revision changed or is missing")
@@ -247,6 +285,9 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
     require(not extra, "Unexpected evidence for " + ", ".join(extra[:8]))
     documentation = verify_documentation(manifest.get("documentation"), root, revision)
     traces = trace_evidence(manifest.get("traces"), root, revision, native)
+    binding = manifest.get("clients")
+    require(isinstance(binding, dict) and isinstance(binding.get("sha256"), str), "Missing candidate client evidence")
+    clients = binding["sha256"]
     latest = built
     for key, (fingerprint, status) in checks.items():
         row = rows[key]
@@ -297,6 +338,8 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
             if key == "issue:2630/rust:2":
                 require(observation.get("tracesSha256") == traces, f"{key}: disconnected candidate traces")
                 entry["tracesSha256"] = traces
+                require(observation.get("clientsSha256") == clients, f"{key}: disconnected client evidence")
+                entry["clientsSha256"] = clients
             if key in DOCUMENT_CHECKS:
                 require(observation.get("documentationSha256") == documentation,
                         f"{key}: disconnected documentation evidence")
@@ -314,6 +357,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
             require({"mac-direct", "mac-store"} <= channels, f"{key}: separate evidence required for both Mac channels")
     require(used_artifacts == artifacts.keys(), "Candidate has disconnected artifacts")
     require(used_environments == environments.keys(), "Candidate has disconnected environments")
+    client_evidence(binding, root, revision, native)
     return latest
 
 

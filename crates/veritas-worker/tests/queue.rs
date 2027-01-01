@@ -15,8 +15,8 @@ use veritas_storage::{
     task::{
         Save, TaskError,
         jobs::{
-            Action, Input, Limits, MAX_PENDING, Outcome, Owner, Reconcile, Status, Work,
-            WorkerAuth, WorkerKind,
+            Action, HandoffState, Input, Limits, MAX_PENDING, Outcome, Owner, Reconcile, Status,
+            Work, WorkerAuth, WorkerKind,
         },
     },
 };
@@ -133,6 +133,116 @@ impl Fixture {
             .job_submit(self.owner(), self.now, consent, Uuid::new_v4(), request)
             .unwrap()
             .id
+    }
+}
+
+#[test]
+fn committed_board_changes_retire_worker_authority_before_the_destination_returns() {
+    for change in ["task archive", "project move", "project archive"] {
+        let f = Fixture::new(1000);
+        let update = |now, mutate: &dyn Fn(&mut serde_json::Value)| {
+            let snapshot = f.store.preview_state(f.actor).unwrap();
+            let mut data = snapshot.shared.unwrap();
+            mutate(&mut data);
+            let input = Save {
+                revision: snapshot.revision,
+                version: snapshot.version,
+                mutation: Uuid::new_v4(),
+                name: "Fixture".into(),
+                data,
+            };
+            f.store
+                .preview_save(f.actor, SESSION, now, input.clone())
+                .unwrap();
+            input
+        };
+        update(1001, &|board| {
+            board["projects"] = json!(["Fixture project", "Other project"]);
+        });
+        let (worker, auth) = f.local(WorkerKind::Builtin);
+        let (recipient, _) = f.local(WorkerKind::Python);
+        let run = f.submit(worker);
+        let queued = f.submit(worker);
+        let handoff = f
+            .store
+            .job_request_handoff(f.owner(), 1002, queued, recipient)
+            .unwrap();
+        let packet = f.store.job_claim(auth, 1003).unwrap().unwrap();
+        assert_eq!(packet.lease.run, run);
+        let running = change != "project move";
+        if running {
+            f.store.job_begin(auth, 1004, &packet.lease).unwrap();
+        }
+        let original_status = if running {
+            Status::Running
+        } else {
+            Status::Leased
+        };
+        update(1005, &|board| {
+            board["tasks"][0]["title"] = json!("Retitled checklist")
+        });
+        assert_eq!(
+            f.store.job_status(f.owner(), 1005, run).unwrap().status,
+            original_status
+        );
+        let invalidation = update(1006, &|board| match change {
+            "task archive" => board["tasks"][0]["bin"] = json!("archive"),
+            "project move" => board["tasks"][0]["p"] = json!(1),
+            "project archive" => board["archived"] = json!([0]),
+            _ => unreachable!(),
+        });
+        // Restore the original destination without touching any worker route.
+        // Polling while unavailable would mask a missing save-time transition.
+        update(1007, &|board| match change {
+            "task archive" => board["tasks"][0]["bin"] = json!(""),
+            "project move" => board["tasks"][0]["p"] = json!(0),
+            "project archive" => board["archived"] = json!([]),
+            _ => unreachable!(),
+        });
+        f.store
+            .preview_save(f.actor, SESSION, 1008, invalidation)
+            .unwrap();
+        assert!(
+            f.store.job_begin(auth, 1009, &packet.lease).is_err(),
+            "{change}"
+        );
+        assert!(
+            f.store
+                .job_finish(
+                    auth,
+                    1009,
+                    &packet.lease,
+                    Outcome::Succeeded {
+                        output: OUTPUT.into(),
+                        cents: 0
+                    }
+                )
+                .is_err(),
+            "{change}"
+        );
+        assert!(f.store.job_claim(auth, 1009).unwrap().is_none(), "{change}");
+        let receipt = f.store.job_status(f.owner(), 1009, run).unwrap();
+        assert_eq!(
+            receipt.status,
+            if running {
+                Status::Uncertain
+            } else {
+                Status::Cancelled
+            },
+            "{change}"
+        );
+        assert_eq!(receipt.attempt, Some(packet.lease.attempt));
+        assert!(receipt.result.is_none());
+        assert_eq!(
+            f.store.job_status(f.owner(), 1009, queued).unwrap().status,
+            Status::Cancelled
+        );
+        let attempts = f.store.job_attempts(f.owner(), 1009, run).unwrap();
+        assert_eq!(attempts.len(), 1);
+        assert_eq!(attempts[0].finished, Some(1006));
+        let handoffs = f.store.job_handoffs(f.owner(), 1009, queued).unwrap();
+        assert_eq!(handoffs[0].id, handoff.id);
+        assert_eq!(handoffs[0].state, HandoffState::Superseded);
     }
 }
 

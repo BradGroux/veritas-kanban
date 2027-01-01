@@ -124,9 +124,30 @@ try {
   await respond({ action: 'begin', lease: next });
   await respond(finish(next));
   assert.equal((await jobs({ action: 'attempts', run: transferred })).length, 2);
+  const returning = await submit(worker);
+  const { lease: previous } = await send(claim);
+  assert.equal(previous.run, returning);
+  const propose = () => jobs({ action: 'request-handoff', run: returning, recipient: pump.worker });
+  const answer = { action: 'answer-local-handoff', worker: pump.worker, kind: pump.kind,
+    handoff: (await propose()).id, accept: false };
+  await jobs(answer, 403, peer);
+  await jobs({ ...answer, kind: 'remote', worker }, 400);
+  await jobs({ ...answer, worker }, 403);
+  await jobs({ ...answer, kind: 'python' }, 403);
+  assert.equal((await jobs(answer)).state, 'denied');
+  assert.equal(await jobs(pump), null);
+  const take = { ...answer, handoff: (await propose()).id, accept: true };
+  const accepted = await jobs(take);
+  assert.equal(accepted.state, 'accepted');
+  assert.deepEqual(await jobs(take), accepted);
+  await send({ action: 'begin', lease: previous }, 403);
+  const restored = await jobs(pump);
+  assert.equal(restored.id, returning);
+  assert.equal(restored.result, '- [ ] Next');
+  assert.equal(await jobs(pump), null);
   await jobs({ action: 'revoke', worker });
   await send(claim, 403);
-  assert.equal((await jobs({ action: 'history', limit: 20 })).length, 6);
+  assert.equal((await jobs({ action: 'history', limit: 20 })).length, 7);
   if (process.argv[3]) {
     const rows = JSON.parse(process.argv[3]).map(slug => {
       assert.ok(observed.has(slug), 'Missing native job or lease evidence');

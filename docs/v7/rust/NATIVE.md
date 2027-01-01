@@ -166,6 +166,8 @@ Use [the enrolled worker command](../../../crates/veritas-worker/README.md#run-o
 
 Each request permits at most 8,000 UTF-16 input units, 16,000 output bytes, five seconds and zero cents. The queue permits 32 pending jobs and two simultaneous leases. Consent expires after one minute. A job expires after 15 minutes. An unstarted lease can retry with backoff up to three attempts. On loss of a started attempt, inspect the result before recording confirmation, cancellation or proof of no effect. An uncertain attempt never retries on its own. A handoff request leaves the current holder in place until one recipient accepts.
 
+For a local recipient, the owner sends `answer-local-handoff` to `/api/native/jobs` with the recipient’s `worker` ID, enrolled `kind` (`builtin` or `python`), the `handoff` ID and a Boolean `accept`. Acceptance queues the same job for the recipient. Use `pump` separately to run it. A remote recipient must answer with its own key through `/api/native/worker`. Moving or archiving a task invalidates affected work during the save. Returning it to its original location cannot revive a lease.
+
 These limits apply to the preview checklist operation. Installed worker controls, external worker hosts and live providers still need their own checks. For isolated patch review, use the [local coding worker](../../../crates/veritas-worker/README.md). Release remains on hold.
 
 ## Exercise planning and Library records
@@ -272,6 +274,8 @@ A native archive contains shared work, private preferences, discussions, review 
 Restore creates a new directory. A directory with a `.restoring` marker is incomplete. Preserve it for investigation and retry to another new directory. A successful restore locks accounts, resets active non-owners to Viewer, pauses schedules and dispatch, and starts a fresh change feed. A running job may require manual reconciliation. The restore report identifies the owner for the local `reset` command. Use the restored directory as `VERITAS_DATA` for that command, then sign in through recovery and reissue access individually. Never reuse an old login or worker key.
 
 Local agent profiles and owner controls belong to the installation. A portable restore omits the profile text and starts with agents paused. Review the provider, reapply instructions and spending limits, and resume from the local owner account. The monthly usage counter travels with the archive.
+
+A native team archive preserves explicit managed model approvals. If a team archive has no approval record, the restored team starts with no approved models. Ask an owner or admin to review the configured models in Settings before enabling them. To preserve approved model IDs from a standalone team, use the stopped-source option in the [migration guide](MIGRATION.md#preserve-managed-model-approvals).
 
 The task preview checks daily backups on startup and every 15 minutes. Once the workspace has an owner, the first check of a UTC day writes or verifies that day's copy. The server retains seven dated copies under `automatic-backups`. The owner's verification action checks the current copy again. A damaged file stays in place and the check reports an error.
 

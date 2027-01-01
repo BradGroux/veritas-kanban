@@ -19,16 +19,21 @@ pub(super) fn run(args: &[OsString]) -> Result<(), String> {
                 .backup(Path::new(file))
         }
         [action, file] if action == "verify" => backup::verify(Path::new(file)),
-        [action, file, destination] if action == "restore" => {
+        [action, file, destination, options @ ..] if action == "restore" => {
+            let stopped_source = match options {
+                [] => None,
+                [flag, directory] if flag == "--model-approvals-from" => Some(Path::new(directory)),
+                _ => return Err("Use restore FILE NEW_DIRECTORY [--model-approvals-from STOPPED_SOURCE_COPY].".into()),
+            };
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_err(|_| "Invalid clock.")?
                 .as_millis()
                 .try_into()
                 .map_err(|_| "Invalid clock.")?;
-            backup::restore(Path::new(file), Path::new(destination), now)
+            backup::restore_with_model_approvals(Path::new(file), Path::new(destination), now, stopped_source)
         }
-        _ => return Err("Use backup FILE, verify FILE or restore FILE NEW_DIRECTORY.".into()),
+        _ => return Err("Use backup FILE, verify FILE or restore FILE NEW_DIRECTORY [--model-approvals-from STOPPED_SOURCE_COPY].".into()),
     }
     .map_err(|e| e.to_string())?;
     println!("{report}");

@@ -19,6 +19,20 @@ The report destination must be outside the source bundle for the two 6.4 command
 
 A work transfer carries ordinary tasks. Read the full personal backup with the `personal` command when you need evidence that history, private work, or recordings survived. A partial personal copy cannot be restored.
 
+## Preserve managed model approvals
+
+Stop the standalone team host. Make a checkpointed copy of its database files before creating the archive from the same stopped installation. The standalone backup reader can create temporary SQLite files. Keep the host stopped until both copies are complete. Never discard a journal to make a copy pass this check. Set the copy's directory mode to `0700` and the modes of `veritas.sqlite` and `team-chat.sqlite` to `0600`. Use copies with no SQLite `-wal`, `-shm` or `-journal` files. Make sure both database files came from the same stopped team instance. The model approval file has no workspace ID of its own.
+
+```sh
+vk restore "$ARCHIVE" "$NEW_DIRECTORY" --model-approvals-from "$STOPPED_SOURCE_COPY"
+```
+
+The restore checks the source board's workspace ID, team host, owner and revision against the archive. If the model approval file or its approval record is absent, the team starts with no approved models. A mismatched source or invalid approval record stops the restore before it creates the destination. The private restore report includes `workspaceModelApprovals.source` and `workspaceModelApprovals.approved`, the number of approved IDs carried into the restore. Only IDs also configured on the new host appear in Chat.
+
+Standalone provider credentials and prior usage are outside this transfer. Record the current billing allowance when planning the change. After the restore, ask an owner or admin to verify the models and allowance in Settings. Without the source copy, restore the archive normally and approve the intended managed models explicitly.
+
+From the repository root, run `node scripts/rust-reference/model-approvals.mjs /absolute/path/to/vk` to compare both restore modes using a disposable standalone team and verify that the source files stay unchanged.
+
 ## Destination snapshots
 
 Use a snapshot from the isolated destination before any preview. Supply its real workspace ID, board revision, account version, owner's display name, configured save limit and board. The command estimates capacity using the supplied board and name.

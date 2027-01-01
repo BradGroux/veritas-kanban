@@ -1,4 +1,4 @@
-//! Fixed OpenAI-compatible HTTP adapter for an operator-selected loopback host.
+//! Fixed OpenAI-compatible HTTP and HTTPS adapter for an operator-selected loopback host.
 //! No DNS or redirects. Optional bearer tokens come from the operator only.
 use axum::{
     body::Bytes,
@@ -10,9 +10,17 @@ use hyper_util::rt::TokioIo;
 use serde_json::{Value, json};
 use std::{
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    sync::Arc,
     time::Duration,
 };
 use tokio::{net::TcpStream, task::JoinHandle};
+use tokio_rustls::{
+    TlsConnector,
+    rustls::{
+        ClientConfig, RootCertStore,
+        pki_types::{CertificateDer, ServerName, pem::PemObject},
+    },
+};
 use veritas_worker::providers::Message;
 
 const MAX_INPUT: usize = 16_000;
@@ -22,10 +30,54 @@ pub(crate) const MAX_REPLY: usize = 50_000;
 #[derive(Clone)]
 pub(crate) struct Endpoint {
     address: SocketAddr,
+    tls: Option<Tls>,
     path: String,
     model: String,
     bearer: Option<header::HeaderValue>,
     local_bearer_generation: Option<uuid::Uuid>,
+}
+
+#[derive(Clone)]
+struct Tls {
+    server: ServerName<'static>,
+    authority: String,
+    connector: TlsConnector,
+    trust: String,
+}
+
+impl Tls {
+    fn new(host: &str, authority: &str, ca: Option<&[u8]>) -> Result<Self, Failure> {
+        let mut roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let trust = if let Some(bytes) = ca {
+            let mut count = 0;
+            for cert in CertificateDer::pem_slice_iter(bytes) {
+                roots
+                    .add(cert.map_err(|_| Failure::Configuration)?)
+                    .map_err(|_| Failure::Configuration)?;
+                count += 1;
+            }
+            if count == 0 {
+                return Err(Failure::Configuration);
+            }
+            super::digest(bytes.to_vec())
+        } else {
+            "default".to_owned()
+        };
+        let config = ClientConfig::builder_with_provider(Arc::new(
+            tokio_rustls::rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .map_err(|_| Failure::Configuration)?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+        Ok(Self {
+            server: ServerName::try_from(host.trim_matches(['[', ']']).to_owned())
+                .map_err(|_| Failure::Configuration)?,
+            authority: authority.to_owned(),
+            connector: TlsConnector::from(Arc::new(config)),
+            trust,
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -41,7 +93,7 @@ pub(crate) enum Failure {
 impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::Configuration => "Choose a local HTTP provider and model.",
+            Self::Configuration => "Choose a local HTTP or HTTPS provider and model.",
             Self::InvalidInput => "Shorten the model request.",
             Self::Unavailable => "Agent unavailable. Check the connection and try again.",
             Self::Timeout => "Agent request timed out.",
@@ -54,6 +106,33 @@ impl std::error::Error for Failure {}
 
 impl Endpoint {
     pub(crate) fn parse(url: &str, model: &str) -> Result<Self, Failure> {
+        Self::parse_with_ca(url, model, None)
+    }
+
+    pub(super) fn configured(url: &str, model: &str) -> Result<Self, Failure> {
+        if url
+            .get(..8)
+            .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
+            && let Some(file) = std::env::var_os("VERITAS_NATIVE_LOOPBACK_CA")
+        {
+            use std::io::Read;
+            let path = std::path::Path::new(&file);
+            if !path.is_absolute() || !path.is_file() {
+                return Err(Failure::Configuration);
+            }
+            let mut bytes = Vec::new();
+            std::fs::File::open(path)
+                .and_then(|f| f.take(1_048_577).read_to_end(&mut bytes))
+                .map_err(|_| Failure::Configuration)?;
+            if bytes.len() > 1_048_576 {
+                return Err(Failure::Configuration);
+            }
+            return Self::parse_with_ca(url, model, Some(&bytes));
+        }
+        Self::parse(url, model)
+    }
+
+    fn parse_with_ca(url: &str, model: &str, ca: Option<&[u8]>) -> Result<Self, Failure> {
         let uri = url.parse::<Uri>().map_err(|_| Failure::Configuration)?;
         let authority = uri.authority().ok_or(Failure::Configuration)?;
         let address = match authority.host() {
@@ -61,28 +140,46 @@ impl Endpoint {
             "[::1]" => IpAddr::V6(Ipv6Addr::LOCALHOST),
             _ => return Err(Failure::Configuration),
         };
-        let port = authority
-            .port_u16()
-            .filter(|port| *port != 0)
-            .ok_or(Failure::Configuration)?;
-        let path = uri.path();
-        if uri.scheme_str() != Some("http")
-            || authority.as_str().contains('@')
-            || uri.query().is_some()
+        let secure = match uri.scheme_str() {
+            Some("https") => true,
+            Some("http") => false,
+            _ => return Err(Failure::Configuration),
+        };
+        let port = match authority.port_u16() {
+            Some(0) => return Err(Failure::Configuration),
+            Some(port) => port,
+            None if authority.as_str() == authority.host() => {
+                if secure {
+                    443
+                } else {
+                    80
+                }
+            }
+            None => return Err(Failure::Configuration),
+        };
+        let mut path = uri.path().to_owned();
+        if let Some(query) = uri.query() {
+            path.push('?');
+            path.push_str(query);
+        }
+        if authority.as_str().contains('@')
             || !path.starts_with('/')
             || path.starts_with("//")
-            || path.len() > 256
+            || path.len() > 2048
             || url.contains('#')
-            || !path
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"/-._".contains(&byte))
+            || path.contains('\\')
             || !valid_model(model)
         {
             return Err(Failure::Configuration);
         }
         Ok(Self {
             address: SocketAddr::new(address, port),
-            path: path.to_owned(),
+            tls: if secure {
+                Some(Tls::new(authority.host(), authority.as_str(), ca)?)
+            } else {
+                None
+            },
+            path,
             model: model.to_owned(),
             bearer: None,
             local_bearer_generation: None,
@@ -112,6 +209,20 @@ impl Endpoint {
 
     /// Keep the original identity for anonymous and managed endpoints.
     pub(crate) fn id(&self) -> String {
+        if let Some(tls) = &self.tls {
+            return super::digest(
+                serde_json::to_vec(&(
+                    "https",
+                    &tls.authority,
+                    &tls.trust,
+                    &self.path,
+                    &self.model,
+                    self.bearer.is_some(),
+                    self.local_bearer_generation,
+                ))
+                .expect("bounded endpoint fields are JSON"),
+            );
+        }
         if let Some(generation) = self.local_bearer_generation {
             return super::digest(
                 serde_json::to_vec(&(self.address, &self.path, &self.model, generation))
@@ -186,6 +297,26 @@ impl Endpoint {
         let stream = TcpStream::connect(self.address)
             .await
             .map_err(|_| Failure::Unavailable)?;
+        if let Some(tls) = &self.tls {
+            let verified = tls
+                .connector
+                .connect(tls.server.clone(), stream)
+                .await
+                .map_err(|_| Failure::Unavailable)?;
+            self.exchange(verified, &tls.authority, body, headers).await
+        } else {
+            self.exchange(stream, &self.address.to_string(), body, headers)
+                .await
+        }
+    }
+
+    async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static>(
+        &self,
+        stream: S,
+        host: &str,
+        body: Value,
+        headers: Option<tokio::sync::oneshot::Sender<()>>,
+    ) -> Result<String, Failure> {
         let (mut sender, driver) = http1::Builder::new()
             .max_headers(40)
             .max_buf_size(16_384)
@@ -200,7 +331,7 @@ impl Endpoint {
             packet = packet.header(header::AUTHORIZATION, value.clone());
         }
         let packet = packet
-            .header(header::HOST, self.address.to_string())
+            .header(header::HOST, host)
             .header(header::CONTENT_TYPE, "application/json")
             .header(header::CONNECTION, "close")
             .body(Full::new(Bytes::from(
@@ -316,14 +447,42 @@ mod tests {
             Endpoint::parse("http://127.0.0.1:19981/v1/chat/completions", "fixture").unwrap();
         assert_eq!(first.id(), second.id());
         assert_eq!(first.model(), "fixture");
+        assert_eq!(
+            Endpoint::parse("http://localhost?version=1", "fixture")
+                .unwrap()
+                .path,
+            "/?version=1"
+        );
+        let secure =
+            Endpoint::parse("https://localhost:19981/v1/chat/completions", "fixture").unwrap();
+        assert_ne!(secure.id(), first.id());
+        let query = Endpoint::parse(
+            "https://[::1]/model%20name?version=1&format=json",
+            "fixture",
+        )
+        .unwrap();
+        assert_eq!(query.address.port(), 443);
+        assert_eq!(query.path, "/model%20name?version=1&format=json");
+        assert_eq!(
+            Endpoint::parse("http://localhost/chat", "fixture")
+                .unwrap()
+                .address
+                .port(),
+            80
+        );
+        assert!(
+            Endpoint::parse_with_ca("https://localhost/chat", "fixture", Some(b"invalid")).is_err()
+        );
         for wrong in [
-            "https://127.0.0.1:19981/v1/chat/completions",
+            "ftp://127.0.0.1:19981/v1/chat/completions",
             "http://127.0.0.2:19981/v1/chat/completions",
             "http://localhost:0/v1/chat/completions",
             "http://example.invalid:19981/v1/chat/completions",
             "http://name@localhost:19981/v1/chat/completions",
             "http://localhost:19981//other",
-            "http://localhost:19981/v1/chat/completions?query=unexpected",
+            "http://localhost:99999/v1",
+            "http://localhost:bad/v1",
+            "https://localhost/chat#fragment",
         ] {
             assert!(matches!(
                 Endpoint::parse(wrong, "fixture"),

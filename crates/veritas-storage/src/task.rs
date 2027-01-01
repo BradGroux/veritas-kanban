@@ -505,6 +505,9 @@ impl Store {
                 [next_revision],
             )?;
             records::commit(&tx, next_revision, &board)?;
+            if old_board.as_ref() != Some(&board) {
+                jobs::board_saved(&tx, &board, now)?;
+            }
             for change in changes(old_board.as_ref(), &board, &actor_id, next_revision, now)
                 .map_err(|_| Error::StoreUnavailable)?
             {

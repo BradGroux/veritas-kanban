@@ -18,6 +18,7 @@ mod tests;
 use super::*;
 pub use models::ApprovedModels;
 pub(super) use models::selected as approved_snapshot;
+pub(super) use models::valid_names as valid_managed_models;
 pub use rex::{RexLaunchOutcome, RexOperation, RexReservation, RexView};
 
 const SCHEMA: &str = "

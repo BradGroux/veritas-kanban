@@ -450,7 +450,7 @@ fn configured_endpoint(prefix: &str) -> Option<loopback::Endpoint> {
     let url = std::env::var(format!("VERITAS_{prefix}_URL")).ok()?;
     let model =
         std::env::var(format!("VERITAS_{prefix}_NAME")).unwrap_or_else(|_| "local".to_owned());
-    let endpoint = loopback::Endpoint::parse(&url, &model).ok()?;
+    let endpoint = loopback::Endpoint::configured(&url, &model).ok()?;
     match std::env::var(format!("VERITAS_{prefix}_TOKEN")) {
         Ok(token) if prefix == "TEAM_MODEL" => endpoint.with_bearer(token).ok(),
         Ok(token) => endpoint.with_local_bearer(token).ok(),
@@ -733,10 +733,14 @@ async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Inpu
         }
         return Ok(Json(result));
     }
-    let engine = input["engine"].as_str().ok_or(INVALID)?;
+    let engine = input["engine"]
+        .as_str()
+        .ok_or(if team(&who) { LOCAL_OWNER } else { INVALID })?;
     let policy = models::current(&preview.store, &who).await?;
     let backend = preview.providers.selected(&who, engine).ok_or_else(|| {
-        if connections::Provider::ALL
+        if team(&who) {
+            LOCAL_OWNER
+        } else if connections::Provider::ALL
             .iter()
             .any(|p| p.name() == engine)
         {
@@ -746,7 +750,7 @@ async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Inpu
         }
     })?;
     if managed(engine) && !models::approved(&policy, engine, backend.model()) {
-        return Err(ApiError(StatusCode::CONFLICT, "Provider unavailable."));
+        return Err(LOCAL_OWNER);
     }
     let instructions = if let Backend::Cloud(account, _) = &backend {
         account.instructions(preview.providers.limit(false))

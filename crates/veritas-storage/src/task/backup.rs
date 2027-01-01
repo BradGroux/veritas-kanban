@@ -1,6 +1,7 @@
 //! Native recovery copies contain private work. Never export login credentials,
 //! live sessions, outstanding invitations, reader codes or worker keys.
 mod daily;
+mod model_approvals;
 mod standalone;
 mod stream;
 use super::*;
@@ -185,9 +186,14 @@ impl Store {
     }
 }
 
-fn lock_copy(store: &Store, now: i64) -> Result<String> {
+fn lock_copy(
+    store: &Store,
+    now: i64,
+    stopped_source: Option<&Path>,
+) -> Result<(String, Option<Value>)> {
     let mut db = store.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let models = model_approvals::restore(&tx, stopped_source)?;
     let users = identity::accounts(&tx)?;
     let owner = users.first().ok_or(INVALID)?.id.to_string();
     tx.execute("UPDATE preview_accounts SET password_hash=NULL,recovery_hash=NULL,role=CASE WHEN slot=0 OR role='removed' THEN role ELSE 'viewer' END",[])?;
@@ -225,7 +231,7 @@ fn lock_copy(store: &Store, now: i64) -> Result<String> {
     identity::audit(&tx, "operator", "restore", None, now)?;
     let digest = stream::dump(&tx, std::io::sink())?;
     tx.commit()?;
-    Ok(digest)
+    Ok((digest, models))
 }
 /// Check that a separately reopened restore cannot resume work or reuse access.
 fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
@@ -250,6 +256,7 @@ fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
           OR EXISTS(SELECT 1 FROM native_provider_attempts)
           OR EXISTS(SELECT 1 FROM native_pi_journal)
           OR NOT EXISTS(SELECT 1 FROM native_provider_controls WHERE paused=1 AND profiles='{}')
+          OR (EXISTS(SELECT 1 FROM preview_team) AND NOT EXISTS(SELECT 1 FROM native_provider_models))
           OR EXISTS(SELECT 1 FROM native_provider_monitors)
           OR EXISTS(SELECT 1 FROM native_rex_views)
           OR EXISTS(SELECT 1 FROM native_provider_transfers WHERE binding IS NOT NULL OR status='Pending')",
@@ -268,13 +275,31 @@ fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
 }
 
 pub fn restore(file: &Path, destination: &Path, now: i64) -> Result<Value> {
+    restore_with_model_approvals(file, destination, now, None)
+}
+
+pub fn restore_with_model_approvals(
+    file: &Path,
+    destination: &Path,
+    now: i64,
+    stopped_source: Option<&Path>,
+) -> Result<Value> {
     let parent = directory(destination)?;
     if destination.try_exists().map_err(|_| FAILED)? {
         return Err(EXISTS);
     }
     let tmp = tempfile::tempdir_in(parent).map_err(|_| FAILED)?;
     let (store, mut report) = load(source(file)?, tmp.path())?;
-    let expected = lock_copy(&store, now)?;
+    if stopped_source.is_some() {
+        ensure(matches!(
+            report["format"].as_str(),
+            Some("veritas-web-7.1" | "veritas-web-7.2")
+        ))?;
+    }
+    let (expected, models) = lock_copy(&store, now, stopped_source)?;
+    if let Some(models) = models {
+        report["workspaceModelApprovals"] = models;
+    }
     {
         let mut db = store.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let tx = db.transaction()?;

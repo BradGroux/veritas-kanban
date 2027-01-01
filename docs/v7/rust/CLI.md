@@ -37,7 +37,7 @@ Replace `node workspace.js` with `vk operator`. The same arguments work directly
 
 | Old arguments | Native behavior |
 | --- | --- |
-| `backup FILE`, `verify FILE`, `restore FILE NEW_DIRECTORY` | Return JSON metadata. A restored copy starts locked. Use [archive recovery](NATIVE.md#compare-an-existing-server-archive) for the formats and rollback limits. |
+| `backup FILE`, `verify FILE`, `restore FILE NEW_DIRECTORY` | Return JSON metadata. A restored copy starts locked. For a standalone team archive, use `restore FILE NEW_DIRECTORY --model-approvals-from STOPPED_SOURCE_COPY` to preserve approved model IDs from the same stopped source. See [archive recovery](NATIVE.md#compare-an-existing-server-archive). |
 | `plan-team DIRECTORY HOST NAME USER`, `enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID` | Review the plan before enrollment. Preserve the workspace ID and protect the recovery key file. |
 | `node server.js reset USER` | Use `vk operator reset USER`. Read the key file path from the private JSON result. |
 | `node server.js check-tailnet` | Use `vk operator check-tailnet`. Read the diagnostic text. Check connectivity separately. |

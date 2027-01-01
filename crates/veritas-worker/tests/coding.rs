@@ -11,9 +11,9 @@ use std::{
 
 use uuid::Uuid;
 use veritas_worker::coding::{
-    ApplyState, Approval, Assignment, Cancellation, Error, Outcome, Profile, Scratch, Tooling,
-    Verification, apply_approved, approve, authorize, preflight, reconcile_apply, resolve_commit,
-    run,
+    ApplyState, Approval, Assignment, Authorization, Cancellation, Error, Outcome, Profile,
+    Scratch, Tooling, Verification, apply_approved, approve, authorize, preflight, reconcile_apply,
+    resolve_commit, run,
 };
 
 const ORIGINAL: &str = "module.exports = (p,q) => p+q;\n";
@@ -121,6 +121,160 @@ impl Fixture {
         )
         .into_bytes()
     }
+}
+
+async fn approved_attempt(
+    fixture: &Fixture,
+    request: &Assignment,
+    scratch: &Scratch,
+) -> (Authorization, Approval) {
+    let tooling = Tooling::system();
+    let preview = preflight(request, &tooling).await.unwrap();
+    let authorization = authorize(request, &preview, &tooling).await.unwrap();
+    let patch = fixture.candidate("price.cjs", CORRECT);
+    let evidence = run(
+        scratch,
+        &authorization,
+        &tooling,
+        &patch,
+        &Cancellation::default(),
+    )
+    .await
+    .unwrap();
+    let approval = approve(
+        scratch,
+        &authorization,
+        &tooling,
+        evidence.attempt,
+        &evidence.digest,
+        Uuid::new_v4(),
+    )
+    .await
+    .unwrap();
+    (authorization, approval)
+}
+
+#[tokio::test]
+async fn repository_lock_covers_distinct_scratch_roots_and_linked_worktrees() {
+    let fixture = Fixture::new();
+    let tooling = Tooling::system();
+    let linked = fixture.parent.path().join("linked");
+    git(
+        &fixture.source,
+        &[
+            "worktree",
+            "add",
+            "-qb",
+            "linked-branch",
+            linked.to_str().unwrap(),
+        ],
+    );
+    let one = fixture.assignment();
+    let two = Assignment {
+        repository: linked.clone(),
+        ..fixture.assignment()
+    };
+    let alternative = Scratch::open(&fixture.parent.path().join("alternative-scratch")).unwrap();
+    let first = approved_attempt(&fixture, &one, &fixture.scratch).await;
+    let second = approved_attempt(&fixture, &two, &alternative).await;
+
+    let common = fs::File::open(fixture.source.join(".git")).unwrap();
+    common.try_lock().unwrap();
+    let cancel = Cancellation::default();
+    for (scratch, (authorization, approval)) in
+        [(&fixture.scratch, &first), (&alternative, &second)]
+    {
+        assert_eq!(
+            apply_approved(scratch, authorization, &tooling, approval, &cancel).await,
+            Err(Error::Busy)
+        );
+        assert_eq!(
+            reconcile_apply(scratch, authorization, &tooling, approval).await,
+            Err(Error::Busy)
+        );
+        assert!(
+            !scratch
+                .recover(approval.attempt)
+                .unwrap()
+                .apply_needs_reconciliation
+        );
+    }
+    assert!(git(&fixture.source, &["status", "--porcelain"]).is_empty());
+    assert!(git(&linked, &["status", "--porcelain"]).is_empty());
+    drop(common);
+    assert_eq!(
+        apply_approved(&alternative, &second.0, &tooling, &second.1, &cancel).await,
+        Ok(ApplyState::Applied)
+    );
+    assert!(git(&fixture.source, &["status", "--porcelain"]).is_empty());
+    assert_eq!(
+        fs::read_to_string(linked.join("price.cjs")).unwrap(),
+        CORRECT
+    );
+}
+
+#[tokio::test]
+async fn change_after_apply_intent_preserves_the_checkout_and_requires_reconciliation() {
+    let fixture = Fixture::new();
+    let request = fixture.assignment();
+    let (authorization, approval) = approved_attempt(&fixture, &request, &fixture.scratch).await;
+    let marker = fixture
+        .parent
+        .path()
+        .join("scratch")
+        .join(format!("{}.apply-intent", request.attempt));
+    let tooling = Tooling::system();
+    let cancel = Cancellation::default();
+    let other_writer = async {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while !marker.exists() {
+                tokio::task::yield_now().await;
+            }
+            fs::write(
+                fixture.source.join("notes.txt"),
+                "Independent checkout edit\n",
+            )
+            .unwrap();
+        })
+        .await
+        .unwrap();
+    };
+    let ((), result) = tokio::join!(biased;
+        other_writer,
+        apply_approved(&fixture.scratch, &authorization, &tooling, &approval, &cancel),
+    );
+    assert_eq!(result, Err(Error::Uncertain));
+    assert_eq!(
+        fs::read_to_string(fixture.source.join("price.cjs")).unwrap(),
+        ORIGINAL
+    );
+    assert_eq!(
+        git(&fixture.source, &["status", "--porcelain"]),
+        " M notes.txt\n"
+    );
+    assert!(
+        fixture
+            .scratch
+            .recover(approval.attempt)
+            .unwrap()
+            .apply_needs_reconciliation
+    );
+    fs::write(fixture.source.join("notes.txt"), "Fixture notes\n").unwrap();
+    assert_eq!(
+        reconcile_apply(&fixture.scratch, &authorization, &tooling, &approval).await,
+        Ok(ApplyState::Unapplied)
+    );
+    assert_eq!(
+        apply_approved(
+            &fixture.scratch,
+            &authorization,
+            &tooling,
+            &approval,
+            &cancel
+        )
+        .await,
+        Err(Error::Uncertain)
+    );
 }
 
 #[tokio::test]
