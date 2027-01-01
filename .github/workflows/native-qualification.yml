@@ -1,0 +1,92 @@
+name: Native qualification
+run-name: Native qualification · ${{ inputs.scope }} · ${{ inputs.revision }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Reviewed full commit ID at the tip of feature/2605-rust-core
+        required: true
+        type: string
+      scope:
+        description: Choose the checks to run
+        required: true
+        type: choice
+        options:
+          - all
+          - capacity
+          - packages
+          - intel-mac
+          - linux-x64
+          - linux-arm64
+      certificate:
+        description: Evidence recipient's public X.509 certificate (base64 DER)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-qualification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'BradGroux/veritas-kanban' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.repository.visibility == 'public' &&
+      github.actor == 'BradGroux' && github.triggering_actor == 'BradGroux'
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(inputs.scope == 'capacity' && '["macos-26"]' || inputs.scope == 'intel-mac' && '["macos-26-intel"]' || inputs.scope == 'linux-x64' && '["ubuntu-24.04"]' || inputs.scope == 'linux-arm64' && '["ubuntu-24.04-arm"]' || inputs.scope == 'packages' && '["macos-26-intel","ubuntu-24.04","ubuntu-24.04-arm"]' || '["macos-26","macos-26-intel","ubuntu-24.04","ubuntu-24.04-arm"]') }}
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 330
+    env:
+      REVIEWED_REVISION: ${{ inputs.revision }}
+      HOST_LABEL: ${{ matrix.host }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: control
+          sparse-checkout: .github/qualification
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: candidate
+          ref: feature/2605-rust-core
+          fetch-depth: 2
+      - name: Check revision and evidence recipient
+        env:
+          PUBLIC_CERTIFICATE: ${{ inputs.certificate }}
+        run: |
+          set -eu
+          [[ "$REVIEWED_REVISION" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git -C candidate rev-parse HEAD)" = "$REVIEWED_REVISION"
+          bash control/.github/qualification/seal.sh prepare
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.host == 'macos-26'
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build and check the reviewed native candidate
+        working-directory: candidate
+        run: python3 -B ../control/.github/qualification/run.py
+      - name: Encrypt reports including any failure diagnostics
+        if: always() && !cancelled()
+        run: bash control/.github/qualification/seal.sh finish
+      - name: Retain encrypted evidence for one day
+        if: always() && !cancelled() && hashFiles('evidence.cms') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence-${{ matrix.host }}-${{ github.run_attempt }}
+          path: evidence.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
