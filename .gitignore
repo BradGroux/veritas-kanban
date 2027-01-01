@@ -48,6 +48,20 @@ tasks/archive-attachments/
 /server/storage/
 .veritas-kanban/*
 !.veritas-kanban/.gitkeep
+# Private workspaces and upgrade snapshots, including SQLite side files
+.data/
+veritas-rust.sqlite
+veritas-rust.sqlite-*
+veritas.sqlite
+veritas.sqlite-*
+private-reviews.sqlite
+private-reviews.sqlite-*
+before-schema-*.sqlite
+before-schema-*.sqlite-*
+.veritas-rust-??????
+.veritas-rust-??????-*
+.upgrade-??????
+.upgrade-??????-*
 .veritas-desktop-dev/
 desktop/.desktop-release/
 desktop/release/

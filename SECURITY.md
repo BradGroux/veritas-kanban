@@ -29,10 +29,19 @@ We will work with you to understand the issue and coordinate disclosure.
 
 ## Repository Secret Hygiene
 
-Runtime authentication state must never be committed. In particular, any
-`.veritas-kanban/security.json` file may contain password and recovery-key
-hashes for an enabled installation. The repository ignores these files and
-checks the rule locally with the following command.
+Keep the entire data directory, client sessions, exports and backups outside
+the checkout. The Rust host stores private records in `veritas-rust.sqlite`
+in the directory selected by `--data`, then `VERITAS_DATA`, with `.data` as
+the default. Treat SQLite journals, staged copies and
+`before-schema-*.sqlite` upgrade snapshots as private too. Protect the file
+selected by `VERITAS_LINK_SESSION` like a password.
+
+The Node reference host uses `veritas.sqlite` and `private-reviews.sqlite`.
+Earlier installations may also have password and recovery-key hashes in
+`.veritas-kanban/security.json`. Git ignores these standard runtime names.
+Run the tracked-file check below before sharing changes. It checks known
+filenames. It cannot recognize arbitrary session paths, renamed copies or
+custom backup names.
 
 ```bash
 pnpm check:security-artifacts
