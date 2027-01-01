@@ -74,7 +74,7 @@ See the [version 1 contract](task-caller.openapi.json) for request and response 
 
 ## Keep a creation request offline
 
-The [offline client](examples/offline_tasks.py) runs on Python 3 with SQLite. It stores task titles in a private file for the current system account at `~/.veritas-requests.sqlite`. It stores no code or media. Use a separate computer account for each person. Keep the host grant ID, project and revision from discovery. Replace the uppercase placeholders below.
+The [offline client](examples/offline_tasks.py) runs on Python 3 with SQLite. It stores task titles in a private file for the current system account at `~/.veritas-requests.sqlite`. It stores no code or media. Use a separate computer account for each person. Replace the uppercase placeholders below. Use the grant ID and project from discovery. Replace both occurrences of revision 5 with the same current revision. Use your host’s local port in place of 7030. Use the key returned by the draft command for every later step.
 
 ```sh
 cd examples

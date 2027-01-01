@@ -21,7 +21,7 @@ Send GET /api/connections/capabilities with the existing authenticated transport
 {"version":1,"workspace":"example","direction":"read","caller":["changes.read"],"subscriber":[],"worker":[],"reviewer":[],"changes":{"path":"/api/changes","maxPage":200}}
 ```
 
-Only callers can read changes. Empty lists grant no capabilities. Check version and operation before every page. For discovery and temporary reader codes, version 0, an unknown version or a missing version returns HTTP 406 with `{"error":"Use connection version 1."}`. An existing signed-in client can still use `/api/changes` without the version header. Keep that client on its existing interface until it can discover version 1. Never infer additional rights from a new version.
+The `caller` list names the read operation. A separate reader uses its own reader code. It needs no task Caller grant. Empty lists grant no capabilities. Check version and operation before every page. For discovery and temporary reader codes, version 0, an unknown version or a missing version returns HTTP 406 with `{"error":"Use connection version 1."}`. An existing signed-in client can still use `/api/changes` without the version header. Keep that client on its existing interface until it can discover version 1. Never infer additional rights from a new version.
 
 ## Read a page and resume
 
@@ -39,7 +39,7 @@ Stop on 401 or 403. Reconnect only after the owner restores access. A 410 means 
 
 Call `reader.disconnect()` to stop current and future reads through that reader. If you issued a temporary code, revoke it separately. Signing out revokes the session. The legacy tracker adapter reads audit history. The GitHub adapter reads sync status. Both use an existing service instance. Neither starts a second synchronization loop. Use `legacyReader(service, "tracker")` for the existing `listAudits()` method or `legacyReader(service, "github")` for `getSyncState()`. Each reader shares an in-flight call and gives each caller its own copy. Disconnecting drops pending replies and stops future reads through that reader. It leaves the service running. These local adapters do not establish live compatibility.
 
-From standalone run `node --test test/connection.test.js test/history.test.js` to exercise the local server and independent client.
+For the Node reference, run `node --test test/connection.test.js test/history.test.js` in `standalone` to exercise the local server and independent client.
 
 ## Keep a local checkpoint
 
@@ -82,6 +82,8 @@ If the rotation reply is lost, disconnect the grant by ID. Obtain fresh permissi
 ## Check an interrupted import
 
 Run `node --test test/connection.test.js` in `standalone`. The example starts a disposable local workspace. It reads one page, closes the client database and resumes with a new connection. It also checks permission loss, expired cursors and retry limits.
+
+To run the example above on both hosts, follow [Verify a change reader](../../crates/veritas-api/src/task/connections/README.md#verify-a-change-reader). The check interrupts the database write, reopens the database and resumes from the last saved page.
 
 The `importPage` example applies an identical event once. If two copies of a sequence number disagree within a page, the sequence skips a number or a task revision goes backwards, the reader stops. The previous checkpoint stays in place. Check the source before retrying. Never edit the cursor to skip the failed page.
 

@@ -1,6 +1,6 @@
 # Version 1 local connections
 
-The preview exposes the existing local Owner, Caller, subscriber and brief worker routes. The HTTP fixture uses the same requests against isolated Node and Rust workspaces.
+The preview exposes the existing local reader, Owner, Caller, subscriber and brief worker routes. The HTTP fixture uses the same requests against isolated Node and Rust workspaces.
 
 ## Authority and receipts
 
@@ -25,6 +25,23 @@ node scripts/rust-reference/connections.mjs "$PWD/target/debug/vk"
 ```
 
 The fixtures use fresh directories, synthetic accounts and loopback listeners. The comparative fixture exercises receipts, Caller limits, approval, delivery retry, file withdrawal, brief and checklist workers, including the reviewed Python adapter, procedure approval, tutorial and PRD drafts, an independent quorum and restart.
+
+## Verify a change reader
+
+From the repository root, use Node 24 or later and the binary built above. These commands run the JavaScript from the [reader guide](../../../../../docs/v7/CONNECTION-READER.md#keep-a-local-checkpoint) in a private directory. They verify that a failed write rolls back both the imported task and the checkpoint. A retry saves one task, an empty page leaves it unchanged and a revoked code returns HTTP 401.
+
+```sh
+env -u VERITAS_TEST_NATIVE node scripts/rust-reference/reader-examples.mjs
+VERITAS_TEST_NATIVE="$PWD/target/debug/vk" node scripts/rust-reference/reader-examples.mjs
+```
+
+## Verify the Python clients
+
+With Python 3 and SQLite available, run the [Caller examples](../../../../../docs/v7/CONNECTION-CALLER.md) on both local hosts. The check uses disposable accounts. It covers an offline request with a lost reply, signed event redelivery, one-use brief review, workflow approval and two counts 30 seconds apart.
+
+```sh
+node scripts/rust-reference/caller-examples.mjs "$PWD/target/debug/vk"
+```
 
 ## Local demo recording
 
