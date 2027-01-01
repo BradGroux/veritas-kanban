@@ -1,6 +1,10 @@
 //! Independent rounds never enter the shared board, journal or event feed.
 mod registry;
 use super::*;
+#[cfg(test)]
+pub(super) use registry::with_file as with_registry_file;
+use rusqlite::Transaction;
+use sha2::{Digest, Sha256};
 use veritas_core::{
     board::visible_task,
     review::{self, Context, Update},
@@ -14,7 +18,8 @@ pub(super) fn initialize(db: &Connection) -> Result<(), TaskError> {
       seq INTEGER PRIMARY KEY, workspace TEXT NOT NULL,task INTEGER NOT NULL,id TEXT NOT NULL,
       data TEXT NOT NULL CHECK(json_valid(data) AND json_extract(data,'$.id')=id),
       UNIQUE(workspace,task,id)) STRICT;
-      CREATE INDEX IF NOT EXISTS preview_round_list ON preview_rounds(workspace,task,seq);",
+      CREATE INDEX IF NOT EXISTS preview_round_list ON preview_rounds(workspace,task,seq);
+      CREATE INDEX IF NOT EXISTS preview_round_uuid ON preview_rounds(workspace,id,task);",
     )?;
     Ok(())
 }
@@ -51,6 +56,88 @@ fn load(
     .as_deref()
     .map(decode_json)
     .transpose()
+}
+
+pub(super) struct ReadBinding {
+    pub packet: Value,
+    pub proof: String,
+}
+
+/// Resolve the round before looking at the latest one, so an older native
+/// round cannot fall back to trusted stand-alone material.
+pub(super) fn read_binding(
+    tx: &Transaction<'_>,
+    workspace: Uuid,
+    project: i64,
+    round: Uuid,
+    reviewer: (&str, &str, Option<i64>),
+    now: i64,
+) -> Result<Option<ReadBinding>, TaskError> {
+    let (workspace_id, revision) = scope(tx)?;
+    if workspace_id != workspace.to_string() {
+        return Err(DENIED);
+    }
+    let round = round.to_string();
+    let (count, task): (i64, Option<i64>) = tx.query_row(
+        "SELECT count(*),min(task) FROM preview_rounds WHERE workspace=?1 AND id=?2",
+        params![workspace_id, round],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let task = match (count, task) {
+        (0, _) => return Ok(None),
+        (1, Some(task)) => task,
+        _ => return Err(DENIED),
+    };
+    let latest = load(tx, &workspace_id, task, None, false)?.ok_or(DENIED)?;
+    if latest["id"] != round {
+        return Err(DENIED);
+    }
+    let board = records::read(tx)?.ok_or(DENIED)?;
+    if !rows(&board["tasks"])
+        .iter()
+        .any(|row| row["id"] == task && row["p"] == project && visible_task(&board, row))
+    {
+        return Err(DENIED);
+    }
+    let entries = registry::entries(&workspace_id, now);
+    let (identity, model, estimate) = reviewer;
+    let entry = entries
+        .iter()
+        .find(|e| {
+            e.profile["qualified"] == true
+                && e.profile["identity"] == identity
+                && e.profile["model"] == model
+                && e.profile["estimateCents"].as_i64() == estimate
+                && e.profile["id"]
+                    .as_str()
+                    .is_some_and(|id| latest["invitations"].get(id).is_some())
+        })
+        .ok_or(DENIED)?;
+    let profiles = entries
+        .iter()
+        .map(|e| e.profile.clone())
+        .collect::<Vec<_>>();
+    let accounts = identity::accounts(tx)?
+        .iter()
+        .map(|a| json!(a))
+        .collect::<Vec<_>>();
+    let ctx = Context {
+        workspace: &workspace_id,
+        revision,
+        board: &board,
+        accounts: &accounts,
+        profiles: &profiles,
+        actor: "",
+        now,
+    };
+    let principal = invited(&ctx, task, &round, entry)?;
+    let mut packet = review::exchange(&ctx, &principal, &latest, None, &mut String::new)?.reply;
+    let proof = format!(
+        "{:x}",
+        Sha256::digest(json!([task, project, entry.key_hash, packet]).to_string())
+    );
+    packet.as_object_mut().ok_or(INVALID)?.remove("attempt");
+    Ok(Some(ReadBinding { packet, proof }))
 }
 
 pub(super) fn withdraw(db: &Connection, id: &str) -> Result<(), TaskError> {
@@ -232,16 +319,7 @@ fn agent(
     {
         return Err(INVALID);
     }
-    let principal = review::AgentPrincipal {
-        workspace: ctx.workspace,
-        task,
-        round,
-        id: e.profile["id"].as_str().ok_or(DENIED)?,
-        identity: e.profile["identity"].as_str().ok_or(DENIED)?,
-        expires: e.expires,
-        registered: Some(&e.profile),
-        attempt: None,
-    };
+    let principal = invited(ctx, task, round, e)?;
     let latest = load(db, ctx.workspace, task, None, false)?.ok_or(DENIED)?;
     save(
         db,
@@ -251,6 +329,23 @@ fn agent(
             Uuid::new_v4().to_string()
         })?,
     )
+}
+fn invited<'a>(
+    ctx: &Context<'a>,
+    task: i64,
+    round: &'a str,
+    e: &'a registry::Entry,
+) -> Result<review::AgentPrincipal<'a>, TaskError> {
+    Ok(review::AgentPrincipal {
+        workspace: ctx.workspace,
+        task,
+        round,
+        id: e.profile["id"].as_str().ok_or(DENIED)?,
+        identity: e.profile["identity"].as_str().ok_or(DENIED)?,
+        expires: e.expires,
+        registered: Some(&e.profile),
+        attempt: None,
+    })
 }
 fn before(input: &Value) -> Result<i64, TaskError> {
     input

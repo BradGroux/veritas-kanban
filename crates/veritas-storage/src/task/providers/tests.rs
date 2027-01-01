@@ -396,6 +396,107 @@ fn concurrent_linked_attempts_hold_the_task_once_and_recheck_its_identity() {
 }
 
 #[test]
+fn rex_launch_outcome_survives_temporary_task_inaccessibility() {
+    let fixture = Fixture::new();
+    let store = &fixture.store;
+    let claim = fixture.access();
+    let state = store.preview_state(fixture.actor).unwrap();
+    let launch = Launch {
+        task: Some(7),
+        ..sample_launch()
+    };
+    let attempt = launch.attempt;
+    store
+        .preview_save(
+            fixture.actor,
+            HASH,
+            NOW,
+            Save {
+                revision: state.revision,
+                version: state.version,
+                mutation: Uuid::new_v4(),
+                name: "Operator".to_owned(),
+                data: json!({
+                    "projects":["Project"],"types":["Work"],"templates":[],"messages":[],
+                    "tasks":[{"id":7,"p":0,"s":0,"type":0,"title":"Synthetic task","desc":"","date":"",
+                        "priority":2,"bin":"","owner":-1,"reviewer":-1,"events":[],"checks":[],"minutes":0,"output":""}],
+                    "chats":[{"id":launch.thread,"title":"Review","project":0,"task":7,"messages":[]}],
+                    "dark":false,"notify":true,"views":[],"alerts":[]
+                }),
+            },
+        )
+        .unwrap();
+    store.provider_start(&claim, launch).unwrap();
+    let reference = format!("{:x}", Sha256::digest(attempt.to_string().as_bytes()));
+    let terminal = Uuid::new_v4();
+    let browser = |operation| {
+        store.provider_rex_browser(
+            &claim,
+            7,
+            &reference,
+            terminal,
+            "fixture checkout",
+            operation,
+        )
+    };
+    let db = store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+    // Move the bound chat out of view while the launcher is outside SQLite.
+    let set_chat_archived = |archived: bool| {
+        db.execute(
+            "UPDATE preview_accounts SET prefs=json_set(prefs,'$.chats[0].archived',json(?1)) WHERE id=?2",
+            params![archived.to_string(), fixture.actor.to_string()],
+        ).unwrap();
+    };
+
+    let first = browser(RexOperation::Reserve).unwrap().reservation.unwrap();
+    assert!(browser(RexOperation::Reserve).is_err());
+    set_chat_archived(true);
+    assert!(browser(RexOperation::Read).is_err());
+    store
+        .provider_rex_launch_outcome(&first, RexLaunchOutcome::NotStarted)
+        .unwrap();
+
+    set_chat_archived(false);
+    let retry = browser(RexOperation::Reserve).unwrap().reservation.unwrap();
+    let (window, block) = (Uuid::new_v4(), Uuid::new_v4());
+    assert!(
+        store
+            .provider_rex_launch_outcome(&first, RexLaunchOutcome::NotStarted)
+            .is_err()
+    );
+    assert!(
+        store
+            .provider_rex_launch_outcome(&first, RexLaunchOutcome::Opened(window, block))
+            .is_err()
+    );
+    set_chat_archived(true);
+    store
+        .provider_rex_launch_outcome(&retry, RexLaunchOutcome::Opened(window, block))
+        .unwrap();
+    assert!(browser(RexOperation::Confirm(window, block)).is_err());
+    assert!(store.provider_rex_peer(attempt, NOW).is_err());
+
+    set_chat_archived(false);
+    let recovered = browser(RexOperation::Reserve).unwrap();
+    assert!(recovered.reservation.is_none());
+    assert!(recovered.pane.is_none());
+    assert_eq!(recovered.opened, Some((window, block)));
+    assert!(
+        store
+            .provider_rex_peer(attempt, NOW)
+            .unwrap()
+            .pane
+            .is_none()
+    );
+    assert!(browser(RexOperation::Confirm(window, Uuid::new_v4())).is_err());
+    let confirmed = browser(RexOperation::Confirm(window, block)).unwrap();
+    assert_eq!(confirmed.pane, Some((window, block)));
+    assert!(confirmed.opened.is_none());
+}
+
+#[test]
 fn managed_budget_is_shared_by_members_and_demotion_fences_completion() {
     let fixture = Fixture::new();
     let owner = fixture.access();

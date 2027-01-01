@@ -90,3 +90,27 @@ test('keeps the failed attempt and accepts only a matching missing case on retry
   assert.throws(() => clientEvidence(plan, noWebkit, [jsonl(stream(0))]));
   assert.equal(clientEvidence(plan, noWebkit, [jsonl(retry)]).counts['reference-pass'], 1);
 });
+
+test('a split retry fills only the failed engine and keeps the original pair', () => {
+  for (const index of [0, 1]) {
+    const failed = stream(0);
+    const engine = failed[1].runs[index].engine;
+    failed[1].result = 'unverified';
+    failed[1].runs[index].result = 'fail';
+    failed[1].runs[index].status = 1;
+    failed[2].exitCode = 1;
+    const retry = stream(0);
+    retry[0].scope = 'selected-' + engine;
+    if (index === 0) retry[0].nativeSha256 = null;
+    retry[1].runs = [retry[1].runs[index]];
+    assert.deepEqual(check(failed).cases[0].missingEngines, [engine]);
+    const report = check(failed, retry);
+    assert.equal(report.cases[0].result, 'paired-pass');
+    assert.deepEqual(report.reports[0].unverified, ['paired']);
+    assert.throws(() => check(retry));
+    assert.throws(() => check(failed, stream(0)));
+    assert.throws(() => check(failed, retry, retry));
+    retry[0].webkitSha256 = '0'.repeat(64);
+    assert.throws(() => check(failed, retry));
+  }
+});

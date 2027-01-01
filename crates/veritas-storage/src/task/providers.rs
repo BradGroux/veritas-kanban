@@ -18,7 +18,7 @@ mod tests;
 use super::*;
 pub use models::ApprovedModels;
 pub(super) use models::selected as approved_snapshot;
-pub use rex::{RexOperation, RexView};
+pub use rex::{RexLaunchOutcome, RexOperation, RexReservation, RexView};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS native_provider_attempts (

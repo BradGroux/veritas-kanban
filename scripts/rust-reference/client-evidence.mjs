@@ -57,7 +57,8 @@ export function clientEvidence(plan, candidate, streams) {
   if (candidate.webkitSha256 !== null) assert.match(candidate.webkitSha256, /^[0-9a-f]{64}$/);
   const registered = new Map(plan.cases.map(row => [row.id, row]));
   assert.equal(registered.size, plan.cases.length);
-  const observed = new Set();
+  const observed = new Map();
+  const required = row => row.kind === 'paired' ? ['reference', 'native'] : ['reference'];
   const reports = [];
   for (const bytes of streams) {
     const lines = bytes.toString().trimEnd().split('\n').map(line => JSON.parse(line));
@@ -68,19 +69,28 @@ export function clientEvidence(plan, candidate, streams) {
     assert.ok(end?.event === 'end' && end.completed === true && [0, 1].includes(end.exitCode),
       'Unsuccessful or interrupted stream');
     const paired = ['selected', 'paired'].includes(header.scope);
-    assert.ok(paired || ['reference', 'selected-reference'].includes(header.scope), 'Unsupported report scope');
-    assert.equal(header.nativeSha256, paired ? candidate.nativeSha256 : null, 'Wrong host');
+    const nativeOnly = header.scope === 'selected-native';
+    const referenceOnly = header.scope === 'selected-reference';
+    assert.ok(paired || nativeOnly || referenceOnly || header.scope === 'reference', 'Unsupported report scope');
+    assert.equal(header.nativeSha256, paired || nativeOnly ? candidate.nativeSha256 : null, 'Wrong host');
     assert.ok(lines.length && header.selected.length === lines.length, 'Incomplete stream');
     assert.equal(new Set(header.selected).size, lines.length, 'Duplicate selection');
     const unverified = [];
     for (const [index, record] of lines.entries()) {
       const row = registered.get(record.id);
       assert.ok(record.event === 'case' && row && row.id === header.selected[index] &&
-        !separate.has(row.kind) && (row.kind === 'paired') === paired, 'Wrong case or scope');
-      assert.ok(!observed.has(row.id), row.id + ' duplicate case');
-      if (record.result === 'unverified') {
-        assert.ok(Array.isArray(record.runs) && record.runs.some(run => run.result && run.result !== 'pass'),
-          'Missing failed attempt');
+        !separate.has(row.kind) && !['todo', 'skipped'].includes(row.kind), 'Wrong case or scope');
+      const passed = observed.get(row.id) ?? new Set();
+      const engines = paired ? ['reference', 'native'] : nativeOnly ? ['native'] : ['reference'];
+      // A one-sided report can fill a missing half only after a paired run.
+      // It cannot qualify a fresh pair or replace an earlier success.
+      if (row.kind === 'paired' && !paired) {
+        assert.ok((nativeOnly || referenceOnly) && passed.size === 1, row.id + ' missing prior pair');
+      } else assert.ok(row.kind === 'paired' || (!paired && !nativeOnly), 'Wrong case or scope');
+      assert.ok(engines.every(engine => !passed.has(engine)), row.id + ' duplicate case');
+      if (row.profile === 'webkit' && header.webkitSha256 === null) {
+        assert.ok(record.result === 'unverified' && record.runs.length === 1 &&
+          record.runs[0].result === 'blocked', 'Missing WebKit');
         unverified.push(row.id);
         continue;
       }
@@ -88,17 +98,31 @@ export function clientEvidence(plan, candidate, streams) {
         assert.ok(candidate.webkitSha256, 'Missing WebKit');
         assert.equal(header.webkitSha256, candidate.webkitSha256, 'Wrong WebKit');
       }
-      const engines = paired ? ['reference', 'native'] : ['reference'];
-      assert.ok(record.result === 'pass' && record.runs.length === engines.length, row.id + ' incomplete');
-      engines.forEach((engine, i) => checkRun(row, record.runs[i], engine));
-      observed.add(row.id);
+      assert.equal(record.runs.length, engines.length, row.id + ' incomplete');
+      let failed = false;
+      engines.forEach((engine, i) => {
+        const run = record.runs[i];
+        assert.equal(run.engine, engine, 'Wrong engine');
+        if (run.result === 'pass') {
+          checkRun(row, run, engine);
+          passed.add(engine);
+        } else {
+          assert.ok(typeof run.result === 'string' && run.result.length, 'Missing failed attempt');
+          failed = true;
+        }
+      });
+      assert.equal(record.result, failed ? 'unverified' : 'pass', 'Inconsistent case status');
+      if (failed) unverified.push(row.id);
+      observed.set(row.id, passed);
     }
     assert.equal(end.exitCode, unverified.length ? 1 : 0, 'Inconsistent stream status');
     reports.push({ sha256: digest(bytes), scope: header.scope, cases: lines.length, unverified });
   }
   const cases = plan.cases.map(row => ({
     id: row.id, kind: row.kind, profile: row.profile, nested: row.subtests.length,
-    result: separate.has(row.kind) ? 'separate' : observed.has(row.id)
+    missingEngines: separate.has(row.kind) ? [] :
+      required(row).filter(engine => !observed.get(row.id)?.has(engine)),
+    result: separate.has(row.kind) ? 'separate' : observed.get(row.id)?.size === required(row).length
       ? row.kind === 'paired' ? 'paired-pass' : 'reference-pass' : 'missing',
   }));
   const counts = Object.fromEntries(['paired-pass', 'reference-pass', 'missing', 'separate'].map(

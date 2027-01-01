@@ -320,7 +320,15 @@ The paired run executes both hosts. The reference run covers remaining local cas
 
 The last command checks saved runs offline. It exits with a nonzero status while local cases remain missing. Read the counts and each report’s list of unverified cases. Keep raw output private. For a partial run without WebKit, use `-` as the second argument. This cannot qualify a WebKit result.
 
-After diagnosing a failure, rerun just that case with `--case "$id"` in place of `--scope paired`. For a reference case use `--case "$id" --reference-only` in place of `--scope reference`. Use a new file and append its path to the evidence command. The original failure remains in the report. A reference run alone cannot qualify a pair. Discard interrupted streams. Keep different revisions, inventories and host binaries in separate reports.
+After diagnosing a failure, find the case ID and check `missingEngines`. Replace the scope option with the selection below. Keep the original WebKit executable when applicable.
+
+| Missing result | Selection | Host option |
+| --- | --- | --- |
+| Both sides of a pair | `--case "$id"` | Keep `--native` and its path |
+| Rust only | `--case "$id" --native-only` | Keep `--native` and its path |
+| Node only | `--case "$id" --reference-only` | Omit `--native` and its path |
+
+Use a new output file and append its path to the evidence command. The original failure remains in the report. A single-host retry counts toward a pair only if the original completed stream verified the other host. Discard interrupted streams. Keep different revisions, inventories and host binaries in separate reports.
 
 For connection storage on Darwin, build with `cargo test --release --locked -p veritas-storage --lib --no-run --message-format=json`. Use the executable reported for the veritas_storage test target. Run `python3 scripts/rust-reference/connection-capacity-native.py "$TEST_BINARY" 1 "$evidence/one.json"`. Repeat with 10, 100 and recovery, each with a new output name. Use the same idle host for the reference. Keep the raw latency files with the observer output. The optional `--preflight` checks just 12 requests and cannot establish capacity. Follow the [capacity contract](../../../standalone/CAPACITY.md) for the remaining browser, team and planning workloads.
 

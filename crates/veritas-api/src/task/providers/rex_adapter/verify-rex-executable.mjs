@@ -442,7 +442,8 @@ setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]}
     await server.call('agent/monitor', unknown, 409);
     assert.equal(await readFile(opened, 'utf8'), `${fresh.attemptId}\n${unconfirmed.attemptId}\n`,
       'An unknown launch outcome must not run a second command');
-    assert.equal(db(`SELECT window IS NULL AND block IS NULL FROM native_rex_views WHERE attempt='${unconfirmed.attemptId}'`), '1\n');
+    const pending = db(`SELECT window,block FROM native_rex_views WHERE attempt='${unconfirmed.attemptId}'`);
+    assert.match(pending, /^(pending:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\|\1\n$/);
     console.log('Verified Rex session fences, shell-free viewer, concurrent launches, retry before spawn, provisional pane recovery, unknown launch denial, backup exclusion, and revocation.');
   }
 } finally {

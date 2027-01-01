@@ -13,6 +13,17 @@ const UNAVAILABLE: Error =
 // Keep the existing private pane row and archive exclusion. Older readers
 // reject a tagged ID, and only a confirmed (plain UUID) pair reaches a viewer.
 const OPENED: &str = "opened:";
+const PENDING: &str = "pending:";
+
+pub struct RexReservation {
+    attempt: Uuid,
+    identity: Uuid,
+}
+
+pub enum RexLaunchOutcome {
+    Opened(Uuid, Uuid),
+    NotStarted,
+}
 
 pub struct RexView {
     pub attempt: Uuid,
@@ -24,6 +35,7 @@ pub struct RexView {
     pub checkout: String,
     pub pane: Option<(Uuid, Uuid)>,
     pub opened: Option<(Uuid, Uuid)>,
+    pub reservation: Option<RexReservation>,
     pub status: String,
 }
 
@@ -87,6 +99,10 @@ fn read(tx: &rusqlite::Transaction<'_>, attempt: Uuid, now: i64) -> Result<RexVi
     check_task(tx, actor, read_uuid(thread)?, task)?;
     let (pane, opened) = match (window, block) {
         (None, None) => (None, None),
+        (Some(window), Some(block)) if window == block && window.starts_with(PENDING) => {
+            read_uuid(window[PENDING.len()..].to_owned())?;
+            (None, None)
+        }
         (Some(window), Some(block)) => {
             match (window.strip_prefix(OPENED), block.strip_prefix(OPENED)) {
                 (Some(window), Some(block)) => (
@@ -109,15 +125,14 @@ fn read(tx: &rusqlite::Transaction<'_>, attempt: Uuid, now: i64) -> Result<RexVi
         checkout,
         pane,
         opened,
+        reservation: None,
         status: monitor_status(tx, &attempt.to_string(), status)?,
     })
 }
 
 pub enum RexOperation {
     Reserve,
-    RecordOpened(Uuid, Uuid),
     Confirm(Uuid, Uuid),
-    ReleaseUnstarted,
     Read,
 }
 
@@ -147,28 +162,31 @@ impl Store {
         if reference != format!("{:x}", Sha256::digest(attempt.as_bytes())) {
             return Err(UNAVAILABLE);
         }
-        let reserved = matches!(operation, RexOperation::Reserve)
-            && tx.execute(
-                "INSERT OR IGNORE INTO native_rex_views(attempt,terminal_session,checkout)
-             VALUES (?1,?2,?3)",
-                params![attempt, terminal.to_string(), checkout],
-            )? == 1;
-        let mut view = read(&tx, read_uuid(attempt.clone())?, claim.now)?;
+        let attempt_id = read_uuid(attempt.clone())?;
+        let reservation = if matches!(operation, RexOperation::Reserve) {
+            let identity = Uuid::new_v4();
+            let pending = format!("{PENDING}{identity}");
+            let inserted = tx.execute(
+                "INSERT OR IGNORE INTO native_rex_views(attempt,terminal_session,checkout,window,block)
+                 VALUES (?1,?2,?3,?4,?4)",
+                params![attempt, terminal.to_string(), checkout, pending],
+            )?;
+            (inserted == 1).then_some(RexReservation {
+                attempt: attempt_id,
+                identity,
+            })
+        } else {
+            None
+        };
+        let mut view = read(&tx, attempt_id, claim.now)?;
         if view.terminal != terminal || view.checkout != checkout {
             return Err(UNAVAILABLE);
         }
         match operation {
-            RexOperation::Reserve if !reserved && view.pane.is_none() && view.opened.is_none() => {
+            RexOperation::Reserve
+                if reservation.is_none() && view.pane.is_none() && view.opened.is_none() =>
+            {
                 return Err(UNAVAILABLE);
-            }
-            RexOperation::RecordOpened(window, block) => {
-                if tx.execute(
-                    "UPDATE native_rex_views SET window=?1,block=?2 WHERE attempt=?3 AND window IS NULL",
-                    params![format!("{OPENED}{window}"),format!("{OPENED}{block}"),attempt],
-                )? != 1 {
-                    return Err(UNAVAILABLE);
-                }
-                view.opened = Some((window, block));
             }
             RexOperation::Confirm(window, block) if view.pane != Some((window, block)) => {
                 if view.opened != Some((window, block)) {
@@ -181,19 +199,43 @@ impl Store {
                 view.opened = None;
                 view.pane = Some((window, block));
             }
-            RexOperation::ReleaseUnstarted => {
-                let removed = tx.execute(
-                    "DELETE FROM native_rex_views WHERE attempt=?1 AND window IS NULL",
-                    [&attempt],
-                )?;
-                if removed != 1 {
-                    return Err(UNAVAILABLE);
-                }
-            }
             _ => {}
         }
+        view.reservation = reservation;
         tx.commit()?;
         Ok(view)
+    }
+
+    /// Record the original launch outcome even when task or session access
+    /// changed during the host call. A recorded pane still needs confirmation.
+    pub fn provider_rex_launch_outcome(
+        &self,
+        reservation: &RexReservation,
+        outcome: RexLaunchOutcome,
+    ) -> Result<()> {
+        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let attempt = reservation.attempt.to_string();
+        let pending = format!("{PENDING}{}", reservation.identity);
+        let changed = match outcome {
+            RexLaunchOutcome::Opened(window, block) => db.execute(
+                "UPDATE native_rex_views SET window=?3,block=?4
+                 WHERE attempt=?1 AND window=?2 AND block=?2",
+                params![
+                    attempt,
+                    pending,
+                    format!("{OPENED}{window}"),
+                    format!("{OPENED}{block}")
+                ],
+            )?,
+            RexLaunchOutcome::NotStarted => db.execute(
+                "DELETE FROM native_rex_views WHERE attempt=?1 AND window=?2 AND block=?2",
+                params![attempt, pending],
+            )?,
+        };
+        if changed != 1 {
+            return Err(UNAVAILABLE);
+        }
+        Ok(())
     }
 
     pub fn provider_rex_peer(&self, attempt: Uuid, now: i64) -> Result<RexView> {

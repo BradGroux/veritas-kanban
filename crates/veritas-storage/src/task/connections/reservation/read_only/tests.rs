@@ -66,6 +66,237 @@ fn failure(result: Result<Started, TaskError>) -> String {
 }
 
 #[test]
+fn native_round_connection_checks_current_exchange_without_sealing_a_reply() {
+    use crate::task::{Admin, Save};
+
+    for change in [
+        "none",
+        "omitted output",
+        "closed",
+        "edition",
+        "invitation",
+        "access",
+        "registry",
+        "superseded",
+    ] {
+        let (dir, store, workspace, owner, member) = fixture();
+        let write_task = |title: &str, now| {
+            let state = store.preview_state(owner.id).unwrap();
+            store.preview_save(owner.id, &owner.session, now, Save {
+                revision: state.revision,
+                version: state.version,
+                mutation: Uuid::new_v4(),
+                name: "Owner".into(),
+                data: json!({"projects":["launch"],"types":["Work"],"templates":[],"messages":[],"tasks":[{
+                    "id":1,"title":title,"p":0,"s":2,"type":0,"owner":0,"reviewer":1,
+                    "bin":"","date":"","minutes":0,"checks":[["Verify the result",true]],"events":[],"output":"Original result"
+                }]})
+            }).unwrap();
+        };
+        write_task("Review fixture", 90);
+        let registry = dir.path().join("fixture-registry.json");
+        let key = "a".repeat(64);
+        let mut installed = json!({"version":1,"workspace":workspace,"reviewers":[{
+            "profile":{"id":"adapter","identity":"fictional-reviewer","operator":null,
+                       "provider":"Inert","model":"Fixture model","path":"local",
+                       "version":"1","role":"reviewer","qualified":true,"estimateCents":3},
+            "keyHash":key,"expires":240,"evidence":"Fixture only"
+        }]});
+        std::fs::write(&registry, installed.to_string()).unwrap();
+        reviews::with_registry_file(&registry, || {
+            let human = |request: &Value, now| {
+                store
+                    .review_request(
+                        reviews::Access::Session {
+                            actor: member.id,
+                            hash: &member.session,
+                        },
+                        request,
+                        now,
+                    )
+                    .unwrap()
+            };
+            let open = |previous: Value, now| {
+                let mut input = json!({"workspace":workspace,"task":1,"apiVersion":1,"command":"preview",
+                    "mode":"advice","seats":[],"previous":previous,"revision":store.preview_state(owner.id).unwrap().revision,
+                    "question":"Is this result ready?","deadline":170,
+                    "panel":{"ids":["adapter"],"minimum":1,"required":["adapter"],"diversity":"identity"}
+                });
+                if change == "omitted output" {
+                    input["panel"]["omitResult"] = json!(true);
+                }
+                let preview = human(&input, now);
+                input["command"] = json!("open");
+                input["consent"] = preview["consent"].clone();
+                human(&input, now)["id"].clone()
+            };
+            let round = open(Value::Null, 100);
+            let mut direct =
+                json!({"workspace":workspace, "task":1,"round":round,"version":1,"command":"read"});
+            let read = store
+                .review_request(reviews::Access::Reviewer { hash: &key }, &direct, 100)
+                .unwrap();
+            let material = Material {
+                round: id(&read, "round").unwrap(),
+                revision: read["revision"].as_str().unwrap(),
+                question: read["question"].as_str().unwrap(),
+                checks: read["checks"].as_array().unwrap(),
+                output: read["output"].as_str().unwrap(),
+                context: None,
+                deadline: read["deadline"].as_i64().unwrap(),
+            };
+            let mut policy = policy();
+            policy.caller = "fictional-reviewer".into();
+            let created = store
+                .create_read_only_review(workspace, &owner, policy, 100)
+                .unwrap();
+            let scope = Scope {
+                workspace,
+                grant: id(&created, "grantId").unwrap(),
+                generation: created["generation"].as_i64().unwrap(),
+                caller: "fictional-reviewer",
+                owner: &owner,
+            };
+            let reviewer = Reviewer {
+                identity: "fictional-reviewer",
+                ..profile("Fixture model", Uuid::new_v4(), Some(3))
+            };
+            store
+                .control_review_reservation(&scope, Control::Resume, 100)
+                .unwrap();
+            let forged = Material {
+                output: "Forged result",
+                ..material
+            };
+            assert!(
+                store
+                    .preview_read_only_review(&scope, &reviewer, &forged, false, 100)
+                    .is_err()
+            );
+            if change == "omitted output" {
+                assert_eq!(material.output, "");
+                let extra = Material {
+                    context: Some("Original result"),
+                    ..material
+                };
+                assert!(
+                    store
+                        .preview_read_only_review(&scope, &reviewer, &extra, true, 100)
+                        .is_err()
+                );
+            }
+            let preview = ready_preview(
+                store
+                    .preview_read_only_review(&scope, &reviewer, &material, false, 100)
+                    .unwrap(),
+            );
+            assert_eq!(preview.packet["revision"], read["revision"]);
+            assert_eq!(preview.packet["output"], read["output"]);
+            assert!(preview.packet.get("attempt").is_none());
+            let started = store
+                .start_read_only_review(&scope, &reviewer, &material, false, &preview.consent, 101)
+                .unwrap();
+            let job = id(&started.receipt, "id").unwrap();
+            let attempt = started.dispatch.unwrap().attempt;
+            let reopened = Store::open(dir.path()).unwrap();
+            match change {
+                "none" | "omitted output" => {}
+                "closed" => {
+                    human(
+                        &json!({"workspace":workspace,"task":1,"apiVersion":1,"command":"cancel",
+                        "id":round,"reason":"Wait for more evidence"}),
+                        102,
+                    );
+                }
+                "edition" => write_task("Changed evidence", 102),
+                "invitation" => {
+                    reopened.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap().execute(
+                        "UPDATE preview_rounds SET data=json_set(data,'$.invitations.adapter',?1) WHERE workspace=?2 AND id=?3",
+                        params![Uuid::new_v4().to_string(),workspace.to_string(),round.as_str().unwrap()],
+                    ).unwrap();
+                    let updated = ready_preview(
+                        store
+                            .preview_read_only_review(&scope, &reviewer, &material, false, 102)
+                            .unwrap(),
+                    );
+                    assert_ne!(updated.consent, preview.consent);
+                }
+                "access" => {
+                    store
+                        .preview_admin(
+                            owner.id,
+                            &owner.session,
+                            102,
+                            Admin::SetRole {
+                                id: member.id,
+                                role: "viewer".into(),
+                                previous: None,
+                            },
+                        )
+                        .unwrap();
+                }
+                "registry" => {
+                    installed["holds"] =
+                        json!([{"provider":"Inert","identity":"fictional-reviewer"}]);
+                    std::fs::write(&registry, installed.to_string()).unwrap();
+                }
+                "superseded" => {
+                    assert_ne!(open(round.clone(), 102), round);
+                }
+                _ => unreachable!(),
+            }
+            let still_current = matches!(change, "none" | "omitted output");
+            if !still_current {
+                assert!(
+                    store
+                        .start_read_only_review(
+                            &scope,
+                            &reviewer,
+                            &material,
+                            false,
+                            &preview.consent,
+                            103
+                        )
+                        .is_err(),
+                    "{change}"
+                );
+            }
+            let finished = reopened
+                .finish_read_only_review(
+                    &scope,
+                    job,
+                    &reviewer,
+                    attempt,
+                    Outcome::Succeeded("fixture-review"),
+                    103,
+                )
+                .unwrap();
+            if still_current {
+                assert_eq!(finished["status"], "succeeded");
+                direct["command"] = json!("submit");
+                direct["reply"] = json!({"revision":read["revision"],"attempt":read["attempt"],
+                    "body":[{"check":"task-0","finding":"supported","evidence":"Checked the result",
+                        "location":"Summary","observation":"The result matches","uncertainty":"Limited data",
+                        "suggestion":"Repeat the check"}],"elapsedMs":4,"usage":null,"actualCents":null});
+                let sealed = store
+                    .review_request(reviews::Access::Reviewer { hash: &key }, &direct, 104)
+                    .unwrap();
+                assert_ne!(sealed["receipt"], finished["id"]);
+                assert_eq!(
+                    store
+                        .review_request(reviews::Access::Reviewer { hash: &key }, &direct, 105)
+                        .unwrap(),
+                    sealed
+                );
+            } else {
+                assert_eq!(finished["status"], "uncertain", "{change}");
+                assert!(finished["result"].is_null());
+            }
+        });
+    }
+}
+
+#[test]
 fn consent_pins_reviewer_evidence_budget_and_deadline_without_persisting_packet() {
     let (directory, store, workspace, owner, _) = fixture();
     let created = store

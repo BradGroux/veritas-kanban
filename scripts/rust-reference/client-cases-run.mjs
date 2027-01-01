@@ -223,13 +223,16 @@ async function main() {
   const { values } = parseArgs({ options: {
     native: { type: 'string' }, webkit: { type: 'string' }, case: { type: 'string', multiple: true },
     scope: { type: 'string' }, output: { type: 'string' }, timeout: { type: 'string', default: '180000' },
-    slides: { type: 'string' }, 'reference-only': { type: 'boolean' },
+    slides: { type: 'string' }, 'reference-only': { type: 'boolean' }, 'native-only': { type: 'boolean' },
   } });
   if (!isAbsolute(values.output ?? '') || (!values.case?.length && !values.scope) || (values.case?.length && values.scope)) {
     throw Error('Use --native ABSOLUTE_VK --output NEW_ABSOLUTE_JSON with --case EXACT_ID or --scope paired|reference.');
   }
   if (values.scope && !['paired', 'reference'].includes(values.scope)) throw Error('Choose paired or reference scope.');
   const referenceOnly = values['reference-only'];
+  const nativeOnly = values['native-only'];
+  if (nativeOnly && (values.scope || referenceOnly || !values.native))
+    throw Error('Use --native-only with --native and explicit --case values.');
   if (referenceOnly && (values.scope || values.native)) {
     throw Error('Use --reference-only with explicit --case values and no --native.');
   }
@@ -270,7 +273,9 @@ async function main() {
     handle = await fs.open(values.output, 'wx', 0o600);
     if (values.slides) await fs.mkdir(values.slides, { mode: 0o700 });
     await handle.write(JSON.stringify({ event: 'start', inventoryId: report.inventoryId, revision, clean,
-      nativeSha256, webkitSha256, scope: values.scope ?? (referenceOnly ? 'selected-reference' : 'selected'), selected: selected.map(row => row.id) }) + '\n');
+      nativeSha256, webkitSha256, scope: values.scope ??
+        (referenceOnly ? 'selected-reference' : nativeOnly ? 'selected-native' : 'selected'),
+      selected: selected.map(row => row.id) }) + '\n');
     for (const row of selected) {
       if (process.exitCode === 130) break;
       const runs = [];
@@ -278,7 +283,7 @@ async function main() {
         runs.push({ result: 'blocked', reason: 'Supply a local --webkit executable.' });
       } else {
         const engine = row.profile === 'webkit' ? webkit : null;
-        runs.push(await one(row, 'reference', runRoot, native, engine, timeout, values.slides));
+        if (!nativeOnly) runs.push(await one(row, 'reference', runRoot, native, engine, timeout, values.slides));
         if (native && process.exitCode !== 130) runs.push(await one(row, 'native', runRoot, native, engine, timeout, values.slides));
       }
       const result = runs.every(run => run.result === 'pass') ? 'pass' : 'unverified';

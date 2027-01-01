@@ -547,7 +547,7 @@ pub(super) async fn browser(
             .await
         }
     };
-    use storage::RexOperation;
+    use storage::{RexLaunchOutcome, RexOperation};
     let mut view = db(if opening {
         RexOperation::Reserve
     } else {
@@ -555,18 +555,25 @@ pub(super) async fn browser(
     })
     .await?;
     if opening {
-        if view.pane.is_none() && view.opened.is_none() {
-            let (window, block) = match host.open(terminal, view.attempt).await {
-                Ok(pane) => pane,
+        let (window, block) = if let Some(reservation) = view.reservation.take() {
+            let store = preview.store.clone();
+            let record = |outcome| {
+                provider_db(move || store.provider_rex_launch_outcome(&reservation, outcome))
+            };
+            match host.open(terminal, view.attempt).await {
+                Ok((window, block)) => {
+                    record(RexLaunchOutcome::Opened(window, block)).await?;
+                    (window, block)
+                }
                 Err(LaunchFailure::NotStarted) => {
-                    db(RexOperation::ReleaseUnstarted).await?;
+                    record(RexLaunchOutcome::NotStarted).await?;
                     return Err(UNAVAILABLE_VIEW);
                 }
                 Err(LaunchFailure::Unknown) => return Err(UNAVAILABLE_VIEW),
-            };
-            view = db(RexOperation::RecordOpened(window, block)).await?;
-        }
-        let (window, block) = view.pane.or(view.opened).ok_or(UNAVAILABLE_VIEW)?;
+            }
+        } else {
+            view.pane.or(view.opened).ok_or(UNAVAILABLE_VIEW)?
+        };
         host.inspect(terminal, Some((window, block)))
             .await
             .map_err(|_| UNAVAILABLE_VIEW)?;

@@ -3,6 +3,7 @@
 //! The storage layer does not resolve destinations or make model calls.
 
 use super::*;
+use crate::task::reviews;
 
 const LIMIT: usize = 12_000;
 const MANUAL: &str =
@@ -88,7 +89,7 @@ fn check_profile(profile: &Reviewer<'_>, grant: &Grant) -> bool {
             .is_none_or(|cents| (0..=MAX_NUMBER).contains(&cents))
 }
 
-fn packet(material: &Material<'_>, include_context: bool) -> Result<Value, TaskError> {
+fn packet(material: &Material<'_>, omit_output: bool) -> Result<Value, TaskError> {
     if material.round.is_nil()
         || !(1..=200).contains(&material.checks.len())
         || !(1..=MAX_NUMBER).contains(&material.deadline)
@@ -105,18 +106,38 @@ fn packet(material: &Material<'_>, include_context: bool) -> Result<Value, TaskE
             }))
         })
         .collect::<Result<_, TaskError>>()?;
-    let mut output = json!({
+    Ok(json!({
         "round":material.round,
         "revision":bounded_text(material.revision,LIMIT)?,
         "question":bounded_text(material.question,LIMIT)?,
         "checks":checks,
-        "output":bounded_text(material.output,LIMIT)?,
+        "output":if omit_output && material.output.is_empty() { "" } else { bounded_text(material.output,LIMIT)? },
         "deadline":material.deadline,
-    });
-    if include_context && let Some(context) = material.context {
-        output["context"] = json!(bounded_text(context, LIMIT)?);
-    }
-    Ok(output)
+    }))
+}
+
+struct Incoming {
+    grant: Grant,
+    preview: Preview,
+    native: Value,
+}
+
+fn native_binding(
+    tx: &Transaction<'_>,
+    scope: &Scope<'_>,
+    grant: &Grant,
+    profile: &Reviewer<'_>,
+    round: Uuid,
+    now: i64,
+) -> Result<Option<reviews::ReadBinding>, TaskError> {
+    reviews::read_binding(
+        tx,
+        scope.workspace,
+        safe_number(&grant.policy.project)?,
+        round,
+        (profile.identity, profile.model, profile.estimate_cents),
+        now,
+    )
 }
 
 fn incoming(
@@ -126,7 +147,7 @@ fn incoming(
     material: &Material<'_>,
     include_context: bool,
     now: i64,
-) -> Result<(Grant, Preview), TaskError> {
+) -> Result<Incoming, TaskError> {
     let grant = selected(tx, scope, now)?;
     if grant.policy.action != READ_ONLY_ACTION
         || grant.policy.approval
@@ -136,28 +157,58 @@ fn incoming(
         || paused(tx)?
         || grant.policy.expires <= now
     {
-        return Ok((grant, Preview::Manual(MANUAL)));
+        return Ok(Incoming {
+            grant,
+            preview: Preview::Manual(MANUAL),
+            native: Value::Null,
+        });
     }
     check_project(tx, safe_number(&grant.policy.project)?)?;
-    let packet = packet(material, include_context)?;
+    let bound = native_binding(tx, scope, &grant, profile, material.round, now)?;
+    let omit_output = bound
+        .as_ref()
+        .is_some_and(|bound| bound.packet["output"] == "");
+    let mut packet = packet(material, omit_output)?;
+    let native = if let Some(bound) = bound {
+        if bound.packet != packet {
+            return Err(conflict(CHANGED));
+        }
+        json!({"round":material.round,"proof":bound.proof})
+    } else {
+        Value::Null
+    };
+    if include_context && let Some(context) = material.context {
+        if omit_output {
+            return Err(conflict(CHANGED));
+        }
+        packet["context"] = json!(bounded_text(context, LIMIT)?);
+    }
     if packet.to_string().encode_utf16().count() > LIMIT {
-        return Ok((grant, Preview::Manual(TOO_LARGE)));
+        return Ok(Incoming {
+            grant,
+            preview: Preview::Manual(TOO_LARGE),
+            native,
+        });
     }
     let deadline = material.deadline.min(grant.policy.expires);
-    let consent = local_worker::hash(&json!([
-        scope.workspace,
-        grant.id,
-        grant.generation,
-        grant.policy.project,
-        grant.policy.edition,
-        browser(tx, scope.owner)?,
-        reviewer_fingerprint(profile),
-        packet,
-        include_context,
-        deadline,
-        grant.policy.max_millis,
-        grant.policy.max_cents,
-    ]));
+    let mut binding = vec![
+        json!(scope.workspace),
+        json!(grant.id),
+        json!(grant.generation),
+        json!(grant.policy.project),
+        json!(grant.policy.edition),
+        json!(browser(tx, scope.owner)?),
+        json!(reviewer_fingerprint(profile)),
+        packet.clone(),
+        json!(include_context),
+        json!(deadline),
+        json!(grant.policy.max_millis),
+        json!(grant.policy.max_cents),
+    ];
+    if !native.is_null() {
+        binding.push(native.clone());
+    }
+    let consent = local_worker::hash(&json!(binding));
     let review = Review {
         model: profile.model.to_owned(),
         packet,
@@ -167,7 +218,11 @@ fn incoming(
         estimate_cents: profile.estimate_cents,
         limit_cents: grant.policy.max_cents,
     };
-    Ok((grant, Preview::Ready(review)))
+    Ok(Incoming {
+        grant,
+        preview: Preview::Ready(review),
+        native,
+    })
 }
 
 impl Store {
@@ -202,8 +257,7 @@ impl Store {
     ) -> Result<Preview, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let tx = db.transaction()?;
-        let (_, preview) = incoming(&tx, scope, profile, material, include_context, now)?;
-        Ok(preview)
+        Ok(incoming(&tx, scope, profile, material, include_context, now)?.preview)
     }
 
     /// Re-read the exact current destination and material, then reserve the
@@ -219,7 +273,11 @@ impl Store {
     ) -> Result<Started, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let (grant, preview) = incoming(&tx, scope, profile, material, include_context, now)?;
+        let Incoming {
+            grant,
+            preview,
+            native,
+        } = incoming(&tx, scope, profile, material, include_context, now)?;
         let Preview::Ready(review) = preview else {
             return Err(conflict(CHANGED));
         };
@@ -254,6 +312,7 @@ impl Store {
         let request = json!({
             "key":key,"project":grant.policy.project,"action":READ_ONLY_ACTION,
             "edition":grant.policy.edition,"fields":fields,"reviewer":reviewer_fingerprint(profile),
+            "nativeRound":native,
         });
         let receipt = runs::record_reservation(
             &tx,
@@ -303,6 +362,7 @@ impl Store {
         expire(&tx, now)?;
         let outcome = if check_profile(profile, &grant)
             && prior.request["reviewer"] == reviewer_fingerprint(profile)
+            && current(&tx, scope, &grant, profile, &prior.request, now)?
         {
             outcome
         } else {
@@ -312,6 +372,29 @@ impl Store {
         let receipt = runs::job(&tx, grant.id, job)?.receipt;
         tx.commit()?;
         Ok(receipt)
+    }
+}
+
+fn current(
+    tx: &Transaction<'_>,
+    scope: &Scope<'_>,
+    grant: &Grant,
+    profile: &Reviewer<'_>,
+    request: &Value,
+    now: i64,
+) -> Result<bool, TaskError> {
+    let Some(native) = request.get("nativeRound") else {
+        // Older receipts did not record whether the work used a native round.
+        return Ok(false);
+    };
+    if native.is_null() {
+        return Ok(true);
+    }
+    let round = id(native, "round")?;
+    match native_binding(tx, scope, grant, profile, round, now) {
+        Ok(Some(bound)) => Ok(native["proof"] == bound.proof),
+        Ok(None) | Err(TaskError::Denied(_) | TaskError::Board(403 | 409, _)) => Ok(false),
+        Err(error) => Err(error),
     }
 }
 

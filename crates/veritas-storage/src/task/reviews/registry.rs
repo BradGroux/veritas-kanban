@@ -121,9 +121,32 @@ fn read(path: &Path, workspace: &str, now: i64) -> Option<Vec<Entry>> {
     Some(file.reviewers)
 }
 pub(super) fn entries(workspace: &str, now: i64) -> Vec<Entry> {
+    #[cfg(test)]
+    if let Some(entries) =
+        TEST_FILE.with(|file| file.borrow().as_ref().map(|p| read(p, workspace, now)))
+    {
+        return entries.unwrap_or_default();
+    }
     std::env::var_os("VERITAS_REVIEWERS")
         .and_then(|p| read(Path::new(&p), workspace, now))
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_FILE: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub(in crate::task) fn with_file<R>(path: &Path, run: impl FnOnce() -> R) -> R {
+    struct Restore(Option<std::path::PathBuf>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            TEST_FILE.with(|file| file.replace(self.0.take()));
+        }
+    }
+    let _restore = Restore(TEST_FILE.with(|file| file.replace(Some(path.to_owned()))));
+    run()
 }
 
 #[cfg(test)]
