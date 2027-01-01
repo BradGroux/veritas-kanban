@@ -112,6 +112,7 @@ impl Store {
 pub struct Dispatch {
     pub id: String,
     pub revision: i64,
+    pub deadline_ms: i64,
     pub instructions: String,
     pub input: String,
 }
@@ -156,13 +157,15 @@ impl Store {
             .map(str::to_owned)
             .unwrap_or_else(|| source.to_string());
         r["status"] = json!("dispatching");
-        r["checkAfter"] = json!(now + 120000);
+        let deadline_ms = (now + 120_000).min(number(&r["run"]["started"])? + HOUR);
+        r["checkAfter"] = json!(deadline_ms);
         log(&mut r, now, "Workspace model request started")?;
         save(&tx, &mut r, true)?;
         tx.commit()?;
         Ok(Some(Dispatch {
             id: text(&r["id"])?.to_owned(),
             revision: number(&r["revision"])?,
+            deadline_ms,
             instructions,
             input,
         }))
@@ -188,10 +191,17 @@ impl Store {
                 "cancelled",
                 "Access changed before the reply was saved",
             )?;
-        } else if let Some(reply) = reply
-            .map(str::trim)
-            .filter(|v| !v.is_empty() && now < r["checkAfter"].as_i64().unwrap_or(0))
+        } else if now >= number(&r["checkAfter"])?
+            || now >= number(&r["run"]["started"])? + HOUR
+            || now < number(&r["run"]["updated"])?
         {
+            stop(
+                &mut r,
+                now,
+                "uncertain",
+                "Outside the workflow reply window. No automatic retry.",
+            )?;
+        } else if let Some(reply) = reply.map(str::trim).filter(|v| !v.is_empty()) {
             let reply: String = reply.chars().take(12000).collect();
             advance(&mut r, "run", now, Some(&reply))?;
             log(&mut r, now, "Workspace model reply saved")?;

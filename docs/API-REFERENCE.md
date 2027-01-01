@@ -170,7 +170,7 @@ Send the current `workspace` to `workflow/runs`. Use `action: "list"` with the w
 
 ### Record an uncertain workflow outcome
 
-On the Rust server, an owner or administrator can record whether the provider processed a request after VERITAS lost its reply. First list the runs with `workflow/runs` and check the provider’s receipt against the run. Keep the receipt private. If the evidence is inconclusive, leave the run unchanged.
+On the Rust server, an owner or administrator can record whether the provider processed a request after VERITAS lost its reply or the reply arrived too late. The reply window closes at the earlier of the run’s one-hour deadline and two minutes after dispatch reservation. Transport timeouts can end the request sooner. First list the runs with `workflow/runs` and check the provider’s receipt against the run. Keep the receipt private. If the evidence is inconclusive, leave the run unchanged.
 
 Send `action` set to `reconcile` to `POST /api/workflow/runs` with the current `workspace`, run `id`, `revision`, `outcome` and `evidenceSha256`. Use `processed` or `notProcessed` for the outcome and the 64 lowercase hexadecimal digits of the receipt’s SHA-256 digest for the evidence. VERITAS records the operator’s statement. It cannot verify the provider’s records independently.
 

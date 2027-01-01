@@ -356,3 +356,49 @@ fn workflow_uncertain_receipt_reconciles_once_without_sending_or_finishing() {
         assert_eq!(f.current(112), saved);
     }
 }
+
+#[test]
+fn workflow_dispatch_observes_remaining_run_time() {
+    let deadline = 100 + 3_600_000;
+    for (offset, tick_first) in [(-1, false), (0, false), (1, true)] {
+        let f = Fixture::new(true);
+        f.run(&f.request, 2).unwrap();
+        f.store.workflow_tick(100).unwrap();
+        let job = f
+            .store
+            .workflow_claim(deadline - 500, Some("fixture"), 1)
+            .unwrap()
+            .unwrap();
+        let reopened = Store::open(f.dir.path()).unwrap();
+        let (raw, due) = snapshot(&reopened, false);
+        let pending: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(job.deadline_ms, deadline);
+        assert_eq!(due, deadline);
+        assert_eq!(pending["checkAfter"], deadline);
+        assert_eq!(reopened.workflow_tick(deadline - 1).unwrap(), 0);
+        if tick_first {
+            assert_eq!(reopened.workflow_tick(deadline).unwrap(), 1);
+        }
+        assert_eq!(
+            reopened
+                .workflow_reply(deadline + offset, &job, Some("Only on time"))
+                .unwrap(),
+            !tick_first
+        );
+        let (raw, _) = snapshot(&reopened, false);
+        let saved: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(
+            saved["status"],
+            if offset < 0 { "complete" } else { "uncertain" }
+        );
+        assert_eq!(raw.contains("Only on time"), offset < 0);
+        assert_eq!(raw.contains("Workspace model reply saved"), offset < 0);
+        assert_eq!(raw.matches("Workspace model request started").count(), 1);
+        assert!(
+            reopened
+                .workflow_claim(deadline + 2, Some("fixture"), 2)
+                .unwrap()
+                .is_none()
+        );
+    }
+}

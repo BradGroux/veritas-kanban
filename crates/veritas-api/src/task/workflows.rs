@@ -38,10 +38,15 @@ async fn dispatch(store: Store, service: providers::Service) -> Result<(), ApiEr
             job.instructions, job.input
         ),
     };
-    let reply = endpoint
-        .complete(&[message], Duration::from_secs(90))
-        .await
-        .ok();
+    // Claiming can wait on a database writer. Check the remaining time again
+    // before handing the request to the provider, outside the transaction.
+    let remaining = job.deadline_ms.saturating_sub(now());
+    let reply = if remaining > 0 {
+        let timeout = Duration::from_millis(remaining as u64).min(Duration::from_secs(90));
+        endpoint.complete(&[message], timeout).await.ok()
+    } else {
+        None
+    };
     database(move || store.workflow_reply(now(), &job, reply.as_deref())).await?;
     Ok(())
 }
