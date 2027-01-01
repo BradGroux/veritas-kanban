@@ -15,7 +15,7 @@ The body digest uses UTF-8 before the appended Rust notes. Zero registered check
 | [Later workstreams](../workstream-criteria.json) | 171 planning, 42 guide and recording, and 118 connection checks. Retain 106 children, 200 blocker links and 66 parent entries, including 57 tracking entries. |
 | [Rust](BACKLOG.md) | 24 children, 72 child criteria and three parent checks. Keep the documentation task separate from runtime acceptance. |
 
-After adding [the parent](https://github.com/BradGroux/veritas-kanban/issues/2605), its children and [the planning issue](https://github.com/BradGroux/veritas-kanban/issues/2606), the milestone contains 272 issues and 117 PRs. The verified graph has 438 blocking links and 130 child links. All 377 earlier blockers remain. The 61 additional links comprise 58 between Rust tasks, RS23 blocking the parent and the parent blocking both readiness and the hold. No dependency cycle was found. RS22 must extend the validator. The current validator cannot enforce the new register by itself.
+After adding [the parent](https://github.com/BradGroux/veritas-kanban/issues/2605), its children and [the planning issue](https://github.com/BradGroux/veritas-kanban/issues/2606), the milestone contains 272 issues and 117 PRs. The verified graph has 438 blocking links and 130 child links. All 377 earlier blockers remain. The 61 additional links comprise 58 between Rust tasks, RS23 blocking the parent and the parent blocking both readiness and the hold. No dependency cycle was found. The original validator alone could not enforce the Rust register. Run the [RS22 checks](release/README.md) alongside the original checks. A passing offline preflight still requires live review and owner acceptance.
 
 ## Work to consolidate
 

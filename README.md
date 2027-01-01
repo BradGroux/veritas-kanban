@@ -14,9 +14,9 @@ The demos below show an earlier version of VERITAS 7. For the new planning, guid
 
 **What happens when two repositories both have issue #42?** Sam imports the API and web tickets, previews the same export to check for duplicates, and sends the results to Eli for review.
 
-![Two GitHub issues become separate tasks. A repeat import detects both duplicates. Eli reviews the checks and approves the work.](docs/v7/demos/github-review.gif)
+The repeat import flags both duplicates. Eli reviews the checks and approves the work.
 
-[Watch the captioned demo](docs/v7/demos/github-review.mp4) · [Try it with the same GitHub export](docs/v7/demos/README.md#review-a-github-import)
+[Watch the captioned demo](docs/v7/demos/github-review.mp4) · [Open the looping GitHub review GIF](docs/v7/demos/github-review.gif) · [Try it with the same GitHub export](docs/v7/demos/README.md#review-a-github-import)
 
 **7.0 is on hold.** You can build the native preview from this checkout to try it with disposable data. Keep your existing installation and backups. See the [release plan](docs/v7/rust/README.md) for what still needs verification.
 
@@ -104,7 +104,7 @@ In a second terminal, run `curl --fail http://127.0.0.1:7030/health`. Expect `st
 4. Refresh, open **Search** and enter the task title. Open the result and check that its status is **Done**.
 5. Open **Settings → Access**. Wait for **Ready to reopen offline**. Bookmark the [personal board](http://127.0.0.1:7030/?personal) in this browser.
 
-![Pressing N to start a task, then saving and completing it](docs/v7/demos/first-task.gif)
+[Watch the first task video](docs/v7/demos/first-task.mp4) · [Open the looping first task GIF](docs/v7/demos/first-task.gif)
 
 **Keep your board safe.** [Download and rehearse a personal backup](standalone/README.md#recover-a-personal-board) before changing devices. Browser data belongs to this profile and address. Changing the port or switching to localhost can make the board look empty. Clearing site data can erase it. [Troubleshoot a missing board](docs/TROUBLESHOOTING.md).
 
@@ -225,7 +225,7 @@ flowchart TD
 
 Open **Library → Skills → New skill → Start with an example**. Choose **Save skill**, then **Read skill** to see the example’s instructions and tests.
 
-![Opening the New skill menu, saving the example and inspecting the skill](docs/v7/demos/skills.gif)
+[Watch the skill walkthrough](docs/v7/demos/skills.mp4) · [Open the looping skill GIF](docs/v7/demos/skills.gif)
 
 Expand **Preview SKILL.md** to inspect the Markdown, then choose **Download SKILL.md**. Share linked references separately. A skill supplies instructions. An action describes an operation and its limits. Adding either to the Library grants no service access.
 

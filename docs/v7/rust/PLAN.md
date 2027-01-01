@@ -22,9 +22,9 @@ The initial planning range is **27–46 person-weeks** for Rust conversion and q
 
 ### RS02 reforecast
 
-The first [task comparison](NATIVE.md#compare-a-task-edit-in-chrome) matched about five minutes after the RS01 commit on the local development clock, with parallel implementation and fixture work. This measures elapsed time for the narrow proof, not labor or a rate for the remaining features. The reference UI and service fixtures were reusable. The setup response still needs recovery, and review found an omitted private draft even though save receipts matched.
+The first [task comparison](NATIVE.md#compare-a-task-edit-in-chrome) matched about five minutes after the RS01 commit on the local development clock, with parallel implementation and fixture work. This measures elapsed time for the narrow proof, not labor or a rate for the remaining features. The reference UI and service fixtures were reusable. The initial setup response omitted recovery. Review also found an omitted private draft even though save receipts matched. The [updated comparison](NATIVE.md#compare-a-task-edit-in-chrome) now checks the one-use recovery key and the losing draft.
 
-Budget **25–42 person-weeks remaining** for the conversion and qualification tracks after the foundation milestone. This subtracts the original foundation allocation only. Keep the remaining ranges until RS03 and RS04 demonstrate snapshot compatibility, failure recovery and multi-user access. Reassess at that point using the count of remaining behaviors and observed porting effort. Unfinished product work, signing availability and live provider access remain separate scheduling risks.
+The RS02 estimate was **25–42 person-weeks remaining** for conversion and qualification. It subtracted the original foundation allocation only. For a new forecast, use the RS03 and RS04 evidence for snapshot compatibility, failure recovery and multi-user access together with remaining behaviors and observed porting effort. Unfinished product work, signing availability and live provider access remain separate scheduling risks.
 
 ## Build boundaries
 

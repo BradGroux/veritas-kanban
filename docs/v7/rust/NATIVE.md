@@ -59,7 +59,7 @@ node scripts/rust-reference/task-edit.mjs "$results/task.json" "$PWD/target/debu
 
 The script sets up one owner through the API in each isolated service. It opens the existing UI, saves the starter board, drafts and creates a task, edits its title and submits competing changes from two tabs. The browser receives the conflict and downloads the losing draft. The test withholds the winning response, confirms the committed state, kills the service and restarts on the same port. Retry must send the original bytes and return the original receipt. Expect one task, three history entries, revision and version 5, one reconnect revision notification and no second update. Either title can win. The report preserves the observed winner and compares each outcome by role.
 
-This proves a narrow path. The first native setup response omitted recovery. The updated comparison requires a one-use key from both services. Personal boards, complete field validation, other product routes, migrations and installed channels still need their own checks. The preview accepts a subset of fields and cannot safely round-trip a real workspace.
+This proves a narrow path. The first native setup response omitted recovery. The updated comparison requires a one-use key from both services. Personal boards, complete field validation, other product routes, migrations and installed channels still need their own checks. The first RS02 preview accepted only a subset of fields. Use disposable workspaces until migration and rollback checks cover the entire candidate.
 
 ### First local comparison
 
