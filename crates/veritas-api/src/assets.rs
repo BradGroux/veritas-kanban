@@ -70,7 +70,8 @@ pub async fn headers(request: Request, next: Next) -> Response {
         && request.method() == Method::GET
         && (path == PERSONAL_PAGE || (path == "/" && super::legacy::personal(request.uri())));
     let reference_route = (path.starts_with("/api/") && !path.starts_with("/api/native/"))
-        || path.starts_with("/live/");
+        || path.starts_with("/live/")
+        || path == "/chat/oauth/google";
     let mut response = next.run(request).await;
     if reference_route {
         response.headers_mut().remove(header::ALLOW);

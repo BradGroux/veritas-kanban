@@ -118,11 +118,12 @@ async function prepareOffline() {
     }
     if (!matches(registration)) return stopped();
     registration.addEventListener("updatefound", () => watch(registration.installing));
-    watch(registration.installing || registration.waiting || registration.active);
+    // An active worker can be the previous edition. Let the update check
+    // select any replacement before announcing that this edition is ready.
     if (reusable && registration.active && !registration.installing && !registration.waiting) {
       await registration.update();
-      watch(registration.installing || registration.waiting || registration.active);
     }
+    watch(registration.installing || registration.waiting || registration.active);
   } catch {
     if (matches(registration) && registration.active && !retried) status(retryHelp, retry);
     else stopped();

@@ -13,6 +13,7 @@ pub(super) fn routes() -> Router<Preview> {
 
 pub(super) fn start(preview: Preview) {
     let workspace = Arc::downgrade(&preview.workspace);
+    let providers = preview.providers;
     let store = preview.store;
     let commits = preview.commits;
     tokio::spawn(async move {
@@ -30,7 +31,8 @@ pub(super) fn start(preview: Preview) {
             let result = match result {
                 Ok(_) => {
                     let store = store.clone();
-                    database(move || store.run_recurring(now())).await
+                    let routes = providers.engines(false);
+                    database(move || store.run_recurring(now(), &routes)).await
                 }
                 Err(error) => Err(error),
             };
@@ -72,10 +74,15 @@ async fn write(
     let workspace = validate_request(&preview, &headers).await?;
     let request = input(body, workspace, SETTINGS_BYTES)?;
     let (actor, hash) = authorize_session(&preview, &headers, workspace, false).await?;
+    let routes = if recurring && !remote(&preview, &headers) {
+        preview.providers.engines(false)
+    } else {
+        Vec::new()
+    };
     let store = preview.store.clone();
     let result = tokio::task::spawn_blocking(move || {
         if recurring {
-            store.configure_recurring(actor.id, &hash, now(), &request)?;
+            store.configure_recurring(actor.id, &hash, now(), &request, &routes)?;
             Ok(json!({"changed":true}))
         } else {
             store.transfer_settings(actor.id, &hash, now(), &request)

@@ -217,6 +217,16 @@ class AuthorizedCollectorTest(unittest.TestCase):
             self.assertEqual(unknown, "/api/connections/caller/v2/discover")
             self.assertEqual(headers, {"X-Veritas-Caller": "fixture-caller"})
 
+    def test_live_headers_require_the_documented_cache_policy_only(self):
+        matches = MODULE["live_headers_match"]
+        ref = {"status": 101, "websocketUpgrade": True}
+        def compare(**headers):
+            return matches({"node": (ref, {}, None), "native": ({**ref, **headers}, {}, None)})
+        self.assertTrue(compare(**{"Cache-Control": "no-store"}))
+        self.assertFalse(compare())
+        self.assertFalse(compare(**{"Cache-Control": "public"}))
+        self.assertFalse(compare(**{"Cache-Control": "no-store", "websocketUpgrade": False}))
+
     def test_wire_comparison_keeps_meaningful_errors(self):
         shape = MODULE["wire_shape"]
         one = ({"status": 403, "error": "Fixture one"}, {}, None)

@@ -208,6 +208,30 @@ pub fn configure(
     now: i64,
     id: Uuid,
 ) -> Result<(), BoardError> {
+    configure_with_agents(board, command, actor, now, id, &[])
+}
+
+fn assignment_limit(
+    board: &Value,
+    rule: &Value,
+    routes: &[String],
+    additions: &[Value],
+) -> Option<&'static str> {
+    let engine = rule.get("executor")?.as_str().unwrap_or_default();
+    if !matches!(engine, "Veritas" | "My harness") || !routes.iter().any(|route| route == engine) {
+        return Some("Agent unavailable");
+    }
+    crate::board::helper_limit(board, &json!({"p":rule["project"]}), engine, additions)
+}
+
+pub fn configure_with_agents(
+    board: &mut Value,
+    command: &Value,
+    actor: i64,
+    now: i64,
+    id: Uuid,
+    routes: &[String],
+) -> Result<(), BoardError> {
     if command["action"] == "add" {
         if row(&board["recurring"]).len() >= 50 {
             return Err(invalid("Remove an unused schedule first."));
@@ -247,8 +271,8 @@ pub fn configure(
         if !available(board, &rule) {
             return Err(invalid("Choose an active project."));
         }
-        if rule.get("executor").is_some() {
-            return Err(invalid("Agent unavailable"));
+        if let Some(reason) = assignment_limit(board, &rule, routes, &[]) {
+            return Err(invalid(reason));
         }
         if rule["kind"] != "queue" {
             let next = range(&rule, "next", now);
@@ -293,8 +317,8 @@ pub fn configure(
             if now >= end || rule["budget"] == 0 {
                 return Err(invalid("This schedule has ended. Add a new schedule."));
             }
-            if rule.get("executor").is_some() {
-                return Err(invalid("Agent unavailable"));
+            if let Some(reason) = assignment_limit(board, rule, routes, &[]) {
+                return Err(invalid(reason));
             }
             let next = if rule["kind"] == "queue" {
                 None
@@ -338,7 +362,13 @@ fn remember(rule: &mut Value, due: i64, result: &str) {
     rule["receipt"] = json!({"due":due,"result":result});
 }
 
-fn scheduled(rule: &mut Value, now: i64, tasks: &[Value], next_id: i64) -> bool {
+fn scheduled(
+    rule: &mut Value,
+    now: i64,
+    tasks: &[Value],
+    next_id: i64,
+    limit: Option<&str>,
+) -> bool {
     let due = range(rule, "next", MAX_DATE);
     let budget = number(&rule["budget"], 0, 10_000);
     let end = range(rule, "until", MAX_DATE);
@@ -359,8 +389,8 @@ fn scheduled(rule: &mut Value, now: i64, tasks: &[Value], next_id: i64) -> bool 
         );
         return false;
     }
-    if rule.get("executor").is_some() {
-        remember(rule, due, "Skipped · Agent unavailable");
+    if let Some(reason) = limit {
+        remember(rule, due, &format!("Skipped · {reason}"));
         return false;
     }
     let creates = matches!(rule["kind"].as_str(), Some("task" | "update"));
@@ -384,7 +414,13 @@ fn scheduled(rule: &mut Value, now: i64, tasks: &[Value], next_id: i64) -> bool 
             rule["paused"] = json!(true);
         }
     }
-    if creates {
+    if let Some(engine) = rule["executor"].as_str() {
+        remember(
+            rule,
+            due,
+            &format!("Assigned VK-{next_id} to {engine} · Start manually"),
+        );
+    } else if creates {
         remember(rule, due, &format!("Created task {next_id}"));
     } else {
         remember(rule, due, "Posted report");
@@ -395,6 +431,15 @@ fn scheduled(rule: &mut Value, now: i64, tasks: &[Value], next_id: i64) -> bool 
 /// Run each due schedule once against a shared snapshot. An immediate duplicate
 /// tick sees advanced times and latched queue thresholds and performs no work.
 pub fn run_due(board: &mut Value, roles: &[String], now: i64) -> Result<bool, BoardError> {
+    run_due_with_agents(board, roles, now, &[])
+}
+
+pub fn run_due_with_agents(
+    board: &mut Value,
+    roles: &[String],
+    now: i64,
+    routes: &[String],
+) -> Result<bool, BoardError> {
     let prior = row(&board["recurring"]);
     if prior.is_empty() {
         return Ok(false);
@@ -444,7 +489,15 @@ pub fn run_due(board: &mut Value, roles: &[String], now: i64) -> Result<bool, Bo
             }
             let details = format!("{} · {} waiting", STAGES[stage], counts[stage]);
             remember(rule, now, &details);
-        } else if range(rule, "next", MAX_DATE) > now || !scheduled(rule, now, tasks, next_id + 1) {
+        } else if range(rule, "next", MAX_DATE) > now
+            || !scheduled(
+                rule,
+                now,
+                tasks,
+                next_id + 1,
+                assignment_limit(board, rule, routes, &additions),
+            )
+        {
             continue;
         }
         if matches!(kind.as_str(), "task" | "update") {
@@ -458,6 +511,9 @@ pub fn run_due(board: &mut Value, roles: &[String], now: i64) -> Result<bool, Bo
                 "checks":[],"desc":"","output":"",
                 "events":[[rule["actor"],format!("Created by schedule · {}", rule["title"].as_str().unwrap_or("")),at,"activity"]]
             });
+            if let Some(engine) = rule.get("executor") {
+                task["executor"] = engine.clone();
+            }
             if kind == "update" {
                 output::report(&mut task, rule, tasks, counts, now, &scope)?;
             }

@@ -170,33 +170,42 @@ fn available(board: &Value, task: &Value, engine: &str) -> bool {
     {
         return false;
     }
-    let Some(profile) = rows(&board["helperProfiles"])
+    helper_limit(board, task, engine, &[]).is_none()
+}
+
+pub(crate) fn helper_limit(
+    board: &Value,
+    task: &Value,
+    engine: &str,
+    additions: &[Value],
+) -> Option<&'static str> {
+    let profile = rows(&board["helperProfiles"])
         .iter()
-        .find(|profile| profile["project"] == task["p"] && profile["key"] == engine)
-    else {
-        return true;
-    };
-    if profile["suspended"] == true || profile["budgetHold"] == true {
-        return false;
+        .find(|profile| profile["project"] == task["p"] && profile["key"] == engine)?;
+    if profile["suspended"] == true {
+        return Some("Suspended in this project");
     }
     let limit = profile["maxOpen"].as_u64().unwrap_or(0);
-    if limit == 0 || rows(&board["archived"]).contains(&task["p"]) {
-        return true;
+    if limit > 0 && !rows(&board["archived"]).contains(&task["p"]) {
+        let open = rows(&board["tasks"])
+            .iter()
+            .chain(additions)
+            .filter(|other| {
+                other["id"] != task["id"]
+                    && other["p"] == task["p"]
+                    && other["s"] != 3
+                    && other["bin"].as_str().unwrap_or_default().is_empty()
+                    && (other["executor"] == engine
+                        || rows(&other["checks"])
+                            .iter()
+                            .any(|check| check[1] != true && check[2] == engine))
+            })
+            .count();
+        if (open as u64) >= limit {
+            return Some("At project workload limit");
+        }
     }
-    let open = rows(&board["tasks"])
-        .iter()
-        .filter(|other| {
-            other["id"] != task["id"]
-                && other["p"] == task["p"]
-                && other["s"] != 3
-                && other["bin"].as_str().unwrap_or_default().is_empty()
-                && (other["executor"] == engine
-                    || rows(&other["checks"])
-                        .iter()
-                        .any(|check| check[1] != true && check[2] == engine))
-        })
-        .count();
-    (open as u64) < limit
+    (profile["budgetHold"] == true).then_some("Budget on hold")
 }
 
 fn stopped(task: &Value) -> bool {

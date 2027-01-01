@@ -1065,6 +1065,7 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   t.after(() => browser.close());
   const [cookieName, cookieValue] = cookie.split(/=(.*)/s);
   async function armFromRequests(width, dark) {
+    const previous = new Set((await listRuns()).map(row => row.id));
     const context = await browser.newContext({ viewport: { width, height: 820 }, colorScheme: dark ? 'dark' : 'light' });
     try {
       await context.addCookies([{ name: cookieName, value: cookieValue, url: s.url }]);
@@ -1081,14 +1082,39 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
       await connections.getByRole('button', { name: 'View connections', exact: true }).press('Enter');
       await connections.getByRole('button', { name: 'View requests', exact: true }).last().press('Enter');
       await connections.getByRole('button', { name: 'Watch for approved webhook', exact: true }).press('Enter');
-      await page.getByRole('button', { name: 'Review approved order', exact: true }).press('Enter');
-      await page.getByRole('button', { name: 'Preview workflow', exact: true }).press('Enter');
-      await page.locator('[data-schedules]').getByRole('button', { name: 'Watch for approved webhook', exact: true }).press('Enter');
+      const release = Promise.withResolvers();
+      await page.route('**/api/workflow/runs', async route => {
+        if (route.request().postDataJSON()?.action === 'list') {
+          await release.promise;
+        }
+        await route.continue();
+      });
+      const panel = page.locator('[data-schedules]');
+      const arm = panel.getByRole('button', { name: 'Watch for approved webhook', exact: true });
+      try {
+        await page.getByRole('button', { name: 'Review approved order', exact: true }).press('Enter');
+        await page.getByRole('button', { name: 'Preview workflow', exact: true }).press('Enter');
+        await panel.locator('[data-arm]:disabled').waitFor();
+        assert.equal(await panel.getAttribute('aria-busy'), 'true');
+      } finally {
+        release.resolve();
+      }
+      await panel.locator('[data-arm]:enabled').waitFor();
+      await arm.focus();
+      assert.ok(await arm.evaluate(el => el === document.activeElement));
+      await page.keyboard.press('Enter');
       await page.getByText('Review approved order · Edition 1 · armed', { exact: true }).first().waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const [record] = await listRuns();
-      assert.equal(record.status, 'armed');
-      return record.id;
+      // The first watch may already be visible while the next write is pending.
+      let created = [];
+      for (let attempt = 0; attempt < 50; attempt++) {
+        created = (await listRuns()).filter(row => !previous.has(row.id));
+        if (created.length) break;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      assert.equal(created.length, 1);
+      assert.equal(created[0].status, 'armed');
+      return created[0].id;
     } finally { await context.close(); }
   }
   const watchId = await armFromRequests(1280, false);

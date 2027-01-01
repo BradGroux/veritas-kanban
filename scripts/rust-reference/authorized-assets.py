@@ -6,7 +6,7 @@ import re
 
 def inputs(root):
     api = root / "crates/veritas-api"
-    paths = ("build.rs", "chat/work.js", "chat/handoff.json", "pi/overrides.json",
+    paths = ("build.rs", "chat/work.js", "chat/handoff.json", "pi/overrides.json", "pi/reply-export.js",
              "personal/overrides.json", "personal/personal-core.js", "personal/offline-retry.js",
              "library/overrides.json", "library/editors.js", "library/editors.css",
              "accessibility/overrides.json")
@@ -27,7 +27,7 @@ def apply(assets, name, patches):
 def overlay(root, files, wasm):
     # Only named browser changes may differ from the Node reference.
     for family, allowed in [
-        ("pi", {"attempts.js", "settings.js"}),
+        ("pi", {"attempts.js", "settings.js", "session.js"}),
         ("personal", {"personal.js", "portable.js", "automation-editor.js"}),
         ("library", {"app.js", "automation-editor.js", "library.js", "sops.js"}),
         ("accessibility", {"app.js"}),
@@ -47,8 +47,14 @@ def overlay(root, files, wasm):
         b"if (((engine && !macAgent()) || workspaceModelLabel(engine) ||",
     )
     hook = b'  const picker = dock.querySelector(".agent-choice");'
-    files["chat.js"] = replace_once(files["chat.js"], hook, b"  bindChatWork(dock, ctx);\n" + hook)
-    files["chat.js"] += b"\n" + (root / "chat/work.js").read_bytes()
+    bindings = b"  bindChatWork(dock, ctx);\n  bindPiReplyExports(dock, c);\n"
+    files["chat.js"] = replace_once(files["chat.js"], hook, bindings + hook)
+    completed = b'  if (result.status === "completed") {\n'
+    push = b"    c.messages.push({"
+    files["chat.js"] = replace_once(files["chat.js"], completed + push,
+                                    completed + b"    rememberPiReplyExport(c, result);\n" + push)
+    for asset in ("chat/work.js", "pi/reply-export.js"):
+        files["chat.js"] += b"\n" + (root / asset).read_bytes()
     source = files["session.js"]
     start = source.index(b"async function prepareOffline() {")
     end = source.index(b"async function boot() {", start)

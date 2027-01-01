@@ -11,6 +11,9 @@ function* walk(node) {
   yield node;
   for (const [key, value] of Object.entries(node)) {
     if (['loc', 'comments', 'leadingComments', 'trailingComments', 'tokens'].includes(key)) continue;
+    // A literal key such as { start: 'task' } does not invoke the imported
+    // server helper. Keep computed keys and the value of shorthand properties.
+    if (key === 'key' && node.type === 'ObjectProperty' && !node.computed) continue;
     if (Array.isArray(value)) {
       for (const child of value) yield* walk(child);
     } else {

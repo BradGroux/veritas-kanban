@@ -250,14 +250,15 @@ test("Legacy report paths and Home open the same scoped trends on personal and s
     await page.click("[data-a=myReports]");
     const initial = await filters();
     assert.ok(initial.some(([name, value]) => name === "owner" && value === "0"));
+    const personalRoot = process.env.VERITAS_TEST_NATIVE ? "/personal/?personal" : "/?personal";
+    const root = host.url + (personal ? personalRoot : "/");
     for (const path of ["/reports", "/reports/"]) {
       await page.goto(host.url + path + (personal ? "?personal&" : "?") + "ignored=yes");
       assert.deepEqual(await filters(), initial);
-      assert.equal(page.url(), host.url + (personal ? "/?personal" : "/"));
+      assert.equal(page.url(), root);
       await page.reload();
       await page.locator("vk-trends table").waitFor();
     }
-    const root = host.url + (personal ? "/?personal" : "/");
     await page.goto(root);
     await page.waitForSelector("header");
     const tabs = {

@@ -20,6 +20,18 @@ class AssetTests(unittest.TestCase):
         self.assertEqual(hashes["native"]["/"], hashes["node"]["/"])
         self.assertNotIn("/personal-core.wasm", hashes["native"])
 
+    def test_pi_exports_preserve_chat_and_offline_retry(self):
+        files = {p.name: p.read_bytes() for p in (ROOT / "standalone/public").iterdir()
+                 if p.suffix in {".js", ".css"}}
+        ASSETS["overlay"](ROOT / "crates/veritas-api", files, None)
+        self.assertEqual(files["chat.js"].count(b"    rememberPiReplyExport(c, result);"), 1)
+        self.assertEqual(files["chat.js"].count(b"  bindPiReplyExports(dock, c);"), 1)
+        self.assertTrue(files["chat.js"].endswith((ROOT / "crates/veritas-api/pi/reply-export.js").read_bytes()))
+        self.assertIn("pi/reply-export.js", ASSETS["inputs"](ROOT))
+        session = files["session.js"]
+        self.assertEqual(session.count(b"refreshPiReplyExports(state)"), 1)
+        self.assertIn((ROOT / "crates/veritas-api/personal/offline-retry.js").read_bytes(), session)
+
     def test_worker_follows_module_and_rejects_invalid_bytes(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "module"

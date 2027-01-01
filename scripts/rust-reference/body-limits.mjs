@@ -84,6 +84,12 @@ async function exercise(native) {
       413,
       true
     );
+    // Owner controls use the ordinary JSON budget. An array at the limit
+    // reaches object validation without dispatching a provider operation.
+    for (const path of ['defaultAgent', 'squad', 'agent/capacity', 'agent/attempts', 'agent/handoff']) {
+      await check(path, [], auth, 8 * mib, 400);
+      await check(path, [], auth, 8 * mib + 1, 413, true);
+    }
     await check('save', save, auth, 9 * mib + 1, 413);
     await check('workspace', save, auth, 9 * mib + 1, 413, true);
     assert.equal((await get()).revision, revision);

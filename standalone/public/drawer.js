@@ -572,15 +572,21 @@ function handoffBrief(board, t) {
     else lines.push("No unfinished checks.");
   }
   const version = (task) => (task.versions?.length || 0) + 1;
+  // Keep an offline handoff in the same service worker scope.
+  let boardPath = session.personal ? "/?personal" : "/";
+  if (session.personal && location.pathname === "/personal/") {
+    // Preserve the legacy entry flag for same-document navigation only.
+    boardPath = location.search === "?personal" ? "/personal/?personal" : "/personal/";
+  }
   const result = (label, task) => {
     const path =
-      (session.personal ? "/?personal" : "/") +
+      boardPath +
       "#task/" +
       task.id +
       "?tab=results";
     lines.push({ label: label + " · Version " + version(task), path });
   };
-  const path = (session.personal ? "/?personal" : "/") + "#task/" + t.id + "?tab=";
+  const path = boardPath + "#task/" + t.id + "?tab=";
   const history = (label, key, value) => lines.push({
     label, path: path + "history&" + key + "=" + encodeURIComponent(value),
   });

@@ -514,7 +514,7 @@ for (const engine of process.env.TEST_WEBKIT
       await edit(page, "Later title");
       const { restore, receipt, taskId, save, saved } = await page.evaluate(
         async () => {
-          const { snapshot } = await import("./transfer.js");
+          const { snapshot } = await import("/transfer.js");
           const taskId = task().id;
           const { rows } = await api("history", { task: taskId });
           const account = session.accounts[0];

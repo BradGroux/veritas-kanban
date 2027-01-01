@@ -52,6 +52,7 @@ impl Store {
         hash: &str,
         now: i64,
         request: &Value,
+        routes: &[String],
     ) -> Result<(), TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -69,7 +70,19 @@ impl Store {
         if request["revision"].as_f64() != Some(revision as f64) {
             return Err(stale);
         }
-        settings::configure(&mut board, request, user.slot, now, Uuid::new_v4())?;
+        let routes = if user.role == "owner" && identity::state_team(&tx)?.is_none() {
+            routes
+        } else {
+            &[]
+        };
+        settings::configure_with_agents(
+            &mut board,
+            request,
+            user.slot,
+            now,
+            Uuid::new_v4(),
+            routes,
+        )?;
         let next = increment(revision)?;
         identity::audit(&tx, &actor.to_string(), "recurrence", None, now)?;
         commit(&tx, next, &board)?;
@@ -78,7 +91,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn run_recurring(&self, now: i64) -> Result<bool, TaskError> {
+    pub fn run_recurring(&self, now: i64, routes: &[String]) -> Result<bool, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let Some(old) = records::read(&tx)? else {
@@ -93,7 +106,12 @@ impl Store {
             .map(|user| user.role.clone())
             .collect::<Vec<_>>();
         let mut next_board = old.clone();
-        if !settings::run_due(&mut next_board, &roles, now)? {
+        let routes = if identity::state_team(&tx)?.is_none() {
+            routes
+        } else {
+            &[]
+        };
+        if !settings::run_due_with_agents(&mut next_board, &roles, now, routes)? {
             return Ok(false);
         }
         let people = commands::people(&users);
@@ -101,7 +119,14 @@ impl Store {
             .iter()
             .find(|u| u.role == "owner")
             .ok_or(Error::InvalidIdentity)?;
-        board::validate(Some(&old), &mut next_board, &people, owner.slot, now)?;
+        board::validate_with_agents(
+            Some(&old),
+            &mut next_board,
+            &people,
+            owner.slot,
+            now,
+            board::TaskAgentAuthority::Local(routes),
+        )?;
         let next = increment(revision(&tx)?)?;
         commit(&tx, next, &next_board)?;
         let new_tasks = next_board["tasks"]

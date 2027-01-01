@@ -1,7 +1,7 @@
 //! Personal settings transfer and deterministic recurring-work rules.
 mod recurrence;
 
-pub use recurrence::{configure, pause, run_due};
+pub use recurrence::{configure, configure_with_agents, pause, run_due, run_due_with_agents};
 
 use crate::board::BoardError;
 use serde_json::{Value, json};

@@ -257,6 +257,8 @@ The operations comparison checks authenticated discovery, a migration receipt af
 
 Personal settings transfers use the current account, role and private version. Recurring work uses the schedule's time zone. History identifies scheduled changes as system activity while preserving the responsible account. Recheck paused schedules before resuming on a restored copy. Extended years use a matching 400-year Gregorian cycle for recurring time-zone rules. The stored instant and event timestamp keep the original year. The comparison covers the year 10000 boundary, daylight saving changes and dates near the browser limit.
 
+A local owner can assign a recurring task to a configured Veritas or My harness route. When the task comes due, the scheduler checks the owner’s access, route, project workload, suspension and budget hold again. Tasks created earlier in the same check count toward the workload limit. Review the schedule receipt for any skipped assignment. Start the agent manually from the task. Creating the task sends no model request.
+
 The local owner can link a Git commit from a host-configured project in `VERITAS_GIT_REPOSITORIES`. The browser supplies a task and abbreviated or full object ID. A link records the full commit, original timestamp, project and optional public repository name. The host path stays local. The [Git test](../../../standalone/test/git-evidence.test.js) runs against a disposable checkout and uses an online SQLite copy on native. Operator recovery needs its own rehearsal.
 
 ## Rehearse native server recovery

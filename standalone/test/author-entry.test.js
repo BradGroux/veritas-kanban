@@ -105,7 +105,7 @@ test('identically titled imported issues remain distinct in guide and demo tools
       await p.context().setOffline(true);
     } else await signup(p,s.url);
     const ids=await p.evaluate(async()=>{
-      const {parseIssues,applyIssues}=await import('./imports.js');
+      const {parseIssues,applyIssues}=await import('/imports.js');
       const ids=[];
       for (const [origin,text,repo] of [
         ['jira','Issue key,Summary\nOPS-8,Check price',''],

@@ -787,7 +787,7 @@ test('a correction stays with its cited edition in a dark offline comparison', a
   await page.waitForSelector('header');
   await page.evaluate(async () => {
     if (!isDark(db)) action('theme');
-    const { offerComparison } = await import('./source-comparison.js');
+    const { offerComparison } = await import('/source-comparison.js');
     window.editions = ['a','b'].map((hash, i) => ({
       location:'Rates.md', hash:hash.repeat(64),
       facts:[{label:'Claim · Yearly|Cost=' + (i+1), anchor:'L1'}],

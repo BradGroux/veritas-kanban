@@ -180,10 +180,21 @@ async function one(row, engine, runRoot, native, webkit, timeout, slides) {
     if (row.evidence.fullTaskLinks) env.VK_ALL_TASK_LINKS = '1';
     if (engine === 'native') {
       const wrapper = join(home, 'vk');
-      // The original admission fixture supplies an isolated HTTP harness.
-      // The native host also requires an explicit loopback opt-in.
-      const local = row.file === 'standalone/test/admission.test.js' ? 'export VERITAS_NATIVE_LOOPBACK_CHAT=1\n' : '';
-      const script = `#!/bin/sh\nif [ "$1" = serve ]; then\n  ${local}printf 'serve\\n' >> ${quote(marker)}\nelse\n  printf 'cli\\n' >> ${quote(marker)}\nfi\nexec ${quote(native)} "$@"\n`;
+      // The isolated fixture supplies its own local model. Respect an
+      // explicit opt-out and leave every other server unconfigured.
+      const script = `#!/bin/sh
+if [ "$1" = serve ]; then
+  for endpoint in "$VERITAS_HARNESS_URL" "$VERITAS_MODEL_URL" "$VERITAS_TEAM_MODEL_URL"; do
+    case "$endpoint" in
+      http://127.0.0.1:*) export VERITAS_NATIVE_LOOPBACK_CHAT="\${VERITAS_NATIVE_LOOPBACK_CHAT-1}" ;;
+    esac
+  done
+  printf 'serve\\n' >> ${quote(marker)}
+else
+  printf 'cli\\n' >> ${quote(marker)}
+fi
+exec ${quote(native)} "$@"
+`;
       await fs.writeFile(wrapper, script, { flag: 'wx', mode: 0o700 });
       env.VERITAS_TEST_NATIVE = wrapper;
       if (row.evidence.nativeCli) env.VERITAS_TEST_CLI = wrapper;

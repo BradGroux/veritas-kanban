@@ -404,7 +404,7 @@ class Fixture:
                     "action": "add", "link": {"v": 1, "kind": "dependsOn", "target": target}}
         if path == "/api/room":
             if scene == "scoped-denied":
-                return {"workspace": workspace, "action": "send", "project": -1,
+                return {"workspace": workspace, "action": "send", "project": -1, "task": None,
                         "request": str(uuid4()), "body": "Role boundary fixture"}
             return {"workspace": workspace, "action": "list", "project": -1}
         if path == "/api/workspace":
@@ -714,6 +714,15 @@ def wire_shape(result):
     return tuple(summary.get(field) for field in fields)
 
 
+def live_headers_match(outcomes):
+    # The native host applies no-store to successful and denied upgrades.
+    # Require both exact policies and compare every remaining response field.
+    if set(outcomes) != {"node", "native"}:
+        return False
+    reference, native = (wire_shape(outcomes[engine]) for engine in ("node", "native"))
+    return reference[1] is None and native == (reference[0], "no-store", *reference[2:])
+
+
 def collect(plan, rows, selected, node, native, wasm=None):
     output = []
     fingerprints = None
@@ -943,6 +952,8 @@ def collect(plan, rows, selected, node, native, wasm=None):
                 if fingerprints is None:
                     fingerprints = ASSETS["expected"](ROOT, wasm)
                 contract_matches = ASSETS["matches"](case, outcomes, fingerprints, wire_shape)
+            elif case["route"] == "WS /live/{workspace}" and same_status:
+                contract_matches = live_headers_match(outcomes)
             else:
                 contract_matches = not same_status or wire_shape(pair[0]) == wire_shape(pair[1])
             for engine, result in outcomes.items():

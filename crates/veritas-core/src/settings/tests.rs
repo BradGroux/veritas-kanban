@@ -217,3 +217,54 @@ fn extended_years_match_browser_zone_anchors_and_next_instants() {
         assert!(!run_due(&mut board, &roles, first).unwrap());
     }
 }
+
+#[test]
+fn recurring_agents_check_capacity_on_each_tick_and_never_launch_work() {
+    let now = millis("2026-03-07T08:30Z");
+    let roles = ["owner".to_owned()];
+    let routes = ["Veritas".to_owned()];
+    let mut board = json!({"projects":["Trial"],"tasks":[],"messages":[],"helperProfiles":[
+        {"project":0,"key":"Veritas","maxOpen":1,"suspended":false,"budgetHold":false}
+    ]});
+    let request = json!({"action":"add","project":0,"kind":"task","title":"Review","frequency":"daily","next":now,"executor":"Veritas"});
+    let first = Uuid::from_u128(1);
+    assert!(configure(&mut board, &request, 0, now, first).is_err());
+    for id in [first, Uuid::from_u128(2)] {
+        configure_with_agents(&mut board, &request, 0, now, id, &routes).unwrap();
+    }
+    let mut lost = board.clone();
+    run_due(&mut lost, &roles, now).unwrap();
+    assert_eq!(lost["tasks"], json!([]));
+    assert_eq!(
+        lost["recurring"][0]["receipt"]["result"],
+        "Skipped · Agent unavailable"
+    );
+    let mut demoted = board.clone();
+    run_due_with_agents(&mut demoted, &["admin".to_owned()], now, &routes).unwrap();
+    assert_eq!(demoted["tasks"], json!([]));
+    assert_eq!(demoted["recurring"][0]["paused"], true);
+    let resume = json!({"action":"resume","id":first});
+    assert!(configure(&mut demoted, &resume, 0, now, first).is_err());
+    for (field, reason) in [
+        ("budgetHold", "Skipped · Budget on hold"),
+        ("suspended", "Skipped · Suspended in this project"),
+    ] {
+        let mut held = board.clone();
+        held["helperProfiles"][0][field] = json!(true);
+        run_due_with_agents(&mut held, &roles, now, &routes).unwrap();
+        assert_eq!(held["tasks"], json!([]));
+        assert_eq!(held["recurring"][0]["receipt"]["result"], reason);
+    }
+    assert!(run_due_with_agents(&mut board, &roles, now, &routes).unwrap());
+    assert!(!run_due_with_agents(&mut board, &roles, now, &routes).unwrap());
+    assert_eq!(board["tasks"].as_array().unwrap().len(), 1);
+    assert_eq!(board["tasks"][0]["executor"], "Veritas");
+    assert_eq!(
+        board["recurring"][0]["receipt"]["result"],
+        "Assigned VK-1 to Veritas · Start manually"
+    );
+    assert_eq!(
+        board["recurring"][1]["receipt"]["result"],
+        "Skipped · At project workload limit"
+    );
+}

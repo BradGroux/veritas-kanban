@@ -38,7 +38,10 @@ for (const deadline of ["idle", "expires"]) {
         }));
       }, { capture: true, once: true });
       live.addEventListener("message", event => {
-        if (JSON.parse(event.data).presence) resolve();
+        // The initial online snapshot can still be in flight. Wait for the
+        // quiet browser’s own away acknowledgement before counting frames.
+        const people = JSON.parse(event.data).presence;
+        if (people?.length === 1 && people[0].away === true) resolve();
       });
       live.send(JSON.stringify({ away: true, editing: null }));
     }));
@@ -58,8 +61,8 @@ for (const deadline of ["idle", "expires"]) {
     await page.waitForSelector(".gate [name=username]", { timeout: 8000 });
     await pause(2500);
     assert.equal(await page.innerText(".gate [role=alert]"), "Your session ended. Sign in again.");
-    assert.equal(connections.length, 0);
-    assert.equal(frames, 0);
+    assert.equal(connections.length, 0, "Unexpected reconnection");
+    assert.equal(frames, 0, "Unexpected frame after expiry");
     assert.ok(liveSocket.isClosed());
     assert.equal(reloads, 1);
     const close = await page.evaluate(() => JSON.parse(sessionStorage.getItem("observed-close")));

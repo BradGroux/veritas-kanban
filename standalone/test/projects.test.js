@@ -710,13 +710,13 @@ test("A stale project guide closes after archiving and access loss", async t => 
   // Change access inside the switch read. A periodic refresh before the
   // click can otherwise reload the workspace while the picker is open.
   async function changeOnSwitch(button, action) {
-    let changed = false;
+    const changed = Promise.withResolvers();
     await page.exposeFunction(action, async () => {
       const id = member.actor;
       if (action === "demoteMember")
         await db.admin(owner, "role", { id, role: "viewer" });
       else await db.admin(owner, "remove", { id });
-      changed = true;
+      changed.resolve();
     });
     await button.evaluate((el, name) => {
       el.addEventListener("click", () => {
@@ -731,7 +731,9 @@ test("A stale project guide closes after archiving and access loss", async t => 
       }, { once: true });
     }, action);
     await button.click();
-    assert.ok(changed);
+    // A click can return before the host finishes saving the access change.
+    const timer = setTimeout(() => changed.reject(Error(action + " did not finish")), 6000);
+    try { await changed.promise; } finally { clearTimeout(timer); }
   }
   await changeOnSwitch(picker.locator('[data-project="1"]'), "demoteMember");
   await page.waitForFunction(() => db.accounts[me].role === "viewer");

@@ -53,10 +53,10 @@ fn failed_system_journal_rolls_back_tick_and_restart_cannot_repeat_task() {
         "kind":"task","frequency":"daily","next":NOW
     });
     store
-        .configure_recurring(actor, AUTH, NOW, &request)
+        .configure_recurring(actor, AUTH, NOW, &request, &[])
         .unwrap();
     assert!(matches!(
-        store.configure_recurring(actor, AUTH, NOW, &request),
+        store.configure_recurring(actor, AUTH, NOW, &request, &[]),
         Err(TaskError::AccountChanged(_))
     ));
     let db = store
@@ -67,7 +67,7 @@ fn failed_system_journal_rolls_back_tick_and_restart_cannot_repeat_task() {
                        WHEN NEW.origin='system' BEGIN SELECT RAISE(ABORT,'test'); END;",
     )
     .unwrap();
-    assert!(store.run_recurring(NOW).is_err());
+    assert!(store.run_recurring(NOW, &[]).is_err());
     let rejected = store.preview_state(actor).unwrap();
     assert_eq!(rejected.revision, before.revision + 1);
     assert_eq!(rejected.shared.unwrap()["tasks"], json!([]));
@@ -75,8 +75,8 @@ fn failed_system_journal_rolls_back_tick_and_restart_cannot_repeat_task() {
     drop(db);
     drop(store);
     let store = Store::open(directory.path()).unwrap();
-    assert!(store.run_recurring(NOW).unwrap());
-    assert!(!store.run_recurring(NOW).unwrap());
+    assert!(store.run_recurring(NOW, &[]).unwrap());
+    assert!(!store.run_recurring(NOW, &[]).unwrap());
     let after = store.preview_state(actor).unwrap();
     assert_eq!(after.revision, rejected.revision + 1);
     assert_eq!(after.version, before.version);

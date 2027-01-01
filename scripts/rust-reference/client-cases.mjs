@@ -97,7 +97,8 @@ export function expectedBrowser(row) {
 }
 
 export function recordsDemo(row) {
-  return row.file === 'standalone/test/connection-demo-ui.test.js' ||
+  return row.file === 'standalone/test/demo-runner.test.js' ||
+    row.file === 'standalone/test/connection-demo-ui.test.js' ||
     (row.file === 'standalone/test/connection-host.test.js' &&
       row.name === 'an independent local caller can propose but only an owner creates the exact task once');
 }
@@ -206,7 +207,7 @@ function buildInventory() {
     if (kind === 'installed-archive') prerequisites.push('6.4.0 Mac app or disposable Docker image; separate package check');
     if (recordsDemo(registration)) {
       prerequisites.push('Chrome plus FFmpeg and FFprobe for the reference recording.');
-      prerequisites.push('On macOS, native recording needs Chrome to initialize its renderer sandbox. Run this named native fixture separately when an outer Seatbelt profile prevents initialization.');
+      if (kind === 'paired') prerequisites.push('On macOS, native recording needs Chrome to initialize its renderer sandbox. Run this named native fixture separately when an outer Seatbelt profile prevents initialization.');
     }
     if (registration.file === 'standalone/test/browser-work.test.js' && evidence.nativeCli) {
       prerequisites.push('On macOS, native rehearsal needs Chrome to initialize its renderer sandbox. Preserve the separate native observation if the outer Seatbelt profile prevents initialization.');

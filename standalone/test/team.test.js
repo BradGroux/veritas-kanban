@@ -351,6 +351,11 @@ test("Harness uses configured endpoint, preserves context and renders plain text
   await page.selectOption(".agent-choice", "My harness");
   await page.fill("[name=text]", "Review this project");
   await page.press("[name=text]", "Enter");
+  if (process.env.VERITAS_TEST_NATIVE) {
+    await page.locator(".cloud-preview[open] pre").filter({hasText: "Review this project"}).waitFor();
+    assert.equal(request, undefined);
+    await page.press("[name=text]", "Enter");
+  }
   await page.waitForSelector(".turn:nth-child(2)");
   assert.match(request.messages[0].content, /CSV export/);
   assert.match(await page.innerText(".chat-log"), /<b>Review complete/);
@@ -972,7 +977,9 @@ test("Task preview matches the provider request and rejects changes to reviewed 
   const preview = page.locator(".cloud-preview pre");
   await preview.filter({hasText:"Check dates 0"}).waitFor();
   const before = await preview.innerText();
-  assert.match(before, /Provider instructions\nCheck dates 0/);
+  assert.match(before, process.env.VERITAS_TEST_NATIVE
+    ? /Provider instructions\nThis request sends the reviewed context to a model on this host\.\n\nCheck dates 0/
+    : /Provider instructions\nCheck dates 0/);
   assert.match(before, /Check pricing/);
   assert.match(before, /withheld/);
   assert.doesNotMatch(before, /Unrelated|Users|fixture|Private notes|"role"/);

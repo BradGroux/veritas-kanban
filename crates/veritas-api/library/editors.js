@@ -22,10 +22,11 @@ function readLibraryTemplate(index) {
   const details = fields.filter(([, value]) => value != null && value !== "")
     .map(([label, value]) => `<div><b>${label}</b><p>${esc(String(value))}</p></div>`).join("");
   const steps = checks?.split("\n").filter(step => step.trim()) ?? [];
-  return show(name, `<div class="library-read">
+  return show("Task template", `<div class="library-read">
+    <h2>${esc(name)}</h2>
     ${defaults.description ? `<p>${esc(defaults.description)}</p>` : ""}
     <div class="library-pair">${details}</div>
-    ${steps.length ? `<div><h2>Checklist</h2><ul>${steps.map(step => `<li>${esc(step)}</li>`).join("")}</ul></div>` : ""}
+    ${steps.length ? `<div><h3>Checklist</h3><ul>${steps.map(step => `<li>${esc(step)}</li>`).join("")}</ul></div>` : ""}
     ${cannotEditBoard() ? "" : `<div>${btn("use:" + index, "Use template", "", "border")}</div>`}
   </div>`);
 }

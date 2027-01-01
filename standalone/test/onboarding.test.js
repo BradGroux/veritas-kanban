@@ -138,7 +138,8 @@ test("Getting started opens with the steps and About remains accessible from set
 });
 test("An empty personal board reopens offline and retains edits across closed tabs without caching account data", async (t) => {
   const { page, context, server, errors } = await fixture(t);
-  const url = server.url + "/?personal";
+  const native = Boolean(process.env.VERITAS_TEST_NATIVE);
+  const url = server.url + (native ? "/personal/" : "/?personal");
   // A lookup across all caches would return this unrelated page first.
   await page.goto(server.url);
   await page.evaluate(async (address) => {
@@ -161,12 +162,12 @@ test("An empty personal board reopens offline and retains edits across closed ta
     ),
     url,
   );
-  const paths = await page.evaluate(async () => {
+  const paths = await page.evaluate(async prefix => {
     const names = await caches.keys();
-    const shell = names.find((name) => name.startsWith("veritas-personal-shell-"));
+    const shell = names.find((name) => name.startsWith(prefix));
     const cache = await caches.open(shell);
     return (await cache.keys()).map((request) => request.url);
-  });
+  }, native ? "veritas-personal-path-shell-" : "veritas-personal-shell-");
   assert.equal(
     await page.evaluate(async () => (await caches.match(location.href)).text()),
     "Wrong board",
@@ -176,7 +177,8 @@ test("An empty personal board reopens offline and retains edits across closed ta
     paths.every(
       (path) =>
         path === url ||
-        /^\/[a-z0-9-]+\.(css|js|png)$/.test(new URL(path).pathname),
+        (native && path === server.url + "/personal-core.wasm") ||
+        (new URL(path).origin === server.url && /^\/[a-z0-9-]+\.(css|js|png)$/.test(new URL(path).pathname)),
     ),
   );
   const offline = await context.newPage();
@@ -249,14 +251,17 @@ test("Offline readiness waits for the replacement shell even with an active olde
   await page.addInitScript(() => {
     const replacement = new EventTarget();
     replacement.state = "installing";
-    const registration = {
-      active: { state: "activated" },
+    const scriptURL = location.origin + "/personal/worker.js";
+    replacement.scriptURL = scriptURL;
+    const registration = Object.assign(new EventTarget(), {
+      scope: location.origin + "/personal/",
+      active: Object.assign(new EventTarget(), { state: "activated", scriptURL }),
       async update() {
         this.installing = replacement;
       },
-    };
+    });
     Object.defineProperty(navigator, "serviceWorker", {
-      value: { register: async () => registration },
+      value: { register: async () => registration, getRegistration: async () => registration },
     });
     window.finishShell = (state) => {
       replacement.state = state;
@@ -271,7 +276,8 @@ test("Offline readiness waits for the replacement shell even with an active olde
     await page.evaluate((state) => window.finishShell(state), state);
     assert.match(
       await page.innerText("#offline-status"),
-      state === "activated" ? /Ready to reopen/ : /Leave this tab open/,
+      state === "activated" ? /Ready to reopen/ :
+        process.env.VERITAS_TEST_NATIVE ? /Keep this tab open and retry/ : /Leave this tab open/,
     );
   }
 });

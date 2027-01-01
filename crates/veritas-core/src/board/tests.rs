@@ -517,3 +517,42 @@ fn both_review_decisions_bind_assignment_activity_work_and_checks() {
         }
     }
 }
+
+#[test]
+fn requirements_bind_existing_products_and_retain_their_history() {
+    let people = people();
+    let mut before = fixture();
+    before["tasks"][0]["versions"] = json!(["First"]);
+    before["tasks"][0]["output"] = json!("Second");
+    let mut next = before.clone();
+    next["tasks"][0]["versions"] = json!(["First", "Second"]);
+    next["tasks"][0]["output"] = json!("Third");
+    let check = |board: &Value| commands::validate_completion(Some(&before), board, &people, 0);
+    for version in [json!(null), json!(1), json!(2), json!(3)] {
+        next["tasks"][0]["requirements"] = json!([{"title":"Pricing","version":version}]);
+        check(&next).unwrap();
+    }
+    for version in [
+        json!(-1),
+        json!(0),
+        json!(4),
+        json!("2"),
+        json!(4294967297_i64),
+    ] {
+        let mut bad = next.clone();
+        bad["tasks"][0]["requirements"][0]["version"] = version;
+        assert_eq!(check(&bad).unwrap_err().status, 400);
+    }
+    for versions in [
+        json!(["Other", "Second"]),
+        json!(["First", "Other"]),
+        json!(["First"]),
+    ] {
+        let mut bad = next.clone();
+        bad["tasks"][0]["versions"] = versions;
+        bad["tasks"][0]["requirements"][0]["version"] = json!(1);
+        assert_eq!(check(&bad).unwrap_err().status, 400);
+    }
+    next["tasks"][0]["output"] = json!("   ");
+    assert_eq!(check(&next).unwrap_err().status, 400);
+}

@@ -272,7 +272,9 @@ class MachineGrants:
         if action == "testReceipt":
             grant = self.grant(paused=True)
         elif live_operation and action in {"next", "ack"}:
-            grant = self.grant("events.read", ("task", "revision"), partition=action, events=["task.created"])
+            # A confirmed pairing cannot serve the second independent example.
+            grant = self.grant("events.read", ("task", "revision"),
+                               partition=(action, scene), events=["task.created"])
             body = self.event(action, grant, body) if grant else None
         elif live_operation and action in ATTACHMENTS:
             grant = self.grant("task.create", ("revision", "title"))

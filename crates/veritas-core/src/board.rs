@@ -14,6 +14,7 @@ mod relationships;
 use serde_json::{Map, Value, json};
 use std::fmt;
 
+pub(crate) use assignments::helper_limit;
 pub use merge::{ConflictChoice, ReconcilePlan, merge_selected, reconcile};
 pub use preferences::{preferences, valid_avatar};
 pub use relationships::{connections, graph as validate_graph, prune_pins, visible_task};

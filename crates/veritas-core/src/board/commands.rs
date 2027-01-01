@@ -277,6 +277,54 @@ pub(super) fn apply(
     }
 }
 
+fn validate_products(before: Option<&Value>, task: &Value) -> Result<(), BoardError> {
+    let versions = rows(&task["versions"]);
+    if task.get("versions").is_some_and(|v| !v.is_array())
+        || !versions.iter().all(Value::is_string)
+        || task.get("requirements").is_some_and(|v| !v.is_array())
+    {
+        return Err(invalid("Check the work products and expected items."));
+    }
+    if let Some(old) = before {
+        let prior = rows(&old["versions"]);
+        if !versions.starts_with(prior)
+            || (old["output"].as_str().is_some_and(|s| !s.is_empty())
+                && old["output"] != task["output"]
+                && versions.get(prior.len()) != Some(&old["output"]))
+        {
+            return Err(invalid("Keep the prior work product."));
+        }
+    }
+    for item in rows(&task["requirements"]) {
+        if item["title"].as_str().is_none_or(|s| s.trim().is_empty()) {
+            return Err(invalid("Name the expected item."));
+        }
+        if item.get("version") == Some(&Value::Null) {
+            if task["s"] == 3 {
+                return Err(invalid("Deliver the pending items in Results first."));
+            }
+            continue;
+        }
+        // Versions are one-based. The live output follows the saved history.
+        let product = number(&item["version"], 1, MAX_SAFE)
+            .and_then(|n| usize::try_from(n - 1).ok())
+            .and_then(|i| {
+                if i == versions.len() {
+                    task.get("output")
+                } else {
+                    versions.get(i)
+                }
+            });
+        if product
+            .and_then(Value::as_str)
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            return Err(invalid("Select an existing work product."));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn validate_completion(
     old: Option<&Value>,
     board: &Value,
@@ -292,6 +340,7 @@ pub(super) fn validate_completion(
     for task in tasks(board)? {
         let before = id(&task["id"]).and_then(|id| prior.get(&id)).copied();
         decisions.check(before, task, people, actor)?;
+        validate_products(before, task)?;
         if task["s"] != 3 || before.is_some_and(|before| before["s"] == 3) {
             continue;
         }
@@ -303,12 +352,6 @@ pub(super) fn validate_completion(
         }
         if rows(&task["checks"]).iter().any(|check| check[1] != true) {
             return Err(invalid("Finish the remaining checks first."));
-        }
-        if rows(&task["requirements"])
-            .iter()
-            .any(|item| item["version"].is_null())
-        {
-            return Err(invalid("Deliver the pending items in Results first."));
         }
         if task["gate"]["approval"] == true && task["owner"] == task["reviewer"] {
             return Err(invalid(

@@ -11,7 +11,6 @@ pub(super) fn routes() -> Router<Preview> {
         .route("/api/agent/capacity", post(handle))
         .route("/api/agent/attempts", post(handle))
         .route("/api/agent/handoff", post(handle))
-        .layer(DefaultBodyLimit::max(131072))
 }
 async fn query(
     preview: &Preview,

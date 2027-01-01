@@ -343,7 +343,9 @@ for (const personal of [true, false])
       await page.waitForSelector('[data-brief-status]:text("Brief copied")');
       const copied = await page.evaluate(() => window.copied);
       assert.equal(copied.length, 1);
-      assert.ok(copied[0].includes("#task/1?tab=results"));
+      const boardURL = page.url().split("#")[0];
+      for (const task of [1, 2])
+        assert.ok(copied[0].includes(boardURL + "#task/" + task + "?tab=results"));
       assert.ok(copied[0].includes("#task/2?tab=results"));
       assert.equal(copied[0].replace(/ · http[^\s]+/g, ""), text);
       await click("unblock");

@@ -63,7 +63,8 @@ for (const dark of [false, true])
       out.push(!!document.querySelector('[name=stepHelper]'));
       const form = document.querySelector('[name=stepHelper]').form;
       form.requestSubmit();
-      await Promise.resolve();
+      // Native focus restoration follows the board submit listener's redraw.
+      await new Promise(resolve => setTimeout(resolve, 0));
       out.push(document.activeElement.dataset.a);
       await savingDone;
       row.bin = 'archive';

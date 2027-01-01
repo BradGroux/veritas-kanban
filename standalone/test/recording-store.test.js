@@ -122,6 +122,7 @@ test('offline backup restores shared links atomically and rejects corrupted or m
   t.after(() => browser.close());
   const p = await browser.newPage();
   await p.goto(server.url + '/?personal');
+  await p.waitForSelector("header");
   await p.evaluate(async () => {
     window.openClips = (await import('/recording-store.js')).openRecordingStore;
   });

@@ -427,7 +427,9 @@ test("Watcher inbox isolates identical names, muted reconnects and removal befor
   await mention();
   assert.deepEqual((await read(eli)).prefs.alerts, [1]);
   await db.admin(sam, "remove", { id: eli.actor });
-  await reconnect();
+  // A revoked session reloads itself. A second navigation can cancel that
+  // reload and hide whether returning online cleared the private view.
+  await b.context().setOffline(false);
   await b.waitForSelector(".gate [name=username]");
   assert.doesNotMatch(await b.innerText("body"), /Review release notes|Review the launch date/);
   assert.equal(await b.locator(".task-alert,.chat-unread").count(), 0);
