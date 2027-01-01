@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
+import { access, mkdir, readFile, stat, symlink } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { dirname, isAbsolute, join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import { credentials, start } from '../../standalone/test/support.js';
 
@@ -12,6 +12,10 @@ const binary = process.argv[2];
 assert.ok(binary && isAbsolute(binary));
 process.env.VERITAS_TEST_NATIVE = binary;
 const page = await readFile(new URL('../../docs/API-WORKFLOWS.md', import.meta.url), 'utf8');
+const guide = await readFile(new URL('../../docs/CLI-GUIDE.md', import.meta.url), 'utf8');
+const login = guide.split('## Start in a private session')[1].split('```zsh')[1].split('```')[0];
+const edits = guide.split('## Read and edit a task')[1].split('\n## ')[0];
+const [readTask, editTask] = Array.from(edits.matchAll(/```sh\n([\s\S]*?)```/g), (m) => m[1]);
 const section = page.split('### Follow a queued request with vk')[1].split('\n## ')[0];
 const blocks = Array.from(section.matchAll(/```sh\n([\s\S]*?)```/g), (m) => m[1]);
 assert.equal(blocks.length, 2);
@@ -36,10 +40,14 @@ try {
     VERITAS_HARNESS_URL: 'http://127.0.0.1:' + model.address().port + '/v1/chat/completions',
     VERITAS_HARNESS_NAME: 'fixture',
   });
+  const bin = join(host.dir, 'target/debug');
+  await mkdir(bin, { recursive: true });
+  // The checkout path in the guide must resolve to the supplied binary even when it was renamed.
+  await symlink(binary, join(bin, 'vk'));
   const env = {
     PORT: new URL(host.url).port,
     VERITAS_LINK_SESSION: join(host.dir, 'client'),
-    PATH: dirname(binary) + ':/usr/bin:/bin',
+    PATH: bin + ':/usr/bin:/bin',
     HOME: host.dir,
     TMPDIR: host.dir,
   };
@@ -70,6 +78,21 @@ try {
       },
     }),
   });
+  await shell('vk logout');
+  const signedIn = execFileSync(
+    '/bin/zsh',
+    ['-f', '-ec', login + '\nprint -r -- "$VERITAS_LINK_SESSION"'],
+    {
+      cwd: host.dir,
+      env: { ...env, PATH: '/usr/bin:/bin' },
+      input: credentials.password + '\n',
+      timeout: 15000,
+      encoding: 'utf8',
+    }
+  );
+  assert.equal(signedIn.includes(credentials.password), false);
+  env.VERITAS_LINK_SESSION = signedIn.trim().split('\n').at(-1);
+  assert.equal((await stat(env.VERITAS_LINK_SESSION)).mode & 0o777, 0o600);
   const create = page.split('## Create an engineering task')[1].split('```sh')[1].split('```')[0];
   const work = (await shell(create + '\nprint -r -- "$work"')).trim().split('\n').at(-1);
   assert.ok(isAbsolute(work));
@@ -78,6 +101,24 @@ try {
   const tasks = JSON.parse(await shell('vk list')).data.tasks;
   assert.equal(tasks.length, 1);
   assert.equal(tasks[0].title, 'Verify order pagination');
+  assert.match(await shell(readTask), /Verify order pagination/);
+  const before = JSON.parse(await shell('vk api state'));
+  const update = editTask.replace(
+    'vk update 1 8 5',
+    'vk update 1 ' + before.revision + ' ' + before.version
+  );
+  assert.notEqual(update, editTask);
+  await shell(update);
+  const after = JSON.parse(await shell('vk list'));
+  assert.equal(after.data.tasks[0].desc, 'Check the last page of orders.');
+  assert.equal(after.revision, before.revision + 1);
+  const receipt = guide
+    .split('## Recover a migration or review a delivery')[1]
+    .split('```sh')[1]
+    .split('```')[0]
+    .replace('11111111-1111-4111-8111-111111111111', state.workspace)
+    .replace('22222222-2222-4222-8222-222222222222', crypto.randomUUID());
+  assert.deepEqual(JSON.parse(await shell(receipt)), { receipt: null });
   const http = page
     .split('## Read a task through HTTP')[1]
     .split('```zsh')[1]
@@ -104,7 +145,11 @@ try {
   assert.match(JSON.stringify(result), /Fixture reply/);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].model, 'fixture');
-  console.log('Documented preview, launch and lookup passed with one local call.');
+  await shell('vk logout');
+  await assert.rejects(access(env.VERITAS_LINK_SESSION), { code: 'ENOENT' });
+  console.log(
+    'Documented login, task, HTTP, launch, lookup and logout passed with one local call.'
+  );
 } finally {
   await host?.close();
   model.closeAllConnections();

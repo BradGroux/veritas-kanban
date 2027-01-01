@@ -63,7 +63,7 @@ An owner sees **Owner decision needed** when a disagreement repeats, three round
 
 ## Recover private reviews
 
-The shared host stores private rounds in `private-reviews.sqlite` alongside the workspace. A board export omits private replies. Use an operator workspace backup for recovery. It contains private replies and drafts in readable form. Restrict the file to trusted operators. Pause edits during a manual backup. Restore into a new private directory. Check the review count, original deadlines and sealed responses before reopening access. A previous backup that omitted these records cannot recreate them.
+The Rust preview stores private rounds in `preview_rounds` inside `veritas-rust.sqlite`. Use the [native backup and verification commands](../rust/NATIVE.md#rehearse-native-server-recovery). The Node reference server uses a separate `private-reviews.sqlite` file alongside the workspace. A board export omits private replies. Use an operator workspace backup for recovery. It contains private replies and drafts in readable form. Restrict the file to trusted operators. Pause edits during a manual backup. Restore into a new private directory. Check the review count, original deadlines and sealed responses before reopening access. A previous backup that omitted these records cannot recreate them.
 
 ## Check the recipient’s copy
 

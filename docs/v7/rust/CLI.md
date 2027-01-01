@@ -71,3 +71,5 @@ From the checkout, run `node scripts/rust-reference/queue-cli.mjs "$PWD/target/d
 - Ordinary operations can run with an empty `PATH`. Optional tools have separate requirements. Set `VERITAS_CHROME` to an absolute Chrome executable when needed. See [connections](../../../crates/veritas-api/src/task/connections/README.md) for `VERITAS_CHECKLIST_PY`.
 
 Run `node scripts/rust-reference/cli.mjs "$PWD/target/debug/vk"` for the isolated client and server rehearsal. Node drives the checks. Both native processes run with an empty executable search path.
+
+On macOS, run `node scripts/rust-reference/cli-examples.mjs "$PWD/target/debug/vk"` with Node, zsh, jq, curl and uuidgen available. This check runs examples from the [CLI guide](../../CLI-GUIDE.md) and [API workflows](../../API-WORKFLOWS.md) against a temporary workspace with a fictional account and a local model fixture. It uses the workspace’s actual revision and version for the edit. It checks session permissions on login and file removal on logout.

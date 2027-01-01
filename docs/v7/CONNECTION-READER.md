@@ -1,6 +1,6 @@
 # Read change records from a shared workspace
 
-Version 1 lets a client read changes without editing tasks. Offline personal boards do not offer this interface. Choose how to connect.
+Version 1 lets a client read changes without editing tasks. Offline personal boards do not offer this interface. Choose how to connect. The JavaScript client examples use Node. The [native connection guide](../../crates/veritas-api/src/task/connections/README.md) describes the Rust host and paired checks. The standalone tests below exercise the reference implementation unless you explicitly select a native fixture.
 
 - **Inside a trusted process**, use `openReader` from `standalone/connection-reader.js`. Keep the signed-in member’s session in the host. Give client code only `reader.read`.
 - **In a separate local process**, ask the owner for a temporary reader code. The client sends the code with each read. Keep the owner’s session on the host.
