@@ -1712,7 +1712,7 @@ version = "7.0.0"
 dependencies = [
  "argon2",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "form_urlencoded",
  "getrandom 0.4.4",
  "http-body-util",
@@ -1749,7 +1749,7 @@ dependencies = [
 name = "veritas-cli"
 version = "7.0.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "form_urlencoded",
  "futures-util",
  "getrandom 0.4.4",
@@ -1775,7 +1775,7 @@ dependencies = [
 name = "veritas-core"
 version = "7.0.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "jiff",
  "lopdf",
  "regex",
@@ -1800,7 +1800,7 @@ dependencies = [
 name = "veritas-storage"
 version = "7.0.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "hmac",
  "libc",
  "rusqlite",
