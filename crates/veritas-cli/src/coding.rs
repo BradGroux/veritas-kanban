@@ -17,7 +17,6 @@ use veritas_worker::coding::{
 
 pub const HELP: &str = "Usage: vk worker coding preflight < ASSIGNMENT.json
        vk worker coding authorize SCRATCH < REVIEW.json
-       vk worker coding run SCRATCH ATTEMPT < PATCH
        vk worker coding run-mac SCRATCH ATTEMPT < RESULT.json
        vk worker coding plan-mac
        vk worker coding launch-mac SCRATCH ATTEMPT ACTION_SHA256 < ASSIGNMENT.json
@@ -122,7 +121,7 @@ fn parse(args: &[OsString]) -> Result<Command, String> {
                 review: Box::new(review),
             }
         }
-        [command, scratch, attempt] if command == "run" => Command::Run {
+        [command, scratch, attempt] if command == "run" && coding::MANUAL_PATCHES => Command::Run {
             scratch: scratch.clone(),
             attempt: identifier(attempt)?,
             patch: input(coding::PATCH_LIMIT_BYTES)?,

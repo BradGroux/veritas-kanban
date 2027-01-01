@@ -1,0 +1,201 @@
+//! A simulated Pi peer for tests. Packages are built without it.
+use super::*;
+use veritas_worker::providers::Fixture;
+
+pub(in crate::task::providers) const MODEL: &str = "fixture-pi";
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::task::providers) enum ProbeMode {
+    Disabled,
+    Ready,
+    MissingModel,
+    ProbeOnly,
+    Unsupported,
+    Changed,
+}
+
+impl ProbeMode {
+    pub(in crate::task::providers) fn from_environment() -> Self {
+        if std::env::var("VERITAS_SYNTHETIC_PI").as_deref() != Ok("1") {
+            return Self::Disabled;
+        }
+        match std::env::var("VERITAS_SYNTHETIC_PI_MODE")
+            .unwrap_or_default()
+            .as_str()
+        {
+            "" | "ready" => Self::Ready,
+            "missing-model" => Self::MissingModel,
+            "probe-only" => Self::ProbeOnly,
+            "unsupported" => Self::Unsupported,
+            "changed" => Self::Changed,
+            _ => Self::Disabled,
+        }
+    }
+
+    fn version(self) -> &'static str {
+        match self {
+            Self::ProbeOnly => "1.8.0",
+            Self::Unsupported => "1.9.0",
+            _ => "1.12.0",
+        }
+    }
+
+    fn readiness(self) -> Result<pi::Model, pi::CapabilityError> {
+        let (mut probe, commands) = pi::Probe::new(Some(self.version()), self != Self::Disabled)?;
+        let selected = json!({"provider":"fixture","id":MODEL});
+        for request in commands {
+            let packet =
+                serde_json::to_value(request).map_err(|_| pi::CapabilityError::Incompatible)?;
+            let data = match packet["type"].as_str() {
+                Some("get_state") => json!({
+                    "isStreaming":false, "messageCount":0, "pendingMessageCount":0,
+                    "model": if self == Self::MissingModel { Value::Null } else { selected.clone() }
+                }),
+                Some("get_session_stats") => json!({"totalMessages":0,"toolCalls":0}),
+                Some("get_available_models") => json!({"models":[selected]}),
+                _ => return Err(pi::CapabilityError::Incompatible),
+            };
+            let frame = json!({
+                "type":"response", "success":true, "command":packet["type"], "id":packet["id"], "data":data
+            });
+            probe.receive(
+                &serde_json::to_vec(&frame).map_err(|_| pi::CapabilityError::Incompatible)?,
+            )?;
+        }
+        let model = probe.finish()?;
+        if self == Self::Changed {
+            return Err(pi::CapabilityError::Changed);
+        }
+        Ok(model)
+    }
+
+    pub(in crate::task::providers) fn available(self) -> bool {
+        self == Self::Ready
+    }
+
+    pub(in crate::task::providers) fn report(self) -> Value {
+        let (protocol, model, policy, selection) = match self.readiness() {
+            Ok(model) => (
+                "compatible",
+                "available",
+                "probe-only",
+                Some(json!([model.provider, model.id])),
+            ),
+            Err(pi::CapabilityError::MissingModel) => ("compatible", "missing", "probe-only", None),
+            Err(pi::CapabilityError::Changed) => ("compatible", "unchecked", "changed", None),
+            _ => ("unsupported", "unchecked", "disabled", None),
+        };
+        let mut report = json!({
+            "enabled":self.available(),"executable":"found","version":self.version(),
+            "protocol":protocol,"model":model,"policy":policy,"synthetic":true
+        });
+        if let Some(selection) = selection {
+            report["selection"] = selection;
+        }
+        report
+    }
+}
+
+pub(in crate::task::providers) async fn turn(
+    mode: ProbeMode,
+    authorized: Authorized,
+    fixture: Fixture,
+    timeout: Duration,
+    mut cancel: watch::Receiver<bool>,
+    mut journal: Journal,
+) -> (storage::Outcome, Option<String>) {
+    use storage::Outcome;
+    let Ok(model) = mode.readiness() else {
+        return (Outcome::Unavailable, None);
+    };
+    let Ok((mut turn, prompt)) = pi::Turn::start(authorized, mode.version(), &model, &model) else {
+        return (Outcome::Unavailable, None);
+    };
+    let Ok(packet) = serde_json::to_value(prompt) else {
+        return (Outcome::Failed, None);
+    };
+    let response = |success: bool| {
+        json!({
+            "type":"response", "command":"prompt", "id":packet["id"], "success":success,
+            "data":{"disposition":"started"}
+        })
+    };
+    if fixture == Fixture::Unavailable {
+        if !frame(&mut turn, &mut journal, response(false)).await {
+            return (Outcome::Failed, None);
+        }
+        let _ = journal.finish(&turn.finish(true).progress).await;
+        return (Outcome::Unavailable, None);
+    }
+    for value in [
+        response(true),
+        json!({"type":"agent_start"}),
+        json!({"type":"message_update","assistantMessageEvent":{
+            "type":"text_delta","delta":"Fictional partial text"
+        }}),
+    ] {
+        if !frame(&mut turn, &mut journal, value).await {
+            return (Outcome::Failed, None);
+        }
+    }
+    let delay = if fixture == Fixture::Slow {
+        Duration::from_secs(10)
+    } else {
+        Duration::from_millis(100)
+    };
+    let outcome = tokio::select! {
+        biased;
+        _ = cancel.wait_for(|value| *value) => Some(Outcome::Cancelled),
+        _ = tokio::time::sleep(timeout) => Some(Outcome::Timeout),
+        _ = tokio::time::sleep(delay) => None,
+    };
+    if let Some(outcome) = outcome {
+        let abort = turn.stop_and_abort(outcome == Outcome::Timeout);
+        if let Some(command) = abort.and_then(|command| serde_json::to_value(command).ok()) {
+            // A simulated peer receives the single abort. Even a late success
+            // frame cannot revive the stopped attempt.
+            if command["type"] == "abort" {
+                let _ = frame(
+                    &mut turn,
+                    &mut journal,
+                    json!({"type":"agent_settled","aborted":false}),
+                )
+                .await;
+            }
+        }
+        let _ = journal.finish(&turn.finish(false).progress).await;
+        return (outcome, None);
+    }
+    for value in [
+        json!({"type":"message_end","message":{
+            "role":"assistant",
+            "stopReason":if fixture == Fixture::Failure {"error"} else {"stop"},
+            "content":[{"type":"text","text":"Pi fixture reply for review."}],
+            "usage":{"input":12,"output":8}
+        }}),
+        json!({"type":"agent_end"}),
+        json!({"type":"agent_settled","aborted":false}),
+    ] {
+        if !frame(&mut turn, &mut journal, value).await {
+            return (Outcome::Failed, None);
+        }
+    }
+    let result = turn.finish(true);
+    let outcome = if result.progress.status == Some(pi::Status::Review) {
+        Outcome::Completed
+    } else {
+        Outcome::Failed
+    };
+    if !journal.finish(&result.progress).await {
+        return (Outcome::Failed, None);
+    }
+    (outcome, result.reply)
+}
+
+async fn frame(turn: &mut pi::Turn, journal: &mut Journal, value: Value) -> bool {
+    let Ok(bytes) = serde_json::to_vec(&value) else {
+        return false;
+    };
+    turn.receive(&bytes);
+    journal.record_event(turn.progress()).await
+}

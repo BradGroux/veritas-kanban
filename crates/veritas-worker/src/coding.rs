@@ -25,7 +25,9 @@ const MAX_PATCH: usize = PATCH_LIMIT_BYTES;
 const MAX_LOG: usize = 6000;
 const MAX_CHECKOUT: u64 = 128 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(12);
+#[cfg(feature = "fixtures")]
 const FIXTURE_FILE: &str = "price.cjs";
+#[cfg(feature = "fixtures")]
 const EXPECTED_FIXTURE: &[u8] = b"module.exports = (p,q) => p*q;\n";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -128,6 +130,7 @@ impl Cancellation {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Profile {
+    #[cfg(feature = "fixtures")]
     Fixture,
     CodexSdk,
 }
@@ -135,6 +138,7 @@ pub enum Profile {
 impl Profile {
     fn action_command(self) -> Option<&'static str> {
         match self {
+            #[cfg(feature = "fixtures")]
             Self::Fixture => None,
             Self::CodexSdk => Some("node --test"),
         }
@@ -145,6 +149,7 @@ impl Profile {
 #[serde(rename_all = "kebab-case")]
 pub enum Verification {
     DiffCheck,
+    #[cfg(feature = "fixtures")]
     FixtureV1,
 }
 
@@ -152,6 +157,7 @@ impl Verification {
     fn label(self) -> &'static str {
         match self {
             Self::DiffCheck => "git diff --check",
+            #[cfg(feature = "fixtures")]
             Self::FixtureV1 => "git diff --check + native fixture-v1",
         }
     }
@@ -420,6 +426,9 @@ pub async fn resolve_commit(
     git::resolve_commit(tooling, &checkout.root, id, &deadline).await
 }
 
+/// Only test builds accept a patch that did not come from the reviewed Mac action.
+pub const MANUAL_PATCHES: bool = cfg!(feature = "fixtures");
+
 pub async fn run(
     scratch: &Scratch,
     authorization: &Authorization,
@@ -427,7 +436,7 @@ pub async fn run(
     candidate_patch: &[u8],
     cancel: &Cancellation,
 ) -> Result<Evidence, Error> {
-    if authorization.review.profile != Profile::Fixture {
+    if !MANUAL_PATCHES || authorization.review.profile == Profile::CodexSdk {
         return Err(Error::Invalid);
     }
     run_candidate(
@@ -668,25 +677,27 @@ async fn verify_patch(
     git::apply(tooling, &attempt, &input, deadline).await?;
     let diff = git::diff(tooling, &attempt, deadline).await?;
     let clean = git::diff_check(tooling, &attempt, deadline).await?;
-    let fixture = if authorization.review.verification == Verification::FixtureV1 {
-        let target = attempt.join(FIXTURE_FILE);
-        authorization.review.allowed_paths.as_slice() == [Path::new(FIXTURE_FILE)]
-            && scratch::bounded_read(&target, MAX_PATCH)
-                .is_ok_and(|bytes| bytes == EXPECTED_FIXTURE)
-    } else {
-        true
-    };
-    let log = if !clean {
-        "git diff --check failed."
-    } else if !fixture {
-        "The native fixture did not match expected content."
-    } else if authorization.review.verification == Verification::FixtureV1 {
-        "git diff --check passed. Native fixture passed."
-    } else {
-        "git diff --check passed."
+    let (passed, log) = match authorization.review.verification {
+        _ if !clean => (false, "git diff --check failed."),
+        Verification::DiffCheck => (
+            true,
+            "git diff --check passed. It looks for whitespace errors and conflict markers. It ran no tests.",
+        ),
+        #[cfg(feature = "fixtures")]
+        Verification::FixtureV1 => {
+            let target = attempt.join(FIXTURE_FILE);
+            if authorization.review.allowed_paths.as_slice() == [Path::new(FIXTURE_FILE)]
+                && scratch::bounded_read(&target, MAX_PATCH)
+                    .is_ok_and(|bytes| bytes == EXPECTED_FIXTURE)
+            {
+                (true, "git diff --check passed. Native fixture passed.")
+            } else {
+                (false, "The native fixture did not match expected content.")
+            }
+        }
     };
     recheck(authorization, tooling, true, deadline).await?;
-    if clean && fixture {
+    if passed {
         let tested = git::index_digest(tooling, &attempt, deadline).await?;
         Ok((
             diff,

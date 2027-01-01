@@ -18,8 +18,8 @@ use sha2::{Digest, Sha256};
 use std::time::Duration;
 use veritas_storage::task::providers as storage;
 use veritas_worker::providers::{
-    self as worker, Attempt, Authorized, Catalog, Fixture, Kind, MemberRole, Message, Principal,
-    Readiness, Registration, Surface, Use,
+    self as worker, Attempt, Authorized, Catalog, Kind, MemberRole, Message, Principal, Readiness,
+    Registration, Surface, Use,
 };
 
 const UNAVAILABLE_AGENT: ApiError = ApiError(
@@ -36,39 +36,38 @@ const UPDATE_REVIEW: ApiError = ApiError(
     "Provider settings changed. Review the message again.",
 );
 const BODY_LIMIT: usize = 131_072;
-const MODEL: &str = "fixture-chat";
-const INSTRUCTIONS: &str = "Local synthetic fixture. Does not contact a provider.";
+#[cfg(feature = "fixtures")]
+mod fixtures;
 
 #[derive(Clone)]
 pub(super) struct Service {
     generation: Uuid,
     ready: Arc<tokio::sync::Notify>,
-    fixture: Option<Fixture>,
-    fixture_timeout: Duration,
+    #[cfg(feature = "fixtures")]
+    fixtures: fixtures::Settings,
     monthly_limit: u32,
     personal: Option<loopback::Endpoint>,
     harness: Option<loopback::Endpoint>,
     workspace: Option<loopback::Endpoint>,
     workspace_extras: Vec<loopback::Endpoint>,
     workspace_monthly_limit: Option<u32>,
-    personal_fixtures: bool,
     cloud: cloud::Options,
     connections: connections::Connections,
-    pi_mode: pi_adapter::ProbeMode,
     native_pi_configured: bool,
     native_pi: Option<Arc<pi_adapter::native::Native>>,
-    rex_fixture: bool,
     native_rex: Option<Arc<rex_adapter::native::Host>>,
-    monitors: rex_adapter::Monitors,
 }
 
 #[derive(Clone)]
 enum Backend {
-    Fixture(Fixture, Duration),
+    #[cfg(feature = "fixtures")]
+    Fixture(worker::Fixture, Duration),
     Loopback(loopback::Endpoint),
-    Personal(connections::Provider, Uuid, Fixture, Duration),
+    #[cfg(feature = "fixtures")]
+    Personal(connections::Provider, Uuid, worker::Fixture, Duration),
     Cloud(Arc<cloud::Account>, Uuid),
-    Pi(pi_adapter::ProbeMode, Fixture, Duration),
+    #[cfg(feature = "fixtures")]
+    Pi(pi_adapter::fixture::ProbeMode, worker::Fixture, Duration),
     NativePi(
         Arc<pi_adapter::native::Native>,
         pi_adapter::native::Qualification,
@@ -78,17 +77,25 @@ enum Backend {
 impl Backend {
     fn model(&self) -> &str {
         match self {
-            Self::Fixture(..) => MODEL,
+            #[cfg(feature = "fixtures")]
+            Self::Fixture(..) => fixtures::MODEL,
             Self::Loopback(endpoint) => endpoint.model(),
-            Self::Personal(provider, ..) => provider.model(),
+            #[cfg(feature = "fixtures")]
+            Self::Personal(provider, ..) => connections::fixture::model(*provider),
             Self::Cloud(account, ..) => &account.model,
-            Self::Pi(..) => pi_adapter::MODEL,
+            #[cfg(feature = "fixtures")]
+            Self::Pi(..) => pi_adapter::fixture::MODEL,
             Self::NativePi(_, qualified) => &qualified.model.id,
         }
     }
 
     fn synthetic(&self) -> bool {
-        matches!(self, Self::Fixture(..) | Self::Personal(..) | Self::Pi(..))
+        #[cfg(feature = "fixtures")]
+        {
+            matches!(self, Self::Fixture(..) | Self::Personal(..) | Self::Pi(..))
+        }
+        #[cfg(not(feature = "fixtures"))]
+        false
     }
 
     fn still_connected(&self, service: &Service, who: &Caller) -> bool {
@@ -106,6 +113,7 @@ impl Backend {
 
     fn connection(&self) -> Option<(connections::Provider, Uuid)> {
         match self {
+            #[cfg(feature = "fixtures")]
             Self::Personal(provider, generation, ..) => Some((*provider, *generation)),
             Self::Cloud(account, generation) => Some((account.provider, *generation)),
             _ => None,
@@ -113,7 +121,11 @@ impl Backend {
     }
 
     fn is_pi(&self) -> bool {
-        matches!(self, Self::Pi(..) | Self::NativePi(..))
+        #[cfg(feature = "fixtures")]
+        if matches!(self, Self::Pi(..)) {
+            return true;
+        }
+        matches!(self, Self::NativePi(..))
     }
 }
 
@@ -123,38 +135,20 @@ impl Service {
     }
 
     pub(super) fn from_environment(data: &std::path::Path) -> Self {
-        let fixture_enabled = std::env::var("VERITAS_SYNTHETIC_CHAT").as_deref() == Ok("1");
-        let mode = std::env::var("VERITAS_SYNTHETIC_CHAT_MODE").unwrap_or_default();
-        let fixture_limit = match std::env::var("VERITAS_SYNTHETIC_CHAT_MONTHLY_REQUESTS") {
-            Ok(limit) => limit
-                .parse()
-                .ok()
-                .filter(|limit| (1..=1000).contains(limit)),
-            Err(std::env::VarError::NotPresent) => Some(20),
-            Err(std::env::VarError::NotUnicode(_)) => None,
-        };
-        let mut service = Self::configured(
-            fixture_enabled && fixture_limit.is_some(),
-            &mode,
-            if fixture_enabled {
-                fixture_limit.unwrap_or(20)
-            } else {
-                20
-            },
-        );
-        service.personal_fixtures = service.fixture.is_some()
-            && std::env::var("VERITAS_SYNTHETIC_CHAT_CONNECTIONS").as_deref() == Ok("1");
-        if !fixture_enabled {
+        let mut service = Self::new(20);
+        #[cfg(feature = "fixtures")]
+        let real = service.add_fixtures();
+        #[cfg(not(feature = "fixtures"))]
+        let real = true;
+        if real {
             service.cloud = cloud::Options::from_environment();
         }
-        service.pi_mode = pi_adapter::ProbeMode::from_environment(service.fixture.is_some());
         service.native_pi_configured = std::env::var("VERITAS_NATIVE_PI").as_deref() == Ok("1");
         if service.native_pi_configured {
             service.native_pi = pi_adapter::native::Native::from_environment(data);
         }
         service.native_rex = rex_adapter::native::Host::configured().map(Arc::new);
-        service.rex_fixture = std::env::var("VERITAS_SYNTHETIC_REX").as_deref() == Ok("1");
-        if !fixture_enabled && std::env::var("VERITAS_NATIVE_LOOPBACK_CHAT").as_deref() == Ok("1") {
+        if real && std::env::var("VERITAS_NATIVE_LOOPBACK_CHAT").as_deref() == Ok("1") {
             service.personal = configured_endpoint("MODEL");
             service.harness = configured_endpoint("HARNESS");
             service.workspace_monthly_limit = std::env::var("VERITAS_TEAM_MODEL_MONTHLY_REQUESTS")
@@ -176,43 +170,23 @@ impl Service {
         service
     }
 
-    fn configured(enabled: bool, mode: &str, monthly_limit: u32) -> Self {
-        let fixture = if enabled {
-            match mode {
-                "" | "reply" => Some(Fixture::Reply),
-                "slow" | "timeout" => Some(Fixture::Slow),
-                "failure" => Some(Fixture::Failure),
-                "unavailable" => Some(Fixture::Unavailable),
-                _ => None,
-            }
-        } else {
-            None
-        };
-        let fixture_timeout = if mode == "timeout" {
-            Duration::from_millis(15)
-        } else {
-            Duration::from_secs(15)
-        };
+    fn new(monthly_limit: u32) -> Self {
         Self {
             generation: Uuid::new_v4(),
             ready: Default::default(),
-            fixture,
-            fixture_timeout,
+            #[cfg(feature = "fixtures")]
+            fixtures: fixtures::Settings::default(),
             monthly_limit,
             personal: None,
             harness: None,
             workspace: None,
             workspace_extras: Vec::new(),
             workspace_monthly_limit: None,
-            personal_fixtures: false,
             cloud: cloud::Options::default(),
             connections: connections::Connections::default(),
-            pi_mode: pi_adapter::ProbeMode::Disabled,
             native_pi_configured: false,
             native_pi: None,
-            rex_fixture: false,
             native_rex: None,
-            monitors: rex_adapter::Monitors::default(),
         }
     }
 
@@ -225,18 +199,21 @@ impl Service {
     }
 
     pub(super) fn rex_available(&self) -> bool {
-        self.rex_fixture
-            || self
-                .native_rex
-                .as_ref()
-                .is_some_and(|host| host.available())
+        #[cfg(feature = "fixtures")]
+        if self.fixtures.rex {
+            return true;
+        }
+        self.native_rex
+            .as_ref()
+            .is_some_and(|host| host.available())
     }
 
     fn backend(&self, team: bool, engine: &str) -> Option<Backend> {
-        if let Some(fixture) = self.fixture
+        #[cfg(feature = "fixtures")]
+        if let Some(fixture) = self.fixtures.reply
             && ((team && engine == "Workspace model") || (!team && engine == "Veritas"))
         {
-            return Some(Backend::Fixture(fixture, self.fixture_timeout));
+            return Some(Backend::Fixture(fixture, self.fixtures.timeout));
         }
         let endpoint = match (team, engine) {
             (false, "My harness") => self.harness.clone(),
@@ -285,23 +262,37 @@ impl Service {
             .collect()
     }
 
+    /// Test keys and the local sign-in callback. Always false in a package.
+    fn test_connections(&self) -> bool {
+        #[cfg(feature = "fixtures")]
+        {
+            self.fixtures.connections
+        }
+        #[cfg(not(feature = "fixtures"))]
+        false
+    }
+
     fn pi_backend(&self) -> Option<Backend> {
         if self.native_pi_configured {
             let adapter = self.native_pi.as_ref()?;
             return Some(Backend::NativePi(adapter.clone(), adapter.current()?));
         }
-        self.pi_mode.available().then_some(Backend::Pi(
-            self.pi_mode,
-            self.fixture?,
-            self.fixture_timeout,
-        ))
+        #[cfg(feature = "fixtures")]
+        if self.fixtures.pi.available() {
+            return Some(Backend::Pi(
+                self.fixtures.pi,
+                self.fixtures.reply?,
+                self.fixtures.timeout,
+            ));
+        }
+        None
     }
 
     fn selected(&self, who: &Caller, engine: &str) -> Option<Backend> {
         let team = team(who);
         if team
             && who.remote
-            && (self.personal_fixtures || self.cloud.enabled())
+            && (self.test_connections() || self.cloud.enabled())
             && let Some(provider) = connections::Provider::ALL
                 .into_iter()
                 .find(|provider| provider.name() == engine)
@@ -310,15 +301,16 @@ impl Service {
             if let Some(account) = account {
                 return Some(Backend::Cloud(account, generation));
             }
-            if !self.personal_fixtures {
-                return None;
+            #[cfg(feature = "fixtures")]
+            if self.fixtures.connections {
+                return Some(Backend::Personal(
+                    provider,
+                    generation,
+                    self.fixtures.reply?,
+                    self.fixtures.timeout,
+                ));
             }
-            return Some(Backend::Personal(
-                provider,
-                generation,
-                self.fixture?,
-                self.fixture_timeout,
-            ));
+            return None;
         }
         if !team && !who.remote && engine == "Pi" {
             return self.pi_backend();
@@ -374,9 +366,12 @@ impl Service {
         }
         for engine in self.private_engines(who) {
             let (provider, generation, model) = match self.selected(who, engine) {
-                Some(Backend::Personal(provider, id, ..)) => {
-                    (provider, id, provider.model().to_owned())
-                }
+                #[cfg(feature = "fixtures")]
+                Some(Backend::Personal(provider, id, ..)) => (
+                    provider,
+                    id,
+                    connections::fixture::model(provider).to_owned(),
+                ),
                 Some(Backend::Cloud(account, id)) => (account.provider, id, account.model.clone()),
                 _ => continue,
             };
@@ -426,11 +421,13 @@ impl Service {
         let team = identity.surface == Surface::TeamWeb;
         let target = match backend {
             Backend::Loopback(endpoint) => endpoint.id(),
-            Backend::Fixture(..) => MODEL.to_owned(),
-            Backend::Personal(_, generation, ..) | Backend::Cloud(_, generation) => {
-                generation.to_string()
-            }
-            Backend::Pi(..) => pi_adapter::MODEL.to_owned(),
+            #[cfg(feature = "fixtures")]
+            Backend::Fixture(..) => fixtures::MODEL.to_owned(),
+            #[cfg(feature = "fixtures")]
+            Backend::Personal(_, generation, ..) => generation.to_string(),
+            Backend::Cloud(_, generation) => generation.to_string(),
+            #[cfg(feature = "fixtures")]
+            Backend::Pi(..) => pi_adapter::fixture::MODEL.to_owned(),
             Backend::NativePi(_, qualified) => qualified.generation.to_string(),
         };
         let values = (
@@ -498,7 +495,8 @@ pub(super) async fn provider_state(
         .filter(|engine| engine != "Pi")
         .collect();
     let mut view = json!({"engines":engines});
-    if service.fixture.is_some() {
+    #[cfg(feature = "fixtures")]
+    if service.fixtures.reply.is_some() {
         view["syntheticChat"] = json!(true);
     }
     if !team
@@ -529,7 +527,7 @@ pub(super) async fn provider_state(
         let policy = models::read(&preview.store, workspace, actor.id, hash).await?;
         let visible = models::visible(service, &policy);
         let mut engines: Vec<_> = visible.iter().map(|(engine, _)| engine.clone()).collect();
-        if (service.personal_fixtures || service.cloud.enabled()) && private_proxy {
+        if (service.test_connections() || service.cloud.enabled()) && private_proxy {
             let session = browser_id(&preview.store, workspace, actor.id, hash).await?;
             let who = Caller {
                 principal: Principal {
@@ -543,13 +541,9 @@ pub(super) async fn provider_state(
                 remote: true,
             };
             engines.extend(service.private_engines(&who).into_iter().map(str::to_owned));
-            if service.personal_fixtures {
-                view["personalChatConnection"] = json!(true);
-                view["googleChatConnection"] = json!(true);
-                view["geminiKeyConnection"] = json!({"model":"fixture-gemini-api","cloud":false});
-                view["googleChatProject"] = json!("fixture-quota-project");
-                view["syntheticChatConnections"] = json!(true);
-            } else {
+            #[cfg(feature = "fixtures")]
+            connections::fixture::describe(service, &mut view);
+            if !service.test_connections() {
                 view["personalChatConnection"] = json!(service.cloud.openai);
                 if let Some(google) = &service.cloud.google {
                     view["googleChatConnection"] = json!(true);
@@ -778,10 +772,14 @@ async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Inpu
         account.instructions(preview.providers.limit(false))
     } else if matches!(&backend, Backend::NativePi(_, qualified) if qualified.uses_worktree()) {
         "This request sends the reviewed context to a model on this host. Pi can read the host-approved worktree. Checkout writes and tools are disabled.".to_owned()
-    } else if backend.synthetic() {
-        INSTRUCTIONS.to_owned()
     } else {
         "This request sends the reviewed context to a model on this host.".to_owned()
+    };
+    #[cfg(feature = "fixtures")]
+    let instructions = if backend.synthetic() {
+        fixtures::INSTRUCTIONS.to_owned()
+    } else {
+        instructions
     };
     let (revision, profile) = local_profile(&preview, &who, engine).await?;
     let instructions = if profile.is_empty() {
@@ -1350,9 +1348,10 @@ async fn complete(
     journal: pi_adapter::Journal,
     headers: Option<tokio::sync::oneshot::Sender<()>>,
 ) -> (storage::Outcome, Option<String>) {
-    use storage::Outcome;
     match backend {
+        #[cfg(feature = "fixtures")]
         Backend::Fixture(fixture, timeout) | Backend::Personal(_, _, fixture, timeout) => {
+            use storage::Outcome;
             let result = worker::run_fixture(authorized, fixture, timeout, cancel).await;
             let outcome = match result.evidence.outcome {
                 worker::Outcome::Review => Outcome::Completed,
@@ -1364,8 +1363,9 @@ async fn complete(
             };
             (outcome, result.reply)
         }
+        #[cfg(feature = "fixtures")]
         Backend::Pi(mode, fixture, timeout) => {
-            pi_adapter::turn(mode, authorized, fixture, timeout, cancel, journal).await
+            pi_adapter::fixture::turn(mode, authorized, fixture, timeout, cancel, journal).await
         }
         Backend::NativePi(adapter, qualified) => {
             adapter.turn(qualified, authorized, cancel, journal).await
@@ -1464,7 +1464,7 @@ mod reply_only_tests {
                 .with_local_bearer("fictional-token".to_owned())
                 .unwrap()
         };
-        let mut service = Service::configured(false, "", 20);
+        let mut service = Service::new(20);
         service.personal = Some(endpoint());
         service.harness = Some(endpoint());
         assert_eq!(service.engines(false), ["Veritas", "My harness"]);

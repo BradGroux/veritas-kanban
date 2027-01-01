@@ -1,16 +1,13 @@
-//! Session-bound personal connections. Fixture keys and the local one-time
-//! OAuth callback are isolated from the opt-in external transports.
+//! Session-bound personal connections.
+#[cfg(feature = "fixtures")]
+pub(super) mod fixture;
 use super::*;
 use std::{
     collections::BTreeMap,
     sync::{Mutex, MutexGuard},
 };
 
-const OPENAI_KEY: &str = "sk-veritas-fixture-only-openai-key";
-const GEMINI_KEY: &str = "veritas-fixture-only-gemini-api-key";
-const OAUTH_CODE: &str = "veritas-fixture-only-google-code";
 const CONNECTION_TTL: i64 = 8 * 60 * 60 * 1000;
-const OAUTH_TTL: i64 = 5 * 60 * 1000;
 const MAX_CONNECTIONS: usize = 128;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -36,14 +33,6 @@ impl Provider {
             Self::OpenAi => "My OpenAI",
             Self::Gemini => "My Gemini",
             Self::GeminiApi => "My Gemini API",
-        }
-    }
-
-    pub(super) fn model(self) -> &'static str {
-        match self {
-            Self::OpenAi => "fixture-openai",
-            Self::Gemini => "fixture-gemini",
-            Self::GeminiApi => "fixture-gemini-api",
         }
     }
 }
@@ -75,6 +64,7 @@ struct Lease {
 struct Links {
     cleaning: bool,
     active: BTreeMap<(Browser, Provider), Lease>,
+    #[cfg(feature = "fixtures")]
     pending: BTreeMap<Browser, Lease>,
     google: BTreeMap<Browser, google::Phase>,
 }
@@ -96,6 +86,7 @@ struct GoogleWork {
 impl Links {
     fn sweep(&mut self, now: i64) {
         self.active.retain(|_, item| item.expires > now);
+        #[cfg(feature = "fixtures")]
         self.pending.retain(|_, item| item.expires > now);
         self.google.retain(|_, phase| phase.expires() > now);
     }
@@ -164,6 +155,7 @@ impl Connections {
                 Some(browser.actor) != actor && Some(browser.session) != session
             };
             links.active.retain(|(browser, _), _| keep(browser));
+            #[cfg(feature = "fixtures")]
             links.pending.retain(|browser, _| keep(browser));
             links.google.retain(|browser, _| keep(browser));
         }
@@ -323,69 +315,11 @@ impl Connections {
         let key = principal.into();
         links.active.remove(&(key, provider));
         if provider == Provider::Gemini {
+            #[cfg(feature = "fixtures")]
             links.pending.remove(&key);
             links.google.remove(&key);
         }
         Ok(())
-    }
-
-    fn begin(&self, principal: Principal) -> Result<Uuid, ApiError> {
-        let mut links = self.0.lock().map_err(|_| UNAVAILABLE)?;
-        let now = now();
-        links.sweep(now);
-        let key = principal.into();
-        if links.pending.len() >= MAX_CONNECTIONS && !links.pending.contains_key(&key) {
-            return Err(ApiError(
-                StatusCode::TOO_MANY_REQUESTS,
-                "Too many sign-in attempts. Try again later.",
-            )
-            .rate_limited(60));
-        }
-        let state = Uuid::new_v4();
-        links.pending.insert(
-            key,
-            Lease {
-                account: None,
-                generation: state,
-                expires: now.saturating_add(OAUTH_TTL),
-            },
-        );
-        Ok(state)
-    }
-
-    fn finish(
-        &self,
-        principal: Principal,
-        state: Uuid,
-        code: Option<&str>,
-    ) -> Result<(), ApiError> {
-        let mut links = self.0.lock().map_err(|_| UNAVAILABLE)?;
-        let now = now();
-        links.sweep(now);
-        let key = principal.into();
-        let valid = links
-            .pending
-            .get(&key)
-            .is_some_and(|pending| pending.generation == state);
-        if !valid {
-            return Err(ApiError(
-                StatusCode::FORBIDDEN,
-                "Sign-in expired. Start again from Chat.",
-            ));
-        }
-        links.pending.remove(&key);
-        if code != Some(OAUTH_CODE) {
-            return Err(ApiError(
-                StatusCode::FORBIDDEN,
-                "Google sign-in was cancelled.",
-            ));
-        }
-        links.connect(
-            key,
-            Provider::Gemini,
-            now.saturating_add(CONNECTION_TTL),
-            None,
-        )
     }
 }
 
@@ -416,7 +350,7 @@ pub(super) async fn connection(
         }
     };
     let service = &preview.providers;
-    if !service.personal_fixtures && service.cloud.model(provider).is_none() {
+    if !service.test_connections() && service.cloud.model(provider).is_none() {
         return Err(NO_PERSONAL);
     }
     preview
@@ -428,25 +362,20 @@ pub(super) async fn connection(
         clear_active(&preview, who, provider).await?;
         return Ok(Json(json!({"connected":false})));
     }
-    let account = if service.personal_fixtures {
-        let (key, message) = match provider {
-            Provider::OpenAi => (OPENAI_KEY, "Enter the fictional OpenAI fixture key."),
-            _ => (GEMINI_KEY, "Enter the fictional Gemini fixture key."),
-        };
-        if data["action"] != "connect" || data["secret"] != key {
-            return Err(ApiError(StatusCode::BAD_REQUEST, message));
-        }
-        None
-    } else {
-        if data["action"] != "connect" {
-            return Err(INVALID);
-        }
-        let Value::String(secret) = data["secret"].take() else {
-            return Err(INVALID);
-        };
-        Some(service.cloud.account(provider, secret)?)
+    #[cfg(feature = "fixtures")]
+    if service.fixtures.connections {
+        fixture::check_key(provider, &data)?;
+        links.authorize(who.principal, provider, None)?;
+        return Ok(Json(json!({"connected":true})));
+    }
+    if data["action"] != "connect" {
+        return Err(INVALID);
+    }
+    let Value::String(secret) = data["secret"].take() else {
+        return Err(INVALID);
     };
-    links.authorize(who.principal, provider, account)?;
+    let account = service.cloud.account(provider, secret)?;
+    links.authorize(who.principal, provider, Some(account))?;
     Ok(Json(json!({"connected":true})))
 }
 
@@ -463,7 +392,7 @@ pub(super) async fn oauth(
         .filter(|_| {
             who.remote
                 && team(&who)
-                && (service.personal_fixtures || service.cloud.google.is_some())
+                && (service.test_connections() || service.cloud.google.is_some())
         })
         .ok_or(NO_GOOGLE)?;
     preview
@@ -485,10 +414,11 @@ pub(super) async fn oauth(
         ));
     }
     let links = &service.connections;
-    if service.personal_fixtures {
+    #[cfg(feature = "fixtures")]
+    if service.fixtures.connections {
         let state = links.begin(who.principal)?;
         return Ok(Json(json!({
-            "url":format!("{origin}/chat/oauth/google?state={state}&code={OAUTH_CODE}"),
+            "url":format!("{origin}/chat/oauth/google?state={state}&code={}", fixture::OAUTH_CODE),
             "synthetic":true
         })));
     }
@@ -524,7 +454,7 @@ async fn complete(
     uri: &axum::http::Uri,
 ) -> Result<(), ApiError> {
     let service = &preview.providers;
-    if !service.personal_fixtures && service.cloud.google.is_none() {
+    if !service.test_connections() && service.cloud.google.is_none() {
         return Err(AGENT_ACCESS);
     }
     let who = google_caller(preview, headers).await?;
@@ -532,7 +462,7 @@ async fn complete(
         .query()
         .filter(|query| {
             query.len()
-                <= if service.personal_fixtures {
+                <= if service.test_connections() {
                     1024
                 } else {
                     8192
@@ -552,7 +482,8 @@ async fn complete(
         None
     };
     let links = &service.connections;
-    if service.personal_fixtures {
+    #[cfg(feature = "fixtures")]
+    if service.fixtures.connections {
         return links.finish(who.principal, state.parse().map_err(|_| INVALID)?, code);
     }
     let config = service.cloud.google.as_ref().ok_or(AGENT_ACCESS)?;

@@ -6,6 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+# Test providers and the coding fixture check. Never enable this in a package.
+fixtures = []
+
 [dependencies]
 rustix = { version = "1", features = ["process"] }
 sha2.workspace = true
@@ -16,4 +20,5 @@ uuid.workspace = true
 veritas-storage.workspace = true
 
 [dev-dependencies]
+veritas-worker = { path = ".", features = ["fixtures"] }
 tempfile.workspace = true

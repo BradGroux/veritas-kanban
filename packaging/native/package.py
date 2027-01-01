@@ -24,6 +24,8 @@ SUPPORTED = (
 )
 WASM = "wasm32-unknown-unknown"
 CARGO = ("cargo",)
+# Text that only test builds contain. The release inspector checks the same list.
+TEST_ONLY = (b"VERITAS_SYNTHETIC", b"fixture-v1")
 CARGO_FLAGS = ("--locked", "--offline")
 NOTICE_NAMES = ("COPYING", "COPYRIGHT", "LICENSE", "NOTICE", "UNLICENSE")
 
@@ -186,6 +188,8 @@ def main():
         raise SystemExit("The reviewed revision changed during packaging.")
     vk = artifacts / args.target / "release" / "vk"
     version = next(item["version"] for item in targets["packages"] if item["name"] == "veritas-cli")
+    if any(mark in vk.read_bytes() for mark in TEST_ONLY):
+        raise SystemExit("Test providers or fixture checks are in the release program.")
 
     args.output.mkdir()
     with tempfile.TemporaryDirectory(dir=args.output) as workspace:
