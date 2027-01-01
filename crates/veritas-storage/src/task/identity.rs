@@ -10,6 +10,7 @@ pub use admin::{Admin, BrowserSession, Invitation};
 pub use audit_page::{AuditCursor, AuditPage, AuditQuery};
 pub(super) use policy::{authorize_board, command_edit_denial};
 pub use watermark::{AccountFence, AuditOutcome, AuthorityWatermark};
+pub(super) use watermark::{apply_fences, authority};
 
 use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,

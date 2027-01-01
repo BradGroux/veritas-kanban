@@ -670,9 +670,8 @@ impl Store {
             let (workspace, worker) = verify_worker(tx, auth)?;
             refresh(tx, now)?;
             if paused(tx)? { return Ok(None); }
-            let active: i64 = tx.query_row(
-                "SELECT count(*) FROM native_jobs WHERE status IN ('leased','running')", [], |row| row.get(0),
-            )?;
+            let active =
+                crate::task::connections::active_worker_slots(tx, &workspace.to_string(), now)?;
             let occupied: bool = tx.query_row(
                 "SELECT EXISTS (SELECT 1 FROM native_jobs WHERE worker=?1 AND status IN ('leased','running'))",
                 [worker.to_string()], |row| row.get(0),

@@ -116,6 +116,12 @@ pub struct Dispatch {
     pub instructions: String,
     pub input: String,
 }
+fn permitted(tx: &Transaction<'_>, r: &Value) -> Result<bool> {
+    Ok(r["providerRevision"]
+        == providers::approved_snapshot(tx, read_uuid(workspace(tx)?)?)?.revision
+        && manage(&role(tx, &r["actor"])?))
+}
+
 impl Store {
     pub fn workflow_claim(
         &self,
@@ -131,10 +137,8 @@ impl Store {
         let calls:i64=tx.query_row("SELECT count(*) FROM preview_workflow_runs r,json_each(r.record,'$.events') e WHERE json_extract(e.value,'$.action')='Workspace model request started' AND json_extract(e.value,'$.at')>=?",[now-now.rem_euclid(DAY)],|row|row.get(0))?;
         if provider.is_none()
             || provider != r["providerId"].as_str()
-            || r["providerRevision"]
-                != providers::approved_snapshot(&tx, read_uuid(workspace(&tx)?)?)?.revision
+            || !permitted(&tx, &r)?
             || r["liveAgent"] != true
-            || !manage(&role(&tx, &r["actor"])?)
             || !has_source(&board, &r)
             || now >= number(&r["run"]["started"])? + HOUR
             || calls >= i64::from(limit)
@@ -170,26 +174,65 @@ impl Store {
             input,
         }))
     }
+    /// Recheck the durable claim before sending and while awaiting the model.
+    /// An unchanged board revision avoids rebuilding the whole board on each poll.
+    pub fn workflow_dispatch_active(
+        &self,
+        job: &Dispatch,
+        checked_board: Option<i64>,
+    ) -> Result<Option<i64>> {
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let tx = db.transaction()?;
+        let Some((r, false)) = load(&tx, &job.id)? else {
+            return Ok(None);
+        };
+        if r["status"] != "dispatching"
+            || r["revision"] != job.revision
+            || r["cancelRequested"] == true
+            || !permitted(&tx, &r)?
+        {
+            return Ok(None);
+        }
+        let revision = tx.query_row("SELECT revision FROM preview_workspace", [], |row| {
+            row.get(0)
+        })?;
+        if checked_board != Some(revision)
+            && !has_source(&records::read(&tx)?.unwrap_or(Value::Null), &r)
+        {
+            return Ok(None);
+        }
+        Ok(Some(revision))
+    }
     pub fn workflow_reply(&self, now: i64, job: &Dispatch, reply: Option<&str>) -> Result<bool> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let Some((mut r, false)) = load(&tx, &job.id)? else {
             return Ok(false);
         };
-        if r["status"] != "dispatching" || r["revision"] != job.revision {
+        let cancelled = r["cancelRequested"] == true;
+        let expected = if cancelled {
+            increment(job.revision)?
+        } else {
+            job.revision
+        };
+        if r["status"] != "dispatching" || r["revision"] != expected {
             return Ok(false);
         }
-        let board = records::read(&tx)?.unwrap_or(Value::Null);
-        if r["providerRevision"]
-            != providers::approved_snapshot(&tx, read_uuid(workspace(&tx)?)?)?.revision
-            || !manage(&role(&tx, &r["actor"])?)
-            || !has_source(&board, &r)
+        if cancelled {
+            stop(
+                &mut r,
+                now,
+                "uncertain",
+                "Cancelled after dispatch. Verify the provider outcome.",
+            )?;
+        } else if !permitted(&tx, &r)?
+            || !has_source(&records::read(&tx)?.unwrap_or(Value::Null), &r)
         {
             stop(
                 &mut r,
                 now,
-                "cancelled",
-                "Access changed before the reply was saved",
+                "uncertain",
+                "Access changed after dispatch. Verify the provider outcome.",
             )?;
         } else if now >= number(&r["checkAfter"])?
             || now >= number(&r["run"]["started"])? + HOUR

@@ -2,6 +2,7 @@
 
 mod demo;
 mod files;
+mod local_worker;
 mod wire;
 
 use std::{
@@ -10,6 +11,7 @@ use std::{
 };
 
 use axum::body::to_bytes;
+use tokio::sync::Semaphore;
 use veritas_storage::task::connections::{
     CHECKLIST_READER, Caller, Owner, approved_checklist_adapter,
 };
@@ -24,17 +26,25 @@ const RECONNECT: ApiError = ApiError(StatusCode::UNAUTHORIZED, "Reconnect the ca
 const WORKER_ENDED: ApiError = ApiError(StatusCode::FORBIDDEN, "Worker access ended.");
 
 #[derive(Clone)]
-pub(super) struct Codes(Arc<Mutex<Registry>>, bool, bool);
+pub(super) struct Codes {
+    registry: Arc<Mutex<Registry>>,
+    checklist_installed: bool,
+    demo_enabled: bool,
+    local_worker_slots: Arc<Semaphore>,
+}
 
 impl Default for Codes {
     fn default() -> Self {
         let installed = std::env::var_os("VERITAS_CHECKLIST_PY")
             .is_some_and(|path| approved_checklist_adapter(std::path::Path::new(&path)));
-        Self(
-            Arc::new(Mutex::new(Registry::default())),
-            installed,
-            std::env::var("VERITAS_DEMO_RUNNER").as_deref() == Ok("1"),
-        )
+        Self {
+            registry: Arc::new(Mutex::new(Registry::default())),
+            checklist_installed: installed,
+            demo_enabled: std::env::var("VERITAS_DEMO_RUNNER").as_deref() == Ok("1"),
+            local_worker_slots: Arc::new(Semaphore::new(
+                veritas_storage::task::jobs::MAX_PARALLEL as usize,
+            )),
+        }
     }
 }
 
@@ -146,16 +156,30 @@ async fn owner(State(preview): State<Preview>, headers: HeaderMap, body: Input) 
         id: actor.id,
         session: hash,
     };
-    let result = tokio::task::spawn_blocking(move || owner_request(&preview, &member, doc))
-        .await
-        .map_err(|_| UNAVAILABLE)??;
+    let result = if doc["command"] == "runWorker" {
+        // Once admitted, finish even if the owner loses the HTTP response.
+        // The browser can replay the same request to retrieve the receipt.
+        tokio::spawn(local_worker::run(preview, member, doc)).await
+    } else {
+        tokio::task::spawn_blocking(move || owner_request(&preview, &member, doc, false)).await
+    }
+    .map_err(|_| UNAVAILABLE)??;
     Ok(Json(result))
 }
 
-fn owner_request(preview: &Preview, owner: &Owner, mut input: Value) -> Result<Value, ApiError> {
+fn owner_request(
+    preview: &Preview,
+    owner: &Owner,
+    mut input: Value,
+    worker_slot: bool,
+) -> Result<Value, ApiError> {
     let command = input["command"].as_str().ok_or(SCHEMA)?.to_owned();
     let command = command.as_str();
-    let mut codes = preview.connections.0.lock().map_err(|_| UNAVAILABLE)?;
+    let mut codes = preview
+        .connections
+        .registry
+        .lock()
+        .map_err(|_| UNAVAILABLE)?;
     let at = now();
     codes.local.retain(|_, consent| consent.expires > at);
     if command == "runWorker" {
@@ -252,18 +276,21 @@ fn owner_request(preview: &Preview, owner: &Owner, mut input: Value) -> Result<V
     } else {
         Vec::new()
     };
-    if preview.connections.2 {
+    if preview.connections.demo_enabled {
         routes.push("demo.record".into());
     }
-    if preview.connections.1 {
+    if preview.connections.checklist_installed {
         routes.push(CHECKLIST_READER.to_owned());
     }
-    let mut result =
-        preview
-            .store
-            .preview_connection_owner_with_routes(owner, input.clone(), at, &routes)?;
+    let mut result = preview.store.preview_connection_owner_with_worker_slot(
+        owner,
+        input.clone(),
+        at,
+        &routes,
+        worker_slot,
+    )?;
     if command == "accept"
-        && preview.connections.2
+        && preview.connections.demo_enabled
         && let Some(capture) = result.as_object_mut().and_then(|v| v.remove("_capture"))
     {
         let grant = connection_id(&input, "grantId")?;
@@ -296,60 +323,10 @@ fn owner_request(preview: &Preview, owner: &Owner, mut input: Value) -> Result<V
         );
         result["id"] = json!(id);
     }
-    if command == "runWorker" {
-        if result.get("_workerPayload").is_none() {
-            return Ok(result);
-        }
-        let grant = connection_id(&input, "grantId")?;
-        codes.local.remove(&grant);
-        let job = connection_id(&result["job"], "id")?;
-        let generation = result["_generation"].as_i64().ok_or(UNAVAILABLE)?;
-        let input = result["_workerPayload"].clone();
-        let use_python = result["_workerName"] == CHECKLIST_READER;
-        let deadline = result["job"]["deadline"].as_i64().ok_or(UNAVAILABLE)?;
-        // Durable admission already consumed the one-use consent. Let pause or
-        // revoke proceed while an installed adapter is running.
-        drop(codes);
-        let answer = if use_python {
-            let work = serde_json::from_value(input).map_err(|_| UNAVAILABLE)?;
-            let store = preview.store.clone();
-            let principal = owner.clone();
-            let monitor = async move {
-                loop {
-                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                    let store = store.clone();
-                    let owner = principal.clone();
-                    let active = tokio::task::spawn_blocking(move || {
-                        store.preview_connection_worker_active(
-                            &owner,
-                            grant,
-                            job,
-                            generation,
-                            now(),
-                        )
-                    })
-                    .await;
-                    if !matches!(active, Ok(Ok(true))) {
-                        break;
-                    }
-                }
-            };
-            tokio::runtime::Handle::current().block_on(veritas_worker::run_reviewed_checklist(
-                job, work, deadline, monitor,
-            ))
-        } else {
-            let request = json!({"command":"execute","attempt":job,"input":input});
-            let mut output = Vec::new();
-            veritas_worker::run_stdio(request.to_string().as_bytes(), &mut output)
-                .ok()
-                .and_then(|()| serde_json::from_slice::<Value>(&output).ok())
-                .filter(|answer| answer["attempt"] == job.to_string())
-                .and_then(|answer| answer["output"].as_str().map(str::to_owned))
-        };
-        return preview
-            .store
-            .preview_connection_worker_finish(owner, grant, job, generation, answer, now())
-            .map_err(ApiError::from);
+    if command == "runWorker" && result.get("_workerPayload").is_some() {
+        // Only a new durable admission consumes consent. Drop the registry
+        // lock before running the adapter so pause and revoke can proceed.
+        codes.local.remove(&connection_id(&input, "grantId")?);
     }
     if matches!(command, "revoke" | "rotate" | "pause" | "pauseAll") {
         for code in codes.callers.values_mut().filter(|code| {
@@ -493,7 +470,11 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
     let digest = auth::digest(&key);
     let monitor = matches!(doc["command"].as_str(), Some("submit" | "event"));
     let mut response = tokio::task::spawn_blocking(move || {
-        let mut codes = preview.connections.0.lock().map_err(|_| UNAVAILABLE)?;
+        let mut codes = preview
+            .connections
+            .registry
+            .lock()
+            .map_err(|_| UNAVAILABLE)?;
         let at = now();
         let code = codes
             .callers
@@ -556,7 +537,7 @@ async fn worker(State(preview): State<Preview>, headers: HeaderMap, body: Input)
     let value = tokio::task::spawn_blocking(move || {
         let ticket = preview
             .connections
-            .0
+            .registry
             .lock()
             .map_err(|_| UNAVAILABLE)?
             .workers

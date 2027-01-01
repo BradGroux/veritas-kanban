@@ -754,6 +754,8 @@ async fn controls(State(preview): State<Preview>, headers: HeaderMap, body: Inpu
     }
     let instructions = if let Backend::Cloud(account, _) = &backend {
         account.instructions(preview.providers.limit(false))
+    } else if matches!(&backend, Backend::NativePi(_, qualified) if qualified.uses_worktree()) {
+        "This request sends the reviewed context to a model on this host. Pi can read the host-approved worktree. Checkout writes and tools are disabled.".to_owned()
     } else if backend.synthetic() {
         INSTRUCTIONS.to_owned()
     } else {

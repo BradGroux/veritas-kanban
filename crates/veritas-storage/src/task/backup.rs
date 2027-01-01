@@ -1,5 +1,6 @@
 //! Native recovery copies contain private work. Never export login credentials,
 //! live sessions, outstanding invitations, reader codes or worker keys.
+mod authority;
 mod daily;
 mod model_approvals;
 mod standalone;
@@ -49,6 +50,31 @@ fn source(path: &Path) -> Result<File> {
     let metadata = file.metadata().map_err(|_| INVALID)?;
     ensure(metadata.is_file() && metadata.permissions().mode() & 0o077 == 0)?;
     Ok(file)
+}
+
+fn require_stopped(directory: &Path, name: &str) -> Result<()> {
+    for suffix in ["-wal", "-shm", "-journal"] {
+        match fs::symlink_metadata(directory.join(format!("{name}{suffix}"))) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            _ => return Err(INVALID),
+        }
+    }
+    Ok(())
+}
+
+fn open_stopped(directory: &Path, name: &str) -> Result<Connection> {
+    require_stopped(directory, name)?;
+    let path = directory.join(name);
+    source(&path)?;
+    // Immutable mode avoids creating SQLite shared memory in the source copy.
+    let db = Connection::open_with_flags(
+        records::immutable_uri(&path),
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+            | OpenFlags::SQLITE_OPEN_NOFOLLOW
+            | OpenFlags::SQLITE_OPEN_URI,
+    )?;
+    db.execute_batch("PRAGMA trusted_schema=OFF;")?;
+    Ok(db)
 }
 // Keep the operator-facing exclusion names shared with the web importer.
 // stream::projections clears account secrets and stream::OMIT drops access tables.
@@ -189,11 +215,24 @@ impl Store {
 fn lock_copy(
     store: &Store,
     now: i64,
-    stopped_source: Option<&Path>,
-) -> Result<(String, Option<Value>)> {
+    options: RestoreOptions<'_>,
+    report: &mut Value,
+) -> Result<String> {
     let mut db = store.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let models = model_approvals::restore(&tx, stopped_source)?;
+    let mut models = model_approvals::restore(&tx, options.model_approvals_from)?;
+    let current_revision = if let Some(directory) = options.authority_from {
+        let applied = authority::carry(&tx, directory)?;
+        report["authority"] = json!({"auditRecords":applied.audit_records,
+            "sourceRevision":applied.revision,"revokedGrants":applied.revoked_grants});
+        models = applied.models;
+        Some(applied.revision)
+    } else {
+        None
+    };
+    if let Some(models) = models {
+        report["workspaceModelApprovals"] = models;
+    }
     let users = identity::accounts(&tx)?;
     let owner = users.first().ok_or(INVALID)?.id.to_string();
     tx.execute("UPDATE preview_accounts SET password_hash=NULL,recovery_hash=NULL,role=CASE WHEN slot=0 OR role='removed' THEN role ELSE 'viewer' END",[])?;
@@ -205,8 +244,8 @@ fn lock_copy(
             veritas_core::planning::revoke_grants(data, &owner, &user.id.to_string(), now)?;
         }
     }
-    if let Some(mut data) = board {
-        veritas_core::settings::pause(&mut data, None);
+    if let Some(data) = board.as_mut() {
+        veritas_core::settings::pause(data, None);
         for task in data["tasks"].as_array_mut().ok_or(INVALID)? {
             let decision = rows(&task["events"])
                 .iter()
@@ -219,10 +258,18 @@ fn lock_copy(
                 task["decision"] = json!("Earlier decision · review updated work");
             }
         }
+    }
+    if board.is_some() || current_revision.is_some() {
+        let archived_revision: i64 =
+            tx.query_row("SELECT revision FROM preview_workspace", [], |row| {
+                row.get(0)
+            })?;
         let revision =
-            increment(tx.query_row("SELECT revision FROM preview_workspace", [], |r| r.get(0))?)?;
+            increment(archived_revision.max(current_revision.unwrap_or(archived_revision)))?;
         tx.execute("UPDATE preview_workspace SET revision=?1", [revision])?;
-        records::commit(&tx, revision, &data)?;
+        if let Some(data) = board {
+            records::commit(&tx, revision, &data)?;
+        }
     }
     workflows::hold(&tx)?;
     jobs::pause_restored(&tx, now)?;
@@ -231,7 +278,7 @@ fn lock_copy(
     identity::audit(&tx, "operator", "restore", None, now)?;
     let digest = stream::dump(&tx, std::io::sink())?;
     tx.commit()?;
-    Ok((digest, models))
+    Ok(digest)
 }
 /// Check that a separately reopened restore cannot resume work or reuse access.
 fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
@@ -275,7 +322,7 @@ fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
 }
 
 pub fn restore(file: &Path, destination: &Path, now: i64) -> Result<Value> {
-    restore_with_model_approvals(file, destination, now, None)
+    restore_with_options(file, destination, now, RestoreOptions::default())
 }
 
 pub fn restore_with_model_approvals(
@@ -283,6 +330,29 @@ pub fn restore_with_model_approvals(
     destination: &Path,
     now: i64,
     stopped_source: Option<&Path>,
+) -> Result<Value> {
+    restore_with_options(
+        file,
+        destination,
+        now,
+        RestoreOptions {
+            model_approvals_from: stopped_source,
+            ..RestoreOptions::default()
+        },
+    )
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct RestoreOptions<'a> {
+    pub model_approvals_from: Option<&'a Path>,
+    pub authority_from: Option<&'a Path>,
+}
+
+pub fn restore_with_options(
+    file: &Path,
+    destination: &Path,
+    now: i64,
+    options: RestoreOptions<'_>,
 ) -> Result<Value> {
     let parent = directory(destination)?;
     if destination.try_exists().map_err(|_| FAILED)? {
@@ -293,16 +363,23 @@ pub fn restore_with_model_approvals(
         .tempdir_in(parent)
         .map_err(|_| FAILED)?;
     let (store, mut report) = load(source(file)?, tmp.path())?;
-    if stopped_source.is_some() {
+    if options.model_approvals_from.is_some() {
         ensure(matches!(
             report["format"].as_str(),
             Some("veritas-web-7.1" | "veritas-web-7.2")
         ))?;
     }
-    let (expected, models) = lock_copy(&store, now, stopped_source)?;
-    if let Some(models) = models {
-        report["workspaceModelApprovals"] = models;
+    if options.authority_from.is_some() {
+        let native = report["format"]
+            .as_str()
+            .is_some_and(|format| format.starts_with("veritas-native-"));
+        if !native {
+            return Err(TaskError::InvalidInput(
+                "Use --authority-from with a native workspace archive.",
+            ));
+        }
     }
+    let expected = lock_copy(&store, now, options, &mut report)?;
     {
         let mut db = store.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let tx = db.transaction()?;

@@ -172,6 +172,8 @@ Send the current `workspace` to `workflow/runs`. Use `action: "list"` with the w
 
 On the Rust server, an owner or administrator can record whether the provider processed a request after VERITAS lost its reply or the reply arrived too late. The reply window closes at the earlier of the run’s one-hour deadline and two minutes after dispatch reservation. Transport timeouts can end the request sooner. First list the runs with `workflow/runs` and check the provider’s receipt against the run. Keep the receipt private. If the evidence is inconclusive, leave the run unchanged.
 
+A cancellation before dispatch ends the run as `cancelled`. After dispatch, the cancellation response can still show `dispatching` with `cancelRequested` set to true. Refresh the run after the connection closes. It becomes `uncertain` even if a reply raced the cancellation. The provider may already have processed the request. A change in model approval, permission or source availability during the request also requires review.
+
 Send `action` set to `reconcile` to `POST /api/workflow/runs` with the current `workspace`, run `id`, `revision`, `outcome` and `evidenceSha256`. Use `processed` or `notProcessed` for the outcome and the 64 lowercase hexadecimal digits of the receipt’s SHA-256 digest for the evidence. VERITAS records the operator’s statement. It cannot verify the provider’s records independently.
 
 The run keeps its `uncertain` status and gains a `reconciliation` record and a history entry. No steps restart and the reserved request still counts against the budget. Repeating the same decision with the same account and original revision returns the saved receipt. A conflicting decision, stale revision or held restore returns 409.

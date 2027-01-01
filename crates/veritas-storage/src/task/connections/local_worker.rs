@@ -4,12 +4,13 @@ use sha2::{Digest, Sha256};
 use std::{io::Read, os::unix::fs::OpenOptionsExt, path::Path};
 
 use super::*;
-use crate::task::jobs::{Input, MAX_INPUT_UNITS, MAX_OUTPUT_BYTES, MAX_RUN_MILLIS};
+use crate::task::jobs::{Input, MAX_INPUT_UNITS, MAX_OUTPUT_BYTES, MAX_PARALLEL, MAX_RUN_MILLIS};
 
 const BUILTIN: &str = "Open items";
 pub const CHECKLIST_READER: &str = "Checklist reader";
 const ACTION: &str = "work.run";
 const CHANGED: &str = "Preview the current checklist again.";
+const LIMIT: &str = "Check the worker limit and earlier requests.";
 
 pub fn approved_checklist_adapter(path: &Path) -> bool {
     if !path.is_absolute() {
@@ -79,6 +80,7 @@ pub(super) fn owner(
     input: &Value,
     now: i64,
     routes: &[String],
+    worker_slot: bool,
 ) -> Result<Value, TaskError> {
     let board = records::read(tx)?.unwrap_or(Value::Null);
     let command = input["command"].as_str().ok_or(INVALID)?;
@@ -127,7 +129,7 @@ pub(super) fn owner(
         return Err(conflict("Choose an installed checklist worker."));
     }
     if grant.state != "active" || paused(tx)? || grant.policy.expires <= now {
-        return Err(conflict("Check the worker limit and earlier requests."));
+        return Err(conflict(LIMIT));
     }
     let label = project(&board, safe_number(&grant.policy.project)?)
         .ok_or_else(|| conflict("Choose an active project."))?;
@@ -146,7 +148,7 @@ pub(super) fn owner(
         .and_then(|slot| board["actions"].get(usize::try_from(slot.as_u64()?).ok()?));
     let consent = hash(&json!([preview, label, library]));
     if command == "previewWorker" {
-        check_capacity(tx, &grant)?;
+        check_capacity(tx, &grant, now)?;
         preview["consent"] = json!(consent);
         preview["label"] = json!(label);
         preview["until"] = json!(grant.policy.expires.min(now + 60_000));
@@ -195,7 +197,10 @@ pub(super) fn owner(
     if confirmation["fingerprint"] != consent {
         return Err(conflict("Confirm the current work and destination."));
     }
-    check_capacity(tx, &grant)?;
+    if !worker_slot {
+        return Err(conflict(LIMIT));
+    }
+    check_capacity(tx, &grant, now)?;
     let fields = std::collections::BTreeMap::from([
         ("text".to_owned(), work_hash),
         ("consent".to_owned(), consent),
@@ -222,11 +227,36 @@ pub(super) fn owner(
     )
 }
 
-fn check_capacity(tx: &Connection, grant: &Grant) -> Result<(), TaskError> {
-    if active(tx, Some(grant.id))? > 0 || grant.used >= grant.policy.max_requests {
-        return Err(conflict("Check the worker limit and earlier requests."));
+fn check_capacity(tx: &Connection, grant: &Grant, now: i64) -> Result<(), TaskError> {
+    if active(tx, Some(grant.id))? > 0
+        || grant.used >= grant.policy.max_requests
+        || active_worker_slots(tx, &workspace(tx)?, now)? >= MAX_PARALLEL
+    {
+        return Err(conflict(LIMIT));
     }
     Ok(())
+}
+
+pub(in crate::task) fn active_worker_slots(
+    db: &Connection,
+    workspace: &str,
+    now: i64,
+) -> Result<i64, TaskError> {
+    // Both admission paths call this inside their write transaction. An
+    // uncertain result still holds its own grant/task, but needs no executor.
+    Ok(db.query_row(
+        "SELECT
+            (SELECT count(*) FROM native_jobs j
+             JOIN native_job_attempts a ON a.id=j.attempt AND a.job=j.id
+             WHERE j.workspace=?1 AND j.status IN ('leased','running')
+               AND a.deadline>?2 AND j.expires>?2)
+          + (SELECT count(*) FROM preview_connection_jobs j
+             JOIN preview_connection_grants g ON g.id=j.grant_id
+             WHERE g.workspace=?1 AND g.state='active' AND json_extract(g.policy,'$.action')='work.run'
+               AND j.status='running' AND j.deadline>?2)",
+        params![workspace, now],
+        |row| row.get(0),
+    )?)
 }
 
 pub(super) fn finish(

@@ -20,6 +20,20 @@ The report destination must be outside the source bundle for the two 6.4 command
 
 A work transfer carries ordinary tasks. Read the full personal backup with the `personal` command when you need evidence that history, private work, or recordings survived. A partial personal copy cannot be restored.
 
+## Preserve later access restrictions
+
+When restoring an older native archive, stop the current host and keep an independent, private copy of its latest checkpointed workspace directory. Make sure all writes have stopped. Keep SQLite journal files intact. If any remain, stop and get a clean checkpoint before continuing. Use a new destination outside both copies.
+
+```sh
+vk operator restore "$older_archive" "$new_directory" --authority-from "$stopped_copy"
+```
+
+The workspace, owner, private team host and earlier audit entries must match. The current revision must be at least as recent as the archive. A mismatch stops the restore. Use a trusted copy. These checks cannot establish that the directory is the latest one.
+
+The archive supplies the board. The current copy supplies later account removals, reserved usernames, access history and grant restrictions. A missing or revoked connection grant stays revoked. A managed model must have explicit approval in both copies. Accounts stay locked and dispatch stays paused. Compare `authority.sourceRevision`, `authority.auditRecords` and `authority.revokedGrants` with the stopped source. Check that `restoredRevision` is one greater than the current revision.
+
+Keep the current copy for [rollback review](#reconcile-changes-before-rollback). Later edits and external effects still need reconciliation. If the current copy is unavailable, a plain restore can only use the archive. Keep access closed until you have independently checked all later restrictions. The standalone archive option below is separate.
+
 ## Preserve managed model approvals
 
 Stop the standalone team host. Make a checkpointed copy of its database files before creating the archive from the same stopped installation. The standalone backup reader can create temporary SQLite files. Keep the host stopped until both copies are complete. Never discard a journal to make a copy pass this check. Set the copy's directory mode to `0700` and the modes of `veritas.sqlite` and `team-chat.sqlite` to `0600`. Use copies with no SQLite `-wal`, `-shm` or `-journal` files. Make sure both database files came from the same stopped team instance. The model approval file has no workspace ID of its own.

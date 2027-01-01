@@ -14,33 +14,6 @@ fn absent(path: &Path) -> Result<bool> {
     }
 }
 
-fn stopped(directory: &Path, name: &str) -> Result<()> {
-    for suffix in ["-wal", "-shm", "-journal"] {
-        if !absent(&directory.join(format!("{name}{suffix}")))? {
-            return Err(SOURCE);
-        }
-    }
-    Ok(())
-}
-
-fn reader(directory: &Path, name: &str) -> Result<Connection> {
-    stopped(directory, name)?;
-    let path = directory.join(name);
-    source(&path).map_err(|_| SOURCE)?;
-    // The original board uses WAL. A plain read-only open can still create
-    // shared memory beside it. Only use immutable mode after rejecting sidecars.
-    let db = Connection::open_with_flags(
-        records::immutable_uri(&path),
-        OpenFlags::SQLITE_OPEN_READ_ONLY
-            | OpenFlags::SQLITE_OPEN_NOFOLLOW
-            | OpenFlags::SQLITE_OPEN_URI,
-    )
-    .map_err(|_| SOURCE)?;
-    db.execute_batch("PRAGMA trusted_schema=OFF;")
-        .map_err(|_| SOURCE)?;
-    Ok(db)
-}
-
 fn table(db: &Connection, name: &str) -> Result<()> {
     let table = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM pragma_table_list WHERE schema='main' AND name=?1 AND type='table')",
@@ -61,7 +34,7 @@ fn source_policy(
     // Resolve platform aliases in the parent path, such as /var on macOS.
     let canonical = fs::canonicalize(directory).map_err(|_| SOURCE)?;
     let directory = canonical.as_path();
-    let board = reader(directory, "veritas.sqlite")?;
+    let board = open_stopped(directory, "veritas.sqlite").map_err(|_| SOURCE)?;
     table(&board, "installation")?;
     table(&board, "board")?;
     let mut query = board.prepare(
@@ -81,7 +54,7 @@ fn source_policy(
     let policy = if absent(&directory.join("team-chat.sqlite"))? {
         None
     } else {
-        let models = reader(directory, "team-chat.sqlite")?;
+        let models = open_stopped(directory, "team-chat.sqlite").map_err(|_| SOURCE)?;
         table(&models, "approved_models")?;
         let mut query = models.prepare(
             "SELECT id,revision,CASE WHEN length(CAST(models AS BLOB))<=16000 THEN models END FROM approved_models LIMIT 2",
@@ -106,8 +79,8 @@ fn source_policy(
             None
         }
     };
-    stopped(directory, "veritas.sqlite")?;
-    stopped(directory, "team-chat.sqlite")?;
+    require_stopped(directory, "veritas.sqlite").map_err(|_| SOURCE)?;
+    require_stopped(directory, "team-chat.sqlite").map_err(|_| SOURCE)?;
     Ok(policy)
 }
 

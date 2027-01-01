@@ -29,8 +29,10 @@ fn main() {
     assert!(env::var_os("VK_PI_AMBIENT_MARKER").is_none());
     assert!(Command::new("/usr/bin/true").status().is_err());
     assert!(TcpListener::bind(("127.0.0.1", 0)).is_err());
-    fs::write("scratch-only", "fixture").unwrap();
-    fs::remove_file("scratch-only").unwrap();
+    let home = env::var_os("HOME").unwrap();
+    let scratch = Path::new(&home).join("scratch-only");
+    fs::write(&scratch, "fixture").unwrap();
+    fs::remove_file(scratch).unwrap();
     let args: Vec<_> = env::args().skip(1).collect();
     if args == ["--version"] {
         if option_env!("VK_PI_FIXTURE_SLOW_PROBE").is_some() {
@@ -87,6 +89,17 @@ fn main() {
         false
     }) else { return; };
     assert!(prompt.contains("Fictional reviewed Pi"));
+    if prompt.contains("worktree-read-only") {
+        assert_ne!(env::current_dir().unwrap(), Path::new(&home));
+        assert_eq!(
+            fs::read_to_string("approved-context").unwrap(),
+            "Fictional checked-out result"
+        );
+        assert!(fs::read(".git").is_err());
+        assert!(fs::read("outside-link").is_err());
+        assert!(fs::write("approved-context", "must not change").is_err());
+        assert!(fs::write("new-worktree-file", "must not be created").is_err());
+    }
     let id = property(&prompt, "id");
     if prompt.contains("handled-without-run") {
         emit(&format!(

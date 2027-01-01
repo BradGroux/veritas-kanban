@@ -4,6 +4,7 @@ use super::*;
 use std::time::Duration;
 
 use providers::loopback::Endpoint;
+use veritas_storage::task::workflows::Dispatch;
 use veritas_worker::providers::{Message, MessageRole};
 
 fn limit() -> u32 {
@@ -38,17 +39,41 @@ async fn dispatch(store: Store, service: providers::Service) -> Result<(), ApiEr
             job.instructions, job.input
         ),
     };
-    // Claiming can wait on a database writer. Check the remaining time again
-    // before handing the request to the provider, outside the transaction.
-    let remaining = job.deadline_ms.saturating_sub(now());
-    let reply = if remaining > 0 {
-        let timeout = Duration::from_millis(remaining as u64).min(Duration::from_secs(90));
-        endpoint.complete(&[message], timeout).await.ok()
-    } else {
-        None
-    };
+    let job = Arc::new(job);
+    let reply = request(&store, &job, &endpoint, &[message]).await;
     database(move || store.workflow_reply(now(), &job, reply.as_deref())).await?;
     Ok(())
+}
+
+// Dropping complete() aborts its HTTP driver. Release the durable claim only
+// after leaving this function, even if the provider races a cancellation.
+async fn request(
+    store: &Store,
+    job: &Arc<Dispatch>,
+    endpoint: &Endpoint,
+    messages: &[Message],
+) -> Option<String> {
+    let active = |checked| {
+        let store = store.clone();
+        let job = job.clone();
+        database(move || store.workflow_dispatch_active(&job, checked))
+    };
+    let mut board = active(None).await.ok()??;
+    let remaining = job.deadline_ms.saturating_sub(now());
+    if remaining <= 0 {
+        return None;
+    }
+    let timeout = Duration::from_millis(remaining as u64).min(Duration::from_secs(90));
+    let response = endpoint.complete(messages, timeout);
+    tokio::pin!(response);
+    loop {
+        tokio::select! {
+            reply = &mut response => return reply.ok(),
+            _ = tokio::time::sleep(Duration::from_millis(250)) => {
+                board = active(Some(board)).await.ok()??;
+            }
+        }
+    }
 }
 fn wake(store: Store, service: providers::Service) {
     tokio::spawn(async move {

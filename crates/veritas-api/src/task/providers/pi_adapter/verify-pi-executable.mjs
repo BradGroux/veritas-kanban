@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFile, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -13,7 +13,7 @@ const binary = resolve(process.argv[2] ?? fileURLToPath(new URL('../../../../../
 const browserCheck = process.argv[3] === '--browser';
 assert.ok(process.argv.length <= 4 && (process.argv[3] === undefined || browserCheck));
 const source = fileURLToPath(new URL('./inert-peer.rs', import.meta.url));
-const root = await mkdtemp(join(tmpdir(), 'vk-pi-executable-'));
+const root = await realpath(await mkdtemp(join(tmpdir(), 'vk-pi-executable-')));
 const data = join(root, 'workspace');
 const scratch = join(root, 'scratch');
 const executable = join(root, 'inert-pi');
@@ -21,7 +21,7 @@ const canary = join(root, 'host-canary');
 const children = new Set();
 const identity = {};
 
-async function start(pin, model = 'fixture-native-pi', runtime = executable) {
+async function start(pin, model = 'fixture-native-pi', runtime = executable, worktree = null) {
   const child = spawn(binary, ['serve', '--task-preview', '--data', data, '--port', '0'], {
     env: {
       PATH: '/usr/bin:/bin',
@@ -31,6 +31,10 @@ async function start(pin, model = 'fixture-native-pi', runtime = executable) {
       VERITAS_NATIVE_PI_EXECUTABLE: runtime,
       VERITAS_NATIVE_PI_SHA256: pin,
       VERITAS_NATIVE_PI_MODEL: model,
+      ...(worktree ? {
+        VERITAS_NATIVE_PI_WORKTREE: worktree.path,
+        VERITAS_NATIVE_PI_REVISION: worktree.revision,
+      } : {}),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -169,6 +173,74 @@ function compile(path, version = '1.12.0') {
   ], { env: { ...process.env, VK_PI_FIXTURE_CANARY: canary, VK_PI_FIXTURE_VERSION: version }, timeout: 60000 });
 }
 
+function git(path, ...args) {
+  return execFileSync('/usr/bin/git', [
+    '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    '-c', 'core.hooksPath=/dev/null', '-C', path, ...args,
+  ], {
+    env: { PATH: '/usr/bin:/bin', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
+    encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
+
+async function checkWorktree(pin, thread) {
+  const main = join(root, 'main-checkout');
+  const path = join(root, 'review-checkout');
+  await mkdir(main);
+  git(main, 'init', '--quiet');
+  const context = 'Fictional checked-out result';
+  await writeFile(join(main, 'approved-context'), context);
+  await symlink(canary, join(main, 'outside-link'));
+  await writeFile(join(main, '.gitignore'), '.agents/\n');
+  git(main, 'add', '.');
+  git(main, 'commit', '--quiet', '--no-gpg-sign', '-m', 'Fixture');
+  const revision = git(main, 'rev-parse', 'HEAD');
+  git(main, 'worktree', 'add', '--quiet', '--detach', path, revision);
+  await mkdir(join(path, '.agents', 'skills'), { recursive: true });
+  const server = await start(pin, 'fixture-native-pi', executable, { path, revision });
+  try {
+    assert.equal((await server.call('pi/check', {})).reply.enabled, true);
+    const consent = (await server.call('agent/controls', { action: 'preview', engine: 'Pi' })).reply;
+    assert.match(consent.instructions, /read the host-approved worktree/);
+    assert.match(consent.instructions, /Checkout writes and tools are disabled/);
+    assert.ok(!JSON.stringify(consent).includes(path));
+    assert.ok(!JSON.stringify(consent).includes(revision));
+    const reviewed = await launch(server, await request(server, thread, 'worktree-read-only'));
+    const result = await settle(server, reviewed, ({ status }) => status !== 'running');
+    assert.equal(result.status, 'completed');
+    assert.equal(result.reply, 'Inert Pi review reply.');
+    assert.equal(await readFile(join(path, 'approved-context'), 'utf8'), context);
+    assert.equal(await readFile(canary, 'utf8'), 'Disposable fixture marker only.');
+    assert.doesNotMatch(JSON.stringify(result), /review-checkout|Fictional checked-out result/);
+    const stale = await request(server, thread, 'worktree-read-only stale');
+    await writeFile(join(path, 'approved-context'), 'Changed fixture data');
+    const denied = await launch(server, stale);
+    const receipt = await settle(server, denied, ({ status }) => status !== 'running');
+    assert.equal(receipt.status, 'failed');
+    assert.equal(receipt.reply, undefined);
+    assert.equal((receipt.progress?.events ?? []).some(event => event.event === 'accepted'), false);
+    assert.equal((await server.call('pi/check', {})).reply.policy, 'changed');
+    await writeFile(join(path, 'approved-context'), context);
+    assert.equal((await server.call('pi/check', {})).reply.enabled, true);
+    const waiting = await launch(server, await request(server, thread, 'worktree-read-only hold-review'));
+    await settle(server, waiting, ({ progress }) => progress?.phase === 'streaming');
+    const release = join(path, 'release-review');
+    await writeFile(release, 'The checkout changed during this review.');
+    const interrupted = await settle(server, waiting, ({ status }) => status !== 'running');
+    assert.equal(interrupted.status, 'failed');
+    assert.equal(interrupted.reply, undefined);
+    assert.ok(interrupted.progress.events.some(event => event.event === 'accepted'));
+    assert.equal((await server.call('pi/check', {})).reply.enabled, false);
+    await rm(release);
+    git(path, 'switch', '-c', 'fixture-attached');
+    assert.equal((await server.call('pi/check', {})).reply.enabled, false);
+    git(path, 'switch', '--detach', revision);
+    assert.equal((await server.call('pi/check', {})).reply.enabled, true);
+  } finally {
+    await server.stop();
+  }
+}
+
 try {
   await mkdir(scratch);
   await writeFile(canary, 'Disposable fixture marker only.');
@@ -186,6 +258,8 @@ try {
   assert.equal(ready.synthetic, false);
   assert.equal(ready.qualification, 'rpc-only');
   assert.deepEqual(ready.selection, ['local', 'fixture-native-pi']);
+  const scratchConsent = (await server.call('agent/controls', { action: 'preview', engine: 'Pi' })).reply;
+  assert.doesNotMatch(scratchConsent.instructions, /worktree/);
   const { reply: state } = await server.call('state');
   assert.equal(state.piReview, 'fixture-native-pi');
   assert.deepEqual(state.engines, []);
@@ -296,6 +370,7 @@ try {
   server = await start(pin, 'fixture-native-pi', join(root, 'absent-executable'));
   assert.equal((await server.call('pi/check', {})).reply.executable, 'missing');
   await server.stop();
+  await checkWorktree(pin, thread);
   server = await start(pin);
   await server.call('pi/check', {});
   const stale = await request(server, thread, 'changed');

@@ -285,7 +285,16 @@ fn decide(
         ) {
             return Err(conflict("This run has ended."));
         }
-        r["status"] = json!("cancelled");
+        if r["status"] == "dispatching" {
+            // The provider may have received the request. Keep the slot until
+            // the dispatcher drops its connection or the recovery deadline passes.
+            if r["cancelRequested"] == true {
+                return Ok(r);
+            }
+            r["cancelRequested"] = json!(true);
+        } else {
+            r["status"] = json!("cancelled");
+        }
     } else {
         if !manage(&who.role) || r["approver"] != who.id.to_string() {
             return Err(TaskError::Denied(

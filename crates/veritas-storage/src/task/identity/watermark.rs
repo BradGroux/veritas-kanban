@@ -59,7 +59,7 @@ pub(super) fn check_username(db: &Connection, username: &str) -> Result<(), Task
     Ok(())
 }
 
-fn authority(db: &Connection) -> Result<AuthorityWatermark, TaskError> {
+pub(in crate::task) fn authority(db: &Connection) -> Result<AuthorityWatermark, TaskError> {
     let workspace =
         read_uuid(db.query_row("SELECT id FROM preview_workspace", [], |row| row.get(0))?)?;
     let owner = read_uuid(db.query_row(
@@ -116,6 +116,79 @@ fn rank(role: &str) -> Result<u8, TaskError> {
     }
 }
 
+/// Carry forward only restrictions and audit outcomes. The caller still owns
+/// access lockdown and publication of the restored copy.
+pub(in crate::task) fn apply_fences(
+    tx: &Transaction<'_>,
+    current: &AuthorityWatermark,
+) -> Result<usize, TaskError> {
+    let older = authority(tx)?;
+    if older.workspace != current.workspace
+        || older.owner != current.owner
+        || !current.audit.starts_with(&older.audit)
+    {
+        return Err(Error::InvalidIdentity.into());
+    }
+    let audit_prefix = older.audit.len();
+    let mut names = std::collections::HashMap::new();
+    let mut identities = std::collections::HashSet::new();
+    for fence in &current.accounts {
+        let role_rank = rank(&fence.role)?;
+        if fence.credential <= 0
+            || super::username(&fence.username).as_deref() != Ok(fence.username.as_str())
+            || (role_rank == 5) != (fence.actor == current.owner)
+            || names.insert(fence.username.as_str(), fence).is_some()
+            || !identities.insert(fence.actor)
+        {
+            return Err(Error::InvalidIdentity.into());
+        }
+    }
+    for stored in &older.accounts {
+        let latest = names
+            .remove(stored.username.as_str())
+            .ok_or(Error::InvalidIdentity)?;
+        if stored.actor != latest.actor || stored.credential > latest.credential {
+            return Err(Error::InvalidIdentity.into());
+        }
+        let stale = stored.credential < latest.credential;
+        let role = if rank(&latest.role)? < rank(&stored.role)? {
+            &latest.role
+        } else {
+            &stored.role
+        };
+        let account = tx.execute(
+            "UPDATE preview_accounts SET role=?2,credential=?3,
+             password_hash=CASE WHEN ?4 THEN NULL ELSE password_hash END,
+             recovery_hash=CASE WHEN ?4 THEN NULL ELSE recovery_hash END
+             WHERE id=?1",
+            params![
+                stored.actor.to_string(),
+                role,
+                latest.credential,
+                stale || role == "removed"
+            ],
+        )?;
+        if account == 0 {
+            tx.execute(
+                "UPDATE preview_reserved_names SET credential=?2 WHERE username=?1 AND actor=?3",
+                params![stored.username, latest.credential, stored.actor.to_string()],
+            )?;
+        }
+    }
+    for fence in names.into_values() {
+        tx.execute(
+            "INSERT INTO preview_reserved_names(username,actor,credential) VALUES (?1,?2,?3)
+             ON CONFLICT(username) DO UPDATE SET credential=max(credential,excluded.credential)",
+            params![fence.username, fence.actor.to_string(), fence.credential],
+        )?;
+    }
+    for event in &current.audit[audit_prefix..] {
+        tx.execute("INSERT INTO preview_identity_audit(seq,actor,action,target,at) VALUES (?1,?2,?3,?4,?5)",
+            params![event.seq,event.actor,event.action,event.target,event.at])?;
+    }
+    Ok(audit_prefix)
+}
+
 impl Store {
     pub fn preview_authority_watermark(&self) -> Result<AuthorityWatermark, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -148,58 +221,7 @@ impl Store {
     ) -> Result<(), TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let older = authority(&tx)?;
-        if older.workspace != current.workspace
-            || older.owner != current.owner
-            || !current.audit.starts_with(&older.audit)
-        {
-            return Err(Error::InvalidIdentity.into());
-        }
-        let mut names = std::collections::HashMap::new();
-        let mut identities = std::collections::HashSet::new();
-        for fence in &current.accounts {
-            let role_rank = rank(&fence.role)?;
-            if fence.credential <= 0
-                || (role_rank == 5) != (fence.actor == current.owner)
-                || names.insert(fence.username.as_str(), fence).is_some()
-                || !identities.insert(fence.actor)
-            {
-                return Err(Error::InvalidIdentity.into());
-            }
-        }
-        for stored in &older.accounts {
-            let latest = names
-                .remove(stored.username.as_str())
-                .ok_or(Error::InvalidIdentity)?;
-            if stored.actor != latest.actor || stored.credential > latest.credential {
-                return Err(Error::InvalidIdentity.into());
-            }
-            let stale = stored.credential < latest.credential;
-            let role = if rank(&latest.role)? < rank(&stored.role)? {
-                &latest.role
-            } else {
-                &stored.role
-            };
-            tx.execute(
-                "UPDATE preview_accounts SET role=?2,credential=?3,
-                 password_hash=CASE WHEN ?4 THEN NULL ELSE password_hash END,
-                 recovery_hash=CASE WHEN ?4 THEN NULL ELSE recovery_hash END
-                 WHERE id=?1",
-                params![
-                    stored.actor.to_string(),
-                    role,
-                    latest.credential,
-                    stale || role == "removed"
-                ],
-            )?;
-        }
-        for fence in names.into_values() {
-            tx.execute(
-                "INSERT INTO preview_reserved_names(username,actor,credential) VALUES (?1,?2,?3)
-                 ON CONFLICT(username) DO UPDATE SET credential=max(credential,excluded.credential)",
-                params![fence.username,fence.actor.to_string(),fence.credential],
-            )?;
-        }
+        let audit_prefix = apply_fences(&tx, current)?;
         tx.execute("DELETE FROM preview_sessions", [])?;
         tx.execute("DELETE FROM preview_invitations WHERE accepted IS NULL", [])?;
         tx.execute("DELETE FROM preview_agent_tokens", [])?;
@@ -214,10 +236,6 @@ impl Store {
         tx.execute("DELETE FROM native_provider_monitors", [])?;
         tx.execute("UPDATE native_provider_transfers SET status='Expired',binding=NULL WHERE binding IS NOT NULL", [])?;
         tx.execute("DELETE FROM native_provider_attempts", [])?;
-        for event in &current.audit[older.audit.len()..] {
-            tx.execute("INSERT INTO preview_identity_audit(seq,actor,action,target,at) VALUES (?1,?2,?3,?4,?5)",
-                params![event.seq,event.actor,event.action,event.target,event.at])?;
-        }
         // A cursor from the previous database must not point into restored history.
         tx.execute(
             "UPDATE preview_stream SET epoch=?1",
@@ -231,7 +249,7 @@ impl Store {
             Some(&current.workspace.to_string()),
             now,
         )?;
-        let revoked = current.audit[older.audit.len()..]
+        let revoked = current.audit[audit_prefix..]
             .iter()
             .filter(|event| matches!(event.action.as_str(), "role" | "remove"))
             .filter_map(|event| Some((event.target.as_deref()?, event.actor.as_str(), event.at)));

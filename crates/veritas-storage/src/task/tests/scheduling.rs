@@ -402,3 +402,116 @@ fn workflow_dispatch_observes_remaining_run_time() {
         );
     }
 }
+
+#[test]
+fn workflow_cancel_fences_the_slot_until_disconnect_or_recovery() {
+    for interrupted in [false, true] {
+        let f = Fixture::new(true);
+        f.run(&f.request, 2).unwrap();
+        f.store.workflow_tick(100).unwrap();
+        let job = f
+            .store
+            .workflow_claim(101, Some("fixture"), 2)
+            .unwrap()
+            .unwrap();
+        let revision = f
+            .store
+            .workflow_dispatch_active(&job, None)
+            .unwrap()
+            .unwrap();
+        let cancel = json!({"action":"cancel","id":job.id,"workspace":f.request["workspace"],"revision":job.revision});
+        let pending = f.run(&cancel, 102).unwrap();
+        assert_eq!(pending["cancelRequested"], true);
+        assert!(f.run(&cancel, 103).is_err());
+        let mut next = f.request.clone();
+        next["id"] = json!(Uuid::new_v4());
+        f.run(&next, 104).unwrap();
+        f.store.workflow_tick(105).unwrap();
+        let reopened = Store::open(f.dir.path()).unwrap();
+        assert_eq!(
+            reopened
+                .workflow_dispatch_active(&job, Some(revision))
+                .unwrap(),
+            None
+        );
+        assert!(
+            reopened
+                .workflow_claim(106, Some("fixture"), 2)
+                .unwrap()
+                .is_none()
+        );
+        if interrupted {
+            assert_eq!(reopened.workflow_tick(job.deadline_ms).unwrap(), 1);
+        } else {
+            assert!(
+                reopened
+                    .workflow_reply(107, &job, Some("Racing reply"))
+                    .unwrap()
+            );
+        }
+        assert!(
+            !reopened
+                .workflow_reply(job.deadline_ms + 1, &job, Some("Late reply"))
+                .unwrap()
+        );
+        // The short-lived fixture session has expired by the recovery deadline.
+        let db = reopened
+            .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+        let raw: String = db
+            .query_row(
+                "SELECT record FROM preview_workflow_runs WHERE id=?",
+                [&job.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let record: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(record["status"], "uncertain");
+        assert!(!record.to_string().contains("Racing reply"));
+        let following = reopened
+            .workflow_claim(job.deadline_ms + 3, Some("fixture"), 2)
+            .unwrap()
+            .unwrap();
+        assert_eq!(following.id, next["id"]);
+    }
+}
+
+#[test]
+fn workflow_policy_change_during_dispatch_requires_reconciliation() {
+    let f = Fixture::new(true);
+    f.run(&f.request, 2).unwrap();
+    f.store.workflow_tick(100).unwrap();
+    let job = f
+        .store
+        .workflow_claim(101, Some("fixture"), 1)
+        .unwrap()
+        .unwrap();
+    let revision = f
+        .store
+        .workflow_dispatch_active(&job, None)
+        .unwrap()
+        .unwrap();
+    let db = f
+        .store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+    db.execute(
+        "INSERT INTO native_provider_models SELECT id,1,'[]' FROM preview_workspace",
+        [],
+    )
+    .unwrap();
+    assert_eq!(
+        f.store
+            .workflow_dispatch_active(&job, Some(revision))
+            .unwrap(),
+        None
+    );
+    assert!(
+        f.store
+            .workflow_reply(103, &job, Some("Withdrawn reply"))
+            .unwrap()
+    );
+    let saved = f.current(104);
+    assert_eq!(saved["status"], "uncertain");
+    assert!(!saved.to_string().contains("Withdrawn reply"));
+}

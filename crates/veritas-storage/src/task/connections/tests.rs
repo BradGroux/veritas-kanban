@@ -4,6 +4,8 @@ use serde_json::json;
 
 #[path = "capacity.rs"]
 pub(super) mod capacity;
+#[path = "local_worker_test.rs"]
+mod local_worker_test;
 
 struct Fixture {
     dir: tempfile::TempDir,

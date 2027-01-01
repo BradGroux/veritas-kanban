@@ -37,7 +37,7 @@ Replace `node workspace.js` with `vk operator`. The same arguments work directly
 
 | Old arguments | Native behavior |
 | --- | --- |
-| `backup FILE`, `verify FILE`, `restore FILE NEW_DIRECTORY` | Return JSON metadata. A restored copy starts locked. For a standalone team archive, use `restore FILE NEW_DIRECTORY --model-approvals-from STOPPED_SOURCE_COPY` to preserve approved model IDs from the same stopped source. See [archive recovery](NATIVE.md#compare-an-existing-server-archive). |
+| `backup FILE`, `verify FILE`, `restore FILE NEW_DIRECTORY` | Return JSON metadata. A restored copy starts locked. For an older native archive, use [`--authority-from STOPPED_SOURCE_COPY`](MIGRATION.md#preserve-later-access-restrictions) to preserve newer restrictions. For a standalone team archive, use `restore FILE NEW_DIRECTORY --model-approvals-from STOPPED_SOURCE_COPY` to preserve approved model IDs from the same stopped source. See [archive recovery](NATIVE.md#compare-an-existing-server-archive). |
 | `plan-team DIRECTORY HOST NAME USER`, `enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID` | Review the plan before enrollment. Preserve the workspace ID and protect the recovery key file. |
 | `node server.js reset USER` | Use `vk operator reset USER`. Read the key file path from the private JSON result. |
 | `node server.js check-tailnet` | Use `vk operator check-tailnet`. Read the diagnostic text. Check connectivity separately. |
@@ -57,7 +57,7 @@ From the checkout, run `node scripts/rust-reference/queue-cli.mjs "$PWD/target/d
 ## Additional native commands
 
 - Pipe a schedule, arm or webhook object to `vk run`. The client supplies the authenticated workspace and refuses mismatches. Read status and decide approvals through `vk api workflow/runs --stdin`.
-- Pipe one worker packet such as `{"command":"discover"}` to `vk worker stdio`. See `vk worker coding help` for the separate, reviewed Git workflow.
+- Pipe one worker packet such as `{"command":"discover"}` to `vk worker stdio`. Use [`vk worker once --stdin`](../../../crates/veritas-worker/README.md#run-one-enrolled-checklist) for one enrolled checklist attempt. See `vk worker coding help` for the separate, reviewed Git workflow.
 - Use `vk migrate --help` or `vk migration --help` for read-only [migration reports](MIGRATION.md). Choose a new private output path. Most commands print a text acknowledgment. [Rollback review](MIGRATION.md#reconcile-changes-before-rollback) prints JSON with `status` and `unreviewed`. Exit 2 means the report still needs evidence. Exit 1 means the check failed. Exit 0 confirms complete dispositions and safeguards, without switching writers.
 
 ## Settings and limits

@@ -12,11 +12,13 @@ const binary = process.argv[2];
 assert.ok(binary && isAbsolute(binary), 'Choose an absolute path to vk.');
 process.env.VERITAS_TEST_NATIVE = binary;
 const receipts = [];
+let disconnected = false;
 const model = createServer(async (req, res) => {
   const parts = [];
   for await (const part of req) parts.push(part);
   receipts.push(createHash('sha256').update(Buffer.concat(parts)).digest('hex'));
-  res.destroy();
+  if (receipts.length === 1) res.destroy();
+  else res.once('close', () => { disconnected = true; });
 });
 model.listen(0, '127.0.0.1');
 await once(model, 'listening');
@@ -109,6 +111,34 @@ try {
   await owner(path, { ...note, outcome: 'notProcessed' }, 409);
   assert.deepEqual(await list(), [saved]);
   assert.equal(receipts.length, 1);
+  // Hold a second, independent request open. Cancelling the run must close
+  // the socket without claiming the receiver never processed the request.
+  const second = { ...input, id: randomUUID(), due: Date.now() };
+  await owner(path, second);
+  for (let i = 0; i < 100 && receipts.length < 2; i++) await pause(50);
+  assert.equal(receipts.length, 2);
+  const find = async () => (await list()).find(row => row.id === second.id);
+  const active = await find();
+  assert.equal(active.status, 'dispatching');
+  const cancel = { workspace, id: second.id, revision: active.revision, action: 'cancel' };
+  await owner(path, cancel);
+  for (let i = 0; i < 50 && !disconnected; i++) await pause(50);
+  assert.ok(disconnected, 'Cancellation must stop waiting for the model response');
+  let stopped;
+  for (let i = 0; i < 30; i++) {
+    stopped = await find();
+    if (stopped.status === 'uncertain') break;
+    await pause(50);
+  }
+  assert.equal(stopped.status, 'uncertain');
+  assert.equal(stopped.events.filter(row => row.action === 'cancel').length, 1);
+  await owner(path, cancel, 409);
+  const review = { ...note, id: second.id, revision: stopped.revision, evidenceSha256: receipts[1] };
+  const resolved = await owner(path, review);
+  assert.equal(resolved.reconciliation.outcome, 'processed');
+  assert.deepEqual(await owner(path, second), resolved);
+  assert.equal(receipts.length, 2);
+  console.log('PASS cancelled request disconnected, reconciled and never repeated');
   console.log(
     'PASS one local request, dropped response, restricted decision, restart and exact replay'
   );

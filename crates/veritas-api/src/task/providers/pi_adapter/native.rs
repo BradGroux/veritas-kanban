@@ -1,5 +1,7 @@
 //! One reviewed executable per process. The browser supplies task context
 //! only. Configuration, executable pin and isolation policy are host-owned.
+mod worktree;
+
 use super::{native_scratch::Runtime, *};
 use std::{
     fs::{self, File, OpenOptions},
@@ -16,6 +18,7 @@ use tokio::{
     sync::Mutex as AsyncMutex,
     time::{Instant, timeout, timeout_at},
 };
+use worktree::{Binding, Worktree};
 
 const SANDBOX: &str = "/usr/bin/sandbox-exec";
 const MAX_BINARY: u64 = 64 * 1024 * 1024;
@@ -43,6 +46,13 @@ pub(in crate::task::providers) struct Qualification {
     pub generation: Uuid,
     version: String,
     pub model: pi::Model,
+    worktree: Option<Binding>,
+}
+
+impl Qualification {
+    pub(in crate::task::providers) fn uses_worktree(&self) -> bool {
+        self.worktree.is_some()
+    }
 }
 
 pub(in crate::task::providers) struct Native {
@@ -50,6 +60,7 @@ pub(in crate::task::providers) struct Native {
     pin: String,
     model: String,
     loopback_port: Option<u16>,
+    worktree: Option<Worktree>,
     runtime: Arc<Runtime>,
     // Keep the current immutable selection while a harmless probe is running.
     // An unsuccessful probe clears it when the attempt ends.
@@ -93,6 +104,14 @@ impl Native {
             Err(std::env::VarError::NotPresent) => None,
             Err(_) => return None,
         };
+        let worktree = match (
+            std::env::var_os("VERITAS_NATIVE_PI_WORKTREE"),
+            std::env::var("VERITAS_NATIVE_PI_REVISION"),
+        ) {
+            (None, Err(std::env::VarError::NotPresent)) => None,
+            (Some(path), Ok(revision)) => Some(Worktree::new(path.into(), revision, data)?),
+            _ => return None,
+        };
         if !executable.is_absolute()
             || pin.len() != 64
             || !pin
@@ -111,6 +130,7 @@ impl Native {
             pin,
             model,
             loopback_port,
+            worktree,
             runtime: Arc::new(Runtime::open(data).ok()?),
             ready: RwLock::new(None),
             probing: AsyncMutex::new(None),
@@ -119,6 +139,28 @@ impl Native {
 
     pub(in crate::task::providers) fn current(&self) -> Option<Qualification> {
         self.ready.read().ok()?.clone()
+    }
+
+    async fn check_worktree(&self) -> Result<Option<Binding>, Failure> {
+        match &self.worktree {
+            Some(worktree) => worktree.check().await.map(Some),
+            None => Ok(None),
+        }
+    }
+
+    async fn require_worktree(&self, qualified: &Qualification) -> Result<(), Failure> {
+        if self.check_worktree().await? != qualified.worktree {
+            return Err(Failure::Changed);
+        }
+        Ok(())
+    }
+
+    fn invalidate(&self, qualified: &Qualification) {
+        if let Ok(mut ready) = self.ready.write()
+            && ready.as_ref() == Some(qualified)
+        {
+            *ready = None;
+        }
     }
 
     async fn scratch(&self) -> Result<Scratch, Failure> {
@@ -172,7 +214,7 @@ impl Native {
             return failure_report(None, Failure::Unavailable);
         };
         match measured {
-            Ok((version, model)) => {
+            Ok((version, model, worktree)) => {
                 if !matches!(version.as_str(), "1.10.0" | "1.12.0") {
                     *ready = None;
                     return report(
@@ -186,12 +228,17 @@ impl Native {
                 }
                 let generation = ready
                     .as_ref()
-                    .filter(|checked| checked.version == version && checked.model == model)
+                    .filter(|checked| {
+                        checked.version == version
+                            && checked.model == model
+                            && checked.worktree == worktree
+                    })
                     .map_or_else(Uuid::new_v4, |checked| checked.generation);
                 *ready = Some(Qualification {
                     generation,
                     version: version.clone(),
                     model: model.clone(),
+                    worktree,
                 });
                 report(
                     true,
@@ -209,14 +256,20 @@ impl Native {
         }
     }
 
-    async fn measure(&self) -> Result<(String, pi::Model), (Option<String>, Failure)> {
+    async fn measure(
+        &self,
+    ) -> Result<(String, pi::Model, Option<Binding>), (Option<String>, Failure)> {
+        let worktree = self
+            .check_worktree()
+            .await
+            .map_err(|failure| (None, failure))?;
         let scratch = self.scratch().await.map_err(|failure| (None, failure))?;
         let version = scratch.version().await.map_err(|failure| (None, failure))?;
         if !matches!(version.as_str(), "1.8.0" | "1.10.0" | "1.12.0") {
             return Err((Some(version), Failure::Unsupported));
         }
         let mut peer = scratch
-            .rpc(&self.model, None)
+            .rpc(&self.model, None, None)
             .map_err(|failure| (Some(version.clone()), failure))?;
         let deadline = Instant::now() + SETUP_TIMEOUT;
         let model = match peer.readiness(&version, deadline).await {
@@ -233,7 +286,7 @@ impl Native {
         if !peer.stop(None).await {
             return Err((Some(version), Failure::Interrupted));
         }
-        Ok((version, model))
+        Ok((version, model, worktree))
     }
 
     pub(in crate::task::providers) async fn turn(
@@ -262,10 +315,8 @@ impl Native {
                         | Failure::Invalid
                         | Failure::MissingModel
                         | Failure::Unsupported
-                ) && let Ok(mut ready) = self.ready.write()
-                    && ready.as_ref() == Some(&qualified)
-                {
-                    *ready = None;
+                ) {
+                    self.invalidate(&qualified);
                 }
                 return (failure.outcome(), None);
             }
@@ -293,7 +344,7 @@ impl Native {
             _ => None,
         };
         let mut trailing_frame = false;
-        let clean = if ended.is_none() && turn.status() == Some(pi::Status::Review) {
+        let mut clean = if ended.is_none() && turn.status() == Some(pi::Status::Review) {
             match peer.finish_review().await {
                 Ok(()) => true,
                 Err(failure) => {
@@ -305,6 +356,26 @@ impl Native {
         } else {
             peer.stop(abort).await
         };
+        if clean && ended.is_none() && qualified.worktree.is_some() {
+            let final_check = tokio::select! {
+                biased;
+                _ = cancel.wait_for(|set| *set) => Err(Failure::Interrupted),
+                result = timeout_at(deadline, self.require_worktree(&qualified)) => {
+                    result.unwrap_or(Err(Failure::Timeout))
+                },
+            };
+            if let Err(failure) = final_check {
+                if matches!(failure, Failure::Changed) {
+                    self.invalidate(&qualified);
+                }
+                clean = false;
+                ended = Some(if *cancel.borrow() {
+                    Outcome::Cancelled
+                } else {
+                    failure.outcome()
+                });
+            }
+        }
         let mut result = turn.finish(clean);
         if trailing_frame {
             result.progress.status = Some(pi::Status::Invalid);
@@ -327,12 +398,17 @@ impl Native {
         if version != qualified.version {
             return Err(Failure::Changed);
         }
-        let mut peer = scratch.rpc(&self.model, self.loopback_port)?;
+        self.require_worktree(qualified).await?;
+        let mut peer = scratch.rpc(&self.model, self.loopback_port, qualified.worktree.as_ref())?;
         let outcome = peer
             .readiness(&version, Instant::now() + SETUP_TIMEOUT)
             .await;
         match outcome {
             Ok(model) if model == qualified.model && self.current().as_ref() == Some(qualified) => {
+                if let Err(failure) = self.require_worktree(qualified).await {
+                    peer.stop(None).await;
+                    return Err(failure);
+                }
                 Ok((scratch, peer, model))
             }
             result => {
@@ -524,7 +600,12 @@ impl Scratch {
         })
     }
 
-    fn launch(&self, model: Option<&str>, port: Option<u16>) -> Result<Peer, Failure> {
+    fn launch(
+        &self,
+        model: Option<&str>,
+        port: Option<u16>,
+        worktree: Option<&Binding>,
+    ) -> Result<Peer, Failure> {
         // The host alone holds this socket. Closing it, even on SIGKILL,
         // tells the supervisor to reap its own child without any PID file.
         let (mut lease, control) = UnixStream::pair().map_err(|_| Failure::Unavailable)?;
@@ -547,6 +628,11 @@ impl Scratch {
         if let Some(port) = port {
             command.env("VK_PI_PORT", port.to_string());
         }
+        if let Some(worktree) = worktree {
+            command
+                .env("VK_PI_WORKTREE", &worktree.root)
+                .env("VK_PI_WORKTREE_ID", &worktree.identity);
+        }
         let mut child = command.spawn().map_err(|_| Failure::Unavailable)?;
         let input = child.stdin.take().ok_or(Failure::Unavailable)?;
         let output = child.stdout.take().ok_or(Failure::Unavailable)?;
@@ -558,12 +644,17 @@ impl Scratch {
         })
     }
 
-    fn rpc(&self, model: &str, port: Option<u16>) -> Result<Peer, Failure> {
-        self.launch(Some(model), port)
+    fn rpc(
+        &self,
+        model: &str,
+        port: Option<u16>,
+        worktree: Option<&Binding>,
+    ) -> Result<Peer, Failure> {
+        self.launch(Some(model), port, worktree)
     }
 
     async fn version(&self) -> Result<String, Failure> {
-        let mut peer = self.launch(None, None)?;
+        let mut peer = self.launch(None, None, None)?;
         let version = peer.line(Instant::now() + SETUP_TIMEOUT, 32).await;
         let clean = peer.stop(None).await;
         let bytes = version?;
@@ -645,11 +736,29 @@ fn supervise() -> Result<bool, Failure> {
         .transpose()
         .map_err(|_| Failure::Invalid)?;
     let profile = home.join("profile");
+    let worktree = match (
+        std::env::var_os("VK_PI_WORKTREE"),
+        std::env::var("VK_PI_WORKTREE_ID"),
+    ) {
+        (None, Err(std::env::VarError::NotPresent)) => None,
+        (Some(path), Ok(identity)) if model.is_some() => {
+            let binding = Binding::inspect(Path::new(&path))?;
+            if binding.identity != identity
+                || binding.root.starts_with(directory)
+                || directory.starts_with(&binding.root)
+            {
+                return Err(Failure::Changed);
+            }
+            Some(binding.root)
+        }
+        _ => return Err(Failure::Invalid),
+    };
     let mut command = std::process::Command::new(SANDBOX);
-    let policy = sandbox_policy(&runtime, &home, port.map(|p| p.get()))?;
+    let policy = sandbox_policy(&runtime, &home, port.map(|p| p.get()), worktree.as_deref())?;
     command
         .args(["-p", &policy])
         .arg(&runtime)
+        .current_dir(worktree.as_deref().unwrap_or(&home))
         .env_clear()
         .env("HOME", &home)
         .env("TMPDIR", &home)
@@ -683,15 +792,29 @@ fn supervise() -> Result<bool, Failure> {
     Ok(false)
 }
 
-fn sandbox_policy(runtime: &Path, home: &Path, port: Option<u16>) -> Result<String, Failure> {
+fn sandbox_policy(
+    runtime: &Path,
+    home: &Path,
+    port: Option<u16>,
+    worktree: Option<&Path>,
+) -> Result<String, Failure> {
     let executable = quoted(runtime)?;
     let home = quoted(home)?;
     // An unqualified file-read denial also stops Darwin loader activity.
     // Restrict regular-file data and executable mappings while leaving
     // the directory metadata that the runtime needs.
-    let readable = format!(
+    let mut readable = format!(
         r#"(literal {executable}) (subpath {home}) (subpath "/System/Library") (subpath "/usr/lib") (subpath "/usr/share") (literal "/dev/null") (literal "/dev/urandom") (literal "/dev/random")"#
     );
+    let git_pointer = if let Some(root) = worktree {
+        readable.push_str(&format!(" (subpath {})", quoted(root)?));
+        format!(
+            "(deny file-read-data (literal {}))",
+            quoted(&root.join(".git"))?
+        )
+    } else {
+        String::new()
+    };
     let base = format!(
         r#"(version 1)
 (allow default)
@@ -701,6 +824,7 @@ fn sandbox_policy(runtime: &Path, home: &Path, port: Option<u16>) -> Result<Stri
 (deny file-map-executable)
 (allow file-map-executable (literal {executable}) (subpath "/System/Library") (subpath "/usr/lib"))
 (allow file-write* (subpath {home}))
+{git_pointer}
 "#
     );
     let policy = if let Some(port) = port {

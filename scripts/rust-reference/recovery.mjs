@@ -4,7 +4,7 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { readFile, readdir, mkdir, writeFile, access, stat } from 'node:fs/promises';
+import { copyFile, readFile, readdir, mkdir, writeFile, access, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { credentials, start } from '../../standalone/test/support.js';
@@ -246,6 +246,40 @@ try {
     );
   const restored = await recovered('backups', { verify: true });
   assert.ok(restored.restoredAt > 0 && !restored.error);
+  if (!legacy) {
+    // The earlier backup still names this admin. The newer authority must
+    // keep the removal even after the operator explicitly tries a reset.
+    await owner('remove', { id: joined.actor, previous: 'admin' });
+    const latest = await owner('state');
+    await host.stop();
+    const current = join(host.dir, 'stopped-copy');
+    const target = join(host.dir, 'restricted');
+    const database = 'veritas-rust.sqlite';
+    await mkdir(current, { mode: 0o700 });
+    const source = join(current, database);
+    await copyFile(join(host.dir, database), source);
+    const original = sha(await readFile(source));
+    const guarded = run(absent, 'operator', 'restore', file, target, '--authority-from', current);
+    assert.equal(guarded.authority.sourceRevision, latest.revision);
+    assert.equal(guarded.restoredRevision, latest.revision + 1);
+    assert.ok(guarded.authority.auditRecords > 0);
+    assert.equal(guarded.locked, 2);
+    assert.throws(() => run(target, 'reset', guest.username), /Account unavailable/);
+    const reset = run(target, 'reset', report.owner);
+    const checked = await start({ VERITAS_DATA: target });
+    try {
+      const session = client(checked);
+      await session('login', guest, 403);
+      await session('recover', { ...credentials, code: (await readFile(reset.keyFile, 'utf8')).trim() });
+      const reopened = await session('state');
+      assert.equal(reopened.accounts[1].role, 'removed');
+      assert.equal(reopened.shared.tasks[0].title, task.title);
+    } finally {
+      await checked.close();
+    }
+    assert.deepEqual(await readdir(current), [database]);
+    assert.equal(sha(await readFile(source)), original);
+  }
   assert.equal(await readFile(file, 'utf8'), raw);
   console.log(
     JSON.stringify({

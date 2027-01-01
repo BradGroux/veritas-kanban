@@ -74,7 +74,12 @@ fn reset(username: &str) -> Result<Value> {
     let (code, digest) = issue()?;
     store
         .preview_reset_credentials(username, &digest, now()?)
-        .map_err(failure)?;
+        .map_err(|error| match error {
+            TaskError::Missing(_) => {
+                "Account unavailable. Check the workspace and choose an active account."
+            }
+            other => failure(other),
+        })?;
     let key = dir.join(format!("reset-{}.key", Uuid::new_v4()));
     publish(&key, &code).map_err(|_| KEY)?;
     Ok(json!({"keyFile":key}))

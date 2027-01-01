@@ -26,6 +26,7 @@ use crate::Store;
 pub(super) use executor::ensure_approved;
 pub use files::ConnectionFiles;
 pub(crate) use legacy::import;
+pub(super) use local_worker::active_worker_slots;
 pub use local_worker::{CHECKLIST_READER, approved_checklist_adapter};
 pub use model::{Caller, Owner};
 pub(crate) use runs::{workflow_input, workflow_watch};
@@ -242,6 +243,19 @@ impl Store {
         now: i64,
         routes: &[String],
     ) -> Result<Value, TaskError> {
+        self.preview_connection_owner_with_worker_slot(identity, input, now, routes, true)
+    }
+
+    /// The transport can withhold new local dispatch while a previous child is
+    /// stopping. Already admitted requests can still replay their receipts.
+    pub fn preview_connection_owner_with_worker_slot(
+        &self,
+        identity: &Owner,
+        input: Value,
+        now: i64,
+        routes: &[String],
+        worker_slot: bool,
+    ) -> Result<Value, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let actor = owner(&tx, identity, now)?;
@@ -261,7 +275,7 @@ impl Store {
                 json!({"version":1,"caller":caller,"subscriber":["events.read"],"worker":[],"reviewer":[]})
             }
             "workers" | "addWorker" | "previewWorker" | "runWorker" => {
-                local_worker::owner(&tx, identity, &input, now, routes)?
+                local_worker::owner(&tx, identity, &input, now, routes, worker_slot)?
             }
             "pauseAll" | "resumeAll" => {
                 let paused = command == "pauseAll";
