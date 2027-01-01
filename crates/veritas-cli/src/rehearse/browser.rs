@@ -252,7 +252,9 @@ impl Browser {
         if matches!(browser.fixture, Fixture::Planner) {
             destination["newWindow"] = json!(true);
         }
-        let created = browser.command("Target.createTarget", destination, false).await?;
+        let created = browser
+            .command("Target.createTarget", destination, false)
+            .await?;
         let target = created["targetId"].as_str().ok_or(OFFLINE)?;
         let attached = browser
             .command(

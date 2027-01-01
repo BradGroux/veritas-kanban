@@ -614,37 +614,6 @@ fn classify_objects(text: &str) -> Result<&str, Error> {
     Ok(first)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn git_utc_spelling_preserves_the_stored_offset_format() {
-        for zone in ["Z", "+00:00", "-06:00", "+05:30"] {
-            let expected = if zone == "Z" { "+00:00" } else { zone };
-            assert_eq!(
-                commit_time(&format!("2025-01-06T01:02:03{zone}")).unwrap(),
-                format!("2025-01-06T01:02:03{expected}")
-            );
-        }
-        for suffix in ["", "z", "ZZ", "+00:00Z", "+0000"] {
-            assert!(commit_time(&format!("2025-01-06T01:02:03{suffix}")).is_err());
-        }
-    }
-
-    #[test]
-    fn a_disambiguation_response_must_identify_exactly_one_object() {
-        let one = "1111111111111111111111111111111111111111";
-        let two = "1111222222222222222222222222222222222222";
-        assert_eq!(classify_objects(""), Err(Error::NoMatchingObject));
-        assert_eq!(
-            classify_objects(&format!("{one}\n{two}\n")),
-            Err(Error::AmbiguousObject)
-        );
-        assert_eq!(classify_objects(&format!("{one}\n")), Ok(one));
-        assert_eq!(classify_objects("not-an-object"), Err(Error::NotCommit));
-    }
-}
-
 pub(super) async fn validate_patch(
     tooling: &Tooling,
     root: &Path,
@@ -814,5 +783,36 @@ impl NulFields for [u8] {
         self.strip_suffix(&[0])
             .unwrap_or(self)
             .split(|byte| *byte == 0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn git_utc_spelling_preserves_the_stored_offset_format() {
+        for zone in ["Z", "+00:00", "-06:00", "+05:30"] {
+            let expected = if zone == "Z" { "+00:00" } else { zone };
+            assert_eq!(
+                commit_time(&format!("2025-01-06T01:02:03{zone}")).unwrap(),
+                format!("2025-01-06T01:02:03{expected}")
+            );
+        }
+        for suffix in ["", "z", "ZZ", "+00:00Z", "+0000"] {
+            assert!(commit_time(&format!("2025-01-06T01:02:03{suffix}")).is_err());
+        }
+    }
+
+    #[test]
+    fn a_disambiguation_response_must_identify_exactly_one_object() {
+        let one = "1111111111111111111111111111111111111111";
+        let two = "1111222222222222222222222222222222222222";
+        assert_eq!(classify_objects(""), Err(Error::NoMatchingObject));
+        assert_eq!(
+            classify_objects(&format!("{one}\n{two}\n")),
+            Err(Error::AmbiguousObject)
+        );
+        assert_eq!(classify_objects(&format!("{one}\n")), Ok(one));
+        assert_eq!(classify_objects("not-an-object"), Err(Error::NotCommit));
     }
 }

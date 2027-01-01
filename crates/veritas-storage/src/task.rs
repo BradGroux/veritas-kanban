@@ -696,6 +696,11 @@ fn split_board(old_prefs: &Value, data: Value) -> Result<(Value, Value), TaskErr
     let Value::Object(data) = data else {
         return Err(TaskError::InvalidInput("Check the task and board fields."));
     };
+    // Evidence guards compare task lists. An invalid full save is a bad
+    // request, even on the first write when there is no earlier board.
+    if !data.get("tasks").is_some_and(Value::is_array) {
+        return Err(TaskError::InvalidInput("Check the task and board fields."));
+    }
     let mut board = serde_json::Map::new();
     for (key, mut value) in data {
         match key.as_str() {
@@ -999,11 +1004,16 @@ mod tests {
     fn an_invalid_write_does_not_advance_counters_or_consume_its_key() {
         let (_directory, store, _workspace, actor) = setup();
         let mut input = save(1, 0, "Launch");
-        input.data["tasks"] = json!("not a task array");
-        assert!(matches!(
-            store.preview_save(actor, "opaque session hash", 1, input.clone()),
-            Err(TaskError::InvalidInput(_)),
-        ));
+        input.data.as_object_mut().unwrap().remove("tasks");
+        for invalid in [None, Some(json!("not a task array"))] {
+            if let Some(value) = invalid {
+                input.data["tasks"] = value;
+            }
+            assert_eq!(
+                store.preview_save(actor, "opaque session hash", 1, input.clone()),
+                Err(TaskError::InvalidInput("Check the task and board fields.")),
+            );
+        }
         let state = store.preview_state(actor).unwrap();
         assert_eq!((state.revision, state.version, state.cursor), (1, 0, 0));
         input.data = board("Launch");
