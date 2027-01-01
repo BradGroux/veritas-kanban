@@ -459,6 +459,11 @@ def compile_inventory(root=ROOT):
          "contentType": "text/javascript", "exactPath": True,
          "scope": "Local non-team installation. Cache identifies precise worker and public asset bytes."},
         source, ("generated-worker",))
+    for path, mime in (("/personal/", "text/html"), ("/personal/worker.js", "text/javascript")):
+        add("GET", path, "native-personal-asset", None,
+            {**source, "build": anchor(root, BUILD, '"personal-index.html"' if path == "/personal/" else '"personal-path-worker.js"'),
+             "condition": "Local Personal host only.", "contentType": mime, "scope": "/personal/"},
+            ("additional-native", "static-bytes", "generated-worker"))
     upgrade = ("GET", "/live/{workspace}")
     if upgrade in native:
         native[("WS", upgrade[1])] = native.pop(upgrade)
@@ -706,7 +711,7 @@ def anonymous_probes(inventory, port):
                 continue
             body = {} if test == "POST" else None
             statuses[test] = exchange(port, test, example, body=body,
-                                      fingerprint=row["kind"] in {"asset", "generated-worker", "optional-asset"} and test == "GET")[0]
+                                      fingerprint=row["kind"] in {"asset", "generated-worker", "optional-asset", "native-personal-asset"} and test == "GET")[0]
         observations[identifier] = statuses
     return observations
 

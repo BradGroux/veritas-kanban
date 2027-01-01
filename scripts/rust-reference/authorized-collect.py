@@ -597,7 +597,7 @@ class Fixture:
             body = {"task": 1}
         result = ROUTES["exchange"](
             self.port, method, path, body=body, headers=headers, origin=origin,
-            fingerprint=kind in {"asset", "generated-worker", "optional-asset"} and method == "GET",
+            fingerprint=kind in LEDGER["PERSONAL_ASSETS"] | {"asset", "generated-worker"} and method == "GET",
         )
         reply, payload, _ = result
         if actor in ROLES and scene == "valid" and method == "POST" and path in LEDGER["ROLE_OPERATIONS"]:
@@ -939,7 +939,7 @@ def collect(plan, rows, selected, node, native, wasm=None):
                     outcomes[engine] = result
             pair = list(outcomes.values())
             same_status = len(pair) == 2 and pair[0][0]["status"] == pair[1][0]["status"]
-            if case["scenario"] == "public" and row["kind"] in {"asset", "optional-asset", "generated-worker"}:
+            if case["scenario"] == "public" and row["kind"] in LEDGER["PERSONAL_ASSETS"] | {"asset", "generated-worker"}:
                 if fingerprints is None:
                     fingerprints = ASSETS["expected"](ROOT, wasm)
                 contract_matches = ASSETS["matches"](case, outcomes, fingerprints, wire_shape)

@@ -7,20 +7,32 @@ use axum::{
 };
 use serde_json::json;
 
+const PERSONAL_PAGE: &str = "/personal/";
+const PERSONAL_WORKER: &str = "/personal/worker.js";
+
 fn lookup(path: &str) -> Option<(&'static str, &'static [u8])> {
     let path = if path == "/" { "/index.html" } else { path };
-    if path == "/personal-worker.js" {
-        return Some((
+    match path {
+        "/personal-worker.js" => Some((
             "text/javascript",
             include_bytes!(concat!(env!("OUT_DIR"), "/worker.js")),
-        ));
+        )),
+        PERSONAL_PAGE => Some((
+            "text/html",
+            include_bytes!(concat!(env!("OUT_DIR"), "/personal-index.html")),
+        )),
+        PERSONAL_WORKER => Some((
+            "text/javascript",
+            include_bytes!(concat!(env!("OUT_DIR"), "/personal-path-worker.js")),
+        )),
+        _ => include!(concat!(env!("OUT_DIR"), "/public.rs")),
     }
-    include!(concat!(env!("OUT_DIR"), "/public.rs"))
 }
 
 /// Only the embedded client can be served inside the isolated demo browser.
 pub fn demo_asset(path: &str) -> Option<(&'static str, &'static [u8])> {
     if path == "/personal-worker.js"
+        || scoped_personal_path(path)
         || !(path == "/"
             || [".js", ".css", ".html", ".png", ".svg", ".woff2"]
                 .iter()
@@ -37,9 +49,11 @@ pub async fn serve(request: Request) -> Response {
     {
         return response;
     }
+    let path = request.uri().path();
     if request.method() == Method::GET
-        && (request.uri().path() != "/personal-worker.js" || request.uri().query().is_none())
-        && let Some((mime, bytes)) = lookup(request.uri().path())
+        && (!matches!(path, "/personal-worker.js" | PERSONAL_WORKER)
+            || request.uri().query().is_none())
+        && let Some((mime, bytes)) = lookup(path)
     {
         return ([(header::CONTENT_TYPE, mime)], bytes).into_response();
     }
@@ -54,8 +68,7 @@ pub async fn headers(request: Request, next: Next) -> Response {
     let path = request.uri().path();
     let personal_wasm = personal_core_enabled()
         && request.method() == Method::GET
-        && path == "/"
-        && super::legacy::personal(request.uri());
+        && (path == PERSONAL_PAGE || (path == "/" && super::legacy::personal(request.uri())));
     let reference_route = (path.starts_with("/api/") && !path.starts_with("/api/native/"))
         || path.starts_with("/live/");
     let mut response = next.run(request).await;
@@ -88,4 +101,8 @@ fn personal_core_enabled() -> bool {
 
 pub(crate) fn personal_core_path(path: &str) -> bool {
     personal_core_enabled() && matches!(path, "/personal-core.js" | "/personal-core.wasm")
+}
+
+pub(crate) fn scoped_personal_path(path: &str) -> bool {
+    matches!(path, PERSONAL_PAGE | PERSONAL_WORKER)
 }

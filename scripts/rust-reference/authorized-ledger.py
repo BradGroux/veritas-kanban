@@ -63,7 +63,8 @@ PROVIDER = {
     "/api/chat/oauth", "/api/chat/connection", "/api/pi/check", "/api/tailscale",
     "/api/git", "/api/backups", "/chat/oauth/google",
 }
-PUBLIC = {"asset", "optional-asset", "generated-worker", "redirect", "http-fallback", "retired"}
+PERSONAL_ASSETS = {"optional-asset", "native-personal-asset"}
+PUBLIC = PERSONAL_ASSETS | {"asset", "generated-worker", "redirect", "http-fallback", "retired"}
 SESSION_AUTH = {"browser-session", "origin-only", "session-or-local-reader"}
 GRANTS = {
     "local-caller": "caller-grant", "local-worker": "worker-grant",
@@ -201,7 +202,7 @@ def collectible_case(case, route_row):
             )
         if scenario in {"wrong-actor", "foreign-workspace", "revoked-or-expired"}:
             return case["actual_method"] == "POST" or path in REVOKED_READS or path == "/api/personal"
-    if kind == "optional-asset" and scenario == "public":
+    if kind in PERSONAL_ASSETS and scenario == "public":
         return True
     if (route, actor, scenario) in SESSION_CHECKS | LIMITS.keys():
         return True
@@ -289,10 +290,13 @@ def route_cases(row, policy):
     def add(actor, scenario, category, status=None, capability=None, actual_method=method, engine=None):
         result.append(Case(actor, scenario, category, actual_method, status, capability, engine))
 
-    if kind == "optional-asset":
-        add("anonymous", "public", "positive", 200, "personal-wasm-build", engine="native")
+    if kind in PERSONAL_ASSETS:
+        capability = "personal-wasm-build" if kind == "optional-asset" else None
+        add("anonymous", "public", "positive", 200, capability, engine="native")
         add("anonymous", "reference-absent", "positive", 404, engine="node")
-        add("team-owner", "team-denied", "denial", capability="private-https-fixture", engine="native")
+        add("team-owner", "team-denied", "denial", 403, "private-https-fixture", engine="native")
+        if path == "/personal/worker.js":
+            add("anonymous", "query-path", "transport", 404)
     elif kind in PUBLIC:
         add("anonymous", "public", "positive", ref.get("status", 200))
         if kind == "retired":
@@ -389,7 +393,7 @@ def route_cases(row, policy):
         add(origin_actor, "foreign-origin", "transport", 403)
         if method == "POST":
             add(origin_actor, "no-origin", "transport")
-        if kind in {"api", "generated-worker", "optional-asset", "oauth-callback"}:
+        if kind in PERSONAL_ASSETS | {"api", "generated-worker", "oauth-callback"}:
             add(origin_actor, "untrusted-forwarding", "transport", 403)
     if auth == "session-or-local-reader":
         add("reader-grant", "foreign-origin", "transport", 403)

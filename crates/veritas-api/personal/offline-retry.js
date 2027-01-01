@@ -12,8 +12,11 @@ async function prepareOffline() {
   const unavailable = "Leave this tab open to work offline. This browser couldn’t save the app for reopening.";
   const previous = "The offline update stopped. Your previous offline copy is ready.";
   const retryHelp = "The offline update stopped. Keep this tab open and retry when you’re online.";
-  const scope = new URL("/?personal", location.origin).href;
-  const script = new URL("/personal-worker.js", location.origin).href;
+  const scope = new URL("/personal/", location.origin).href;
+  const script = new URL("/personal/worker.js", location.origin).href;
+  const legacyScript = new URL("/personal-worker.js", location.origin).href;
+  const legacyScope = new URL("/?personal", location.origin).href;
+  const originScope = new URL("/", location.origin).href;
   let retried = false;
   let timer;
   let registration;
@@ -28,15 +31,23 @@ async function prepareOffline() {
   }
 
   function personalDocument() {
-    const url = new URL(location.href);
-    url.hash = "";
-    return url.href === scope;
+    return location.pathname === "/personal/";
+  }
+
+  function usesScript(candidate, expected) {
+    const workers = [candidate?.active, candidate?.installing, candidate?.waiting].filter(Boolean);
+    return workers.length > 0 && workers.every((worker) => worker.scriptURL === expected);
   }
 
   function matches(candidate) {
-    const workers = [candidate?.active, candidate?.installing, candidate?.waiting].filter(Boolean);
-    return candidate?.scope === scope && workers.length > 0 &&
-      workers.every((worker) => worker.scriptURL === script);
+    return candidate?.scope === scope && usesScript(candidate, script);
+  }
+
+  function legacy(candidate) {
+    // WebKit can report the query-scoped worker as `/` after a cold restart.
+    // It can remain installed, but only the exact path-scoped worker can update.
+    return (candidate?.scope === legacyScope || candidate?.scope === originScope) &&
+      usesScript(candidate, legacyScript);
   }
 
   function stopped() {
@@ -92,19 +103,23 @@ async function prepareOffline() {
   try {
     if (!personalDocument()) return status(unavailable);
     const existing = await navigator.serviceWorker.getRegistration(location.href);
-    if (existing) {
+    const reusable = matches(existing);
+    if (reusable) {
       registration = existing;
     } else {
+      if (existing && !legacy(existing)) return status(unavailable);
       const registered = await navigator.serviceWorker.getRegistrations();
-      if (registered.length || navigator.serviceWorker.controller) return status(unavailable);
-      registration = await navigator.serviceWorker.register("/personal-worker.js", {
-        scope: "/?personal", updateViaCache: "none",
+      const controller = navigator.serviceWorker.controller;
+      if (registered.some((worker) => !legacy(worker)) ||
+          (controller && controller.scriptURL !== legacyScript)) return status(unavailable);
+      registration = await navigator.serviceWorker.register(script, {
+        scope, updateViaCache: "none",
       });
     }
     if (!matches(registration)) return stopped();
     registration.addEventListener("updatefound", () => watch(registration.installing));
     watch(registration.installing || registration.waiting || registration.active);
-    if (existing && registration.active && !registration.installing && !registration.waiting) {
+    if (reusable && registration.active && !registration.installing && !registration.waiting) {
       await registration.update();
       watch(registration.installing || registration.waiting || registration.active);
     }

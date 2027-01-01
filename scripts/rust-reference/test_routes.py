@@ -56,6 +56,16 @@ class RouteInventoryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "POST.*undocumented"):
                 routes.reference_api(routes.ROOT)
 
+    def test_native_personal_assets_have_a_dedicated_scope(self):
+        for path, mime in (("/personal/", "text/html"), ("/personal/worker.js", "text/javascript")):
+            with self.subTest(path=path):
+                row = self.rows[("GET", path)]
+                self.assertEqual(row["kind"], "native-personal-asset")
+                self.assertIsNone(row["reference"])
+                self.assertEqual(row["native"]["state"], "additional")
+                self.assertEqual(row["native"]["scope"], "/personal/")
+                self.assertEqual(row["native"]["contentType"], mime)
+
     def test_unhandled_native_route_syntax_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -11,9 +11,12 @@ import { start, synced } from '../../standalone/test/support.js';
 
 const [binary, ...flags] = process.argv.slice(2);
 const inPlace = flags.includes('--in-place');
+const legacyOptions = flags.filter(flag => flag.startsWith('--legacy-vk='));
+const legacyBinary = legacyOptions[0]?.slice('--legacy-vk='.length);
 assert.ok(binary && isAbsolute(binary) && new Set(flags).size === flags.length &&
-  flags.every(flag => ['--webkit', '--in-place'].includes(flag)),
-'Choose the absolute path to a WASM-enabled vk, optionally --webkit and --in-place.');
+  legacyOptions.length <= 1 && (!legacyOptions.length || isAbsolute(legacyBinary)) &&
+  flags.every(flag => ['--webkit', '--in-place', ...legacyOptions].includes(flag)),
+'Choose the absolute path to a WASM-enabled vk, optionally --webkit, --in-place and --legacy-vk=/path/to/vk.');
 process.env.VERITAS_TEST_NATIVE = binary;
 const engine = flags.includes('--webkit') ? 'webkit' : 'chromium';
 const browserType = createRequire(new URL('../../standalone/package.json', import.meta.url))('playwright')[engine];
@@ -29,27 +32,34 @@ const payload = { originalRevision: null, changedRevision: null, tornBytes: 0, i
 let served = 'original';
 let available = true;
 let host;
+let legacyHost;
+let legacySource = false;
 let proxy;
 let origin;
-const address = () => origin + '/?personal';
+const boardPath = '/personal/';
+const workerPath = '/personal/worker.js';
+const address = () => origin + boardPath;
 
 async function serve(req, res) {
   const path = req.url;
+  const url = new URL(path, origin);
+  const legacyLink = url.searchParams.has('personal') && ['/','/tasks/1'].includes(url.pathname);
   const privileged = Boolean(req.headers.cookie || req.headers.authorization) ||
     (path.startsWith('/api/') && path !== '/api/personal');
   requests.push({ method: req.method, path, served, available, privileged });
   if (!available || req.method !== 'GET' || privileged ||
-      !(path === '/?personal' || path === '/api/personal' || /^\/[a-z0-9-]+\.(css|html|js|png|wasm)$/.test(path))) {
+      !(url.pathname === boardPath || path === workerPath || legacyLink ||
+        path === '/api/personal' || /^\/[a-z0-9-]+\.(css|html|js|png|wasm)$/.test(path))) {
     if (!available) res.destroy();
     else res.writeHead(403).end();
     return;
   }
-  const upstream = await fetch(host.url + path, { redirect: 'error' });
+  const upstream = await fetch((legacySource ? legacyHost : host).url + path, { redirect: 'manual' });
   let body = Buffer.from(await upstream.arrayBuffer());
-  if (path === '/personal-worker.js') {
+  if (path === workerPath) {
     const source = body.toString('utf8');
     const exact = /^const revision="([a-f0-9]+)",/.exec(source);
-    assert.ok(exact, 'Expected the native, content-versioned worker.');
+    assert.ok(exact, `Expected the native, content-versioned worker (HTTP ${upstream.status}, legacy=${legacySource}).`);
     payload.originalRevision = exact[1];
     payload.changedRevision = exact[1] + '-interrupted-fixture';
     if (served !== 'original') {
@@ -131,9 +141,9 @@ function cacheState(page) {
   return page.evaluate(async () => {
     const result = {};
     for (const key of await caches.keys()) {
-      if (!key.startsWith('veritas-personal-shell-')) continue;
+      if (!key.startsWith('veritas-personal-path-shell-')) continue;
       const module = await caches.match('/personal-core.wasm', { cacheName: key });
-      const page = await caches.match('/?personal', { cacheName: key });
+      const page = await caches.match('/personal/', { cacheName: key });
       result[key] = Boolean(module && page);
     }
     return result;
@@ -243,6 +253,79 @@ async function quotaAbort(page, options) {
   }, options);
 }
 
+async function migrateLegacy() {
+  process.env.VERITAS_TEST_NATIVE = legacyBinary;
+  try {
+    legacyHost = await start();
+  } finally {
+    process.env.VERITAS_TEST_NATIVE = binary;
+  }
+  available = true;
+  legacySource = true;
+  let legacy = await profile('legacy-bookmark', false);
+  await legacy.page.goto(origin + '/?personal', { waitUntil: 'domcontentloaded' });
+  await open(legacy.page, false);
+  await add(legacy.page, title);
+  await add(legacy.page, draft, true);
+  const before = await snapshot(legacy.page);
+  assert.equal(before.draft, draft);
+  const oldCaches = await legacy.page.evaluate(async () =>
+    (await caches.keys()).filter(name => name.startsWith('veritas-personal-shell-')));
+  assert.equal(oldCaches.length, 1);
+  await close(legacy);
+
+  legacySource = false;
+  const link = await fetch(origin + '/tasks/1?personal&tab=results&proof=sample', { redirect: 'manual' });
+  assert.equal(link.status, 302);
+  assert.equal(link.headers.get('location'), '/?personal#task/1?tab=results&proof=sample');
+
+  legacy = await profile('legacy-bookmark', false);
+  const bookmark = '/?personal&fixture=keep#reports';
+  const canonical = '/personal/?personal&fixture=keep#reports';
+  await legacy.page.goto(origin + bookmark, { waitUntil: 'domcontentloaded' });
+  await legacy.page.waitForURL(origin + canonical);
+  await open(legacy.page, false);
+  assert.deepEqual(await snapshot(legacy.page), before);
+  await legacy.page.waitForFunction(() => navigator.serviceWorker.controller?.scriptURL.endsWith('/personal/worker.js'));
+  const scopes = await legacy.page.evaluate(async () => {
+    const matching = await navigator.serviceWorker.getRegistration(location.href);
+    return new URL(matching.scope).pathname;
+  });
+  assert.equal(scopes, boardPath);
+
+  const cacheNames = await legacy.page.evaluate(() => caches.keys());
+  assert.ok(oldCaches.every(key => cacheNames.includes(key)));
+  assert.ok(cacheNames.some(key => key.startsWith('veritas-personal-path-shell-')));
+  assert.deepEqual(await legacy.page.evaluate(async () => {
+    const names = await caches.keys();
+    return Promise.all(names.map(async name => ({
+      root: Boolean(await caches.match('/', { cacheName: name })),
+      state: Boolean(await caches.match('/api/state', { cacheName: name })),
+    })));
+  }), cacheNames.map(() => ({ root: false, state: false })));
+  await close(legacy);
+
+  available = false;
+  legacy = await profile('legacy-bookmark', false, true);
+  await legacy.page.goto(origin + canonical, { waitUntil: 'domcontentloaded' });
+  await open(legacy.page, false);
+  assert.equal(new URL(legacy.page.url()).search, '?personal&fixture=keep');
+  // The existing deep-link handler consumes #reports after opening its view.
+  await legacy.page.locator('vk-trends').waitFor();
+  assert.deepEqual(await snapshot(legacy.page), before);
+  assert.equal((await nativeProbe(legacy.page)).ok, true);
+  await close(legacy);
+
+  legacy = await profile('legacy-bookmark', false, true);
+  await legacy.page.goto(origin + '/?personal', { waitUntil: 'domcontentloaded' });
+  await open(legacy.page, false);
+  assert.deepEqual(await snapshot(legacy.page), before);
+  assert.equal(new URL(legacy.page.url()).pathname, '/');
+  await close(legacy);
+  return { oldBookmarkStillBootsOffline: true, sameProfileDraftAndHistory: true,
+    onlineSearchAndHashPreserved: true, serverDocumentsAndApisUncached: true, workerScope: scopes };
+}
+
 try {
   host = await start();
   proxy = createServer((req, res) => serve(req, res).catch(error => {
@@ -266,8 +349,8 @@ try {
   assert.notEqual(saved.workspace, empty.workspace);
   assert.notEqual(saved.profile, empty.profile);
   assert.equal((await nativeProbe(source.page)).ok, true);
-  const old = 'veritas-personal-shell-' + payload.originalRevision;
-  const upgraded = 'veritas-personal-shell-' + payload.changedRevision;
+  const old = 'veritas-personal-path-shell-' + payload.originalRevision;
+  const upgraded = 'veritas-personal-path-shell-' + payload.changedRevision;
   assert.deepEqual(await cacheState(source.page), { [old]: true });
 
   served = 'torn';
@@ -283,7 +366,7 @@ try {
   if (inPlace) {
     // Exercise the shipped Settings action on its original document after the
     // failed install. The browser API calls verify one update and no register.
-    assert.equal(originalScope, '/?personal');
+    assert.equal(originalScope, boardPath);
     const before = await source.page.evaluate(() => window.fixtureWorkerCalls);
     await source.page.keyboard.press('Escape');
     await source.page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -369,88 +452,36 @@ try {
 
   served = 'complete';
   available = !inPlace;
-  let sameProfileRetry = 'activated';
-  let correctedShellProfile = 'existing';
-  // Reopen online through the normal client bootstrap. A fresh WebKit process
-  // may keep an active older worker while its update registration is unavailable.
-  if (inPlace) {
-    await close(source);
-    source = await profile('source', false, true);
-    await open(source.page);
-    assert.deepEqual(await snapshot(source.page), corrected);
-  } else if (engine === 'webkit') {
-    await close(source);
-    source = await profile('source', false);
-    await open(source.page);
-    registeredScope = await source.page.evaluate(async () => {
-      const registered = await navigator.serviceWorker.getRegistration();
-      if (!registered) return null;
-      const scope = new URL(registered.scope);
-      return scope.pathname + scope.search;
-    });
-    // The production bootstrap alone owns update attempts after a cold reopen.
-    const deadline = Date.now() + 6000;
-    while (Date.now() < deadline && !(await cacheState(source.page))[upgraded]) await pause(75);
-    if (!(await cacheState(source.page))[upgraded]) sameProfileRetry = 'blocked by WebKit registration';
-  } else {
-    await source.context.setOffline(false);
-    await source.page.reload();
-    await open(source.page, false);
-  }
-
-  if (sameProfileRetry === 'activated') {
-    await completeWorker(source.page, old, upgraded);
-  } else {
-    const previous = await cacheState(source.page);
-    assert.equal(previous[old], true);
-    assert.notEqual(previous[upgraded], true);
-    if (registeredScope !== originalScope) {
-      assert.deepEqual(await source.page.evaluate(() => window.fixtureWorkerCalls), { register: 0, update: 0 });
-    }
-    assert.equal(
-      requests.filter(r => r.path === '/personal-worker.js' && r.served === 'complete' && r.available).length,
-      0,
-      'The blocked WebKit retry unexpectedly fetched a worker script.',
-    );
-    await source.context.setOffline(true);
-    // Demonstrate recovery without discarding the older working shell or its board.
-    const fresh = await profile('corrected', true);
-    await open(fresh.page);
-    assert.deepEqual(await cacheState(fresh.page), { [upgraded]: true });
-    const blank = await snapshot(fresh.page);
-    assert.deepEqual(blank.tasks, []);
-    await fresh.context.setOffline(true);
-    available = false;
-    await fresh.page.evaluate(async data => {
-      const preview = await browserBoard.preview(new Blob([data]), session);
-      await preview.restore();
-    }, bytes);
-    await fresh.page.reload();
-    await open(fresh.page, false);
-    const recovered = await snapshot(fresh.page);
-    assert.notEqual(recovered.workspace, corrected.workspace);
-    assert.notEqual(recovered.workspace, blank.workspace);
-    assert.deepEqual(recovered.tasks, corrected.tasks);
-    assert.equal(recovered.draft, corrected.draft);
-    assert.deepEqual(recovered.history, corrected.history);
-    assert.equal((await nativeProbe(fresh.page)).ok, true);
-    correctedShellProfile = 'separate recovered profile';
-  }
+  await close(source);
+  source = await profile('source', false, inPlace);
+  await open(source.page);
+  registeredScope = await source.page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration(location.href);
+    return new URL(registration.scope).pathname + new URL(registration.scope).search;
+  });
+  assert.equal(registeredScope, boardPath);
+  await completeWorker(source.page, old, upgraded);
   available = false;
   await source.context.setOffline(true);
   await source.page.reload();
   await open(source.page, false);
   assert.deepEqual(await snapshot(source.page), corrected);
   assert.equal((await nativeProbe(source.page)).ok, true);
+  // Close the upgraded profiles before switching the proxy to a version
+  // that predates the new worker URL. Chrome schedules background updates.
+  await close(source);
+  await close(destination);
+  const migrated = legacyBinary ? await migrateLegacy() : null;
   assert.deepEqual(outbound, []);
   assert.deepEqual(errors, []);
   assert.ok(requests.every(request => request.method === 'GET' && !request.privileged));
   console.log(JSON.stringify({
     engine, executableSha256: createHash('sha256').update(await readFile(binary)).digest('hex'),
     tornModuleResponseBytes: payload.tornBytes, oldShellBootedCold: true,
-    correctedShellActivated: true, correctedShellProfile, sameProfileRetry,
+    correctedShellActivated: true, correctedShellProfile: 'existing', sameProfileRetry: 'activated',
     ...(inPlace ? { usedOriginalRegistrationThroughSettings: true, offlineColdRestarts: 2 } : {}),
-    ...(registeredScope ? { requestedScope: '/?personal', registeredScope } : {}),
+    requestedScope: boardPath, registeredScope,
+    ...(migrated ? { migrated } : {}),
     quotaErrorRolledBackBoardAndReceipt: true,
     retryCommittedExactlyOnce: true, quotaErrorRolledBackRestore: true,
     restoredIsolatedHistoryAndDraft: true, privilegedRequests: 0, outboundRequests: 0,
@@ -464,6 +495,7 @@ try {
       proxy.close(resolve);
       proxy.closeAllConnections();
     });
-    try { await host?.close(); } finally { await rm(root, { recursive: true, force: true }); }
+    try { await Promise.all([host?.close(), legacyHost?.close()]); }
+    finally { await rm(root, { recursive: true, force: true }); }
   }
 }

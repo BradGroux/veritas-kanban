@@ -98,11 +98,11 @@ work=$(mktemp -d) &&
 
 In a second terminal, run `curl --fail http://127.0.0.1:7030/health`. Expect `status` to be `ok` and `version` to be `7.0.0`. Open the preview only on this computer. If 7030 is busy, choose an unused port and use it in every link below. See the [native CLI guide](docs/v7/rust/CLI.md) for local operators. The [optional browser module](docs/v7/rust/PERSONAL-CORE.md) has a separate build step.
 
-1. Leave the server running and open [Personal board](http://127.0.0.1:7030/?personal). You can start without an account.
+1. Leave the server running and open [Personal board](http://127.0.0.1:7030/personal/). You can start without an account.
 2. Press **N** or click **New task**. Type **Verify checkout on Safari** and choose **Create task**. A title is enough.
 3. Set **Due date** to today. The task saves automatically. Open **My project → Calendar** and select the task under today’s date. Once you’ve tested checkout, choose **Complete**.
 4. Refresh, open **Search** and enter the task title. Open the result and check that its status is **Done**.
-5. Open **Settings → Access**. Wait for **Ready to reopen offline**. Bookmark the [personal board](http://127.0.0.1:7030/?personal) in this browser.
+5. Open **Settings → Access**. Wait for **Ready to reopen offline**. Bookmark the [personal board](http://127.0.0.1:7030/personal/) in this browser.
 
 [Watch the first task video](docs/v7/demos/first-task.mp4) · [Open the looping first task GIF](docs/v7/demos/first-task.gif)
 
@@ -127,7 +127,7 @@ On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose [ChatGPT vi
 
 | I want to… | Open | Where tasks live |
 | --- | --- | --- |
-| Work offline in a browser | [Personal board](http://127.0.0.1:7030/?personal) | This browser’s IndexedDB |
+| Work offline in a browser | [Personal board](http://127.0.0.1:7030/personal/) | This browser’s IndexedDB |
 | Work offline on Mac | **File → Personal Board** | The Mac app’s local storage |
 | Require a password on one computer | [Local workspace](http://127.0.0.1:7030/) or **File → Connect to Local Server** | Local server database |
 | Share work across devices | The team’s private HTTPS address | Team server database |

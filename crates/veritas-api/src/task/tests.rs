@@ -65,6 +65,12 @@ async fn preview_binds_writes_to_origin_workspace_and_signed_in_actor() {
     let legacy = send(address, "GET", "/reports?personal", &[], "").await;
     assert_eq!(legacy.0, 302);
     assert!(legacy.1.contains("location: /?personal#reports"));
+    assert_eq!(
+        send(address, "GET", "/personal/worker.js?ignored", &[], "")
+            .await
+            .0,
+        404
+    );
     let credentials = r#"{"username":"preview","name":"Preview Owner","password":"Fictional preview passphrase"}"#;
 
     let rejected = send(address, "POST", "/api/setup", &[], credentials).await;
@@ -296,6 +302,9 @@ async fn enrolled_team_requires_private_origin_and_recovers_only_current_credent
     assert_eq!(person.0, 403);
     let worker = send(address, "GET", "/personal-worker.js", &private, "").await;
     assert_eq!(worker.0, 403);
+    for path in ["/personal/", "/personal/worker.js"] {
+        assert_eq!(send(address, "GET", path, &private, "").await.0, 403);
+    }
     let foreign = [
         private[0],
         ("origin", "https://elsewhere.test.ts.net"),

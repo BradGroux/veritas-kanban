@@ -137,7 +137,7 @@ async function run(root, engine, binary, selected) {
       const [route, , scene] = slug.split('|');
       const [method, path] = route.split(' ');
       if (scene === 'team-denied') {
-        assert.ok(['/personal-core.js', '/personal-core.wasm'].includes(path));
+        assert.ok(['/personal-core.js', '/personal-core.wasm', '/personal/', '/personal/worker.js'].includes(path));
         const reply = await new Promise((resolve, reject) => {
           request(
             base + path,

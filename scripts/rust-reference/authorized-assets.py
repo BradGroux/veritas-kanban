@@ -49,6 +49,19 @@ def overlay(root, files, wasm):
     start = source.index(b"async function prepareOffline() {")
     end = source.index(b"async function boot() {", start)
     files["session.js"] = source[:start] + (root / "personal/offline-retry.js").read_bytes() + source[end:]
+    apply(files, "session.js", [
+        ('if (new URLSearchParams(location.search).has("personal")) {',
+         'if (location.pathname === "/personal/" || new URLSearchParams(location.search).has("personal")) {'),
+        ('      prepareOffline();',
+         '      if (location.pathname === "/") {\n'
+         '        const target = new URL(location.href);\n'
+         '        target.pathname = "/personal/";\n'
+         '        location.replace(target.href);\n'
+         '        return;\n'
+         '      }\n'
+         '      prepareOffline();'),
+        ('script.src = "app.js";', 'script.src = "/app.js";'),
+    ])
     tail = b"""' +
       btn("workspaces", "Switch workspace", "", "border")"""
     prefix = b'</p><div class="wrap">'
@@ -72,18 +85,30 @@ def expected(root, wasm=None):
     source = (root / "standalone/personal-worker.js").read_bytes()
     result = {}
     for engine in ("node", "native"):
+        revision = sha256(source)
         if engine == "native":
             overlay(root / "crates/veritas-api", files, wasm)
+            page = files["index.html"].replace(b'href="style.css"', b'href="/style.css"')
+            page = page.replace(b'href="favicon.png"', b'href="/favicon.png"').replace(b'<script src="', b'<script src="/')
+            scoped = replace_once(source, b'const prefix = "veritas-personal-shell-";',
+                                  b'const prefix = "veritas-personal-path-shell-";')
+            scoped = replace_once(scoped, b'const board = "/?personal";', b'const board = "/personal/";')
+            scoped = replace_once(scoped, b'const path = url.pathname + url.search;\n  const navigation = request.mode === "navigate";',
+                                  b'const navigation = request.mode === "navigate";\n  const path = navigation ? url.pathname : url.pathname + url.search;')
+            revision.update(page)
+            revision.update(scoped)
         names = [name for name in files if not name.endswith(".html")]
-        revision = sha256(source)
         for name in ["index.html", *names]:
             revision.update(name.encode())
             revision.update(files[name])
         paths = json.dumps(["/" + name for name in names], separators=(",", ":"))
-        worker = f'const revision="{revision.hexdigest()}", assets={paths};\n'.encode() + source
+        worker = f'const revision="{revision.hexdigest()}", assets={paths};\n'.encode()
         hashes = {"/" + name: sha256(data).hexdigest() for name, data in files.items()}
         hashes["/"] = hashes["/index.html"]
-        hashes["/personal-worker.js"] = sha256(worker).hexdigest()
+        hashes["/personal-worker.js"] = sha256(worker + source).hexdigest()
+        if engine == "native":
+            hashes["/personal/"] = sha256(page).hexdigest()
+            hashes["/personal/worker.js"] = sha256(worker + scoped).hexdigest()
         result[engine] = hashes
     return result
 
@@ -92,7 +117,7 @@ def matches(case, outcomes, hashes, wire_shape):
     path = case["route"].removeprefix("GET ")
     mime = {".js": "text/javascript", ".css": "text/css", ".png": "image/png",
             ".wasm": "application/wasm", ".html": "text/html"}
-    content = mime[".html"] if path == "/" else next(v for k, v in mime.items() if path.endswith(k))
+    content = mime[".html"] if path in {"/", "/personal/"} else next(v for k, v in mime.items() if path.endswith(k))
     shapes = set()
     if set(outcomes) != {engine for engine in hashes if path in hashes[engine]}:
         return False

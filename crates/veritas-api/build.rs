@@ -20,6 +20,15 @@ fn main() {
     let personal = !personal_overlays.is_empty();
     let mut digest = Sha256::new();
     digest.update(&source);
+    let personal_index = fs::read_to_string(public.join("index.html"))
+        .unwrap()
+        .replace("href=\"style.css\"", "href=\"/style.css\"")
+        .replace("href=\"favicon.png\"", "href=\"/favicon.png\"")
+        .replace("<script src=\"", "<script src=\"/");
+    fs::write(out.join("personal-index.html"), &personal_index).unwrap();
+    digest.update(&personal_index);
+    let personal_worker = scoped_personal_worker(&source);
+    digest.update(&personal_worker);
     let mut names = Vec::new();
     for item in fs::read_dir(&public).unwrap() {
         let file = item.unwrap();
@@ -99,13 +108,41 @@ fn main() {
         .map(|name| format!("{name:?}"))
         .collect::<Vec<_>>()
         .join(",");
+    let worker_header = format!("const revision=\"{revision:x}\", assets=[{assets}];\n");
+    fs::write(out.join("worker.js"), format!("{worker_header}{source}")).unwrap();
     fs::write(
-        out.join("worker.js"),
-        format!("const revision=\"{revision:x}\", assets=[{assets}];\n{source}"),
+        out.join("personal-path-worker.js"),
+        format!("{worker_header}{personal_worker}"),
     )
     .unwrap();
     code.push_str("_ => None }");
     fs::write(out.join("public.rs"), code).unwrap();
+}
+
+fn scoped_personal_worker(reference: &str) -> String {
+    let mut source = reference.to_owned();
+    for (original, replacement) in [
+        (
+            "const prefix = \"veritas-personal-shell-\";",
+            "const prefix = \"veritas-personal-path-shell-\";",
+        ),
+        (
+            "const board = \"/?personal\";",
+            "const board = \"/personal/\";",
+        ),
+        (
+            "const path = url.pathname + url.search;\n  const navigation = request.mode === \"navigate\";",
+            "const navigation = request.mode === \"navigate\";\n  const path = navigation ? url.pathname : url.pathname + url.search;",
+        ),
+    ] {
+        assert_eq!(
+            source.matches(original).count(),
+            1,
+            "Check the native Personal worker hook."
+        );
+        source = source.replacen(original, replacement, 1);
+    }
+    source
 }
 
 fn accessibility_asset(out: &std::path::Path) {
@@ -214,8 +251,8 @@ fn chat_work_asset(public: &std::path::Path, out: &std::path::Path) {
     fs::write(out.join("chat.js"), format!("{source}\n{addition}")).unwrap();
 }
 
-// The native browser can retry the exact registration it already owns. Keep
-// the pinned Node reference and the Mac offline shell byte-for-byte available.
+// Keep the legacy offline entry, and move online native Personal boards to a
+// path-based service-worker scope that survives a WebKit restart.
 fn offline_retry_assets(public: &std::path::Path, out: &std::path::Path) -> [&'static str; 2] {
     let retry = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("personal/offline-retry.js");
     println!("cargo:rerun-if-changed={}", retry.display());
@@ -229,6 +266,32 @@ fn offline_retry_assets(public: &std::path::Path, out: &std::path::Path) -> [&'s
         .expect("The Personal bootstrap hook changed.")
         + start;
     session.replace_range(start..end, &source);
+    for (original, replacement) in [
+        (
+            "if (new URLSearchParams(location.search).has(\"personal\")) {",
+            "if (location.pathname === \"/personal/\" || new URLSearchParams(location.search).has(\"personal\")) {",
+        ),
+        (
+            "      prepareOffline();",
+            concat!(
+                "      if (location.pathname === \"/\") {\n",
+                "        const target = new URL(location.href);\n",
+                "        target.pathname = \"/personal/\";\n",
+                "        location.replace(target.href);\n",
+                "        return;\n",
+                "      }\n",
+                "      prepareOffline();"
+            ),
+        ),
+        ("script.src = \"app.js\";", "script.src = \"/app.js\";"),
+    ] {
+        assert_eq!(
+            session.matches(original).count(),
+            1,
+            "Check the native Personal page hook."
+        );
+        session = session.replacen(original, replacement, 1);
+    }
     fs::write(out.join("session.js"), session).unwrap();
 
     let team = fs::read_to_string(public.join("team.js")).unwrap();

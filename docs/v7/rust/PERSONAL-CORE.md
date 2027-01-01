@@ -21,6 +21,8 @@ The build embeds the module and its JavaScript adapter. Set `VERITAS_WASM_SYSROO
 
 The service worker caches the complete Personal shell under one revision. Adding or changing the module changes the cache revision. The next complete install activates the new shell. An existing offline session can still open with its previous complete cache. On a Mac, the Personal WebView uses the same contract through its installed Rust message handler. Browsers without the optional module or WebAssembly use the existing local JavaScript rules.
 
+Open `/personal/` on your local native server and bookmark it after **Ready to reopen offline** appears. An older `/?personal` bookmark moves to the new path when the local server is available. It keeps the same browser storage, query values and deep-link destination. The old bookmark can still open an earlier complete cache offline. The new worker keeps its cache separate and limits navigation to `/personal/`. The server restricts the page and worker to local installations without an enrolled team.
+
 If an update stops, keep the Personal tab open. Reconnect, then choose **Settings → Access → Retry offline update**. Each open tab offers one retry using the existing Personal worker registration. If the control is unavailable or the retry fails, keep working from the previous copy. Save a personal backup and restore it in a separate profile when the corrected build is available. Keep the original profile until you verify the restored board.
 
 ## Verify a packaged build
@@ -29,7 +31,7 @@ If an update stops, keep the Personal tab open. Reconnect, then choose **Setting
 node scripts/rust-reference/personal-core.mjs /path/to/optional/vk /path/to/ordinary/vk
 ```
 
-The second binary is optional. Supplying it exercises a browser cache upgrade in place. The script uses disposable Chrome profiles and compares desktop and phone-width layouts, the local settings reply, graph rejection, a cold offline restart, draft recovery and isolation between profiles. It checks that neither the task title nor the draft left the browser over HTTP.
+The second binary is optional. Use a native build without the module to check that the default shell starts offline in the same browser profile. The script then opens the build with the module and checks that it keeps the board. It also checks desktop and phone-width layouts, local settings, graph rejection, recovery after module eviction, unsent drafts and separate browser profiles. It checks that neither the task title nor the draft left the browser over HTTP.
 
 
 For an offline workflow and transfer check, run the following commands. Repeat each with `--webkit` for WebKit. The first check stops the server before simulation, transfer, review and reload. The second replaces the cached interface with an incompatible version, checks that the draft and history survive recovery, then restores the supported module.

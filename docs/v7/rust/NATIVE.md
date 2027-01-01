@@ -160,7 +160,7 @@ These limits apply to the preview checklist operation. Installed worker controls
 
 [RS06](https://github.com/BradGroux/veritas-kanban/issues/2613) handles brief editions, preview, selection and undo in the workspace transaction. Changing a source or its evidence can invalidate a decision. A new task with a shared discussion cannot be undone by archiving it. A demoted administrator's grant stays withdrawn after promotion. A restored identity history reapplies intervening withdrawals. A goal check can cite a completed local agent turn. The [evidence check](../../../crates/veritas-storage/src/task/providers/evidence.rs) requires the current controlling owner session, a visible task and its active conversation in the same project. A task status notice can also report a verified failure. Team sessions cannot add either kind of local reference.
 
-The preview now serves the browser's existing personal board on a local installation without an enrolled team. Open `/?personal`, wait for the offline-ready message and reopen that address in the same browser profile. Anyone using the profile can open that board. Team accounts and native SQLite do not store the personal board.
+On a local native installation without an enrolled team, open `/personal/` and wait for **Ready to reopen offline**. Bookmark that address in the same browser profile. An older `/?personal` bookmark moves to the new path while the server is available. The board, its history and unsent drafts stay in the same browser storage. Older complete caches can still open the old bookmark offline. Anyone using the browser profile can open its Personal board. Team accounts and native SQLite do not store it.
 
 To compare the offline cases and browser behavior, run these commands from the repository root.
 
@@ -219,11 +219,13 @@ node scripts/rust-reference/personal-recovery-faults.mjs /absolute/path/to/vk
 node scripts/rust-reference/personal-recovery-faults.mjs /absolute/path/to/vk --webkit
 node scripts/rust-reference/personal-recovery-faults.mjs /absolute/path/to/vk --in-place
 node scripts/rust-reference/personal-recovery-faults.mjs /absolute/path/to/vk --webkit --in-place
+node scripts/rust-reference/personal-recovery-faults.mjs /absolute/path/to/vk \
+  --webkit --legacy-vk=/absolute/path/to/previous-vk
 ```
 
 The fixture cuts off the module response during a worker update and checks that the complete previous cache stays usable. A synthetic quota error aborts a real IndexedDB transaction. The fixture checks that retry saves once and that a separate profile restores the task history and unsent draft. Physical storage exhaustion and operating-system eviction remain separate checks.
 
-The `--in-place` check keeps the original tab open, chooses **Settings → Access → Retry offline update**, and verifies the board across two cold offline restarts. The control reuses the existing worker and exact Personal scope. In the separate cold-reopen check, WebKit can report `/` for a worker originally registered at `/?personal`. Personal keeps serving the last complete cache and leaves that registration alone. Export a personal backup from the working copy and restore it in a separate profile. Keep the existing profile until you verify the restored copy.
+The `--in-place` check keeps the original tab open, chooses **Settings → Access → Retry offline update**, and verifies the board across two cold offline restarts. The cold-reopen check closes the browser after the interrupted install. It confirms that the previous shell works offline, then reopens the same profile online and activates the corrected shell at the exact `/personal/` scope. The optional `--legacy-vk` check starts from an older build with the `/?personal` bookmark and checks the online move, the legacy address offline, unchanged browser data and the retained deep-link destination. Use a previous WASM-enabled build that still served Personal at `/?personal` for that check.
 
 The [authorized route checks](ROUTES.md) distinguish recorded responses from cases that still need a current result. The [RS08 inventory](routes.json) records each route and the observed differences. A mapped handler still needs matching behavior. The operation directory describes the public contract, including operations still in development. Keep disabled providers off. These commands use disposable loopback services.
 

@@ -1,7 +1,7 @@
 # RS08 authorized route coverage
 
 The ledger turns the route inventory into a list of checks for the unchanged
-Node service and the Rust candidate. It covers all 217 canonical route rows,
+Node service and the Rust candidate. It covers all 219 canonical route rows,
 including 87 HTTP API or service routes, the WebSocket upgrade, its plain HTTP
 fallback, redirects, and static and generated assets.
 
@@ -19,8 +19,8 @@ Run these commands from the repository root. Use the complete ledger to filter
 by route, actual method, actor, scenario or category. The historical inventory
 has status observations for 988 cases. The fixture registry binds 199 cases to
 existing assertions. It records the source SHA-256 and preserves the engine
-scope of each fixture. The loopback collector supports 3,655 cases by default.
-Include the four Personal asset cases with `--wasm-enabled` to cover all 3,659.
+scope of each fixture. The loopback collector supports 3,672 cases by default.
+Include the four optional Personal module cases with `--wasm-enabled` to cover all 3,676.
 Every case has a runner. The ledger still starts with all results pending.
 Only recorded observations count toward verification.
 
@@ -113,8 +113,12 @@ module from `target/wasm32-unknown-unknown/release/veritas_browser.wasm`.
 For another build location, also pass `--wasm-file` with the absolute path to
 the module used for that build. Each asset body must match the source for its
 host. The [asset check](../../../scripts/rust-reference/authorized-assets.py)
-reconstructs the native browser changes and both offline worker revisions.
-It checks content types, cache policy and the remaining response headers.
+reconstructs the native browser changes, the scoped Personal page and its worker.
+It checks content types, cache policy and the remaining response headers. The
+native-only `/personal/` and `/personal/worker.js` are available on local
+installations without an enrolled team. Team requests receive 403. The worker
+requires its exact path without a query. The legacy `/?personal` entry and
+`/personal-worker.js` remain available for existing offline bookmarks.
 
 Run the complete collector
 on macOS with Git, OpenSSL and the standalone dependencies installed. The

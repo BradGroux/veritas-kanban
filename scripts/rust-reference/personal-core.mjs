@@ -60,7 +60,7 @@ async function stop() {
 }
 
 const origin = () => 'http://127.0.0.1:' + port;
-const personal = () => origin() + '/?personal';
+const personal = () => origin() + '/personal/';
 const taskTitle = 'Keep this offline title';
 const unfinished = 'Private unfinished title';
 const offlineTitle = 'Keep the changed title offline';
@@ -99,7 +99,8 @@ async function eventually(observe, ready, description) {
 }
 
 const shell = page => page.evaluate(async () => {
-  const names = (await caches.keys()).filter(name => name.startsWith('veritas-personal-shell-'));
+  const prefix = location.pathname === '/personal/' ? 'veritas-personal-path-shell-' : 'veritas-personal-shell-';
+  const names = (await caches.keys()).filter(name => name.startsWith(prefix));
   const files = [];
   for (const path of ['/personal-core.js','/personal-core.wasm']) {
     if ((await Promise.all(names.map(cacheName => caches.match(path, { cacheName })))).some(Boolean))
@@ -142,22 +143,31 @@ try {
   const lightDesktop = { viewport: { width: 1280, height: 900 }, colorScheme: 'light' };
   const darkMobile = { viewport: { width: 390, height: 820 }, colorScheme: 'dark', isMobile: true };
   desktop = await profile('desktop', lightDesktop);
-  await ready(desktop.page);
+  if (baseline) await desktop.page.goto(origin() + '/?personal', { waitUntil: 'domcontentloaded' });
+  await ready(desktop.page, !baseline);
   await desktop.page.waitForSelector('body:not(.dark)');
   await addTask(desktop.page, taskTitle);
   const old = await shell(desktop.page);
   if (baseline) {
     const prior = await state(desktop.page);
     assert.ok(!old.files.includes('/personal-core.wasm'));
+    const wasmAsset = await fetch(origin() + '/personal-core.wasm');
+    assert.equal(wasmAsset.status, 404);
+    const fallbackPath = desktop.page.url();
+    await desktop.context.close();
     await stop();
+    desktop = await profile('desktop', lightDesktop, true);
+    await desktop.page.goto(fallbackPath, { waitUntil: 'domcontentloaded' });
+    await ready(desktop.page, false);
+    assert.deepEqual(await state(desktop.page), prior);
+    evidence.defaultShellBootedCold = true;
     await host(binary);
-    await desktop.page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+    await desktop.context.setOffline(false);
+    await ready(desktop.page);
     await eventually(() => shell(desktop.page),
       current => current.names.some(name => !old.names.includes(name))
         && old.names.every(name => !current.names.includes(name)),
-      'The upgraded worker did not replace the previous cache.');
-    await desktop.page.reload();
-    await ready(desktop.page, false);
+      'The upgraded worker did not replace the previous active cache.');
     assert.deepEqual(await state(desktop.page), prior);
     evidence.cacheUpgrade = true;
   }
@@ -282,7 +292,7 @@ try {
 
   await desktop.page.evaluate(async () => {
     for (const name of await caches.keys()) {
-      if (name.startsWith('veritas-personal-shell-'))
+      if (name.startsWith('veritas-personal-path-shell-'))
         await (await caches.open(name)).delete('/personal-core.wasm');
     }
   });

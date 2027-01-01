@@ -100,7 +100,7 @@ async function open(page, navigate = true) {
   page.setDefaultTimeout(7500);
   if (navigate) {
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(host.url + '/?personal', { waitUntil: 'domcontentloaded' });
+    await page.goto(host.url + '/personal/', { waitUntil: 'domcontentloaded' });
   }
   await page.waitForSelector('header');
   await synced(page);
@@ -109,7 +109,7 @@ async function open(page, navigate = true) {
 
 async function cacheWasm(page, bytes) {
   await page.evaluate(async data => {
-    const choices = (await caches.keys()).filter(name => name.startsWith('veritas-personal-shell-'));
+    const choices = (await caches.keys()).filter(name => name.startsWith('veritas-personal-path-shell-'));
     if (choices.length !== 1) throw Error('Expected a single Personal shell cache.');
     const cache = await caches.open(choices[0]);
     if (!(await cache.match('/personal-core.wasm'))) throw Error('The compiled module is absent.');

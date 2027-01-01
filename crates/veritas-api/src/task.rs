@@ -392,6 +392,7 @@ async fn check_request(
         return Err(INVALID);
     }
     let personal_asset = super::assets::personal_core_path(path)
+        || super::assets::scoped_personal_path(path)
         || path == "/personal-worker.js"
         || (path == "/" && super::legacy::personal(request.uri()));
     if personal_asset {
