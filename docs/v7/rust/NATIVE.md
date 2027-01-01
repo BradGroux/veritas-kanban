@@ -32,6 +32,8 @@ The storage crate creates private directories and a new `veritas-rust.sqlite` in
 
 ## Verify a build
 
+The [Rust checks workflow](../../../.github/workflows/rust.yml) runs formatting, Clippy and the workspace tests on Linux and Apple silicon for pull requests that touch Rust. It doesn't block merging. Run `python3 scripts/check-rust-advisories.py` to compare `Cargo.lock` with the public OSV database. The script sends only public crate names and versions.
+
 Run these commands from the root with the selected binary. The Python test launches the binary in a new process group with an empty search path, a temporary home and separate new and existing data directories. No Node installation is needed at runtime.
 
 ```sh

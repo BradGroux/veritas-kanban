@@ -1,0 +1,77 @@
+name: Rust checks
+
+# Advisory. These results don't block a merge.
+on:
+  # No branch filter, so stacked pull requests are checked too.
+  pull_request:
+    paths:
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'docs/v7/**'
+      - 'standalone/public/**'
+      - 'standalone/examples/**'
+      - 'mac/runner/**'
+      - 'scripts/check-rust-advisories.py'
+      - '.github/workflows/rust.yml'
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Rust on ${{ matrix.host }}
+    if: github.event_name != 'schedule' && github.event.repository.visibility == 'public'
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install --no-self-update
+      - name: Check formatting
+        run: cargo fmt --all --check
+      - name: Lint everything, then the program as it is packaged
+        run: |
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo clippy --locked -p veritas-cli -- -D warnings
+      - name: Test
+        run: cargo test --locked --workspace --no-fail-fast
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: runner.os == 'macOS'
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Test the optional Mac action with its pinned SDK
+        if: runner.os == 'macOS'
+        run: |
+          cargo build --locked -p veritas-cli
+          npm ci --prefix mac/runner --ignore-scripts --omit=optional --no-audit --no-fund
+          node --test mac/runner/*.test.mjs
+
+  advisories:
+    name: Known vulnerabilities in Rust crates
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Schedules run from main. Check the VERITAS 7 branch until it merges.
+          ref: ${{ github.event_name == 'schedule' && 'feature/2605-rust-core' || github.sha }}
+      - name: Compare Cargo.lock with OSV
+        run: python3 scripts/check-rust-advisories.py

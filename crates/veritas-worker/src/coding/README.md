@@ -20,7 +20,7 @@ For the local operator handoff, preflight an assignment with profile `codex-sdk`
 
 The imported record includes the SHA-256 of the exact submitted patch and the action's test exit and log. Rust independently checks the patch against the reviewed files and revision in a disposable checkout. A nonzero action exit stays in the saved evidence and prevents approval, even if Git's own check passed. The native verifier never runs the imported command. The Mac app's displayed result stays review-only. Staging still requires separate local operator approval of the evidence digest and an apply against the same clean destination.
 
-Run `node --test mac/runner/rust-handoff.test.mjs` with a built `vk` and both local SDK installs. This checks the repository's pinned SDK and the isolated `../rust-record/sdk180/mac/runner` installation. Each receives only an inert executable. The test covers passing and failed checks, changed destinations and out-of-scope edits without a live account.
+Run `node --test mac/runner/rust-handoff.test.mjs` with a built `vk`. First run `npm ci --ignore-scripts --omit=optional` in `mac/runner` to install the pinned SDK. The SDK receives only an inert executable. To compare a second SDK version, set `VERITAS_OTHER_RUNNER` to its installed runner folder. The test covers passing and failed checks, changed destinations and out-of-scope edits without a live account.
 
 ### Run the installed action from the operator
 
