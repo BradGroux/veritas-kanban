@@ -56,6 +56,44 @@ async fn a_locked_workspace_is_busy_and_the_same_request_succeeds_later() {
     assert_eq!((unknown.0, &unknown.2["code"]), (404, &json!("not_found")));
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_flood_during_a_lock_is_refused_quickly_and_service_recovers() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = veritas_storage::Store::open(directory.path()).unwrap();
+    store.preview_workspace().unwrap();
+    let path = store.data_directory().join("veritas-rust.sqlite");
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(crate::serve(
+        listener,
+        store,
+        veritas_core::SaveLimit::DEFAULT,
+        None,
+        std::future::pending(),
+    ));
+    assert_eq!(send(address, "GET", "/api/state", &[], "").await.0, 200);
+
+    let lock = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
+    lock.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    let began = std::time::Instant::now();
+    let mut flood = Vec::new();
+    for _ in 0..8 {
+        flood.extend((0..50).map(|_| tokio::spawn(send(address, "GET", "/api/state", &[], ""))));
+        // Stay under the system's queue of unopened connections.
+        tokio::time::sleep(std::time::Duration::from_millis(15)).await;
+    }
+    for request in flood {
+        let (status, headers, body) = request.await.unwrap();
+        assert_eq!((status, &body["code"]), (503, &json!("busy")));
+        assert_eq!(body["retryable"], true);
+        assert!(headers.to_lowercase().contains("\r\nretry-after: 1"));
+    }
+    // Waiting in turn for 250 ms each would take far longer than this.
+    assert!(began.elapsed() < std::time::Duration::from_secs(5));
+    lock.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(send(address, "GET", "/api/state", &[], "").await.0, 200);
+}
+
 #[tokio::test]
 async fn a_full_disk_and_a_crash_are_distinct_and_keep_content_private() {
     async fn full() -> Result<Json<Value>, ApiError> {
