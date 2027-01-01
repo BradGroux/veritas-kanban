@@ -115,6 +115,7 @@ export function scaleReport(engine, fixtureOnly, revision = defaultRevision, bin
       ...(native ? demand(1, true) : {}),
     });
     if (!native) records.push(demand(1, false));
+    records.push({ ...board('combined', 100, 2, 1), processes: { ...processes(1), burstMs: 500 } });
     return records;
   }
   records.push(...boardTiers.map(([label, tasks, clients]) => board(label, tasks, clients)));
@@ -123,6 +124,7 @@ export function scaleReport(engine, fixtureOnly, revision = defaultRevision, bin
       ? { ...board('workers' + count, 100, 1, count), ...demand(count, true) }
       : demand(count, false));
   }
+  records.push({ ...board('combined', 100000, 100, 25), processes: { ...processes(25), burstMs: 500 } });
   return records;
 }
 

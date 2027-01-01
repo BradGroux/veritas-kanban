@@ -53,7 +53,7 @@ function workerChild(binary, cwd) {
   };
 }
 
-export async function activeWorkerProcesses(binary, cwd, count, timing) {
+export async function activeWorkerProcesses(binary, cwd, count, timing, concurrentRead) {
   const processes = [];
   const start = performance.now();
   try {
@@ -68,12 +68,16 @@ export async function activeWorkerProcesses(binary, cwd, count, timing) {
     assert.equal(usage.length, count);
     assert.ok(processes.every(({ child }) => child.exitCode === null));
     const ready = performance.now();
-    const elapsed = await Promise.all(processes.map(async (proc, i) => {
+    // Start the read burst and feed all worker pipes in the same event-loop turn.
+    const reads = concurrentRead?.().then(() => performance.now() - ready);
+    const completions = Promise.all(processes.map(async (proc, i) => {
       const task = checklist('Process ' + i);
       assert.equal((await proc.run(randomUUID(), task.input)).output, task.output);
       return performance.now() - ready;
     }));
+    const [elapsed, burstMs] = await Promise.all([completions, reads]);
     return {
+      ...(concurrentRead ? { burstMs } : {}),
       activeProcesses: count, startupMs: ready - start,
       readyRssKiB: usage.map((sample) => sample.rssKiB),
       readyCpuTime: usage.map((sample) => sample.cpuTime),

@@ -97,6 +97,8 @@ The scale driver isolates board size, concurrent HTTP reads under a single princ
 
 For 1, 5, 10 and 25 workers, the driver starts independent native processes and verifies every attempt and output. It separately queues requests through the workspace API. Two simultaneous leases and 32 pending jobs are the workspace limits. At the largest tier, the next submission must fail. Check the event sequence and durable result for every job after restart. The interrupted native job with a known effect ends in reconciliation. Only the unstarted lease runs again. The reference uses a simulated expiry and separate grants, so compare the normal workload separately from each recovery check. This measures local synthetic work only. Record provider timings separately.
 
+After the isolated tiers, each engine repeats its largest accepted board with 100 readers and 25 independent checklist processes. The first of five read bursts starts alongside the worker requests. Check the first 100 raw read times, burst duration and 25 completions separately from the overall read percentile. The driver then checks contention, restart and replay. These processes exercise local worker execution. The separate queue trial still enforces two active leases. When `scale.combined.sameSize` is false, report each engine’s board size separately and avoid a direct speed comparison.
+
 For a development check, append `--fixture-check` to each driver before redirecting output. Replace the last command with these three commands in the same subshell. Use a separate directory for development logs.
 
 ```sh
@@ -105,7 +107,7 @@ node scripts/rust-reference/compare-tiers.mjs planning "$evidence/planning-node.
 node scripts/rust-reference/compare-scale.mjs "$evidence/scale-node.jsonl" "$evidence/scale-rust.jsonl" --fixture-check
 ```
 
-This checks one tier per workload. Its timings are ineligible for qualification. A release needs every tier, the full ten-minute connection runs, restore-only checks and the remaining [release plan](../docs/v7/rust/PLAN.md#local-verification-and-capacity).
+This checks one tier per workload and a combined case with 100 tasks, two readers and one worker. Its timings are ineligible for qualification. A release needs every tier, the full ten-minute connection runs, restore-only checks and the remaining [release plan](../docs/v7/rust/PLAN.md#local-verification-and-capacity).
 
 ## Compare connection timings
 

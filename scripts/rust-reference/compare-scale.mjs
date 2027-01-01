@@ -214,8 +214,24 @@ export function compareScale(referenceText, nativeText, fixtureOnly = false) {
       native: jobs(right, n, true),
     });
   }
-  for (const input of [ref, rust]) assert.equal(input.rows.length, 0, 'Extra scale measurements');
-  return { fixtureOnly, reference: ref, native: rust, boards, workers };
+  function peak(input, engine) {
+    const tasks = fixtureOnly ? 100 : Math.max(...boards
+      .filter((row) => row.label.startsWith('tasks') && !row[engine].unsupported)
+      .map((row) => row[engine].recovered));
+    const clients = fixtureOnly ? 2 : 100;
+    const count = fixtureOnly ? 1 : 25;
+    const row = input.rows.shift();
+    assert.ok(row && row.saveStatus === 200, 'Missing combined workload');
+    const result = board(row, 'combined', tasks, clients, count);
+    const completion = processes(row.processes, count);
+    const burstMs = row.processes.burstMs;
+    assert.ok(time(burstMs) && burstMs >= Math.max(...row.read.ms.slice(0, clients)));
+    assert.equal(input.rows.length, 0, 'Extra scale measurements');
+    return { tasks, clients, count, burstMs, completion, ...result };
+  }
+  const combined = { reference: peak(ref, 'reference'), native: peak(rust, 'native') };
+  combined.sameSize = combined.reference.tasks === combined.native.tasks;
+  return { fixtureOnly, reference: ref, native: rust, boards, workers, combined };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

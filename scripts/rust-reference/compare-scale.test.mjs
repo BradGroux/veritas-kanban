@@ -48,7 +48,12 @@ test('allows a serial drain of the two final jobs belonging to one worker', () =
 });
 
 test('keeps a refused larger board distinct from a measured board', () => {
-  const result = compare((_, native) => refuse(native, 'tasks100000'));
+  const result = compare((_, native) => {
+    refuse(native, 'tasks100000');
+    Object.assign(tier(native, 'combined'), { tasks: 10000, recovered: 10000 });
+  });
+  assert.equal(result.combined.sameSize, false);
+  assert.equal(result.combined.native.tasks, 10000);
   const largest = result.boards.find(({ label }) => label === 'tasks100000');
   assert.equal(largest.reference.recovered, 100000);
   assert.deepEqual(largest.native, { unsupported: true, status: 413 });
@@ -65,6 +70,10 @@ test('accepts the smoke sequence only with the fixture option', () => {
 });
 
 const corruptions = [
+  ['missing combined workload', (_, native) => native.pop()],
+  ['wrong combined task tier', (_, native) => refuse(native, 'tasks100000')],
+  ['missing combined worker', (_, native) => { tier(native, 'combined').processes.results--; }],
+  ['impossible read overlap', (reference) => { tier(reference, 'combined').processes.burstMs = 0; }],
   ['a dirty full-mode checkout', (_, native) => { native[0].clean = false; }],
   ['a missing checkout cleanliness flag', (_, native) => { delete native[0].clean; }],
   ['a nonboolean checkout cleanliness flag', (_, native) => { native[0].clean = 'true'; }],

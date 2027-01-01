@@ -53,6 +53,7 @@ async function measure(label, tasks, clients, workers) {
   const call = async (route, body, status = 200) =>
     expect(await owner.call(route, body, { remote }), status, route);
   const metrics = { label, tasks, clients, workers };
+  const combined = label === 'combined';
   try {
     let t = now();
     await start();
@@ -95,12 +96,12 @@ async function measure(label, tasks, clients, workers) {
     metrics.writeMs = now() - t;
     metrics.saveStatus = response.status;
     if (response.status !== 200) {
-      assert.ok([400, 413, 422].includes(response.status));
+      assert.ok(!combined && [400, 413, 422].includes(response.status));
       const recovered = (await call('state')).revision;
       assert.equal(recovered, revision);
       metrics.refusal = { original: revision, recovered };
       metrics.unsupported = 'Board refused. Original revision retained.';
-      return;
+      return false;
     }
     const acknowledged = response.body.revision;
     assert.equal(acknowledged, revision + 1);
@@ -109,8 +110,8 @@ async function measure(label, tasks, clients, workers) {
     // different principals, roles, presence, live delivery and reconnect.
     const readers = Array.from({ length: clients }, () => host.client(owner.session));
     const reads = [];
-    for (let round = 0; round < 5; round++) {
-      await Promise.all(
+    const burst = () =>
+      Promise.all(
         readers.map(async (reader) => {
           const began = now();
           const state = expect(await reader.call('state', undefined, { remote }), 200, 'read');
@@ -119,7 +120,10 @@ async function measure(label, tasks, clients, workers) {
           assert.equal(state.shared.tasks.length, tasks);
         })
       );
+    if (combined) {
+      metrics.processes = await activeWorkerProcesses(binary, root, workers, timing, burst);
     }
+    for (let round = combined ? 1 : 0; round < 5; round++) await burst();
     metrics.read = timing(reads);
     const dbPath = join(host.dir, binary ? 'veritas-rust.sqlite' : 'veritas.sqlite');
     const lock = new DatabaseSync(dbPath);
@@ -144,7 +148,7 @@ async function measure(label, tasks, clients, workers) {
     }
     const receipt = expect(await pending, 200, 'contention write');
     metrics.contendedWriteMs = now() - t;
-    const work = workers ? await nativeWorkerDemand(host, workspace, owner, workers, metrics, timing) : null;
+    const work = workers && !combined ? await nativeWorkerDemand(host, workspace, owner, workers, metrics, timing) : null;
     metrics.busy = usage(host.pid);
     metrics.liveBytes = await disk(host.dir);
     await host.stop('SIGKILL');
@@ -174,6 +178,7 @@ async function measure(label, tasks, clients, workers) {
     }
     metrics.recovered = tasks;
     metrics.replay = { original: acknowledged, recovered: restored.revision, messages: 1 };
+    return true;
   } catch (e) {
     metrics.failure = e.code || e.name;
     throw e;
@@ -211,10 +216,16 @@ try {
     print(await activeWorkerProcesses(binary, root, 1, timing));
     await measure('fixture', 100, 1, binary ? 1 : 0);
     if (!binary) print(await referenceWorkerDemand(join(root, 'workers-1'), 1, timing));
+    await measure('combined', 100, 2, 1);
   } else {
-    for (const n of [100, 1000, 10000, 100000]) await measure('tasks' + n, n, 1, 0);
+    let largest = 0;
+    for (const n of [100, 1000, 10000, 100000]) {
+      if (await measure('tasks' + n, n, 1, 0)) largest = n;
+    }
+    assert.ok(largest);
     for (const n of [50, 100]) await measure('clients' + n, 100, n, 0);
     for (const n of workerTiers) await workerTier(n);
+    await measure('combined', largest, 100, 25);
   }
 } finally {
   await rm(root, { recursive: true, force: true });
