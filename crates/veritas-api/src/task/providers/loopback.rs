@@ -134,6 +134,14 @@ impl Endpoint {
         messages: &[Message],
         timeout: Duration,
     ) -> Result<String, Failure> {
+        self.complete_with_headers(messages, timeout, None).await
+    }
+    pub(super) async fn complete_with_headers(
+        &self,
+        messages: &[Message],
+        timeout: Duration,
+        headers: Option<tokio::sync::oneshot::Sender<()>>,
+    ) -> Result<String, Failure> {
         if messages.is_empty() || messages.len() > 30 {
             return Err(Failure::InvalidInput);
         }
@@ -147,12 +155,19 @@ impl Endpoint {
             turns.push(json!({"role":turn.role,"content":turn.content}));
         }
         let body = json!({"model":self.model,"messages":turns,"stream":false,"max_tokens":1024});
-        tokio::time::timeout(timeout.min(Duration::from_secs(30)), self.send(body))
-            .await
-            .map_err(|_| Failure::Timeout)?
+        tokio::time::timeout(
+            timeout.min(Duration::from_secs(30)),
+            self.send(body, headers),
+        )
+        .await
+        .map_err(|_| Failure::Timeout)?
     }
 
-    async fn send(&self, body: Value) -> Result<String, Failure> {
+    async fn send(
+        &self,
+        body: Value,
+        headers: Option<tokio::sync::oneshot::Sender<()>>,
+    ) -> Result<String, Failure> {
         let stream = TcpStream::connect(self.address)
             .await
             .map_err(|_| Failure::Unavailable)?;
@@ -191,6 +206,9 @@ impl Endpoint {
                 return Err(Failure::Timeout);
             }
             _ => return Err(Failure::Response),
+        }
+        if let Some(signal) = headers {
+            let _ = signal.send(());
         }
         let bytes = Limited::new(reply.into_body(), MAX_RESPONSE)
             .collect()

@@ -47,6 +47,10 @@ function loopback() {
       calls.push(prompt);
       jobs.set(prompt, {
         closed,
+        flushHeaders() {
+          response.writeHead(200, { 'content-type': 'application/json' });
+          response.flushHeaders();
+        },
         reply() {
           response.writeHead(200, { 'content-type': 'application/json' })
             .end(JSON.stringify({ choices: [{ message: { content: 'Fictional result for ' + prompt } }] }));
@@ -111,6 +115,13 @@ async function verify(root, tag, binary) {
     return who('agent/attempts', { task: taskId });
   }
 
+  async function holder(expected) {
+    const current = await until(async () => (await state(owner)).holders?.[taskId],
+      item => item?.state === expected, 'Expected owner task holder state ' + expected + '.');
+    assert.equal(current.agent, engine);
+    assert.match(current.session, /^[a-f0-9]{10}$/);
+  }
+
   async function assertReservation(key, expectedStatus) {
     assert.equal((await owner('agent/status', key)).status, expectedStatus);
     const snapshot = await state(owner);
@@ -132,6 +143,7 @@ async function verify(root, tag, binary) {
     const receipt = await complete(key, prompt);
     const { current, reply } = await attempts();
     assert.equal(current.status, 'completed');
+    assert.equal(current.model, 'local');
     assert.equal(reply, receipt.reply);
     assert.match(current.ref, /^[a-f0-9]{64}$/);
     return { ref: current.ref, project: 0, status: current.status };
@@ -156,8 +168,10 @@ async function verify(root, tag, binary) {
     const blocker = await launch('Detached fixture blocker', { attached: false });
     await model.wait('Detached fixture blocker');
     const queued = await launch('Queued task fixture', { status: 201 });
+    await holder('Queued');
     await assertReservation(queued, 'queued');
     assert.equal((await owner('agent/cancel', queued)).status, 'cancelled');
+    await holder('Released');
     const cancelled = await attempts();
     assert.equal(cancelled.current.status, 'cancelled');
     await complete(blocker, 'Detached fixture blocker');
@@ -165,9 +179,13 @@ async function verify(root, tag, binary) {
 
     const running = await launch('Running task fixture');
     const held = await model.wait('Running task fixture');
+    await holder('Working');
+    held.flushHeaders();
+    await holder('Waiting');
     await assertReservation(running, 'running');
     assert.equal((await owner('agent/cancel', running)).status, 'cancelled');
     await withDeadline(held.closed, 'close the cancelled attached response');
+    await holder('Released');
 
     const firstPrompt = 'Fixture private first conversation';
     const first = await verifiedNotice(await launch(firstPrompt), firstPrompt);
@@ -211,7 +229,7 @@ async function verify(root, tag, binary) {
     model.server.closeAllConnections();
     await new Promise(resolve => model.server.close(resolve));
   }
-  console.log(tag + ' PASS task reservations, session-bound agent notices, and sanitized history');
+  console.log(tag + ' PASS task holder states, model identity, session-bound notices, and sanitized history');
 }
 
 const [candidate] = process.argv.slice(2);

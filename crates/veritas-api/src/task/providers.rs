@@ -273,6 +273,18 @@ impl Service {
             .collect()
     }
 
+    pub(super) fn local_models(&self, engines: &[String]) -> Vec<(String, String, String)> {
+        engines
+            .iter()
+            .filter_map(|engine| {
+                let Backend::Loopback(endpoint) = self.backend(false, engine)? else {
+                    return None;
+                };
+                Some((engine.clone(), endpoint.id(), endpoint.model().to_owned()))
+            })
+            .collect()
+    }
+
     fn pi_backend(&self) -> Option<Backend> {
         if self.native_pi_configured {
             let adapter = self.native_pi.as_ref()?;
@@ -1155,16 +1167,28 @@ async fn run(
         return;
     }
     let (stop, cancel) = watch::channel(false);
+    let (headers, mut received) = tokio::sync::oneshot::channel();
+    let mut track = attempts.is_some() && !team(&who) && matches!(backend, Backend::Loopback(_));
     let job = complete(
         authorized,
         backend.clone(),
         cancel,
         service.pi_progress.clone(),
+        track.then_some(headers),
     );
     tokio::pin!(job);
     let (mut outcome, reply) = loop {
         tokio::select! {
             done = &mut job => break done,
+            result=&mut received, if track=>{
+                track=false;
+                let db=store.clone();
+                let owner=who.clone();
+                if result.is_ok() && let Some(signal)=&attempts &&
+                    provider_db(move||db.provider_waiting(&owner.claim(),key)).await.unwrap_or(false){
+                    live::invalidate(signal);
+                }
+            },
             _ = tokio::time::sleep(Duration::from_millis(70)) => {
                 if !backend.still_connected(&service, &who) || !is_running(&store, &who, key).await {
                     if backend.is_pi() {
@@ -1232,6 +1256,7 @@ async fn complete(
     backend: Backend,
     cancel: watch::Receiver<bool>,
     progress: pi_adapter::Progresses,
+    headers: Option<tokio::sync::oneshot::Sender<()>>,
 ) -> (storage::Outcome, Option<String>) {
     use storage::Outcome;
     match backend {
@@ -1254,7 +1279,7 @@ async fn complete(
             adapter.turn(qualified, authorized, cancel, progress).await
         }
         Backend::Loopback(endpoint) => {
-            model_result(complete_loopback(&endpoint, authorized.payload()).await)
+            model_result(complete_loopback(&endpoint, authorized.payload(), headers).await)
         }
         Backend::Cloud(account, _) => model_result(match decoded(authorized.payload()) {
             Ok(messages) => account.complete(&messages).await,
@@ -1282,9 +1307,10 @@ fn model_result(result: Result<String, loopback::Failure>) -> (storage::Outcome,
 async fn complete_loopback(
     endpoint: &loopback::Endpoint,
     payload: &[u8],
+    headers: Option<tokio::sync::oneshot::Sender<()>>,
 ) -> Result<String, loopback::Failure> {
     endpoint
-        .complete(&decoded(payload)?, Duration::from_secs(30))
+        .complete_with_headers(&decoded(payload)?, Duration::from_secs(30), headers)
         .await
 }
 

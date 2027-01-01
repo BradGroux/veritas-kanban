@@ -24,8 +24,13 @@ async fn query(
     let hash = hash.to_owned();
     let store = preview.store.clone();
     let engines = preview.providers.engines(false);
+    let models = if matches!(action, "attempts" | "squad") {
+        preview.providers.local_models(&engines)
+    } else {
+        Vec::new()
+    };
     providers::provider_db(move || {
-        store.provider_view(
+        store.provider_view_with_models(
             &Access {
                 workspace,
                 actor,
@@ -35,6 +40,7 @@ async fn query(
             action,
             &doc,
             &engines,
+            &models,
         )
     })
     .await

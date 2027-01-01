@@ -60,6 +60,14 @@ pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError
         )?;
     }
     queue::initialize(tx)?;
+    if !tx
+        .prepare(
+            "SELECT 1 FROM pragma_table_info('native_provider_attempts') WHERE name='endpoint_id'",
+        )?
+        .exists([])?
+    {
+        tx.execute_batch("ALTER TABLE native_provider_attempts ADD COLUMN endpoint_id TEXT;")?;
+    }
     tx.execute_batch(oversight::SCHEMA)?;
     Ok(())
 }
@@ -728,12 +736,12 @@ impl Store {
         }
         tx.execute(
             "INSERT INTO native_provider_attempts
-             (request,queue,attempt,workspace,actor,session,signature,thread,task,engine,mode,created,deadline,revision,status,synthetic)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,1,?15,?14)",
+             (request,queue,attempt,workspace,actor,session,signature,thread,task,engine,mode,created,deadline,revision,status,synthetic,endpoint_id)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,1,?15,?14,?16)",
             params![launch.request.to_string(), Uuid::new_v4().to_string(), launch.attempt.to_string(),
                 claim.workspace.to_string(), claim.actor.to_string(), user.session,
                 launch.signature, launch.thread.to_string(), launch.task, launch.engine, launch.mode,
-                claim.now, if queue {i64::MAX}else{claim.now.saturating_add(31_000)}, launch.synthetic, if queue {"queued"}else{"running"}],
+                claim.now, if queue {i64::MAX}else{claim.now.saturating_add(31_000)}, launch.synthetic, if queue {"queued"}else{"running"},pending.as_ref().map(|data|&data.endpoint)],
         )?;
         if queue && let Some(data) = pending {
             tx.execute(

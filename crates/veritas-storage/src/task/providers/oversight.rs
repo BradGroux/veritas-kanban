@@ -32,7 +32,7 @@ fn sweep(tx: &Transaction<'_>, now: i64) -> Result<()> {
 }
 fn holders(tx: &Transaction<'_>, user: &Bound) -> Result<Value> {
     let mut result = json!({});
-    let mut stmt=tx.prepare("SELECT task,attempt,engine,status,session FROM native_provider_attempts WHERE actor=?1 AND task IS NOT NULL AND rowid IN(SELECT max(rowid) FROM native_provider_attempts WHERE actor=?1 GROUP BY task)")?;
+    let mut stmt=tx.prepare("SELECT task,attempt,engine,status,session,notice FROM native_provider_attempts WHERE actor=?1 AND task IS NOT NULL AND rowid IN(SELECT max(rowid) FROM native_provider_attempts WHERE actor=?1 GROUP BY task)")?;
     let actor = user.actor.id.to_string();
     let mut rows = stmt.query([&actor])?;
     while let Some(row) = rows.next()? {
@@ -43,7 +43,11 @@ fn holders(tx: &Transaction<'_>, user: &Bound) -> Result<Value> {
         let session: String = row.get(4)?;
         let state = match status.as_str() {
             "queued" => "Queued",
+            "running" if row.get::<_, Option<String>>(5)?.as_deref() == Some("waiting") => {
+                "Waiting"
+            }
             "running" => "Working",
+            "timeout" => "Expired",
             "interrupted" => "Interrupted",
             _ => "Released",
         };
@@ -166,7 +170,8 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
                      WHERE request=(SELECT request FROM native_provider_attempts
                                     WHERE attempt=?1 AND status='queued')",
                     [&attempt],
-                )? != 1 {
+                )? != 1
+                {
                     return Err(CHANGED);
                 }
                 if tx.execute(
@@ -174,7 +179,8 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
                      WHERE attempt=?3 AND status='queued' AND executor_attempt IS NULL
                        AND executor_session IS NULL",
                     params![next, binding, attempt],
-                )? != 1 {
+                )? != 1
+                {
                     return Err(CHANGED);
                 }
             } else {
@@ -191,7 +197,13 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
     Ok(())
 }
 
-fn history(tx: &Transaction<'_>, user: &Bound, doc: &Value, recent: bool) -> Result<Value> {
+fn history(
+    tx: &Transaction<'_>,
+    user: &Bound,
+    doc: &Value,
+    recent: bool,
+    models: &[(String, String, String)],
+) -> Result<Value> {
     let prefs: String = tx.query_row(
         "SELECT prefs FROM preview_accounts WHERE id=?",
         [user.actor.id.to_string()],
@@ -226,7 +238,7 @@ fn history(tx: &Transaction<'_>, user: &Bound, doc: &Value, recent: bool) -> Res
             threads.push(&chat["id"]);
         }
     }
-    let mut stmt=tx.prepare("SELECT thread,attempt,engine,mode,created,status,reply FROM native_provider_attempts WHERE actor=?1 AND session=?2 AND thread IN(SELECT value FROM json_each(?3)) AND (?4 OR task=?5) ORDER BY created DESC,rowid DESC LIMIT ?6")?;
+    let mut stmt=tx.prepare("SELECT thread,attempt,engine,mode,created,status,reply,endpoint_id FROM native_provider_attempts WHERE actor=?1 AND session=?2 AND thread IN(SELECT value FROM json_each(?3)) AND (?4 OR task=?5) ORDER BY created DESC,rowid DESC LIMIT ?6")?;
     let mut rows = stmt.query(params![
         user.actor.id.to_string(),
         user.session,
@@ -242,6 +254,13 @@ fn history(tx: &Transaction<'_>, user: &Bound, doc: &Value, recent: bool) -> Res
         let status: String = row.get(5)?;
         let mut item =
             json!({"agent":row.get::<_,String>(2)?,"at":row.get::<_,i64>(4)?,"status":status});
+        if let Some(binding) = row.get::<_, Option<String>>(7)?
+            && let Some((_, _, name)) = models
+                .iter()
+                .find(|(engine, id, _)| item["agent"] == *engine && binding == *id)
+        {
+            item["model"] = json!(name);
+        }
         if recent {
             item["threadId"] = json!(row.get::<_, String>(0)?);
             item["attemptId"] = json!(attempt);
@@ -273,6 +292,18 @@ impl Store {
         action: &str,
         doc: &Value,
         engines: &[String],
+    ) -> Result<Value> {
+        self.provider_view_with_models(claim, action, doc, engines, &[])
+    }
+    /// Show the model only when its current endpoint matches the original
+    /// reviewed binding. Never return the host's endpoint ID to a browser.
+    pub fn provider_view_with_models(
+        &self,
+        claim: &Access<'_>,
+        action: &str,
+        doc: &Value,
+        engines: &[String],
+        models: &[(String, String, String)],
     ) -> Result<Value> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -310,7 +341,7 @@ impl Store {
                 let pending = busy.iter().filter(|(_, queued)| *queued).count() as u32;
                 json!({"full":pending>=MAX_PENDING,"busy":engines.iter().filter(|name|busy.iter().any(|(engine, _)|engine==*name)).collect::<Vec<_>>()})
             }
-            "squad" | "attempts" => history(&tx, &user, doc, action == "squad")?,
+            "squad" | "attempts" => history(&tx, &user, doc, action == "squad", models)?,
             _ => return Err(BAD.into()),
         };
         tx.commit()?;
@@ -320,7 +351,10 @@ impl Store {
     /// Poll and finish are private executor operations. Browser requests always
     /// use the current controller's session and new attempt ID instead.
     pub fn provider_executing(&self, claim: &Access<'_>, key: Lookup) -> Result<bool> {
-        self.executor_change(claim, key, None, || Some(()))
+        self.executor_change(claim, key, None, false, || Some(()))
+    }
+    pub fn provider_waiting(&self, claim: &Access<'_>, key: Lookup) -> Result<bool> {
+        self.executor_change(claim, key, None, true, || Some(()))
     }
     pub fn provider_complete<G>(
         &self,
@@ -330,7 +364,7 @@ impl Store {
         reply: Option<&str>,
         connection: impl FnOnce() -> Option<G>,
     ) -> Result<()> {
-        self.executor_change(claim, key, Some((outcome, reply)), connection)
+        self.executor_change(claim, key, Some((outcome, reply)), false, connection)
             .map(|_| ())
     }
     fn executor_change<G>(
@@ -338,6 +372,7 @@ impl Store {
         claim: &Access<'_>,
         key: Lookup,
         completion: Option<(Outcome, Option<&str>)>,
+        waiting: bool,
         connection: impl FnOnce() -> Option<G>,
     ) -> Result<bool> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
@@ -370,6 +405,8 @@ impl Store {
                 Outcome::Cancelled,
                 None,
             )?;
+        } else if waiting && task.is_some() {
+            tx.execute("UPDATE native_provider_attempts SET notice='waiting' WHERE attempt=?1 AND status='running'",[&attempt])?;
         } else if let Some((outcome, reply)) = completion {
             finish(
                 &tx,

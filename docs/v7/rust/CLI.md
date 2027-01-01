@@ -46,6 +46,14 @@ Replace `node workspace.js` with `vk operator`. The same arguments work directly
 
 Successful processes exit 0. HTTP client conflicts exit 3. Other command failures exit 1. A successful diagnostics command can report an unavailable server. Use `status` for health. Treat any unexpected exit during a write as an unknown outcome.
 
+## Session compatibility and queued work
+
+Use a different private session file for each origin and account. Both clients accept the original personal cookie and the team and native workspace cookies. A scoped cookie must name the exact workspace in the file. If the file is rejected, sign in again with a new file. Never copy a session between hosts.
+
+Keep the original request, thread, queue and attempt IDs while work waits. A queued launch returns HTTP 201. An exact retry returns the existing ticket. After a restart, inspect the same ticket. An interrupted request may have reached the provider. Check its outcome before deciding whether to send new work.
+
+From the checkout, run `node scripts/rust-reference/queue-cli.mjs "$PWD/target/debug/vk"` to check all four command line and server combinations. The fixture uses disposable accounts and a local model stub. It exercises every launch mode, cancellation, reply ordering and restart recovery.
+
 ## Additional native commands
 
 - Pipe a schedule, arm or webhook object to `vk run`. The client supplies the authenticated workspace and refuses mismatches. Read status and decide approvals through `vk api workflow/runs --stdin`.

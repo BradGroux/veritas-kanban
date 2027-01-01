@@ -52,13 +52,22 @@ fn valid_cookie(cookie: &str, workspace: Option<Uuid>) -> bool {
     if key == "vk7" {
         return true;
     }
-    let Some(id) = key
-        .strip_prefix("vk7_preview_")
-        .or_else(|| key.strip_prefix("vk7_"))
-    else {
+    let (id, preview) = if let Some(id) = key.strip_prefix("vk7_preview_") {
+        (id, true)
+    } else if let Some(id) = key.strip_prefix("vk7_") {
+        (id, false)
+    } else {
         return false;
     };
-    Uuid::parse_str(id).is_ok_and(|id| workspace.is_none_or(|w| w == id))
+    let Ok(parsed) = Uuid::parse_str(id) else {
+        return false;
+    };
+    let expected = if preview {
+        parsed.simple().to_string()
+    } else {
+        parsed.to_string()
+    };
+    id == expected && workspace.is_none_or(|w| w == parsed)
 }
 fn sync_parent(path: &Path) -> Result<()> {
     let parent = path
@@ -366,5 +375,34 @@ impl Client {
         };
         json!({"client":env!("CARGO_PKG_VERSION"),"target":if self.origin.starts_with("https:"){"team"}else{"loopback"},"session":session,
         "server":self.health().unwrap_or_else(|_|json!({"status":"unavailable"}))})
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn session_cookie_names_require_the_exact_workspace_format() {
+        let workspace = Uuid::new_v4();
+        let token = "x".repeat(43);
+        assert!(valid_cookie(&format!("vk7={token}"), Some(workspace)));
+        for name in [
+            format!("vk7_{workspace}"),
+            format!("vk7_preview_{}", workspace.simple()),
+        ] {
+            let cookie = format!("{name}={token}");
+            assert!(valid_cookie(&cookie, None));
+            assert!(valid_cookie(&cookie, Some(workspace)));
+            assert!(!valid_cookie(&cookie, Some(Uuid::new_v4())));
+            assert!(!valid_cookie(&format!("{cookie}a"), Some(workspace)));
+        }
+        for name in [
+            format!("vk7_preview_{workspace}"),
+            format!("vk7_{}", workspace.simple()),
+            format!("vk7_urn:uuid:{workspace}"),
+        ] {
+            assert!(!valid_cookie(&format!("{name}={token}"), None));
+        }
     }
 }
