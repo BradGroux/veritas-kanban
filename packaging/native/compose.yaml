@@ -13,6 +13,8 @@ services:
       - "127.0.0.1:${VERITAS_PORT:-7030}:${VERITAS_PORT:-7030}"
     environment:
       PORT: ${VERITAS_PORT:-7030}
+      # Set only after enrolling the team. Leave empty for local use.
+      VERITAS_TEAM_HOST: ${VERITAS_TEAM_HOST:-}
     volumes:
       - workspace:/data
 

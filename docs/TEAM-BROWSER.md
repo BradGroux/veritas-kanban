@@ -54,7 +54,7 @@ flowchart LR
   E --> F[(Team SQLite database)]
 ```
 
-Follow the [native enrollment commands](v7/rust/NATIVE.md#exercise-team-access-on-loopback) on the host with disposable data. Reserve a separate empty data directory and loopback port. Compare the planned hostname, workspace ID, name and owner before enrollment. Finish owner recovery on loopback and verify the workspace before exposing the team endpoint.
+For a container, follow the [container team setup](v7/CONTAINERS.md#set-up-a-team). On a native host, follow the [native enrollment commands](v7/rust/NATIVE.md#exercise-team-access-on-loopback) with disposable data. Reserve a separate empty data directory and loopback port. Compare the planned hostname, workspace ID, name and owner before enrollment. Finish owner recovery on loopback and verify the workspace before exposing the team endpoint.
 
 ### Connect the proxy
 

@@ -54,13 +54,14 @@ pub fn parse(
         .filter(|s| !s.is_empty())
         .map(|s| s.into_string().map_err(|_| "Invalid private team host."))
         .transpose()?;
-    if container && team_host.is_some() {
-        return Err("Container mode requires local access without a private team proxy.");
-    }
     if let Some(host) = &team_host
         && !veritas_core::access::valid_host(host)
     {
-        return Err("Choose an enrolled private team host.");
+        return Err(if host.starts_with("http://") {
+            "Team access needs HTTPS. Put a private HTTPS proxy in front of VERITAS and set VERITAS_TEAM_HOST to its name only, such as host.example.ts.net."
+        } else {
+            "Choose an enrolled private team host. Set VERITAS_TEAM_HOST to the name only, such as host.example.ts.net, without https:// or a port."
+        });
     }
     let data = PathBuf::from(
         data.or_else(|| env("VERITAS_DATA"))
@@ -125,16 +126,27 @@ mod tests {
     }
 
     #[test]
-    fn container_is_explicit_and_local() {
+    fn container_is_explicit_and_accepts_only_a_private_team_name() {
         let options = ["--container", "--data", "scratch"].map(OsString::from);
         assert_eq!(parse(&options, |_| None).is_ok(), cfg!(target_os = "linux"));
         assert!(parse(&options, |name| (name == "PORT").then(|| "0".into())).is_err());
-        assert!(
-            parse(&options, |name| {
-                (name == "VERITAS_TEAM_HOST").then(|| "host.example.ts.net".into())
+        let team = |value: &'static str| {
+            parse(&options, move |name| {
+                (name == "VERITAS_TEAM_HOST").then(|| value.into())
             })
-            .is_err()
+        };
+        assert_eq!(
+            team("host.example.ts.net").is_ok(),
+            cfg!(target_os = "linux")
         );
+        if cfg!(target_os = "linux") {
+            // Compose passes an empty value when no team is configured.
+            assert_eq!(team("").unwrap().team_host, None);
+            let plain = team("http://host.example.ts.net").unwrap_err();
+            assert!(plain.starts_with("Team access needs HTTPS."));
+            assert!(team("host.example.ts.net:7030").is_err());
+            assert!(team("192.168.1.5").is_err());
+        }
     }
 
     #[test]

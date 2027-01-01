@@ -20,8 +20,10 @@ It runs as UID and GID 10001. The source checkout’s
 host loopback, uses a named data volume, gives recovery commands temporary
 storage and runs the health check with `vk health`. Keep the guest port and
 published port equal. Keep untrusted containers off the VERITAS network.
-The container accepts local HTTP authority and rejects forwarded identity.
-Use a native host for private team proxy configuration.
+The container accepts local HTTP requests and ignores forwarded identity. To
+share a workspace, enroll a team and set `VERITAS_TEAM_HOST` to its private host
+name. Members then connect through a private HTTPS proxy on the Docker host. See
+`docs/v7/CONTAINERS.md` in the checkout for the complete steps.
 
 The core service, built-in worker, health check and backup commands need no
 Node.js, Python or shell. Optional features have separate prerequisites.
@@ -33,7 +35,7 @@ Node.js, Python or shell. Optional features have separate prerequisites.
 | Local Studio recording and draft recovery | Chrome, FFmpeg with libx264 and ffprobe on the operator’s desktop |
 | Reviewed Python worker | Separately installed Python runtime and approved local adapter |
 | Local coding or model provider | Separately configured and approved provider |
-| Private team proxy on a native host | Separately installed and enrolled Tailscale |
+| Private team access, native or container | Separately installed private HTTPS proxy, such as Tailscale Serve |
 
 Use `vk operator backup FILE`, `vk operator verify FILE` and
 `vk operator restore FILE NEW_DIRECTORY` for native snapshots. Point
