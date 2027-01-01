@@ -32,6 +32,7 @@ async function fixture(t) {
     for await (const chunk of req) raw += chunk;
     const label = JSON.parse(raw).messages.at(-1).content;
     calls.push(label);
+    res.setHeader("content-type", "application/json");
     if (label.startsWith("hold headers")) res.flushHeaders();
     if (label.startsWith("hold")) held.set(label, res);
     else answer(res, label);
@@ -42,6 +43,7 @@ async function fixture(t) {
     fake.close();
   });
   const server = await start({
+    ...(process.env.VERITAS_TEST_NATIVE ? { VERITAS_NATIVE_LOOPBACK_CHAT: "1" } : {}),
     VERITAS_HARNESS_URL:
       "http://127.0.0.1:" + fake.address().port + "/v1/chat/completions",
   });
@@ -950,6 +952,7 @@ test("Atomic transfer to one of two browsers fences old replies, denial, expiry,
 });
 
 test("Run shows a pending handoff and only the accepting browser's recipient receives the reply", async (t) => {
+  const native = Boolean(process.env.VERITAS_TEST_NATIVE);
   const { server, calls, release } = await fixture(t);
   const browser = await browserFor(t);
   const a = await browser.newPage({ viewport: { width: 1440, height: 900 } }),
@@ -966,7 +969,20 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
   await a.selectOption(".agent-choice", "My harness");
   const message = "hold transfer";
   await a.fill(".chat-panel textarea", message);
+  if (native) {
+    await a.locator(".cloud-preview summary").press("Enter");
+    await a.locator(".cloud-preview pre").filter({ hasText: message }).waitFor();
+  }
+  const launch = a.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/agent/launch",
+  );
   await a.press(".chat-panel textarea", "Enter");
+  const started = await launch;
+  const admitted = await started.json();
+  assert.equal(started.status(), 200, admitted.error);
+  const { requestId } = started.request().postDataJSON();
+  const { queueId, attemptId, threadId } = admitted;
+  const ticket = { requestId, queueId, attemptId, threadId };
   await until(() => calls.length === 1);
   await press(a, "chatClose");
   await b.goto(server.url);
@@ -976,10 +992,45 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
     switchSection("Run");
   });
   await synced(b);
+  const desktop = a.viewportSize();
+  const phone = b.viewportSize();
+  const checkRequester = async () => {
+    const panel = b.locator("vk-transfer");
+    await panel.getByText(
+      native
+        ? "If accepted, this browser will control the existing request. No message will be sent again."
+        : "Acceptance restarts the saved message in this browser with the same agent.",
+      { exact: true },
+    ).waitFor();
+    await panel.getByRole("button", { name: "Request control", exact: true }).waitFor();
+  };
+  await checkRequester();
+  await b.setViewportSize(desktop);
+  await checkRequester();
+  await b.setViewportSize(phone);
   const decide = (p, kind) => p.press("[data-transfer=" + kind + "]", "Enter");
   await decide(b, "request");
   await a.waitForSelector("[data-transfer=accept]");
   await b.waitForSelector("[data-transfer=cancel]");
+  const checkHolder = async () => {
+    const panel = a.locator("vk-transfer");
+    await panel.getByText(
+      native
+        ? "The other browser will control this request. The message stays with the same agent and will not be sent again."
+        : "Accepting stops this attempt and resends its saved message to My harness. The provider may still process the original message.",
+      { exact: true },
+    ).waitFor();
+    const accept = panel.getByRole("button", {
+      name: native ? "Transfer control" : "Accept and restart",
+      exact: true,
+    });
+    await accept.waitFor();
+    assert.ok(await accept.isEnabled());
+  };
+  await checkHolder();
+  await a.setViewportSize(phone);
+  await checkHolder();
+  await a.setViewportSize(desktop);
   const before = await a.evaluate(() => session.version);
   for (const p of [a, b]) {
     if (p === b) {
@@ -990,6 +1041,7 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
     assert.equal(await p.evaluate(() => isDark(db)), p === b);
     const panel = p.locator("vk-transfer");
     assert.match(await panel.innerText(), /Current holder[\s\S]*Pending/);
+    if (p === b) await panel.getByRole("button", { name: "Cancel request", exact: true }).waitFor();
     await p.evaluate(
       await readFile("node_modules/axe-core/axe.min.js", "utf8"),
     );
@@ -1045,7 +1097,7 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
   }), true);
   await a.focus("[data-transfer=accept]");
   await a.keyboard.press("Enter");
-  await until(() => calls.length === 2);
+  if (!native) await until(() => calls.length === 2);
   await b.locator("vk-transfer").filter({ hasText: "This browser" }).waitFor();
   await b.press("vk-transfer summary", "Enter");
   assert.match(await b.innerText("vk-transfer"), /Accepted/);
@@ -1056,7 +1108,16 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
     .getByText("reply hold transfer", { exact: true })
     .waitFor();
   await synced(b);
-  assert.deepEqual(calls, [message, message]);
+  const receipt = await b.evaluate(() => api("agent/attempts", { task: 1 }));
+  assert.equal(receipt.reply, "reply hold transfer");
+  assert.equal(await a.evaluate(async (ticket) => {
+    try {
+      await api("agent/status", ticket);
+    } catch (error) {
+      return error.status;
+    }
+  }, ticket), 404);
+  assert.deepEqual(calls, native ? [message] : [message, message]);
 });
 
 test("Attempt inspection isolates queued, resumed, cancelled and blocked work by session and task", async (t) => {

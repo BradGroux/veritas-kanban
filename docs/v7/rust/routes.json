@@ -11337,7 +11337,7 @@
       "kind": "optional-asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:75",
+        "build": "crates/veritas-api/build.rs:76",
         "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation.",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:34",
@@ -11355,7 +11355,7 @@
       "kind": "optional-asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:76",
+        "build": "crates/veritas-api/build.rs:77",
         "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation.",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:34",

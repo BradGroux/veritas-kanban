@@ -12,6 +12,7 @@ fn main() {
     let source = fs::read_to_string(worker).unwrap();
     let offline_retry = offline_retry_assets(&public, &out);
     chat_work_asset(&public, &out);
+    handoff_asset(&public, &out);
     let pi_overlays = pi_assets(&public, &out);
     let personal_overlays = personal_assets(&public, &out);
     let library_overlays = library_assets(&public, &out, &personal_overlays);
@@ -43,7 +44,7 @@ fn main() {
     digest.update("index.html");
     digest.update(fs::read(public.join("index.html")).unwrap());
     for name in names {
-        let path = if name == "chat.js"
+        let path = if matches!(name.as_str(), "chat.js" | "drawer.js")
             || offline_retry.contains(&name.as_str())
             || pi_overlays.contains(&name)
             || personal_overlays.contains(&name)
@@ -179,6 +180,22 @@ fn library_assets(
     styles.push_str(&fs::read_to_string(root.join("editors.css")).unwrap());
     fs::write(out.join("style.css"), styles).unwrap();
     rules.into_keys().chain(["style.css".to_owned()]).collect()
+}
+
+// The Node reference restarts a request on transfer. Rust keeps its executor.
+fn handoff_asset(public: &std::path::Path, out: &std::path::Path) {
+    let mut drawer = fs::read_to_string(public.join("drawer.js")).unwrap();
+    let rules: Vec<[String; 2]> = serde_json::from_str(include_str!("chat/handoff.json"))
+        .expect("Read native handoff instructions.");
+    for [needle, replacement] in rules {
+        assert_eq!(
+            drawer.matches(&needle).count(),
+            1,
+            "Check the handoff control in drawer.js."
+        );
+        drawer = drawer.replacen(&needle, &replacement, 1);
+    }
+    fs::write(out.join("drawer.js"), drawer).unwrap();
 }
 
 // This entry uses the native host's existing local-owner worker and consent API.

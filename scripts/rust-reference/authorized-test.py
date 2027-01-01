@@ -15,6 +15,7 @@ PLAN = LEDGER["build_plan"]()
 CASE = "POST /api/room|viewer|scoped-denied"
 BODY = "POST /api/save|owner|body-over"
 NATIVE = "POST /api/native/jobs|member|role-denied"
+HANDOFF = "POST /api/agent/handoff|owner|valid"
 
 
 def observation(case=CASE, engine="node", status=403, contract=True, fixture="authorized-fixture"):
@@ -116,6 +117,49 @@ class AuthorizedLedgerTest(unittest.TestCase):
         self.assertEqual(report["cases"][CASE]["disposition"], "matched")
         self.assertEqual(report["cases"][NATIVE]["disposition"], "native-contract")
         self.assertEqual(report["cases"][BODY]["disposition"], "unexpected-status")
+
+    def test_handoff_preserves_approved_reference_dispatch_difference(self):
+        rows = [
+            {**observation(HANDOFF, engine, 200, fixture="authorized-collect.py"), "loopbackCalls": calls}
+            for engine, calls in (("node", 2), ("native", 1))
+        ]
+        identities, observations = self.read(self.packet(*rows))
+        report = LEDGER["reconcile"](self.plan, identities, observations)["cases"][HANDOFF]
+        self.assertEqual(report["disposition"], "approved-reference-difference")
+        self.assertEqual({engine: row["loopbackCalls"] for engine, row in report["current"].items()},
+                         {"node": 2, "native": 1})
+
+    def test_handoff_fails_if_either_engine_changes_its_count_or_effect(self):
+        node = {**observation(HANDOFF, "node", 200, fixture="authorized-collect.py"), "loopbackCalls": 2}
+        native = {**observation(HANDOFF, "native", 200, fixture="authorized-collect.py"), "loopbackCalls": 1}
+        for rows in (({**node, "loopbackCalls": 1}, native),
+                     ({**node, "loopbackCalls": 3}, native),
+                     (node, {**native, "loopbackCalls": 2}),
+                     (node, {**native, "contract": False})):
+            with self.subTest(rows=rows):
+                identities, observations = self.read(self.packet(*rows))
+                outcome = LEDGER["reconcile"](self.plan, identities, observations)["cases"][HANDOFF]
+                self.assertEqual(outcome["disposition"], "contract-failed")
+                for row in rows:
+                    self.assertEqual(outcome["current"][row["engine"]]["loopbackCalls"], row["loopbackCalls"])
+
+    def test_matching_handoff_counts_cannot_override_wrong_response_status(self):
+        rows = [
+            {**observation(HANDOFF, engine, 201, fixture="authorized-collect.py"), "loopbackCalls": calls}
+            for engine, calls in (("node", 2), ("native", 1))
+        ]
+        identities, observations = self.read(self.packet(*rows))
+        outcome = LEDGER["reconcile"](self.plan, identities, observations)["cases"][HANDOFF]
+        self.assertEqual(outcome["disposition"], "unexpected-status")
+
+    def test_handoff_count_is_required_and_scoped_to_its_fixture(self):
+        row = observation(HANDOFF, status=200, fixture="authorized-collect.py")
+        for extra in ({}, {"loopbackCalls": True}, {"loopbackCalls": -1},
+                      {"loopbackCalls": "2"}, {"loopbackCalls": 2, "fixture": "authorized-fixture"}):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                self.read(self.packet({**row, **extra}))
+        with self.assertRaises(ValueError):
+            self.read(self.packet({**observation(), "loopbackCalls": 2}))
 
     def test_partial_status_difference_and_failed_contract_stay_open(self):
         for rows, outcome in (

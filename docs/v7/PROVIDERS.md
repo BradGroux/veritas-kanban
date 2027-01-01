@@ -6,6 +6,12 @@ To get a patch, open a task on the Mac Personal Board and choose **More → Run 
 
 If **Run** is missing, open **Settings → Find settings → General** and check **Product mode**. **Board only** hides agent controls. Choose **Agent ready** to show them. You still need to set up the coding client.
 
+## Transfer a running request
+
+On a local Rust server, sign in as the same owner in both browsers. Open the task’s **Run** section in the second browser and choose **Request control**. In the current browser, check the requesting browser and choose **Transfer control** or **Deny**.
+
+A transfer keeps the original provider request running. The receiving browser controls the request and gets the reply. The former browser loses control. Check **Transfer history** before retrying an interrupted request. The Node reference uses **Accept and restart**. That action sends the message again and may incur another charge.
+
 ## Invite an agent to review a result
 
 As the assigned reviewer, open **Results → Review rounds → Check a result** on a shared task. Start with a result and 1–200 checks. Pick two eligible people, then open **Invite agents**. You can take one seat. The task owner and the author of the latest draft brief cannot take a seat. Both people still need to reply. You make the final decision. If you only want suggestions, choose **Ask agents for advice**. [Compare the review options](planning/rounds.md#start-a-round).

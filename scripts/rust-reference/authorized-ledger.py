@@ -12,6 +12,7 @@ import sys
 from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
+ASSETS = runpy.run_path(str(HERE / "authorized-assets.py"))
 BODIES = runpy.run_path(str(HERE / "authorized-bodies.py"))
 INVENTORY = HERE.parents[1] / "docs/v7/rust/routes.json"
 BINDINGS = HERE / "authorized-fixtures.json"
@@ -19,6 +20,8 @@ ROLES = ("owner", "admin", "member", "reviewer", "viewer")
 METHODS = ("GET", "HEAD", "POST", "OPTIONS")
 HISTORICAL_ENGINES = {"reference": "node", "native": "native"}
 SHA256 = re.compile(r"[a-f0-9]{64}")
+HANDOFF_CASE = "POST /api/agent/handoff|owner|valid"
+HANDOFF_DIFFERENCE = "approved-reference-difference"
 
 # Entry-point boundaries. Cases that are scoped by action, project, target or
 # provider use role-operation and scoped-denied, allowing a fixture to exercise
@@ -605,7 +608,7 @@ def build_plan(inventory_path=INVENTORY, bindings_path=BINDINGS):
     probes = inventory["localProbes"]
     plans = {
         name: {"sha256": digest((HERE / name).read_bytes()), "engines": ["node", "native"]}
-        for name in ("routes.py", "authorized-collect.py", "authorized-grants.py",
+        for name in ("routes.py", "authorized-collect.py", "authorized-assets.py", "authorized-grants.py",
                      "authorized-bodies.py", "authorized-roles.py", "authorized-team.mjs", "identity-support.mjs",
                      "authorized-rate.py", "authorized-hosts.py", "authorized-readers.py", "authorized-feed.py",
                      "authorized-proposals.py", "authorized-accounts.py", "live-support.mjs",
@@ -684,8 +687,12 @@ def build_plan(inventory_path=INVENTORY, bindings_path=BINDINGS):
 
     plan = {"format": 1, "inventorySha256": digest(inventory_bytes),
             "historicalNativeSha256": probes["nativeBinarySha256"],
+            "nativeAssetSources": ASSETS["inputs"](HERE.parents[1]),
             "fixtures": plans, "routes": routes, "cases": cases,
             "rateLimits": inventory["policies"]["json"]["rateLimits"]}
+    # The unchanged Node host explicitly restarts. Rust transfers the existing call.
+    cases[HANDOFF_CASE]["expect_status"] = 200
+    cases[HANDOFF_CASE]["expectedLoopbackCalls"] = {"node": 2, "native": 1}
     historical(plan, probes)
     plan["collectorCases"] = {
         slug: True for slug, case in cases.items()
@@ -706,6 +713,19 @@ def artifact(value):
     return value
 
 
+def handoff_observation(row, case):
+    """Keep the observed count and require it to match the engine contract."""
+    expected = case.get("expectedLoopbackCalls")
+    if expected is None:
+        return {}
+    calls = row.get("loopbackCalls")
+    if row["fixture"] != "authorized-collect.py" or type(calls) is not int or calls < 0:
+        raise ValueError("Missing or invalid handoff loopback count")
+    if type(row["contract"]) is not bool:
+        raise ValueError("Contract assertion must be a boolean")
+    return {"loopbackCalls": calls, "contract": row["contract"] and calls == expected[row["engine"]]}
+
+
 def load_traces(path, plan):
     """Reject extra or unknown fields before copying any trace data."""
     packet = read_json(path)
@@ -719,17 +739,18 @@ def load_traces(path, plan):
         raise ValueError("Observations must be an array")
     entries = {}
     for row in packet["observations"]:
-        exact_fields(row, ("case", "engine", "method", "httpStatus", "contract", "fixture"))
-        if not isinstance(row["case"], str) or row["case"] not in plan["cases"]:
+        if not isinstance(row, dict) or not isinstance(row.get("case"), str) or row["case"] not in plan["cases"]:
             raise ValueError("Unknown observation case")
         slug = row["case"]
-        requested = plan["cases"][slug]["engine"]
+        case = plan["cases"][slug]
+        extra = ("loopbackCalls",) if slug == HANDOFF_CASE else ()
+        exact_fields(row, ("case", "engine", "method", "httpStatus", "contract", "fixture", *extra))
+        requested = case["engine"]
         if row["engine"] not in ("node", "native") or requested and row["engine"] != requested:
             raise ValueError("Unknown observation engine")
         engine = row["engine"]
-        if row["method"] != plan["cases"][slug]["actual_method"]:
+        if row["method"] != case["actual_method"]:
             raise ValueError("Observation method does not match the case")
-        case = plan["cases"][slug]
         allowed = {binding.split("#", 1)[0] for binding in case["fixtures"]}
         if plan["collectorCases"].get(slug, False) and javascript_fixture(case) not in {
             "live-wire.mjs", "live-recovery.mjs", "live-attempts.mjs", "jobs.mjs",
@@ -750,7 +771,7 @@ def load_traces(path, plan):
         if engine in pair:
             raise ValueError("Duplicate observation for a case and engine")
         pair[engine] = {"httpStatus": status(row["httpStatus"]), "contract": row["contract"],
-                        "fixture": row["fixture"]}
+                        "fixture": row["fixture"], **handoff_observation(row, case)}
     return packet["artifacts"], entries
 
 
@@ -776,6 +797,8 @@ def reconcile(plan, artifacts=None, observations=None):
             disposition = f"{next(iter(required))}-contract"
         elif current["node"]["httpStatus"] != current["native"]["httpStatus"]:
             disposition = "status-difference"
+        elif slug == HANDOFF_CASE:
+            disposition = HANDOFF_DIFFERENCE
         else:
             disposition = "matched"
         row["disposition"] = disposition
@@ -810,7 +833,8 @@ def main():
         identities, observations = load_traces(args.observations, plan) if args.observations else (None, None)
         report = reconcile(plan, identities, observations)
         print(json.dumps(report["counts"] if args.summary else report, indent=2, sort_keys=True))
-        if args.require_complete and report["counts"]["dispositions"].keys() - {"matched", "native-contract", "node-contract"}:
+        complete = {"matched", "native-contract", "node-contract", HANDOFF_DIFFERENCE}
+        if args.require_complete and report["counts"]["dispositions"].keys() - complete:
             return 1
         return 0
     except (KeyError, TypeError, ValueError, OSError) as error:

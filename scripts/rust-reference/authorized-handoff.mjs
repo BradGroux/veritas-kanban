@@ -1,11 +1,12 @@
-// Both hosts receive one approved task request at an inert loopback endpoint.
+// Transfer one approved task request between browsers using an inert loopback model.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { isAbsolute } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { credentials, start } from '../../standalone/test/support.js';
 
 const paths = {
@@ -15,7 +16,10 @@ const paths = {
   status: 'POST /api/agent/status|owner|scoped-denied',
 };
 const prompt = 'Review a fictional task handoff.';
-const answer = 'Fictional handoff reply.';
+const messages = [{ role: 'user', content: prompt }];
+const expectedCalls = { node: 2, native: 1 };
+const answerFor = (call) => `Fictional handoff reply from request ${call}.`;
+const referenceFor = (attempt) => createHash('sha256').update(attempt).digest('hex');
 const task = 7;
 
 function browser(url, statuses) {
@@ -55,19 +59,19 @@ async function exercise(engine, binary, cases) {
   let calls = 0;
   let allReviewed = true;
   const model = createServer(async (request, response) => {
-    calls++;
+    const call = ++calls;
     try {
       let bytes = '';
       for await (const chunk of request.setEncoding('utf8')) bytes += chunk;
       const input = JSON.parse(bytes);
       const reviewed = request.method === 'POST' && request.url === '/model' &&
-        input.model === 'handoff-fixture' && input.messages.at(-1).content === prompt;
+        input.model === 'handoff-fixture' && isDeepStrictEqual(input.messages, messages);
       allReviewed &&= reviewed;
       incoming.resolve();
       if (!reviewed) return response.writeHead(400).end();
       await release.promise;
       response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: answer } }] }));
+      response.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: answerFor(call) } }] }));
     } catch {
       allReviewed = false;
       incoming.resolve();
@@ -110,7 +114,7 @@ async function exercise(engine, binary, cases) {
     const requestId = randomUUID();
     const started = await old('agent/launch', {
       threadId, task, requestId, mode: 'start', engine: 'Veritas',
-      messages: [{ role: 'user', content: prompt }],
+      messages,
       providerRevision: preview.providerRevision, previewRevision: preview.revision,
     });
     assert.equal(started.status, 'running');
@@ -124,18 +128,30 @@ async function exercise(engine, binary, cases) {
 
     const holder = (await next('state')).holders[task];
     assert.equal(holder.mine, false);
+    assert.equal(holder.session, referenceFor(started.attemptId).slice(0, 10));
+    assert.equal((await old('state')).holders[task].mine, true);
     const request = { action: 'request', session: holder.session, task };
     const pending = (await next('agent/handoff', request))[task].transfers[0];
     assert.ok(pending.id && pending.mine && pending.status === 'Pending');
     const accept = { ...request, action: 'accept', id: pending.id };
     await next('agent/handoff', accept, 403);
+    assert.equal((await next('state')).holders[task].session, holder.session);
+    const callsBeforeAcceptance = calls;
     const moved = (await old('agent/handoff', accept))[task];
     assert.equal(moved.mine, false);
     assert.notEqual(moved.session, holder.session);
-    assert.equal(moved.transfers[0].status, 'Accepted');
-    assert.equal((await next('state')).holders[task].mine, true);
+    const accepted = moved.transfers[0];
+    assert.equal(accepted.id, pending.id);
+    assert.equal(accepted.status, 'Accepted');
+    assert.equal(accepted.session, holder.session);
+    assert.equal(accepted.successor, moved.session);
+    const successor = (await next('state')).holders[task];
+    assert.equal(successor.mine, true);
+    assert.equal(successor.session, moved.session);
 
     const ticket = { threadId, requestId, queueId: started.queueId, attemptId: started.attemptId };
+    // Neither browser can use the former public attempt ID.
+    await next('agent/status', ticket, 404);
     const denied = await old('agent/status', ticket, 404);
     assert.deepEqual(denied, { error: 'Request unavailable. Check your session before sending again.' });
     const observed = {
@@ -143,6 +159,16 @@ async function exercise(engine, binary, cases) {
       handoff: statuses.get('agent/handoff'),
       status: statuses.get('agent/status'),
     };
+    const control = await next('agent/status', { threadId, requestId });
+    assert.equal(control.status, 'running');
+    assert.equal(control.threadId, threadId);
+    assert.equal(control.queueId, started.queueId);
+    assert.notEqual(control.attemptId, started.attemptId);
+    const transferredRef = referenceFor(control.attemptId);
+    assert.equal(transferredRef.slice(0, 10), moved.session);
+    const transferred = { ...ticket, attemptId: control.attemptId };
+    await old('agent/status', transferred, 404);
+    assert.deepEqual(await old('agent/attempts', { task }), { items: [] });
     await old('logout', {});
     release.resolve();
     let result;
@@ -154,21 +180,28 @@ async function exercise(engine, binary, cases) {
     } while (performance.now() < deadline);
     assert.equal(result.current.status, 'completed');
     assert.equal(result.current.agent, 'Veritas');
-    assert.equal(result.current.ref.slice(0, 10), moved.session);
-    assert.equal(result.reply, answer);
-    assert.equal(result.items.length, 1);
+    assert.equal(result.current.ref, transferredRef);
+    assert.deepEqual(result.items, [result.current]);
     observed.attempts = statuses.get('agent/attempts');
+    const completed = await next('agent/status', transferred);
+    assert.equal(completed.attemptId, control.attemptId);
+    assert.equal(completed.status, 'completed');
+    assert.equal(completed.reply, result.reply);
     await old('login', credentials);
     assert.deepEqual(await old('agent/attempts', { task }), { items: [] });
     assert.deepEqual(await next('agent/capacity', {}), { full: false, busy: [] });
+    // Stop the host before counting so no additional requests can be sent.
+    await host.close();
+    host = undefined;
     assert.equal(allReviewed, true);
-    assert.ok(calls >= 1);
+    const expected = expectedCalls[engine];
+    const handoff = callsBeforeAcceptance === 1 && calls === expected && result.reply === answerFor(expected);
     console.error(`Handoff fixture ${engine} loopback requests: ${calls}`);
     return cases.map((slug) => ({
       case: slug, engine, method: 'POST', httpStatus: observed[slug.split('|', 1)[0].split('/').at(-1)],
-      // Retain the observed HTTP result if accepting the handoff resends the
-      // approved model request. A second dispatch fails only the handoff case.
-      contract: slug !== paths.handoff || calls === 1, fixture: 'authorized-collect.py',
+      contract: slug !== paths.handoff || handoff,
+      fixture: 'authorized-collect.py',
+      ...(slug === paths.handoff ? { loopbackCalls: calls } : {}),
     }));
   } finally {
     release.resolve();

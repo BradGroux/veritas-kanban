@@ -1,0 +1,14 @@
+[
+  [
+    "Accepting stops this attempt and resends its saved message to ${esc(h.agent)}. The provider may still process the original message.",
+    "The other browser will control this request. The message stays with the same agent and will not be sent again."
+  ],
+  [
+    "Accept and restart",
+    "Transfer control"
+  ],
+  [
+    "Acceptance restarts the saved message in this browser with the same agent.",
+    "If accepted, this browser will control the existing request. No message will be sent again."
+  ]
+]

@@ -16,6 +16,7 @@ from uuid import uuid4
 
 HERE = Path(__file__).resolve().parent
 LEDGER = runpy.run_path(str(HERE / "authorized-ledger.py"))
+ASSETS = LEDGER["ASSETS"]
 BODIES = LEDGER["BODIES"]
 ROUTES = runpy.run_path(str(HERE / "routes.py"))
 ROOT = HERE.parents[1]
@@ -713,8 +714,9 @@ def wire_shape(result):
     return tuple(summary.get(field) for field in fields)
 
 
-def collect(plan, rows, selected, node, native):
+def collect(plan, rows, selected, node, native, wasm=None):
     output = []
+    fingerprints = None
     with ExitStack() as stack:
         temp = Path(stack.enter_context(TemporaryDirectory(prefix="vk-authorized-bin-")))
         binary = temp / "vk"
@@ -736,6 +738,8 @@ def collect(plan, rows, selected, node, native):
             if (len(observations) != len(expected)
                     or {(item["case"], item["engine"]) for item in observations} != expected):
                 raise ValueError("Incomplete or unexpected JavaScript fixture output")
+            for item in observations:
+                item.update(LEDGER["handoff_observation"](item, selected[item["case"]]))
             output.extend(observations)
         selected = {slug: case for slug, case in selected.items() if not LEDGER["javascript_fixture"](case)}
         fixtures = {}
@@ -935,7 +939,12 @@ def collect(plan, rows, selected, node, native):
                     outcomes[engine] = result
             pair = list(outcomes.values())
             same_status = len(pair) == 2 and pair[0][0]["status"] == pair[1][0]["status"]
-            contract_matches = not same_status or wire_shape(pair[0]) == wire_shape(pair[1])
+            if case["scenario"] == "public" and row["kind"] in {"asset", "optional-asset", "generated-worker"}:
+                if fingerprints is None:
+                    fingerprints = ASSETS["expected"](ROOT, wasm)
+                contract_matches = ASSETS["matches"](case, outcomes, fingerprints, wire_shape)
+            else:
+                contract_matches = not same_status or wire_shape(pair[0]) == wire_shape(pair[1])
             for engine, result in outcomes.items():
                 output.append({
                     "case": slug, "engine": engine, "method": case["actual_method"],
@@ -944,6 +953,9 @@ def collect(plan, rows, selected, node, native):
                     "fixture": "authorized-collect.py",
                 })
 
+        if fingerprints is not None and (ASSETS["inputs"](ROOT) != plan["nativeAssetSources"]
+                                         or ASSETS["expected"](ROOT, wasm) != fingerprints):
+            raise ValueError("Browser sources changed during collection")
         if reference_digest(node) != artifacts["node"]:
             raise ValueError("Reference artifacts changed during collection")
 
@@ -961,7 +973,10 @@ def main():
     parser.add_argument("--node", type=Path, default=shutil.which("node"))
     parser.add_argument("--native", type=Path, default=ROOT / "target/debug/vk")
     parser.add_argument("--wasm-enabled", action="store_true", help="check public WASM assets on the candidate")
+    parser.add_argument("--wasm-file", type=Path, help="absolute Personal module path used in the native build")
     args = parser.parse_args()
+    if args.wasm_file and not args.wasm_enabled:
+        parser.error("--wasm-file requires --wasm-enabled")
     try:
         plan, rows = plan_input()
         if args.route and set(args.route) - rows.keys():
@@ -980,7 +995,10 @@ def main():
             return
         if not args.node or not args.node.is_file() or not args.native.is_file():
             raise ValueError("Need a Node executable and compiled vk executable")
-        print(json.dumps(collect(plan, rows, selection, args.node.resolve(), args.native.resolve()),
+        wasm = None
+        if args.wasm_enabled:
+            wasm = args.wasm_file or ROOT / "target/wasm32-unknown-unknown/release/veritas_browser.wasm"
+        print(json.dumps(collect(plan, rows, selection, args.node.resolve(), args.native.resolve(), wasm),
                          indent=2, sort_keys=True))
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         parser.exit(2, f"Authorized trace collection stopped ({type(error).__name__}).\n")

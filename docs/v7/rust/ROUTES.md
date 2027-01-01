@@ -108,7 +108,15 @@ already have changed since the recorded executable.
 Use `--list` to see the automatic case IDs without starting any processes.
 Repeat `--route` for a route smoke run or `--case` for specific operations.
 Include `--wasm-enabled` when checking
-a candidate that embeds the optional Personal core. Run the complete collector
+a candidate that embeds the optional Personal core. The collector reads the built
+module from `target/wasm32-unknown-unknown/release/veritas_browser.wasm`.
+For another build location, also pass `--wasm-file` with the absolute path to
+the module used for that build. Each asset body must match the source for its
+host. The [asset check](../../../scripts/rust-reference/authorized-assets.py)
+reconstructs the native browser changes and both offline worker revisions.
+It checks content types, cache policy and the remaining response headers.
+
+Run the complete collector
 on macOS with Git, OpenSSL and the standalone dependencies installed. The
 private team, Chat and host checks use macOS process restrictions. Use
 `--case` to run a supported subset on another platform.
@@ -194,6 +202,7 @@ One JSON object holds `format` (1), the `planSha256` from the generated plan,
 | `engine` | `node` or `native` |
 | `method` | Planned request method, which can differ from the route's canonical method |
 | `httpStatus` | Actual HTTP status from 100 through 599 |
+| `loopbackCalls` | Required only for the valid owner handoff. Count the requests received by the local provider fixture. |
 | `contract` | Boolean result of the case's assertions about the response and effects |
 | `fixture` | Bound fixture filename, `authorized-collect.py` for automatic probes, `routes.py` for a rerun of a mapped probe, or `authorized-fixture` for a new narrow fixture |
 
@@ -210,7 +219,7 @@ Run `node scripts/rust-reference/owner-controls.mjs "$PWD/target/debug/vk"` with
 
 Run `node scripts/rust-reference/owner-notices.mjs "$PWD/target/debug/vk"` to check a reserved task while it waits and while it runs. Move and archive must fail. Only the controlling local owner can append a verified completion or failure. Journal entries include the status alone. The fixture checks replay, duplicate entries, replacements, deletion and other browser sessions.
 
-The [handoff fixture](../../../scripts/rust-reference/authorized-handoff.mjs) transfers control between two browsers owned by the same account. It counts model requests as well as checking the response, former browser denial and recipient access. Both hosts returned 200 on acceptance. Node requeued the running request and sent it twice. Rust kept the original call and moved control to the recipient. The Node observation fails the single-call check. Keep this difference visible when reviewing RS08.
+The [handoff fixture](../../../scripts/rust-reference/authorized-handoff.mjs) transfers control between two browsers owned by the same account. It counts model requests as well as checking the response, former browser denial and recipient access. Both hosts returned 200 on acceptance. Node requeued the running request and sent it twice. Rust kept the original call and moved control to the recipient. The maintainer approved a single provider call for Rust. This prevents an extra charge when the original provider keeps working after a disconnect. The ledger records `approved-reference-difference` only when both hosts return 200, all control and reply checks pass, and the observed counts are exactly two on Node and one on Rust. Missing evidence or any other count blocks completion. See [the browser steps](../PROVIDERS.md#transfer-a-running-request).
 
 ## Decision record
 
