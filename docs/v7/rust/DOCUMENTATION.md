@@ -32,6 +32,14 @@ Use `python3 -B scripts/rust-reference/documentation-ledger.py --candidate HEAD`
 
 Check inline commands as well as fenced examples and HTML code blocks. Review each example in its documented environment. When a page contains only identifiers, record why execution does not apply. Keep the original commands in archived editions and check their historical context.
 
+### Reproduce local guide checks
+
+From the repository root, install the standalone test dependencies and use a native debug build at `target/debug/vk`. These checks create disposable accounts. Use Node 24 or later. The project examples also need Chrome, Python 3, ffmpeg with libx264 and ffprobe.
+
+- Run `node scripts/rust-reference/cli-workspace.mjs "$PWD/target/debug/vk"` for task moves, assignment, links, read-only counts, the change feed and local grants. Add `tasks`, `access` or `connections` to select a group.
+- Run `VERITAS_TEST_NATIVE="$PWD/target/debug/vk" node --test scripts/rust-reference/project-examples.test.mjs` for the published project guide inputs, a launch rehearsal that stops on a changed title and an external reviewer reply after restart.
+- Follow the [connection checks](../../../crates/veritas-api/src/task/connections/README.md#verify-a-change-reader) for the literal JavaScript reader example and the Python clients.
+
 ### Accepted historical links
 
 The maintainer accepted two historical destinations for the 7.0 documentation review. The original notes match the published release bodies. Preserve their exact contents.

@@ -13,7 +13,7 @@ Keep your recovery key offline. For a lost password, choose **Forgot password?**
 ### Who can connect and run work?
 
 - **Team members** sign in from each browser. A device connected to the private network still needs a VERITAS login. A paired integration cannot sign you in. To sign out one browser, choose **Settings → Access → Browser sessions**. To end membership, the owner can remove the person in **People**.
-- **The local owner** can start a configured agent on the password-protected local installation. **Request control** transfers a run between that owner’s browsers after confirmation and restarts the saved request. Team members can review task results without gaining control of a terminal.
+- **The local owner** can start a configured agent on the password-protected local installation. On Rust, **Request control** lets another browser signed in as the same owner [take over the running request](../docs/v7/PROVIDERS.md#transfer-a-running-request) after confirmation. The provider receives the message once. On the Node reference, **Accept and restart** sends it again and may incur another charge. Team members can review task results without gaining control of a terminal.
 - **Agent tokens** under **Members & API access** let a client read task counts by stage for 30 days. A token cannot sign in, edit work, or approve a run. Owners and admins can revoke a token there. Ending a browser session leaves separately issued tokens in place.
 
 See [permissions and revocation](README.md#access-in-settings).
