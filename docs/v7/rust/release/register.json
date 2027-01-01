@@ -688,7 +688,19 @@
       12,
       13,
       14,
-      15
+      15,
+      16,
+      17
+    ],
+    "2660": [
+      1,
+      2,
+      3
+    ],
+    "2661": [
+      1,
+      2,
+      3
     ]
   },
   "mustPass": {
@@ -1229,7 +1241,7 @@
     },
     "2646": {
       "title": "9f0afcff9731e1add2c69f16632d6d78fda599d9d8607ab2c47a693e875c749f",
-      "body": "20122b9878a004ac1f85334aeffbcb70001209322511a454164d638a5c4ce422",
+      "body": "13085659f414bb66dd29bc00e2d84c532d424fadd7540f10619f79bd4d4977b7",
       "evidence": false,
       "criteria": [
         "#2641 Scope and cutoff (approved January 1; RS evidence remains)",
@@ -1241,6 +1253,8 @@
         "#2636 Connection slowdown (easier after #2635)",
         "#2638 Remove test fixtures from release builds",
         "#2642 Account for earlier closed findings",
+        "#2660 Limit which files a Mac coding action can read (useful, doesn't block)",
+        "#2661 Show when audit history was changed outside VERITAS (useful, doesn't block)",
         "#2647 Container teams",
         "#2648 Coding from shared team Chat",
         "#2649 Live checks for Pi, Rex and the remaining providers",
@@ -1284,6 +1298,26 @@
         "Check Pi cancel and resume, and Rex read-only reconnect.",
         "Record the provider version, VERITAS build and Mac channel or server used.",
         "Update the label in the app and the provider guide to match. Remove or turn off providers that don't pass."
+      ]
+    },
+    "2660": {
+      "title": "b0389c4ecf61f3a891d049bde4568b9dee5d386d2d8f80b2080d5bbd76907d12",
+      "body": "639080e2ea0ee211ac879ef6f63f6d614a1e44cce73dc726154f481b624aba8c",
+      "evidence": true,
+      "criteria": [
+        "Each coding client is listed with the files, network and child processes it can reach.",
+        "Tests started by an assignment can't read the home folder or open network connections, or the guide gives the reason a client can't support that.",
+        "A test plants a fake secret outside the clone and shows that an assignment can't read it where confinement is claimed."
+      ]
+    },
+    "2661": {
+      "title": "14ddb20b3a834cac31fb4b9ad64d33b40bfc8b521e866f3778dda0154bbd92b4",
+      "body": "f3d70f85301d75eebccc1ee50557a4bdb7a6e6987821c3a8086d3f4aad49014b",
+      "evidence": true,
+      "criteria": [
+        "The security guide says what the audit history proves and what it doesn't.",
+        "`vk` can export a digest of the audit history to keep somewhere else, and later compare the live history with it.",
+        "A test changes an old row directly in the file and shows that the comparison reports it."
       ]
     }
   },
