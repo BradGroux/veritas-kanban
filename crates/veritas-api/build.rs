@@ -3,7 +3,8 @@ use sha2::{Digest, Sha256};
 use std::{env, fs, path::PathBuf};
 
 fn main() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../standalone");
+    // Cargo runs this script in the current package, even when another checkout built it.
+    let root = PathBuf::from("../../standalone");
     let public = root.join("public");
     let worker = root.join("personal-worker.js");
     println!("cargo:rerun-if-changed={}", public.display());
@@ -75,8 +76,13 @@ fn main() {
             digest.update(&name);
             digest.update(fs::read(&path).unwrap());
         }
+        let asset = if path.starts_with(&out) {
+            format!(r#"concat!(env!("OUT_DIR"), "/{name}")"#)
+        } else {
+            format!(r#"concat!(env!("CARGO_MANIFEST_DIR"), "/../../standalone/public/{name}")"#)
+        };
         code.push_str(&format!(
-            "{:?} => Some(({mime:?},include_bytes!({path:?}))),\n",
+            "{:?} => Some(({mime:?},include_bytes!({asset}))),\n",
             format!("/{name}")
         ));
     }
@@ -90,7 +96,7 @@ fn main() {
             digest.update(name);
             digest.update(fs::read(&path).unwrap());
             code.push_str(&format!(
-                "{:?} => Some(({mime:?},include_bytes!({path:?}))),\n",
+                "{:?} => Some(({mime:?},include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}\")))),\n",
                 format!("/{name}")
             ));
         }
@@ -146,7 +152,7 @@ fn scoped_personal_worker(reference: &str) -> String {
 }
 
 fn accessibility_asset(out: &std::path::Path) {
-    let rules = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("accessibility/overrides.json");
+    let rules = PathBuf::from("accessibility/overrides.json");
     println!("cargo:rerun-if-changed={}", rules.display());
     let patches: std::collections::BTreeMap<String, Vec<[String; 2]>> =
         serde_json::from_slice(&fs::read(rules).unwrap()).expect("Read the accessibility patch.");
@@ -164,7 +170,7 @@ fn accessibility_asset(out: &std::path::Path) {
 }
 
 fn pi_assets(public: &std::path::Path, out: &std::path::Path) -> Vec<String> {
-    let rules = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("pi/overrides.json");
+    let rules = PathBuf::from("pi/overrides.json");
     println!("cargo:rerun-if-changed={}", rules.display());
     let patches: std::collections::BTreeMap<String, Vec<[String; 2]>> =
         serde_json::from_slice(&fs::read(rules).unwrap()).expect("Read the native Pi UI overlay.");
@@ -188,7 +194,7 @@ fn library_assets(
     out: &std::path::Path,
     personal: &[String],
 ) -> Vec<String> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("library");
+    let root = PathBuf::from("library");
     println!("cargo:rerun-if-changed={}", root.display());
     let rules: std::collections::BTreeMap<String, Vec<[String; 2]>> =
         serde_json::from_slice(&fs::read(root.join("overrides.json")).unwrap())
@@ -237,7 +243,7 @@ fn handoff_asset(public: &std::path::Path, out: &std::path::Path) {
 
 // This entry uses the native host's existing local-owner worker and consent API.
 fn chat_work_asset(public: &std::path::Path, out: &std::path::Path) {
-    let addition = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("chat/work.js");
+    let addition = PathBuf::from("chat/work.js");
     println!("cargo:rerun-if-changed={}", addition.display());
     let source = fs::read_to_string(public.join("chat.js")).unwrap();
     // All native server launches need the provider and control revisions
@@ -267,7 +273,7 @@ fn chat_work_asset(public: &std::path::Path, out: &std::path::Path) {
 // Keep the legacy offline entry, and move online native Personal boards to a
 // path-based service-worker scope that survives a WebKit restart.
 fn offline_retry_assets(public: &std::path::Path, out: &std::path::Path) -> [&'static str; 2] {
-    let retry = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("personal/offline-retry.js");
+    let retry = PathBuf::from("personal/offline-retry.js");
     println!("cargo:rerun-if-changed={}", retry.display());
     let source = fs::read_to_string(&retry).unwrap();
     let mut session = fs::read_to_string(public.join("session.js")).unwrap();
@@ -332,7 +338,7 @@ fn offline_retry_assets(public: &std::path::Path, out: &std::path::Path) -> [&'s
 // changing the frozen standalone distribution.
 fn personal_assets(public: &std::path::Path, out: &std::path::Path) -> Vec<String> {
     println!("cargo:rerun-if-env-changed=VERITAS_PERSONAL_WASM");
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("personal");
+    let root = PathBuf::from("personal");
     println!("cargo:rerun-if-changed={}", root.display());
     let Some(path) = env::var_os("VERITAS_PERSONAL_WASM")
         .filter(|v| !v.is_empty())

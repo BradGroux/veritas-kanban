@@ -1,4 +1,5 @@
 mod handoff;
+mod holds;
 
 use rusqlite::{OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
@@ -52,6 +53,8 @@ CREATE TABLE IF NOT EXISTS native_jobs (
 CREATE INDEX IF NOT EXISTS native_jobs_dispatch ON native_jobs(worker,status,available,seq);
 CREATE INDEX IF NOT EXISTS native_jobs_active ON native_jobs(seq)
     WHERE status IN ('queued','leased','running');
+CREATE INDEX IF NOT EXISTS native_jobs_task_hold ON native_jobs(workspace,task,seq)
+    WHERE task IS NOT NULL AND status IN ('leased','running','uncertain');
 CREATE TABLE IF NOT EXISTS native_job_attempts (
     id TEXT PRIMARY KEY, job TEXT NOT NULL REFERENCES native_jobs(id),
     generation INTEGER NOT NULL, deadline INTEGER NOT NULL,
@@ -300,7 +303,7 @@ fn active_jobs(tx: &Transaction<'_>) -> Result<Vec<Job>, TaskError> {
         .collect::<Result<Vec<_>, _>>()?)
 }
 
-fn invalidate(tx: &Transaction<'_>, job: &Job, now: i64) -> Result<(), TaskError> {
+fn invalidate(tx: &Transaction<'_>, job: &Job, now: i64) -> Result<Receipt, TaskError> {
     let status = if job.receipt.status == Status::Running {
         "uncertain"
     } else {
@@ -309,8 +312,7 @@ fn invalidate(tx: &Transaction<'_>, job: &Job, now: i64) -> Result<(), TaskError
     if job.receipt.status != Status::Queued {
         stop_attempt(tx, job, status, now)?;
     }
-    transition(tx, job, status, now, None)?;
-    Ok(())
+    transition(tx, job, status, now, None)
 }
 
 fn destination_is_current(job: &Job, board: Option<&serde_json::Value>) -> bool {
@@ -818,16 +820,7 @@ impl Store {
             refresh(tx, now)?;
             let job = fetch(tx, run)?;
             match job.receipt.status {
-                Status::Queued => transition(tx, &job, "cancelled", now, None),
-                Status::Leased | Status::Running => {
-                    let state = if job.receipt.status == Status::Running {
-                        "uncertain"
-                    } else {
-                        "cancelled"
-                    };
-                    stop_attempt(tx, &job, state, now)?;
-                    transition(tx, &job, state, now, None)
-                }
+                Status::Queued | Status::Leased | Status::Running => invalidate(tx, &job, now),
                 _ => Ok(job.receipt),
             }
         })
@@ -844,46 +837,52 @@ impl Store {
             authorize_owner(tx, owner, now)?;
             refresh(tx, now)?;
             let job = fetch(tx, run)?;
-            if job.receipt.status != Status::Uncertain {
-                return Err(RECONCILE);
-            }
-            let evidence = match &action {
-                Reconcile::Confirmed { evidence }
-                | Reconcile::NoEffect { evidence }
-                | Reconcile::Cancelled { evidence } => evidence,
-            };
-            if evidence.trim().is_empty() || evidence.encode_utf16().count() > 512 {
-                return Err(RECONCILE);
-            }
-            record(tx, &job, "reconciled", now, Some(evidence))?;
-            match action {
-                Reconcile::Confirmed { evidence } => {
-                    transition(tx, &job, "succeeded", now, Some(&evidence))
-                }
-                Reconcile::Cancelled { .. } => transition(tx, &job, "cancelled", now, None),
-                Reconcile::NoEffect { .. } => {
-                    if paused(tx)? {
-                        return Err(PAUSED);
-                    }
-                    if !principal_active(tx, &job, now)?
-                        || destination(records::read(tx)?.as_ref(), &job.work).as_deref()
-                            != Some(&job.destination)
-                    {
-                        return Err(CONFIRM);
-                    }
-                    // Preserve the uncertain attempt and permit only a new generation.
-                    if job.generation >= MAX_ATTEMPTS || now >= job.expires {
-                        return transition(tx, &job, "failed", now, None);
-                    }
-                    let delay = 100_i64 << (job.generation.max(1) - 1);
-                    tx.execute(
-                        "UPDATE native_jobs SET available=?1 WHERE id=?2",
-                        params![now.saturating_add(delay), run.to_string()],
-                    )?;
-                    transition(tx, &job, "queued", now, None)
-                }
-            }
+            reconcile(tx, &job, now, action)
         })
+    }
+}
+
+fn reconcile(
+    tx: &Transaction<'_>,
+    job: &Job,
+    now: i64,
+    action: Reconcile,
+) -> Result<Receipt, TaskError> {
+    if job.receipt.status != Status::Uncertain {
+        return Err(RECONCILE);
+    }
+    let evidence = match &action {
+        Reconcile::Confirmed { evidence }
+        | Reconcile::NoEffect { evidence }
+        | Reconcile::Cancelled { evidence } => evidence,
+    };
+    if evidence.trim().is_empty() || evidence.encode_utf16().count() > 512 {
+        return Err(RECONCILE);
+    }
+    record(tx, job, "reconciled", now, Some(evidence))?;
+    match action {
+        Reconcile::Confirmed { evidence } => transition(tx, job, "succeeded", now, Some(&evidence)),
+        Reconcile::Cancelled { .. } => transition(tx, job, "cancelled", now, None),
+        Reconcile::NoEffect { .. } => {
+            if paused(tx)? {
+                return Err(PAUSED);
+            }
+            if !principal_active(tx, job, now)?
+                || !destination_is_current(job, records::read(tx)?.as_ref())
+            {
+                return Err(CONFIRM);
+            }
+            // Preserve the uncertain attempt and permit only a new generation.
+            if job.generation >= MAX_ATTEMPTS || now >= job.expires {
+                return transition(tx, job, "failed", now, None);
+            }
+            let delay = 100_i64 << (job.generation.max(1) - 1);
+            tx.execute(
+                "UPDATE native_jobs SET available=?1 WHERE id=?2",
+                params![now.saturating_add(delay), job.receipt.id.to_string()],
+            )?;
+            transition(tx, job, "queued", now, None)
+        }
     }
 }
 

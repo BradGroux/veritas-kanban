@@ -2,7 +2,7 @@
 use super::*;
 use serde::Deserialize;
 use veritas_storage::task::jobs::{
-    Lease, Outcome, Owner, Reconcile, VERSION, Work, WorkerAuth, WorkerKind,
+    Lease, Outcome, Owner, Reconcile, Status, TaskHold, VERSION, Work, WorkerAuth, WorkerKind,
 };
 
 #[derive(Deserialize)]
@@ -68,6 +68,13 @@ enum Command {
     Reconcile {
         run: Uuid,
         resolution: Reconcile,
+    },
+    ResolveTaskHold {
+        task: i64,
+        run: Uuid,
+        attempt: Uuid,
+        status: Status,
+        resolution: Option<Reconcile>,
     },
     Pump {
         worker: Uuid,
@@ -217,6 +224,25 @@ pub(super) async fn owner(
                 Command::Cancel { run } => json!(store.job_cancel(owner, at, run)?),
                 Command::Reconcile { run, resolution } => {
                     json!(store.job_reconcile(owner, at, run, resolution)?)
+                }
+                Command::ResolveTaskHold {
+                    task,
+                    run,
+                    attempt,
+                    status,
+                    resolution,
+                } => {
+                    json!(store.job_resolve_task_hold(
+                        owner,
+                        at,
+                        TaskHold {
+                            task,
+                            run,
+                            attempt,
+                            status
+                        },
+                        resolution
+                    )?)
                 }
                 Command::Pump { .. } => return Err(TaskError::InvalidInput("Unsupported worker.")),
             })

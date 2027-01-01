@@ -1,3 +1,128 @@
+// Checklist jobs use worker leases independent of browser Chat sessions.
+function checklistHold(id) {
+  return session?.local && !browserBoard && session.accounts?.[me]?.role === "owner"
+    ? session.checklistHolds?.[id]
+    : undefined;
+}
+
+function checklistLabel(hold) {
+  if (!hold) return "";
+  const label = { leased: "Waiting to start", running: "Running", uncertain: "Uncertain outcome" };
+  return "Checklist worker · " + label[hold.status];
+}
+
+function updateChecklistHolds(holds) {
+  if (JSON.stringify(session.checklistHolds) === JSON.stringify(holds)) return;
+  const panel = document.querySelector("vk-checklist-hold");
+  const before = panel && checklistHold(panel.dataset.task);
+  session.checklistHolds = holds;
+  if (panel && JSON.stringify(before) !== JSON.stringify(checklistHold(panel.dataset.task))) {
+    const preview = document.querySelector("[data-preview]");
+    if (preview && task()?.id === Number(panel.dataset.task)) preview.innerHTML = runPreview(task());
+    panel.draw();
+  }
+  refreshHolderLabels();
+}
+
+class ChecklistHold extends HTMLElement {
+  connectedCallback() {
+    this.taskId = Number(this.dataset.task);
+    this.onclick = event => {
+      const button = event.target.closest("[data-hold-cancel], [data-hold-save]");
+      if (button) void this.resolve(button);
+    };
+    this.draw();
+  }
+
+  disconnectedCallback() {
+    this.replaceChildren();
+  }
+
+  draw() {
+    const focused = this.contains(document.activeElement);
+    const hold = checklistHold(this.taskId);
+    this.binding = JSON.stringify(hold);
+    this.hidden = !hold;
+    if (!hold) {
+      this.replaceChildren();
+      if (focused) {
+        const preview = document.querySelector("[data-preview]");
+        if (preview) {
+          preview.tabIndex = -1;
+          (preview.querySelector("button") || preview).focus();
+        }
+      }
+      return;
+    }
+    const worker = { builtin: "Built-in", python: "Python", remote: "Enrolled" }[hold.kind];
+    this.innerHTML = `<div class="note">
+      <h3>${esc(checklistLabel(hold))}</h3>
+      <small>${esc(worker)} worker · Attempt ${esc(hold.attempt.slice(0, 8))}</small>
+      ${hold.status === "uncertain" ? `
+        <p>Check the worker’s records before deciding. Retry only if you verified that the work had no effect.</p>
+        <label class="field">Evidence
+          <textarea data-hold-evidence maxlength="512" required placeholder="What did you verify? Leave out private details."></textarea>
+        </label>
+        <label class="field">Outcome
+          <select data-hold-resolution required>
+            <option value="">Choose an outcome</option>
+            <option value="cancelled">Record cancellation</option>
+            <option value="confirmed">Confirm completion</option>
+            <option value="no-effect">No effect · Request retry</option>
+          </select>
+        </label>
+        <button type="button" class="primary" data-hold-save>Save outcome</button>` : `
+        <p>${hold.status === "running" ? "Stopping work leaves the outcome uncertain. Check the worker’s records before trying again." : "This worker has reserved the task. You can cancel before it starts."}</p>
+        <button type="button" class="border" data-hold-cancel>Cancel checklist work</button>`}
+      <small role="status"></small>
+    </div>`;
+    if (focused) this.querySelector("textarea, button")?.focus();
+  }
+
+  async resolve(button) {
+    const hold = checklistHold(this.taskId);
+    if (!hold || !button.isConnected || this.busy || this.binding !== JSON.stringify(hold) ||
+        task()?.id !== this.taskId || taskSection !== "Run") return;
+    const { run, attempt, status } = hold;
+    const command = { action: "resolve-task-hold", task: this.taskId, run, attempt, status };
+    if (status === "uncertain") {
+      const input = this.querySelector("[data-hold-evidence]");
+      const choice = this.querySelector("[data-hold-resolution]");
+      if (!input.value.trim()) {
+        this.querySelector('[role="status"]').textContent = "Describe what you verified.";
+        return input.focus();
+      }
+      if (!choice.reportValidity()) return;
+      command.resolution = { [choice.value]: { evidence: input.value.trim() } };
+    }
+    const message = this.querySelector('[role="status"]');
+    const workspace = session.workspace;
+    const actor = session.accounts[me].id;
+    this.busy = true;
+    button.setAttribute("aria-disabled", "true");
+    message.textContent = "Saving…";
+    try {
+      const { data } = await api("native/jobs", { workspace, version: 1, command }, AbortSignal.timeout(10000));
+      if (!this.isConnected || session?.workspace !== workspace || session.accounts[me]?.id !== actor) return;
+      const labels = { cancelled: "Checklist work cancelled.", succeeded: "Completion recorded.",
+        queued: "Checklist retry queued.", failed: "Retry limit or deadline reached.",
+        uncertain: "Check the worker’s records and record the outcome." };
+      message.textContent = labels[data.status];
+      toast(labels[data.status]);
+    } catch (error) {
+      if (message.isConnected) message.textContent = error.status
+        ? error.message
+        : "Could not confirm the change. Refresh before trying again.";
+    } finally {
+      this.busy = false;
+      button.removeAttribute("aria-disabled");
+      if (this.isConnected && session?.workspace === workspace && session.accounts[me]?.id === actor)
+        await syncWorkspace({ savedControl: button });
+    }
+  }
+}
+customElements.define("vk-checklist-hold", ChecklistHold);
+
 // A private reply is never itself a verification or a shared work product.
 let inspectedRun;
 function runPreview(t) {
@@ -11,9 +136,11 @@ function runPreview(t) {
         ? "Reopen the task before starting work."
         : workflow.stop(t)
           ? "Review the stopped workflow before starting work."
-          : sessionBusy(t)
-            ? "Wait for the current session to finish."
-            : "";
+          : checklistHold(t.id)
+            ? "Finish the checklist work before starting another run."
+            : sessionBusy(t)
+              ? "Wait for the current session to finish."
+              : "";
   const provider = assignments
     .helperChoices(
       db,
@@ -57,7 +184,7 @@ class TaskAttempts extends HTMLElement {
     if (!session?.local || browserBoard || !row || row.id !== this.taskId ||
         !session.holders?.[this.taskId] || cannotEditBoard() || !taskLinks.visibleTask(db,row))
       return null;
-    return JSON.stringify([session.workspace,session.accounts[me]?.id,session.accounts[me]?.role,
+    return JSON.stringify([session.workspace,session.accounts[me]?.id,session.accounts?.[me]?.role,
       row.id,session.holders[this.taskId],inspectedRun?.ref,taskSection]);
   }
   disconnectedCallback() {

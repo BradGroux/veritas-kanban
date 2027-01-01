@@ -4,6 +4,16 @@ This crate supervises the read-only checklist operation for [RS10](https://githu
 
 An independent `veritas-worker` process reads one JSON request from standard input and writes one JSON reply. Run it with no arguments. Discovery accepts `{"command":"discover"}` and returns the worker name, protocol version, actions, cancellation support, output limit and cost. An execute request carries `command`, `attempt` and `input`. The input has `action` set to `checklist.open` and the selected `text`. A successful reply carries the same attempt ID and open checklist lines.
 
+## Clear a blocked task
+
+On the local Rust board, sign in as the owner. Open the task and choose **More → Run**. The checklist panel shows the worker type, part of the attempt ID and the current state. Browser transfer controls apply to Chat. They cannot move a checklist job.
+
+- **Waiting to start** means a worker reserved the task. Choose **Cancel checklist work** to release it before work begins.
+- **Running** means cancellation can leave an uncertain result. The host rejects late replies. Check the worker’s records for effects that already happened.
+- **Uncertain outcome** requires a short account of what you verified. Leave out private details. Record cancellation, confirm completion or request a retry only after verifying no effect. Choose **Save outcome**. A retry still requires a valid destination, authority and remaining attempts.
+
+If the attempt changed, refresh and review the current one. The panel is limited to visible tasks in a local, non-team workspace. It does not include input, output or worker credentials.
+
 ## Durable dispatch
 
 - Worker dispatch starts paused. The owner enrolls a local or remote worker, resumes dispatch and previews the destination, exact input, limits and known zero cost before submitting. A remote worker uses its separately enrolled credential and workspace ID. A browser session cannot stand in for a remote worker key.

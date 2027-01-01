@@ -205,7 +205,7 @@ function drawerPanel(t) {
     case "Git":
       return gitPanel(t);
     case "Run":
-      return `<section><h2>Run</h2>${holderLine(t)}<div data-preview>${runPreview(t)}</div><vk-attempts data-task="${t.id}"></vk-attempts><vk-transfer data-task="${t.id}"></vk-transfer><vk-helpers></vk-helpers><div class="wrap">${t.procedure ? btn("taskSop", esc(t.procedure.name), "BookOpen") : ""}</div></section>`;
+      return `<section><h2>Run</h2>${holderLine(t, true)}${session.checklistHolds ? `<vk-checklist-hold data-task="${t.id}"></vk-checklist-hold>` : ""}<div data-preview>${runPreview(t)}</div><vk-attempts data-task="${t.id}"></vk-attempts><vk-transfer data-task="${t.id}"></vk-transfer><vk-helpers></vk-helpers><div class="wrap">${t.procedure ? btn("taskSop", esc(t.procedure.name), "BookOpen") : ""}</div></section>`;
     default:
       return "";
   }

@@ -486,6 +486,8 @@ async function sendChat(text) {
   )
     return;
   const context = chatContext();
+  if (engine && chatTask != null && checklistHold(chatTask))
+    return toast("Open Run on this task to check the checklist worker.");
   if (engine && chatTask != null && !context.linkedTask)
     return toast("This task is no longer available.");
   const form = dock.querySelector('[data-form="chat"]');

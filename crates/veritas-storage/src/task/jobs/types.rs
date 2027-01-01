@@ -117,6 +117,14 @@ pub struct Receipt {
     pub cents: u32,
 }
 
+#[derive(Clone, Copy)]
+pub struct TaskHold {
+    pub task: i64,
+    pub run: Uuid,
+    pub attempt: Uuid,
+    pub status: Status,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Owner<'a> {
     pub actor: Uuid,

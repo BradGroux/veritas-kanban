@@ -7511,7 +7511,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -7531,7 +7531,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -7569,7 +7569,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -7589,7 +7589,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -7609,7 +7609,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -9967,7 +9967,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -9987,7 +9987,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10025,7 +10025,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10045,7 +10045,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10065,7 +10065,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10074,7 +10074,7 @@
       "reference": {
         "asset": "standalone/public/attempts.js",
         "contentType": "text/javascript",
-        "sha256": "3de012709b046768b0fef6e16bd499788c3866ce82425adb4134b08ee51233a3",
+        "sha256": "3bc293d50481f87d82d93e07e70dae5496962adc696efcffe696686f37251f14",
         "source": "standalone/server.js:104"
       }
     },
@@ -10085,7 +10085,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10105,7 +10105,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10125,7 +10125,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10163,7 +10163,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10172,7 +10172,7 @@
       "reference": {
         "asset": "standalone/public/board.js",
         "contentType": "text/javascript",
-        "sha256": "1cf4f6f28fdb72598ce03c94c03a1398aaa29707874a2b24b56ed94b3577d030",
+        "sha256": "e48b7ae0c46eaf50d7ff634298b54b393bef364c4633140e8ebb0f90a1bda72d",
         "source": "standalone/server.js:104"
       }
     },
@@ -10183,7 +10183,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10203,7 +10203,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10223,7 +10223,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10243,7 +10243,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10263,7 +10263,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10272,7 +10272,7 @@
       "reference": {
         "asset": "standalone/public/chat.js",
         "contentType": "text/javascript",
-        "sha256": "3e7bee59c875ca0d78b07075155b2cdf066e95a9868cea688141c7136f2b10c0",
+        "sha256": "f152e3259f53b23d5aa75ede40fc228c9da5be32dfadff6ca46d2b6420174205",
         "source": "standalone/server.js:104"
       }
     },
@@ -10302,7 +10302,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10322,7 +10322,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10342,7 +10342,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10362,7 +10362,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10382,7 +10382,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10402,7 +10402,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10422,7 +10422,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10442,7 +10442,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10480,7 +10480,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10500,7 +10500,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10520,7 +10520,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10540,7 +10540,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10560,7 +10560,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10580,7 +10580,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10600,7 +10600,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10620,7 +10620,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10640,7 +10640,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10660,7 +10660,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10669,7 +10669,7 @@
       "reference": {
         "asset": "standalone/public/drawer.js",
         "contentType": "text/javascript",
-        "sha256": "4607394cf6d7b086442bd870e384f0389b77a20f59e23a80a08549ea05d0ff45",
+        "sha256": "cfc4e160eaf7c082d9f27e825c28847092d8c2397ca96fb3742573013c308b10",
         "source": "standalone/server.js:104"
       }
     },
@@ -10698,7 +10698,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10718,7 +10718,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10756,7 +10756,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10776,7 +10776,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10796,7 +10796,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10816,7 +10816,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10836,7 +10836,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10856,7 +10856,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10876,7 +10876,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10896,7 +10896,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10916,7 +10916,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10950,7 +10950,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10970,7 +10970,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -10990,7 +10990,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11010,7 +11010,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11030,7 +11030,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11050,7 +11050,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11070,7 +11070,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11090,7 +11090,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11110,7 +11110,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11197,7 +11197,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11217,7 +11217,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11237,7 +11237,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11257,7 +11257,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11295,7 +11295,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11315,7 +11315,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11337,7 +11337,7 @@
       "kind": "optional-asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:85",
+        "build": "crates/veritas-api/build.rs:91",
         "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation.",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
@@ -11355,7 +11355,7 @@
       "kind": "optional-asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:86",
+        "build": "crates/veritas-api/build.rs:92",
         "condition": "Local Personal host with VERITAS_PERSONAL_WASM set during compilation.",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
@@ -11390,7 +11390,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11412,7 +11412,7 @@
       "kind": "native-personal-asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:28",
+        "build": "crates/veritas-api/build.rs:29",
         "condition": "Local Personal host only.",
         "contentType": "text/html",
         "handler": "assets::serve",
@@ -11432,7 +11432,7 @@
       "kind": "native-personal-asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:114",
+        "build": "crates/veritas-api/build.rs:120",
         "condition": "Local Personal host only.",
         "contentType": "text/javascript",
         "handler": "assets::serve",
@@ -11450,7 +11450,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11470,7 +11470,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11490,7 +11490,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11510,7 +11510,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11530,7 +11530,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11568,7 +11568,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11588,7 +11588,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11608,7 +11608,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11628,7 +11628,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11648,7 +11648,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11668,7 +11668,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11688,7 +11688,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11708,7 +11708,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11728,7 +11728,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11748,7 +11748,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11768,7 +11768,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11788,7 +11788,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11808,7 +11808,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11846,7 +11846,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11866,7 +11866,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11886,7 +11886,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11906,7 +11906,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11926,7 +11926,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11964,7 +11964,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -11973,7 +11973,7 @@
       "reference": {
         "asset": "standalone/public/session.js",
         "contentType": "text/javascript",
-        "sha256": "44f69dd31e292350ef98efaf16d7a62c2f69a55ae532d32e14e8ec1a4d5b4679",
+        "sha256": "e4782f510ccda21525dcbbf9b4408c517b6ca9455e6cecbc40c02c953a29b7f1",
         "source": "standalone/server.js:104"
       }
     },
@@ -11984,7 +11984,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12004,7 +12004,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12024,7 +12024,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12044,7 +12044,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12064,7 +12064,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12073,7 +12073,7 @@
       "reference": {
         "asset": "standalone/public/style.css",
         "contentType": "text/css",
-        "sha256": "4f30cd72823c1ff28af19868ed8f08da14407a798f7291378033a970d9a5de53",
+        "sha256": "c3f379a6cba3716f3c337975a75bdcfa1e9362405cd4619c8bbcf1fbc1cc6a19",
         "source": "standalone/server.js:104"
       }
     },
@@ -12084,7 +12084,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12104,7 +12104,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12160,7 +12160,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12180,7 +12180,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12236,7 +12236,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12256,7 +12256,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12276,7 +12276,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12296,7 +12296,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12316,7 +12316,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12336,7 +12336,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12356,7 +12356,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12376,7 +12376,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12396,7 +12396,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
@@ -12416,7 +12416,7 @@
       "kind": "asset",
       "method": "GET",
       "native": {
-        "build": "crates/veritas-api/build.rs:7",
+        "build": "crates/veritas-api/build.rs:8",
         "handler": "assets::serve",
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"

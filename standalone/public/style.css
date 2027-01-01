@@ -2567,6 +2567,7 @@ vk-decisions select { width: auto; max-width: 100%; margin-bottom: 8px }
 .trace-link { color: var(--blue); text-underline-offset: 3px; overflow-wrap: anywhere }
 .verification .wrap:empty { display:none }
 
+vk-checklist-hold:not([hidden]),
 vk-attempts:not(:empty) { display:block; min-width:0; overflow-wrap:anywhere }
 vk-attempts select { width:100%; min-width:0; text-overflow:ellipsis }
 .private-reply { white-space:pre-wrap; overflow-wrap:anywhere }

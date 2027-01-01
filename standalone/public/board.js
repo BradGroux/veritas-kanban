@@ -38,13 +38,25 @@ function holderLabel(holder) {
   if (!holder?.session) return "";
   return holder.agent + " · " + holder.state + " · Session " + holder.session;
 }
-function holderLine(t) {
-  if (!session.holders) return "";
-  const text = holderLabel(session.holders[t.id]);
+function taskHolderText(id, inRun) {
+  const hold = checklistHold(id);
+  if (hold) return inRun ? "" : checklistLabel(hold);
+  return holderLabel(session.holders?.[id]);
+}
+function refreshHolderLabels() {
+  for (const el of document.querySelectorAll("[data-holder]")) {
+    el.textContent = taskHolderText(el.dataset.holder, el.hasAttribute("data-run-holder"));
+    el.hidden = !el.textContent;
+  }
+}
+function holderLine(t, inRun = false) {
+  if (!session.holders && !session.checklistHolds) return "";
+  const text = taskHolderText(t.id, inRun);
   return (
     '<small class="task-holder" data-holder="' +
     t.id +
     '" ' +
+    (inRun ? "data-run-holder " : "") +
     (text ? "" : "hidden") +
     ">" +
     esc(text) +
@@ -76,10 +88,7 @@ function updateHolders(holders) {
       continue;
     if (pendingTurns.get(c.id)?.status === "unavailable") watchTurn(c);
   }
-  for (const el of document.querySelectorAll("[data-holder]")) {
-    el.textContent = holderLabel(holders[el.dataset.holder]);
-    el.hidden = !el.textContent;
-  }
+  refreshHolderLabels();
 }
 function sessionBusy(t) {
   return ["Working", "Waiting", "Queued"].includes(

@@ -647,6 +647,20 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
             if let (Some(fields), Some(extra)) = (state.as_object_mut(), extra.as_object()) {
                 fields.extend(extra.clone());
             }
+            if actor.role == "owner" && state["local"] == true {
+                let store = preview.store.clone();
+                let session = hash.to_owned();
+                state["checklistHolds"] = database(move || {
+                    store.job_task_holds(
+                        veritas_storage::task::jobs::Owner {
+                            actor: actor.id,
+                            session: &session,
+                        },
+                        now(),
+                    )
+                })
+                .await?;
+            }
             if actor.role == "owner"
                 && state["local"] == true
                 && !preview.providers.engines(false).is_empty()

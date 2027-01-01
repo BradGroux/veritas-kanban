@@ -487,6 +487,8 @@ async function refresh(savedControl) {
       } else drawChat();
     }
   }
+  if (state.checklistHolds || session.checklistHolds)
+    updateChecklistHolds(state.accounts[me].role === session.accounts[me].role ? state.checklistHolds : undefined);
   if (state.holders && state.accounts[me].role === session.accounts[me].role)
     updateHolders(state.holders);
   if (screens.length && state.revision !== session.revision)
