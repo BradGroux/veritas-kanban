@@ -549,6 +549,8 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
         const original = tasks.find(row => row.legacyId === source);
         const saved = JSON.parse(run(["vk.js", "list"])).data.tasks.find(row => row.id === task);
         assert.equal(saved.legacyId, source);
+        assert.equal(saved.title, original.title);
+        assert.equal(saved.bin, original.bin);
         assert.equal(saved.owner, -1);
         const reads = [
           ["get_task_fields", { task }],
@@ -560,12 +562,31 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
           mcp(reads, true);
           continue;
         }
-        assert.equal(show(task).title, original.title);
+        const shown = show(task);
+        assert.equal(shown.title, original.title);
+        assert.equal(Object.hasOwn(shown, "legacyId"), false);
         const [fields, assignments, links] = mcp(reads);
         assert.equal(fields.title, original.title);
         assert.equal(assignments.owner, null);
         assert.equal(assignments.executor, null);
-        if (source === "task_web") assert.ok(links.links.some(link => link.target === original.links[0].target));
+        // Check both views against the committed migration report. The reverse
+        // view must keep the edge orientation and name the dependent task.
+        const expected = [];
+        for (const row of committed.rows) {
+          for (const dependency of row.dependencies) {
+            if (target !== row.target && target !== dependency) continue;
+            const reverse = target === dependency;
+            const other = reverse ? row.target : dependency;
+            const peer = committed.rows.find(item => item.target === other);
+            expected.push({
+              v: 1, kind: "dependsOn",
+              source: Number(row.target.slice(3)), target: Number(dependency.slice(3)),
+              other: Number(other.slice(3)), title: peer.title,
+              label: reverse ? "Required by" : "Depends on",
+            });
+          }
+        }
+        assert.deepEqual(links.links, expected);
         if (source !== "task_article") continue;
         const title = "Verify keyboard navigation";
         const edit = ["change_task_fields", {
