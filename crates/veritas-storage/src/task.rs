@@ -30,6 +30,7 @@ pub use identity::{
     AuthorityWatermark, BrowserSession, Invitation, Join, Joined, Login, Team,
 };
 use std::fmt;
+use std::os::unix::fs::MetadataExt;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
@@ -38,6 +39,7 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 use veritas_core::task::changes;
 
+use crate::pool::Pooled;
 use crate::{
     APPLICATION_ID, DATABASE, Error, Store, VERSION, connect, private_file_exists, reject_legacy,
     sqlite_error, supported, validate_directory,
@@ -666,25 +668,35 @@ impl Store {
         })
     }
 
-    fn preview_connection(&self, flags: OpenFlags) -> Result<Connection, TaskError> {
+    /// Check the folder and file on every call. Reuse a connection only while it
+    /// still points at the file that is there now.
+    fn preview_connection(&self, flags: OpenFlags) -> Result<Pooled, TaskError> {
         validate_directory(&self.directory)?;
         reject_legacy(&self.directory)?;
         let path = self.directory.join(DATABASE);
         if !private_file_exists(&path)? {
             return Err(Error::StoreUnavailable.into());
         }
-        let connection = connect(&path, flags)?;
-        let application_id: i64 =
-            connection.pragma_query_value(None, "application_id", |row| row.get(0))?;
-        if application_id != APPLICATION_ID {
-            return Err(Error::InvalidIdentity.into());
-        }
+        let file = std::fs::symlink_metadata(&path).map_err(|_| Error::StoreUnavailable)?;
+        let connection = self.pool.take((file.dev(), file.ino()), flags, || {
+            let connection = connect(&path, flags)?;
+            let application_id: i64 = connection
+                .pragma_query_value(None, "application_id", |row| row.get(0))
+                .map_err(sqlite_error)?;
+            if application_id != APPLICATION_ID {
+                return Err(Error::InvalidIdentity);
+            }
+            connection
+                .pragma_update(None, "foreign_keys", "ON")
+                .map_err(sqlite_error)?;
+            Ok(connection)
+        })?;
+        // A newer release can upgrade the file while this one is running.
         let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
         supported(version)?;
         if version < VERSION {
             return Err(Error::UpgradeRequired.into());
         }
-        connection.pragma_update(None, "foreign_keys", "ON")?;
         Ok(connection)
     }
 }

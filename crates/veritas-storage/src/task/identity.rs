@@ -368,6 +368,7 @@ impl Store {
         .into_iter()
         .find_map(|(needle, label)| user_agent.contains(needle).then_some(label));
         Self {
+            pool: self.pool.clone(),
             directory: self.directory.clone(),
             client_label: platform
                 .map(|p| format!("{browser} on {p}"))
@@ -376,12 +377,12 @@ impl Store {
     }
 
     pub fn preview_team(&self) -> Result<Option<Team>, TaskError> {
-        team(&self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?)
+        team(&*self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?)
     }
 
     pub fn preview_setup_pending(&self) -> Result<bool, TaskError> {
         Ok(!installed(
-            &self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?,
+            &*self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?,
         )?)
     }
 
@@ -586,7 +587,7 @@ impl Store {
 
     pub fn preview_session(&self, hash: &str, now: i64) -> Result<Option<Actor>, TaskError> {
         session(
-            &self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?,
+            &*self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?,
             hash,
             now,
         )

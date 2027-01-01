@@ -364,6 +364,16 @@ Use a new output file and append its path to the evidence command. The original 
 
 For connection storage on Darwin, build with `cargo test --release --locked -p veritas-storage --lib --no-run --message-format=json`. Use the executable reported for the veritas_storage test target. Set `TEST_BINARY` to its absolute path and follow [Compare connection timings](../../../standalone/CAPACITY.md#compare-connection-timings). The two engines need the same idle Darwin host. Save all raw latency files, both restore reports and the storage executable. The optional `--preflight` checks just 12 requests and cannot establish capacity.
 
+## Supported load and save settings
+
+VERITAS 7.0 supports 10 connection requests a second, sustained, in one workspace. Receipts must arrive within two seconds for 95% of requests. The capacity check also runs 100 a second to show where delays start. That rate isn't supported because it depends on the disk and on other work on the host.
+
+- **Journal:** SQLite's rollback journal with full syncs. A saved change survives a power loss on a disk that honors sync requests. Every save syncs the disk several times, which is most of its cost.
+- **Write-ahead logging:** not used. It was faster in the same comparison. It also adds two live files beside the database, needs shared memory, and fails or corrupts data on network file systems.
+- **Where to keep data:** use a local disk or a local Docker volume. NFS, SMB and synced folders such as iCloud Drive or Dropbox are not supported because their file locks are unreliable.
+- **Connections:** the server keeps up to 8 checked connections open and reuses them. It checks the folder, file permissions, file identity and schema version on every use.
+- **Too much work:** a request waits up to 250 ms for another writer. At most 128 operations can use the database at once. Anything more gets [`busy`](ERRORS.md) at once, with `Retry-After`. Nothing was saved, so send the same request again.
+
 ## Check request limits
 
 The default JSON limit is 8 MiB. `VERITAS_SAVE_MIB` accepts whole numbers from 8 through 64. Only `POST /api/save` and `POST /api/workspace` with a current session can use the higher limit. Caller requests, including named operations, are limited to 128 KiB. Oversized bodies return HTTP 413.

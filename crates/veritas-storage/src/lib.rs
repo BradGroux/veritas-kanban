@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod maintenance;
+mod pool;
 mod schema;
 pub mod task;
 
@@ -72,12 +73,13 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// The location of a verified native store. Each health check opens its own
-/// read-only connection with a bounded busy wait.
+/// A verified native store. Clones share idle connections. Each health check
+/// opens its own read-only connection with a bounded busy wait.
 #[derive(Clone)]
 pub struct Store {
     client_label: String,
     directory: PathBuf,
+    pool: pool::Pool,
 }
 
 impl Store {
@@ -94,6 +96,7 @@ impl Store {
         let store = Self {
             directory,
             client_label: "Browser".into(),
+            pool: pool::Pool::default(),
         };
         reject_legacy(&store.directory)?;
 
