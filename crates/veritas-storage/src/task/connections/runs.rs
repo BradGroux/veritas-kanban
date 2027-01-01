@@ -1,4 +1,5 @@
 use super::*;
+use crate::task::read_uuid;
 use model::Proposal;
 
 #[derive(Debug)]
@@ -6,7 +7,7 @@ pub(super) struct Job {
     pub(super) receipt: Value,
     pub(super) request: Value,
     decision: Option<Value>,
-    worker_attempt: Option<String>,
+    pub(super) worker_attempt: Option<String>,
 }
 
 impl Job {
@@ -59,7 +60,12 @@ pub(super) fn job(tx: &Connection, grant: Uuid, id: Uuid) -> Result<Job, TaskErr
     })
 }
 
-fn history(tx: &Connection, grant: Uuid, before: i64, limit: i64) -> Result<Vec<Value>, TaskError> {
+pub(super) fn history(
+    tx: &Connection,
+    grant: Uuid,
+    before: i64,
+    limit: i64,
+) -> Result<Vec<Value>, TaskError> {
     let sql = format!("{WAITING} WHERE grant_id=?1 AND seq<?2 ORDER BY seq DESC LIMIT ?3");
     let mut stmt = tx.prepare(&sql)?;
     Ok(stmt
@@ -68,7 +74,7 @@ fn history(tx: &Connection, grant: Uuid, before: i64, limit: i64) -> Result<Vec<
 }
 
 pub(super) fn requests(tx: &Connection, grant_id: Uuid, before: i64) -> Result<Value, TaskError> {
-    let grant = grant(tx, grant_id)?;
+    let grant = public_grant(tx, grant_id)?;
     let mut entries = history(tx, grant.id, before, 26)?;
     let next = (entries.len() > 25).then(|| entries[24]["seq"].clone());
     entries.truncate(25);
@@ -111,6 +117,7 @@ pub(super) fn approvals(
                 json_extract(j.request,'$.fields.revision')
          FROM preview_connection_jobs j JOIN preview_connection_grants g ON g.id=j.grant_id
          WHERE j.status='pending approval' AND j.seq<?1 AND g.state='active'
+           AND json_extract(g.policy,'$.trustedReviewV1') IS NOT 1
            AND json_extract(j.request,'$.approver')=?2
            AND json_extract(g.policy,'$.expires')>?3 AND json_extract(g.policy,'$.expires')<=?4
            AND (?5 IS NULL OR json_extract(g.policy,'$.project')=?5)
@@ -135,6 +142,71 @@ pub(super) fn approvals(
     Ok(json!({"paused":paused(tx)?,"entries":entries,"next":next}))
 }
 
+pub(super) fn reservation_receipt(
+    tx: &Connection,
+    grant: Uuid,
+    key: &str,
+    fingerprint: &[u8; 32],
+) -> Result<Option<Value>, TaskError> {
+    let existing = tx.query_row(
+        "SELECT id,fingerprint FROM preview_connection_jobs WHERE grant_id=?1 AND request_key=?2",
+        params![grant.to_string(), key],
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?)),
+    ).optional()?;
+    let Some((id, old)) = existing else {
+        return Ok(None);
+    };
+    if old != fingerprint.as_slice() {
+        return Err(conflict("Use a new request key for changed input."));
+    }
+    Ok(Some(job(tx, grant, read_uuid(id)?)?.receipt))
+}
+
+pub(super) fn check_budget(grant: &Grant, cents: i64) -> Result<(), TaskError> {
+    if !(0..=MAX_NUMBER).contains(&cents) {
+        return Err(INVALID);
+    }
+    if grant.used >= grant.policy.max_requests {
+        return Err(conflict("Request limit reached."));
+    }
+    if grant
+        .cents
+        .checked_add(cents)
+        .is_none_or(|total| total > grant.policy.max_cents)
+    {
+        return Err(conflict("Spending limit reached."));
+    }
+    Ok(())
+}
+
+pub(super) struct Reservation<'a> {
+    pub key: &'a str,
+    pub fingerprint: &'a [u8; 32],
+    pub status: &'a str,
+    pub now: i64,
+    pub deadline: Option<i64>,
+    pub result: Option<String>,
+    pub cents: i64,
+}
+
+pub(super) fn record_reservation(
+    tx: &Connection,
+    grant: &Grant,
+    request: &Value,
+    row: Reservation<'_>,
+) -> Result<Value, TaskError> {
+    let id = Uuid::new_v4();
+    tx.execute(
+        "INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,result,request,cents) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+        params![id.to_string(), grant.id.to_string(),row.key,row.fingerprint.as_slice(),grant.policy.edition,row.status,row.now,row.deadline,row.result,request.to_string(),row.cents],
+    )?;
+    tx.execute(
+        "UPDATE preview_connection_grants SET used=used+1,cents=cents+?2 WHERE id=?1",
+        params![grant.id.to_string(), row.cents],
+    )?;
+    Ok(job(tx, grant.id, id)?.receipt)
+}
+
 fn submit(
     tx: &Connection,
     grant: &Grant,
@@ -152,21 +224,7 @@ fn submit(
         &proposal.edition,
         &proposal.fields,
     );
-    let existing = tx.query_row(
-        "SELECT id,fingerprint FROM preview_connection_jobs WHERE grant_id=?1 AND request_key=?2",
-        params![grant.id.to_string(), proposal.key],
-        |row| Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?)),
-    ).optional()?;
-    if let Some((id, old)) = existing {
-        if old != fingerprint.as_slice() {
-            return Err(conflict("Use a new request key for changed input."));
-        }
-        let receipt = job(
-            tx,
-            grant.id,
-            Uuid::parse_str(&id).map_err(|_| crate::Error::InvalidIdentity)?,
-        )?
-        .receipt;
+    if let Some(receipt) = reservation_receipt(tx, grant.id, &proposal.key, &fingerprint)? {
         return Ok(if lookup {
             json!({"receipt":receipt})
         } else {
@@ -187,9 +245,7 @@ fn submit(
         ));
     }
     workflow::check(board, grant)?;
-    if grant.used >= grant.policy.max_requests {
-        return Err(conflict("Request limit reached."));
-    }
+    check_budget(grant, 0)?;
     let project_id = safe_number(&proposal.project)?;
     let mut request = json!(proposal);
     if grant.policy.approval {
@@ -244,16 +300,20 @@ fn submit(
         }
         _ => "pending approval",
     };
-    let id = Uuid::new_v4();
-    tx.execute(
-        "INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,result,request) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
-        params![id.to_string(), grant.id.to_string(),proposal.key,fingerprint.as_slice(),grant.policy.edition,status,now,deadline,result,request.to_string()],
-    )?;
-    tx.execute(
-        "UPDATE preview_connection_grants SET used=used+1 WHERE id=?1",
-        [grant.id.to_string()],
-    )?;
-    Ok(job(tx, grant.id, id)?.receipt)
+    record_reservation(
+        tx,
+        grant,
+        &request,
+        Reservation {
+            key: &proposal.key,
+            fingerprint: &fingerprint,
+            status,
+            now,
+            deadline,
+            result,
+            cents: 0,
+        },
+    )
 }
 
 pub(super) fn caller_action(
@@ -327,6 +387,14 @@ pub(super) fn stop_workers(tx: &Connection, grant: Option<Uuid>) -> Result<(), T
         "UPDATE preview_connection_jobs SET status='failed',result='Worker access ended'
         WHERE (?1 IS NULL OR grant_id=?1) AND status='running'
           AND grant_id IN(SELECT id FROM preview_connection_grants WHERE json_extract(policy,'$.action') IN ('brief.review','demo.record'))",
+        [grant.map(|id| id.to_string())],
+    )?;
+    // Pausing must end a running checklist's authority even if the owner
+    // resumes the grant before the adapter notices the pause.
+    tx.execute(
+        "UPDATE preview_connection_jobs SET status='uncertain',result=NULL
+         WHERE (?1 IS NULL OR grant_id=?1) AND status='running'
+           AND grant_id IN(SELECT id FROM preview_connection_grants WHERE json_extract(policy,'$.action')='work.run')",
         [grant.map(|id| id.to_string())],
     )?;
     Ok(())
@@ -516,7 +584,7 @@ pub(super) fn owner_action(
 ) -> Result<Value, TaskError> {
     let grant_id = id(input, "grantId")?;
     let job_id = id(input, "job")?;
-    let grant = grant(tx, grant_id)?;
+    let grant = public_grant(tx, grant_id)?;
     let current = job(tx, grant_id, job_id)?;
     if command == "cancel" {
         return cancel(tx, grant_id, job_id, false);
@@ -711,6 +779,20 @@ fn settle_task(tx: &Connection, grant: Uuid, id: Uuid, actor: Uuid) -> Result<Va
     if current.request["approver"] != actor.to_string() {
         return Err(OWNER);
     }
+    let reference =
+        workspace_task_evidence(tx, id, actor, field_number(&current.request, "task"), None)?;
+    tx.execute("UPDATE preview_connection_jobs SET status='succeeded',result=?2 WHERE id=?1 AND status IN('running','uncertain')",
+        params![id.to_string(),reference])?;
+    Ok(job(tx, grant, id)?.receipt)
+}
+
+pub(super) fn workspace_task_evidence(
+    tx: &Connection,
+    id: Uuid,
+    actor: Uuid,
+    task: Option<i64>,
+    expected_project: Option<i64>,
+) -> Result<String, TaskError> {
     let revision = tx
         .query_row(
             "SELECT revision FROM preview_mutations WHERE actor=?1 AND request=?2",
@@ -719,25 +801,29 @@ fn settle_task(tx: &Connection, grant: Uuid, id: Uuid, actor: Uuid) -> Result<Va
         )
         .optional()?
         .ok_or_else(|| conflict("No matching workspace receipt. Check the original account."))?;
-    let task = if let Some(task) = field_number(&current.request, "task") {
+    let task = if let Some(task) = task {
         task
     } else {
+        // Prove the scope at creation, even if the task moved afterward.
         let mut rows = tx.prepare(
-            "SELECT task FROM preview_journal WHERE actor=?1 AND revision=?2 AND created=1 LIMIT 2",
+            "SELECT task, CASE WHEN json_type(delta,'$.p[1]')='integer'
+                THEN json_extract(delta,'$.p[1]') END
+             FROM preview_journal WHERE actor=?1 AND revision=?2 AND created=1 LIMIT 2",
         )?;
         let created = rows
             .query_map(params![actor.to_string(), revision], |row| {
-                row.get::<_, i64>(0)
+                Ok((row.get::<_, i64>(0)?, row.get::<_, Option<i64>>(1)?))
             })?
             .collect::<Result<Vec<_>, _>>()?;
-        let [task] = created.as_slice() else {
+        let [(task, project)] = created.as_slice() else {
             return Err(conflict("Check the original task receipt."));
         };
+        if expected_project.is_some_and(|expected| *project != Some(expected)) {
+            return Err(conflict("Check the original task project."));
+        }
         *task
     };
-    tx.execute("UPDATE preview_connection_jobs SET status='succeeded',result=?2 WHERE id=?1 AND status IN('running','uncertain')",
-        params![id.to_string(),format!("VK-{task}@{revision}")])?;
-    Ok(job(tx, grant, id)?.receipt)
+    Ok(format!("VK-{task}@{revision}"))
 }
 
 const MISSING_NAMES: &[&str] = &[

@@ -4,6 +4,12 @@
 
 The register contains the original 75 Rust checks. It pins the reference revision and inherited inventories with 389 milestone items and 823 frozen criteria and tracking entries. The 897 pre-release results include the 75 Rust checks and 822 inherited entries. One inherited check remains scheduled for after publication. Record evidence for retained behavior in each of the 16 rescoped entries and cite the approved decision. Their disposition is `rescoped`. The human reader and external qualification follow-ups remain out of the milestone. Keep the three unverified external routes disabled and retain the local and worker checks.
 
+## Bind the native comparison
+
+Use the [native comparison commands](../reference/README.md#compare-a-rust-candidate) with the exact executable from the tested Mac host archive. Store the private bundle’s relative `file`, `sha256` and host `target` in the manifest’s `traces` object. The target is `aarch64-apple-darwin` or `x86_64-apple-darwin`. Keep the two private debug files alongside the bundle. Add a `debugBinary` object and a `personalAsset` object under `traces`, each with its relative `file`, `sha256` and source `revision`. Include the bundle digest as `tracesSha256` in every RS23.2 observation and matching proof entry.
+
+Preflight compares the submitted events again with the current plan, verifies the candidate revision and checks the binary against the archive. The debug checks use their own executable and Personal asset hashes. Both installed channels still require separate proof.
+
 ## Run the checks
 
 From the repository root, use Python 3.11 or newer. Candidate evidence checks also use the repository’s Node toolchain for the existing Mac verification scripts. Live reads use the authenticated GitHub CLI. Keep raw reports, packages and the candidate manifest in a private directory outside the checkout.

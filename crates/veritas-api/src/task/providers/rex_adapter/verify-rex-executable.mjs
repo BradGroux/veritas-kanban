@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -9,6 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 
 assert.equal(process.platform, 'darwin', 'Native Rex is a Mac host integration.');
+const capture = process.argv[3] === '--trace';
+const queued = process.argv[3] === '--queue';
+assert.ok(process.argv.length <= 4 && (process.argv[3] === undefined || capture || queued));
+const task = capture ? 1 : 7;
+const checkoutText = capture ? 'Fictional inventory note\n' : 'fixture\n';
 const binary = await realpath(resolve(process.argv[2] ?? fileURLToPath(new URL('../../../../../../target/debug/vk', import.meta.url))));
 const root = await mkdtemp(join(await realpath(tmpdir()), 'vk-rex-'));
 const shortRoot = await mkdtemp('/private/tmp/vk-rex-');
@@ -19,6 +25,7 @@ const worktree = join(root, 'review');
 const repository = join(root, 'repo');
 const executable = join(root, 'fixture-rex');
 const opened = join(root, 'opened');
+const openCommands = join(root, 'open-commands');
 const changed = join(root, 'changed');
 const session = 'session:10000000-0000-4000-8000-000000000001';
 const window = 'window:20000000-0000-4000-8000-000000000001';
@@ -27,6 +34,11 @@ const credentials = { username: 'fixture', name: 'Fixture Owner', password: 'Fic
 const identity = {};
 const safeEnv = { PATH: '/usr/bin:/bin', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
 const processes = new Map();
+let wireCalls = 0;
+const endpoint = createHttpServer((_request, response) => {
+  wireCalls++;
+  response.writeHead(503).end();
+});
 
 function run(file, args, options = {}) {
   return execFileSync(file, args, { env: safeEnv, timeout: 10_000, encoding: 'utf8', ...options });
@@ -60,12 +72,142 @@ async function until(read, explanation) {
   assert.fail(explanation);
 }
 
+async function reattach(view, ready, explanation) {
+  let peer;
+  return until(async () => {
+    peer ??= view();
+    if (!processes.has(peer.subprocess)) {
+      // The old viewer may have exited before the relay released its lease.
+      // Retry only the relay's unopened-connection response.
+      assert.equal(await peer.close, 1);
+      assert.equal(peer.output.stdout, '');
+      peer = undefined;
+      return;
+    }
+    if (ready(peer)) return peer;
+  }, explanation);
+}
+
+async function projectReconnect(server, attempt, data) {
+  const events = [];
+  const ref = createHash('sha256').update(attempt.attemptId).digest('hex');
+  const selection = { task, ref, session };
+  await until(async () => (await stat(relay).catch(() => null))?.isSocket(), 'Private relay startup');
+  assert.equal((await stat(relay)).mode & 0o777, 0o600);
+  const open = await server.call('agent/monitor', selection);
+  events.push({ operation: 'launch terminal monitor', status: 'opened',
+    selectedPane: open.reply.window === window && open.reply.block === block });
+
+  const view = (pane = block) => child(['rex-viewer', relay, attempt.attemptId], { REX_BLOCK: pane });
+  const link = server.url + '/#task/VK-' + task;
+  const output = (viewer) => {
+    // The fixture allocates its own ephemeral HTTP port. Preserve the observed
+    // route and task, comparing the actual loopback link before the projection.
+    return viewer.output.stdout.trimEnd().split('\n').filter(Boolean).map(line =>
+      line === link ? line.replace(server.url, 'http://127.0.0.1:7030') : line);
+  };
+  const reject = async (name, viewer) => {
+    const status = await viewer.close;
+    assert.ok(status !== null, 'Viewer denial must exit rather than time out');
+    assert.ok(!viewer.output.stdout.includes(link), 'Denied pane must receive no task link');
+    events.push({ operation: name, status, output: output(viewer) });
+  };
+  await reject('deny a different terminal block', view('block:' + randomUUID()));
+
+  const first = view();
+  await until(() => first.output.stdout.includes(link + '\nWorking\n'), 'Viewer did not read the running attempt');
+  await first.stop('SIGTERM');
+  events.push({ operation: 'disconnect selected terminal',
+    status: first.subprocess.signalCode ?? first.subprocess.exitCode, output: output(first) });
+
+  const current = await reattach(view,
+    viewer => viewer.output.stdout.startsWith(link + '\n') && output(viewer).length >= 2,
+    'Reattached viewer did not report the selected task and state');
+  events.push({ operation: 'reconnect selected terminal', status: 'attached', output: output(current) });
+  await server.call('logout', {});
+  const ended = await current.close;
+  assert.equal(ended, 0, 'Revocation must close the attached viewer cleanly');
+  events.push({ operation: 'revoke access during a poll', status: ended, output: output(current) });
+  await reject('deny retry after revocation', view());
+
+  const counts = run('/usr/bin/sqlite3', ['-readonly', join(data, 'veritas-rust.sqlite'),
+    'SELECT count(*) FROM native_rex_views; SELECT count(*) FROM native_provider_attempts;',
+  ]).trim().split('\n').map(Number);
+  const opens = (await readFile(openCommands, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(await readFile(opened, 'utf8'), attempt.attemptId + '\n');
+  assert.deepEqual(counts, [1, 1], 'Only the original pane assignment and run may exist');
+  events.push({ operation: 'verify no new launch or command on reconnect', status: 'read',
+    assignments: counts[0], opens, checkout: await readFile(join(worktree, 'fixture.txt'), 'utf8') });
+  console.log(JSON.stringify({ source: 'issue:1920', surface: 'provider',
+    scenario: 'rex-terminal-disconnect-and-reattach', events }));
+}
+
+async function projectQueue(server, launch) {
+  const controls = 'agent/controls';
+  const read = async () => (await server.call(controls, { action: 'read' })).reply;
+  const old = await read();
+  const configured = await server.call(controls, {
+    action: 'configure', revision: old.revision, approve: true, hard: true, limit: 1, profiles: {},
+  });
+  assert.equal(configured.reply.approve, true);
+  const attempt = await launch('My harness', 201);
+  assert.equal(attempt.status, 'queued');
+  const waiting = (await read()).waiting.find(row => row.attempt === attempt.attemptId);
+  assert.equal(waiting.approved, false);
+  assert.equal(waiting.task, task);
+  const ref = createHash('sha256').update(attempt.attemptId).digest('hex');
+  const selection = { task, ref, session };
+  await until(async () => (await stat(relay).catch(() => null))?.isSocket(), 'Private relay startup');
+  const open = await server.call('agent/monitor', selection);
+  assert.deepEqual([open.reply.window, open.reply.block, open.reply.status], [window, block, 'permission']);
+  const view = () => child(['rex-viewer', relay, attempt.attemptId], { REX_BLOCK: block });
+  const viewer = view();
+  const labels = peer => peer.output.stdout.split('\n').slice(0, -1);
+  const label = (peer, text) => until(() => labels(peer).find(line => line === text),
+    'Viewer did not report ' + text);
+  const permission = await label(viewer, 'Permission needed in VERITAS');
+
+  // Pause before approval, so the same queued receipt changes state without
+  // releasing its reviewed payload to the loopback relay.
+  const hold = await server.call(controls, { action: 'pause' });
+  assert.equal(hold.reply.paused, true);
+  const decision = await server.call(controls, { action: 'approve', attempt: attempt.attemptId });
+  const approval = decision.reply.waiting.find(row => row.attempt === attempt.attemptId);
+  assert.equal(approval.approved, true);
+  const approved = await label(viewer, 'Blocked');
+  await viewer.stop('SIGTERM');
+  const resumed = await reattach(view, peer => labels(peer).includes('Blocked'),
+    'Reattached viewer did not report the held task');
+  const reopened = await label(resumed, 'Blocked');
+  assert.ok(!labels(resumed).includes('Permission needed in VERITAS'));
+  const poll = await server.call('agent/monitor', { ...selection, window, block, action: 'resume' });
+  assert.equal(poll.reply.status, 'blocked');
+  assert.equal(await readFile(opened, 'utf8'), attempt.attemptId + '\n');
+  assert.equal(wireCalls, 0);
+  await server.call('logout', {});
+  const exit = await resumed.close;
+  assert.equal(exit, 0);
+  const revoked = resumed.output.stdout.trimEnd().split('\n').at(-1);
+  assert.equal(revoked, 'Monitor unavailable');
+  assert.equal(wireCalls, 0);
+  console.log(JSON.stringify({
+    source: 'issue:1920', surface: 'provider', scenario: 'rex-live-queue-approval-status',
+    events: [
+      { operation: 'open unapproved queued task', status: open.reply.status, viewer: permission, approved: waiting.approved },
+      { operation: 'approve while held', status: approved, approved: approval.approved, paused: hold.reply.paused },
+      { operation: 'reconnect selected pane', status: poll.reply.status, viewer: reopened,
+        terminalOpens: (await readFile(opened, 'utf8')).trim().split('\n').length },
+      { operation: 'revoke access without dispatch', status: exit, viewer: revoked, dispatches: wireCalls },
+    ],
+  }));
+}
+
 try {
   await new Promise((done) => terminal.listen(tty, done));
   await mkdir(repository);
   const git = (args, cwd = repository) => run('/usr/bin/git', args, { cwd });
   git(['init', '-q']);
-  await writeFile(join(repository, 'fixture.txt'), 'fixture\n');
+  await writeFile(join(repository, 'fixture.txt'), checkoutText);
   git(['add', 'fixture.txt']);
   git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'Fixture commit']);
   const revision = git(['rev-parse', 'HEAD']).trim();
@@ -84,6 +226,7 @@ const relay = ${JSON.stringify(relay)};
 const viewer = ${JSON.stringify(binary)};
 const worktree = ${JSON.stringify(worktree)};
 const opened = ${JSON.stringify(opened)};
+const openCommands = ${JSON.stringify(openCommands)};
 const changed = ${JSON.stringify(changed)};
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 if (equal(args, ['window','new','--help'])) {
@@ -103,14 +246,23 @@ if (!/^[a-f0-9-]{36}$/.test(attempt) || !equal(args, [
    'VERITAS','--',viewer,'rex-viewer',relay,attempt
 ])) process.exit(9);
 fs.appendFileSync(opened, attempt + '\\n', {mode:0o600});
+fs.appendFileSync(openCommands, JSON.stringify({
+  shell: args[5], focus: args[4], command: args.at(-3),
+}) + '\\n', {mode:0o600});
 setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]})), 350);
 `, { mode: 0o700 });
   const pin = createHash('sha256').update(await readFile(executable)).digest('hex');
+  if (queued) await new Promise((done, reject) => {
+    endpoint.once('error', reject);
+    endpoint.listen(0, '127.0.0.1', done);
+  });
   const settings = {
     VERITAS_NATIVE_REX: '1', VERITAS_NATIVE_REX_EXECUTABLE: executable, VERITAS_NATIVE_REX_SHA256: pin,
     VERITAS_NATIVE_REX_SOCKET: tty, VERITAS_NATIVE_REX_RELAY: relay,
     VERITAS_NATIVE_REX_WORKTREE: worktree, VERITAS_NATIVE_REX_REVISION: revision,
-    VERITAS_SYNTHETIC_CHAT: '1', VERITAS_SYNTHETIC_CHAT_MODE: 'slow',
+    ...(queued ? { VERITAS_NATIVE_LOOPBACK_CHAT: '1',
+      VERITAS_HARNESS_URL: 'http://127.0.0.1:' + endpoint.address().port + '/v1/chat/completions' } :
+      { VERITAS_SYNTHETIC_CHAT: '1', VERITAS_SYNTHETIC_CHAT_MODE: 'slow' }),
   };
   const data = join(root, 'data');
 
@@ -135,7 +287,7 @@ setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]}
     return { host, url, call };
   }
 
-  let server = await start({ ...settings, VERITAS_NATIVE_REX_SHA256: 'a'.repeat(64) });
+  let server = await start(capture || queued ? settings : { ...settings, VERITAS_NATIVE_REX_SHA256: 'a'.repeat(64) });
   const setup = await server.call('setup', credentials);
   Object.assign(identity, { cookie: setup.cookie, actor: setup.reply.actor });
   const state = (await server.call('state')).reply;
@@ -145,102 +297,111 @@ setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]}
     name: credentials.name, mutation: randomUUID(), revision: state.revision, version: state.version,
     data: {
       ...state.shared, ...state.prefs, projects: ['Fixture project'], types: ['Work'], templates: [], messages: [],
-      tasks: [{ id: 7, p: 0, s: 0, type: 0, bin: '', title: 'Fixture task', desc: '', date: '',
+      tasks: [{ id: task, p: 0, s: 0, type: 0, bin: '', title: 'Fixture task', desc: '', date: '',
         priority: 2, owner: -1, reviewer: -1, events: [], checks: [], minutes: 0, output: '' }],
-      chats: [{ id: thread, task: 7, project: 0, title: 'Fixture chat', messages: [] }],
+      chats: [{ id: thread, task, project: 0, title: 'Fixture chat', messages: [] }],
     },
   });
-  async function launch() {
-    const approval = (await server.call('agent/controls', { action: 'preview', engine: 'Veritas' })).reply;
+  async function launch(engine = 'Veritas', status = 200) {
+    const approval = (await server.call('agent/controls', { action: 'preview', engine })).reply;
     return (await server.call('agent/launch', {
-      task: 7, requestId: randomUUID(), threadId: thread, mode: 'start', engine: 'Veritas',
+      task, requestId: randomUUID(), threadId: thread, mode: 'start', engine,
       previewRevision: approval.revision, providerRevision: approval.providerRevision,
       messages: [{role:'user',content:'Inert Rex fixture'}],
-    })).reply;
+    }, status)).reply;
   }
-  const attempt = await launch();
-  const ref = createHash('sha256').update(attempt.attemptId).digest('hex');
-  const selection = { task: 7, ref, session };
-  await server.call('agent/monitor', selection, 403);
-  await server.host.stop();
+  if (capture) await projectReconnect(server, await launch(), data);
+  else if (queued) await projectQueue(server, launch);
+  else await verify();
 
-  // Start another attempt after the first process was interrupted.
-  server = await start();
-  await until(async () => (await stat(relay).catch(() => null))?.isSocket(), 'Private relay startup');
-  assert.equal((await stat(relay)).mode & 0o777, 0o600);
-  const fresh = await launch();
-  selection.ref = createHash('sha256').update(fresh.attemptId).digest('hex');
-  const alternate = await server.call('login', {username:credentials.username,password:credentials.password}, 200, {});
-  await server.call('agent/monitor', selection, 409, { ...identity, cookie: alternate.cookie });
-  await server.call('agent/monitor', { ...selection, session: 'session:' + randomUUID() }, 409);
-  await server.call('agent/monitor', { ...selection, ref }, 409);
-  const opening = server.call('agent/monitor', selection);
-  await until(async () => (await readFile(opened, 'utf8').catch(() => '')).includes(fresh.attemptId), 'Expected fixture pane reservation');
-  const early = child(['rex-viewer', relay, fresh.attemptId], { REX_BLOCK: block });
-  const open = await opening;
-  await link(early);
-  await early.stop();
-  await pause(150);
-  assert.deepEqual([open.reply.window, open.reply.block], [window, block]);
-  await server.call('agent/monitor', selection);
-  assert.equal(await readFile(opened, 'utf8'), fresh.attemptId + '\n');
-  await server.call('agent/monitor', { ...selection, action: 'resume', window, block: 'block:' + randomUUID() }, 409);
+  async function verify() {
+    const attempt = await launch();
+    const ref = createHash('sha256').update(attempt.attemptId).digest('hex');
+    const selection = { task, ref, session };
+    await server.call('agent/monitor', selection, 403);
+    await server.host.stop();
 
-  const viewer = (pane = block) => child(['rex-viewer', relay, fresh.attemptId], { REX_BLOCK: pane });
-  const wrong = viewer('block:' + randomUUID());
-  assert.equal(await wrong.close, 1);
-  assert.equal(wrong.output.stdout, '');
-  function link(view) {
-    return until(() => view.output.stdout.includes(server.url + '/#task/VK-7'), 'Viewer received only the bound task link');
+    // Start another attempt after the first process was interrupted.
+    server = await start();
+    await until(async () => (await stat(relay).catch(() => null))?.isSocket(), 'Private relay startup');
+    assert.equal((await stat(relay)).mode & 0o777, 0o600);
+    const fresh = await launch();
+    selection.ref = createHash('sha256').update(fresh.attemptId).digest('hex');
+    const alternate = await server.call('login', {username:credentials.username,password:credentials.password}, 200, {});
+    await server.call('agent/monitor', selection, 409, { ...identity, cookie: alternate.cookie });
+    await server.call('agent/monitor', { ...selection, session: 'session:' + randomUUID() }, 409);
+    await server.call('agent/monitor', { ...selection, ref }, 409);
+    const opening = server.call('agent/monitor', selection);
+    await until(async () => (await readFile(opened, 'utf8').catch(() => '')).includes(fresh.attemptId), 'Expected fixture pane reservation');
+    const early = child(['rex-viewer', relay, fresh.attemptId], { REX_BLOCK: block });
+    const open = await opening;
+    await link(early);
+    await early.stop();
+    await pause(150);
+    assert.deepEqual([open.reply.window, open.reply.block], [window, block]);
+    await server.call('agent/monitor', selection);
+    assert.equal(await readFile(opened, 'utf8'), fresh.attemptId + '\n');
+    await server.call('agent/monitor', { ...selection, action: 'resume', window, block: 'block:' + randomUUID() }, 409);
+
+    const viewer = (pane = block) => child(['rex-viewer', relay, fresh.attemptId], { REX_BLOCK: pane });
+    const wrong = viewer('block:' + randomUUID());
+    assert.equal(await wrong.close, 1);
+    assert.equal(wrong.output.stdout, '');
+    function link(view) {
+      return until(() => view.output.stdout.includes(server.url + '/#task/VK-7'), 'Viewer received only the bound task link');
+    }
+    const first = viewer();
+    await link(first);
+    const duplicate = viewer();
+    assert.equal(await duplicate.close, 1);
+    await first.stop();
+    const resumed = await reattach(viewer, view => view.output.stdout.includes(server.url + '/#task/VK-7'),
+      'Reattached viewer did not report the selected task');
+    await server.host.stop();
+    await resumed.close;
+
+    server = await start();
+    await until(async () => {
+      try {
+        return (await server.call('agent/monitor', { ...selection, window, block, action: 'resume' })).reply.status === 'failed';
+      } catch { return false; }
+    }, 'Host restart preserved the viewer binding and interrupted attempt');
+    const archive = join(root, 'fixture.vknative');
+    const restored = join(root, 'restored');
+    run(binary, ['backup', archive], { env: { ...safeEnv, VERITAS_DATA: data } });
+    const portable = await readFile(archive, 'utf8');
+    assert.doesNotMatch(portable, /native_rex_views|native_provider_monitors/);
+    assert.ok(!portable.includes(fresh.attemptId) && !portable.includes(block));
+    run(binary, ['restore', archive, restored], { env: { ...safeEnv, VERITAS_DATA: join(root, 'absent') } });
+    const rows = run('/usr/bin/sqlite3', [
+      '-readonly', join(restored, 'veritas-rust.sqlite'),
+      'SELECT count(*) FROM native_rex_views; SELECT count(*) FROM native_provider_attempts;',
+    ]);
+    assert.equal(rows, '0\n0\n', 'Restored database contains no terminal bindings or private attempts');
+
+    const restarted = viewer();
+    await link(restarted);
+    await writeFile(changed, '');
+    assert.equal(await restarted.close, 0, 'Changed pane closes the attached viewer');
+    await rm(changed);
+    const restoredPane = viewer();
+    await link(restoredPane);
+    await server.call('logout', {});
+    assert.equal(await restoredPane.close, 0, 'Revoked browser closes the attached viewer');
+    assert.equal(await viewer().close, 1, 'Revoked browser cannot reconnect');
+    assert.equal(await readFile(opened, 'utf8'), fresh.attemptId + '\n');
+    console.log('Verified pinned local Rex capability, explicit shell-free viewer, session fences, disconnect, exact reconnect, host restart, backup and restore exclusion, pane drift, and revocation.');
   }
-  const first = viewer();
-  await link(first);
-  const duplicate = viewer();
-  assert.equal(await duplicate.close, 1);
-  await first.stop();
-  await pause(100);
-  const resumed = viewer();
-  await link(resumed);
-  await server.host.stop();
-  await resumed.close;
-
-  server = await start();
-  await until(async () => {
-    try {
-      return (await server.call('agent/monitor', { ...selection, window, block, action: 'resume' })).reply.status === 'failed';
-    } catch { return false; }
-  }, 'Host restart preserved the viewer binding and interrupted attempt');
-  const archive = join(root, 'fixture.vknative');
-  const restored = join(root, 'restored');
-  run(binary, ['backup', archive], { env: { ...safeEnv, VERITAS_DATA: data } });
-  const portable = await readFile(archive, 'utf8');
-  assert.doesNotMatch(portable, /native_rex_views|native_provider_monitors/);
-  assert.ok(!portable.includes(fresh.attemptId) && !portable.includes(block));
-  run(binary, ['restore', archive, restored], { env: { ...safeEnv, VERITAS_DATA: join(root, 'absent') } });
-  const rows = run('/usr/bin/sqlite3', [
-    '-readonly', join(restored, 'veritas-rust.sqlite'),
-    'SELECT count(*) FROM native_rex_views; SELECT count(*) FROM native_provider_attempts;',
-  ]);
-  assert.equal(rows, '0\n0\n', 'Restored database contains no terminal bindings or private attempts');
-
-  const restarted = viewer();
-  await link(restarted);
-  await writeFile(changed, '');
-  assert.equal(await restarted.close, 0, 'Changed pane closes the attached viewer');
-  await rm(changed);
-  const restoredPane = viewer();
-  await link(restoredPane);
-  await server.call('logout', {});
-  assert.equal(await restoredPane.close, 0, 'Revoked browser closes the attached viewer');
-  assert.equal(await viewer().close, 1, 'Revoked browser cannot reconnect');
-  assert.equal(await readFile(opened, 'utf8'), fresh.attemptId + '\n');
-  console.log('Verified pinned local Rex capability, explicit shell-free viewer, session fences, disconnect, exact reconnect, host restart, backup and restore exclusion, pane drift, and revocation.');
 } finally {
   for (const [process, closed] of processes) {
     process.kill('SIGKILL');
     await closed;
   }
   await new Promise((done) => terminal.close(done));
+  if (endpoint.listening) {
+    endpoint.closeAllConnections();
+    await new Promise(done => endpoint.close(done));
+  }
   await rm(root, { recursive: true, force: true });
   await rm(shortRoot, { recursive: true, force: true });
 }

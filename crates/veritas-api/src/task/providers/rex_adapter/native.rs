@@ -343,14 +343,6 @@ fn port(preview: &Preview) -> Option<NonZeroU16> {
     NonZeroU16::new(origin.port_u16()?)
 }
 
-fn state(value: &str) -> rex::State {
-    match value {
-        "running" => rex::State::Working,
-        "completed" => rex::State::Finished,
-        _ => rex::State::Failed,
-    }
-}
-
 fn status_wire(state: rex::State) -> &'static str {
     match state {
         rex::State::Working => "working",
@@ -385,7 +377,7 @@ fn current(view: &storage::RexView, digest: [u8; 32]) -> Local<rex::Current> {
         allowed: true,
         local: true,
         capability: rex::Capability::StatusProtocol,
-        state: state(&view.status),
+        state: super::state(&view.status),
     })
 }
 
@@ -614,6 +606,25 @@ pub async fn run_viewer(socket: &Path, attempt: &str) -> Result<(), &'static str
     result.map_err(|_| "Monitor unavailable. Select the current attempt in VERITAS.")
 }
 
+fn status_frame(line: &str) -> Local<(rex::State, &str)> {
+    let (status, link) = line.split_once(' ').ok_or(())?;
+    let status = rex::State::parse(status).ok_or(())?;
+    let (port, task) = link
+        .strip_prefix("http://127.0.0.1:")
+        .and_then(|suffix| suffix.split_once("/#task/VK-"))
+        .ok_or(())?;
+    let safe_number = |value: &str, limit| {
+        !value.is_empty()
+            && value.len() <= limit
+            && !value.starts_with('0')
+            && value.bytes().all(|byte| byte.is_ascii_digit())
+    };
+    if !safe_number(port, 5) || port.parse::<NonZeroU16>().is_err() || !safe_number(task, 16) {
+        return Err(());
+    }
+    Ok((status, link))
+}
+
 async fn viewer(socket: &Path, attempt: &str) -> Local<()> {
     uuid(attempt).ok_or(())?;
     own_socket(socket, true)?;
@@ -633,29 +644,16 @@ async fn viewer(socket: &Path, attempt: &str) -> Local<()> {
     let mut reader = BufReader::new(stream);
     let rich = io::stdout().is_terminal() && std::env::var("TERM").as_deref() != Ok("dumb");
     let mut last = None;
-    while let Ok(Ok(line)) = timeout(Duration::from_secs(12), read_line(&mut reader, 128)).await {
-        let (status, link) = line.split_once(' ').ok_or(())?;
-        let status = match status {
-            "working" => rex::State::Working,
-            "blocked" => rex::State::Blocked,
-            "permission" => rex::State::Permission,
-            "finished" => rex::State::Finished,
-            "failed" => rex::State::Failed,
-            _ => return Err(()),
+    let result = loop {
+        let Ok(Ok(line)) = timeout(Duration::from_secs(12), read_line(&mut reader, 128)).await
+        else {
+            break Ok(());
         };
-        let (port, task) = link
-            .strip_prefix("http://127.0.0.1:")
-            .and_then(|suffix| suffix.split_once("/#task/VK-"))
-            .ok_or(())?;
-        let safe_number = |value: &str, limit| {
-            !value.is_empty()
-                && value.len() <= limit
-                && !value.starts_with('0')
-                && value.bytes().all(|byte| byte.is_ascii_digit())
+        let Ok((status, link)) = status_frame(&line) else {
+            // The relay sent an invalid frame. Clear any displayed status
+            // before reporting failure, just as when authorization ends.
+            break Err(());
         };
-        if !safe_number(port, 5) || port.parse::<NonZeroU16>().is_err() || !safe_number(task, 16) {
-            return Err(());
-        }
         let mut out = io::stdout().lock();
         if last.is_none() {
             if rich
@@ -684,7 +682,7 @@ async fn viewer(socket: &Path, attempt: &str) -> Local<()> {
             out.flush().map_err(|_| ())?;
             last = Some(status);
         }
-    }
+    };
     if last.is_none() {
         return Err(());
     }
@@ -695,5 +693,5 @@ async fn viewer(socket: &Path, attempt: &str) -> Local<()> {
         );
     }
     println!("{}", rex::report_status(None, rex::Capability::Plain));
-    Ok(())
+    result
 }

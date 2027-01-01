@@ -11,6 +11,7 @@ mod local_worker;
 mod model;
 mod prd;
 mod quorum;
+pub mod reservation;
 mod runs;
 mod workflow;
 
@@ -188,6 +189,23 @@ fn grant(tx: &Connection, id: Uuid) -> Result<Grant, TaskError> {
     })
 }
 
+fn public_grant(tx: &Connection, id: Uuid) -> Result<Grant, TaskError> {
+    let grant = grant(tx, id)?;
+    if reservation::internal(&grant.policy) {
+        return Err(conflict("Connection unavailable."));
+    }
+    Ok(grant)
+}
+
+fn create_grant(tx: &Connection, policy: &Policy) -> Result<Grant, TaskError> {
+    let id = Uuid::new_v4();
+    tx.execute(
+        "INSERT INTO preview_connection_grants(id,workspace,policy,state,generation) VALUES(?1,?2,?3,'paused',1)",
+        params![id.to_string(), workspace(tx)?, json!(policy).to_string()],
+    )?;
+    grant(tx, id)
+}
+
 fn grant_status(tx: &Connection, grant: &Grant) -> Result<Value, TaskError> {
     let mut value = json!(&grant.policy);
     value["grantId"] = json!(grant.id);
@@ -250,6 +268,7 @@ impl Store {
                 tx.execute("UPDATE preview_connection_control SET paused=?1", [paused])?;
                 if paused {
                     runs::stop_workers(&tx, None)?;
+                    reservation::interrupt(&tx, None)?;
                 }
                 json!({ "paused":paused, "active": active(&tx, None)? })
             }
@@ -285,16 +304,12 @@ impl Store {
                 if project(&board, safe_number(&policy.project)?).is_none() {
                     return Err(TaskError::InvalidInput("Select an active project."));
                 }
-                let grant_id = Uuid::new_v4();
-                tx.execute(
-                    "INSERT INTO preview_connection_grants(id,workspace,policy,state,generation) VALUES(?1,?2,?3,'paused',1)",
-                    params![grant_id.to_string(), workspace(&tx)?, json!(policy).to_string()],
-                )?;
-                grant_status(&tx, &grant(&tx, grant_id)?)?
+                let created = create_grant(&tx, &policy)?;
+                grant_status(&tx, &created)?
             }
             "inspect" | "pause" | "resume" | "revoke" | "rotate" => {
                 let grant_id = id(&input, "grantId")?;
-                let existing = grant(&tx, grant_id)?;
+                let existing = public_grant(&tx, grant_id)?;
                 if command != "inspect" {
                     if matches!(command, "resume" | "rotate")
                         && existing.policy.action == "demo.record"
@@ -349,7 +364,12 @@ impl Store {
                     item["fields"].clone()
                 }
             }
-            "resend" => events::resend(&tx, &grant(&tx, id(&input, "grantId")?)?, &input, now)?,
+            "resend" => events::resend(
+                &tx,
+                &public_grant(&tx, id(&input, "grantId")?)?,
+                &input,
+                now,
+            )?,
             "requests" => runs::requests(&tx, id(&input, "grantId")?, page_before(&input)?)?,
             "approvals" => runs::approvals(&tx, &input, actor.id, now)?,
             "preview" | "accept" | "reject" | "return" | "cancel" | "reconcile" => {
@@ -485,7 +505,7 @@ impl Store {
             other => other,
         })?;
         expire(&tx, now)?;
-        let grant = grant(&tx, identity.grant)?;
+        let grant = public_grant(&tx, identity.grant)?;
         let command = input["command"].as_str().ok_or(INVALID)?;
         let testing = command == "testReceipt";
         let state_matches = if testing {
@@ -548,7 +568,8 @@ impl Store {
 
 fn list(tx: &Transaction<'_>, before: i64) -> Result<Value, TaskError> {
     let mut query = tx.prepare(
-        "SELECT seq,id FROM preview_connection_grants WHERE seq<?1 ORDER BY seq DESC LIMIT 26",
+        "SELECT seq,id FROM preview_connection_grants WHERE seq<?1
+           AND json_extract(policy,'$.trustedReviewV1') IS NOT 1 ORDER BY seq DESC LIMIT 26",
     )?;
     let rows = query
         .query_map([before], |row| {

@@ -695,3 +695,33 @@ fn rex_reconnect_is_read_only_and_revalidates_the_exact_current_pane() {
         );
     }
 }
+
+#[test]
+fn rex_status_matches_frozen_provider_trace() {
+    let events = [
+        "working",
+        "blocked",
+        "permission",
+        "finished",
+        "failed",
+        "\x1b]fictional\n",
+    ]
+    .map(|value| {
+        let state = rex::State::parse(value);
+        json!({
+            "operation": if state.is_some() {value} else {"unsupported state"},
+            "status": rex::report_status(state, rex::Capability::Plain),
+            "programStatus": rex::report_status(state, rex::Capability::StatusProtocol)
+        })
+    });
+    let observed = json!({"source":"issue:1919","surface":"provider","scenario":"rex-sanitized-status","events":events});
+    let frozen: Vec<Value> =
+        serde_json::from_str(include_str!("../../../docs/v7/rust/reference/traces.json")).unwrap();
+    assert_eq!(
+        Some(&observed),
+        frozen
+            .iter()
+            .find(|row| row["scenario"] == "rex-sanitized-status")
+    );
+    println!("CANDIDATE_REX_TRACE {observed}");
+}

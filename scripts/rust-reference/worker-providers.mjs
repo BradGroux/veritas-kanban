@@ -12,7 +12,7 @@ const edited = 'module.exports = (price, quantity) => price * quantity;\n';
 // The coding provider is an injected function, using a temporary Git repository.
 // Git has a fixed fixture clock. Keep the patch and test exit code, but leave out
 // temp paths, test timings and the prompt. Test names are retained as observations.
-async function codingProvider(dir) {
+export async function codingProvider(dir) {
   await writeFile(join(dir, 'price.cjs'), original);
   await writeFile(join(dir, 'price.test.cjs'), `
     const test = require('node:test');

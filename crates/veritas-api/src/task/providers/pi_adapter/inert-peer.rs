@@ -1,4 +1,4 @@
-// Compiled only by verify-pi-executable.mjs. Exercises the admitted pipe
+// Compiled only by Pi fixtures. Exercises the admitted pipe
 // without loading a model, touching any actual credentials or starting tools.
 use std::{
     env, fs,
@@ -33,6 +33,10 @@ fn main() {
     fs::remove_file("scratch-only").unwrap();
     let args: Vec<_> = env::args().skip(1).collect();
     if args == ["--version"] {
+        if option_env!("VK_PI_FIXTURE_SLOW_PROBE").is_some() {
+            fs::write("version-probe", "fixture").unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
         emit(option_env!("VK_PI_FIXTURE_VERSION").unwrap_or("1.12.0"));
         return;
     }
@@ -73,7 +77,13 @@ fn main() {
             "get_available_models" => r#"{"models":[{"provider":"local","id":"fixture-native-pi"}]}"#,
             _ => panic!("unexpected fixture packet"),
         };
-        emit(&format!(r#"{{"type":"response","command":"{command}","id":"{id}","success":true,"data":{data}}}"#));
+        let mode = option_env!("VK_PI_FIXTURE_DISCOVERY");
+        if mode == Some("hang") {
+            std::thread::sleep(std::time::Duration::from_secs(300));
+            return false;
+        }
+        let response_id = if mode == Some("bad-id") { "invalid" } else { id };
+        emit(&format!(r#"{{"type":"response","command":"{command}","id":"{response_id}","success":true,"data":{data}}}"#));
         false
     }) else { return; };
     assert!(prompt.contains("Fictional reviewed Pi"));
@@ -92,10 +102,28 @@ fn main() {
     emit(&format!(
         r#"{{"type":"response","command":"prompt","id":"{correlation}","success":true,"data":{{"disposition":"started"}}}}"#
     ));
+    if prompt.contains("ignore-host-loss") {
+        fs::write("peer-id", std::process::id().to_string()).unwrap();
+    }
     emit(r#"{"type":"agent_start"}"#);
     emit(
         r#"{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"Fictional partial Pi text"}}"#,
     );
+    if prompt.contains("ignore-host-loss") {
+        // Deliberately ignore stdin EOF after a host crash.
+        std::thread::sleep(std::time::Duration::from_secs(10));
+        return;
+    }
+    if prompt.contains("transport-exit") {
+        std::process::exit(7);
+    }
+    if prompt.contains("hold-review") {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !Path::new("release-review").is_file() {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
     if prompt.contains("oversize-frame") {
         emit(&"x".repeat(131_073));
         return;
@@ -137,6 +165,13 @@ fn main() {
         return;
     }
     emit(r#"{"type":"agent_settled","aborted":false}"#);
+    if prompt.contains("stall-for-stop-ignore") {
+        // Record only that the inert peer wrote the late frame. The host
+        // can discard it while the stopped peer still has an open pipe.
+        fs::write("late-frame-emitted", "fixture").unwrap();
+        // Force the host to escalate after the late successful result.
+        std::thread::sleep(std::time::Duration::from_secs(300));
+    }
     if prompt.contains("trailing-frame") {
         emit("unframed trailing output");
     }

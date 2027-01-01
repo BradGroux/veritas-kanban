@@ -14,6 +14,14 @@ The preview exposes the existing local reader, Owner, Caller, subscriber and bri
 - A task agent can be assigned only by a reviewed Caller request pinned to an enrolled adapter. The write transaction checks the exact approved receipt, grant generation and current project limits. Browser saves remain outside this scope. Assigning the route does not launch the agent.
 - Caller workflow approval creates a task with the exact owner-pinned checklist and procedure snapshot. Template inputs, tools and agent procedures are excluded. The scheduling engine uses separate workflow routes.
 
+## Installed review adapters
+
+An installed adapter can use the [Rust reservation API](../../../../veritas-storage/src/task/connections/reservation.rs) to reserve a request and an estimated cost together. Only the trusted host supplies the estimate. A reservation records a ceiling. It never charges an account or starts a provider. Public Caller grants still require a zero spending limit. Public commands cannot list or manage individual internal grants. The workspace-wide pause includes their active work and the aggregate count can include it. Pausing also marks running checklist results uncertain. A quick resume cannot revive a stopped attempt.
+
+The owner creates the grant paused. The adapter must supply its workspace, caller, current grant generation and owner session. Starting a queued request issues one attempt ID. A late result, lost lease or interrupted operation can leave an uncertain receipt. Check the original effect before resolving it. Retrying the same input retrieves its existing receipt while the grant is active. A changed input requires a new key.
+
+The current owner and adapter can inspect a single receipt or page through the grant’s history even after a pause, expiry or revocation. These reads cannot start work. To resolve a workspace task, verify the original mutation and its journal entry. Only a trusted operator can attest to an effect in an external system.
+
 ## Reproduce
 
 Run these checks from the repository root after installing the standalone test dependencies.

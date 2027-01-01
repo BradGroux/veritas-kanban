@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +10,10 @@ const { chromium } = require('playwright');
 
 // Use a fixed export. Retain actual dependency numbers and exceptions. Exclude
 // binary contents, browser profile identifiers and machine-specific quota values.
-function migration() {
+// When Playwright evaluates this function on the candidate page, load the
+// migration code served by that executable. Node supplies its own module.
+export async function migration(helpers) {
+  const { capacity, planMigration, reconciliation } = helpers ?? await import('/migrate.js');
   const board = { projects: ['Personal'], types: ['Work'], order: [0], tasks: [] };
   function task(id, details = {}) {
     const row = { id: 'task_' + id, title: 'Pack ' + id, project: 'Shop', priority: 'high',
@@ -27,7 +29,7 @@ function migration() {
       events.push({ action, status: error.message });
       return;
     }
-    assert.fail(action + ' unexpectedly succeeded');
+    throw Error(action + ' unexpectedly succeeded');
   };
   reject('partial export', () => planMigration(board, source.slice(0, -1)));
   reject('missing dependency', () => planMigration(board, JSON.stringify(input.slice(0, 1))));
@@ -43,7 +45,7 @@ function migration() {
   return { source: 'issue:2168', surface: 'migration', scenario: 'legacy-preview-reconciliation', events };
 }
 
-async function products(page) {
+export async function products(page) {
   return page.evaluate(async () => {
     const { generate } = await import('/guide-draft.js');
     const { openRecordingStore } = await import('/recording-store.js');
@@ -84,7 +86,7 @@ export async function capture() {
   const workspace = await mkdtemp(join(tmpdir(), 'veritas-product-'));
   let host, browser;
   try {
-    const preview = migration();
+    const preview = await migration({ capacity, planMigration, reconciliation });
     host = await startFixture(workspace);
     browser = await chromium.launch({ channel: 'chrome' });
     const page = await browser.newPage();

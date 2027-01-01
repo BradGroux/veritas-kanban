@@ -3,6 +3,7 @@
 use super::*;
 use veritas_worker::providers::pi;
 pub(super) mod native;
+mod native_scratch;
 
 pub(super) const MODEL: &str = "fixture-pi";
 

@@ -30,6 +30,13 @@ const HELP: &str = "Usage: vk serve [--data DIRECTORY] [--port PORT] [--task-pre
 
 fn main() -> ExitCode {
     let mut arguments: Vec<_> = env::args_os().skip(1).collect();
+    if matches!(arguments.as_slice(), [command] if command == "__pi-peer") {
+        return if veritas_api::supervise_pi_peer() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
     if arguments.first().is_some_and(|arg| arg == "operator") {
         arguments.remove(0);
         if !matches!(
@@ -110,7 +117,10 @@ fn main() -> ExitCode {
             .map_err(|_| "Runtime unavailable.")
             .and_then(|runtime| {
                 let attempt = attempt.to_str().ok_or("Invalid viewer attempt.")?;
-                runtime.block_on(veritas_api::run_rex_viewer(std::path::Path::new(socket), attempt))
+                runtime.block_on(veritas_api::run_rex_viewer(
+                    std::path::Path::new(socket),
+                    attempt,
+                ))
             }),
         [command, flags @ ..] if command == "serve" => {
             config::parse(flags, |name| env::var_os(name)).and_then(start)

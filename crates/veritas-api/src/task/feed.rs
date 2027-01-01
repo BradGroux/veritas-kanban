@@ -161,7 +161,7 @@ mod tests {
         let (commits, _) = watch::channel(());
         let preview = Preview {
             connections: Default::default(),
-            providers: crate::task::providers::Service::from_environment(),
+            providers: crate::task::providers::Service::from_environment(store.data_directory()),
             origin: "http://127.0.0.1:7030".to_owned(),
             team_origin: None,
             store: store.clone(),

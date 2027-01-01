@@ -484,6 +484,7 @@ impl Store {
                 pane
             }
         };
+        let status = rex::monitor_status(&tx, &attempt, status)?;
         let monitor = Monitor {
             attempt: read_uuid(attempt)?,
             window,

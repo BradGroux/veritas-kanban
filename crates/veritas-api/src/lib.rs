@@ -12,6 +12,7 @@ pub fn demo_asset_revision() -> &'static str {
 mod legacy;
 mod task;
 pub use task::run_rex_viewer;
+pub use task::supervise_pi_peer;
 
 /// Read the host configuration. The command never changes network settings.
 pub async fn tailnet_status(port: u16) -> &'static str {

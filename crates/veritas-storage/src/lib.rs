@@ -80,6 +80,11 @@ impl Store {
         Ok(store)
     }
 
+    /// Canonical directory of this verified store.
+    pub fn data_directory(&self) -> &Path {
+        &self.directory
+    }
+
     pub fn health(&self) -> Result<(), Error> {
         validate_directory(&self.directory)?;
         reject_legacy(&self.directory)?;

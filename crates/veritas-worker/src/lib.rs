@@ -229,6 +229,20 @@ pub async fn run_reviewed_checklist(
     deadline: i64,
     cancel: impl std::future::Future<Output = ()>,
 ) -> Option<String> {
+    let mut command = Command::new(PYTHON);
+    command
+        .args(["-I", "-S", "-c", CHECKLIST_ADAPTER])
+        .env_clear();
+    run_checklist_command(command, attempt, input, deadline, cancel).await
+}
+
+async fn run_checklist_command(
+    mut command: Command,
+    attempt: Uuid,
+    input: Input,
+    deadline: i64,
+    cancel: impl std::future::Future<Output = ()>,
+) -> Option<String> {
     if !(1..=MAX_INPUT_UNITS).contains(&input.text.encode_utf16().count()) {
         return None;
     }
@@ -236,9 +250,7 @@ pub async fn run_reviewed_checklist(
     if time_left == 0 {
         return None;
     }
-    let mut child = Command::new(PYTHON)
-        .args(["-I", "-S", "-c", CHECKLIST_ADAPTER])
-        .env_clear()
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -423,3 +435,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod candidate_checklist;

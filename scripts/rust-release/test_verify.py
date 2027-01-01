@@ -139,6 +139,31 @@ class CandidateEvidence(unittest.TestCase):
             {**item, "result": "pass", "evidence": "Synthetic test fixture"} for item in findings]}
         self.docs = self.root / "documentation.json"
         documentation = {"file": self.docs.name, "sha256": write_json(self.docs, self.findings)}
+        target = "aarch64-apple-darwin"
+        package = inspect_archive(self.root / f"{target}.tar.gz", target, REVISION, dict)
+        debug = {}
+        for name in ("debugBinary", "personalAsset"):
+            file = self.root / name
+            file.write_text(f"Synthetic {name}")
+            debug[name] = {"revision": REVISION, "file": name, "sha256": content_digest(file)}
+        self.bundle = json.loads(subprocess.check_output([
+            "node", "--input-type=module", "--eval", """
+            import { readFileSync } from 'node:fs';
+            import { candidatePlan, candidateReceipt } from './scripts/rust-reference/candidate-reconcile.mjs';
+            import { nativeContract } from './scripts/rust-reference/candidate-contract.mjs';
+            const read = name => readFileSync('docs/v7/rust/reference/' + name + '.json');
+            const frozen = read('traces');
+            const plan = candidatePlan(read('catalog'), frozen);
+            const [revision, binarySha256, debugBinarySha256, personalAssetSha256] = process.argv.slice(1);
+            const base = { revision, binarySha256 };
+            const candidate = { ...base, mac: {debugBinarySha256, personalAssetSha256} };
+            const receipts = JSON.parse(frozen).map((row, i) => candidateReceipt(plan,
+              row.surface === 'mac' ? candidate : base, plan.scenarios[i].producer.path,
+              [nativeContract(row).expected]));
+            console.log(JSON.stringify({candidate, receipts}));
+            """, REVISION, package["binarySha256"], debug["debugBinary"]["sha256"], debug["personalAsset"]["sha256"]], cwd=ROOT))
+        self.traces = self.root / "traces.json"
+        traces = {**debug, "file": self.traces.name, "target": target, "sha256": write_json(self.traces, self.bundle)}
         self.rows = []
         bindings = {}
         both = {"issue:2625/rust:2", "issue:2625/rust:3", "issue:2630/rust:2"}
@@ -159,6 +184,8 @@ class CandidateEvidence(unittest.TestCase):
                              "observed": "One result", "gaps": []}
                 if key in both and index < 2:
                     assertion["macSha256"] = mac["sha256"]
+                if key == "issue:2630/rust:2":
+                    assertion["tracesSha256"] = traces["sha256"]
                 if key in DOCUMENT_CHECKS:
                     assertion["documentationSha256"] = documentation["sha256"]
                 report[key] = assertion
@@ -184,7 +211,7 @@ class CandidateEvidence(unittest.TestCase):
                 event["proof"] = receipt
         self.valid = {
             "schema": 1, "repository": REPO, "milestone": 24, "revision": REVISION,
-            "mac": mac, "documentation": documentation, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
+            "mac": mac, "documentation": documentation, "traces": traces, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
         }
         self.key = self.rows[0]["id"]
 
@@ -247,6 +274,29 @@ class CandidateEvidence(unittest.TestCase):
                 change(fixture)
                 with self.assertRaisesRegex(ValueError, reason):
                     self.verify(fixture)
+
+    def test_candidate_traces_require_matching_package_and_every_observation(self):
+        binding = self.valid.pop("traces")
+        with self.assertRaisesRegex(ValueError, "Missing candidate trace bundle"):
+            self.verify(self.valid)
+        self.valid["traces"] = binding
+        for label, alter in [
+            ("missing", lambda b: b["receipts"].pop()),
+            ("duplicate", lambda b: b["receipts"].append(b["receipts"][0])),
+            ("other Mac", lambda b: b["candidate"]["mac"].update(debugBinarySha256="0" * 64)),
+            ("other binary", lambda b: b["candidate"].update(binarySha256="0" * 64)),
+            ("changed", lambda b: b["receipts"][0]["traces"][0]["events"][0].update(status=0)),
+        ]:
+            with self.subTest(label=label):
+                bundle = copy.deepcopy(self.bundle)
+                alter(bundle)
+                binding["sha256"] = write_json(self.traces, bundle)
+                with self.assertRaisesRegex(ValueError, "Invalid or incomplete candidate traces"):
+                    self.verify(self.valid)
+        self.bundle["receipts"].reverse()
+        binding["sha256"] = write_json(self.traces, self.bundle)
+        with self.assertRaisesRegex(ValueError, "disconnected candidate traces"):
+            self.verify(self.valid)
 
     def test_documentation_must_cover_exact_inventory_and_channels(self):
         self.valid.pop("documentation")

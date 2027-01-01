@@ -40,6 +40,19 @@ pub enum State {
     Failed,
 }
 
+impl State {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "working" => Some(Self::Working),
+            "blocked" => Some(Self::Blocked),
+            "permission" => Some(Self::Permission),
+            "finished" => Some(Self::Finished),
+            "failed" => Some(Self::Failed),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Capability {
     Missing,

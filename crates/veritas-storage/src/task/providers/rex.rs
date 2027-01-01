@@ -23,6 +23,30 @@ pub struct RexView {
     pub status: String,
 }
 
+// Derive the viewer label without changing the durable queue receipt.
+// Recheck the live approval policy on every poll, including after reconnect.
+pub(super) fn monitor_status(db: &Connection, attempt: &str, status: String) -> Result<String> {
+    if status != "queued" {
+        return Ok(status);
+    }
+    let needs_approval: bool = db
+        .query_row(
+            "SELECT COALESCE(c.approve,0)=1 AND q.approved=0
+        FROM native_provider_attempts p JOIN native_provider_pending q USING(request)
+        LEFT JOIN native_provider_controls c ON c.workspace=p.workspace WHERE p.attempt=?1",
+            [attempt],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or(UNAVAILABLE)?;
+    Ok(if needs_approval {
+        "permission"
+    } else {
+        "blocked"
+    }
+    .into())
+}
+
 fn read(tx: &rusqlite::Transaction<'_>, attempt: Uuid, now: i64) -> Result<RexView> {
     let row = tx
         .query_row(
@@ -70,7 +94,7 @@ fn read(tx: &rusqlite::Transaction<'_>, attempt: Uuid, now: i64) -> Result<RexVi
         terminal: read_uuid(terminal)?,
         checkout,
         pane,
-        status,
+        status: monitor_status(tx, &attempt.to_string(), status)?,
     })
 }
 

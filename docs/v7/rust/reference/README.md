@@ -33,6 +33,36 @@ Check the candidate's own observed output against the frozen contract. The Node 
 
 Each trace contains the source ID, surface, scenario and ordered events. Every event includes an observed status. The adapters select fields before serialization and compare generated identities by equality or round trip. They omit credentials, private paths, ports, signing material and payloads outside the fixture. Clock-dependent values use fixed inputs or declared time comparisons. The comparator never sorts events, rewrites errors or masks arbitrary differences. A missing source, changed prerequisite, missing criterion, reordered event or changed status must identify its source. Review the actual result even when it matches an earlier limitation.
 
+## Compare a Rust candidate
+
+Use a clean checkout, the locked Rust toolchain and cached dependencies. Use the packaged Mac CLI built with the matching Personal WebAssembly module. The Pi fixture needs the actual Rust compiler path from the pinned toolchain. Prepare the matching Rust-enabled Mac debug executable and its Personal HTML asset. Set `vk`, `debug` and `personal` to their absolute paths. Set `evidence` to a new private directory outside the checkout. Run these commands from the repository root.
+
+```sh
+set -eu
+umask 077
+rev=$(git rev-parse HEAD)
+export VERITAS_FIXTURE_RUSTC="$(rustup which rustc)"
+runner=scripts/rust-reference/candidate-reconcile.mjs
+node "$runner" inventory >"$evidence/plan.json"
+mkdir -m 700 "$evidence/rows"
+for group in invitation board recovery dispatcher workflow team webhook cli caller automation \
+  products browser coding reservation workers rex terminal pi
+do
+  node "$runner" "capture-$group" "$rev" "$vk" "$evidence/rows/$group.json"
+done
+node "$runner" capture-mac "$rev" "$vk" "$evidence/rows/mac.json" "$debug" "$personal"
+node "$runner" verify "$rev" "$vk" --mac "$debug" "$personal" "$evidence"/rows/*.json >"$evidence/result.json"
+node "$runner" bundle "$rev" "$vk" --mac "$debug" "$personal" "$evidence"/rows/*.json >"$evidence/traces.json"
+```
+
+The inventory names the check files and the collector for every scenario. Verification exits unsuccessfully for any missing collector or receipt. It rejects duplicate scenarios, mixed revisions, changed executables and changed observations. Keep build records separately. File hashes bind receipts to bytes but cannot establish which revision produced a binary.
+
+The reservation, worker and Rex status fixtures call the Rust libraries directly, as the original fixtures did with JavaScript. Each runs one named Cargo test and checks its complete event list. The coding fixture runs the optional JavaScript Mac action for its original 15 events, including cancellation. Four additional Rust observations cover preflight and durable review with the same patches. The native operator’s cancellation test runs separately. The browser fixtures load the native service’s own modules. The workflow preview checks changed roles and repeated approval in the browser before accepted commands reach WebAssembly. The Mac fixture uses a disposable debug identity. Keep transport tests and installed package reviews separate.
+
+A result of `matched` means the entire frozen sequence matched. A result of `native-contract` identifies a deliberate difference and checks the complete native sequence instead. The [comparison rules](../../../../scripts/rust-reference/candidate-contract.mjs) preserve the originals and specify the expected changes separately. These include the native archive format and added inventory counts, the revision advance after restore, the explicit loopback transport flag, clean exit after SIGTERM and the private session file instruction. The Rex viewer uses the internal `rex-viewer` command. It refuses a denied initial connection with exit 1 and no task output. The original fixture changed a running attempt to a simulated permission state. The native tests keep the running attempt intact and exercise permission separately with a real held request.
+
+The [Pi comparison](../../../../scripts/rust-reference/candidate-pi-contract.mjs) checks the pinned native executable, the attempt journal and receipt reads after settlement. A receipt read cannot attach to a live process or run the prompt again. The two Pi fixtures and the Rex viewer add 12 observations. Review all 352 candidate events across 43 scenarios against the 336 original events and the declared differences. Keep the private bundle with the [release evidence](../release/README.md).
+
 ## Evidence limits
 
 The source register includes every earlier item. Reference traces exercise the migration boundaries and do not replace the original tests. Keep the complete role and route matrices, migration inventories, native link matrix, accessibility and phone checks, both signed distributions, recipient installations, approved provider trials, capacity tiers and media verification in the integrated release plan. The release stays on hold under [#2211](https://github.com/BradGroux/veritas-kanban/issues/2211).

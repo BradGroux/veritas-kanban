@@ -548,6 +548,11 @@ mod tests {
             true
         );
         let (request, attempt) = queue(&db, &claim, &engines[0], None);
+        let monitor = || {
+            crate::task::providers::rex::monitor_status(&db, &attempt.to_string(), "queued".into())
+                .unwrap()
+        };
+        assert_eq!(monitor(), "permission");
         let (_, foreign_task) = queue(&db, &claim, &engines[0], Some(137));
         db.execute(
             "INSERT INTO preview_sessions(digest,id,actor,credential,idle,expires,client)
@@ -589,6 +594,7 @@ mod tests {
         let approved = store
             .provider_controls(&claim, &selected, &engines)
             .unwrap();
+        assert_eq!(monitor(), "blocked");
         assert_eq!(approved["waiting"][0]["approved"], true);
         assert_eq!(
             store.provider_controls(&claim, &selected, &engines),

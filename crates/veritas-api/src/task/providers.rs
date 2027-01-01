@@ -9,6 +9,7 @@ mod queue;
 pub(super) use queue::start as start_queue;
 mod rex_adapter;
 use super::*;
+pub use pi_adapter::native::supervise_pi_peer;
 pub use rex_adapter::native::run_viewer as run_rex_viewer;
 pub(super) use rex_adapter::native::start as start_rex;
 use serde::{Deserialize, Serialize};
@@ -120,7 +121,7 @@ impl Service {
         self.connections.forget(actor, session);
     }
 
-    pub(super) fn from_environment() -> Self {
+    pub(super) fn from_environment(data: &std::path::Path) -> Self {
         let fixture_enabled = std::env::var("VERITAS_SYNTHETIC_CHAT").as_deref() == Ok("1");
         let mode = std::env::var("VERITAS_SYNTHETIC_CHAT_MODE").unwrap_or_default();
         let fixture_limit = match std::env::var("VERITAS_SYNTHETIC_CHAT_MONTHLY_REQUESTS") {
@@ -148,7 +149,7 @@ impl Service {
         service.pi_mode = pi_adapter::ProbeMode::from_environment(service.fixture.is_some());
         service.native_pi_configured = std::env::var("VERITAS_NATIVE_PI").as_deref() == Ok("1");
         if service.native_pi_configured {
-            service.native_pi = pi_adapter::native::Native::from_environment();
+            service.native_pi = pi_adapter::native::Native::from_environment(data);
         }
         service.native_rex = rex_adapter::native::Host::configured().map(Arc::new);
         service.rex_fixture = std::env::var("VERITAS_SYNTHETIC_REX").as_deref() == Ok("1");

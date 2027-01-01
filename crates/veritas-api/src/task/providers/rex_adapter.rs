@@ -5,6 +5,16 @@ use super::*;
 use std::{collections::BTreeMap, num::NonZeroU16, sync::Mutex};
 use veritas_worker::providers::rex;
 
+fn state(value: &str) -> rex::State {
+    match value {
+        "permission" => rex::State::Permission,
+        "blocked" => rex::State::Blocked,
+        "running" => rex::State::Working,
+        "completed" => rex::State::Finished,
+        _ => rex::State::Failed,
+    }
+}
+
 const UNAVAILABLE_VIEW: ApiError = ApiError(
     StatusCode::CONFLICT,
     "Viewer unavailable. Check the Rex session and current attempt.",
@@ -185,11 +195,7 @@ pub(super) async fn monitor(
         allowed: true,
         local: true,
         capability: rex::Capability::StatusProtocol,
-        state: match view.status.as_str() {
-            "running" => rex::State::Working,
-            "completed" => rex::State::Finished,
-            _ => rex::State::Failed,
-        },
+        state: state(&view.status),
     };
     let port = preview
         .origin

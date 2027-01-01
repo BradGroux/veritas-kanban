@@ -1,10 +1,11 @@
 //! One reviewed executable per process. The browser supplies task context
 //! only. Configuration, executable pin and isolation policy are host-owned.
-use super::*;
+use super::{native_scratch::Runtime, *};
 use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     os::unix::fs::{OpenOptionsExt, PermissionsExt},
+    os::unix::{io::OwnedFd, net::UnixStream},
     path::{Path, PathBuf},
     process::Stdio,
     sync::RwLock,
@@ -49,10 +50,11 @@ pub(in crate::task::providers) struct Native {
     pin: String,
     model: String,
     loopback_port: Option<u16>,
+    runtime: Arc<Runtime>,
     // Keep the current immutable selection while a harmless probe is running.
     // An unsuccessful probe clears it when the attempt ends.
     ready: RwLock<Option<Qualification>>,
-    probing: AsyncMutex<()>,
+    probing: AsyncMutex<Option<watch::Receiver<Option<Value>>>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -79,7 +81,7 @@ impl From<pi::CapabilityError> for Failure {
 }
 
 impl Native {
-    pub(in crate::task::providers) fn from_environment() -> Option<Arc<Self>> {
+    pub(in crate::task::providers) fn from_environment(data: &Path) -> Option<Arc<Self>> {
         if !cfg!(target_os = "macos") || rustix::process::geteuid().is_root() {
             return None;
         }
@@ -109,8 +111,9 @@ impl Native {
             pin,
             model,
             loopback_port,
+            runtime: Arc::new(Runtime::open(data).ok()?),
             ready: RwLock::new(None),
-            probing: AsyncMutex::new(()),
+            probing: AsyncMutex::new(None),
         }))
     }
 
@@ -123,20 +126,47 @@ impl Native {
         let pin = self.pin.clone();
         let model = self.model.clone();
         let port = self.loopback_port;
+        let runtime = self.runtime.clone();
         timeout(
             SETUP_TIMEOUT,
-            tokio::task::spawn_blocking(move || Scratch::new(&executable, &pin, &model, port)),
+            tokio::task::spawn_blocking(move || {
+                Scratch::new(&executable, &pin, &model, port, runtime.path())
+            }),
         )
         .await
         .map_err(|_| Failure::Timeout)?
         .map_err(|_| Failure::Unavailable)?
     }
 
-    pub(in crate::task::providers) async fn probe(&self) -> Value {
-        let Ok(_lock) = self.probing.try_lock() else {
-            return json!({"enabled":false,"executable":"found","version":null,"protocol":"busy",
-                "model":"unchecked","policy":"checking","synthetic":false});
+    pub(in crate::task::providers) async fn probe(self: &Arc<Self>) -> Value {
+        let mut receiver = {
+            let mut active = self.probing.lock().await;
+            if let Some(receiver) = active.as_ref().filter(|probe| probe.has_changed().is_ok()) {
+                receiver.clone()
+            } else {
+                let (sender, receiver) = watch::channel(None);
+                *active = Some(receiver.clone());
+                let adapter = Arc::clone(self);
+                tokio::spawn(async move {
+                    // The measurement belongs to the installation and outlives a
+                    // disconnected browser. Each route caller rechecks its session.
+                    let result = adapter.probe_once().await;
+                    let mut active = adapter.probing.lock().await;
+                    sender.send_replace(Some(result));
+                    *active = None;
+                });
+                receiver
+            }
         };
+        match receiver.wait_for(Option::is_some).await {
+            Ok(result) => result
+                .clone()
+                .unwrap_or_else(|| failure_report(None, Failure::Unavailable)),
+            Err(_) => failure_report(None, Failure::Unavailable),
+        }
+    }
+
+    async fn probe_once(&self) -> Value {
         let measured = self.measure().await;
         let Ok(mut ready) = self.ready.write() else {
             return failure_report(None, Failure::Unavailable);
@@ -404,13 +434,18 @@ async fn stream(
 
 struct Scratch {
     _directory: tempfile::TempDir,
-    runtime: PathBuf,
     home: PathBuf,
-    profile: PathBuf,
+    pin: String,
 }
 
 impl Scratch {
-    fn new(executable: &Path, pin: &str, model: &str, port: Option<u16>) -> Result<Self, Failure> {
+    fn new(
+        executable: &Path,
+        pin: &str,
+        model: &str,
+        port: Option<u16>,
+        root: &Path,
+    ) -> Result<Self, Failure> {
         if !Path::new(SANDBOX).is_file() {
             return Err(Failure::Missing);
         }
@@ -453,7 +488,7 @@ impl Scratch {
         }
         let directory = tempfile::Builder::new()
             .prefix("vk-pi-")
-            .tempdir()
+            .tempdir_in(root)
             .map_err(|_| Failure::Unavailable)?;
         let path = directory
             .path()
@@ -486,72 +521,51 @@ impl Scratch {
         }
         Ok(Self {
             _directory: directory,
-            runtime,
             home,
-            profile,
+            pin: pin.to_owned(),
         })
     }
 
-    fn launch(&self, args: &[&str], port: Option<u16>) -> Result<Peer, Failure> {
-        let executable = quoted(&self.runtime)?;
-        let home = quoted(&self.home)?;
-        // An unqualified file-read denial also stops Darwin loader activity.
-        // Restrict regular-file data and executable mappings while leaving
-        // the directory metadata that the runtime needs.
-        let readable = format!(
-            r#"(literal {executable}) (subpath {home}) (subpath "/System/Library") (subpath "/usr/lib") (subpath "/usr/share") (literal "/dev/null") (literal "/dev/urandom") (literal "/dev/random")"#
-        );
-        let base = format!(
-            r#"(version 1)
-(allow default)
-(deny network* process-fork process-exec process-info* file-write* mach-lookup ipc-posix* signal)
-(allow process-exec (literal {executable}))
-(deny file-read-data (require-all (vnode-type REGULAR-FILE) (require-not (require-any {readable}))))
-(deny file-map-executable)
-(allow file-map-executable (literal {executable}) (subpath "/System/Library") (subpath "/usr/lib"))
-(allow file-write* (subpath {home}))
-"#
-        );
-        let policy = if let Some(port) = port {
-            format!(r#"{base}(allow network-outbound (remote ip "localhost:{port}"))"#)
-        } else {
-            base
-        };
-        let mut child = Command::new(SANDBOX)
-            .args(["-p", &policy])
-            .arg(&self.runtime)
-            .args(args)
+    fn launch(&self, model: Option<&str>, port: Option<u16>) -> Result<Peer, Failure> {
+        // The host alone holds this socket. Closing it, even on SIGKILL,
+        // tells the supervisor to reap its own child without any PID file.
+        let (mut lease, control) = UnixStream::pair().map_err(|_| Failure::Unavailable)?;
+        control
+            .set_nonblocking(true)
+            .map_err(|_| Failure::Unavailable)?;
+        lease.write_all(b"P").map_err(|_| Failure::Unavailable)?;
+        let mut command = Command::new(std::env::current_exe().map_err(|_| Failure::Unavailable)?);
+        command
+            .arg("__pi-peer")
             .current_dir(&self.home)
             .env_clear()
-            .env("HOME", &self.home)
-            .env("TMPDIR", &self.home)
-            .env("PATH", "/usr/bin:/bin")
-            .env("PI_CODING_AGENT_DIR", &self.profile)
-            .env("PI_OFFLINE", "1")
-            .env("PI_SKIP_VERSION_CHECK", "1")
+            .env("VK_PI_PIN", &self.pin)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|_| Failure::Unavailable)?;
+            .stderr(Stdio::from(OwnedFd::from(control)));
+        if let Some(model) = model {
+            command.env("VK_PI_MODEL", model);
+        }
+        if let Some(port) = port {
+            command.env("VK_PI_PORT", port.to_string());
+        }
+        let mut child = command.spawn().map_err(|_| Failure::Unavailable)?;
         let input = child.stdin.take().ok_or(Failure::Unavailable)?;
         let output = child.stdout.take().ok_or(Failure::Unavailable)?;
         Ok(Peer {
             child,
+            lease: Some(lease),
             input: Some(input),
             output: BufReader::new(output),
         })
     }
 
     fn rpc(&self, model: &str, port: Option<u16>) -> Result<Peer, Failure> {
-        let mut args = FLAGS.to_vec();
-        args.extend(["--provider", "local", "--model", model]);
-        self.launch(&args, port)
+        self.launch(Some(model), port)
     }
 
     async fn version(&self) -> Result<String, Failure> {
-        let mut peer = self.launch(&["--version"], None)?;
+        let mut peer = self.launch(None, None)?;
         let version = peer.line(Instant::now() + SETUP_TIMEOUT, 32).await;
         let clean = peer.stop(None).await;
         let bytes = version?;
@@ -570,6 +584,133 @@ impl Scratch {
         }
         Ok(version.to_owned())
     }
+}
+
+/// Internal entry point. Stdin and stdout go directly to the sandbox.
+/// Descriptor 2 is a private control socket and is never passed to Pi.
+pub fn supervise_pi_peer() -> bool {
+    supervise().unwrap_or(false)
+}
+
+fn supervise() -> Result<bool, Failure> {
+    use rustix::{
+        fs::{FileType, Mode, OFlags, fcntl_getfl, fstat, open},
+        io::{Errno, read},
+    };
+    let control = std::io::stderr();
+    let info = fstat(&control).map_err(|_| Failure::Invalid)?;
+    let mut marker = [0u8; 1];
+    if !cfg!(target_os = "macos")
+        || rustix::process::geteuid().is_root()
+        || FileType::from_raw_mode(info.st_mode) != FileType::Socket
+        || !fcntl_getfl(&control).is_ok_and(|flags| flags.contains(OFlags::NONBLOCK))
+        || read(&control, &mut marker) != Ok(1)
+        || marker != *b"P"
+    {
+        return Err(Failure::Invalid);
+    }
+    let home = std::env::current_dir().map_err(|_| Failure::Invalid)?;
+    let directory = home.parent().ok_or(Failure::Invalid)?;
+    if home.file_name().is_none_or(|s| s != "home")
+        || !directory
+            .file_name()
+            .and_then(|s| s.to_str())
+            .is_some_and(|s| s.starts_with("vk-pi-"))
+    {
+        return Err(Failure::Invalid);
+    }
+    let runtime = directory.join("pi");
+    let pin = std::env::var("VK_PI_PIN").map_err(|_| Failure::Invalid)?;
+    let mut file = open(
+        &runtime,
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map(File::from)
+    .map_err(|_| Failure::Unavailable)?;
+    if !reviewable(&file)
+        || !file
+            .metadata()
+            .is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_BINARY)
+    {
+        return Err(Failure::Invalid);
+    }
+    let mut hash = Sha256::new();
+    std::io::copy(&mut file, &mut hash).map_err(|_| Failure::Invalid)?;
+    if format!("{:x}", hash.finalize()) != pin {
+        return Err(Failure::Changed);
+    }
+    let model = std::env::var("VK_PI_MODEL").ok();
+    let port = std::env::var("VK_PI_PORT")
+        .ok()
+        .map(|v| v.parse::<std::num::NonZeroU16>())
+        .transpose()
+        .map_err(|_| Failure::Invalid)?;
+    let profile = home.join("profile");
+    let mut command = std::process::Command::new(SANDBOX);
+    let policy = sandbox_policy(&runtime, &home, port.map(|p| p.get()))?;
+    command
+        .args(["-p", &policy])
+        .arg(&runtime)
+        .env_clear()
+        .env("HOME", &home)
+        .env("TMPDIR", &home)
+        .env("PATH", "/usr/bin:/bin")
+        .env("PI_CODING_AGENT_DIR", &profile)
+        .env("PI_OFFLINE", "1")
+        .env("PI_SKIP_VERSION_CHECK", "1")
+        .stderr(Stdio::null());
+    if let Some(model) = model {
+        command
+            .args(FLAGS)
+            .args(["--provider", "local", "--model", &model]);
+    } else {
+        command.arg("--version");
+    }
+    let connected = || read(&control, &mut [0u8; 1]) == Err(Errno::AGAIN);
+    if !connected() {
+        return Ok(false);
+    }
+    let mut child = command.spawn().map_err(|_| Failure::Unavailable)?;
+    let limit = std::time::Instant::now() + TURN_TIMEOUT + SETUP_TIMEOUT * 2;
+    while connected() && std::time::Instant::now() < limit {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status.success()),
+            Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+            Err(_) => break,
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    Ok(false)
+}
+
+fn sandbox_policy(runtime: &Path, home: &Path, port: Option<u16>) -> Result<String, Failure> {
+    let executable = quoted(runtime)?;
+    let home = quoted(home)?;
+    // An unqualified file-read denial also stops Darwin loader activity.
+    // Restrict regular-file data and executable mappings while leaving
+    // the directory metadata that the runtime needs.
+    let readable = format!(
+        r#"(literal {executable}) (subpath {home}) (subpath "/System/Library") (subpath "/usr/lib") (subpath "/usr/share") (literal "/dev/null") (literal "/dev/urandom") (literal "/dev/random")"#
+    );
+    let base = format!(
+        r#"(version 1)
+(allow default)
+(deny network* process-fork process-exec process-info* file-write* mach-lookup ipc-posix* signal)
+(allow process-exec (literal {executable}))
+(deny file-read-data (require-all (vnode-type REGULAR-FILE) (require-not (require-any {readable}))))
+(deny file-map-executable)
+(allow file-map-executable (literal {executable}) (subpath "/System/Library") (subpath "/usr/lib"))
+(allow file-write* (subpath {home}))
+"#
+    );
+    let policy = if let Some(port) = port {
+        format!(r#"{base}(allow network-outbound (remote ip "localhost:{port}"))"#)
+    } else {
+        base
+    };
+    Ok(policy)
 }
 
 fn mach_o(bytes: &[u8]) -> bool {
@@ -594,6 +735,7 @@ fn quoted(path: &Path) -> Result<String, Failure> {
 }
 
 struct Peer {
+    lease: Option<UnixStream>,
     child: Child,
     input: Option<ChildStdin>,
     output: BufReader<ChildStdout>,
@@ -670,7 +812,7 @@ impl Peer {
     }
 
     async fn kill(&mut self) {
-        let _ = self.child.start_kill();
+        drop(self.lease.take());
         let _ = timeout(ABORT_WRITE, self.child.wait()).await;
     }
 }

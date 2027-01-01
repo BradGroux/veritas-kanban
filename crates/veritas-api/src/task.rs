@@ -14,6 +14,7 @@ mod media;
 mod oversight;
 mod providers;
 pub use providers::run_rex_viewer;
+pub use providers::supervise_pi_peer;
 mod restore;
 mod reviews;
 mod settings;
@@ -69,7 +70,7 @@ pub fn router(
     restore::recover(store.clone(), commits.clone());
     let preview = Preview {
         connections: Default::default(),
-        providers: providers::Service::from_environment(),
+        providers: providers::Service::from_environment(store.data_directory()),
         store,
         origin,
         team_origin,

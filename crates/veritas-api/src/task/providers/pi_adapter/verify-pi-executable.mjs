@@ -73,6 +73,14 @@ async function start(pin, model = 'fixture-native-pi', runtime = executable) {
   };
 }
 
+async function workingDirectories() {
+  const root = join(data, '.pi-runtime');
+  const owners = (await readdir(root, { withFileTypes: true })).filter(
+    entry => entry.isDirectory() && entry.name.startsWith('host-'));
+  return (await Promise.all(owners.map(owner => readdir(join(root, owner.name)))))
+    .flat().filter(name => name.startsWith('vk-pi-'));
+}
+
 async function settle(server, reference, allow) {
   for (let n = 0; n < 160; n++) {
     const { reply } = await server.call('agent/status', reference);
@@ -252,8 +260,8 @@ try {
   const other = await server.call('login', owner, 200, {});
   await server.call('agent/status', active, 404, { cookie: other.cookie, actor: other.reply.actor });
   assert.equal((await server.call('agent/cancel', active)).reply.status, 'cancelled');
-  for (let n = 0; n < 80 && (await readdir(scratch)).length; n++) await pause(25);
-  assert.deepEqual(await readdir(scratch), []);
+  for (let n = 0; n < 80 && (await workingDirectories()).length; n++) await pause(25);
+  assert.deepEqual(await workingDirectories(), []);
   assert.equal((await server.call('agent/status', active)).reply.reply, undefined);
 
   const payload = await request(server, thread, 'stall-for-stop');

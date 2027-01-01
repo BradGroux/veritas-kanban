@@ -175,6 +175,29 @@ def mac_evidence(manifest, root, revision, packages, installed=None):
     return binding["sha256"]
 
 
+def trace_evidence(binding, root, revision, native):
+    require(isinstance(binding, dict), "Missing candidate trace bundle")
+    file = checked_file(root, binding.get("file"), binding.get("sha256"), "Candidate traces")
+    target = binding.get("target")
+    require(target in native and target not in LINUX, "Candidate traces require a packaged Mac host")
+    bundle = read_json(file)
+    debug_digests = []
+    for key in ("debugBinary", "personalAsset"):
+        artifact = binding.get(key)
+        require(isinstance(artifact, dict) and artifact.get("revision") == revision,
+                f"Missing or stale Mac debug input: {key}")
+        checked_file(root, artifact.get("file"), artifact.get("sha256"), key)
+        debug_digests.append(artifact["sha256"])
+    require(len(set(debug_digests)) == 2, "Duplicate Mac debug input")
+    result = subprocess.run(
+        ["node", ROOT / "scripts/rust-reference/candidate-reconcile.mjs", "check-bundle",
+         revision, native[target]["binarySha256"], *debug_digests],
+        input=json.dumps(bundle, allow_nan=False), text=True, capture_output=True, timeout=30,
+    )
+    require(result.returncode == 0, "Invalid or incomplete candidate traces")
+    return binding["sha256"]
+
+
 def verify_candidate(manifest, root, revision, checks, scope, now):
     require(manifest.get("schema") == 1 and COMMIT.fullmatch(revision) and manifest.get("revision") == revision,
             "Candidate revision changed or is missing")
@@ -223,6 +246,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
     require(not missing, "Missing required evidence for " + ", ".join(missing[:8]))
     require(not extra, "Unexpected evidence for " + ", ".join(extra[:8]))
     documentation = verify_documentation(manifest.get("documentation"), root, revision)
+    traces = trace_evidence(manifest.get("traces"), root, revision, native)
     latest = built
     for key, (fingerprint, status) in checks.items():
         row = rows[key]
@@ -270,6 +294,9 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
                         f"{key}: wrong installed Mac environment")
                 require(observation.get("macSha256") == mac, f"{key}: disconnected Mac qualification")
                 entry["macSha256"] = mac
+            if key == "issue:2630/rust:2":
+                require(observation.get("tracesSha256") == traces, f"{key}: disconnected candidate traces")
+                entry["tracesSha256"] = traces
             if key in DOCUMENT_CHECKS:
                 require(observation.get("documentationSha256") == documentation,
                         f"{key}: disconnected documentation evidence")
