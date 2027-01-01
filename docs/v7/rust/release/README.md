@@ -6,7 +6,7 @@ The register contains the original 75 Rust checks. It pins the reference revisio
 
 ## Run the checks
 
-From the repository root, use Python 3.11 or newer and the authenticated GitHub CLI for live reads. Keep raw reports, packages and the candidate manifest in a private directory outside the checkout.
+From the repository root, use Python 3.11 or newer. Candidate evidence checks also use the repository’s Node toolchain for the existing Mac verification scripts. Live reads use the authenticated GitHub CLI. Keep raw reports, packages and the candidate manifest in a private directory outside the checkout.
 
 ```sh
 python3 -B scripts/rust-release/test_verify.py
@@ -21,7 +21,8 @@ Once you have qualified the complete candidate, run preflight against its eviden
 ```sh
 revision=$(git rev-parse HEAD)
 python3 -B scripts/rust-release/verify.py preflight --revision "$revision" --evidence "$evidence/manifest.json"
-python3 -B scripts/rust-release/verify.py signoff --revision "$revision" --evidence "$evidence/manifest.json" --decision-comment "$comment_id"
+python3 -B scripts/rust-release/verify.py signoff --revision "$revision" --evidence "$evidence/manifest.json" --decision-comment "$comment_id" \
+  --direct-app "$direct_app" --testflight-app "$testflight_app" --native-evidence "$native_json"
 ```
 
 Live sign-off needs a clean checkout at the tested commit, the complete current milestone and an explicit decision by the repository owner. The command reads the comment on [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950) and compares its exact content, author and date. Use the full commit and the SHA-256 hashes of the manifest and register files.
@@ -33,6 +34,19 @@ Evidence SHA-256 <candidate manifest hash>
 Register SHA-256 <Rust register hash>
 Decision Accepted for release review
 ```
+
+## Verify both installed Mac channels
+
+This step requires the notarized and stapled direct ZIP, signed Store installer, extracted Developer ID app, installed TestFlight app and current [WebKit capture](../../mac-acceptance.md) for the same build. A local test signature cannot qualify an installed distribution. Collect only after these artifacts are available. Keep the ZIP, PKG and report under the private evidence directory.
+
+```sh
+node scripts/rust-release/mac.mjs collect "$revision" "$direct_zip" "$store_pkg" \
+  "$native_json" "$direct_app" "$testflight_app" > "$evidence/mac.json"
+```
+
+The collector checks the package signatures, channel identity, entitlements, shared build, executable layout and WebKit images. It runs the existing personal exercises before and after restart in both themes and checks all 855 project links on each installed channel. It records the package hashes, installed bundle digests, capture hash and exercise results.
+
+Set the manifest’s `mac` object to the report’s relative `file` and `sha256`. Put that digest in `macSha256` on each Mac observation and its matching proof entry for RS18.2, RS18.3 and RS23.2. Use the actual macOS architecture, `arm64` or `x86_64`. Offline preflight checks the archive structure, revision, build and saved results. Live sign-off checks both installed apps and the original packages and capture again. It does not rerun the app exercises. Record separate evidence for system pickers, assistive technology, external actions, installation continuity and rollback.
 
 ## Verify native packages
 
@@ -65,7 +79,7 @@ Use UTF-8 JSON and UTC timestamps in the form `2026-12-31T19:00:00Z`. Use relati
 
 | Record | Fields |
 | --- | --- |
-| Manifest | `schema` set to 1, `repository` set to `BradGroux/veritas-kanban`, `milestone` set to 24, tested `revision`, `builtAt`, `artifacts`, `environments`, `documentation` and `results` |
+| Manifest | `schema` set to 1, `repository` set to `BradGroux/veritas-kanban`, `milestone` set to 24, tested `revision`, `builtAt`, `artifacts`, `environments`, `mac`, `documentation` and `results` |
 | Artifact | Unique `id`, `revision`, `file`, `sha256` and release `channel`. Supply distinct `mac-direct` ZIP and `mac-store` PKG artifacts. Use other channel values for the additional native artifacts under test. |
 | Environment | Unique `id`, `platform`, `architecture`, `runtime` and `details`. Include version and setup details someone else can reproduce. Compute the environment digest from compact UTF-8 JSON with keys sorted and literal Unicode. |
 | Result | Criterion `id`, exact `criterion` SHA-256, candidate `revision`, `status` of `passed` or `rescoped`, scope comment IDs in `scope` when prescribed, and one observation. Use `additional` for more artifact and environment observations of the same criterion. |

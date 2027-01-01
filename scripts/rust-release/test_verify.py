@@ -1,4 +1,8 @@
 import io
+import plistlib
+import struct
+import zipfile
+import zlib
 import tarfile
 import hashlib
 import tomllib
@@ -87,7 +91,21 @@ class CandidateEvidence(unittest.TestCase):
         artifacts = []
         for identifier, suffix in [("mac-direct", "zip"), ("mac-store", "pkg")]:
             path = self.root / f"{identifier}.{suffix}"
-            path.write_text(identifier)
+            if suffix == "zip":
+                with zipfile.ZipFile(path, "w") as archive:
+                    prefix = "VERITAS.app/Contents/"
+                    archive.writestr(prefix + "Info.plist", plistlib.dumps({
+                        "CFBundleIdentifier": "io.digitalmeld.veritas.mac", "CFBundleVersion": "21",
+                        "CFBundleShortVersionString": "7.0.0", "VeritasChannel": "direct",
+                        "VeritasSourceRevision": REVISION,
+                    }))
+                    archive.writestr(prefix + "MacOS/VeritasMac", "fixture")
+                    archive.writestr(prefix + "_CodeSignature/CodeResources", "fixture")
+            else:
+                toc = b"<xar><signature/><name>Distribution</name><name>io.digitalmeld.veritas.mac.pkg</name></xar>"
+                encoded = zlib.compress(toc)
+                path.write_bytes(struct.pack(">4sHHQQI", b"xar!", 28, 1, len(encoded), len(toc), 1)
+                                 + encoded + b"fixture")
             artifacts.append({"id": identifier, "channel": identifier, "file": path.name,
                               "sha256": content_digest(path), "revision": REVISION})
         for target, (platform, machine) in TARGETS.items():
@@ -97,6 +115,21 @@ class CandidateEvidence(unittest.TestCase):
                               "sha256": content_digest(path), "revision": REVISION})
             environments.append({"id": target.replace("_", "-"), "platform": platform, "architecture": machine,
                                  "runtime": "Rust fixture", "details": "Synthetic host"})
+        self.mac = {
+            "schema": "veritas-signed-mac/v1", "build": 21, "capture": "d" * 64,
+            "packages": {"directZip": artifacts[0]["sha256"], "storePkg": artifacts[1]["sha256"]},
+            "installed": {channel: dict(revision=REVISION, build=21, channel=channel,
+                                        sha256=key * 64, links=855)
+                          for channel, key in [("direct", "a"), ("testflight", "b")]},
+            "personal": {"schema": "veritas-personal-v1", "revision": REVISION, "build": 21,
+                         "rows": [dict(channel=channel, dark=dark, resume=resume, build=21,
+                                       version="7.0.0", bundle="io.digitalmeld.veritas.mac", revision=REVISION,
+                                       history="a"*64, plan="b"*64, planBytes=15,
+                                       checks=["brief", "self", "apply", "planner", "plan-export", "plan-import"])
+                                  for channel in ("direct", "testflight")
+                                  for dark in (False, True) for resume in (False, True)]},
+        }
+        mac = {"file": "mac.json", "sha256": write_json(self.root / "mac.json", self.mac)}
         ledger = documentation_inventory(REVISION, ())
         findings = [{"path": row["path"], "check": check}
                     for row in ledger["rows"] for check in row["checks"]]
@@ -123,6 +156,8 @@ class CandidateEvidence(unittest.TestCase):
                 assertion = {"criterion": checksum, "status": status, "checkedAt": CHECKED,
                              "steps": "Run the local fixture", "expected": "One result",
                              "observed": "One result", "gaps": []}
+                if key in both and index < 2:
+                    assertion["macSha256"] = mac["sha256"]
                 if key in DOCUMENT_CHECKS:
                     assertion["documentationSha256"] = documentation["sha256"]
                 report[key] = assertion
@@ -143,7 +178,7 @@ class CandidateEvidence(unittest.TestCase):
                 event["proof"] = receipt
         self.valid = {
             "schema": 1, "repository": REPO, "milestone": 24, "revision": REVISION,
-            "documentation": documentation, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
+            "mac": mac, "documentation": documentation, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
         }
         self.key = self.rows[0]["id"]
 
@@ -244,6 +279,37 @@ class CandidateEvidence(unittest.TestCase):
     def test_proof_path_outside_evidence(self):
         self.rows[0]["proof"] = {"file": "../outside.json", "sha256": "f" * 64}
         with self.assertRaisesRegex(ValueError, "outside the evidence directory"):
+            self.verify(self.valid)
+
+    def test_wrong_mac_package_content(self):
+        for artifact in self.valid["artifacts"][:2]:
+            path = self.root / artifact["file"]
+            original = path.read_bytes()
+            path.write_bytes(b"wrong")
+            artifact["sha256"] = content_digest(path)
+            with self.assertRaisesRegex(ValueError, "Invalid direct Mac package|Truncated Store package"):
+                self.verify(self.valid)
+            path.write_bytes(original)
+            artifact["sha256"] = content_digest(path)
+
+    def test_signed_installed_mac_evidence(self):
+        for change in [
+            lambda r: r["installed"]["direct"].update(links=854),
+            lambda r: r["installed"]["testflight"].update(sha256="a"*64),
+            lambda r: r["personal"]["rows"].pop(),
+            lambda r: r["personal"]["rows"][3].update(planBytes=47),
+            lambda r: r["installed"]["direct"].update(revision="0"*40),
+            lambda r: r["packages"].update(storePkg="f"*64),
+        ]:
+            report = copy.deepcopy(self.mac)
+            change(report)
+            self.valid["mac"]["sha256"] = write_json(self.root / "mac.json", report)
+            with self.assertRaisesRegex(ValueError, "Invalid signed Mac"):
+                self.verify(self.valid)
+        self.valid["mac"]["sha256"] = write_json(self.root / "mac.json", self.mac)
+        row = next(row for row in self.rows if row["id"] == "issue:2625/rust:2")
+        row["additional"][0].pop("macSha256")
+        with self.assertRaisesRegex(ValueError, "disconnected Mac qualification"):
             self.verify(self.valid)
 
     def test_separate_proof_for_each_mac_channel(self):

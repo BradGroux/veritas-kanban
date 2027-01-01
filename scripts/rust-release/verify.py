@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 
+from mac_artifact import check_package
 from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, TARGETS, check_environment, inspect_archive
 
 from inventory import (
@@ -146,6 +147,33 @@ def verify_documentation(binding, root, revision):
     return binding["sha256"]
 
 
+MAC_CASES = {"issue:2625/rust:2", "issue:2625/rust:3", "issue:2630/rust:2"}
+MAC_CHANNELS = {"mac-direct", "mac-store"}
+
+
+def mac_evidence(manifest, root, revision, packages, installed=None):
+    binding = manifest.get("mac")
+    require(isinstance(binding, dict), "Missing signed Mac report")
+    path = checked_file(root, binding.get("file"), binding.get("sha256"), "Signed Mac report")
+    report = read_json(path)
+    if installed is None:
+        for artifact in manifest["artifacts"]:
+            channel = artifact["channel"]
+            if channel in MAC_CHANNELS:
+                build = check_package(root / artifact["file"], channel, revision)
+                if channel == "mac-direct":
+                    require(build == str(report.get("build")), "Mac report build differs from direct ZIP")
+        args = ["preflight", revision, packages["mac-direct"], packages["mac-store"]]
+    else:
+        paths = {a["channel"]: root / a["file"] for a in manifest["artifacts"] if a["channel"] in MAC_CHANNELS}
+        args = ["signoff", revision, paths["mac-direct"], paths["mac-store"], *installed]
+    result = subprocess.run(["node", ROOT / "scripts/rust-release/mac.mjs", *args],
+                            input=json.dumps(report), text=True, capture_output=True,
+                            timeout=15 if installed is None else 1200)
+    require(result.returncode == 0, "Invalid signed Mac report or installed channel evidence")
+    return binding["sha256"]
+
+
 def verify_candidate(manifest, root, revision, checks, scope, now):
     require(manifest.get("schema") == 1 and COMMIT.fullmatch(revision) and manifest.get("revision") == revision,
             "Candidate revision changed or is missing")
@@ -179,6 +207,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
     require(packages.keys() == {"mac-direct", "mac-store"} and len(set(packages.values())) == 2,
             "Distinct direct ZIP and Store PKG evidence is required")
     require(native.keys() == TARGETS.keys(), "Missing required native host package")
+    mac = mac_evidence(manifest, root, revision, packages)
     for identifier, environment in environments.items():
         require(ID.fullmatch(identifier), "Invalid environment ID")
         for name in ("platform", "architecture", "runtime", "details"):
@@ -231,6 +260,12 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
                 proofs[path] = (checksum, read_json(file))
             recorded_digest, report = proofs[path]
             entry = {"criterion": fingerprint, "status": status}
+            if key in MAC_CASES and channel in MAC_CHANNELS:
+                host = environments[environment]
+                require(host["platform"] == "macOS" and host["architecture"] in {"arm64", "x86_64"},
+                        f"{key}: wrong installed Mac environment")
+                require(observation.get("macSha256") == mac, f"{key}: disconnected Mac qualification")
+                entry["macSha256"] = mac
             if key in DOCUMENT_CHECKS:
                 require(observation.get("documentationSha256") == documentation,
                         f"{key}: disconnected documentation evidence")
@@ -244,7 +279,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
             require(TARGETS.keys() <= channels, f"{key}: separate evidence required for all native host targets")
         if key == CONTAINER_CASE:
             require(LINUX <= channels, f"{key}: separate evidence required for both Linux targets")
-        if key in {"issue:2625/rust:2", "issue:2625/rust:3", "issue:2630/rust:2"}:
+        if key in MAC_CASES:
             require({"mac-direct", "mac-store"} <= channels, f"{key}: separate evidence required for both Mac channels")
     require(used_artifacts == artifacts.keys(), "Candidate has disconnected artifacts")
     require(used_environments == environments.keys(), "Candidate has disconnected environments")
@@ -282,6 +317,8 @@ def main():
     live.add_argument("--evidence", type=Path, required=True)
     live.add_argument("--revision", required=True)
     live.add_argument("--decision-comment", type=int, required=True)
+    for option in ("direct-app", "testflight-app", "native-evidence"):
+        live.add_argument("--" + option, type=Path, required=True)
     args = parser.parse_args()
 
     register, catalog, frozen, checks = load_register()
@@ -309,6 +346,8 @@ def main():
         print("Offline preflight passed. Live inventory and owner acceptance remain separate.")
         return
     require(args.decision_comment > 0, "Set --decision-comment to the owner comment on #1950")
+    mac_evidence(manifest, manifest_path.parent, args.revision, None,
+                 (args.native_evidence, args.direct_app, args.testflight_app))
     comment = gh(endpoint(f"issues/comments/{args.decision_comment}"))
     verify_decision(comment, args.decision_comment, args.revision, sha256(raw).hexdigest(),
                     content_digest(REGISTER), latest, now)
