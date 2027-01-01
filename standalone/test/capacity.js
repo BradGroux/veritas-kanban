@@ -1,7 +1,8 @@
+import { identify, raw, recordTier } from "../../scripts/rust-reference/capacity-report.mjs";
 import { nativeTier } from "./native-capacity.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import os from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
@@ -383,6 +384,8 @@ async function tier(n) {
       : {};
     if (!native) {
       backupWorkspace(dir, file);
+      sizes.archiveBytes = statSync(file).size;
+      sizes.dbBytes = statSync(join(dir, "veritas.sqlite")).size;
       restoreWorkspace(file, dest);
       db = storage(dest);
       for (const c of clients) assert.equal(db.session(c.key), undefined);
@@ -424,7 +427,7 @@ async function tier(n) {
     }
     const metrics = {
       ...sizes,
-      ...(process.env.VERITAS_CAPACITY_RAW === "1"
+      ...(raw
         ? {
             samples: {
               reads,
@@ -474,8 +477,10 @@ async function tier(n) {
     rmSync(root, { recursive: true, force: true });
   }
 }
+const smoke = process.argv[2] === "--fixture-check";
 console.log(
   JSON.stringify({
+    ...identify("team", smoke),
     budgets,
     os: os.release(),
     model: os.cpus()[0].model,
@@ -484,10 +489,9 @@ console.log(
     node: process.version,
   }),
 );
-const smoke = process.argv[2] === "--fixture-check";
 if (smoke) console.log(JSON.stringify({ timings: "fixture check only" }));
 for (const n of smoke ? [2] : [2, 10, 25]) {
-  const result = await tier(n);
+  const result = await recordTier(() => tier(n));
   console.log(JSON.stringify(result));
   if (!result.pass) process.exitCode = 1;
 }

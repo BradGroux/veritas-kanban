@@ -69,14 +69,31 @@ Build the [native preview](../docs/v7/rust/NATIVE.md) and install the standalone
 From the repository root, run the reference and native measurements separately. Remove `VERITAS_TEST_NATIVE` for the reference runs. A test driver still uses Node to send requests. The native server and stdio workers run with an empty executable search path.
 
 ```sh
-export VERITAS_CAPACITY_RAW=1
-unset VERITAS_TEST_NATIVE
-(cd standalone && node test/capacity.js && node test/planning-capacity.js)
-node scripts/rust-reference/scale.mjs --reference
-export VERITAS_TEST_NATIVE="$PWD/target/debug/vk"
-(cd standalone && node test/capacity.js && node test/planning-capacity.js)
-node scripts/rust-reference/scale.mjs "$VERITAS_TEST_NATIVE"
+(
+  set -e
+  umask 077
+  evidence=$(mktemp -d "${TMPDIR:-/tmp}/vk-capacity.XXXXXXXXXX")
+  echo "$evidence"
+  export VERITAS_CAPACITY_RAW=1
+  unset VERITAS_TEST_NATIVE
+  (cd standalone && node test/capacity.js) > "$evidence/team-node.jsonl"
+  (cd standalone && node test/planning-capacity.js) > "$evidence/planning-node.jsonl"
+  node scripts/rust-reference/scale.mjs --reference > "$evidence/scale-node.jsonl"
+  export VERITAS_TEST_NATIVE="$PWD/target/debug/vk"
+  (cd standalone && node test/capacity.js) > "$evidence/team-rust.jsonl"
+  (cd standalone && node test/planning-capacity.js) > "$evidence/planning-rust.jsonl"
+  node scripts/rust-reference/scale.mjs "$VERITAS_TEST_NATIVE" > "$evidence/scale-rust.jsonl"
+  for workload in team planning; do
+    node scripts/rust-reference/compare-tiers.mjs "$workload" \
+      "$evidence/$workload-node.jsonl" "$evidence/$workload-rust.jsonl" \
+      > "$evidence/$workload-comparison.json"
+  done
+)
 ```
+
+On macOS or Linux, the team and planning drivers preserve raw timings in observation order. They record the checkout revision, working tree status and executable hashes. Each comparison checks the machine description, tiers, effect counts and budgets. It recalculates percentiles before rounding and records both input hashes. Confirm the physical machine and power settings separately. Keep the scale logs for separate review.
+
+The drivers record their own CPU time. They sample the resident memory of the driver and its descendants and the CPU time of live child processes every 250 ms. The process list excludes command arguments. Samples can miss short processes and brief peaks. Shared pages can count toward several processes. Sampling adds overhead. Keep the same settings for both engines.
 
 The native enrollment rehearsal closes the command's output pipe before the result can reach the operator. It must find the private key and one committed owner and audit event. A retry must preserve the workspace. The planning rehearsal checks every saved review row against the archive, then checks that the locked copy preserves the decision and records loss of live review authority. It compares the recovered tasks after owner reset.
 
@@ -84,7 +101,7 @@ The scale driver isolates board size, concurrent HTTP reads under a single princ
 
 For 1, 5, 10 and 25 workers, the driver starts independent native processes and verifies every attempt and output. It separately queues requests through the workspace API. Two simultaneous leases and 32 pending jobs are the workspace limits. At the largest tier, the next submission must fail. Compare the event sequence, durable result and one successful attempt per job after restart. This measures local synthetic work only. Record provider timings separately.
 
-The `--fixture-check` option exercises the test harness during development. Its timings are ineligible for qualification. A release needs every tier, the full ten-minute connection runs, restore-only checks and the remaining [release plan](../docs/v7/rust/PLAN.md#local-verification-and-capacity).
+For a development check, append `--fixture-check` to each driver and the comparison command before redirecting output. This checks one tier per workload. Its timings are ineligible for qualification. A release needs every tier, the full ten-minute connection runs, restore-only checks and the remaining [release plan](../docs/v7/rust/PLAN.md#local-verification-and-capacity).
 
 ## Compare connection timings
 

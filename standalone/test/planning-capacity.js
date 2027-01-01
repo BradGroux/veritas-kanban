@@ -1,4 +1,5 @@
 // Local synthetic load. The case texts are inputs, not simulated human judgments.
+import { identify, raw, recordTier } from '../../scripts/rust-reference/capacity-report.mjs';
 import { nativeRounds, planningRecovery } from './native-capacity.js';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
@@ -15,8 +16,10 @@ const size = (dir) =>
     const path = join(dir, d.name);
     return n + (d.isDirectory() ? size(path) : statSync(path).size);
   }, 0);
+const smoke = process.argv[2] === '--fixture-check';
 console.log(
   JSON.stringify({
+    ...identify('planning', smoke),
     node: process.version,
     sqlite: process.versions.sqlite,
     arch: os.arch(),
@@ -30,10 +33,9 @@ console.log(
 );
 const budgets = { preview: 500, inboxDelay: 500, decisionDelay: 500, decision: 750, restore: 5000 };
 const overruns = [];
-const smoke = process.argv[2] === '--fixture-check';
 if (smoke) console.log(JSON.stringify({ timings: 'fixture check only' }));
-for (const scale of smoke ? [1] : [1, 10, 100]) {
-  const server = await start();
+async function tier(scale) {
+  const server = await start(process.env.VERITAS_TEST_NATIVE ? { PATH: '' } : {});
   try {
     const owner = client(server),
       peer = client(server),
@@ -227,8 +229,8 @@ for (const scale of smoke ? [1] : [1, 10, 100]) {
     }
     assert(size(server.dir) < 100000000);
     const metrics = Object.fromEntries(
-      Object.entries(timings).map(([k, a]) => {
-        a.sort((a, b) => a - b);
+      Object.entries(timings).map(([k, samples]) => {
+        const a = samples.toSorted((a, b) => a - b);
         return [
           k,
           {
@@ -240,27 +242,28 @@ for (const scale of smoke ? [1] : [1, 10, 100]) {
       })
     );
     for (const [operation, limit] of Object.entries(budgets)) {
-      const times = timings[operation];
+      const times = timings[operation].toSorted((a, b) => a - b);
       const actual =
         operation === 'restore' ? times.at(-1) : times[Math.ceil(times.length * 0.95) - 1];
       if (actual > limit) overruns.push({ scale, operation, actual, limit });
     }
-    console.log(
-      JSON.stringify({
-        ...(process.env.VERITAS_CAPACITY_RAW === '1' ? { samples: timings } : {}),
-        budgets,
-        scale,
-        tasks: tasks.length,
-        rounds: ids.length,
-        disk,
-        backup: statSync(file).size,
-        conflicts: statuses.length - 1,
-        metrics,
-      })
-    );
+    return {
+      ...(raw ? { samples: timings } : {}),
+      budgets,
+      scale,
+      tasks: tasks.length,
+      rounds: ids.length,
+      disk,
+      backup: statSync(file).size,
+      conflicts: statuses.length - 1,
+      metrics,
+    };
   } finally {
     await server.close();
   }
+}
+for (const scale of smoke ? [1] : [1, 10, 100]) {
+  console.log(JSON.stringify(await recordTier(() => tier(scale))));
 }
 assert.deepEqual(
   overruns,
