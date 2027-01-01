@@ -167,6 +167,34 @@ test("Archived task undo keeps both history entries and Library removal can be u
     "Notes",
   );
 });
+test("Closing chat before the draft timer fires still stores a recovery copy", async (t) => {
+  const { page } = await setup(t);
+  const result = await page.evaluate(() => {
+    openChat(false);
+    const input = dock.querySelector("textarea");
+    input.value = "Unsent release note";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    closeChat();
+    return [document.querySelector("#save-status").textContent, draftShelf.records().map(r => r.text)];
+  });
+  assert.deepEqual(result, ["Draft saved", ["Unsent release note"]]);
+});
+
+test("Board delivery clears only its own draft notice", async (t) => {
+  const { page } = await setup(t, false);
+  await page.evaluate(() => openChat(true));
+  await page.fill("[data-form=room] textarea", "Check the last page");
+  await page.evaluate(() => dock.querySelector("form").requestSubmit());
+  await page.locator(".chat-log").getByText("Check the last page").waitFor();
+  assert.equal(await page.textContent("#save-status"), "");
+  assert.equal(await page.evaluate(() => draftShelf.records().length), 0);
+
+  await page.fill("[data-form=room] textarea", "Another message");
+  await page.locator("#save-status", { hasText: "Draft saved" }).waitFor();
+  await page.evaluate(() => draftShelf.delivered("unrelated"));
+  assert.equal(await page.textContent("#save-status"), "Draft saved");
+});
+
 test("Chat drafts resume only in the intended conversation", async (t) => {
   const { page: p, open } = await setup(t, false);
   await click(p, "go:chat");
@@ -461,4 +489,55 @@ test("Retry returns control to the board after a failed save", async t => {
   await page.waitForSelector("#app > aside:not([inert])");
   await click(page, "go:library");
   await page.waitForSelector("header h1:text-is('Library')");
+});
+
+for (const [move, bin] of [["archive", "archive"], ["defer", "backlog"]]) {
+  test(`Returning a task from ${bin} clears its old Undo only on success`, async (t) => {
+    const { page: p } = await setup(t);
+    await click(p, "new");
+    await p.fill(".compose-title", "Return to board");
+    await p.click(".task-actions .primary");
+    await synced(p);
+    await click(p, "more");
+    await click(p, move);
+    await synced(p);
+    await button(p, "Undo").waitFor();
+    const review = () => p.evaluate(() => returnToBoard(db.tasks[0]));
+    await review();
+    await p.locator("dialog[open]").getByText("Cancel", { exact: true }).click();
+    assert.equal(await p.evaluate(() => db.tasks[0].bin), bin);
+    assert.equal(await button(p, "Undo").count(), 1);
+    await review();
+    await p.click("dialog[open] .primary");
+    await p.waitForFunction(() => !db.tasks[0].bin);
+    assert.equal(await p.locator(".undo-notice").count(), 0);
+  });
+}
+
+test("Draft storage events during startup wait for the session", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const { promise, resolve } = Promise.withResolvers();
+  await page.route("**/session.js", async (route) => {
+    await promise;
+    await route.continue();
+  });
+  const loading = page.goto(server.url + "/?personal");
+  try {
+    await page.waitForSelector("#save-status", { state: "attached" });
+    await page.evaluate(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "vk-change" }));
+    });
+  } finally {
+    resolve();
+  }
+  await loading;
+  await page.waitForSelector("header");
+  await synced(page);
+  assert.deepEqual(errors, []);
 });

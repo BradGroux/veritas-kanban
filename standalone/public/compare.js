@@ -19,7 +19,7 @@ async function latestWorkspace(historyPanel) {
   return next;
 }
 function historyDisplay(field,value){
- return typeof value==="number"&&["owner","reviewer","priority","type"].includes(field)?conflictValue(field,value,db):value;
+ return typeof value==="number"&&["owner","reviewer","priority","type","s","p"].includes(field)?conflictValue(field,value,db):value;
 }
 function displayChange(value) {
   return value === null || value === undefined
@@ -122,8 +122,11 @@ async function fieldHistory() {
     }
   }
   async function load(before, button) {
+    if (button) button.disabled = true;
+    status.textContent = "Loading changes…";
     try {
       const result = await api("history", { task: target, before });
+      if (!panel.isConnected) return;
       button?.remove();
       status.textContent = result.rows.length
         ? ""
@@ -194,6 +197,18 @@ async function fieldHistory() {
         list.append(more);
       }
     } catch (e) {
+      if (!panel.isConnected) return;
+      if ([401, 403, 404].includes(e.status)) {
+        list.replaceChildren();
+      } else if (button) {
+        button.disabled = false;
+      } else {
+        const retry = document.createElement("button");
+        retry.className = "border";
+        retry.textContent = "Retry";
+        retry.onclick = () => load(undefined, retry);
+        list.append(retry);
+      }
       status.textContent = e.message;
     }
   }
@@ -332,7 +347,7 @@ function conflictValue(field, value, board) {
         .join("\n");
     case "links":
       return value
-        .map((l) => taskLinks.linkKinds[l.kind] + " VK-" + l.target)
+        .map((l) => taskLinks.linkKinds[l.kind][0] + " VK-" + l.target)
         .join("\n");
     case "sources":
       return value.map((f) => f.name).join("\n");
@@ -363,12 +378,12 @@ function conflictValue(field, value, board) {
         "Empty"
       );
     case "versions":
-      return value.length + " earlier versions";
+      return value.length === 1 ? "1 earlier version" : value.length + " earlier versions";
     case "started":
     case "archivedAt":
       return new Date(value).toLocaleString();
     case "bin":
-      return value || "Board";
+      return value === "archive" ? "Archive" : value === "backlog" ? "Backlog" : "Board";
     default:
       return typeof value === "object" ? JSON.stringify(value) : value;
   }

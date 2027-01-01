@@ -162,8 +162,29 @@ for (const personal of [false, true])
       await click("readSop:3");
       await capture("history");
       await click("revision:3:0");
+      await page.getByText("Compare with version 2").press("Enter");
+      const changes = page.locator(".screen details[open]");
+      assert.match(await changes.innerText(), /Confirm the venue[\s\S]*Confirm the stage/);
+      assert.doesNotMatch(await changes.innerText(), /Receipt from venue/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      const priorDownload = page.waitForEvent("download");
+      await click("exportSop:3:0");
+      const prior = JSON.parse(await readFile(await (await priorDownload).path(), "utf8")).procedure;
+      assert.equal(prior.version, 1);
+      assert.equal(prior.history, undefined);
+      await page.locator('[data-a="cloneSop:3:0"]').press("Enter");
+      assert.equal(await page.inputValue(".screen [name=assignee]:visible"), "-1");
+      assert.equal(await page.inputValue(".screen [name=text]:visible"), prior.steps.join("\n"));
+      assert.equal(await page.inputValue(".screen [name=title]:visible"), "Copy of " + prior.name);
+      assert.equal(await page.evaluate(() => db.sops.length), 4);
+      await open();
+      await click("readSop:3");
+      await click("revision:3:0");
       await click("restoreSop:3:0");
-      await fill("title", "Restore original venue confirmation");
+      await open();
+      assert.equal(await page.evaluate(()=>db.sops[3].version),2);
+      await click("resumeSop:1");
+      await fill("change", "Restore original venue confirmation");
       await submit();
       await click("readSop:3");
       await click("sopActions:3");
@@ -268,6 +289,18 @@ for (const personal of [false, true])
         /Remote publisher/,
       );
       assert.equal(await page.inputValue(".screen [name=assignee]"), "-1");
+      const local = page.locator('.screen fieldset:not([disabled]) [name=tools]');
+      assert.equal(await local.evaluateAll(nodes => nodes.some(n => n.checked)), false);
+      await local.nth(0).check();
+      const consent = page.getByLabel("Allow these actions in this edition");
+      await consent.check();
+      await local.nth(1).check();
+      assert.equal(await consent.isChecked(), false);
+      await submit();
+      assert.equal(await page.evaluate(() => procedures().length), 4);
+      assert.ok(await consent.evaluate(el => el === document.activeElement));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await consent.press("Space");
       await submit();
       await open();
       assert.deepEqual(
@@ -281,6 +314,18 @@ for (const personal of [false, true])
       const saved = await page.evaluate(() => db.sops[4]);
       assert.match(saved.limits, /Unavailable actions omitted · Remote publisher/);
       assert.deepEqual(saved.steps, file.procedure.steps);
+      assert.deepEqual(saved.missingActions, ["Remote publisher"]);
+      await click("startSop:4");
+      assert.equal(await page.locator('form[data-form^="create:"]').count(), 0);
+      await click("sop:4");
+      assert.equal(await consent.count(), 0);
+      await page.check(".screen [name=resolvedActions]");
+      await fill("change", "Use local actions only");
+      await review();
+      await decide("publish");
+      await open();
+      assert.equal(await page.evaluate(() => procedureProblem(db.sops[4],db.actions)), undefined);
+      assert.equal(await page.evaluate(() => db.tasks.length), 1);
       await page.evaluate(() => openTask(db.tasks[0].id));
       await click("section:Workflow");
       assert.deepEqual(await page.evaluate(() => task()), active);
@@ -290,6 +335,45 @@ for (const personal of [false, true])
       assert.match(workflowText, /Confirm the venue/);
       assert.doesNotMatch(workflowText, /Confirm the stage/);
       await page.locator(".workflow").getByText("Running", { exact: true }).waitFor();
+      await open();
+      await click("startSop:3");
+      await submit();
+      await page.waitForSelector("article h1");
+      const [a,b]=await page.evaluate(()=>db.tasks.map(t=>String(t.id)));
+      for(const publish of [false,true]){
+        await open();
+        await click("readSop:3");
+        await click("sopActions:3");
+        await click("suggestSop:3");
+        const pick=(name,id)=>page.selectOption(".screen [name="+name+"]",id);
+        await pick("first",a);
+        await pick("second",a);
+        await fill("text","Verify the venue address");
+        await fill("scope","Booked events");
+        await fill("exceptions","Skip online meetings");
+        await submit();
+        assert.match(await page.innerText("#toast"),/two different tasks/);
+        await pick("second",b);
+        await submit();
+        await page.getByRole("button", { name: "Reject suggestion", exact: true }).waitFor();
+        assert.equal(await page.evaluate(()=>db.sops[3].version),5);
+        if(!publish){
+          await click("discardCorrection:1");
+          assert.equal(await page.evaluate(()=>db.procedureDrafts.length),1);
+          continue;
+        }
+        await click("resumeSop:1");
+        await page.getByText("Compare with version 5").press("Enter");
+        assert.match(await page.innerText(".screen details"),/Confirm the venue/);
+        await submit();
+        await open();
+        const result=await page.evaluate(()=>({s:db.sops[3],snapshots:db.tasks.map(t=>t.procedure.version)}));
+        assert.deepEqual(result.snapshots,[5,1]);
+        assert.equal(result.s.version,6);
+        assert.deepEqual(result.s.steps,["Verify the venue address"]);
+        assert.equal(result.s.change,"Correction from VK-"+a+" and VK-"+b);
+        assert.equal(result.s.exceptions,"Skip online meetings");
+      }
     },
   );
 

@@ -7,24 +7,27 @@
 >
 > **Version:** 7.0.0
 > **Freshness policy:** update within two working days of any toolchain or architecture change.
-> Stale fields (package manager, Node version, provider list, test commands) are caught by
-> `pnpm check:pnpm-settings` and local release checks.
+> Run `pnpm check:pnpm-settings` to detect unsupported manifest settings. Check runtime versions, provider names and test commands against the manifests, picker and runner separately.
 
 ---
 
 ## VERITAS 7 comes first
 
-Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [current workspace contracts](standalone/README.md). The redesigned browser and server live in standalone/. The SwiftUI and WebKit client lives in mac/. Neither uses the root Electron build. Preserve the existing GitHub, cadence, security and publication rules below across both stacks.
+Follow the [Rust release plan](docs/v7/rust/README.md) for 7.0. Preserve reference behavior and frozen acceptance records. Keep using the current Node commands until the native replacements pass the matching checks.
+
+Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [current workspace contracts](standalone/README.md). The redesigned browser and server live in standalone/. The SwiftUI and WebKit client lives in mac/. The Electron build belongs to 6.4. Preserve the existing GitHub, cadence, security and publication rules below across both stacks.
 
 - Never use edge highlights. Keep icons flat and centered, use fills for selection and preserve keyboard focus rings. Check the sidebar, header and picker in both themes.
-- Use Node 24 or newer for v7. Only standalone/ and mac/ use their own npm lockfiles. From standalone/ use `npm ci`, `npm start` and focused `node --test test/guide.test.js` checks as applicable. Run the full verification plan at release.
+- Use Node 24 or newer for v7. The web app, Mac asset build and optional coding action have separate npm locks in `standalone/`, `mac/` and `mac/runner/`. From standalone/ use `npm ci`, `npm start` and focused `node --test test/guide.test.js` checks as applicable. Run the full verification plan at release.
 - Use [Mac build instructions](mac/README.md) for Swift 6 and macOS 14 or later. Validate direct and Store packages independently. Include `--direct-zip` and `--store-pkg` with absolute paths in the full 7.0 release validation command below.
 - Protect the distinction between local drafts and committed work. Exercise collisions with separate profiles. Use disposable directories and fictional accounts. Keep provider secrets, signing material and recovery data outside the repository.
 - Update journeys, worked examples and transcripts with behavior changes. Report actual coverage and unverified environments separately. The [sample AGENTS.md](docs/v7/examples/AGENTS.md) is for a product launch.
 
 ## Mac agent checks
 
-Keep the [provider matrix](docs/v7/PROVIDERS.md) in sync with the picker and action. Run `node --test mac/runner/*.test.mjs`. Record live runner, Mac debug, Developer ID and Store evidence separately. Use only disposable repositories for rehearsals. Never place provider credentials in tasks or logs.
+Keep the [provider matrix](docs/v7/PROVIDERS.md) in sync with the picker and action. For development, install test dependencies with `(cd mac/runner && npm ci --ignore-scripts --omit=optional)`. Run `node --test mac/runner/*.test.mjs`. Record live runner, Mac debug, Developer ID and Store evidence separately. Use only disposable repositories for rehearsals. Never place provider credentials in tasks or logs.
+
+For [Mac providers](docs/v7/PROVIDERS.md), match the installed action to the app revision. Keep chat, read-only review and coding assignments separate in tests and docs. Record each distribution, client and result. Require the patch and passing verification log in Results before reporting a successful assignment.
 
 ## Migrating an existing workspace
 
@@ -34,13 +37,13 @@ For each missing mapping, record the source ID, affected count, protected archiv
 
 ## Runtime requirements
 
-Use Node 24 or newer with the pinned pnpm for root checks. The standalone and Mac packages have independent npm locks. For the earlier workspace use the [previous checkout](https://github.com/BradGroux/veritas-kanban/tree/4a72f7af945529eb6d6ea79640d2b9b99f5415e5).
+Use Node 24 or newer with the pinned pnpm for root checks. Use npm in each of the three package directories. For the earlier workspace use the [previous checkout](https://github.com/BradGroux/veritas-kanban/tree/4a72f7af945529eb6d6ea79640d2b9b99f5415e5).
 
 Run `node --run check:local` from the root. It runs `check:public-docs`, `check:catalog` and `check:security-gates` in order and stops at the first failure. Each remains available through pnpm. Install dependencies separately in standalone/ and mac/. Use the version-specific verification commands above.
 
 ## GitHub workflow
 
-- Run local checks first. Use existing hosted checks as needed and verify results on the tested revision. Security Gates runs CodeQL and Gitleaks. Keep the full standalone suite local when test selection is uncertain. Do not add or enable workflows, change billing or require new checks without maintainer approval.
+- Run local checks first. Check workflow triggers before pushing, opening a PR or merging. Get maintainer approval before any remote test and verify results on the tested revision. Security Gates runs CodeQL and Gitleaks. Keep the full standalone suite local when test selection is uncertain. Do not add or enable workflows, change billing or require new checks without maintainer approval.
 - When the final revision is already prepared and an intermediate revision needs no review or checkpoint, push the prepared commits together. Push revisions separately when a check, review or checkpoint is needed before continuing. Preserve all required checks for the revision being reviewed or merged.
 
 - Use the authenticated GitHub CLI (`gh`) as the default interface for GitHub issues, pull
@@ -79,7 +82,7 @@ Run `node --run check:local` from the root. It runs `check:public-docs`, `check:
 - During ordinary implementation, use source inspection, changed-file formatting/linting, and
   touched-package type checking. Do not run workspace unit, coverage, E2E, desktop packaging, or
   Docker contract tests between implementation PRs.
-- When a maintainer explicitly declares a focused diagnostic milestone, run the exact Vitest slice
+- For focused 7.0 diagnostics use Node’s test runner with explicit files, such as `cd standalone && node --test test/drafts.test.js`. Only in the older Vitest workspace, when a maintainer explicitly declares a focused diagnostic milestone, run the exact Vitest slice
   once with
   `pnpm --filter <package> exec vitest run <exact-test-files>`. Do not use
   `pnpm --filter <package> test -- <test-files>` or
@@ -88,9 +91,7 @@ Run `node --run check:local` from the root. It runs `check:public-docs`, `check:
 - Do not rerun an unchanged passing gate after documentation, comments, or formatting-only edits.
   Rerun only the checks affected by the later change.
 - Use the complete workspace suite once at an explicit integration, critical-security, or release
-  milestone. The retired `ci:full` label no longer starts tests. Critical coverage,
-  unsigned desktop artifacts, and the Docker image
-  contract run only at those milestones.
+  milestone. Run the 7.0 checks locally. Historical `ci:full` labels and scheduled workflows do not establish release readiness.
 - Record local verification and exact evidence on each pull request.
 - Do not wait for optional desktop packaging, artifact previews, or release workflows when the
   change does not touch their product boundary. They are evidence only when declared relevant.

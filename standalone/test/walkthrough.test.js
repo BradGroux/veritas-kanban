@@ -16,6 +16,15 @@ async function click(page, key) {
   await synced(page);
 }
 async function submit(page) {
+  if (process.env.WALKTHROUGH_CLIPS) {
+    const button = page.locator(".screen button.primary:visible").first();
+    await button.scrollIntoViewIfNeeded();
+    assert.ok(await button.evaluate(el => {
+      const { top, bottom, left, right } = el.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth;
+    }), "Keep the submit button in the recording");
+    await page.waitForTimeout(1100);
+  }
   await page.click(".screen button.primary");
   await synced(page);
 }
@@ -77,11 +86,27 @@ async function walkthrough(t, engine) {
     };
     if (dir) {
       await page.evaluate(() => window.scrollTo(0, 0));
-      const image = await page.screenshot({
-        fullPage: true,
-        animations: "disabled",
-        caret: "hide",
-      });
+      // A full-page screenshot alone leaves the fixed sidebar at viewport height.
+      // Resize only the still, then restore the interaction viewport for the video.
+      const viewport = page.viewportSize();
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      const expand = !supplemental && height > viewport.height;
+      // Finish any frame already underway before changing the viewport.
+      takingStill = true;
+      await frame;
+      let image;
+      try {
+        if (expand) await page.setViewportSize({ ...viewport, height });
+        await page.mouse.move(0, 0);
+        image = await page.screenshot({
+          fullPage: true,
+          animations: "disabled",
+          caret: "hide",
+        });
+      } finally {
+        if (expand) await page.setViewportSize(viewport);
+        takingStill = false;
+      }
       await writeFile(join(supplemental ? clips : dir, label + ".png"), image);
       step.sha256 = createHash("sha256").update(image).digest("hex");
     }
@@ -89,7 +114,7 @@ async function walkthrough(t, engine) {
   }
   // Record only the named segments. Account setup and recovery must never appear.
   const clips = process.env.WALKTHROUGH_CLIPS;
-  let recording;
+  let recording, frame, takingStill = false;
   async function begin(page, name) {
     if (!clips) return;
     assert(!recording);
@@ -100,9 +125,15 @@ async function walkthrough(t, engine) {
     const frames = (async () => {
       while (!stop) {
         const start = performance.now();
-        await page.screenshot({
+        if (takingStill) {
+          await page.waitForTimeout(25);
+          continue;
+        }
+        frame = page.screenshot({
+          timeout: 30000,
           path: join(path, String(index++).padStart(5, "0") + ".png"),
         });
+        await frame;
         await page.waitForTimeout(
           Math.max(1, 125 - (performance.now() - start)),
         );
@@ -183,7 +214,9 @@ async function walkthrough(t, engine) {
     if (review) await user.selectOption("[name=reviewBy]", "1");
     await submit(user);
     await output(user, draft);
+    await showReviewAction(user, review ? "review" : "complete");
     await checks(user);
+    await showReviewAction(user, review ? "review" : "complete");
     await click(user, review ? "review" : "complete");
     assert.equal(await user.evaluate(() => task().s), review ? 2 : 3);
     return user.evaluate(() => task().id);
@@ -200,12 +233,20 @@ async function walkthrough(t, engine) {
   await click(operations, "sop");
   await operations.selectOption(".screen [name=format]", "business");
   const name = "Prepare the launch briefing";
-  const agenda = ["Confirm speakers", "Check the guest list", "Share the agenda"];
+  const agenda = [
+    "Confirm speakers",
+    "Check the guest list",
+    "Share the agenda",
+  ];
   await operations.fill(".screen [name=title]", name);
   await operations.fill(".screen [name=text]", agenda.join("\n"));
-  await operations.fill(".screen fieldset:not([hidden]) [name=change]", "First briefing checklist");
-  await operations.getByRole("button", { name: "Save SOP", exact: true }).click();
-  await operations.locator('dialog.sop-save [value="publish"]').click();
+  await operations
+    .getByRole("textbox", { name: "Revision notes", exact: true })
+    .fill("First briefing checklist");
+  await operations
+    .getByRole("button", { name: "Save SOP", exact: true })
+    .click();
+  await operations.locator('dialog.sop-save[open] [value="publish"]').click();
   await synced(operations);
   await reload(operations);
   assert.equal(await operations.evaluate(() => db.tasks.length), 0);
@@ -213,7 +254,10 @@ async function walkthrough(t, engine) {
   assert.equal(await operations.inputValue(".screen [name=title]"), name);
   await submit(operations);
   await operations.waitForSelector("article h1");
-  assert.deepEqual(await operations.locator(".check-line").allInnerTexts(), agenda);
+  assert.deepEqual(
+    await operations.locator(".check-line").allInnerTexts(),
+    agenda,
+  );
   await checks(operations);
   await click(operations, "complete");
   await reload(operations);
@@ -240,6 +284,7 @@ async function walkthrough(t, engine) {
   await begin(personal, "offline-pricing");
   const pricingId = await pricing(personal);
   await capture(personal, "offline-pricing");
+  if (clips) await personal.waitForTimeout(1200);
   await reload(personal);
   assert(
     await personal.evaluate(() =>
@@ -254,18 +299,27 @@ async function walkthrough(t, engine) {
   if (clips) {
     await click(personal, "go:library");
     await click(personal, "tab:3");
+    await personal.setViewportSize({ width: 1280, height: 1024 });
     await begin(personal, "skills");
     await personal
       .getByRole("button", { name: "New skill", exact: true })
       .click();
     await click(personal, "editSkill:example");
+    const saveSkill = personal.getByRole("button", { name: "Save skill", exact: true });
+    await saveSkill.waitFor();
+    assert.ok(await saveSkill.evaluate(button => {
+      const { top, bottom, left, right } = button.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight - 16 && left >= 0 && right <= innerWidth;
+    }), "Leave room below Save skill when the example first opens");
+    await personal.waitForTimeout(1200);
     await submit(personal);
-    await personal
-      .getByRole("button", { name: "Read skill", exact: true })
-      .first()
-      .click();
+    const readSkill = personal.getByRole("button", { name: "Read skill", exact: true }).first();
+    await readSkill.waitFor();
+    await personal.waitForTimeout(1500);
+    await readSkill.click();
     await personal.getByText("Download SKILL.md").first().waitFor();
     await recording();
+    await personal.setViewportSize({ width: 1280, height: 900 });
     await capture(personal, "skill-detail", true);
     await click(personal, "pr:0");
     await personal.setViewportSize({ width: 390, height: 844 });
@@ -283,6 +337,10 @@ async function walkthrough(t, engine) {
       "Check mobile pricing",
     );
     await recording();
+    const firstCheck = personal.getByRole("button", { name: "Add the first check" });
+    assert.ok(await firstCheck.evaluate(button =>
+      button.offsetWidth < button.closest("section").clientWidth
+    ));
     await capture(personal, "phone-task", true);
   }
   await personal.context().close();
@@ -316,6 +374,7 @@ async function walkthrough(t, engine) {
   await reviewer.waitForSelector("header");
   await reload(user);
   await click(user, "pr:0");
+  await user.locator("header .project-title").waitFor();
   await begin(user, "submit-review");
   const sharedId = await pricing(user, true);
   assert.equal(await user.locator("[data-a=approve]").count(), 0);
@@ -329,34 +388,47 @@ async function walkthrough(t, engine) {
   );
   assert.equal(await reviewer.evaluate(() => task().decision), "Approved");
   await capture(reviewer, "pricing-approved");
-  await begin(user, "version-history");
   await reload(user);
+  await begin(user, "version-history");
   await click(user, "go:library");
   await click(user, "tab:1");
   await click(user, "sop:1");
+  const controlTops = await user.locator(
+    ".screen fieldset:not([hidden]) :is([name=approver], [name=effective], [name=reviewDate])",
+  ).evaluateAll((fields) => fields.map((field) => field.getBoundingClientRect().top));
+  assert.equal(controlTops.length, 3);
+  assert.equal(new Set(controlTops).size, 1, JSON.stringify(controlTops));
   await user.fill(
     ".screen fieldset:not([hidden]) [name=text]",
     "Check regional taxes before launch",
   );
   await submit(user);
-  await user.click("dialog.sop-save [value=publish]");
+  await user.click("dialog.sop-save[open] [value=publish]");
   await synced(user);
+  // Show the normal workflow first. Verify the same snapshot again after recovery.
+  async function viewOriginalProcedure() {
+    await click(user, "pr:0");
+    await click(user, "open:" + sharedId);
+    assert.equal(await user.evaluate(() => task().decision), "Approved");
+    await click(user, "taskSop");
+    const firstVersion = await user.innerText(".screen");
+    assert.match(firstVersion, /Version 1/);
+    assert.doesNotMatch(firstVersion, /Check regional taxes before launch/);
+    if (recording) await recording();
+    await user.keyboard.press("Escape");
+    assert.ok(
+      await action(user, "taskSop").evaluate(
+        (el) => el === document.activeElement,
+      ),
+    );
+  }
+  if (clips) {
+    await user.waitForTimeout(1600);
+    await viewOriginalProcedure();
+  }
   await server.restart();
   await reload(user);
-  await click(user, "pr:0");
-  await click(user, "open:" + sharedId);
-  assert.equal(await user.evaluate(() => task().decision), "Approved");
-  await click(user, "taskSop");
-  const firstVersion = await user.innerText(".screen");
-  assert.match(firstVersion, /Version 1/);
-  assert.doesNotMatch(firstVersion, /Check regional taxes before launch/);
-  await recording?.();
-  await user.keyboard.press("Escape");
-  assert.ok(
-    await action(user, "taskSop").evaluate(
-      (el) => el === document.activeElement,
-    ),
-  );
+  await viewOriginalProcedure();
   await capture(user, "pricing-recovered");
   await starter(user, 0);
   await user.fill(
@@ -376,6 +448,16 @@ async function walkthrough(t, engine) {
   await output(user, "First attempt. The task title did not receive focus.");
   await click(user, "review");
   assert.equal(await user.locator("[data-a=approve]").count(), 0);
+  async function showReviewAction(page, key) {
+    if (!recording) return;
+    const button = action(page, key);
+    await button.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    assert.ok(await button.evaluate(el => {
+      const { top, bottom } = el.getBoundingClientRect();
+      return top >= 16 && bottom <= innerHeight - 16;
+    }), "Frame the whole " + key + " action");
+
+  }
   async function decide(id, key, text, expected) {
     await reload(reviewer);
     await click(reviewer, "go:mine");
@@ -391,6 +473,15 @@ async function walkthrough(t, engine) {
     await click(reviewer, "open:" + id);
     if (expected)
       await reviewer.getByText(expected, { exact: true }).first().waitFor();
+    if (id === 3 && key === "approve") {
+      const restore = reviewer.getByRole("button", { name: "Restore as draft" });
+      assert.ok(await restore.evaluate((button) => {
+        const note = button.closest(".note");
+        return button.offsetWidth < note.clientWidth / 2 &&
+          button.getBoundingClientRect().left === note.querySelector("p").getBoundingClientRect().left;
+      }));
+    }
+    await showReviewAction(reviewer, key);
     await click(reviewer, key);
     await reviewer.fill(".screen textarea", text);
     await submit(reviewer);
@@ -410,25 +501,52 @@ async function walkthrough(t, engine) {
     "Retry. Task title focused for both pricing and patch starters.",
   );
   await checks(user);
+  await showReviewAction(user, "review");
   await click(user, "review");
   await recording?.();
   await decide(3, "approve", "The keyboard test passes for both starters.");
   await server.restart();
   await reload(user);
   assert.equal(await user.evaluate(() => task().id), 3);
-  await begin(user, "decisions");
   const details = user.locator("article details");
   assert.equal(await details.count(), 2);
-  for (const summary of await details.locator("summary").all())
+  if (clips) {
+    await user.locator("article .entry.decision").first().evaluate((entry) =>
+      entry.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+  }
+  await begin(user, "decisions");
+  for (const summary of await details.locator("summary").all()) {
+    if (clips) await user.waitForTimeout(1200);
     await summary.press("Enter");
+    if (clips) {
+      await user.locator("article .entry.decision").first().evaluate((entry) =>
+        entry.scrollIntoView({ block: "start", behavior: "instant" }),
+      );
+    }
+  }
   const latestAttempt = await details.first().innerText();
   assert.match(latestAttempt, /Retry\./);
   assert.doesNotMatch(latestAttempt, /First attempt/);
   const earlierAttempt = await details.last().innerText();
   assert.match(earlierAttempt, /First attempt/);
   assert.doesNotMatch(earlierAttempt, /Retry\./);
-  await capture(user, "review-history");
+  const decisions = user.locator("article .entry.decision > div > small");
+  assert.deepEqual(
+    await decisions.allTextContents(),
+    await user.evaluate(() => task().events.filter(e => e[3] === "decision").map(e => e[2]).reverse()),
+  );
+  assert.equal(await user.locator("article .entry.decision > div > small[title]").count(), 2);
+  if (clips) {
+    // Keep both reviewed revisions on screen before the full-page capture resets scroll.
+    for (const entry of await user.locator("article .entry.decision").all()) {
+      const box = await entry.boundingBox();
+      assert(box && Math.round(box.y) >= 0 && box.y + box.height <= user.viewportSize().height, JSON.stringify(box));
+    }
+    await user.waitForTimeout(4500);
+  }
   await recording?.();
+  await capture(user, "review-history");
   const backup = join(server.dir, "backup.json"),
     destination = join(server.dir, "rehearsal");
   const env = { VERITAS_DATA: server.dir };
@@ -477,6 +595,7 @@ async function walkthrough(t, engine) {
     assert.match(await history.first().innerText(), /Retry\./);
     await click(owner, "taskSop");
     assert.match(await owner.innerText(".screen"), /Version 1/);
+    assert.equal(await owner.evaluate(() => task().procedure.name), "Release a patch");
     await capture(owner, "restored-procedure");
   } finally {
     await recovered.close();

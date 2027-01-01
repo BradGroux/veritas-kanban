@@ -263,7 +263,7 @@ const settingsAliases = {
   data: "Workspace data",
   agents: "Automation show agent options on all tasks",
   scheduler:
-    "Recurring work Scheduled work Scheduled reports Queue monitors pause next action trigger",
+    "Recurring work Scheduled work Scheduled reports Project update draft Open checklist report Queue monitors pause next action trigger",
 };
 // Keep role-specific actions out of search when their controls are unavailable.
 function settingActions(id) {
@@ -476,7 +476,7 @@ function settingsDetail(id) {
       );
     case "data":
       return (
-        "<p>Archived tasks remain recoverable for 30 days.</p>" +
+        "<p>Restore archived tasks within 30 days. Older tasks without a recorded deadline stay recoverable.</p>" +
         tab(4, "Workspace data")
       );
     case "workspace-capabilities":
@@ -569,7 +569,7 @@ function visibleSetting(item) {
 }
 function agentPreference() {
   if (!canChooseAgent()) return "";
-  return `<form class="stack" data-form="defaultAgent"><label class="field">Default agent<select name="engine"><option value="">Board tools</option>${session.engines.map((x) => `<option ${db.defaultAgent === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label><p class="muted">Sending in a new private chat shares its messages and board context with the selected agent. You can change it before sending.</p><div><button class="border">Save default</button></div></form>`;
+  return `<form class="stack" data-form="defaultAgent"><label class="field">Default agent<select name="engine"><option value="">Board tools</option>${session.engines.map((x) => `<option ${db.defaultAgent === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label><p class="muted">Choose Board tools for local help. If you select an agent, sending a message shares the conversation and selected context with that agent. Check your choice before sending.</p><div><button class="border">Save default</button></div></form>`;
 }
 function tokenSettings() {
   if (!tokenManager()) return "";
@@ -657,7 +657,20 @@ function recurringWork(queue) {
  <label class="field">Name<input name="title" placeholder="Weekly review" maxlength="120" required></label>
  <div class="schedule-fields" data-timed ${queue ? "hidden" : ""}>
  <label class="field">Repeat<select name="frequency"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="hourly">Hourly</option></select></label>
- <label class="field">First run (UTC)<input type="datetime-local" name="first"></label>
+ <label class="field">First run<input type="datetime-local" name="first"></label>
+ <label class="field">Time zone<select name="zone"><option>UTC</option>${Intl.supportedValuesOf("timeZone").map(zone=>`<option>${esc(zone)}</option>`).join("")}</select></label>
+ <label class="field">Last day<input type="date" name="end"></label>
+ <label class="field">Missed runs<select name="missed"><option value="once">Run once when available</option><option value="skip">Skip after one minute</option></select></label>
+ ${canChooseAgent() && !db.boardOnly ? `<label class="field" data-task-agent>Task agent<select name="executor"><option value="">Unassigned</option>${session.engines.map(x => `<option>${esc(x)}</option>`).join("")}</select><small>Open the task to start the agent. Scheduling never sends a request.</small></label>` : ""}
+ <details class="project-guide" data-report-projects hidden>
+ <summary>Include other projects ${I("ChevronDown")}</summary>
+ <div class="stack"><p>The draft combines totals and links to tasks across the selected projects. Anyone who can read the draft can see those totals.</p>
+ ${db.projects.map((name,i)=>activeProject(i)?'<label class="check"><input type="checkbox" name="include" value="'+i+'" disabled>'+esc(name)+'</label>':"").join("")}</div></details>
+ <label class="field" data-report-option hidden>Audience<select name="audience" disabled>${recurrence.reportAudiences.map(label=>"<option>"+esc(label)+"</option>").join("")}</select></label>
+ <label class="field" data-report-option hidden>Activity period<select name="days" disabled>${recurrence.reportWindows.map(n=>'<option value="'+n+'" '+(n===7?"selected":"")+'>'+(n===1?"Last 24 hours":"Last "+n+" days")+"</option>").join("")}</select></label>
+ <label class="field" data-overlap>Previous task still open<select name="overlap"><option value="allow">Create another task</option><option value="skip">Skip this run</option></select></label>
+ <label class="field">Maximum runs<input type="number" name="budget" min="1" max="10000" placeholder="No limit"></label>
+ <output class="muted" data-upcoming></output>
  </div>
  <div class="schedule-fields" data-queue ${queue ? "" : "hidden"}>
  <label class="field">Queue<select name="stage">${stages
@@ -670,9 +683,10 @@ function recurringWork(queue) {
  <div class="wrap"><button class="primary">Add schedule</button><button type="button" data-a="cancelSchedule">Cancel</button></div>
  </form></details>`
       : "";
-  const time = (n) =>
+  const time = (n, timeZone = "UTC") =>
     esc(
       new Date(n).toLocaleString(undefined, {
+        timeZone,
         dateStyle: "medium",
         timeStyle: "short",
       }),
@@ -684,27 +698,34 @@ function recurringWork(queue) {
         ? stages[r.stage] + " ≥ " + r.threshold
         : r.frequency +
           " · " +
-          new Date(r.next).toISOString().slice(11, 16) +
-          " UTC";
+          esc(r.zone || "UTC") + (r.budget === undefined ? "" : " · Runs left " + r.budget);
       const action = queue
         ? r.triggered
           ? "Waiting for the queue to drop below the threshold"
           : "Post when the threshold is reached"
-        : (r.kind === "task" ? "Create task" : "Post report") +
+        : (r.kind === "update" ? "Prepare draft" : r.kind === "task" ? "Create task" : "Post report") +
           " · " +
-          time(r.next);
+          time(r.next, r.zone);
       return `<section class="stack sectionhead"><div class="bar"><h2>${esc(r.title)}</h2>${canEdit ? `<label class="check"><input type="checkbox" role="switch" aria-label="Run ${esc(r.title)}" data-change="schedule:${r.id}" ${r.paused ? "" : "checked"}>${r.paused ? "Paused" : "Active"}</label>` : ""}</div>
-   <p>${esc(db.projects[r.project])} · ${recurrence.kinds[r.kind]} · ${trigger}</p>
-   <p class="muted">${r.paused ? "No upcoming run" : action}${r.last ? " · Last run " + time(r.last) : ""}</p>
-   <div class="wrap">${r.kind === "task" ? (activeProject(r.project) ? btn("pr:" + r.project, "Open board", "ArrowUpRight", "border") : "") : btn("schedulePosts:" + r.project, "Project discussions", "MessageSquare", "border")}
+   <p>${esc([r.project,...(r.include || [])].map(i=>db.projects[i]).join(", "))} · ${recurrence.kinds[r.kind]}${r.kind === "update" ? " · " + esc(r.audience) + " · " + (r.days === 1 ? "Last 24 hours" : "Last " + r.days + " days") : ""}${r.executor ? " · " + esc(r.executor) : ""} · ${trigger}</p>
+   <p class="muted">${r.paused ? "No upcoming run" : action}${r.last ? " · Last run " + time(r.last, r.zone) : ""}</p>
+   ${r.receipt ? `<p class="muted">${time(r.receipt.due, r.zone)} · ${esc(r.receipt.result)}</p>` : ""}
+   ${r.history?.length ? `<details><summary>Earlier results</summary><ol>${r.history.map(row => `<li>${time(row.due, r.zone)} · ${esc(row.result)}</li>`).join("")}</ol></details>` : ""}
+   <div class="wrap">${["task", "update"].includes(r.kind) ? (activeProject(r.project) ? btn("pr:" + r.project, "Open board", "ArrowUpRight", "border") : "") : btn("schedulePosts:" + r.project, "Project discussions", "MessageSquare", "border")}
    ${canEdit && r.paused ? btn("removeSchedule:" + r.id, "Remove schedule", "", "danger") : ""}</div></section>`;
     })
     .join("");
-  return `<p class="muted">${session.personal ? "Checks run every 15 seconds while this board is visible." : "The host checks every 15 seconds."} Missed runs produce one update. ${canEdit ? "Switch off a schedule to pause it." : "Ask an owner or admin to change the schedule."}</p>
+  return `<p class="muted">${session.personal ? "Checks run every 15 seconds while this board is visible." : "The host checks every 15 seconds."} Missed runs produce at most one update. ${canEdit ? "Switch off a schedule to pause it." : "Ask an owner or admin to change the schedule."}</p>
  ${editor || (canEdit ? "<p>Choose an active project to schedule work.</p>" : "")}
  ${rows || '<p class="muted">No recurring work yet.</p>'}`;
 }
-function scheduleHelp(kind) {
+function scheduleHelp(kind, agent) {
+  if (kind === "update")
+    return "Create a task for you with the current totals and a draft for the selected audience. Everyone on the board can see the draft. Nothing is sent.";
+  if (kind === "task" && agent)
+    return "Create a task for " + agent + " in To do. Runs skip unavailable agents and projects at their workload limit.";
+  if (kind === "checks")
+    return "Post task numbers and counts of unfinished checklist items in project discussions. Task titles and checklist text stay out of the report.";
   if (kind === "queue")
     return "Post in project discussions when the queue reaches the threshold. Another alert requires the queue to drop below it first.";
   return (
@@ -714,6 +735,39 @@ function scheduleHelp(kind) {
     " Leave the first run blank to start on the next check."
   );
 }
+function previewSchedule(form) {
+  if (!form?.matches('[data-form="recurring"]')) return;
+  const data=Object.fromEntries(new FormData(form));
+  const queue=data.kind==="queue";
+  form.querySelector("[data-overlap]").hidden=!["task","update"].includes(data.kind);
+  for (const control of form.querySelectorAll("[data-timed] input, [data-timed] select"))
+    control.disabled=queue;
+  const extras = form.querySelector("[data-report-projects]");
+  const choices = extras.querySelectorAll("input");
+  extras.hidden = data.kind !== "update" || choices.length < 2;
+  for (const control of choices) {
+    const destination = control.value === data.project;
+    control.closest("label").hidden = destination;
+    control.disabled = extras.hidden || destination;
+    if (destination) control.checked = false;
+  }
+  for (const label of form.querySelectorAll("[data-report-option]")) {
+    label.hidden = data.kind !== "update";
+    label.querySelector("select").disabled = label.hidden;
+  }
+  if (form.elements.executor) {
+    form.querySelector("[data-task-agent]").hidden = data.kind !== "task";
+    form.elements.executor.disabled = data.kind !== "task";
+  }
+  form.querySelector("[data-outcome]").textContent = scheduleHelp(data.kind, form.elements.executor?.value);
+  if (queue) return;
+  const times=recurrence.upcoming({...recurrence.options(data),frequency:data.frequency});
+  form.querySelector("[data-upcoming]").textContent=times.length ? "Next runs · "+times.join(" · ") : "Check the first run, last day and run limit.";
+}
+document.addEventListener("input", ({target})=>previewSchedule(target.form));
+document.addEventListener("toggle", ({target})=>{
+  if(target.matches?.(".schedule-editor[open]"))previewSchedule(target.querySelector("form"));
+},true);
 document.addEventListener("change", ({ target }) => {
   if (!target.matches('[data-form="recurring"] [name="kind"]')) return;
   const form = target.form;
@@ -721,8 +775,8 @@ document.addEventListener("change", ({ target }) => {
   form.querySelector("[data-timed]").hidden = queue;
   form.querySelector("[data-queue]").hidden = !queue;
   form.elements.threshold.disabled = !queue;
-  form.elements.first.disabled = queue;
-  form.querySelector("[data-outcome]").textContent = scheduleHelp(target.value);
+  previewSchedule(form);
+
 });
 async function changeSchedule(command, control) {
   if (control.matches("input")) control.checked = !control.checked;
@@ -739,7 +793,7 @@ async function changeSchedule(command, control) {
     if (!control.isConnected) return;
     app.querySelector(".schedule-editor")?.removeAttribute("open");
     document.activeElement.blur();
-    await syncWorkspace();
+    await syncWorkspace({ savedControl: control });
     if (command.id)
       app
         .querySelector(
@@ -814,7 +868,7 @@ customElements.define(
               : report.policy === "changed"
                 ? ""
                 : report.protocol !== "compatible"
-                  ? "Check the host runtime and Pi version. The offline check supports 1.8.0 and 1.10.0."
+                  ? "Check the host runtime and Pi version. The offline check supports 1.8.0, 1.10.0 and 1.12.0."
                   : report.model === "missing"
                     ? "Run /model in your usual Pi session to check your selection. This temporary profile cannot see your login."
                     : "Use your current provider for tasks. This check leaves your default unchanged.";
@@ -848,7 +902,7 @@ customElements.define(
 const productModes = {
   "board-only": [
     "Board only",
-    "Library and Reports move to More. Agent controls and automation settings are hidden.",
+    "Library and Reports move to More. The Run and Git tabs and automation settings are hidden.",
   ],
   "agent-ready": [
     "Agent ready",
@@ -1258,9 +1312,9 @@ customElements.define(
     connectedCallback() {
       if (!browserBoard) return;
       this.innerHTML = `<section class="stack"><h3>Personal backup</h3>
- <p>Save your board, files, Library, conversations, settings and task history. Keep this unencrypted file private. Unsaved forms and device preferences stay here.</p>
+ <p>Save your board, linked recordings, files, Library, conversations, settings and task history. Keep this unencrypted file private. It can include a task draft even if you never chose Create task. Save other edits before downloading.</p>
  <div><button type="button" class="border">Download personal backup</button></div>
- <label class="field">Check a backup<input type="file" accept=".json"></label>
+ <label class="field">Check a backup<input type="file" accept=".json,.vkbackup"></label>
  <p role="status"></p><div><button class="primary" type="button" hidden>Restore on this fresh board</button></div></section>`;
       const [download, restore] = this.querySelectorAll("button"),
         input = this.querySelector("input"),
@@ -1286,11 +1340,9 @@ customElements.define(
           restore.hidden = true;
           input.value = "";
           const file = await browserBoard.backup(session);
-          downloadJSON(
-            file,
-            "VERITAS-personal-" + file.created.slice(0, 10) + ".json",
-            0,
-          );
+          const name = "VERITAS-personal-" + file.created.slice(0, 10);
+          if (file.blob) downloadBlob(file.blob, name + ".vkbackup");
+          else downloadJSON(file, name + ".json", 0);
           note.textContent =
             "Download requested. Select the saved file below to check it.";
         });
@@ -1301,19 +1353,20 @@ customElements.define(
           plan = await browserBoard.preview(input.files[0], session);
           if (plan.sourceWorkspace === session.workspace)
             this.parentElement.querySelector("vk-storage-status")?.checked(plan.created);
-          note.textContent =
-            "Backup checked · " +
-            new Date(plan.created).toLocaleString() +
-            " · " +
-            plan.projects +
-            " projects · " +
-            plan.tasks +
-            " tasks · " +
-            plan.changes +
-            " history entries. ";
+          const count = (n, one, many = one + "s") =>
+            n + " " + (n === 1 ? one : many);
+          note.textContent = [
+            "Backup checked",
+            new Date(plan.created).toLocaleString(),
+            count(plan.projects, "project"),
+            count(plan.tasks, "task"),
+            count(plan.changes, "history entry", "history entries"),
+            count(plan.recordings, "recording"),
+          ].join(" · ") + ". ";
           if (session.revision !== 1 || session.restoredAt)
-            note.textContent +=
-              "Use a new browser profile or a fresh personal installation to restore.";
+            note.textContent += window.veritasBuild
+              ? "This board already has saved data. Restore the backup on a fresh personal board."
+              : "Use a new browser profile to restore the backup on a fresh personal board.";
           else {
             note.textContent +=
               "Restore only a file you trust. This replaces the starter board and reloads the app.";

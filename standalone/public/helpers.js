@@ -31,18 +31,20 @@ class HelperPicker extends HTMLElement {
     const selected = this.picker.value;
     const focus = this.contains(document.activeElement);
     // Preserve an in-progress profile edit while checking capacity.
-    const editor = this.querySelector("details[open]");
+    const editor = this.querySelector("[data-summary] details[open]");
     if (editor) {
       editor.ontoggle = () => {
         if (!editor.open && editor.isConnected) {
-          this.draw(selected);
+          this.refreshOptions(this.picker.value);
           this.picker.focus({ preventScroll: true });
         }
       };
       return;
     }
-    this.draw(selected);
-    if (focus) this.picker.focus({ preventScroll: true });
+    // Updating availability must not close a comparison or move focus out of it.
+    const restoreFocus = focus && this.querySelector("[data-summary]").contains(document.activeElement);
+    this.refreshOptions(selected);
+    if (restoreFocus) this.picker.focus({ preventScroll: true });
   }
   options() {
     return assignments
@@ -72,8 +74,13 @@ class HelperPicker extends HTMLElement {
         ? '<button type="button" class="blue" data-capacity>Check availability</button>'
         : "") +
       btn("section:Plan", "Back to plan") +
-      "</div></div>";
+      "</div>" + (this.candidates.some(c=>c.agent) ? "<vk-agent-comparison></vk-agent-comparison>" : "") + "</div>";
     this.picker = this.querySelector("select");
+    this.refreshOptions(selected, this.candidates);
+  }
+  refreshOptions(selected, candidates = this.options()) {
+    this.candidates = candidates;
+    this.picker.replaceChildren();
     for (const c of this.candidates) {
       this.picker.add(
         new Option(
@@ -239,7 +246,11 @@ class HelperPicker extends HTMLElement {
       t.executor = null;
     } else {
       const c = this.options().find((c) => c.key === this.picker.value);
-      if (!c || cannotEditBoard() || c.limits.length || t.s === 3) return;
+      if (!c || cannotEditBoard() || c.limits.length || t.s === 3) {
+        this.refreshOptions(this.picker.value);
+        this.picker.focus({ preventScroll: true });
+        return toast("Availability changed. Check the helper before assigning.");
+      }
       if (c.agent) t.executor = c.key;
       else {
         if (t.decision) changeWork(t);
@@ -258,3 +269,32 @@ class HelperPicker extends HTMLElement {
   }
 }
 customElements.define("vk-helpers", HelperPicker);
+
+// Imported observations are private and never set a task's executor.
+customElements.define('vk-agent-comparison',class extends HTMLElement {
+  connectedCallback(){
+    if(this.firstChild)return;
+    this.innerHTML=`<details class="project-guide"><summary>Compare agent results ${I('ChevronDown')}</summary>
+      <div class="stack"><label class="field">Comparison file<input type="file" accept=".json,application/json"></label>
+      <small>Choose a version 1 JSON file up to 1 MB. Results stay on this device and do not change access.</small>
+      <p role="status"></p><div class="stack" data-comparison></div></div></details>`;
+    const file=this.querySelector('input'),out=this.querySelector('[data-comparison]'),status=this.querySelector('[role=status]');
+    out.style.overflowWrap='anywhere';
+    file.oninput=e=>e.stopPropagation();
+    file.onchange=async e=>{
+      e.stopPropagation();
+      const selected=file.files[0];
+      out.replaceChildren();
+      status.textContent='';
+      if(!selected)return;
+      if(selected.size>1048576){status.textContent='Choose a file up to 1 MB.';return;}
+      try{
+        const {renderComparison}=await import('./agent-cases.js');
+        const input=JSON.parse(await selected.text());
+        if(this.isConnected&&file.files[0]===selected) renderComparison(out,input);
+      }catch(error){
+        if(file.files[0]===selected)status.textContent=error.name==='Error'?error.message:'Choose a valid version 1 comparison file.';
+      }
+    };
+  }
+});

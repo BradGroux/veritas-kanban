@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { start, signup, synced } from './support.js';
-import { deliveryError, snapshot, records } from '../public/deliveries.js';
+import { deliveryError, snapshot, records, recipientCopy } from '../public/deliveries.js';
 function item(title) {
   return {
     id: 1,
@@ -34,6 +34,7 @@ test('approval follows the reviewed revision, destination, actor and attempt', (
   const delivery = randomUUID();
   const plan = {
     kind: 'preview',
+    channel: 'Partner portal',
     id: delivery,
     delivery,
     actor: 'author',
@@ -58,6 +59,12 @@ test('approval follows the reviewed revision, destination, actor and attempt', (
   const pasted = structuredClone(plan);
   pasted.items[0].evidence.output = 'password=example';
   assert.match(check(pasted), /credentials/);
+  assert.match(check({...plan, channel:' '}), /channel/);
+  assert.match(check({...plan, target:''}), /recipient/);
+  assert.deepEqual(recipientCopy(plan), {
+    recipient:plan.target, channel:plan.channel,
+    editions:[{id:plan.items[0].id,version:plan.items[0].version,text:plan.items[0].evidence.output}]
+  });
   add(plan);
   const event = (kind, extra = {}) => ({
     id: randomUUID(),
@@ -81,8 +88,13 @@ test('approval follows the reviewed revision, destination, actor and attempt', (
   assert.match(check(event('confirm')), /lost access/);
   accounts[1].role = 'member';
   const confirm = event('confirm');
+  board.tasks[0].bin = 'archive';
+  assert.match(check(confirm), /Restore the source/);
+  board.tasks[0].bin = '';
   add(confirm);
   const attempt = confirm.id;
+  assert.match(check(event('unknown', { attempt, task: 1 })), /Link follow-up/);
+  assert.match(check(event('applied', { attempt })), /observed version/);
   add(event('unknown', { attempt }));
   assert.ok(check(event('confirm')));
   assert.ok(check(event('applied', { attempt: randomUUID(), version: '1' })));
@@ -96,16 +108,17 @@ test('approval follows the reviewed revision, destination, actor and attempt', (
   assert.equal(records(board).get(delivery).state, 'recovered');
   assert.ok(deliveryError(board, { ...board, deliveries: [] }, accounts, 'author'));
 });
+for (const dark of [false, true])
 for (const personal of [true, false])
   test(
-    'manual delivery survives reload on ' + (personal ? 'personal' : 'shared') + ' board',
+    'manual delivery survives reload on ' + (personal ? 'personal' : 'shared') + ' board, dark=' + dark,
     async (t) => {
       const host = await start();
       t.after(() => host.close());
       const browser = await browserFor(t);
       const page = await browser.newPage({
         viewport: { width: personal ? 390 : 1280, height: 880 },
-        colorScheme: personal ? 'dark' : 'light',
+        colorScheme: dark ? 'dark' : 'light',
       });
       page.on('pageerror', (e) => console.error(e.message));
       if (personal) {
@@ -114,6 +127,9 @@ for (const personal of [true, false])
         await synced(page);
       } else await signup(page, host.url);
       page.setDefaultTimeout(6000);
+      await page.evaluate(d => { if (isDark(db) !== d) action("theme"); }, dark);
+      await synced(page);
+      await page.waitForSelector(dark ? "body.dark" : "body:not(.dark)");
       await page.evaluate((row) => {
         db.tasks.push(row);
         commit();
@@ -131,7 +147,22 @@ for (const personal of [true, false])
           assert.fail(await page.locator('dialog[open] [role=alert]').innerText());
         await synced(page);
       };
+      const choices = await page.evaluate(() => {
+        const other = {id:crypto.randomUUID(),name:'Taylor',role:'member'};
+        db.accounts.push(other);
+        try {
+          deliveries.open(task());
+          const dialog=document.querySelector('dialog[open]');
+          const offered=!!dialog.querySelector('[name=second]');
+          dialog.close();
+          dialog.remove();
+          return offered;
+        } finally {db.accounts.pop()}
+      });
+      assert.equal(choices,true);
       await button('Prepare delivery');
+      await page.fill('dialog [name=target]', 'Partners');
+      await page.fill('dialog [name=channel]', 'Partner portal');
       await page.fill('dialog [name=summary]', 'api_key=example');
       await page.locator('dialog .primary').press('Enter');
       assert.equal(await page.locator('dialog [role=alert]').innerText(), 'Remove credentials before saving this delivery.');
@@ -157,6 +188,11 @@ for (const personal of [true, false])
           .first()
           .press('Enter');
         await button(label);
+        const preview = page.locator('dialog .delivery-copy');
+        assert.equal(await preview.textContent(), item('').output);
+        const copy = await preview.evaluate(el=>el.closest('section').textContent);
+        assert.match(copy,/Partners.*Partner portal/s);
+        assert.doesNotMatch(copy,/Review new pricing|Keep v0|timed out/);
         const notes = {
           'Confirm destination': 'Keep v0 available. Restore it if the amounts differ.',
           'Outcome unknown': 'The partner portal timed out. Check the published file before retrying.',
@@ -212,6 +248,15 @@ for (const personal of [true, false])
       const recoveryText = await page.locator('main').innerText();
       assert.match(recoveryText, /Recovery verified/);
       assert.match(recoveryText, /v1 · Applied/);
+      const mismatch = await page.evaluate(() => {
+        const previous = db.deliveries;
+        try {
+          db.deliveries = previous.slice(0,5);
+          db.deliveries[4]={...db.deliveries[4],target:'Different audience'};
+          return deliveries.panel(task());
+        } finally {db.deliveries=previous}
+      });
+      assert.match(mismatch,/version or destination differs/);
       const proceduresBefore = await page.evaluate(()=>procedures());
       await button('Draft Library reference');
       await page.getByText(/Everyone on this board can read/).waitFor();
@@ -286,6 +331,8 @@ for (const personal of [true, false])
       assert.deepEqual(await page.evaluate(()=>procedures()),proceduresBefore);
       await page.evaluate(()=>{openTask(1);switchSection('Results')});
       await button('Prepare delivery');
+      await page.fill('dialog [name=target]', 'Partners');
+      await page.fill('dialog [name=channel]', 'Partner portal');
       await page.fill('dialog [name=name]','Revised rates');
       await submit();
       const revised = page.locator('details[data-delivery]').filter({hasText:'Revised rates'}).first();
@@ -322,6 +369,7 @@ test('staged software delivery separates interruption, rollback and correction',
   const delivery = randomUUID();
   const plan = {
     kind: 'preview',
+    channel: 'Partner portal',
     id: delivery,
     delivery,
     actor: 'operator',
@@ -381,4 +429,100 @@ test('staged software delivery separates interruption, rollback and correction',
   assert.ok(check(event('approve', { delivery: ref, at: 13 })));
   assert.equal(records(board).get(ref).plan.correction, delivery);
   assert.equal(task.output, 'Release archive and checksums');
+});
+
+import {received,validHistory} from '../public/deliveries.js';
+import {client} from './round-client.js';
+import {credentials} from './support.js';
+test('an approved edition reaches one current recipient once, even after a retry or second preview', () => {
+  const accounts = [{id:'a',role:'owner'}, {id:'b',username:'sam',role:'member'}];
+  const board = {tasks:[item('Weekly update')], deliveries:[]};
+  const add = (event, error) => {
+    const next = {...board, deliveries:[...board.deliveries,event]};
+    const issue = deliveryError(board, next, accounts, 'a');
+    if (error) return assert.match(issue,error);
+    assert.equal(issue,undefined);
+    assert.ok(validHistory(next.deliveries));
+    board.deliveries = next.deliveries;
+  };
+  for (let pass=0;pass<2;pass++) {
+    const id = randomUUID();
+    const base = {delivery:id,actor:'a',at:1,target:'@sam'};
+    add({...base,id,kind:'preview',name:'Update',summary:'Private review note',second:false,
+      inbox:'b',inboxRole:'member',channel:'Team Inbox',items:board.tasks.map(snapshot)});
+    const send = {...base,id:randomUUID(),kind:'sent',note:'Reviewed',version:''};
+    add(send,/changed/);
+    add({...send,id:randomUUID(),kind:'approve'});
+    accounts[1].role='removed';
+    add(send,/active teammate/);
+    assert.equal(received(board,'b',accounts).length,0);
+    accounts[1].role='member';
+    assert.equal(board.tasks[0].output,item('').output);
+    add(send,pass ? /already/ : undefined);
+    add({...send,id:randomUUID()},pass ? /already/ : /changed/);
+  }
+  assert.equal(received(board,'a',accounts).length,0);
+  const copies=received(board,'b',accounts);
+  assert.equal(copies.length,1);
+  assert.equal(copies[0].editions[0].text,item('').output);
+  assert.ok(!JSON.stringify(copies).includes('Private review note'));
+});
+test('an approved team report survives restart and opens in the recipient Inbox in both themes', async t=>{
+  const host=await start();
+  t.after(()=>host.close());
+  const browser=await browserFor(t);
+  const p=await browser.newPage();
+  await signup(p,host.url);
+  const {code}=await p.evaluate(()=>api('invite',{label:'Sam'}));
+  const sam=client(host);
+  await sam('join',{...credentials,code,username:'sam',name:'Sam'});
+  await p.reload();
+  await p.waitForSelector('header');
+  await p.evaluate(task=>{db.tasks.push(task);commit()},item('Weekly update'));
+  await synced(p);
+  await p.evaluate(()=>{ openTask(1);switchSection('Results'); });
+  const press=name=>p.getByRole('button',{name,exact:true}).first().press('Enter');
+  await press('Prepare delivery');
+  await p.selectOption('dialog [name=inbox]',{label:'Team Inbox · @sam'});
+  await press('Save preview');
+  await synced(p);
+  for(const label of ['Approve delivery','Send to Inbox']){
+    await p.locator('[data-delivery] > summary').first().press('Enter');
+    await press(label);
+    if (label === 'Send to Inbox') {
+      let refused;
+      const confirmed = new Promise(resolve => { refused = resolve; });
+      await p.route('**/api/save', async route => {
+        const payload = route.request().postDataJSON();
+        const result = await route.fetch({ data: {...payload, revision:payload.revision - 1} });
+        const prior = await sam('state');
+        refused([result.status(),prior.shared.deliveries.at(-1).kind,prior.shared.tasks[0].output]);
+        await route.continue();
+      }, { times:1 });
+      await p.fill('dialog [name=note]','Checked the weekly report');
+      await p.locator('dialog .primary').press('Enter');
+      assert.deepEqual(await confirmed,[409,'approve',item('').output]);
+      await synced(p);
+      continue;
+    }
+    await p.fill('dialog [name=note]','Checked the weekly report');
+    await p.locator('dialog .primary').press('Enter');
+    await synced(p);
+  }
+  await host.restart();
+  const reader=await browser.newPage();
+  reader.setDefaultTimeout(5000);
+  await reader.goto(host.url);
+  await reader.fill('[name=username]','sam');
+  await reader.fill('[name=password]',credentials.password);
+  await reader.click('.gate .primary');
+  await reader.waitForSelector('header');
+  for(const dark of [false,true]){
+    await reader.setViewportSize({width:dark?390:1180,height:820});
+    await reader.evaluate(d=>{if(isDark(db)!==d)action('theme');go('inbox',0)},dark);
+    await reader.getByText('VK-1 · Edition 1',{exact:true}).press('Enter');
+    await reader.getByText(item('').output,{exact:true}).waitFor();
+    assert.equal(await reader.getByText('Checked the weekly report').count(),0);
+    assert.ok(await reader.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
 });

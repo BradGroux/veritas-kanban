@@ -1,14 +1,32 @@
 # Veritas 7.0
 
+**Required for 7.0** — Complete the [Rust release plan](../docs/v7/rust/README.md) and [24 dependent issues](https://github.com/BradGroux/veritas-kanban/issues/2605) before lifting the release hold. Preserve the existing feature workstreams and their acceptance checks.
+
+## Current 7.0 backlog
+
+Use the [7.0 milestone](https://github.com/BradGroux/veritas-kanban/milestone/24) for open work. The [delivery index](https://github.com/BradGroux/veritas-kanban/issues/1952) groups the work by priority. The [106 child issues](../docs/v7/workstream-criteria.json) have their own acceptance checks. Parent issues summarize their results.
+
+| Workstream | Verification order |
+| --- | --- |
+| [Planning and review](https://github.com/BradGroux/veritas-kanban/issues/2391) | Check the guides [#2446](https://github.com/BradGroux/veritas-kanban/issues/2446), rehearse upgrade and rollback [#2447](https://github.com/BradGroux/veritas-kanban/issues/2447), then compare pilot results and record the human decision [#2448](https://github.com/BradGroux/veritas-kanban/issues/2448). |
+| [Guides and recordings](https://github.com/BradGroux/veritas-kanban/issues/2449) | Verify rehearsals, captions and exported files on the web and both Mac editions [#2463](https://github.com/BradGroux/veritas-kanban/issues/2463). |
+| [Connections and automation](https://github.com/BradGroux/veritas-kanban/issues/2465) | Use the completed reviewer trials [#2487](https://github.com/BradGroux/veritas-kanban/issues/2487) in the integrated checks [#2497](https://github.com/BradGroux/veritas-kanban/issues/2497). |
+
+The [Chat and Library work](https://github.com/BradGroux/veritas-kanban/pull/2572) joins the [integrated backlog](https://github.com/BradGroux/veritas-kanban/pull/2498). Verify [workspace and personal model selection](https://github.com/BradGroux/veritas-kanban/issues/2568), [task execution from Chat](https://github.com/BradGroux/veritas-kanban/issues/2569), [Library authoring and runs](https://github.com/BradGroux/veritas-kanban/issues/2570) and [workflow entry points](https://github.com/BradGroux/veritas-kanban/issues/2571) on the combined source. Finish implementation before packaging either Mac edition.
+
+Use scripted planning exercises for 7.0. Track [unaided reader observations](https://github.com/BradGroux/veritas-kanban/issues/2509) separately. Local simulations leave [Meta Muse, Grok Bot and Power Automate](https://github.com/BradGroux/veritas-kanban/issues/2537) unqualified for live use.
+
 ## Joint 7.0 release
 
-Ship the [standalone web client and server](README.md) and the [SwiftUI Mac client](../mac/README.md) together. Release the Mac app on GitHub and the Mac App Store together. [Launch tracking](https://github.com/BradGroux/veritas-kanban/issues/2130) and [release acceptance](https://github.com/BradGroux/veritas-kanban/issues/1950) remain open.
+Ship the [standalone web client and server](README.md) and the [SwiftUI Mac client](../mac/README.md) together. Release the Mac app on GitHub and the Mac App Store together. Check [launch tracking](https://github.com/BradGroux/veritas-kanban/issues/2130) and [release acceptance](https://github.com/BradGroux/veritas-kanban/issues/1950) for current status.
 
 Block publication on [workspace migration and recovery](https://github.com/BradGroux/veritas-kanban/issues/2159), [complete parity review](https://github.com/BradGroux/veritas-kanban/issues/2160), [API and CLI migration](https://github.com/BradGroux/veritas-kanban/issues/2152) and [Homebrew verification](https://github.com/BradGroux/veritas-kanban/issues/2156). Use the [migration runbook](../docs/MIGRATION.md).
 
-Keep the 6.4 app, data and updater separate. Verify a fresh installation and coexistence with a populated 6.4 installation. Check recovery, offline relaunch, private team sign-in over Tailscale and concurrent changes on the same task. Test both Mac packages and confirm Store approval before publishing.
+Maintenance of 6.4 has ended. Keep the 6.4 app, data and updater separate so users can migrate to 7.0 and recover their original work. Verify a fresh installation and coexistence with a populated 6.4 installation. Check recovery, offline relaunch, private team sign-in over Tailscale and concurrent changes on the same task. Test both Mac packages and confirm Store approval before publishing.
 
-## Build 12 release requirements
+<a name="build-12-release-requirements"></a>
+
+## Work brought forward into 7.0
 
 The [delivery index](https://github.com/BradGroux/veritas-kanban/issues/1952) moves the planned 7.1 and 7.2 work into 7.0. These are acceptance requirements. Each issue tracks implementation and verification separately.
 
@@ -18,7 +36,7 @@ The [delivery index](https://github.com/BradGroux/veritas-kanban/issues/1952) mo
 
 ## Release checklist in priority order
 
-All rows block publication. The linked issues carry the current evidence and outstanding checks. A merged implementation still needs verification on the final build.
+Reuse verified results while the code, inputs and environment still match. Finish implementation before building both Mac editions and running the integrated checks. Keep [publication on hold](https://github.com/BradGroux/veritas-kanban/issues/2211) until verification and Store approval are complete.
 
 | Priority | Acceptance check | Issue |
 | --- | --- | --- |
@@ -43,14 +61,19 @@ All rows block publication. The linked issues carry the current evidence and out
 | Release | Verify clean builds, dependencies, accessibility, web, native and media evidence against the final revision | [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950) |
 | Release | Confirm Store approval and coordinate the signed downloads and web release | [#2130](https://github.com/BradGroux/veritas-kanban/issues/2130) |
 
-Keep private backups and real user data out of issues and recordings. For every supported path, verify cancellation, interrupted writes, a second attempt, recovery on a fresh destination and agreement with the source inventory. Report unsupported paths explicitly. Keep hosted Actions disabled. Record any checks that can only happen after publication separately from preflight evidence.
+Keep private backups and real user data out of issues and recordings. For every supported path, verify cancellation, interrupted writes, a second attempt, recovery on a fresh destination and agreement with the source inventory. Report unsupported paths explicitly. Keep hosted Actions disabled. After publication, [verify the actual recipient downloads and setup instructions](https://github.com/BradGroux/veritas-kanban/issues/2372).
 
 ### Earlier acceptance checks
 
-Use the offline writing project and shared software project from [#1978](https://github.com/BradGroux/veritas-kanban/issues/1978) and [#1987](https://github.com/BradGroux/veritas-kanban/issues/1987) to rehearse 6.4 upgrades, rollback, denied access and preservation of evidence. Apply the stable identity, duplicate handling, read-only preview and human conflict review checks from [#1972](https://github.com/BradGroux/veritas-kanban/issues/1972) and [#1973](https://github.com/BradGroux/veritas-kanban/issues/1973) to imports and transfers in 7.0. Keep future delivery management, live connectors, incident tracking and impact analysis on their existing milestones.
+Use the offline writing project and shared software project from [#1978](https://github.com/BradGroux/veritas-kanban/issues/1978) and [#1987](https://github.com/BradGroux/veritas-kanban/issues/1987) to rehearse an upgrade from 7.0 build 11, rollback, denied access and preservation of evidence. For 6.4, use the [separate migration rehearsal](../docs/MIGRATION.md#rehearse-with-the-installed-mac-exporter).
+
+Apply the stable identity, duplicate handling, read-only preview and human conflict review checks from [#1972](https://github.com/BradGroux/veritas-kanban/issues/1972) and [#1973](https://github.com/BradGroux/veritas-kanban/issues/1973) to imports and transfers in 7.0. Check live support for each connector separately.
+
+For a delivery problem, record the impact, owner, response and recovery on the delivery itself. A separate incident tracker is outside 7.0.
 
 ## Future chat
-Voice support is planned. Start with explicit recording, cancellation and an editable transcript before sending in the current project thread. Decide on spoken responses and two-way voice separately.
+
+On supported devices, you can dictate a task title and have its status read aloud. Voice chat is planned. Start with explicit recording, cancellation and an editable transcript before sending in the current project thread. Decide on spoken responses and two-way voice separately.
 
 ## Messages in future 7.x builds
 
@@ -70,7 +93,7 @@ All four phases are implemented in the standalone web app. The [user guide](GUID
 
 ### 2. Agent oversight
 - Reuse agent profiles, instructions and skills. Review approvals and execution history.
-- Pause all agent work and set one monthly workspace run budget with warnings and an optional hard limit.
+- Pause dispatch on the local server and set one monthly workspace run budget with warnings and an optional hard limit.
 - Keep skill versions, compare them and restore earlier instructions.
 
 ### 3. Reliability
@@ -84,4 +107,4 @@ All four phases are implemented in the standalone web app. The [user guide](GUID
 - Use My work for attention, approvals, active agents, blockers, approaching deadlines and recent completions. Omit empty groups and unconfigured agents.
 
 ## Scope limits
-Defer milestones and custom fields. Leave out extra follower features, out-of-office delegation, formal offboarding, project permissions, agent performance analytics, workload and Gantt views, duplicate detection, cross-device draft sync, a conflict inbox, configurable retention, standalone dashboards, daily digests, custom shortcuts and shared filters.
+Defer milestones and custom fields. Leave out extra follower features, out-of-office delegation, formal offboarding, project permissions, agent performance analytics, workload and Gantt views, general detection of duplicate tasks, cross-device draft sync, a conflict inbox, configurable retention, standalone dashboards, daily digests, custom shortcuts and shared filters.

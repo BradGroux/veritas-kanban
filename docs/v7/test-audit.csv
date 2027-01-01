@@ -310,7 +310,7 @@ Version,Surface,File,Line,Declaration,Handling
 6.4,test,e2e/pwa-offline.spec.ts,83,test('shows a remote-safe offline warning in the mobile shell,Declaration only. Requires execution evidence
 6.4,test,e2e/responsive-overlay-focus.spec.ts,15,test('Settings returns focus to its remounted desktop opener after resizing,Declaration only. Requires execution evidence
 6.4,test,e2e/responsive-overlay-focus.spec.ts,29,test('Settings compact dismissal uses visible Search after nested dismissal,Declaration only. Requires execution evidence
-6.4,test,e2e/responsive-overlay-focus.spec.ts,48,test(`New Task returns to its current ${finishCompact ?,Declaration only. Requires execution evidence
+6.4,test,e2e/responsive-overlay-focus.spec.ts,48,test(`New Task returns to its current ${finishCompact ? 'compact' : 'desktop'} action,Declaration only. Requires execution evidence
 6.4,test,e2e/responsive-overlay-focus.spec.ts,67,test('palette handoff after compact resize keeps focus inside Settings,Declaration only. Requires execution evidence
 6.4,test,e2e/run-session-share-loading.spec.ts,4,test('shared run route preserves loading and unavailable states,Declaration only. Requires execution evidence
 6.4,test,e2e/settings-field-alignment.spec.ts,4,test('Settings fields share edges regardless of units or control type,Declaration only. Requires execution evidence
@@ -1161,8 +1161,8 @@ Version,Surface,File,Line,Declaration,Handling
 6.4,test,server/src/__tests__/config/env.test.ts,208,it('should accept canonical roles,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/config/env.test.ts,221,it('should reject legacy role names,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/config/env.test.ts,232,describe('boolean string coercion,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/config/env.test.ts,233,it('should coerce,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/config/env.test.ts,244,it('should coerce,Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/config/env.test.ts,233,"it('should coerce ""true"" to true",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/config/env.test.ts,244,"it('should coerce ""false"" to false",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/config/env.test.ts,256,describe('RATE_LIMIT_MAX coercion,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/config/env.test.ts,257,it('should coerce string to number,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/config/env.test.ts,268,it('should default to 300,Declaration only. Requires execution evidence
@@ -1761,18 +1761,18 @@ Version,Surface,File,Line,Declaration,Handling
 6.4,test,server/src/__tests__/memory-health-feature.test.ts,148,it('reports real pressure consistently without weakening one-warning severity,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/metrics-helpers.test.ts,16,describe('Metrics Helpers,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/metrics-helpers.test.ts,17,describe('getPeriodStart,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/metrics-helpers.test.ts,18,it('should return a timestamp 24 hours ago for,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/metrics-helpers.test.ts,27,it('should return a timestamp 7 days ago for,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/metrics-helpers.test.ts,35,it('should return a timestamp 30 days ago for,Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/metrics-helpers.test.ts,18,"it('should return a timestamp 24 hours ago for ""24h""",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/metrics-helpers.test.ts,27,"it('should return a timestamp 7 days ago for ""7d""",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/metrics-helpers.test.ts,35,"it('should return a timestamp 30 days ago for ""30d""",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/metrics-helpers.test.ts,43,it('should return a valid ISO string,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/metrics-helpers.test.ts,50,describe('getPreviousPeriodRange,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/metrics-helpers.test.ts,51,it('should return a range before the current period for,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/metrics-helpers.test.ts,63,it('should return a range before the current period for,Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/metrics-helpers.test.ts,51,"it('should return a range before the current period for ""24h""",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/metrics-helpers.test.ts,63,"it('should return a range before the current period for ""7d""",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/metrics-helpers.test.ts,74,it('should return valid ISO strings,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/metrics-helpers.test.ts,81,describe('calculateTrend,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/metrics-helpers.test.ts,82,it('should return,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/metrics-helpers.test.ts,86,it('should return,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/metrics-helpers.test.ts,90,it('should return,Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/metrics-helpers.test.ts,82,"it('should return ""up"" when current is higher and higher is better",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/metrics-helpers.test.ts,86,"it('should return ""down"" when current is lower and higher is better",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/metrics-helpers.test.ts,90,"it('should return ""flat"" when change is less than 5%",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/metrics-helpers.test.ts,95,it('should invert logic when higher is NOT better,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/metrics-helpers.test.ts,102,it('should handle zero previous value,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/metrics-helpers.test.ts,108,describe('calculateChange,Declaration only. Requires execution evidence
@@ -1988,7 +1988,7 @@ Version,Surface,File,Line,Declaration,Handling
 6.4,test,server/src/__tests__/middleware/response-envelope.test.ts,80,it('should include requestId from request-id middleware,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/middleware/response-envelope.test.ts,89,it('should include task identity diagnostics from response locals,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/middleware/response-envelope.test.ts,111,describe('error envelope,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/middleware/response-envelope.test.ts,112,it('should wrap inline route error { error:,Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/middleware/response-envelope.test.ts,112,"it('should wrap inline route error { error: ""message"" }",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/middleware/response-envelope.test.ts,126,it('should wrap inline route error with code and details,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/middleware/response-envelope.test.ts,145,"it('should wrap error handler { code, message } output",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/middleware/response-envelope.test.ts,159,it('should wrap 500 errors,Declaration only. Requires execution evidence
@@ -2014,7 +2014,7 @@ Version,Surface,File,Line,Declaration,Handling
 6.4,test,server/src/__tests__/middleware/write-enforcement.integration.test.ts,71,it('allows agent key to perform POST mutation,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/migration-service.test.ts,11,describe('MigrationService,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/migration-service.test.ts,57,describe('TaskStatus type validation,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/migration-service.test.ts,58,it('should recognize,Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/migration-service.test.ts,58,"it('should recognize ""blocked"" as a valid TaskStatus",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/migration-service.test.ts,65,it('should have exactly 4 valid status values,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/migration-service.test.ts,71,describe('migrateReviewToBlocked,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/migration-service.test.ts,72,it('should convert active tasks with review status to blocked,Declaration only. Requires execution evidence
@@ -2191,19 +2191,19 @@ Version,Surface,File,Line,Declaration,Handling
 6.4,test,server/src/__tests__/preview-service.test.ts,29,describe('extractPort (private),Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,34,it('should extract port from localhost URL,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,38,it('should extract port from 127.0.0.1 URL,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/preview-service.test.ts,42,it('should extract port from,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/preview-service.test.ts,46,it('should extract port from,Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/preview-service.test.ts,42,"it('should extract port from ""port XXXX"" pattern",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/preview-service.test.ts,46,"it('should extract port from ""listening on"" pattern",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,50,it('should extract port from generic http URL,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,54,it('should extract 4-5 digit port numbers,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,58,it('should return null when no port found,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,62,it('should return null for empty string,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,67,describe('isServerReady (private),Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/preview-service.test.ts,72,it('should detect,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/preview-service.test.ts,77,it('should detect,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/preview-service.test.ts,81,it('should detect,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/preview-service.test.ts,85,it('should detect,Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/preview-service.test.ts,72,"it('should detect ""ready"" keyword",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/preview-service.test.ts,77,"it('should detect ""started"" keyword",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/preview-service.test.ts,81,"it('should detect ""listening"" keyword",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/preview-service.test.ts,85,"it('should detect ""compiled"" keyword",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,89,it('should detect localhost URL,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/preview-service.test.ts,93,it('should detect,Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/preview-service.test.ts,93,"it('should detect ""server running""",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,97,it('should return false for unrecognized output,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,102,it('should use custom pattern when provided,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/preview-service.test.ts,108,describe('getPreviewStatus,Declaration only. Requires execution evidence
@@ -2930,9 +2930,9 @@ Version,Surface,File,Line,Declaration,Handling
 6.4,test,server/src/__tests__/routes/system-health.test.ts,92,it('returns 200 with no Authorization header,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/routes/system-health.test.ts,100,describe('GET /,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/routes/system-health.test.ts,101,it('returns 200 with valid health response structure,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/routes/system-health.test.ts,130,it('returns,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/routes/system-health.test.ts,136,it('returns,Declaration only. Requires execution evidence
-6.4,test,server/src/__tests__/routes/system-health.test.ts,146,it('returns,Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/routes/system-health.test.ts,130,"it('returns ""stable"" status when all signals are healthy",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/routes/system-health.test.ts,136,"it('returns ""elevated"" status when all agents are offline",Declaration only. Requires execution evidence
+6.4,test,server/src/__tests__/routes/system-health.test.ts,146,"it('returns ""alert"" status when success rate is below 50%",Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/routes/system-health.test.ts,158,it('includes ISO timestamp,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/routes/system-health.test.ts,168,it('returns valid agent counts,Declaration only. Requires execution evidence
 6.4,test,server/src/__tests__/routes/system-health.test.ts,178,it('returns valid operations data,Declaration only. Requires execution evidence
@@ -4721,8 +4721,8 @@ Version,Surface,File,Line,Declaration,Handling
 6.4,test,web/src/__tests__/ErrorBoundary.test.tsx,33,describe('ErrorBoundary,Declaration only. Requires execution evidence
 6.4,test,web/src/__tests__/ErrorBoundary.test.tsx,35,it('renders children when there is no error,Declaration only. Requires execution evidence
 6.4,test,web/src/__tests__/ErrorBoundary.test.tsx,46,it('shows section fallback when a child throws,Declaration only. Requires execution evidence
-6.4,test,web/src/__tests__/ErrorBoundary.test.tsx,58,it('shows page fallback when level is,Declaration only. Requires execution evidence
-6.4,test,web/src/__tests__/ErrorBoundary.test.tsx,70,it('shows widget fallback when level is,Declaration only. Requires execution evidence
+6.4,test,web/src/__tests__/ErrorBoundary.test.tsx,58,"it('shows page fallback when level is ""page""",Declaration only. Requires execution evidence
+6.4,test,web/src/__tests__/ErrorBoundary.test.tsx,70,"it('shows widget fallback when level is ""widget""",Declaration only. Requires execution evidence
 6.4,test,web/src/__tests__/ErrorBoundary.test.tsx,82,it('resets state and re-renders children when retry is clicked,Declaration only. Requires execution evidence
 6.4,test,web/src/__tests__/ErrorBoundary.test.tsx,110,it('resets widget-level boundary on retry,Declaration only. Requires execution evidence
 6.4,test,web/src/__tests__/ErrorBoundary.test.tsx,135,it('renders custom fallback when provided,Declaration only. Requires execution evidence
@@ -5472,8 +5472,8 @@ Version,Surface,File,Line,Declaration,Handling
 7.0,test,standalone/test/access.test.js,275,"test(""Open browsers receive assignments and lose access after removal or password change",Declaration only. Requires execution evidence
 7.0,test,standalone/test/access.test.js,355,"test(""Browser management restricts session visibility and sign-out across roles and restarts",Declaration only. Requires execution evidence
 7.0,test,standalone/test/access.test.js,406,"test(""Confirmed sign-out clears only the chosen connected browser",Declaration only. Requires execution evidence
-7.0,test,standalone/test/access.test.js,480,"test( ""Demotion closes both live sessions before the next revision and invalidates the issuer",Declaration only. Requires execution evidence
-7.0,test,standalone/test/activity.test.js,69,"test( ""Activity order, actor, keyboard, paging and return on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/access.test.js,480,"test( ""Demotion closes both live sessions before the next revision and invalidates the issuer's token",Declaration only. Requires execution evidence
+7.0,test,standalone/test/activity.test.js,69,"test( ""Activity order, actor, keyboard, paging and return on "" + (personal ? ""personal"" : ""shared"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/activity.test.js,132,"test(""Activity reconnect replaces rows and revocation clears previous links",Declaration only. Requires execution evidence
 7.0,test,standalone/test/activity.test.js,195,"test(""Version five migration retains account attribution and restores the previous journal",Declaration only. Requires execution evidence
 7.0,test,standalone/test/activity.test.js,217,"test(""Origin filters use trusted journal metadata rather than display names or task input",Declaration only. Requires execution evidence
@@ -5488,41 +5488,41 @@ Version,Surface,File,Line,Declaration,Handling
 7.0,test,standalone/test/admission.test.js,376,"test(""Squad Chat refresh and retries observe private runs without dispatching",Declaration only. Requires execution evidence
 7.0,test,standalone/test/admission.test.js,412,"test(""Reassign a task during a private attempt without transferring its controls",Declaration only. Requires execution evidence
 7.0,test,standalone/test/admission.test.js,600,"test(""One task reservation across two owner sessions, stale saves, expiry and restart",Declaration only. Requires execution evidence
-7.0,test,standalone/test/admission.test.js,704,"test( ""Read-only agent session in Run, Board and List at",Declaration only. Requires execution evidence
+7.0,test,standalone/test/admission.test.js,704,"test( ""Read-only agent session in Run, Board and List at "" + width",Declaration only. Requires execution evidence
 7.0,test,standalone/test/admission.test.js,789,"test(""Atomic transfer to one of two browsers fences old replies, denial, expiry, recovery and disconnect",Declaration only. Requires execution evidence
-7.0,test,standalone/test/admission.test.js,873,"test(""Run shows a pending handoff and only the accepting browser",Declaration only. Requires execution evidence
+7.0,test,standalone/test/admission.test.js,873,"test(""Run shows a pending handoff and only the accepting browser's recipient receives the reply",Declaration only. Requires execution evidence
 7.0,test,standalone/test/admission.test.js,968,"test(""Attempt inspection isolates queued, resumed, cancelled and blocked work by session and task",Declaration only. Requires execution evidence
-7.0,test,standalone/test/admission.test.js,1018,"test( ""Run preview and private checks stay separate at",Declaration only. Requires execution evidence
+7.0,test,standalone/test/admission.test.js,1018,"test( ""Run preview and private checks stay separate at "" + width",Declaration only. Requires execution evidence
 7.0,test,standalone/test/admission.test.js,1121,"test(""Owner control holds launches, approves once, cancels running work and retains the monthly cap",Declaration only. Requires execution evidence
 7.0,test,standalone/test/admission.test.js,1148,"test(""Local owner can set a profile and review held runs from Home",Declaration only. Requires execution evidence
 7.0,test,standalone/test/appearance.test.js,5,"test(""system appearance keeps drafts, keyboard focus and independent board preferences",Declaration only. Requires execution evidence
 7.0,test,standalone/test/appearance.test.js,57,"test(""navigation keeps keyboard labels and drafts across rail and drawer sizes",Declaration only. Requires execution evidence
 7.0,test,standalone/test/archive.test.js,25,"test(""Archive deadline is fixed by storage, even across edits and invalid restore attempts",Declaration only. Requires execution evidence
-7.0,test,standalone/test/archive.test.js,76,"test( ""Recover once with original attachment and history on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/archive.test.js,76,"test( ""Recover once with original attachment and history on "" + (personal ? ""personal"" : ""team"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/archive.test.js,204,"test(""Bulk archive starts both deadlines and expiration leaves files in place",Declaration only. Requires execution evidence
-7.0,test,standalone/test/artifact.test.js,11,"test( ""Authenticated static HTML preview under production headers in",Declaration only. Requires execution evidence
+7.0,test,standalone/test/artifact.test.js,11,"test( ""Authenticated static HTML preview under production headers in "" + engine",Declaration only. Requires execution evidence
 7.0,test,standalone/test/artifact.test.js,122,"test(""Personal HTML reading view works offline and closes with the task",Declaration only. Requires execution evidence
-7.0,test,standalone/test/avatar.test.js,11,"test( ""Add, change and remove an avatar on a",Declaration only. Requires execution evidence
+7.0,test,standalone/test/avatar.test.js,11,"test( ""Add, change and remove an avatar on a "" + (personal ? ""personal"" : ""shared"") + "" board in "" + engine",Declaration only. Requires execution evidence
 7.0,test,standalone/test/board.test.js,83,"test(""Cards and Compact retain counts, dates, owner filter and live next steps",Declaration only. Requires execution evidence
 7.0,test,standalone/test/board.test.js,125,"test(""Keyboard and drag moves preserve history on rejection, including server refusal",Declaration only. Requires execution evidence
 7.0,test,standalone/test/board.test.js,156,"test(""A late move rejection preserves the active rename against the restored task",Declaration only. Requires execution evidence
 7.0,test,standalone/test/board.test.js,185,"test(""Touch stage controls, empty and filtered-empty states, refresh retry and drafts",Declaration only. Requires execution evidence
 7.0,test,standalone/test/board.test.js,240,"test(""List sort order, stable ties, neighbors, filters and bulk selection",Declaration only. Requires execution evidence
 7.0,test,standalone/test/board.test.js,303,"test(""List updates the same next line on resolve, checklist reorder, completion and reopening",Declaration only. Requires execution evidence
-7.0,test,standalone/test/board.test.js,373,"test(""Project shortcuts act only on focused work at",Declaration only. Requires execution evidence
-7.0,test,standalone/test/board.test.js,445,"test( ""Phone recovery and stable List rows on",Declaration only. Requires execution evidence
-7.0,test,standalone/test/board.test.js,603,"test( ""Authenticated large board, keyboard moves and plain text evidence at",Declaration only. Requires execution evidence
+7.0,test,standalone/test/board.test.js,373,"test(""Project shortcuts act only on focused work at "" + width",Declaration only. Requires execution evidence
+7.0,test,standalone/test/board.test.js,445,"test( ""Phone recovery and stable List rows on "" + (engine ? ""WebKit"" : ""Chrome"")",Declaration only. Requires execution evidence
+7.0,test,standalone/test/board.test.js,603,"test( ""Authenticated large board, keyboard moves and plain text evidence at "" + width",Declaration only. Requires execution evidence
 7.0,test,standalone/test/board.test.js,653,"test(""Expired save clears the session without offering an export of the pending draft",Declaration only. Requires execution evidence
 7.0,test,standalone/test/board.test.js,685,"test(""Leaving a board cancels pending refresh reads without retrying in the departing page",Declaration only. Requires execution evidence
 7.0,test,standalone/test/board.test.js,712,"test(""Phone stage filters keep all five choices together above the board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/catalog.test.js,15,"test(""The 19 sources have a review schedule and every starter produces a separate version",Declaration only. Requires execution evidence
-7.0,test,standalone/test/catalog.test.js,79,"test( ""Search sources, inspect a starter and save without launch on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/catalog.test.js,79,"test( ""Search sources, inspect a starter and save without launch on "" + (personal ? ""phone"" : ""desktop"")",Declaration only. Requires execution evidence
 7.0,test,standalone/test/checklists.test.js,6,"test(""A new task cannot be added to an archived project",Declaration only. Requires execution evidence
-7.0,test,standalone/test/checklists.test.js,13,"test( ""Editable checklist copies, destination and cancel on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/checklists.test.js,13,"test( ""Editable checklist copies, destination and cancel on "" + (personal ? ""phone"" : ""desktop"")",Declaration only. Requires execution evidence
 7.0,test,standalone/test/checklists.test.js,167,"test(""New task builds, drags, reopens and submits ordered checklist rows",Declaration only. Requires execution evidence
-7.0,test,standalone/test/diagnostics.test.js,48,"test( ""Cursor paging, restart, recovery and task links on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/diagnostics.test.js,48,"test( ""Cursor paging, restart, recovery and task links on "" + (personal ? ""personal"" : ""signed-in"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/diagnostics.test.js,156,"test(""A paused connection survives disconnect, catches up once and clears on removal",Declaration only. Requires execution evidence
-7.0,test,standalone/test/drafts.test.js,51,"test( ""Back, navigation, crash recovery and acknowledged save on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/drafts.test.js,51,"test( ""Back, navigation, crash recovery and acknowledged save on "" + (personal ? ""personal"" : ""shared"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/drafts.test.js,91,"test(""Cancel, discard and Undo keep independent drafts separate",Declaration only. Requires execution evidence
 7.0,test,standalone/test/drafts.test.js,108,"test(""Reload and resume preserve checklist caret, expanded section and scroll",Declaration only. Requires execution evidence
 7.0,test,standalone/test/drafts.test.js,140,"test(""Archived task undo keeps both history entries and Library removal can be undone",Declaration only. Requires execution evidence
@@ -5538,54 +5538,54 @@ Version,Surface,File,Line,Declaration,Handling
 7.0,test,standalone/test/drawer.test.js,190,"test(""Source bytes never satisfy deliverables, prior products and approval evidence survive reload",Declaration only. Requires execution evidence
 7.0,test,standalone/test/drawer.test.js,243,"test(""Personal edits recover after a failed save without losing text",Declaration only. Requires execution evidence
 7.0,test,standalone/test/drawer.test.js,266,"test(""Published task path survives a cold sign-in and respects the selected workspace",Declaration only. Requires execution evidence
-7.0,test,standalone/test/drawer.test.js,292,"test( ""Review, refresh and copy a handoff on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/drawer.test.js,292,"test( ""Review, refresh and copy a handoff on "" + (personal ? ""personal"" : ""team"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/drawer.test.js,393,"test(""A task switch during handoff verification cancels copying",Declaration only. Requires execution evidence
 7.0,test,standalone/test/drawer.test.js,418,"test(""An update from another client requires review before copying a brief",Declaration only. Requires execution evidence
 7.0,test,standalone/test/drawer.test.js,455,"test(""Current task uses a quiet surface without an edge stripe in either theme",Declaration only. Requires execution evidence
-7.0,test,standalone/test/drawer.test.js,489,"test( ""Checklist checkboxes keep completion on",Declaration only. Requires execution evidence
-7.0,test,standalone/test/drawer.test.js,547,"test( ""Review links preserve the original rationale and evidence without replay at",Declaration only. Requires execution evidence
-7.0,test,standalone/test/drawer.test.js,716,"test( ""Refresh follows navigation away from a task link on a",Declaration only. Requires execution evidence
+7.0,test,standalone/test/drawer.test.js,489,"test( ""Checklist checkboxes keep completion on "" + (personal ? ""personal"" : ""shared"") + "" boards",Declaration only. Requires execution evidence
+7.0,test,standalone/test/drawer.test.js,547,"test( ""Review links preserve the original rationale and evidence without replay at "" + width",Declaration only. Requires execution evidence
+7.0,test,standalone/test/drawer.test.js,716,"test( ""Refresh follows navigation away from a task link on a "" + (personal ? ""personal"" : ""shared"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/gates.test.js,8,"test(""Direct writes recheck proof, role and explicit human decision at each required transition",Declaration only. Requires execution evidence
-7.0,test,standalone/test/gates.test.js,163,"test( ""Advisory task, rejected completion and evidence retry on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/gates.test.js,163,"test( ""Advisory task, rejected completion and evidence retry on "" + (phone ? ""phone"" : ""desktop"")",Declaration only. Requires execution evidence
 7.0,test,standalone/test/gates.test.js,304,"test(""Exceptions require an owner opt-in, current authority, one grant and a matching revision",Declaration only. Requires execution evidence
 7.0,test,standalone/test/git-evidence.test.js,48,"test(""Exact commit, original committer offset, ambiguity, wrong type and moved checkout",Declaration only. Requires execution evidence
 7.0,test,standalone/test/git-evidence.test.js,81,"test(""Local link, inspect, copy and audited unlink with no status or path disclosure",Declaration only. Requires execution evidence
 7.0,test,standalone/test/goals.test.js,23,"test(""Check evidence cannot be relabeled or recorded for the wrong objective",Declaration only. Requires execution evidence
-7.0,test,standalone/test/goals.test.js,84,"test( ""Shared objective, independent checks and retained evidence on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/goals.test.js,84,"test( ""Shared objective, independent checks and retained evidence on "" + (personal ? ""phone"" : ""desktop"")",Declaration only. Requires execution evidence
 7.0,test,standalone/test/goals.test.js,357,"test(""A withdrawn document cannot resolve through another task or an old board reference",Declaration only. Requires execution evidence
 7.0,test,standalone/test/goals.test.js,396,"test(""Only distinct failed attempts for the same accessible task and check count",Declaration only. Requires execution evidence
-7.0,test,standalone/test/goals.test.js,443,"test(""Failed check links and recovery at",Declaration only. Requires execution evidence
+7.0,test,standalone/test/goals.test.js,443,"test(""Failed check links and recovery at "" + width",Declaration only. Requires execution evidence
 7.0,test,standalone/test/goals.test.js,511,"test(""A cited check result commits one redacted history entry across rejection, retry and restart",Declaration only. Requires execution evidence
 7.0,test,standalone/test/guide.test.js,5,"test(""Web guide follows the settings directory, release version and local instructions",Declaration only. Requires execution evidence
 7.0,test,standalone/test/helpers.test.js,25,"test(""Match only independently approved work in this project and type",Declaration only. Requires execution evidence
 7.0,test,standalone/test/helpers.test.js,70,"test(""Saved configuration does not grant routing, budget or assignment rights",Declaration only. Requires execution evidence
-7.0,test,standalone/test/helpers.test.js,131,"test( ""Choose a helper without dispatch on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/helpers.test.js,131,"test( ""Choose a helper without dispatch on "" + (personal ? ""a personal board"" : ""the host"")",Declaration only. Requires execution evidence
 7.0,test,standalone/test/history.test.js,10,"test(""History and change cursors share committed writes through retries, rollback, migration and recovery",Declaration only. Requires execution evidence
-7.0,test,standalone/test/history.test.js,183,"test( ""Compare, cancel, restore and retain later assignment on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/history.test.js,183,"test( ""Compare, cancel, restore and retain later assignment on "" + (personal ? ""personal"" : ""shared"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/history.test.js,245,"test(""Two tabs compare repeated conflicts and refuse a stale restore",Declaration only. Requires execution evidence
 7.0,test,standalone/test/history.test.js,291,"test(""A lost save response can be retried without recording another edit",Declaration only. Requires execution evidence
 7.0,test,standalone/test/history.test.js,323,"test(""Version two migrates with no invented earlier edits",Declaration only. Requires execution evidence
 7.0,test,standalone/test/history.test.js,376,"test(""Role changes and removal apply to history, restore and cursor reads",Declaration only. Requires execution evidence
-7.0,test,standalone/test/history.test.js,455,"test( ""Personal restore preserves imported preferences and receipts across intervening writes and reload in",Declaration only. Requires execution evidence
-7.0,test,standalone/test/history.test.js,556,"test(""Review competing fields independently and preserve the other writer",Declaration only. Requires execution evidence
-7.0,test,standalone/test/home.test.js,7,"test( ""Home summary, return and local landing on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/history.test.js,455,"test( ""Personal restore preserves imported preferences and receipts across intervening writes and reload in "" + engine",Declaration only. Requires execution evidence
+7.0,test,standalone/test/history.test.js,556,"test(""Review competing fields independently and preserve the other writer's title",Declaration only. Requires execution evidence
+7.0,test,standalone/test/home.test.js,7,"test( ""Home summary, return and local landing on "" + (personal ? ""personal"" : ""shared"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/home.test.js,193,"test(""A late Home response cannot overwrite a new visit or outlive membership",Declaration only. Requires execution evidence
-7.0,test,standalone/test/home.test.js,249,"test( ""Home opens the next check, results and optional guide at",Declaration only. Requires execution evidence
-7.0,test,standalone/test/home.test.js,359,"test( ""Refresh keeps the current page and tab on a",Declaration only. Requires execution evidence
+7.0,test,standalone/test/home.test.js,249,"test( ""Home opens the next check, results and optional guide at "" + (personal ? 320 : 1440)",Declaration only. Requires execution evidence
+7.0,test,standalone/test/home.test.js,359,"test( ""Refresh keeps the current page and tab on a "" + (personal ? ""personal"" : ""shared"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/imports.test.js,10,"test(""Jira CSV headers, quoted text, missing keys, explicit remapping and repeated exports",Declaration only. Requires execution evidence
 7.0,test,standalone/test/imports.test.js,39,"test(""Repository scope, same numbers, unsupported records, invalid input and size limits",Declaration only. Requires execution evidence
-7.0,test,standalone/test/imports.test.js,76,"test( ""Review, cancel, apply and selectively undo in",Declaration only. Requires execution evidence
+7.0,test,standalone/test/imports.test.js,76,"test( ""Review, cancel, apply and selectively undo in "" + (personal ? ""offline personal"" : ""shared"")",Declaration only. Requires execution evidence
 7.0,test,standalone/test/imports.test.js,224,"test(""A dropped save response reuses the exact import and reports the committed IDs",Declaration only. Requires execution evidence
 7.0,test,standalone/test/imports.test.js,280,"test(""Undo excludes edited, linked and unrelated work even when the destination changes",Declaration only. Requires execution evidence
 7.0,test,standalone/test/imports.test.js,295,"test(""Issue import ignores foreign people, agent routes and task relationships",Declaration only. Requires execution evidence
 7.0,test,standalone/test/isolation.test.js,12,"test( ""Two populated local installations with matching usernames, projects and task IDs",Declaration only. Requires execution evidence
-7.0,test,standalone/test/library.test.js,10,"test( ""Library revision, reference links and skill export",Declaration only. Requires execution evidence
+7.0,test,standalone/test/library.test.js,10,"test( ""Library revision, reference links and skill export "" + (personal ? ""personal"" : ""team"") + "" in "" + engine",Declaration only. Requires execution evidence
 7.0,test,standalone/test/library.test.js,123,"test(""Library menu and SOP labels stay together on a small screen",Declaration only. Requires execution evidence
 7.0,test,standalone/test/links.test.js,85,"test(""Task relationships survive old clients, retries, rollback, archive and restore",Declaration only. Requires execution evidence
 7.0,test,standalone/test/links.test.js,148,"test(""Related links stay unique across directions and survive project archive without dangling targets",Declaration only. Requires execution evidence
 7.0,test,standalone/test/links.test.js,172,"test(""Read-only accounts can inspect active links and removed accounts cannot enumerate them",Declaration only. Requires execution evidence
 7.0,test,standalone/test/links.test.js,188,"test(""Large chains validate iteratively",Declaration only. Requires execution evidence
-7.0,test,standalone/test/links.test.js,198,"test( ""Link tasks inline, follow both directions and unlink on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/links.test.js,198,"test( ""Link tasks inline, follow both directions and unlink on "" + (personal ? ""personal"" : ""server"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/links.test.js,271,"test(""Command line and initialized MCP process share the web revision, access checks and idempotency receipts",Declaration only. Requires execution evidence
 7.0,test,standalone/test/links.test.js,504,"test(""Assignment patches resolve workspace UUIDs, respect roles and preserve links",Declaration only. Requires execution evidence
 7.0,test,standalone/test/links.test.js,574,"test(""Task field edits reject unsafe, stale or inaccessible changes without a journal entry",Declaration only. Requires execution evidence
@@ -5595,9 +5595,9 @@ Version,Surface,File,Line,Declaration,Handling
 7.0,test,standalone/test/metrics.test.js,67,"test(""Latest completion uses local midnight, omits missing dates and filters archived work",Declaration only. Requires execution evidence
 7.0,test,standalone/test/metrics.test.js,88,"test(""A skipped midnight cannot shift later report days or drop the final date",Declaration only. Requires execution evidence
 7.0,test,standalone/test/migrate.test.js,40,"test(""conversion preserves source, records exceptions and rejects collisions or broken dependencies",Declaration only. Requires execution evidence
-7.0,test,standalone/test/migrate.test.js,65,"test( ""6.4 migration preview, cancellation and reload",Declaration only. Requires execution evidence
+7.0,test,standalone/test/migrate.test.js,65,"test( ""6.4 migration preview, cancellation and reload "" + (personal ? ""personal"" : ""server"")",Declaration only. Requires execution evidence
 7.0,test,standalone/test/migrate.test.js,127,"test(""format 3 rehearsal reads every exported table, rejects count drift and does not change files",Declaration only. Requires execution evidence
-7.0,test,standalone/test/modes.test.js,28,"test(""Fresh personal board",Declaration only. Requires execution evidence
+7.0,test,standalone/test/modes.test.js,28,"test(""Fresh personal board "" + width + "" "" + color",Declaration only. Requires execution evidence
 7.0,test,standalone/test/modes.test.js,75,"test(""Recover the nine saved modes and temporarily simplify a shared board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/modes.test.js,161,"test(""Personal Board only preserves hidden settings and recovers their links on a narrow screen",Declaration only. Requires execution evidence
 7.0,test,standalone/test/notifications.test.js,67,"test(""Inbox saves tolerate unrelated board edits but reject stale accounts and other workspaces",Declaration only. Requires execution evidence
@@ -5613,7 +5613,7 @@ Version,Surface,File,Line,Declaration,Handling
 7.0,test,standalone/test/personal.test.js,94,"test(""Personal tabs keep stale changes out of the saved board and protect unsent chat",Declaration only. Requires execution evidence
 7.0,test,standalone/test/personal.test.js,130,"test(""Leaving a workspace warns about unposted task comments without transmitting them",Declaration only. Requires execution evidence
 7.0,test,standalone/test/pi-isolation.test.js,17,"test( ""Linked worktree limits a controlled Pi fixture to one approved output",Declaration only. Requires execution evidence
-7.0,test,standalone/test/pi-offline.js,32,"test(""Pi 1.10.0 offline provider",Declaration only. Requires execution evidence
+7.0,test,standalone/test/pi-offline.js,32,"test(""Pi 1.10.0 offline provider "" + mode",Declaration only. Requires execution evidence
 7.0,test,standalone/test/pi-turn.test.js,52,"test(""One Pi response per command and final text only after settlement",Declaration only. Requires execution evidence
 7.0,test,standalone/test/pi-turn.test.js,76,"test(""Pi turns with no valid settled answer expose no private details",Declaration only. Requires execution evidence
 7.0,test,standalone/test/pi-turn.test.js,96,"test(""Active Pi cancellation fences concurrent sessions and bounds shutdown",Declaration only. Requires execution evidence
@@ -5621,10 +5621,10 @@ Version,Surface,File,Line,Declaration,Handling
 7.0,test,standalone/test/pi.test.js,63,"test(""Pi rejects mismatched responses, duplicate IDs, hangs and unqualified versions",Declaration only. Requires execution evidence
 7.0,test,standalone/test/pi.test.js,78,"test(""Pi readiness is owner initiated and preserves existing local routes",Declaration only. Requires execution evidence
 7.0,test,standalone/test/picker.test.js,6,"test(""Step assignments require an available adapter and respect holds",Declaration only. Requires execution evidence
-7.0,test,standalone/test/picker.test.js,31,"test( ""Private checklist, sharing and manual procedure on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/picker.test.js,31,"test( ""Private checklist, sharing and manual procedure on "" + (phone ? ""phone"" : ""desktop"")",Declaration only. Requires execution evidence
 7.0,test,standalone/test/pilot.test.js,10,"test(""Pilot review rejects incomplete source lists, changed captures and unexpected browser requests",Declaration only. Requires execution evidence
-7.0,test,standalone/test/planning.test.js,7,"test( ""Plan once with a retained estimate and destination at",Declaration only. Requires execution evidence
-7.0,test,standalone/test/playbooks.test.js,7,"test( ""Draft, publish, retire and restore",Declaration only. Requires execution evidence
+7.0,test,standalone/test/planning.test.js,7,"test( ""Plan once with a retained estimate and destination at "" + width",Declaration only. Requires execution evidence
+7.0,test,standalone/test/playbooks.test.js,7,"test( ""Draft, publish, retire and restore "" + (personal ? ""personal"" : ""shared"") + "" playbooks",Declaration only. Requires execution evidence
 7.0,test,standalone/test/playbooks.test.js,261,"test(""Drafts are private and concurrent publishers must reload",Declaration only. Requires execution evidence
 7.0,test,standalone/test/playbooks.test.js,318,"test(""Initial publication can only reference the original starter history",Declaration only. Requires execution evidence
 7.0,test,standalone/test/presence.test.js,11,"test( ""Only current members receive presence and expired heartbeats leave no editing state",Declaration only. Requires execution evidence
@@ -5650,7 +5650,7 @@ Version,Surface,File,Line,Declaration,Handling
 7.0,test,standalone/test/reconcile.test.js,223,"test(""Competing queued changes are reviewed in sequence before any writes",Declaration only. Requires execution evidence
 7.0,test,standalone/test/reconcile.test.js,257,"test(""A stale stage move shows a choice and never drops a competing blocker",Declaration only. Requires execution evidence
 7.0,test,standalone/test/reconcile.test.js,279,"test(""Planning a backlog task after an intervening change requires confirmation and preserves the latest note",Declaration only. Requires execution evidence
-7.0,test,standalone/test/reconcile.test.js,305,"test(""A competing work product keeps the other writer",Declaration only. Requires execution evidence
+7.0,test,standalone/test/reconcile.test.js,305,"test(""A competing work product keeps the other writer's version at phone width",Declaration only. Requires execution evidence
 7.0,test,standalone/test/recovery.test.js,50,"test(""CLI restores shared and private data to a new store with no previous access",Declaration only. Requires execution evidence
 7.0,test,standalone/test/recovery.test.js,271,"test(""Migration snapshots a populated unversioned database and refuses unknown tables and future versions",Declaration only. Requires execution evidence
 7.0,test,standalone/test/recovery.test.js,301,"test(""Audit outage rolls back grants and reset but preserves revocations across restart",Declaration only. Requires execution evidence
@@ -5659,34 +5659,34 @@ Version,Surface,File,Line,Declaration,Handling
 7.0,test,standalone/test/recovery.test.js,589,"test(""Foreign SQLite workspace retains journal mode, version and provider routing",Declaration only. Requires execution evidence
 7.0,test,standalone/test/recovery.test.js,612,"test(""Rejected standalone backup leaves no WAL or shared memory beside a closed foreign WAL database",Declaration only. Requires execution evidence
 7.0,test,standalone/test/recurring.test.js,11,"test(""Schedules, sampled queues and reports commit once, survive restart and respect permissions",Declaration only. Requires execution evidence
-7.0,test,standalone/test/recurring.test.js,131,"test( ""Recurring work from Settings in",Declaration only. Requires execution evidence
-7.0,test,standalone/test/reload.test.js,37,"test( ""Refresh restores unsaved Library fields only in the current tab and respects Cancel",Declaration only. Requires execution evidence
+7.0,test,standalone/test/recurring.test.js,131,"test( ""Recurring work from Settings in "" + (personal ? ""a personal board"" : ""a signed-in workspace"")",Declaration only. Requires execution evidence
+7.0,test,standalone/test/reload.test.js,37,"test( ""Refresh restores unsaved Library fields only in the current tab and respects Cancel "" + personal",Declaration only. Requires execution evidence
 7.0,test,standalone/test/reload.test.js,80,"test(""Refresh preserves checklist, task editor, comment and unsent chat without posting",Declaration only. Requires execution evidence
 7.0,test,standalone/test/reload.test.js,134,"test(""Refresh keeps the active SOP format and review details",Declaration only. Requires execution evidence
 7.0,test,standalone/test/reload.test.js,159,"test(""Changed shared defaults keep the new value and offer the draft for copying",Declaration only. Requires execution evidence
 7.0,test,standalone/test/reload.test.js,189,"test(""Profile restores only within the account and password forms stay out of storage",Declaration only. Requires execution evidence
 7.0,test,standalone/test/reload.test.js,221,"test(""Refresh retains example skill edits, project fields and task template context",Declaration only. Requires execution evidence
-7.0,test,standalone/test/reports.test.js,8,"test( ""Reports drill-down, timer history and return on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/reports.test.js,8,"test( ""Reports drill-down, timer history and return on "" + (personal ? ""personal"" : ""workspace"")",Declaration only. Requires execution evidence
 7.0,test,standalone/test/responsibilities.test.js,35,"test(""Team cards, compact and list follow human review, live assignment and read-only access",Declaration only. Requires execution evidence
 7.0,test,standalone/test/rex.test.js,23,"test(""Rex reports only fixed states and falls back to plain text",Declaration only. Requires execution evidence
 7.0,test,standalone/test/rex.test.js,46,"test(""No Rex installation leaves monitoring unavailable",Declaration only. Requires execution evidence
 7.0,test,standalone/test/rex.test.js,51,"test( ""Separate local Rex viewers survive a server restart and revalidate access and attempt identity",Declaration only. Requires execution evidence
 7.0,test,standalone/test/rex.test.js,276,"test(""Concurrent monitor launches open just one window and a failed launch can retry",Declaration only. Requires execution evidence
 7.0,test,standalone/test/roadmap.test.js,9,"test(""Dependencies include subtask completion edges",Declaration only. Requires execution evidence
-7.0,test,standalone/test/roadmap.test.js,24,"test( ""Core work, Library and recovery",Declaration only. Requires execution evidence
+7.0,test,standalone/test/roadmap.test.js,24,"test( ""Core work, Library and recovery "" + (personal ? ""personal"" : ""server"")",Declaration only. Requires execution evidence
 7.0,test,standalone/test/room.test.js,84,"test(""Room access, task links, concurrent retries, project isolation and per-account read markers",Declaration only. Requires execution evidence
 7.0,test,standalone/test/room.test.js,130,"test(""Chat survives migration, paging, restart and operator recovery without replaying a send",Declaration only. Requires execution evidence
 7.0,test,standalone/test/room.test.js,211,"test(""Board Chat stays in the right dock, preserves private drafts and recovers a dropped acknowledgement on mobile",Declaration only. Requires execution evidence
 7.0,test,standalone/test/room.test.js,330,"test(""Private history, linked drafts, keyboard focus and shared drafts stay in their own project",Declaration only. Requires execution evidence
 7.0,test,standalone/test/room.test.js,427,"test(""Task reads isolate siblings across restart, backup, archive and revocation",Declaration only. Requires execution evidence
 7.0,test,standalone/test/room.test.js,464,"test(""Task Chat follows next and previous without moving drafts, scroll or a delayed reply",Declaration only. Requires execution evidence
-7.0,test,standalone/test/search.test.js,50,"test( ""Search current work, commands and previous settings labels on",Declaration only. Requires execution evidence
+7.0,test,standalone/test/search.test.js,50,"test( ""Search current work, commands and previous settings labels on "" + (personal ? ""personal"" : ""team"") + "" board",Declaration only. Requires execution evidence
 7.0,test,standalone/test/search.test.js,127,"test(""Selecting a stale blocker or archived task rechecks current work",Declaration only. Requires execution evidence
 7.0,test,standalone/test/search.test.js,158,"test(""A role change while selecting New task invalidates the pending command",Declaration only. Requires execution evidence
 7.0,test,standalone/test/settings-access.test.js,39,"test(""Settings permissions across five roles, an agent, active demotion and stale writes",Declaration only. Requires execution evidence
 7.0,test,standalone/test/settings-access.test.js,296,"test(""Version four migration preserves preferences and excludes agent credentials from recovery",Declaration only. Requires execution evidence
 7.0,test,standalone/test/settings.test.js,5,"test(""Settings search, history, board-only visibility and persisted preferences",Declaration only. Requires execution evidence
-7.0,test,standalone/test/shift.test.js,7,"test( ""Home handoff verifies the shift and authorized work before copying at",Declaration only. Requires execution evidence
+7.0,test,standalone/test/shift.test.js,7,"test( ""Home handoff verifies the shift and authorized work before copying at "" + width",Declaration only. Requires execution evidence
 7.0,test,standalone/test/team.test.js,32,"test(""Identity, invitation, member isolation, conflict handling and recovery",Declaration only. Requires execution evidence
 7.0,test,standalone/test/team.test.js,110,"test(""Two browser sessions share assignments, discussions and individual preferences",Declaration only. Requires execution evidence
 7.0,test,standalone/test/team.test.js,292,"test(""Harness uses configured endpoint, preserves context and renders plain text",Declaration only. Requires execution evidence
@@ -5696,8 +5696,8 @@ Version,Surface,File,Line,Declaration,Handling
 7.0,test,standalone/test/team.test.js,722,"test(""Owners inspect a redacted task audit by keyboard on phone and desktop",Declaration only. Requires execution evidence
 7.0,test,standalone/test/transfer.test.js,10,"test(""Only bounded preferences are portable",Declaration only. Requires execution evidence
 7.0,test,standalone/test/transfer.test.js,42,"test(""Settings writes are conditional, confirmed and bound to one human account",Declaration only. Requires execution evidence
-7.0,test,standalone/test/transfer.test.js,132,"test( ""Settings round trip preserves work and restore history on",Declaration only. Requires execution evidence
-7.0,test,standalone/test/web.test.js,5,"test(""Workspace and project journeys at",Declaration only. Requires execution evidence
+7.0,test,standalone/test/transfer.test.js,132,"test( ""Settings round trip preserves work and restore history on "" + (personal ? ""personal"" : ""team"") + "" board",Declaration only. Requires execution evidence
+7.0,test,standalone/test/web.test.js,5,"test(""Workspace and project journeys at "" + width",Declaration only. Requires execution evidence
 7.0,test,standalone/test/web.test.js,150,"test(""Review, blocker, approval and stale edit across tabs",Declaration only. Requires execution evidence
 7.0,test,standalone/test/web.test.js,201,"test(""Inline type editing, ordering, highlight, switches and offline recovery",Declaration only. Requires execution evidence
 7.0,test,standalone/test/workflow.test.js,6,"test(""Stopped steps require an explicit transition from the correct actor",Declaration only. Requires execution evidence

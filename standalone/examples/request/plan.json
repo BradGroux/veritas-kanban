@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "goal": "Request launch materials for delivery",
+  "audience": "Event organizers",
+  "environment": "training",
+  "fixture": "sample",
+  "start": "requests",
+  "width": 900,
+  "height": 640,
+  "steps": [
+    {"control":"Delivery method","input":"method","expected":"Delivery address","caption":"Choose Delivery."},
+    {"control":"Delivery address","input":"address","expected":"12 Example Lane","caption":"Enter the delivery address."},
+    {"control":"Place request","expected":"Request saved","caption":"Place the request and check for confirmation."}
+  ]
+}

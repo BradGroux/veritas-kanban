@@ -203,6 +203,8 @@ export function projectGoals(events = []) {
 }
 export function recheckReason(task, goal, check, result, author) {
   if (result.task !== task.id) return "This result belongs to another task.";
+  if (result.source != null && !task.sources?.[result.source])
+    return "The missing attachment cannot verify this result. Repeat the check and record new evidence.";
   if (result.revision !== goal.revision)
     return "The goal changed. Check the revised goal.";
   if (result.edition !== check.edition)

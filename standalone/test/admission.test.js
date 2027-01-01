@@ -1134,8 +1134,8 @@ for (const width of [320, 1440])
         ["add", "Confirm Friday"],
       ]) {
         await act("goal:" + kind);
-        await page.fill(".screen [name=title]", title);
-        await press(".screen .primary");
+        await page.fill(".task-editor [name=title]", title);
+        await press(".task-editor .primary");
       }
       await act("taskSections");
       await act("section:Run");
@@ -1160,6 +1160,12 @@ for (const width of [320, 1440])
           .getByText("Completed", { exact: true })
           .waitFor();
       }
+      assert.equal(await page.evaluate(()=>task().agentNotices),undefined);
+      await press("vk-attempts .project-guide summary");
+      await press("vk-attempts [data-share-status]");
+      await page.getByText('Agent status added to task history.',{exact:true}).waitFor();
+      assert.deepEqual(await page.evaluate(()=>task().agentNotices.map(n=>n.status)),['completed']);
+      assert.equal(await page.locator('vk-attempts [data-share-status]').count(),0);
       await press("vk-attempts [data-view]");
       await page.waitForSelector(".private-reply");
       assert.equal(await page.innerText(".private-reply"), "reply updated");
@@ -1233,6 +1239,22 @@ for (const width of [320, 1440])
           path: join(process.env.RUN_DIR, width + ".png"),
         });
       }
+      await page.evaluate(() => go('settings', 3));
+      await press('[data-a=automationEditor]');
+      await page.selectOption('[data-trigger]', 'agent');
+      await page.selectOption('[data-source] select', {index:1});
+      const click = name => page.getByRole('button', {name, exact:true}).first().press('Enter');
+      await click('Use task inputs');
+      assert.equal(await page.isChecked('[data-ready]'),true);
+      await click('Preview workflow');
+      await click('Use example reply');
+      await click('Simulate approval');
+      await click('Run from VK-1');
+      await click('Check open items');
+      await click('Approve local step');
+      await page.getByText('Local result · No open checklist items').waitFor();
+      assert.doesNotMatch(await page.innerText('[data-exercise]'),/reply updated|reply initial/);
+      assert.equal(calls.length,2);
     },
   );
 
@@ -1295,12 +1317,25 @@ test("Local owner can set a profile and review held runs from Home", async (t) =
   const controls = page.locator("vk-oversight");
   await controls.locator("summary").first().click();
   await controls.locator("textarea").first().fill("Use plain language");
+  const picker = controls.getByLabel("Copy SOP instructions").first();
+  await picker.selectOption({ index: 1 });
+  await controls.getByRole("button", { name: "Add instructions" }).press("Enter");
+  const saved = await controls.locator("textarea").first().inputValue();
+  assert.match(saved, /^Use plain language\nSOP 1 · Version 1/);
   await controls.locator("[name=approve]").check();
   await controls.locator("[name=limit]").fill("2");
   await controls.locator("button.primary").click();
   await page.waitForFunction(() =>
     document.querySelector("vk-oversight")?.innerText.includes("0 of 2"),
   );
+  const readProfile = () => page.evaluate(async () =>
+    (await api("agent/controls", { action: "read" })).profiles[session.engines[0]]);
+  assert.equal(await readProfile(), saved);
+  await page.evaluate(() => {
+    saveLibraryDefaults();
+    db.sops[0].steps = ["A separate local change"];
+  });
+  assert.equal(await readProfile(), saved);
   await page.evaluate(
     (input) => api("agent/launch", input),
     turn("await my review"),
@@ -1477,6 +1512,11 @@ test("Home links a running task across projects and agrees with handoff and each
   release("hold mobile");
   await page.evaluate(() => go("project", 4));
   const dashboard = page.locator(".dashboard");
+  assert.equal(await dashboard.evaluate(el => {
+    const summary = el.previousElementSibling;
+    return summary.matches(".project-summary") &&
+      el.getBoundingClientRect().top - summary.getBoundingClientRect().bottom >= 24;
+  }), true);
   const launchProgress = await dashboard.innerText();
   assert.match(launchProgress, /0 of 2 done/);
   assert.match(launchProgress, /Review launch page/);
@@ -1607,4 +1647,58 @@ test("vk keeps queued ownership for all five modes through restart", async (t) =
   }
   assert.equal(api("status", ticket).status, "cancelled");
   assert.deepEqual(calls, ["hold the queue", ...modes.map((mode) => "hold " + mode)]);
+});
+
+test("Share one verified agent failure without disclosing private messages or granting approval", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "veritas-notice-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const db = storage(dir);
+  t.after(() => db.close());
+  const {key} = await db.auth("setup", credentials);
+  const state = () => db.read(db.session(key));
+  const submit = (version,data,mutation,queue) => {
+    const user=db.session(key);
+    return db.write(user,{ ...version,data,name:user.name,mutation },false,false,[],queue);
+  };
+  const initial=state();
+  const data={ ...initial.prefs, projects:["First","Second"], types:["Content"], messages:[],templates:[],
+    tasks:[{id:1,p:0,title:"Review",owner:0,reviewer:-1,s:0,type:0,minutes:0,date:"",bin:"",checks:[],events:[]}]};
+  submit(initial,data,randomUUID());
+  const ref=digest(randomUUID());
+  const queue={ attemptStatus:(task,id)=>task===1&&ref===id?"failed":undefined };
+  const notice={ref,project:0,status:"completed"};
+  data.tasks[0].agentNotices=[notice];
+  const changed=state(), mutation=randomUUID();
+  const save=()=>submit(changed,data,mutation,queue);
+  assert.throws(save,/selected agent session/);
+  notice.status="failed";
+  assert.throws(()=>submit(changed,data,mutation),/selected agent session/);
+  data.tasks[0].p=notice.project=1;
+  assert.throws(save,/selected agent session/);
+  data.tasks[0].p=notice.project=0;
+  const receipt=save();
+  assert.deepEqual(save(),receipt);
+  const latest=state();
+  assert.equal(latest.shared.tasks[0].s,0);
+  const history=db.history({task:1}).rows;
+  assert.deepEqual(history[0].delta,{agentStatus:[null,"failed"]});
+  assert.ok(!JSON.stringify(history).includes(ref));
+  for(const values of [[],[notice,notice],[{...notice,status:"completed"}]]){
+    data.tasks[0].agentNotices=values;
+    assert.throws(()=>submit(latest,data,randomUUID(),queue),/selected agent session/);
+  }
+});
+
+test("Home agent polling preserves the idle deadline while owner actions renew it", async (t) => {
+  const { server } = await fixture(t);
+  const post = await connect(server, "setup");
+  const db = new DatabaseSync(join(server.dir, "veritas.sqlite"));
+  t.after(() => db.close());
+  const deadline = Date.now() + 60_000;
+  db.prepare("UPDATE sessions SET idle=?").run(deadline);
+  const idle = () => db.prepare("SELECT idle FROM sessions").get().idle;
+  await post("agent/controls", { action: "read" });
+  assert.equal(idle(), deadline);
+  await post("agent/controls", { action: "pause" });
+  assert.ok(idle() > deadline);
 });

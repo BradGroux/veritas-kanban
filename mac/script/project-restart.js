@@ -34,6 +34,11 @@ function checkList() {
 }
 try {
   let state;
+  if (!resume && !!isDark(db) !== dark) {
+    action('theme');
+    await settle();
+  }
+  check(document.body.classList.contains('dark') === dark, 'Project appearance');
   if (!resume) {
     go('project');
     // The native erase-cancellation check also verifies this task.

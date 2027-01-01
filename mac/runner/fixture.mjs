@@ -1,5 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { rm } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 export function fixture() {
@@ -36,4 +38,40 @@ export function fixture() {
     description: 'In price.cjs multiply unit price by quantity. Do not change the tests.',
     test: 'node',
   };
+}
+
+// Only replay a patch in a fresh rehearsal repository, never a caller's checkout.
+export async function verifyFixture(profile, run, env, signal) {
+  const { repository } = fixture();
+  const options = { cwd: repository, env, timeout: 15000, stdio: 'pipe' };
+  const git = (...args) => execFileSync('/usr/bin/git', args, options).toString().trimEnd();
+  try {
+    const revision = git('rev-parse', 'HEAD');
+    const result = await run(repository, revision);
+    signal.throwIfAborted();
+    if (
+      result.profile !== profile ||
+      result.revision !== revision ||
+      result.exit !== 0 ||
+      result.command !== 'node --test'
+    )
+      throw Error('The test evidence does not match the rehearsal assignment.');
+    if (git('rev-parse', 'HEAD') !== revision || git('status', '--porcelain'))
+      throw Error('The original rehearsal repository changed.');
+    try {
+      execFileSync('/usr/bin/git', ['apply', '--index', '-'], { ...options, input: result.diff });
+      if (git('diff', '--cached', '--name-only') !== 'price.cjs') throw Error('Unexpected files');
+      await promisify(execFile)(process.execPath, ['--test', 'price.test.cjs'], {
+        ...options,
+        signal,
+        killSignal: 'SIGKILL',
+      });
+    } catch {
+      signal.throwIfAborted();
+      throw Error('The test patch must change only price.cjs and pass the original tests.');
+    }
+    return result;
+  } finally {
+    await rm(repository, { recursive: true, force: true });
+  }
 }

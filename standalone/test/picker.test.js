@@ -153,6 +153,7 @@ for (const phone of [false, true])
       await press(".screen .primary");
       await synced(page);
       await press('[data-a="editCheck:0"]');
+      await press("#actions summary");
       const helper = page.locator("[name=stepHelper]");
       if (phone) assert.equal(await helper.count(), 0);
       else {
@@ -161,7 +162,7 @@ for (const phone of [false, true])
         await page.getByText("Save assigns this step only. No message will be sent and no tools will run.").waitFor();
         assert.equal(await page.evaluate(() => db.tasks[0].checks[0][2]), undefined);
       }
-      await press(".screen .primary");
+      await press("#actions .primary");
       await synced(page);
       await open();
       await pick.selectOption("sop:0");

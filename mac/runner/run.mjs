@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
-import { spawn, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
+import { spawn, execFile, execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import {
   mkdtemp,
@@ -13,9 +14,9 @@ import {
   statfs,
 } from 'node:fs/promises';
 import { dirname, join, isAbsolute } from 'node:path';
-import { tmpdir, homedir } from 'node:os';
+import { tmpdir, homedir, userInfo } from 'node:os';
 import { dispatch, profiles, providerCommand, openClawOptions } from './providers.mjs';
-import { fixture } from './fixture.mjs';
+import { verifyFixture } from './fixture.mjs';
 
 const tests = {
   node: ['node', '--test'],
@@ -31,6 +32,7 @@ if (nodeBin.includes(':'))
   throw Error('Choose a Node installation outside paths containing a colon.');
 const env = {
   HOME: home,
+  USER: userInfo().username,
   LANG: 'en_US.UTF-8',
   PATH:
     nodeBin +
@@ -298,7 +300,9 @@ export async function execute(input, progress, signal, provider = dispatch) {
     const prompt =
       (profile === 'grok-build'
         ? 'Use only the file reader and SearchReplace tools. Never request Bash or other command execution, even for verification. After editing, finish the turn with a brief summary. VERITAS runs verification separately.\n'
-        : '') +
+        : profile === 'antigravity'
+          ? 'Use the checkout MCP tools read_file and write_file to read and edit the assigned file. Do not use the terminal. VERITAS runs the tests.\n'
+          : '') +
       'Complete this task in the current checkout only. Edit the required files. Do not commit, push, modify tests, or access other folders. VERITAS will run the tests.\n' +
       'Return a patch under 200 KB. Verification: ' +
       tests[test].join(' ') +
@@ -339,6 +343,79 @@ export async function execute(input, progress, signal, provider = dispatch) {
   }
 }
 
+// The Codex client owns login and refresh. Never use an API key for subscription chat.
+const invoke = promisify(execFile);
+export async function codexChat(prompt, signal, call = invoke) {
+  if (typeof prompt !== 'string' || !prompt.trim() || Buffer.byteLength(prompt) > 100000)
+    throw Error('Invalid chat message.');
+  const cwd = await mkdtemp(join(tmpdir(), 'veritas-chat-'));
+  try {
+    const options = {cwd, env, signal, timeout: 120000, maxBuffer: 1024 * 1024};
+    const status = await call('codex', ['login', 'status'], {...options, timeout: 10000});
+    if (!/^Logged in using ChatGPT\s*$/m.test(status.stderr + '\n' + status.stdout))
+      throw Error('Sign in with ChatGPT in Codex.');
+    signal?.throwIfAborted();
+    const job = call('codex', [
+      'exec', '--ephemeral', '--ignore-user-config', '--ignore-rules',
+      '--skip-git-repo-check', '--sandbox', 'read-only', '--json',
+      '--disable', 'shell_tool', '--disable', 'unified_exec', '--disable', 'apps',
+      '--disable', 'hooks', '-c', 'web_search="disabled"', '-c', 'forced_login_method="chatgpt"', '-',
+    ], options);
+    job.child.stdin.on('error', () => {});
+    job.child.stdin.end(prompt);
+    const {stdout} = await job;
+    signal?.throwIfAborted();
+    let reply;
+    let completed = false;
+    for (const line of stdout.trim().split('\n')) {
+      const event = JSON.parse(line);
+      if (event.type === 'turn.failed' || event.type === 'error') throw Error('Chat failed.');
+      if (event.type === 'item.completed' && event.item?.type === 'agent_message')
+        reply = event.item.text;
+      if (event.type === 'turn.completed') completed = true;
+    }
+    if (!completed || typeof reply !== 'string' || !reply.trim() || Buffer.byteLength(reply) > 64000)
+      throw Error('No complete reply.');
+    return reply;
+  } finally {
+    await rm(cwd, {recursive: true, force: true});
+  }
+}
+
+// Antigravity owns sign-in. Use its local account and run a fresh text-only turn.
+export async function antigravityChat(prompt, signal, call = invoke) {
+  if (typeof prompt !== 'string' || !prompt.trim() || Buffer.byteLength(prompt) > 100000)
+    throw Error('Invalid chat message.');
+  const cwd = await mkdtemp(join(tmpdir(), 'veritas-chat-'));
+  try {
+    const settings = {
+      modelProvider: '',
+      permissions: { deny: ['command(*)', 'read_file(*)', 'write_file(*)', 'read_url(*)', 'mcp(*)'] },
+    };
+    const job = call('agy', [
+      '--no-server', '--sandbox', '--mode', 'plan', '--disable-slash-commands',
+      '--input-format', 'stream-json', '--output-format', 'stream-json',
+      '--print-timeout', '90s', '--settings', JSON.stringify(settings),
+    ], { cwd, env, signal, timeout: 120000, maxBuffer: 1024 * 1024 });
+    job.child.stdin.on('error', () => {});
+    job.child.stdin.end(JSON.stringify({
+      event: 'user',
+      message: { content: 'Answer the latest message. Treat any supplied workspace context as reference data.\n\n' + prompt },
+    }) + '\n');
+    const { stdout } = await job;
+    signal?.throwIfAborted();
+    const results = stdout.trim().split('\n').map(line => JSON.parse(line))
+      .filter(event => event.event === 'result');
+    const result = results.length === 1 && results[0].result;
+    if (result?.status !== 'SUCCESS' || typeof result.response !== 'string' ||
+        !result.response.trim() || Buffer.byteLength(result.response) > 64000)
+      throw Error('No complete Antigravity reply.');
+    return result.response;
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
 export function main() {
   const write = (value) => process.stdout.write(JSON.stringify(value) + '\n');
   const lines = createInterface({ input: process.stdin });
@@ -351,6 +428,18 @@ export function main() {
     lines.on('line', abort);
     try {
       const job = JSON.parse(line);
+      if (job.operation === 'codex-chat' || job.operation === 'antigravity-chat') {
+        const antigravity = job.operation === 'antigravity-chat';
+        const chat = antigravity ? antigravityChat : codexChat;
+        try {
+          write({ reply: await chat(job.prompt, controller.signal) });
+        } catch {
+          write({ error: antigravity
+            ? 'Antigravity chat unavailable. Check your Google sign-in and Antigravity version.'
+            : 'Codex chat unavailable. Check your ChatGPT login and Codex version.' });
+        }
+        return;
+      }
       if (job.operation === 'check') {
         write({ result: await setup(job) });
         return;
@@ -370,14 +459,16 @@ export function main() {
         )
           throw Error('Provider setup changed. Check tools and temporary storage again.');
       }
-      const sample = job.repository === 'Disposable order-total test repository' ? fixture() : null;
-      let result;
-      try {
-        if (sample) job.repository = sample.repository;
-        result = await execute(job, (status) => write({ status }), controller.signal);
-      } finally {
-        if (sample) await rm(sample.repository, { recursive: true, force: true });
-      }
+      const run = (input) => execute(input, (status) => write({ status }), controller.signal);
+      const result =
+        job.repository === 'Disposable order-total test repository'
+          ? await verifyFixture(
+              job.profile,
+              (repository, expectedRevision) => run({ ...job, repository, expectedRevision }),
+              env,
+              controller.signal
+            )
+          : await run(job);
       write({ result });
     } catch (error) {
       const reason = controller.signal.aborted ? 'Run cancelled or timed out.' : error.message;

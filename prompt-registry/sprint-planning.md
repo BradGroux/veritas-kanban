@@ -1,58 +1,13 @@
-# Sprint Planning Prompt
+# Choose the next tasks
 
-**6.4 only.** For VERITAS 7, start with the [agent instructions](../docs/v7/examples/AGENTS.md) and [skill example](../docs/v7/examples/SKILL.md). Review [how to migrate a prompt](../docs/SOP-prompt-registry.md) before reusing these instructions.
-
-Use this when breaking down an epic or goal into a sprint of tasks.
-
----
+The launch team has two days before review.
 
 ## Prompt
 
-```
-Integration mode: planning/reporting only. The assigned worker or its Veritas adapter owns task lifecycle.
-I need to plan a sprint for: <GOAL>
+> Use the supplied backlog and capacity notes. Propose a two-day plan with a short acceptance check for each task. Keep each task number beside its title. List the work that will have to wait and explain why. Leave the board unchanged.
 
-Project: <PROJECT>
-Sprint ID: <SPRINT-ID> (e.g., US-1700)
-Estimated duration: <DURATION> (e.g., 1 week)
+## Check the response
 
-Please:
-1. Break this into 5-15 atomic tasks
-2. Each task should be completable in 1-4 hours
-3. Use subtasks for multi-step work
-4. Include clear acceptance criteria in each task description
-5. Suggest a logical execution order
+A task that depends on an unconfirmed price should stay out of the ready list. Check the proposed order before moving anything.
 
-For each task, provide:
-- Title (prefix with sprint ID)
-- Type (feature/bug/docs/research/code)
-- Priority (high/medium/low)
-- Subtasks if needed
-- Acceptance criteria
-
-Create the tasks via the Veritas Kanban API at http://localhost:3001/api/tasks
-```
-
----
-
-## Example
-
-**Input:**
-
-```
-Integration mode: planning/reporting only.
-Goal: Add GitHub Issues sync to Veritas Kanban
-Project: veritas-kanban
-Sprint: US-1300
-Duration: 1 week
-```
-
-**Expected output:** 8-12 tasks covering:
-
-- Research GitHub API
-- Design sync architecture
-- Implement issue import
-- Implement status push
-- Add configuration UI
-- Write tests
-- Update documentation
+[Related procedure](../docs/SOP-sprint-planning.md) · [All examples](README.md) · [Original 6.4 prompt](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/prompt-registry/sprint-planning.md)

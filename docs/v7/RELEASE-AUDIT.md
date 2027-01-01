@@ -1,5 +1,33 @@
 # VERITAS 7.0 release audit
 
+**Hold 7.0 for Rust.** The [release plan](rust/README.md) adds 72 child checks and three parent checks. Record RS23 on the integrated revision. The existing validator covers earlier inventories only until RS22 lands.
+
+## Current workstreams
+
+The [workstream inventory](workstream-criteria.json) adds 331 checks across 106 issues. Planning and review has 171, documentation and recording has 42, and connections and automation has 118. The three parent issues also have nine requirements and 57 tracking entries. Keep these separate from the original 364 and the 57 added in build 12.
+
+For 7.0, run scripted exercises for V03-A, V17-A/B, V39-B, V44-A/C, V58-B and V74-B. Verify the saved work, visible decisions, wording and recovery against the source edition. Also check that a separate viewer can find and follow an approved guide for D05. Record the tested language and any simulated steps. A scripted pass cannot establish that someone understood the instructions without help.
+
+Track unaided first attempts and fluent language review in [#2509](https://github.com/BradGroux/veritas-kanban/issues/2509). Keep individual notes private and report only aggregate findings. The assigned person still decides whether to approve work. The maintainer still decides whether to release it.
+
+The [connection plan](https://github.com/BradGroux/veritas-kanban/issues/2465) links to a separate follow-up for live Meta Muse, Grok Bot and Power Automate trials. Keep those integrations disabled and unqualified. Test their local cases in 7.0. All worker requirements and other provider checks still apply.
+
+Source preflight checks the saved inventory offline. Final verification compares the live milestone, membership, checklists and all 200 dependency links. Unchecked entries, open dependencies and incomplete responses block sign-off. Review any scope change before revising the inventory. Check the evidence for each result on the candidate. The validator cannot judge the quality of evidence. Keep the release on hold until the maintainer records a decision and Apple approves the candidate.
+
+## Local replay after the three workstreams
+
+The [case index](release-cases.csv) records 761 passing results across 146 test files with Rex enabled. At `2132c2a6`, 760 passed and case 750 timed out during a connection refresh. At `d284cfc0`, case 750 waited for the new list and verified the exact worker receipt in both themes. It passed separately. No tests were skipped. The [earlier index](https://github.com/BradGroux/veritas-kanban/blob/2b28c177/docs/v7/release-cases.csv) preserves the previous 752 results. The [registration changes](https://github.com/BradGroux/veritas-kanban/blob/2b28c177/docs/v7/replay-changes.csv) moved 39 cases and added nine.
+
+Keep each test name on one line. Record new and moved tests in [replay changes](replay-changes.csv). Leave the previous line empty for a new test. After a complete run passes, update the case index and remove the incorporated rows.
+
+The first browser run flagged 319 of 1,008 comparisons across 19 views. [Control and layout fixes](https://github.com/BradGroux/veritas-kanban/pull/2541) and [Help spacing](https://github.com/BradGroux/veritas-kanban/pull/2542) changed other views too. That review covered 558 changed pairs across 31 views, including the procedure reader and editor. Each pair has a [reason](../../standalone/test/visual-review.js) and a width and theme record. The 0.05% tolerance stayed the same.
+
+The independent replay passed all 1,008 comparisons. The browser checks also passed 1,120 accessibility cases and 1,104 zoom cases. Earlier results below apply only to the versions tested. Both signed Mac distributions still need verification.
+
+## Build 15 on Mac
+
+Apple [notarized the download](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8130838956). The [private TestFlight installation](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8130935008) replaced build 14 and matched the submitted revision. [Coding and chat results](PROVIDERS.md#build-15-verification) distinguish this revision from older provider runs. Build 15 ships earlier Help and privacy pages. The updated pages in this tree require a new signed build before they can appear in the offline Help menu.
+
 ## Build 12 additions
 
 The [expanded roadmap](../../standalone/ROADMAP.md#build-12-release-requirements) adds 57 criteria across 14 issues to the original 364. Review [each added requirement](build-12-criteria.json) on its GitHub issue and attach the tested revision and results. The older tables below describe the original review. The joint release stays on hold until the replacement passes all applicable checks and Apple approves it.
@@ -14,9 +42,9 @@ The [final verification procedure](mac-acceptance.md#freeze-the-candidate) ties 
 
 ## How to read the inventory
 
-The [GitHub inventory](release-inventory.csv) freezes the intake before #2211 at source revision `91cf967ade71`. It covers all 217 records in milestone 24, all records numbered 1856 through 2210 and older titles or bodies mentioning 7.0. The broad text match includes historical references. There are 415 distinct records, including 469 Markdown checklist lines.
+The [GitHub inventory](release-inventory.csv) freezes the intake before #2211 at source revision `91cf967ade71`. It covers all 217 records in milestone 24, issues and pull requests numbered 1856 through 2210 except discussion #1857 and older titles or bodies mentioning 7.0. The broad text match includes historical references. There are 415 distinct records, including 469 Markdown checklist lines.
 
-The SHA-256 covers the title, a newline and the body with an empty string for a missing body. Compare against the same GitHub snapshot. Comments and PR discussions can change independently. Related PRs come from explicit issue numbers in PR bodies and PR numbers in issue comments. These references need individual review.
+The SHA-256 covers the title, a newline and the body with an empty string for a missing body. Compare against the same GitHub snapshot. Comments and PR discussions can change independently. Related PRs come from explicit issue numbers in PR bodies and PR numbers in issue comments. These are raw text matches. For example, references to #1879 in lint-staged release notes concern that project. Use the filtered [delivery review](DELIVERY.md) for VERITAS issue links.
 
 All 117 milestone PR merge commits are ancestors of the intake revision. All 100 milestone issues reference or are referenced by at least one included PR. Of 364 checklist lines in the milestone, 352 were unchecked at intake. Ninety closed records have unchecked lines. Neither closing an issue nor merging a PR proves the behavior still works. A branch-only row means the head commit is present but GitHub has no merge. The Store listing was on a separate branch.
 
@@ -38,7 +66,7 @@ The original 101 milestone issues include the 100 in the worksheet and the [rele
 | [#1959](https://github.com/BradGroux/veritas-kanban/issues/1959) line 12 | Cases 61, 62, 191, 192 and 284 cover the starter choices, editable copies, step order, cancellation and saving a private copy before sharing. |
 | [#1963](https://github.com/BradGroux/veritas-kanban/issues/1963) line 13 | Case 284 reopens the review after restart. It checks that the rejected result and retry appear in separate decisions. Case 108 checks which failed attempts count for the same task and check. |
 
-At `f042cc20` the 338 verified and 16 rescoped entries linked to 154 distinct GitHub comments. Two more checks passed for [documentation](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8030046068) and [dependencies](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8030046561). The updated worksheet has 340 verified entries and 156 distinct evidence comments across verified and rescoped entries. The counts include the five title-only entries. A working link establishes where to find the evidence. Each result still applies only to its recorded revision.
+At `f042cc20` the 338 verified and 16 rescoped entries linked to 154 distinct GitHub comments. Two more checks passed for [documentation](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8030046068) and [dependencies](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8030046561). That snapshot had 340 verified entries and 156 distinct evidence comments. The frozen worksheet now has 349 verified entries and 162 distinct evidence comments across verified and rescoped entries. The counts include the five title-only entries. A working link establishes where to find the evidence. Each result still applies only to its recorded revision.
 
 ## Acceptance review of build 7 and subsequent source changes
 
@@ -47,7 +75,7 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
 | Supported | 0 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Rescoped | 16 | [Ten legacy interface and feature requirements](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8029117481) were retired. The maintainer chose [installed 6.4 with synthetic data](https://github.com/BradGroux/veritas-kanban/issues/1867#issuecomment-8028987729) and [deferred Claude Code](https://github.com/BradGroux/veritas-kanban/issues/1918#issuecomment-8028988224). The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
+| Rescoped | 16 | [Ten legacy interface and feature requirements](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8029117481) were retired. The maintainer chose [installed 6.4 with synthetic data](https://github.com/BradGroux/veritas-kanban/issues/1867#issuecomment-8028987729) and [initially deferred Claude Code](https://github.com/BradGroux/veritas-kanban/issues/1918#issuecomment-8028988224). [Build 15](PROVIDERS.md#build-15-verification) later included Claude Code assignments. The Rex exercise below used a different pair. The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
 | Verified | 344 | The linked evidence covers the individual requirement on its recorded revision. |
 | Partial | 3 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 0 | Missing evidence, prerequisites or historical review. |
@@ -83,13 +111,13 @@ Case 284 at cd2ebd95 recorded cumulative milliseconds from the same starting poi
 
 [Local Rex checks](https://github.com/BradGroux/veritas-kanban/pull/2331) at `0a4fb292` used two actual app attempts with controlled replies at 320 dark and 1440 light. In each run Chromium opened both task links and verified the IDs. Restarting Rex restored one viewer per original block. The second task still needed approval. Two submissions produced two provider calls. Sign-out and server shutdown removed the viewer processes and sockets. Rex can leave a shell in the tab. See [setup and replay](../../standalone/README.md#rex-monitor-qualification).
 
-The separate [live exercise](../../standalone/test/rex-live.mjs) at `33808053` used Codex app-server and Copilot in separate checkouts. Closing the Codex viewer left both runs intact. The test supplied the attempt IDs. Claude Code support is deferred. [Contributions are welcome](PROVIDERS.md#contribute-claude-code-support).
+The separate [live exercise](../../standalone/test/rex-live.mjs) at `33808053` used Codex app-server and Copilot in separate checkouts. Closing the Codex viewer left both runs intact. The test supplied the attempt IDs. That exercise did not cover Claude Code. Build 15 adds [Claude Code assignments on the Mac](PROVIDERS.md#claude-code). The Rex concurrency check remains separate.
 
 [Pi task review](PROVIDERS.md#enable-local-reviews) runs on the standalone web server on macOS. The [optional Mac action](https://github.com/BradGroux/veritas-kanban/pull/2334) passed a local task review and missing-action fallback in Developer ID revision `8bf8f854`. [Installed TestFlight build 8](https://github.com/BradGroux/veritas-kanban/issues/1917#issuecomment-8039832290) passed both checks. Pi reviews produce text. The [coding assignments](#signed-build-7-at-d2fd32aa) have separate patch and test requirements.
 
 ### Repeat the standalone run
 
-Use a clean checkout with the same standalone source as the case index. Install the dependencies and browsers described in the [web instructions](../../standalone/README.md). The full run needs the Rex executable. From the repository root run the following commands.
+Run the full replay after the backlog is complete. Use a clean checkout that matches the current registrations. Install the dependencies and browsers described in the [web instructions](../../standalone/README.md). The full run needs the Rex executable. From the repository root run the following commands.
 
 ```sh
 cd standalone
@@ -98,7 +126,7 @@ test -x "$TEST_REX" || exit 1
 node --test --test-timeout=125000 --test-concurrency=3 --test-reporter ../scripts/replay-release-cases.mjs test/*.test.js
 ```
 
-The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The build 7 replay passed all 296 cases at d2fd32aa. The full run passed 306 cases at 24bc9fce. At 07eded2f all 25 affected checks passed, including expanded cases 194 and 195 and new cases 307–310. All 310 cases passed at 87d3edd3, including expanded picker and daily report assertions. The 18 affected session, HTTPS, settings and team cases passed again at 13060295. The three HTTPS cases passed at 50c2a72d after expanding the invitation journey. All eight recovery cases passed at a442d28b, including case 311 for rotated credentials. The used production database rehearsal remains open. The combined replay matched and passed all 311 indexed cases at a5b34cf9. All 35 board and drawer cases passed at 585c404d, including new cases 312–314. The role and archive checks at a1ccef06 include case 315. The settings, diagnostics and recurring work tests passed at 95c9adcb. Team controls passed at 385f2571 and all 11 relationship cases passed at 34762a46, including case 316. The complete replay matched all 316 cases at 7fdebae8. All four catalog cases passed at 098fb82e, including case 317. All five helper cases passed at 5fb2f302, including case 318. Case 319 passed at 5993a428. The integrated suite passed all 319 cases at 8fcbd694. Cases 320 and 321 passed with the review fix at 518b00c9. The 17 drawer cases passed at 5d3fc1b6, including all 190 destinations in case 322.
+The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The build 7 replay passed all 296 cases at d2fd32aa. The full run passed 306 cases at 24bc9fce. At 07eded2f all 25 affected checks passed, including expanded cases 194 and 195 and new cases 307–310. All 310 cases passed at 87d3edd3, including expanded picker and daily report assertions. The 18 affected session, HTTPS, settings and team cases passed again at 13060295. The three HTTPS cases passed at 50c2a72d after expanding the invitation journey. All eight recovery cases passed at a442d28b, including case 311 for rotated credentials. The maintainer later [chose an installed 6.4 rehearsal with fictional records](https://github.com/BradGroux/veritas-kanban/issues/1867#issuecomment-8028987729) for this check. The combined replay matched and passed all 311 indexed cases at a5b34cf9. All 35 board and drawer cases passed at 585c404d, including new cases 312–314. The role and archive checks at a1ccef06 include case 315. The settings, diagnostics and recurring work tests passed at 95c9adcb. Team controls passed at 385f2571 and all 11 relationship cases passed at 34762a46, including case 316. The complete replay matched all 316 cases at 7fdebae8. All four catalog cases passed at 098fb82e, including case 317. All five helper cases passed at 5fb2f302, including case 318. Case 319 passed at 5993a428. The integrated suite passed all 319 cases at 8fcbd694. Cases 320 and 321 passed with the review fix at 518b00c9. The 17 drawer cases passed at 5d3fc1b6, including all 190 destinations in case 322.
 
 The first 337-case run failed case 266. A search for Check Tailscale matched the new health check alias. Separating that phrase from general search terms fixed the result. The next full replay passed.
 
@@ -166,11 +194,11 @@ The 78 original IDs at `d894e432` reconcile to 59 verified requirements, 16 scop
 
 The merge tree matches build 9 at `9d0a504d`. [Both installed channels](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8042378689) passed all ten coding routes and live chat. The [dependency review](https://github.com/BradGroux/veritas-kanban/issues/1875#issuecomment-8042467718) covers the clean install and all three audits. The [first rollback rehearsal](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8042481978) restored the task but missed the New Task form on the last launch. The complete repeat passed. The rehearsal now waits up to five seconds for the form after sending the shortcut once.
 
-All seven [hosted HTML files and twelve videos](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8042429900) matched the merged files. Chrome played each video to the end. Actions is disabled again. The [milestone review](https://github.com/BradGroux/veritas-kanban/issues/1952#issuecomment-8042468055) reconciled all 101 issues. Final validation still requires signed artifacts matching the candidate revision.
+All seven [hosted HTML files and twelve videos](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8042429900) matched the merged files. Chrome played each video to the end. Actions was disabled again after this check. The [milestone review](https://github.com/BradGroux/veritas-kanban/issues/1952#issuecomment-8042468055) reconciled all 101 issues. Final validation still requires signed artifacts matching the candidate revision.
 
 [Signed download rollback](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8030164493) passed between 7.0 builds 7 and 8. Both notarized apps restored the rehearsal task and its appearance after upgrade, rollback and a second upgrade. [Store continuity](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8039865258) passed from download 7 to TestFlight 8 to download 8 and back to TestFlight 8.
 
-[Mac window routing #2343](https://github.com/BradGroux/veritas-kanban/pull/2343) at `fd25dfed` passed a two-window debug exercise with an unsent personal draft and a signed-in local server. The Developer ID rehearsal checked both personal board links on loopback. It still needs a private team host and both installed channels.
+[Mac window routing #2343](https://github.com/BradGroux/veritas-kanban/pull/2343) at `fd25dfed` passed a two-window debug exercise with an unsent personal draft and a signed-in local server. The Developer ID rehearsal checked both personal board links on loopback. The [private team check on both build 8 channels](https://github.com/BradGroux/veritas-kanban/issues/1900#issuecomment-8040161024) followed.
 
 [Mac Settings #2344](https://github.com/BradGroux/veritas-kanban/pull/2344) at `fe6602f8` passed the delayed dialog exercise twice on Developer ID. The test uses a fictional key and cancels before dispatch. Live provider delivery and the TestFlight build remain separate checks.
 
@@ -180,7 +208,7 @@ At `e6e50d03`, both locally signed Mac packages passed signature checks. The app
 
 These local packages reuse build number 7. The installed TestFlight build 7 still contains `d2fd32aa`. The newer revision needs a fresh build number, Developer ID notarization and stapling, receipt-backed Store tests and live provider verification on the final packages.
 
-At `2cb8d39e`, the strict reporter matched and passed all 378 standalone cases with Rex enabled. [Case 378](../../standalone/test/cloud-chat.test.js#L52) checks the total and open task counts separately in Chat. It covers empty, single, completed, mixed and multiple open tasks. The browser test runs independently of the live Mac provider checks.
+At `2cb8d39e`, the strict reporter matched and passed all 378 standalone cases with Rex enabled. [Case 378](../../standalone/test/cloud-chat.test.js#L68) checks the total and open task counts separately in Chat. It covers empty, single, completed, mixed and multiple open tasks. The browser test runs independently of the live Mac provider checks.
 
 At `c2707f02`, all 377 registered cases passed together with Rex enabled. The previous run at `7d259d45` passed 375 of 376. Case 297 returned to sign-in with no further frames or reconnects, but Playwright did not observe the socket close. Setup saved preferences in the same page, which could trigger a competing refresh. [Cases 297 and 298](https://github.com/BradGroux/veritas-kanban/pull/2354) now use a new page with the same login cookie. Both require a single navigation, browser close code 4401, closed state and Playwright closure. Both passed separately on Node 24 and 26.
 
@@ -188,7 +216,7 @@ At `c2707f02`, all 377 registered cases passed together with Rex enabled. The pr
 
 [Workflow links #2352](https://github.com/BradGroux/veritas-kanban/pull/2352) at `f9d93d8d` passed 50 focused tests. Cases 375 and 376 followed each #1955 destination at 320 and 1440 pixels. Cases 92 and 93 opened an earlier review through Activity and confirmed its original evidence. Case 168 checked Automation visibility across all nine modes. The bundled Mac HTML also passed offline WebKit navigation from Library to Automation and from Activity to Decisions, including reload, at 320, 390, 640, 768, 1040 and 1440 pixels in both themes. Signed app verification remains separate. The broader sidebar requirements remain under #1884.
 
-[Bookmarks #2351](https://github.com/BradGroux/veritas-kanban/pull/2351) restored 119 missing section targets in six files at `fd07203d`. Run `node scripts/check-64-bookmarks.mjs` with the `v6.4.0` tag available. All 299 inline section references across the 220 original Markdown files resolved. Chrome and WebKit each reached the intended section on all 119 local Pandoc GFM targets. [GitHub rendering](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8027391182) at `v6.4.0` and `7d259d45` returned exactly one matching ID or named anchor for all 272 distinct destinations across 26 files. All 112 guide links also pointed to the original tagged sections. Pages still reports `e92d389f`. Check the live site after integration.
+[Bookmarks #2351](https://github.com/BradGroux/veritas-kanban/pull/2351) restored 119 missing section targets in six files at `fd07203d`. Run `node scripts/check-64-bookmarks.mjs` with the `v6.4.0` tag available. All 299 inline section references across the 220 original Markdown files resolved. Chrome and WebKit each reached the intended section on all 119 local Pandoc GFM targets. [GitHub rendering](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8027391182) at `v6.4.0` and `7d259d45` returned exactly one matching ID or named anchor for all 272 distinct destinations across 26 files. All 112 guide links also pointed to the original tagged sections. Pages reported `e92d389f` during that check. Verify the deployed revision after publication.
 
 All 374 registered cases passed together at `c9c3a369` with Rex enabled. The previous run timed out in case 27 waiting for a second dispatch. A separate reproduction showed a theme save in the requesting browser could take keyboard focus away from the holder's decision. [Handoff #2350](https://github.com/BradGroux/veritas-kanban/pull/2350) preserves that focus for the same task, session, request and action. All 24 admission checks passed, including neutral focus on a replacement request and private delivery after restart.
 
@@ -221,7 +249,7 @@ The full replay at `dbec3c95` passed 365 registered cases. The additional reposi
 - **List order, #1937.** The original five column sorts omitted Blocked first and Due soon. The new controls include Original order. The tests compare tasks before and after sorting, restore two distinct user choices, and clear a blocker from a second tab while the row has focus.
 - **Imports, #1943 and #1944.** The original browser test undid only the Jira batch. Separate offline Linear and GitHub cases check source IDs, repeated previews, selective archive and duplicate counts after reload. The quoted Jira fixture now includes Unicode.
 - **Getting started, #1885.** The old test rejected creator credit. The new welcome page includes the credit and exposes one wordmark through the sidebar, header or guide. Keyboard checks open About and verify all six link targets in both appearances.
-- **Command search, #1884.** Home opens My work, Playbooks opens Library SOPs, Activity opens Inbox and Team workspaces opens the workspace picker. The requested sidebar grouping is still unresolved.
+- **Command search, #1884.** Home opens My work, Playbooks opens Library SOPs, Activity opens Inbox and Team workspaces opens the workspace picker. The maintainer later revised the sidebar requirements. See #1884 lines 12 and 14 in the [worksheet](release-criteria.csv).
 
 The eight standalone suites with a WebKit option passed 62 checks across Chrome and WebKit. Those tests overlap the 296-case run. For the additional overdue check, open VK-133 in a second tab using the board test fixture. Clear the blocker and check off both steps. In the first tab, confirm the card shows Ready for review and Overdue. Complete in the other tab, then check for Completed and the absence of both Overdue and the danger style on the date. Reopen, confirm both the next step and warning return, then repeat in Compact. Both engines passed this sequence.
 
@@ -245,7 +273,7 @@ Apple accepted the Developer ID build for notarization. Gatekeeper accepted the 
 
 The [signed upgrade checks](https://github.com/BradGroux/veritas-kanban/issues/2130#issuecomment-8008249854) reopened a saved rehearsal task from two Developer ID build 6 revisions and the installed TestFlight build 6 in Developer ID build 7. Each run used a different appearance in the destination before opening the source task.
 
-Before Claude Code was deferred, all eleven [coding routes](PROVIDERS.md#coding-clients) ran on both Developer ID and receipt-backed TestFlight build 7. On each build, nine produced a patch and passing test log. Claude Code lacked a signed-in account and Buzz Agent disconnected. Signed cloud chat and the remaining live assignments stay open.
+At that time, all eleven [coding routes](PROVIDERS.md#coding-clients) ran on both Developer ID and receipt-backed TestFlight build 7. On each build, nine produced a patch and passing test log. Claude Code lacked a signed-in account and Buzz Agent disconnected. See the [later signed results](PROVIDERS.md#build-15-verification) for what changed after build 7.
 
 [Apple processed build 7](https://github.com/BradGroux/veritas-kanban/issues/2130#issuecomment-8009198726) and the internal group had one tester after assignment. [Package and receipt checks](https://github.com/BradGroux/veritas-kanban/issues/2130#issuecomment-8009242153) resolved the two additional installer records, #2194 and #2196. The installed TestFlight client and notarized app share revision d2fd32aa. The isolated task and saved appearance survived the upgrade from direct build 6 to TestFlight 7, then a switch to direct 7 and back to TestFlight 7. Keep the direct download and tap private.
 
@@ -273,6 +301,9 @@ The 7.0 validator checks the frozen issue numbers, line numbers and requirement 
 
 | Claim in the [release notes](../releases/v7.0.0.md) | Evidence to reproduce | Outstanding acceptance |
 | --- | --- | --- |
+| Plan a brief and review a proposed change | [Brief checks](../../standalone/test/brief.test.js) | Check who can accept the edition and apply it. Track unaided reader trials separately in #2509. |
+| Prepare a guide and record a demo | [Guide drafts](../../standalone/test/guide-draft.test.js), [recording and recovery](../../standalone/test/demo-runner.test.js) | Verify playback, captions and recovery on both installed builds. |
+| Preview a workflow and connect a local caller | [Automation](../../standalone/test/automation.test.js), [Connection checks](../../standalone/test/connection-host.test.js) | Confirm permissions and receipts locally. External service trials remain in #2537. |
 | Title-only task, owner, due date and checklist | [Walkthrough](../../standalone/test/walkthrough.test.js), [journeys](JOURNEYS.md) | Repeat on each installed final build. |
 | Offline personal work, separate browser profiles and team backups | [Personal board](../../standalone/test/personal.test.js), [backup](../../standalone/test/personal-backup.test.js), [transfer](../../standalone/test/transfer.test.js) | Restore on a clean Mac and verify device boundaries. |
 | Mac and browser share a team workspace | [Team setup](../TEAM-BROWSER.md) and Mac server smoke test | Test invitation, sign-in, concurrent edits and revocation on the real private network. Loopback is insufficient. |
@@ -290,7 +321,7 @@ The [per-screen comparison](visual-comparison.csv) also counts differences in br
 
 ### Rechecking all 1,008 comparisons at f2588ce6
 
-The [case-by-case log](visual-review.csv) links every original result to a fresh browser capture by width, theme and screen. We checked all 104 failures and 540 excluded differences plus the four other welcome variants. The 36 [screen descriptions](../../standalone/test/visual-review.js) explain the changes. The original prototype is untouched. No product feature was removed to reproduce an obsolete screen.
+The [case-by-case log](visual-review.csv) links every original result to a fresh browser capture by width, theme and screen. We checked all 104 failures and 540 excluded differences plus the four other welcome variants. The 36 [screen descriptions](https://github.com/BradGroux/veritas-kanban/blob/f2588ce6b1e5ad35904f83c9fb6d02289fa39571/standalone/test/visual-review.js) explain the changes. The original prototype is untouched. No product feature was removed to reproduce an obsolete screen.
 
 The original gallery was reviewed in contact sheets alongside text and control comparisons. A browser pass across the matrix found no horizontal page overflow, out-of-bounds controls without a scroll container, or unexpected button content overflow. These checks cannot establish visual quality at every zoom level or validate assistive technology.
 
@@ -306,7 +337,7 @@ Removing project symbols from a disposable copy left 560 failures. Removing the 
 
 [Case 96 at 99cc2323](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8025377313) checked the homepage, demo gallery, Mac support, privacy and 404 pages in light and dark mode at 320, 390, 640, 768, 1040 and 1440 pixels. No automated accessibility violations or horizontal overflow remained. All 12 clips have video only. Each player names its written alternative through `aria-describedby`. Manual assistive technology review remains separate.
 
-The demo gallery test plays each local movie through the end. The media inventory decodes all tracked PNG, GIF, WebM and MP4 files under docs. These checks cannot certify editorial accuracy, provenance or production playback. Review the recordings against the release build and separately check the hosted player after publication.
+The demo gallery test plays each local movie through the end. The media inventory records hashes for the docs, site, support links, embedded help, CLI, standalone examples, independent client, licenses and all tracked Markdown, MDX, reStructuredText, HTML, SVG, ICO and ICNS files. It also hashes and decodes tracked PNG, JPEG, WebP, GIF, WebM, MOV and MP4 files across the repository. These checks cannot certify editorial accuracy, provenance or production playback. Review the recordings against the release build and separately check the hosted player after publication.
 
 ## Private browser acceptance
 
@@ -334,6 +365,16 @@ To repeat the local route rollback, run `node --test test/private-https.test.js`
 3. Verify Homebrew, notarization, TestFlight, privacy disclosures, review access, Store approval and rollback. Follow the [Mac acceptance procedure](mac-acceptance.md). Keep hosted Actions disabled.
 4. Record human pilot comparisons and hands-on VoiceOver as deferred under #1950. Keep post-publication tag, tap, download and hosted playback checks separate.
 
+## After authorized publication
+
+Use a clean checkout of the approved revision. Record the results in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950) and link them from [#2372](https://github.com/BradGroux/veritas-kanban/issues/2372). Stop on any mismatch and identify the affected channel.
+
+1. Run `node scripts/validate-release.mjs --source-only --github` to check the public tag, stable release status and release notes. Download `VERITAS-7.0.0-mac.zip` from the release into a fresh directory. Compare `shasum -a 256 VERITAS-7.0.0-mac.zip` with the approved ZIP hash in #1950 and any published checksum. Verify the extracted app’s signature and source revision before launching it.
+2. Repeat the [Homebrew installation check](../../mac/README.md#check-the-staged-homebrew-cask) from the published tap. On a separate Mac profile, install from the Mac App Store and compare the version, build, signing identity and receipt with the Apple approval record. The Store download has its own identity.
+3. Follow the [web setup instructions](../../standalone/README.md) from the published tag, including the [Compose path](CONTAINERS.md). Verify the reported version, a clean start and reopening saved work after a restart.
+4. Run `node scripts/check-public-docs.mjs --list-links` from the approved checkout. It checks local files and lists each distinct GitHub file or raw asset URL for `main` and `v7.0.0`. Open each URL after publication. Compare the raw social preview image with the approved screenshot. Include the launch and round links on both landing pages and all seven tagged links in the [release notes](../releases/v7.0.0.md). Check the destination headings, including ChatGPT and launch.
+5. Record the Pages revision and compare the hosted video hash, player source and social preview with the approved media. Play the public demo to the end and record its duration and any errors.
+
 ## Engineering results before integration
 
 The launch-pricing changes in `ce56fbdd` passed 291 standalone tests on the second full run. The first run exposed the old gallery references and two navigation tests that depended on a particular task title. The separate Pi fixture still sent the previous scenario in two streamed fragments. After correcting that fixture, all four Pi 1.10.0 loopback cases passed. The additional run of every suite with a WebKit option passed 58 tests across Chromium and WebKit 27.2. These counts overlap.
@@ -354,17 +395,17 @@ An action started with Node 24.24.0 ran its child checks under Homebrew Node 26.
 
 On December 24, 2026, the [updated action](https://github.com/BradGroux/veritas-kanban/pull/2348) at `24a810b6` passed nine of eleven live routes on Node 24.24.0 through the [installed action test](PROVIDERS.md#updating-and-checking-the-installed-action). Codex CLI, SDK and app server, Copilot, Grok Build, OpenClaw, Buzz Desktop and custom ACP each returned a patch that applied to the original revision and passed both tests. Custom ACP used Buzz Desktop’s Goose with Codex. OpenClaw used the isolated Codex plugin with `openai/gpt-6-astra`. Hermes v2026.9.24 also passed through Copilot ACP when the test wrapper allowed writes to the exact absolute path of the disposable implementation file. These routes share backends.
 
-Two routes failed in that run. Claude Code 2.1.357 reported no login and was subsequently deferred. Buzz Agent built from block/buzz revision `710ed9fff57878a1d69f809b80a6ee0416c53fc4` exited without configured credentials. These are installed action results on a configured host. Repeat the assignments from each signed app, including confirmation and attachment checks.
+Two routes failed in that run. Claude Code 2.1.357 reported no login. [Signed assignments later passed on both channels](PROVIDERS.md#build-15-verification). Buzz Agent built from block/buzz revision `710ed9fff57878a1d69f809b80a6ee0416c53fc4` exited without configured credentials. These are installed action results on a configured host. Repeat the assignments from each signed app, including confirmation and attachment checks.
 
 ### Local capacity rehearsal
 
-Run `node test/capacity.js` from `standalone/`. The test used Node 26.15.0 on Apple M5 with ten cores and 32 GiB. The configured limits in milliseconds were 500 for reads, 750 for writes, 1,500 for lag and 3,000 for reconnection. The test preserves two decision records per tier, retires approvals when reviewers lose access and exercises a competing review, restart, stale writes and role demotion. Each tier reported zero lost or duplicate operations and zero unexpected denials.
+Run `node test/capacity.js` from `standalone/`. The [build 7 capacity run](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523) at `d2fd32aa` used Node 26.15.0 on Apple M5 with ten cores and 32 GiB. The table shows that run. The [later recovery test](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655) also held a draft across backup and restore. The configured limits in milliseconds were 500 for reads, 750 for writes, 1,500 for lag and 3,000 for reconnection. The test preserves two decision records per tier, retires approvals when reviewers lose access and exercises a competing review, restart, stale writes and role demotion. Each tier reported zero lost or duplicate operations and zero unexpected denials.
 
 | Clients | Unique writes | Read p95 (ms) | Write p95 (ms) | Max lag (ms) | Reconnect (ms) |
 | --- | --- | --- | --- | --- | --- |
-| 2 | 10 | 15 | 26 | 28 | 994 |
-| 10 | 50 | 12 | 34 | 38 | 998 |
-| 25 | 125 | 16 | 67 | 73 | 999 |
+| 2 | 10 | 6 | 10 | 11 | 997 |
+| 10 | 50 | 5 | 14 | 16 | 998 |
+| 25 | 125 | 18 | 58 | 72 | 1001 |
 
 The run against e0cd1886 also interrupted enrollment after key delivery. Each retry found one owner and one audit event. Each delivered key worked once. The largest local tier exercised 25 clients. Deployment latency, hardware, datasets and network conditions can differ.
 
@@ -464,18 +505,18 @@ See [the individual requirements](release-criteria.csv) for test cases, limitati
 - [four Library checks](https://github.com/BradGroux/veritas-kanban/issues/1959#issuecomment-8009597410)
 - [two keyboard regression and review checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8009308686)
 - [one business walkthrough](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8009226388)
-- [seven checks on enrollment, workflow, account switching and sessions](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008152883)
-- [84 application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711)
+- [Enrollment, workflow, account switching and session checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008152883)
+- [85 original application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711)
 - [four signed rehearsal checks](https://github.com/BradGroux/veritas-kanban/issues/2190#issuecomment-8007858260)
-- [four capacity checks](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523)
+- [Three capacity checks and the original pending draft gap](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523)
 - [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655)
 
-The criteria file also records four historical scope decisions.
+The reports above overlap. For example, the original 85-check report includes two checks with later evidence. The 16 rescoped entries cite five distinct comments.
 
 ## Build 12 integration run
 
-All 387 standalone tests ran with Rex enabled, with no skips. The captured test events matched the [case index](release-cases.csv) using the strict replay reporter. The run began at `c2c3a32f`. Cases 379–387 cover the native bridge UI, manual delivery, support reports and interrupted migration. The four delivery cases passed again after the timeline change at `f4b04b79`. Run `node test/upgrade-rehearsal.mjs` from standalone separately to exercise the earlier app and current workspace code.
+All 387 standalone tests ran with Rex enabled, with no skips. The strict replay reporter matched the captured test events against the [387-case index](https://github.com/BradGroux/veritas-kanban/blob/7a0115fd/docs/v7/release-cases.csv) for that run. The run began at `c2c3a32f`. Cases 379–387 cover the native bridge UI, manual delivery, support reports and interrupted migration. The four delivery cases passed again after the timeline change at `f4b04b79`. Run `node test/upgrade-rehearsal.mjs` from standalone separately to exercise the earlier app and current workspace code.
 
 All 32 Mac runner tests passed at `9360cecf`. A disposable installation checked ten provider profiles with four test choices. Three CLI tools required the isolated QA paths. Native setup and development launch checks passed at `95c7e184`. Setup only checks tool availability. Record live execution on both signed channels against the final revision before release.
 
-Cases 388–392 were added after the integration run. All 14 migration tests passed at `19cfeb2b`. Repeated interrupted writes keep the operation ID on personal and shared boards. Stopping a retry preserves the record across a later import. File changes and reordered tasks invalidate the earlier selection. The current index has 392 cases. Repeat the full suite on the final candidate before release.
+Cases 388–392 were added after the integration run. All 14 migration tests passed at `19cfeb2b`. Repeated interrupted writes keep the operation ID on personal and shared boards. Stopping a retry preserves the record across a later import. File changes and reordered tasks invalidate the earlier selection. The index reached 392 cases at `8aa189f2`. Repeat the full suite on the final candidate before release.

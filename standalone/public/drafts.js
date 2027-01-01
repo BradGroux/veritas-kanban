@@ -5,6 +5,8 @@ const draftShelf = (() => {
   // Do not overwrite or delete a newer edit from a different tab.
   const superseded = new Set();
   window.addEventListener("storage", (event) => {
+    // Another tab can write before session.js runs. Startup reads the current shelf.
+    if (typeof ending === "undefined") return;
     if (ending || !session?.accounts || !event.key?.startsWith(prefix()))
       return;
     const key = event.key.slice(prefix().length);
@@ -32,7 +34,9 @@ const draftShelf = (() => {
   document.body.append(notices);
   const prefix = () => homeKey("draft.");
   const storageKey = (key) => prefix() + key;
-  function notice(text = "", linger = 3000) {
+  let noticeDraft;
+  function notice(text = "", linger = 3000, draft) {
+    noticeDraft = draft;
     clearTimeout(statusTimer);
     const offline = !navigator.onLine;
     status.textContent = [offline ? "Offline" : "", text]
@@ -75,8 +79,10 @@ const draftShelf = (() => {
     if (!key || superseded.has(key)) return;
     try {
       localStorage.removeItem(storageKey(key));
+      return true;
     } catch {
       notice("Could not remove this draft", 0);
+      return false;
     }
   }
   function clearAccount() {
@@ -180,7 +186,8 @@ const draftShelf = (() => {
       row.saved = saved;
       row.label = form.closest(".screen")
         ? screens.at(-1).title
-        : form.querySelector("h2,b")?.textContent ||
+        : form.getAttribute("aria-label") ||
+          form.querySelector("h2,b")?.textContent ||
           form.closest("section")?.querySelector("h2")?.textContent ||
           "Edit " + names[page];
     }
@@ -203,7 +210,7 @@ const draftShelf = (() => {
       attach(form, row.key);
       dirty.delete(form);
       form.querySelector(".draft-failure")?.remove();
-      notice("Draft saved");
+      notice("Draft saved", 3000, row.key);
     } catch {
       dirty.add(form);
       notice("Draft not saved · Browser storage unavailable", 0);
@@ -211,10 +218,10 @@ const draftShelf = (() => {
   }
   function discard(form) {
     dirty.delete(form);
-    remove(keyFor(form));
+    const removed = remove(keyFor(form));
     ids.delete(form);
     conversations.delete(thread(form));
-    notice();
+    if (removed !== false) notice();
   }
   function flushDrafts() {
     clearTimeout(pendingTimer);
@@ -229,7 +236,11 @@ const draftShelf = (() => {
       return;
     if (!form.matches(".rename-task") && !thread(form) && !captureEditor(form))
       return;
-    form.querySelector(".draft-failure")?.remove();
+    // Moving focus to the warning commits the text field and fires change.
+    // Keep the warning until the user edits again or chooses a response.
+    const warning = form.querySelector(".draft-failure");
+    if (warning && e.type === "change") return;
+    warning?.remove();
     dirty.add(form);
     notice("Saving…", 0);
     clearTimeout(pendingTimer);
@@ -337,15 +348,20 @@ const draftShelf = (() => {
     notice("Saving…", 0);
     return () => {
       if (key && !form.isConnected) {
-        remove(key);
+        const removed = remove(key);
         for (const [name, value] of conversations)
           if (value === key) conversations.delete(name);
+        if (removed === false) {
+          notice("Saved · Could not remove this draft", 0);
+          return;
+        }
       }
       if (!dirty.size && !failed && !queued) notice("Saved");
     };
   }
   function delivered(name) {
-    remove(conversations.get(name));
+    const key = conversations.get(name);
+    if (remove(key) && noticeDraft === key) notice();
     conversations.delete(name);
   }
   function list() {
@@ -479,12 +495,12 @@ const draftShelf = (() => {
     const row = records().find((r) => r.key === key);
     if (!row) return;
     superseded.delete(key);
+    if (!remove(key)) return;
     if (row.name && conversations.get(row.name) === key) {
       if (row.chat) unsent.delete(row.name);
       else commentDrafts.delete(row.task);
       conversations.delete(row.name);
     }
-    remove(key);
     render();
     offerUndo("Draft discarded", () => {
       localStorage.setItem(storageKey(key), JSON.stringify(row));
@@ -506,6 +522,10 @@ const draftShelf = (() => {
     discard,
     onSave,
     delivered,
+    flushChat() {
+      const form = dock.querySelector("form");
+      if (dirty.has(form)) write(form);
+    },
     conversations,
   };
 })();

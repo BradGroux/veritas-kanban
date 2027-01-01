@@ -7,6 +7,7 @@ import { credentials, start, signup, synced } from './support.js';
 import {
   guidance,
   starters,
+  choices,
   starterDraft,
   referenceStatus,
   starterWarning,
@@ -186,18 +187,47 @@ for (const personal of [true, false])
     }
   );
 
-test('Every catalog starter completes offline and through a separate team reviewer', async (t) => {
+// The analyst supplies the reconciliation. VERITAS keeps it with the reviewed work.
+function registrationReport() {
+  const registrations = Array.from({length: 106}, (_, i) => i + 1);
+  const attended = new Set(registrations.slice(0, 98));
+  const unmatched = registrations.filter(id => !attended.has(id));
+  const duplicates = new Set([99, 100, 101, 102, 99]);
+  const cancellations = new Set([102, 103, 104, 105, 105]);
+  const distinct = unmatched.filter(id => duplicates.has(id));
+  const separate = unmatched.filter(id => !duplicates.has(id) && cancellations.has(id));
+  const unknown = unmatched.filter(id => !duplicates.has(id) && !cancellations.has(id));
+  assert.deepEqual(distinct, [99, 100, 101, 102]);
+  assert.deepEqual(separate, [103, 104, 105]);
+  assert.deepEqual(unknown, [106]);
+  return '106 registrations, 98 attendees. Duplicates ' + distinct.join(', ') +
+    '. Other cancellations ' + separate.join(', ') + '. Unexplained ID ' + unknown.join(', ') + '.';
+}
+
+test('Service reconciliation survives personal completion and team review', t =>
+  reviewStarters(t, s => s.id === 'pilot-service'));
+test('Software evidence blocks a clip alone and allows a documented check', t =>
+  reviewStarters(t, s => s.id === 'pilot-software'));
+test('Other catalog starters complete offline and through a separate team reviewer', t =>
+  reviewStarters(t, s => !['pilot-service', 'pilot-software'].includes(s.id)));
+
+async function reviewStarters(t, include) {
   const host = await start();
   t.after(() => host.close());
   const browser = await browserFor(t);
   const outcomes = {
+    'pilot-offer': 'US terms, 3 May. Per workspace, 12 × $30 = $360. Annual price $300. Email advertised $90 off. Replace with $60. Help article said $60 but lacked a unit. Add per workspace. Offer page lacked a market. Add US. Keep the offer on hold until all three revisions are checked.',
+    'pilot-supplier': 'Keep the current service. It costs $120 a month and exports every record. A costs $80 and B costs $100. Three articles repeat A’s 1 June announcement, a single origin. A could save $40 monthly but lacks a full export test. B lacks weekend support. Lee will compare A’s export with the source before we reconsider. No order placed.',
+    'pilot-service': registrationReport() + ' Order 414. Tuesday tracking shows delivery. Wednesday email and two chats report it missing. Retain one case. Hold a second replacement until Sam checks dispatch. Sam will update the customer by Thursday noon. Close only after confirmed receipt. Customer draft — We have your report and will update you by noon Thursday.',
+    'pilot-meeting': 'Lee owns the quote due 12 May 2027. Workshop remains a question.',
+    'pilot-software': 'Hold. A recording alone does not identify the tested build or assertions.',
     intake: 'Sam reproduced the blank page. The organizer will check for a registration number after submission.',
     delivery: 'Tab reached Save. Enter saved once and focus returned to the board.',
     release: 'Hold version 2.1. Staging passed, but Operations still needs to name a rollback owner.',
   };
   const calls = [];
-  const profile = async () => {
-    const page = await browser.newPage();
+  const profile = async (dark = false) => {
+    const page = await browser.newPage({colorScheme: dark ? 'dark' : 'light'});
     page.setDefaultTimeout(7000);
     page.on('request', r => {
       if (/\/api\/(agent|run)/.test(r.url())) calls.push(r.url());
@@ -213,7 +243,7 @@ test('Every catalog starter completes offline and through a separate team review
     await synced(page);
   };
   for (const personal of [true, false]) {
-    const page = await profile();
+    const page = await profile(personal && include({id:'pilot-software'}));
     let reviewer;
     if (personal) {
       await page.goto(host.url + '/?personal');
@@ -240,7 +270,8 @@ test('Every catalog starter completes offline and through a separate team review
       await page.reload();
       await page.waitForSelector('header');
     }
-    for (const [i, starter] of starters.entries()) {
+    for (const [i, starter] of choices.entries()) {
+      if (!include(starter)) continue;
       await click(page, 'go:library');
       await click(page, 'tab:1');
       await click(page, 'newSop');
@@ -257,22 +288,46 @@ test('Every catalog starter completes offline and through a separate team review
       assert.deepEqual(current.procedure.steps, starter.steps);
       assert.ok(!current.executor);
       await click(page, 'output');
-      await page.fill('.screen textarea', outcomes[starter.id]);
+      await page.fill('.screen textarea', starter.id === 'pilot-software' ? 'Recording only' : outcomes[starter.id]);
       await submit(page);
       for (const j of starter.steps.keys()) {
         await page.locator('[data-change="check:' + j + '"]').press('Space');
         await synced(page);
       }
+      if (starter.id === 'pilot-software') {
+        const move = reviewer ? 'review' : 'complete';
+        await click(page, move);
+        assert.match(await page.innerText('#toast'), /build ID/);
+        assert.ok(await page.evaluate(() => task().s < 2));
+        await click(page, 'output');
+        await page.getByLabel('Build ID').fill('test-17');
+        await submit(page);
+        await click(page, move);
+        assert.match(await page.innerText('#toast'), /actual assertions/);
+        await click(page, 'output');
+        assert.equal(await page.getByLabel('Build ID').inputValue(), 'test-17');
+        assert.equal(await page.getByLabel('Test notes').inputValue(), 'Recording only');
+        await page.getByLabel('Actual assertions').fill('Expired approval rejected. Draft recovered.');
+        await page.getByLabel('Test notes').fill('Two local sessions.');
+        await submit(page);
+        outcomes[starter.id] = 'Build ID · test-17\nActual assertions · Expired approval rejected. Draft recovered.\nTwo local sessions.';
+      }
       await click(page, reviewer ? 'review' : 'complete');
       if (reviewer) {
+        // Wait for both the saved handoff and the correct project. A restored
+        // header can already exist before an async project switch finishes.
+        await page.waitForFunction(id => task()?.id === id && task().s === 2, current.id);
+        await synced(page);
         await reviewer.reload();
-        await reviewer.waitForSelector('header');
-        await click(reviewer, 'pr:0');
-        // The previous project title can still be visible during the state read.
-        // switchProject focuses the title after rendering the new board.
-        await reviewer.waitForFunction(() => document.activeElement.matches('.project-title'));
+        await reviewer.waitForFunction(id => typeof db !== 'undefined' &&
+          db?.tasks?.some(t => t.id === id && t.s === 2), current.id);
+        const inProject = project => page === 'project' && p === project;
+        if (!await reviewer.evaluate(inProject, current.p))
+          await click(reviewer, 'pr:' + current.p);
+        await reviewer.waitForFunction(inProject, current.p);
         await reviewer.waitForSelector('.project-title');
         await click(reviewer, 'tab:1');
+        await reviewer.waitForFunction(() => page === 'project' && view === 1);
         await reviewer.locator('main [data-a="open:' + current.id + '"]:visible').first().click();
         await reviewer.waitForFunction(id => page === 'task' && task()?.id === id, current.id);
         await click(reviewer, 'section:Results');
@@ -284,7 +339,8 @@ test('Every catalog starter completes offline and through a separate team review
         await page.waitForFunction(() => task().decision === 'Approved');
       }
       assert.equal(await page.evaluate(() => task().s), 3);
+      assert.equal(await page.evaluate(() => task().output), outcomes[starter.id]);
     }
   }
   assert.deepEqual(calls, []);
-});
+}

@@ -228,14 +228,20 @@ function goalEditor(t, kind, key, checkId, run) {
     default:
       return;
   }
-  show(
-    title,
-    (g ? `<p class="muted">${esc(g.title)} · Revision ${g.revision}</p>` : "") +
-      body,
-    "goal",
-    kind === "detach" ? "Unlink" : "Save",
-  );
-  const form = screens.at(-1).content.querySelector("form");
+  let form;
+  if (["create", "add", "edit", "join", "attach"].includes(kind)) {
+    const trigger = ["goal", kind, key, checkId].filter(Boolean).join(":");
+    form = taskEditor("goal", title, body, "Save", trigger);
+    if (!form) return;
+  } else {
+    show(
+      title,
+      (g ? `<p class="muted">${esc(g.title)} · Revision ${g.revision}</p>` : "") + body,
+      "goal",
+      kind === "detach" ? "Unlink" : "Save",
+    );
+    form = screens.at(-1).content.querySelector("form");
+  }
   form.goalRoute = [kind, key, checkId, run];
   form.goalEvent = {
     id: crypto.randomUUID(),
@@ -292,6 +298,7 @@ function saveGoal(form, data, t) {
   if (error) return toast(error);
   db.goalEvents = board.goalEvents;
   save();
+  if (form.closest(".task-editor")) return render();
   returnFromScreen();
 }
 function manageRules(t) {

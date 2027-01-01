@@ -80,6 +80,9 @@ function taskStep(t) {
 }
 function drawerSummary(t) {
   const blocked = t.s !== 3 && t.block;
+  // The type is already visible above the title. Only repeat actionable detail.
+  if (!blocked && !t.checks.length && t.s !== 3 && !teamStatus(t) && !dueLabel(t) && !workflow.stop(t))
+    return taskResponsibilities(t, "drawer");
   return `<div class="wrap task-summary"><span class="grow ${blocked ? "danger" : "muted"}">${esc(taskStep(t))}</span>${workflow.stop(t) ? (taskSection === "Workflow" ? "" : btn("section:Workflow", "Workflow", "", "border")) : blocked ? btn("unblock", "Resolve", "Check", "border") : ""}${dueLabel(t)}</div>${taskResponsibilities(t, "drawer")}`;
 }
 function switchSection(name, fromLink = false) {
@@ -138,6 +141,7 @@ function drawerAction(a, b, t) {
     case "section":
       return switchSection(b);
     case "editCheck": {
+      if (!t.checks[b]) return;
       const current = t.checks[b][2];
       const routes =
         session.local && me === 0 && !db.boardOnly ? session.engines : [];
@@ -147,31 +151,24 @@ function drawerAction(a, b, t) {
         .map((c) => c.key);
       if (current && !options.includes(current)) options.push(current);
 
-      return show(
-        "Edit check",
-        inp("title", t.checks[b][0], "Check", "required") +
-          field(
-            "Position",
-            select(
-              "checkPosition",
-              t.checks.map((_, i) => String(i + 1)),
-              +b,
-              "Position",
-            ),
-          ) +
-          (options.length
-            ? `<label class="field">Step helper<select name="stepHelper"><option value="">Manual</option>${options.map((key) => `<option ${key === current ? "selected" : ""}>${esc(key)}</option>`).join("")}</select></label><p class="muted">Save assigns this step only. No message will be sent and no tools will run.</p>`
-            : ""),
-        "editCheck:" + b,
-      );
+      const position = t.checks.length > 1
+        ? field("Position", select("checkPosition", t.checks.map((_, i) => String(i + 1)), +b, "Position"))
+        : "";
+      const helper = options.length
+        ? `<label class="field">Step helper<select name="stepHelper"><option value="">Manual</option>${options.map((key) => `<option ${key === current ? "selected" : ""}>${esc(key)}</option>`).join("")}</select></label><p class="muted">Save assigns this step only. No message will be sent and no tools will run.</p>`
+        : "";
+      const settings = position || helper
+        ? `<details class="project-guide"><summary>Check options</summary><div class="stack">${position}${helper}</div></details>`
+        : "";
+      return taskEditor("editCheck:" + b, "Edit check",
+        inp("title", t.checks[b][0], "Check", "required") + settings);
     }
     case "copyBrief":
       return copyBrief(t);
     case "handoff":
-      return show(
+      return taskEditor("handoff",
         "Handoff",
         area(t.handoff, "What should the next person know?"),
-        "handoff",
       );
     case "editBlock":
       return show(
@@ -180,10 +177,9 @@ function drawerAction(a, b, t) {
         "block",
       );
     case "requirement":
-      return show(
+      return taskEditor("requirement",
         "Expected deliverable",
         inp("title", "", "What must be delivered?", "required"),
-        "requirement",
         "Add",
       );
     case "deliver":
@@ -266,6 +262,16 @@ function openTaskLink() {
       tab === "workflow" && item.procedure ? "Workflow" : taskSections[tab],
       true,
     );
+    if (tab === "history" && targetParams.has("note")) {
+      const entry = [...app.querySelectorAll("vk-notes [data-note-id]")].find(
+        el => el.dataset.noteId === targetParams.get("note"),
+      );
+      if (!entry || !taskLinks.visibleTask(db, item)) return toast("Note unavailable.");
+      entry.closest("details").open = true;
+      entry.focus();
+      entry.scrollIntoView({block:"center"});
+      return;
+    }
     if (targetParams.has("attempt") || targetParams.has("check")) {
       const attempt = targetParams.has("attempt");
       const key = targetParams.get(attempt ? "attempt" : "check");
@@ -351,7 +357,7 @@ function decisionEntry(t, event) {
   const rationale = text.slice(label.length).replace(/^ · /, "").trim();
   const available = index >= 0 && taskLinks.visibleTask(db, t);
   return `<div class="entry decision" tabindex="-1" data-decision="${index + 1}" data-outcome="${approved ? "approved" : "returned"}">${av(i)}<div>
-  <b>${esc(db.people[i] || "Former reviewer")}</b> <small>${esc(info ? new Date(info.at).toLocaleString() : date)}</small>
+  <b>${esc(db.people[i] || "Former reviewer")}</b> <small${info ? ' title="' + esc(new Date(info.at).toLocaleString()) + '"' : ""}>${esc(date)}</small>
   <p><strong>${label}</strong>${rationale ? " · " + esc(rationale) : " · No rationale recorded"}</p>
   ${info?.alternatives ? `<p>Alternatives considered · ${esc(info.alternatives)}</p>` : ""}
   ${
@@ -462,7 +468,7 @@ function resultFiles(t) {
  ${(t.sources || []).map((file, i) => btn("source:" + i, esc(file.name), "Paperclip", "item") + (/\.html?$/i.test(file.name) ? artifactPreview(i, file.name, true) : "")).join("") || "<small>Reference files are separate from delivered work.</small>"}
  </section><section>
  <div class="wrap"><h2 class="grow">Expected deliverables</h2>${btn("requirement", "Add", "Plus", "blue")}</div>
- ${(t.requirements || []).map((r, i) => `<div class="wrap"><span class="grow">${esc(r.title)}<br><small>${r.version ? "Delivered · Version " + r.version : "Pending"}</small></span>${t.output?.trim() && r.version !== version ? btn("deliver:" + i, "Use version " + version, "Check", "border") : ""}${ib("removeRequirement:" + i, "Remove requirement " + (i + 1), "X")}</div>`).join("") || "<small>No deliverables requested.</small>"}
+ ${(t.requirements || []).map((r, i) => `<div class="wrap"><span class="grow">${esc(r.title)}<br><small>${r.version ? "Delivered · Version " + r.version : "Pending"}</small></span>${t.output?.trim() && r.version !== version ? btn("deliver:" + i, "Use version " + version, "Check", "border") : ""}${ib("removeRequirement:" + i, "Remove requirement " + (i + 1), "X")}</div>`).join("") || "<small class=requirements-empty>No deliverables requested.</small>"}
  </section>${t.output ? `<small>Current work product · Version ${version}</small>` : ""}`;
 }
 function deliverVersion(t, i) {
@@ -574,6 +580,36 @@ function handoffBrief(board, t) {
       "?tab=results";
     lines.push({ label: label + " · Version " + version(task), path });
   };
+  const path = (session.personal ? "/?personal" : "/") + "#task/" + t.id + "?tab=";
+  const history = (label, key, value) => lines.push({
+    label, path: path + "history&" + key + "=" + encodeURIComponent(value),
+  });
+  if (t.minutes) lines.push("Time logged · " + t.minutes + " min");
+  const decision = board.workNotes?.findLast(n => n.task === t.id && n.kind === "decision");
+  if (decision) {
+    history("Last decision · " + person(board.accounts.findIndex(a => a.id === decision.actor)),
+      "note", decision.id);
+    if (decision.edition !== goalModel.productVersion(t))
+      lines.push("The work changed after this decision. Check whether it still applies.");
+  }
+  const open = noteModel.threads(board.workNotes, t.id)
+    .map(group => group.at(-1)).filter(n => !["decision", "resolve"].includes(n.kind));
+  const checks = goalModel.evidenceTrail(board, t.id)
+    .filter(entry => ["Stale", "Failed"].includes(entry.status));
+  for (const {result, status, reason} of checks) {
+    history(status + " · " + result.title, "attempt", result.id);
+    if (reason) lines.push(reason);
+  }
+  if (open.length) lines.push("Open feedback · " + open.length);
+  if (open.length || checks.length || (decision && t.s !== 3)) {
+    const reply = open.find(n => n.kind === "reply");
+    const next = reply || open[0];
+    const who = person(reply || (!next && !checks.length && t.s === 2) ? t.reviewer : t.owner);
+    if (next) history((reply ? "Check the response" : "Respond to feedback") + " · " + who, "note", next.id);
+    else if (checks.length) history("Recheck the result · " + who, "attempt", checks[0].result.id);
+    else lines.push({label: (t.s === 2 ? "Review results" : "Review remaining work") + " · " + who,
+      path: path + (t.s === 2 ? "results" : "plan")});
+  }
   if (t.output?.trim()) result("Work product", t);
   for (const r of t.requirements ?? []) {
     if (r.version)
@@ -613,7 +649,7 @@ function handoffPanel(t) {
   <p class="handoff-text" tabindex="0" data-copy-text="${esc(brief.text)}">${brief.html}</p>
   <div role="status" class="muted" data-brief-status></div>
   <div class="bar"><h2>Notes</h2>${btn("handoff", t.handoff ? "Edit" : "Add", "Pencil", "blue")}</div>
-  <p>${esc(t.handoff || "No handoff notes yet.")}</p><small>Notes are separate from the generated brief.</small></section>`;
+  <p class="handoff-notes">${esc(t.handoff || "No handoff notes yet.")}</p><small>Notes are separate from the generated brief.</small></section>`;
 }
 async function copyBrief(t) {
   const text = $(".handoff-text"),

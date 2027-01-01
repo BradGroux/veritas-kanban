@@ -153,8 +153,8 @@ test("Old section and mode links land on authorized tasks, including empty check
     }
   }
   await click("handoff");
-  await page.fill(".screen textarea", "Ask Eli for final dates.");
-  await page.click(".screen button.primary");
+  await page.fill("#actions textarea", "Ask Eli for final dates.");
+  await page.click("#actions button.primary");
   await synced(page);
   await capture(page, "drawer-handoff-phone");
   await page.reload();
@@ -165,9 +165,10 @@ test("Old section and mode links land on authorized tasks, including empty check
   await synced(page);
   assert.match(await page.innerText(".task-summary"), /Confirm dates/);
   await click("editCheck:1");
-  await page.fill(".screen [name=title]", "Set deadline");
+  await page.fill("#actions [name=title]", "Set deadline");
+  await page.click("#actions summary");
   await page.selectOption("[name=checkPosition]", "0");
-  await page.click(".screen button.primary");
+  await page.click("#actions button.primary");
   await synced(page);
   assert.match(await page.innerText(".task-summary"), /Set deadline/);
   await click("section:History");
@@ -186,8 +187,8 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
   await click("open:3");
   await click("section:Results");
   await click("requirement");
-  await page.fill(".screen [name=title]", "Pricing");
-  await page.click(".screen button.primary");
+  await page.fill("#actions [name=title]", "Pricing");
+  await page.click("#actions button.primary");
   await synced(page);
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
@@ -238,8 +239,8 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
 test("Personal edits recover after a failed save without losing text", async (t) => {
   const { page, click } = await setup(t, 390, true);
   await click("open:1");
-  await click("edit");
-  await page.fill(".screen textarea", "Recovered draft");
+  await click("edit:description");
+  await page.fill("#actions textarea", "Recovered draft");
   await page.evaluate(() => {
     const original = browserBoard.api.bind(browserBoard);
     browserBoard.api = (path, data) => {
@@ -250,7 +251,7 @@ test("Personal edits recover after a failed save without losing text", async (t)
       return original(path, data);
     };
   });
-  await page.click(".screen button.primary");
+  await page.click("#actions button.primary");
   await page.getByText("Retry", { exact: true }).click();
   await synced(page);
   await page.reload();
@@ -566,7 +567,7 @@ for (const width of [320, 1440])
       await synced(page);
       await page.evaluate(() => openTask(3));
       const submit = async () => {
-        await page.press(".screen button.primary", "Enter");
+        await page.press(":is(.screen,.task-editor) button.primary", "Enter");
         await synced(page);
       };
       const section = async (key) => {
@@ -586,10 +587,10 @@ for (const width of [320, 1440])
       await click("taskSections");
       await section("Goals");
       await click("goal:create");
-      await page.fill(".screen [name=title]", "Update the pricing page");
+      await page.fill(":is(.screen,.task-editor) [name=title]", "Update the pricing page");
       await submit();
       await page.locator('[data-a^="goal:add:"]').first().click();
-      await page.fill(".screen [name=title]", "Check the date");
+      await page.fill(":is(.screen,.task-editor) [name=title]", "Check the date");
       await submit();
       await section("Plan");
       await record("Friday was wrong", "Failed");
@@ -911,8 +912,8 @@ for (const personal of [true, false])
         await page.selectOption("[data-change=" + field + "]", String(value));
       } else {
         if (field === "block") await click("more");
-        await click(({ desc: "edit", checks: "editCheck:0", block: "block" })[field]);
-        const editor = page.locator(field === "block" ? "[data-form=block]" : ".screen");
+        await click(({ desc: "edit:description", checks: "editCheck:0", block: "block" })[field]);
+        const editor = page.locator(field === "block" ? "[data-form=block]" : "#actions");
         await editor.locator(field === "desc" ? "textarea" : "[name=title]").fill(value);
         await editor.locator("button.primary").click();
       }
@@ -1033,3 +1034,94 @@ async function checkTaskDestinations(page, modes, sections, target) {
     }
   }
 }
+
+test("Restore as draft stays compact and opens a copy of the earlier work", async (t) => {
+  const { page, click } = await setup(t, 1440, true);
+  await page.evaluate(() => {
+    db.tasks[0].output = "Corrected result";
+    db.tasks[0].versions = ["First attempt"];
+    commit();
+  });
+  await synced(page);
+  await click("open:1");
+  const restore = page.getByRole("button", { name: "Restore as draft" });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const dark of [false, true]) {
+      await page.evaluate((dark) => {
+        db.dark = dark;
+        render();
+      }, dark);
+      await restore.scrollIntoViewIfNeeded();
+      assert.ok(await restore.evaluate((button) => {
+        const note = button.closest(".note");
+        const text = note.querySelector("p").getBoundingClientRect();
+        const action = button.getBoundingClientRect();
+        return action.left === text.left && action.right < text.right &&
+          action.top >= text.bottom && action.right <= innerWidth;
+      }));
+      await capture(page, "restore-" + width + (dark ? "-dark" : "-light"));
+    }
+  }
+  await restore.click();
+  assert.equal(await page.inputValue(".screen textarea"), "First attempt");
+  assert.equal(await page.evaluate(() => task().output), "Corrected result");
+});
+
+test("Completed SOP tasks keep keyboard focus clear of dividers and actions sized to their labels", async (t) => {
+  const { page, click } = await setup(t, 1280, true);
+  await click("go:library");
+  await click("tab:1");
+  await click("startSop:1");
+  await page.fill(".screen [name=title]", "Update the pricing page");
+  await page.click(".screen button.primary");
+  await synced(page);
+  await page.evaluate(() => {
+    db.automation = true;
+    db.boardOnly = false;
+    task().checks.forEach((check) => (check[1] = true));
+    task().s = 3;
+    render();
+  });
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((dark) => {
+        db.systemTheme = false;
+        db.dark = dark;
+        render();
+        scrollTo(0, 0);
+      }, theme === "dark");
+      assert.equal(await page.locator("body.dark").count(), Number(theme === "dark"));
+      await page.locator('[data-a="briefHelp"]').focus();
+      for (const key of ["taskSop", "section:Workflow"]) {
+        await page.keyboard.press("Tab");
+        const focus = await page.evaluate(() => {
+          const button = document.activeElement;
+          const css = getComputedStyle(button);
+          const divider = document.querySelector(".task-brief").getBoundingClientRect();
+          return {
+            action: button.dataset.a,
+            ring: css.outlineStyle,
+            clearance: button.getBoundingClientRect().top - divider.bottom -
+              parseFloat(css.outlineWidth) - parseFloat(css.outlineOffset),
+          };
+        });
+        assert.equal(focus.action, key);
+        assert.notEqual(focus.ring, "none");
+        assert.ok(focus.clearance > 0, JSON.stringify(focus));
+      }
+      await capture(page, "sop-plan-" + width + "-" + theme);
+      if (width <= 1000) await page.locator('header [data-a="props"]').press("Enter");
+      for (const key of ["timer", "run"]) {
+        const button = page.locator('.props [data-a="' + key + '"]');
+        await button.waitFor({ state: "visible" });
+        assert.ok(await button.evaluate((el) => el.offsetWidth < el.closest(".fields").clientWidth));
+      }
+      if (width <= 1000) {
+        await capture(page, "sop-properties-" + width + "-" + theme);
+        await page.locator('header [data-a="props"]').press("Enter");
+      }
+    }
+  }
+});

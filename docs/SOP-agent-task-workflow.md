@@ -7,8 +7,8 @@ Use one task per independently reviewable result. A person remains responsible f
 ## Procedure
 
 1. Create a task in the target project. Include the inputs, expected result and a failing case such as a missing repository identifier.
-2. Assign a reviewer and choose the agent where configured. Keep credentials out of task text. Check for an existing attempt before launching.
-3. Inspect the result and record the command, revision and outcome in Work product. Request review only after reproducing the check.
+2. On a shared board, assign a reviewer. On your personal board, plan to check the result yourself. Choose the agent where configured. Keep credentials out of task text. Check for an existing attempt before launching.
+3. Inspect the result and record the command, revision and outcome in Work product. Reproduce the check before requesting review or completing the task.
 
 ## Verification and exceptions
 

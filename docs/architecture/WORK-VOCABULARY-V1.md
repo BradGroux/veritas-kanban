@@ -2,9 +2,9 @@
 
 > Design history. Proposed behavior can differ from the shipped interface. See the [VERITAS 7 handbook](../README.md) for current instructions.
 
-This glossary defines the shared language for the 7.0 work experience. It describes existing contracts and proposed extensions. It adds no required fields to a task. A title is enough to start. Use links to existing records when more context is useful.
+This glossary records the earlier design at `4a72f7af`. The tables below describe that design and its proposed extensions. It adds no required fields to a task. A title is enough to start. Use links to existing records when more context is useful.
 
-The current task model stores helper assignments in `agent` and `agents` and a project name in `project`. The optional `assignment` field records human responsibility separately. #1957 tracks the optional project guide.
+The earlier task model stored helper assignments in `agent` and `agents` and a project name in `project`. The optional `assignment` field records human responsibility separately. #1957 tracks the optional project guide.
 
 ## People and work
 
@@ -24,7 +24,7 @@ The current task model stores helper assignments in `agent` and `agents` and a p
 
 | Term      | Contract or extension                                                                                                         | Relationship and lifecycle                                                                                                                    |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Project   | Task.project is an optional string today. Stable project identity and preferences are planned in #1886.                       | A task may belong to one project. Projects group tasks without requiring an organization hierarchy.                                           |
+| Project   | Task.project was an optional string. Stable project identity and preferences are planned in #1886.                       | A task may belong to one project. Projects group tasks without requiring an organization hierarchy.                                           |
 | Goal      | DurableGoalRoot identifies a task or workflow. A plain desired result can be written in a task description.                   | A durable goal has completion requirements and evidence. It can pause, block, complete, cancel or fail. Plain text never starts continuation. |
 | Service   | A system a project depends on. No required service registry is introduced.                                                    | A project guide may link to several services as optional context in #1957.                                                                    |
 | Component | A part of a service or project, such as a web form.                                                                           | A guide can link components to services and tasks. #1957 defines the optional guide representation.                                           |
@@ -61,42 +61,11 @@ A team creates “Fix sign-in redirect” in the portal project. Alex owns the t
 - [Work products](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/shared/src/types/work-product.types.ts)
 - [Evidence timeline](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/shared/src/types/evidence.types.ts)
 
-## Task assignment in 7.0
+## Assignments and links in 7.0
 
-Existing tasks stay unassigned. No data rewrite is required. SQLite stores assignment in task JSON and file storage uses the same object in frontmatter. CLI and MCP clients can continue sending partial changes. Omitting assignment preserves it. No helper, creator or current viewer becomes the owner automatically.
+For current examples, see the [API reference](../API-REFERENCE.md), [CLI guide](../CLI-GUIDE.md) and [MCP migration guide](../v7/MCP-MIGRATION.md).
 
-To set people on an active task, send a complete `assignment` with the current task revision in `If-Match`. Use the workspace ID and creation timestamp from the authorized profile and user IDs from that workspace. Send `assignment: null` to clear people. Omit unused roles.
-
-```json
-{
-  "assignment": {
-    "workspaceId": "local",
-    "workspaceCreatedAt": "2026-09-07T12:00:00.000Z",
-    "assigneeId": "user-1",
-    "reviewerId": "user-2",
-    "watcherIds": ["user-3"]
-  }
-}
-```
-
-Owners, admins and members can own, review or watch work. Reviewers can review and watch. Read-only people can watch. These references grant no access, transfer no session or attempt, and send no invitations. Reassignment checks active membership again. An old reference in an export stays bound to the original workspace record. A task-only import into a different workspace requires explicit reassignment even if both servers use the local ID. A full store restore retains the original identities. Treat exported IDs as private data.
-
-## Work links v1
-
-Use `GET /api/v1/tasks/:id/links`, `vk links <taskId>` or the MCP tool `task_links` with an exact task ID. The response contains a version, task ID and links. A dependency has one stable ID in both directions. Check, attempt and linked commit IDs are scoped to the task. Only active readable targets appear. A missing link does not establish that the work never existed.
-
-To replay an exported dependency, send its task ID in the URL and the following fields to `POST /api/v1/tasks/:id/links` on the same server. Use the existing target's exact ID.
-
-```json
-{
-  "version": 1,
-  "workspaceId": "local",
-  "action": "add",
-  "kind": "depends_on",
-  "targetId": "task_example"
-}
-```
-
-The CLI equivalent is `vk links task_draft add depends_on task_example`. MCP accepts the source as `id` plus `action`, `kind` and `targetId`. Use `remove` to unlink. Repeating a successful edit preserves revisions. The reverse direction is `blocks`. Other kinds come from their original records and cannot be written here. Legacy blockers appear without a migration.
-
-Each server exposes one store named `local`. IDs are meaningful only within that store. Never replay an export into another server based on matching IDs. No owner, access grant or task content travels with a link. SQLite commits both revisions together. File storage holds both locks and compensates a failed second write. A process crash between file writes can require recovery from backup.
+- Use `POST /api/assignments` to list or change assignments. Use workspace member IDs for people. Clear an owner or reviewer with `null` and clear watchers with an empty list.
+- Use `POST /api/links` to list, add or remove links. The link contains a numeric target task ID and a kind such as `dependsOn`. The other task shows the reverse relationship as **Required by**.
+- For changes, include the workspace, numeric task ID, revision, version and a new mutation UUID. Reuse that UUID only to retry the same change.
+- For MCP, use `list_task_links` and `change_task_link`.

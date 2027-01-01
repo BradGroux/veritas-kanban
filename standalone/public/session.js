@@ -2,9 +2,11 @@ let accessPolicy,
   settingsTransfer,
   gates,
   deliveries,
+  skillStarters,
+  noteModel,
   goalModel,
   workflow,
-  starterProcedures,
+  starterProcedures, procedureProblem, missingActions, recipeFrom, recipeFields, fillRecipe, recipeStep,
   catalog,
   assignments,
   reportMath,
@@ -27,7 +29,7 @@ function leaveSession() {
   document.body.replaceChildren();
   location.reload();
 }
-let browserBoard, projectIcons, projectPalette;
+let guideDraft, briefEditor, browserBoard, projectIcons, projectPalette;
 let session,
   me,
   queued,
@@ -60,6 +62,11 @@ async function api(path, data, signal) {
     body: data && JSON.stringify(data),
     cache: "no-store",
   });
+  if (path === "reviews" && [404, 405, 501].includes(res.status)) {
+    throw Object.assign(new Error("Independent reviews are unavailable. Read the task in Results and check with the reviewer before trying again."), {
+      status: res.status, unsupportedReview: true,
+    });
+  }
   const result = await res.json();
   if (!res.ok) {
     if (res.status === 401) leaveSession();
@@ -215,9 +222,15 @@ async function boot() {
   settingsTransfer = await import("./transfer.js");
   gates = await import("./gates.js");
   deliveries = await import("./deliveries.js");
+  guideDraft = await import("./guide-draft.js");
+  briefEditor = await import("./brief-editor.js");
+  await import("./round-panel.js");
+  ({starters: skillStarters} = await import("./pilot-skills.js"));
+  noteModel = await import("./work-notes.js");
+  await import("./notes-panel.js");
   goalModel = await import("./goals.js");
   workflow = await import("./workflow.js");
-  ({ starterProcedures } = await import("./playbooks.js"));
+  ({ starterProcedures, procedureProblem, missingActions, recipeFrom, recipeFields, fillRecipe, recipeStep } = await import("./playbooks.js"));
   catalog = await import("./catalog.js");
   accessPolicy = await import("./access.js");
   assignments = await import("./assignments.js");
@@ -392,12 +405,13 @@ function exportCopy(data) {
   );
 }
 function downloadJSON(value, name, spaces = 2) {
+  downloadBlob(new Blob([JSON.stringify(value, null, spaces)], {
+    type: "application/json",
+  }), name);
+}
+function downloadBlob(blob, name) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(value, null, spaces)], {
-      type: "application/json",
-    }),
-  );
+  a.href = URL.createObjectURL(blob);
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -408,10 +422,10 @@ const refreshLifetime = new AbortController();
 window.addEventListener("pagehide", () => refreshLifetime.abort(), {
   once: true,
 });
-async function syncWorkspace() {
+async function syncWorkspace({ savedControl } = {}) {
   if (refreshLifetime.signal.aborted) return;
   try {
-    await refresh();
+    await refresh(savedControl);
   } catch {
     if (
       ending ||
@@ -428,7 +442,7 @@ async function syncWorkspace() {
     retry.onclick = async () => {
       retry.disabled = true;
       retry.textContent = "Checking…";
-      await syncWorkspace();
+      await syncWorkspace({ savedControl });
       retry.textContent = "Retry";
       retry.disabled = false;
     };
@@ -438,8 +452,11 @@ async function syncWorkspace() {
 }
 let refreshSequence = 0,
   latestResponse = 0;
-async function refresh() {
-  if (document.hidden || ((saving || queued) && !failed)) return;
+async function refresh(savedControl) {
+  // A completed write needs its result even if the window lost focus.
+  // Only relax polling rules while the original control is still on screen.
+  if (document.hidden && !savedControl?.isConnected) return;
+  if ((saving || queued) && !failed) return;
   const rev = session.revision,
     version = session.version;
   const sequence = ++refreshSequence;
@@ -455,8 +472,25 @@ async function refresh() {
     state.accounts[state.slot].id !== session.accounts[me].id
   )
     return leaveSession();
+  // Provider availability is independent of board edits and can change while Chat is open.
+  if (session.team && state.accounts[me].role === session.accounts[me].role &&
+    (JSON.stringify(state.engines) !== JSON.stringify(session.engines) ||
+     JSON.stringify(state.workspaceChatModels) !== JSON.stringify(session.workspaceChatModels))) {
+    session.engines = state.engines;
+    session.workspaceChatModels = state.workspaceChatModels;
+    session.workspaceChatLimit = state.workspaceChatLimit;
+    if (chatOpen && !roomOpen && !squadOpen) {
+      if (engine && !session.engines.includes(engine) && !selectedChat()?.pending) {
+        engine = "";
+        drawChat();
+        toast("That model is unavailable. Choose a provider before sending.");
+      } else drawChat();
+    }
+  }
   if (state.holders && state.accounts[me].role === session.accounts[me].role)
     updateHolders(state.holders);
+  if (screens.length && state.revision !== session.revision)
+    for (const screen of screens) screen.onBoardChange?.(state.shared, state.accounts);
   // Task comments are already buffered per task. Keep editing through assignment updates.
   const editor = document.activeElement;
   const comment =
@@ -518,10 +552,10 @@ async function refresh() {
     }
   }
   if (
-    chatOpen ||
+    (chatOpen && !savedControl?.isConnected) ||
     (!changedRole &&
       (document.querySelector(
-        "#actions,.inline-editor,#edit-type,dialog[open],.type-editor,.schedule-editor[open],vk-helpers details[open]",
+        "#actions,.inline-editor,#edit-type,dialog[open],.type-editor,.schedule-editor[open],vk-helpers details[open],vk-notes form",
       ) ||
         (!actorFocus &&
           !editor.matches("vk-policy select") &&
@@ -535,7 +569,8 @@ async function refresh() {
     state.revision === rev &&
     state.version === version &&
     JSON.stringify(state.agentTokens) === JSON.stringify(session.agentTokens) &&
-    JSON.stringify(state.invites) === JSON.stringify(session.invites)
+    JSON.stringify(state.invites) === JSON.stringify(session.invites) &&
+    state.workspaceChatSettings?.revision === session.workspaceChatSettings?.revision
   )
     return;
   const wasVisible = page === "task" && taskLinks.visibleTask(db, task());
@@ -556,9 +591,20 @@ async function refresh() {
   if (page === "project" && p < 0) page = "archive";
   const policySelection = document.querySelector("vk-policy")?.selection();
   const guideOpen = document.querySelector(".role-guide")?.open;
+  const restoreBrowsers = document.querySelector("vk-browsers")?.preserveView();
   const restoreAudit = document.querySelector("vk-audit-log")?.preserveView();
+  const requests = !changedRole && localProviderOwner() && document.querySelector("vk-callers");
+  const restoreFocus = requests && requests.contains(document.activeElement) && document.activeElement;
   renderBoardUpdate();
+  if (requests && requests.matches("[data-open]")) {
+    const target = document.querySelector("vk-callers");
+    if (target && target.hasAttribute("data-inbox") === requests.hasAttribute("data-inbox") && requests.sameScope?.()) {
+      target.replaceWith(requests);
+      restoreFocus?.focus({ preventScroll: true });
+    }
+  }
   restoreAudit?.();
+  restoreBrowsers?.();
   if (comment && page === "task" && task().id === comment.id) {
     const input = document.querySelector("[data-form=comment] input:enabled");
     input?.focus({ preventScroll: true });

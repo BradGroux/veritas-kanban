@@ -1,3 +1,5 @@
+import {readPrivate,restorePrivate,privateState,validatePrivate} from "./private-backup.js";
+import { saveRecordings, readRecordings, restoreRecordings } from "./recording-backup.js";
 import { pruneInbox } from "./notifications.js";
 import { workspaceEvents } from "./audit.js";
 import { roomMessage, roomRead, migrateRooms, restoreRooms } from "./rooms.js";
@@ -13,7 +15,7 @@ import {
   writeFileSync,
   unlinkSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual as equal } from "node:util";
 import { z } from "zod";
@@ -72,6 +74,7 @@ const schema = z.strictObject({
   revision: z.int().nonnegative(),
   data: z.string().nullable(),
   accounts: z.array(account),
+  privateState: privateState.optional(),
   history: z.array(entry).optional(),
   roomMessages: z.array(roomMessage).optional(),
   roomReads: z.array(roomRead).optional(),
@@ -89,10 +92,11 @@ export function verifyDb(db) {
       !db.prepare("PRAGMA foreign_key_check").get(),
   );
 }
-function manifest(payload) {
+function manifest(payload, recordings) {
   return {
     format: "veritas-web-7",
-    version: 1,
+    version: recordings ? 2 : 1,
+    ...(recordings ? { recordings } : {}),
     scope:
       "All persisted workspace content and account profiles. Access must be reissued.",
     excluded: [...excluded, "agent_tokens"],
@@ -102,11 +106,12 @@ function manifest(payload) {
       pending: payload.pending.length,
       tasks: JSON.parse(payload.data)?.tasks.length ?? 0,
     },
-    sha256: hash(payload),
+    sha256: hash(recordings ? { payload, recordings } : payload),
   };
 }
 function validate(payload, models) {
   requireValid(schema.safeParse(payload).success);
+  validatePrivate(payload.privateState,payload.accounts);
   for (const [i, user] of payload.accounts.entries()) {
     requireValid(user.slot === i && (user.role === "owner") === (i === 0));
     const profile = JSON.parse(user.prefs);
@@ -292,7 +297,14 @@ function snapshot(db, models, legacy = false) {
   validate(payload, models);
   return payload;
 }
-function save(file, payload) {
+function save(file, payload, dir = dirname(file)) {
+  const extra = readPrivate(dir,payload.workspace);
+  if(extra){
+    validatePrivate(extra,payload.accounts);
+    payload = {...payload,privateState:extra};
+  }
+  const withVideo = saveRecordings(dir, file, payload, manifest);
+  if (withVideo) return withVideo;
   const metadata = manifest(payload);
   const serialized = JSON.stringify({ manifest: metadata, payload });
   writeFileSync(file, serialized, {
@@ -360,7 +372,7 @@ export function backup(dir, file, models) {
     );
     const payload = snapshot(db, models, version === 0);
     requireValid(payload.accounts.length > 0);
-    return save(file, payload);
+    return save(file, payload, dir);
   } finally {
     db.close();
   }
@@ -495,11 +507,12 @@ export function initialize(db, dir, models, base) {
   }
 }
 function readBackup(file, models) {
-  const bundle = JSON.parse(readFileSync(file, "utf8"));
+  const archive = readRecordings(file);
+  const bundle = archive?.bundle ?? JSON.parse(readFileSync(file, "utf8"));
   const { manifest: meta, payload } = bundle;
   requireValid(Object.keys(bundle).length === 2);
   validate(payload, models);
-  const expected = manifest(payload);
+  const expected = manifest(payload, archive?.media);
   requireValid(
     (equal(meta, expected) || equal(meta, { ...expected, excluded })) &&
       payload.accounts.length > 0,
@@ -524,6 +537,8 @@ export function inspectBackup(file, models) {
         0,
       ),
       privateChats: prefs.reduce((n, p) => n + (p.chats?.length ?? 0), 0),
+      ...(payload.privateState ? {privateReviews:payload.privateState.rounds.length,connectionRequests:payload.privateState.connection_jobs.length,
+        ...(payload.privateState.runs ? {workflowRuns:payload.privateState.runs.length} : {})}:{}),
       boardMessages: payload.roomMessages?.length ?? 0,
       historyEntries: payload.history?.length ?? 0,
       schedulesToPause: board?.recurring?.filter((r) => !r.paused).length ?? 0,
@@ -538,6 +553,7 @@ export function restore(file, destination, models, base) {
   writeFileSync(marker, "Recovery in progress", { flag: "wx", mode: 0o600 });
   const path = join(destination, "veritas.sqlite");
   const expected = structuredClone(payload);
+  delete expected.privateState;
   const db = new DatabaseSync(path);
   try {
     initialize(db, destination, models, base);
@@ -631,6 +647,8 @@ export function restore(file, destination, models, base) {
   } finally {
     persisted.close();
   }
+  restorePrivate(destination,payload.workspace,payload.privateState);
+  if (meta.recordings) restoreRecordings(file, destination, payload, meta);
   unlinkSync(marker);
   return {
     owner: payload.accounts[0].username,
@@ -666,5 +684,5 @@ export function refuseIncomplete(dir, planning = false) {
 
 export function saveSnapshot(sql, models, path) {
   verifyDb(sql);
-  return save(path, snapshot(sql, models));
+  return save(path, snapshot(sql, models), dirname(sql.location()));
 }

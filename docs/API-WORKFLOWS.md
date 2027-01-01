@@ -1,39 +1,53 @@
 # API workflows and 6.4 script migration
 
+These scripts exercise the current checkout. Use them as compatibility cases for the [Rust release plan](v7/rust/README.md) before switching automation.
+
 Use a disposable server while porting. Keep 6.4 installed, take a [verified backup](MIGRATION.md) and stop scheduled writers. Start a [7.0 CLI session](CLI-GUIDE.md#start-in-a-private-session). Protect all captured output. The original [workflow guide](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md) remains available for comparison.
 
 ## Create an engineering task
 
-Run these examples in the same zsh shell with Node and jq. Inspect the project and type indices first. This example assumes index zero is an active project. Save the request outside the repository. If you lose the response, replay the saved request with its original mutation ID.
+Run these examples in the same zsh shell with Node and jq. Inspect the project and type indices first. This example assumes project zero is active and exactly one type is named **Engineering**. It stops if that type is missing or ambiguous, the project is unavailable or the two reads disagree on the workspace or version. Save the request outside the repository. If you lose the response, replay the saved request with its original mutation ID.
 
 ```sh
-vk read projects
-vk read types
-work=$(mktemp -d)
-vk list > "$work/before.json"
-jq --arg mutation "$(node -p 'crypto.randomUUID()')" \
-  '{workspace, revision, version, mutation:$mutation, project:0,
-    title:"Verify order pagination", priority:1,
-    checks:["Load page two","Check for duplicate order IDs"]}' \
-  "$work/before.json" > "$work/create.json"
-vk create < "$work/create.json"
-vk list | jq '.data.tasks[] | select(.title=="Verify order pagination") | {id,title,checks}'
+work=$(mktemp -d) || return 1
+(
+  set -eo pipefail
+  umask 077
+  vk read projects | tee "$work/projects.json"
+  vk read types > "$work/types.json"
+  type_index=$(jq -er --slurpfile projects "$work/projects.json" '
+    $projects[0] as $p |
+    if ([.workspace,.revision,.version] != [$p.workspace,$p.revision,$p.version])
+      then error("Workspace changed. Read both resources again.")
+    elif (($p.data.projects[0] | not) or (($p.data.archived // []) | index(0)))
+      then error("Check the destination project")
+    else .data.types end | to_entries | map(select(.value=="Engineering")) |
+    if length == 1 then .[0].key else error("Check the Engineering type") end' "$work/types.json")
+  jq --arg mutation "$(node -p 'crypto.randomUUID()')" \
+    --argjson type "$type_index" \
+    '{workspace, revision, version, mutation:$mutation, project:0, type:$type,
+      title:"Verify order pagination", priority:1,
+      checks:["Load page two","Check for duplicate order IDs"]}' \
+    "$work/types.json" > "$work/create.json"
+  vk create < "$work/create.json"
+  vk list | jq '.data.tasks[] | select(.title=="Verify order pagination") | {id,title,type,checks}'
+)
 ```
 
-Read the ID from the result. If two tasks share a title, compare IDs with the earlier snapshot. Re-read before editing. For example, to inspect task 1, use `vk show 1`. Use `vk add 1 dependsOn 2 REV VERSION UUID` with the current numbers and a fresh UUID only after verifying both tasks. An archived prerequisite may require a human decision.
+Read the numeric task ID from the filtered `vk list` output. The create receipt returns versions. To distinguish matching titles, save `vk list` before you start and compare the IDs afterward. Re-read before editing. For example, to inspect task 1, use `vk show 1`. Use `vk add 1 dependsOn 2 REV VERSION UUID` with the current numbers and a fresh UUID only after verifying both tasks. An archived prerequisite may require a human decision.
 
 ## Read a task through HTTP
 
-Use this loopback example in a private terminal. It reads a password silently, keeps session data in a private temporary directory and signs out on exit. The example assumes task 1 is active and the account already exists. Replace the username and ID as needed. For private team access use the configured HTTPS origin.
+Use this loopback example in a private terminal. It reads a password silently, keeps session data in a private temporary directory and attempts to sign out on exit. The example assumes task 1 is active and the account already exists. Replace the username and ID as needed. For private team access use the configured HTTPS origin.
 
 ```zsh
 (
-  set -e
+  set -eo pipefail
   umask 077
   base=http://127.0.0.1:7030
   dir=$(mktemp -d)
   trap 'rm -rf -- "$dir"' EXIT
-  read -rs 'secret?Workspace password: '
+  IFS= read -rs 'secret?Workspace password: '
   printf '%s' "$secret" | jq -Rs '{username:"samlee", password:.}' |
     curl -fsS -c "$dir/cookies" -H "Origin: $base" -H 'Content-Type: application/json' \
       --data-binary @- "$base/api/login" > "$dir/login"
@@ -53,7 +67,7 @@ Use this loopback example in a private terminal. It reads a password silently, k
 1. Save the original snapshot, requested values, actor, UUID and receipt in a protected location.
 2. On a 409, read the latest snapshot and compare each affected field with the original. Keep unrelated teammate edits. If both writers changed a value differently, get an explicit decision before composing a new request.
 3. Use the latest revision and account version with a fresh mutation ID for the resolved change. Verify the result and inspect `vk api changes since=0 limit=20`. Continue from the returned cursor while more entries remain.
-4. After a timeout, use the identical request with the identical mutation ID for receipt-backed writes only. For a provider job, check status using its original request ID before deciding what to do.
+4. After a timeout, use the identical request with the identical mutation ID for receipt-backed writes only. For a provider job, check status in the same session with the original `requestId` and `threadId` before deciding what to do.
 
 ## Port an existing 6.4 script
 
@@ -101,10 +115,14 @@ For server chat, keep the original request and the ticket returned by `agent/lau
 
 ### Follow a queued request with vk
 
-Run these commands in a private directory after signing in to your local server. This example sends a fictional question to the configured **My harness** endpoint. Review its destination before sending. Keep the request file private because it includes your message.
+Sign in as the owner of a local server in non-team mode. Configure **My harness** first. You may need to approve a queued request before it can start. Each run creates a private directory for one request. This example sends a fictional question to the configured **My harness** endpoint. Review its destination before sending. Keep the request file private because it includes your message.
 
 ```sh
 umask 077
+job=$(mktemp -d) || return 1
+(
+set -eo pipefail
+cd "$job"
 node --input-type=module -e '
   import { randomUUID } from "node:crypto"
   console.log(JSON.stringify({
@@ -116,21 +134,22 @@ node --input-type=module -e '
 vk api agent/launch --stdin < request.json > ticket.json
 node -e 'console.log(JSON.stringify({...require("./request.json"), ...require("./ticket.json")}))' > pending.json
 vk api agent/status --stdin < pending.json
+)
 ```
 
-If the status is `queued`, wait at least `retryAfterMs` before repeating the last command. The server has reserved both IDs. Only `running` confirms admission. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < pending.json`.
+An HTTP 201 from `agent/launch` means the request was queued. If the status is `queued`, wait at least `retryAfterMs` before running `vk api agent/status --stdin < "$job/pending.json"` again. The server has reserved both IDs. A poll can go straight to `completed` if the job finishes before you see `running`. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < "$job/pending.json"`.
 
 The same ticket format applies to `start`, `follow-up`, `resume`, `fork` and `acp`. Supply the intended thread ID for ongoing conversations. The server records the mode on the ticket and sends the supplied messages to its configured chat endpoint. Selecting `acp` here does not start a local coding agent or restore a provider session.
 
 ## Follow a local task attempt
 
-[Enable the Rex viewer](../standalone/README.md#rex-monitor-qualification) on the host. Use the same local owner session that submitted the request. Send `{"task":1}` to `POST /api/agent/attempts`. If `rex` is true, use the current attempt’s `ref` in the following request. Replace both values with your own identifiers.
+[Enable the Rex viewer](../standalone/README.md#rex-monitor-qualification) on the host. Use the same local owner session that submitted the request. Send `{"task":1}` to `POST /api/agent/attempts`. If `rex` is true, use the current attempt’s `ref` in the following request. Replace `task`, `ref` and `session` with your own values.
 
 ```sh
 printf '%s' '{"task":1,"ref":"CURRENT_REF","session":"session:SESSION_UUID"}' | vk api agent/monitor --stdin
 ```
 
-The response identifies the new Rex window and block. A stale attempt, invalid session or duplicate viewer returns 409. Team and remote requests return 403. The viewer cannot launch or approve work.
+The response identifies the new Rex window and block. A stale attempt, invalid Rex session or duplicate viewer returns 409. An expired VERITAS session returns 401. Team and remote requests return 403. The viewer cannot launch or approve work.
 
 ## Bookmarks from 6.4
 

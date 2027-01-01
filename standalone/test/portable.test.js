@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { backupWorkspace, restoreWorkspace } from "../store.js";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readFile, mkdtemp, rm } from "node:fs/promises";
 import { launch, start, signup, synced } from "./support.js";
 import { portable, prepareTransfer } from "../public/portable.js";
 const task = {
@@ -14,6 +17,8 @@ const task = {
   desc: "PRIVATE",
   owner: 1,
   events: ["PRIVATE"],
+  decision:"Approved",briefs:[{kind:"accept",reason:"PRIVATE"}],
+  planReceipts:[{id:"PRIVATE"}],planUndos:[{receipt:"PRIVATE"}],workNotes:["PRIVATE"],
 };
 const original = {
   projects: ["API", "Web"],
@@ -29,6 +34,7 @@ test("portable export excludes private content and remaps all project and task r
   assert.doesNotMatch(JSON.stringify(file), /PRIVATE/);
   const { data, mapped } = prepareTransfer(original, file, "new");
   assert.equal(mapped[0].links[0].target, 4);
+  for(const t of mapped)for(const k of ["decision","briefs","planReceipts","planUndos","workNotes"])assert.equal(t[k],undefined);
   assert.equal(mapped[0].s, 0);
   assert.equal(mapped[0].owner, -1);
   assert.throws(() => prepareTransfer(data, file, "new"), /already exists/);
@@ -78,6 +84,7 @@ test("transfer personal to server and back through the preview with no private d
     await p.click(".issue-import summary");
     await p.check('#choices input[value="' + index + '"]');
     await p.click("#export-plan");
+    assert.match(await p.innerText(".issue-import [role=status]"), /Anyone with the file/);
     const dl = p.waitForEvent("download");
     await p.click(".issue-import .primary");
     const buffer = await readFile(await (await dl).path());
@@ -91,6 +98,10 @@ test("transfer personal to server and back through the preview with no private d
     await p.setInputFiles(".issue-import input[type=file]", file);
     await p.waitForSelector(".issue-import .primary:visible");
     assert.equal(await p.evaluate(() => db.tasks.length), 0);
+    assert.match(
+      await p.innerText(".issue-import [role=status]"),
+      p === team ? /Everyone on this board/ : /Only this personal profile/,
+    );
     const importedRows = await p.innerText(".issue-import #rows");
     assert.match(importedRows, /Check totals/);
     assert.doesNotMatch(importedRows, /PRIVATE/);
@@ -108,8 +119,36 @@ test("transfer personal to server and back through the preview with no private d
       [["Check totals", ""]],
     );
   }
+  const folder = await mkdtemp(join(tmpdir(), "vk-transfer-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const file = join(folder, "before.json");
+  backupWorkspace(host.dir, file);
+  const before = await other.evaluate(() => browserBoard.backup(session));
   await receive(team, await send(personal, 0));
   await receive(other, await send(team, 1));
+
+  // Roll back into separate destinations. Keep both transferred boards intact.
+  const recovered = await browser.newPage();
+  recovered.setDefaultTimeout(6500);
+  await recovered.goto(host.url + "/?personal");
+  await recovered.waitForSelector("header");
+  await synced(recovered);
+  const copy = await recovered.evaluate(async (before) => {
+    const plan = await browserBoard.preview(new Blob([JSON.stringify(before)]), session);
+    return plan.restore();
+  }, before);
+  for (const key of ["shared", "journal", "accounts", "prefs"])
+    assert.deepEqual(copy[key], before.state[key]);
+
+  const dest = join(folder, "restored");
+  const after = join(folder, "after.json");
+  restoreWorkspace(file, dest);
+  backupWorkspace(dest, after);
+  const { payload } = JSON.parse(await readFile(after));
+  payload.audit = payload.audit.filter((row) => row.action !== "restore");
+  assert.deepEqual(payload, JSON.parse(await readFile(file)).payload);
+  for (const client of [team, other])
+    assert.equal(await client.evaluate(() => db.tasks[0].title), "Check totals");
 });
 
 test("Every exported relationship keeps its version and remaps without assigning people", async () => {
@@ -128,4 +167,16 @@ test("Every exported relationship keeps its version and remaps without assigning
     for (const invalid of [{v:2},{v:undefined},{kind:"unknown"},{target:-1},{owner:1}])
       assert.equal(edge.safeParse({...link,...invalid}).success,false);
   }
+});
+
+test("Work transfers keep blank and leap dates and reject impossible due dates", () => {
+  const file = portable(original, "old", [0, 1], false);
+  file.tasks[0].date = "2028-02-29";
+  const { mapped } = prepareTransfer(original, file, "new");
+  assert.deepEqual(mapped.map((t) => t.date), ["2028-02-29", ""]);
+  for (const date of ["2026-02-31", "2026-02-29", "2026-13-01", "0000-01-01", "tomorrow", 0]) {
+    file.tasks[0].date = date;
+    assert.throws(() => prepareTransfer(original, file, "new"), /intact/);
+  }
+  assert.deepEqual(original.projects, ["API", "Web"]);
 });

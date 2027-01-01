@@ -37,6 +37,8 @@ try {
   await web.evaluate(() => loadDemo(1));
   await synced(web);
   const data = await web.evaluate(() => structuredClone(db));
+  // Activity records come from the server and refer to the real fixture account.
+  const activity = structuredClone(data);
   data.accounts[0].id = '00000000-0000-4000-8000-000000000001';
   for (const width of (process.env.WIDTHS || '320,390,640,768,1001,1040,1280,1440,1710')
     .split(',')
@@ -50,10 +52,18 @@ try {
           [web, ref].map(async (page, index) => {
             const overflow = await page.evaluate(showScreen, {
               steps,
-              fixture: key === 'welcome' ? empty : data,
+              fixture: key === 'welcome' ? empty : key === 'inbox2' ? activity : data,
               dark,
             });
             if (overflow > 0) errors.push([name, index, overflow]);
+            if (!index && key === 'inbox2') {
+              const authors = page.locator('vk-activity li.entry b');
+              await authors.first().waitFor();
+              const names = await authors.allTextContents();
+              if (!names.some((name) => name.startsWith(activity.accounts[0].name)) ||
+                  names.includes('Former member'))
+                throw Error('Demo activity lost its author');
+            }
             // Wait for sticky headers and resized layers to repaint before capture.
             await page.evaluate(async () => {
               await document.fonts.ready;
@@ -64,7 +74,8 @@ try {
             return page.screenshot({
               animations: 'disabled',
               caret: 'hide',
-              fullPage: true,
+              // Full-screen Chat locks scrolling. The underlying board is inert.
+              fullPage: !(width < 1250 && (key === 'chat' || key === 'history')),
             });
           })
         );

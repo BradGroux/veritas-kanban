@@ -15,16 +15,30 @@ const shell = entry.split('\n').filter((line) => {
 }).join('\n');
 if (!names.length) throw Error('Missing web entry scripts');
 const sources = names.map(read);
-const modules = new Set(
-  sources.flatMap((s) => [...s.matchAll(/import\("(\.\/[^"]+)"\)/g)].map((m) => m[1]))
-);
+// app.js is loaded by the session bootstrap. Resolve its imports before quoting it.
+const modules = new Set();
+const bundleImports = (source) =>
+  source.replace(/\bimport\(\s*(['"])(\.\/[^'"]+)\1\s*\)/g, (_, quote, path) => {
+    modules.add(path);
+    return 'window.vkModules[' + JSON.stringify(path) + ']()';
+  });
+const appSource = bundleImports(read('app.js'));
+for (const [index, source] of sources.entries()) sources[index] = bundleImports(source);
+// Include the offline recording store and receipt schema in signed rehearsals.
+modules.add('./recording-store.js');
+modules.add('./migration-receipts.js');
 const input =
   'window.vkModules={' +
   [...modules].map((m) => JSON.stringify(m) + ':()=>import(' + JSON.stringify(m) + ')').join(',') +
   '};';
 const loader = execFileSync(
   process.env.ESBUILD || 'esbuild',
-  ['--bundle', '--format=iife', '--platform=browser'],
+  [
+    '--bundle', '--format=iife', '--platform=browser',
+    // PptxGenJS includes guarded Node-only imports. Keep its browser branch
+    // active in WebKit without bundling filesystem or network polyfills.
+    '--define:process=undefined', '--external:node:fs', '--external:node:https',
+  ],
   { cwd: dir, input, encoding: 'utf8', maxBuffer: 8e6 }
 );
 const img = (name) =>
@@ -41,7 +55,7 @@ sources[sources.length - 1] = session
   .replace(
     boot,
     'const script = document.createElement("script"); script.nonce="vk-build"; script.textContent=' +
-      JSON.stringify(read('app.js')) +
+      JSON.stringify(appSource) +
       ';\n'
   )
   .replace(
@@ -49,7 +63,7 @@ sources[sources.length - 1] = session
     'This Mac can open your personal board offline.'
   );
 const policy =
-  "default-src 'none'; script-src 'nonce-vk-build'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; script-src 'nonce-vk-build'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 const page = shell
   .replace('<html', '<html data-personal-offline')
   .replace(
@@ -68,10 +82,7 @@ const page = shell
       sources
         .map((s) =>
           script(
-            s
-              .replaceAll('import("./', 'window.vkModules["./')
-              .replaceAll(/window\.vkModules\["(\.\/[^"]+)"\)/g, 'window.vkModules["$1"]()')
-              .replaceAll('veritas.png', img('veritas.png'))
+            s.replaceAll('veritas.png', img('veritas.png'))
           )
         )
         .join('\n') +

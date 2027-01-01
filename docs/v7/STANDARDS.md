@@ -1,5 +1,7 @@
 # Engineering and operating standards for VERITAS 7
 
+The [Rust release plan](rust/README.md) governs the replacement core, worker contracts and cutover. Use the sources below to reproduce current behavior and compare the replacement.
+
 ## Select the implementation first
 
 | Change | Source | Verify |
@@ -13,22 +15,18 @@
 ## Data and access
 
 ```mermaid
-sequenceDiagram
-  participant A as Editor
-  participant B as Server
-  participant D as SQLite
-  A->>B: Session, workspace, versions and mutation ID
-  B->>B: Check identity and permission
-  B->>D: Check receipt and current versions
-  alt Identical retry
-    D-->>B: Original receipt
-    B-->>A: Already committed
-  else Stale write
-    B-->>A: 409 conflict, compare current state
-  else Valid task change
-    B->>D: Commit board, journal and receipt together
-    B-->>A: Confirm saved revision
-  end
+flowchart TD
+  A[Editor sends a task change with a mutation ID] --> B[Server checks identity and access]
+  B -->|Denied| X[Reject the change]
+  B -->|Allowed| C{Stored receipt for this actor and ID?}
+  C -->|Same request| D[Return the saved revision and version]
+  C -->|Different request| E[409 · Mutation ID already used]
+  C -->|None| F{Board and user versions current?}
+  F -->|No| G[409 · Compare current state]
+  F -->|Yes| H[Validate the change]
+  H -->|Valid| I[Commit board, journal and receipt together in SQLite]
+  H -->|Invalid| J[Reject the change]
+  I --> K[Confirm saved revision]
 ```
 
 Keep personal work scoped to its storage origin. Use separate data directories and ports for local accounts, team hosts and tests. Authenticate every shared change on the server. Treat browser controls as presentation. Preserve stable account IDs across name changes. Check active membership and role at the point of use. Revoke sessions independently of API tokens.
@@ -45,7 +43,7 @@ Start with [the example instruction file](examples/AGENTS.md). Specify the input
 
 ## Verification and release
 
-Run local checks first. Use existing hosted checks as needed. Verify CodeQL and Gitleaks in Security Gates for the current revision. Record the tested commit, commands, outcomes and exceptions on the pull request. A workflow file or a merged pull request alone does not establish a passing run. Compare the deployed Pages commit with the reviewed source before using the site as release evidence.
+Check workflow triggers before pushing, opening a PR or merging. Get maintainer approval before any remote test. Run checks locally. Verify CodeQL and Gitleaks in Security Gates for the current revision. Record the tested commit, commands, outcomes and exceptions on the pull request. A workflow file or a merged pull request alone does not establish a passing run. Compare the deployed Pages commit with the reviewed source before using the site as release evidence.
 
 From standalone, use Node 24 or newer and the package lock. Run the relevant test files with Node’s test runner. At integration, follow [the complete verification procedure](../../standalone/README.md#verification) including accessibility, zoom and the local walkthrough. Record browser, version, viewport, data source and actual result. Distinguish simulated providers, emulated phones and private HTTPS fixtures from live service checks.
 
@@ -71,7 +69,7 @@ Use `GET /api/changes` with a current team session. Each request checks membersh
 | `more` | Another page was available at read time |
 | `cursor` | Opaque continuation after this page, including an empty page |
 
-Start with `?limit=50` or an inclusive `since` in epoch milliseconds or ISO date format. Save the returned cursor only after processing the page. Continue with `?cursor=…&limit=50`. The limit ranges from 1 to 200. Deduplicate by workspace, stream generation and sequence. On 410, reload the workspace and begin a new stream. On 401, stop polling and sign back in. Use the ETag with If-None-Match for the same query. A 304 leaves the cursor unchanged.
+Start with `?limit=50` or an inclusive `since` in epoch milliseconds or ISO date format. The first matching timestamp sets the starting position. Later events follow commit order even if the clock moves back. Save the returned cursor only after processing the page. Continue with `?cursor=…&limit=50`. The limit ranges from 1 to 200. Track a local generation for each workspace. Deduplicate by workspace, generation and sequence. Treat the cursor as opaque. On 410, reload the workspace and start a new local generation. On 401, stop polling and sign back in. Use the ETag with If-None-Match for the same query. A 304 leaves the cursor unchanged.
 
 The [journal field list](../../standalone/public/history.js) defines the scope of this feed. Account administration, private drafts and unrelated workspace settings do not generate task events. The check result field is derived from the appended goal record. File contents, comments, claims and local paths never belong in feed values. The workspace backup contains private board data and needs the same protection as the live database. Redaction of its history section does not sanitize the rest of the backup.
 

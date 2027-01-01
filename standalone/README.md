@@ -1,10 +1,12 @@
 # VERITAS from Digital Meld
 
+The [release plan](../docs/v7/rust/README.md) requires a Rust server and workers before 7.0 ships. This folder currently contains the Node reference implementation.
+
 Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy · [Digital Meld](https://digitalmeld.io)
 
 [![Version](https://img.shields.io/badge/version-7.0.0-blue.svg)](../CHANGELOG.md) [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) · [First project and settings guide](GUIDE.md) · [Capacity test plan](CAPACITY.md) · [Agent skill recommendations](docs/agent-skills.md)
 
-This standalone application has its own Node server, SQLite database, browser client and tests. The visual baseline is the approved Veritas design prototype. There are no runtime dependencies on the prototype, the existing web app or the existing Mac app. The database starts empty and no accounts or work are imported.
+This standalone application has its own Node server, SQLite database, browser client and tests. The visual baseline is the approved Veritas design prototype. There are no runtime dependencies on the prototype, the existing web app or the existing Mac app. A new board includes a starter project and templates. It starts with no tasks. VERITAS imports no accounts or work automatically.
 
 ## Selection and emphasis
 
@@ -41,7 +43,7 @@ PORT=7031 VERITAS_DATA="$HOME/veritas-sandbox" npm start
 - Reviewers can post comments and board messages and decide active tasks assigned to them for review. Read-only users can view shared work and keep personal preferences. Account roles are separate from agent access.
 - Forgot password accepts the username and recovery key. It replaces the key and signs out existing sessions. There is no email recovery. If the owner loses their key, the host operator can run `node server.js reset username` from this directory with the same data path. This revokes sessions and disables the previous password immediately. Deliver the resulting key privately.
 - Settings → Access → Browser sessions shows the browser family, platform, last activity and expiry. Confirm End session to sign out a single browser. Members can manage their own sessions. Admins can also end sessions for members, reviewers and viewers. The owner can manage all sessions. Use Sign out for this browser.
-- Settings → Access → Change password keeps the current browser signed in and signs out other sessions. The owner can remove another member under People. Removal preserves previous authorship and disables sign-in and recovery for that ID. Sessions expire after 24 hours without activity or 14 days from login. Background updates do not count as activity.
+- Settings → Access → Change password keeps the current browser signed in and signs out other sessions. The owner can remove another member under People. Removal preserves previous authorship and disables sign-in and recovery for that ID. Sessions expire after 24 hours without activity or 14 days from login. Board refresh, presence and automatic agent status checks do not count as activity.
 - In the password-protected local app, Settings → Access → Check Tailscale reads the host status and checks for a route targeting the personal port. Keep this port private.
 
 ### Separate team installation
@@ -69,7 +71,7 @@ Remote access requires separate approval and a private HTTPS proxy to this team 
 
 ## Chat
 
-Open **Chat** at the top right. The right panel stays over the current board. Escape minimizes it. Enter sends and Shift+Enter inserts a line break. Opening Chat from a task links that task by ID. Draft text stays in this tab when you close or minimize the panel. Switching between private and shared conversations keeps separate drafts. Refreshing restores unsent text in the same tab. Check the conversation and selected agent before sending.
+Open **Chat** at the top right. Chat appears beside the board in a wide window. In a smaller window it can fill the work area. Escape minimizes it. Enter sends and Shift+Enter inserts a line break. Opening Chat from a task links that task by ID. Draft text stays in this tab when you close or minimize the panel. Switching between private and shared conversations keeps separate drafts. Refreshing restores unsent text in the same tab. Check the conversation and selected agent before sending.
 
 - **Private** stores conversations for this account or browser profile. Board tools summarize work, identify blockers and build editable SOP drafts. History lists conversations for the selected project or workspace. A linked task narrows the context to that task and the project description.
 - **Board Chat** shares messages with all signed-in workspace members, including viewers. Viewers have read access only. Each project has its own conversation and unread count. Outside a project, Board Chat opens the workspace conversation. You can also search for “Board Chat” with Command+K or Control+K. Follow a task link from a message to open that task. The personal browser board has no shared conversation.
@@ -125,16 +127,16 @@ The server uses .data by default. Settings → System downloads a partial person
 
 ### Recover a personal board
 
-1. Wait for saving to finish. In **Settings → Find settings → Backups & maintenance**, choose **Download personal backup**. Save the file in private storage outside this browser or app. The file is unencrypted. Keep it away from public repositories, tickets and chats.
-2. Choose **Check a backup** and select the saved JSON. Review its date, projects, tasks and history count. A checksum catches accidental changes. Only restore a file you trust. A download request alone cannot prove the file was saved.
+1. Wait for saving to finish. In **Settings → Personal → Backups**, choose **Download personal backup**. Save the file in private storage outside this browser or app. The file is unencrypted. Keep it away from public repositories, tickets and chats.
+2. Choose **Check a backup** and select the saved `.json` or `.vkbackup` file. Review the date and counts for projects, tasks, history and recordings. A checksum catches accidental changes. Only restore a file you trust. A download request alone cannot prove the file was saved.
 3. Use a fresh browser profile or a new personal installation. Open the personal board once and allow the app to finish preparing offline access. Before changing anything, open the same settings, check the file and choose **Restore on this fresh board**. If someone edits the destination after preview, start again on a fresh board.
-4. After reload, check every project including Archive and Backlog. Compare task history, dependencies, source files, conversations, Library versions and preferences. Test offline reopening. The original and restored boards are independent. Keep the original until the restored copy is verified.
+4. After reload, check every project including Archive and Backlog. Compare task history, dependencies, source files, conversations, Library versions and preferences. Play the recordings, review paused schedules and test offline reopening. The original and restored boards are independent. Keep the original until the restored copy is verified.
 
-The version 1 personal backup stores the saved personal board and its journal, including private content, up to 128 MiB of compact JSON. Temporary forms, per-device browser storage, retry receipts and the offline app cache stay on the old device. Restore creates a new workspace ID while preserving the owner and task IDs. If the file is incomplete, too large or rejected, keep the original profile intact. **Download my copy**, settings exports and server backups use different formats. For earlier versions follow the [6.4 migration guide](../docs/MIGRATION.md).
+Version 1 stores the personal board and journal as JSON. Version 2 bundles recordings with the JSON. Restore recordings in a browser with Web Locks support. The 128 MiB limit applies to compact JSON. The backup can include an unfinished new task. Other unsaved forms, device preferences, retry receipts and the offline app cache stay on the old device. Restore creates a new workspace ID while preserving the owner and task IDs. If the file is incomplete, too large or rejected, keep the original profile intact. **Download my copy**, settings exports and server backups use different formats. For earlier versions follow the [6.4 migration guide](../docs/MIGRATION.md).
 
 ### Back up and recover a used workspace
 
-Run these commands from this application directory. Use the installation's VERITAS_DATA setting when the source is outside .data. Choose new paths for both the file and recovery directory. Keep backups private. They contain shared work, account identities, every member’s saved preferences, procedure drafts and private chats, and workspace audit records. Unsaved forms in browser storage stay on that device. Save or copy those edits before moving to another browser or server. Anyone who can read the file can read those contents.
+Run these commands from this application directory. Use the installation's VERITAS_DATA setting when the source is outside .data. Choose new paths for both the file and recovery directory. Keep backups private. They contain shared work, account identities, every member’s saved preferences, procedure drafts, private chats and workspace audit records. They can also contain private review replies, connection requests and recordings. Unsaved forms in browser storage stay on that device. Save or copy those edits before moving to another browser or server. Anyone who can read the file can read those contents.
 
 ```sh
 node workspace.js backup "$HOME/veritas-backup.json"
@@ -142,13 +144,13 @@ node workspace.js verify "$HOME/veritas-backup.json"
 node workspace.js restore "$HOME/veritas-backup.json" "$HOME/veritas-recovered"
 ```
 
-Backup reads a consistent SQLite transaction, including committed changes in the write-ahead log. The manifest records counts, format, a SHA-256 checksum and exclusions. Protect the source of the file separately. The checksum detects accidental changes. Sessions, invitations, password and recovery hashes, model credentials and environment settings are excluded. This format works with the standalone web database only. Unknown schema versions and extra tables are refused.
+Pause writes during backup so private reviews, connections and recording files stay in step with the main database. Backup reads that database in a consistent SQLite transaction, including committed changes in the write-ahead log. The manifest records counts, format, a SHA-256 checksum and exclusions. Protect the source of the file separately. The checksum detects accidental changes. Sessions, invitations, password and recovery hashes, model credentials and environment settings are excluded. This format works with the standalone web database only. Unknown schema versions and extra tables are refused.
 
-Verify checks the standalone backup file without opening the database or creating a recovery directory. Compare the reported counts with the expected projects, attachments (including archived files), saved procedure drafts, private conversations and active schedules. The script counts saved procedure drafts in `inventory.privateDrafts` and schedules that recovery will pause in `inventory.schedulesToPause`. It prints counts and manifest details without revealing file names or message contents. Always perform a trial restore before switching.
+Verify checks the standalone backup file without opening the database or creating a recovery directory. Compare the reported counts with the expected projects, attachments (including archived files), saved procedure drafts, private conversations and active schedules. The script counts saved procedure drafts in `inventory.privateDrafts` and schedules that recovery will pause in `inventory.schedulesToPause`. Check `inventory.privateReviews` and `inventory.connectionRequests` for saved review rounds and connection jobs. Verify prints counts and manifest details without revealing file names or message contents. Always perform a trial restore before switching.
 
 To count the audit entries in the snapshot, add `counts.audit`, `counts.pending`, `inventory.historyEntries` and `inventory.boardMessages` from verify. The first two count access and workspace records. The last two count task changes and shared messages. After owner recovery, open **Settings → Access → Audit log** and check a known event from each category in use. Expect additional entries for the restore, operator reset and subsequent account activity.
 
-Restore requires an unused directory. It verifies the manifest and compares the imported data before committing it. Then it reopens the database read-only and checks integrity, foreign keys, all restored content, the new audit entry and the owner identity. It also verifies that credentials, invitations, sessions and agent tokens are absent. Only then does it remove the `.restoring` marker. All schedules start paused. Review each one before resuming it. All accounts are locked. The original owner keeps their role, and other eligible users start as viewers after re-enrollment. Removed users remain disabled. Check the owner username printed by restore against the expected operator. If a recovery fails, keep the original directory intact and retry into another new path. Never remove a .restoring marker to force startup.
+Restore requires an unused directory. It verifies the manifest and compares the imported data before committing it. Then it reopens the database read-only and checks integrity, foreign keys, all restored content, the new audit entry and the owner identity. It also verifies that credentials, invitations, sessions and agent tokens are absent. Only then does it remove the `.restoring` marker. Schedules and active connection policies start paused. Review each one before resuming it. Jobs that were running now show as `uncertain`. Check what happened at the destination before retrying. All accounts are locked. The original owner keeps their role, and other eligible users start as viewers after re-enrollment. Removed users remain disabled. Check the owner username printed by restore against the expected operator. If a recovery fails, keep the original directory intact and retry into another new path. Never remove a .restoring marker to force startup.
 
 Check any task previously approved by a teammate. The decision and evidence remain in History. The restored board treats that approval as historical and clears pending review notices for viewers. Reassign the review to an eligible teammate and request a fresh decision.
 
@@ -194,7 +196,7 @@ The read-only POST endpoint `/api/audit` uses the current session, origin, actor
 
 ## Task history
 
-Open a task and select **Activity**. Choose Compare beside a prior title, description, due date, priority, estimate, type, owner or reviewer. Review the author, time, current value and proposed value. Restore field applies a new edit. Cancel or Escape leaves the task as it was. Reopen completed work before changing it. A newer edit requires another comparison. Viewers can inspect history but cannot restore fields.
+Open a task. In **History**, select **Activity**. Choose Compare beside a prior title, description, due date, priority, estimate, type, owner or reviewer. Review the author, time, current value and proposed value. Restore field applies a new edit. Cancel or Escape leaves the task as it was. Reopen completed work before changing it. A newer edit requires another comparison. Viewers can inspect history but cannot restore fields.
 
 The browser-only board stores history and receipts in IndexedDB. Each save or field restore writes the board, journal and receipt together. A receipt contains the workspace and request IDs, a digest of the operation and payload, and the committed revision. An identical retry returns that revision even after another edit or a reload. Changing the operation or payload under the same ID returns a conflict. Older boards with only a last request ID cannot verify a retry of that edit. Recheck the current board before submitting a new edit. Personal JSON downloads omit receipts.
 
@@ -211,9 +213,7 @@ The journal records which fields changed. Work products, earlier versions,
 checklists and attachment contents stay out of the field values. A title
 or description can appear in history. The filter hides long strings,
 path-like text and common credential markers, but cannot recognize every
-secret. Protect the database and its backups accordingly. Archiving and
-moving a card to Trash both retain its history. There is no permanent
-per-task deletion in this version.
+secret. Protect the database and its backups accordingly. Archiving a task preserves its history.
 
 For a legacy file-backed workspace, preserve the original files, identifiers
 and history with the backup. A directory of task files cannot serve as a
@@ -225,7 +225,7 @@ tasks start a new history. Never replay old requests to recreate it.
 
 New check results include the evidence log position, outcome and, when cited, the same ten-character session reference shown in Results. The full reference stays in the evidence log. Notes and replies stay out of field history. Earlier results are not backfilled.
 
-Field names are allowlisted. Work products, decisions, activity text, procedures, checklist contents and blocker details are omitted from field history. Missing values and withheld values are unavailable for restore. The history filter suppresses long strings and common paths and credential patterns. It cannot recognize every secret. Keep secrets out of task content. The original board, review evidence and operator backups can contain sensitive user text. Personal JSON downloads exclude the field journal.
+Field names are allowlisted. Work products, decisions, activity text, procedures, checklist contents and blocker details are omitted from field history. Missing values and withheld values are unavailable for restore. The history filter suppresses long strings and common paths and credential patterns. It cannot recognize every secret. Keep secrets out of task content. The original board, review evidence and operator backups can contain sensitive user text. **Download my copy** omits the field journal. A full personal backup includes it.
 
 ### Change API
 
@@ -247,9 +247,10 @@ The [glossary](TERMS.md) defines identities. The [shared schema](link-contract.j
 
 ### Local clients
 
-Use a trusted machine and a server account. The session file contains a full account cookie. Keep it outside the repository and private to your user. The client connects to 127.0.0.1 on PORT, default 7030. The following zsh example reads the password silently. Login consumes standard input and creates the file with owner-only permissions.
+Use a trusted machine and a server account. The session file contains a full account cookie. Keep it outside the repository and private to your user. For a local connection, unset VERITAS_TEAM_HOST before signing in. Otherwise the client uses the team host over HTTPS. The local address is 127.0.0.1 on PORT, default 7030. The following zsh example reads the password silently. Login consumes standard input and creates the file with owner-only permissions.
 
 ```zsh
+unset VERITAS_TEAM_HOST
 export VERITAS_LINK_SESSION="$(mktemp -d)/session"
 read -rs 'vkpassword?Workspace password: '
 printf '%s' "$vkpassword" | node link-client.js login samlee
@@ -277,7 +278,7 @@ Launch `node link-client.js mcp --tasks` to expose `get_task_fields` and `change
 
 ### Human assignments
 
-With the same session, run `node link-client.js assignments 1` to read task 1, including member UUIDs, roles, revision and account version. Use the current values in `node link-client.js assign TASK REVISION VERSION PATCH [UUID]`. For example, `node link-client.js assign 1 8 5 '{"reviewer":null}'` clears the reviewer. Set owner or reviewer to a member UUID or null. Set watchers to an array of distinct workspace UUIDs or an empty array to clear. Omitted fields stay unchanged. Retry the identical command with the mutation UUID printed to stderr.
+With the same session, run `node link-client.js assignments 1` to read task 1, including member UUIDs, roles, revision and account version. Use the current values in `node link-client.js assign TASK REVISION VERSION PATCH [UUID]`. For example, `node link-client.js assign 1 8 5 '{"reviewer":null}'` clears the reviewer. Set owner or reviewer to a member UUID or null. Set watchers to an array of distinct account UUIDs from this workspace or an empty array to clear. Omitted fields stay unchanged. Retry the identical command with the mutation UUID printed to stderr.
 
 Launch `node link-client.js mcp --assignments` to also expose `get_task_assignments` with a numeric task ID in `task` and `change_task_assignments` with `task`, `revision`, `version`, `patch` and `mutation`. For direct POST requests use `/api/assignments` with the same headers and workspace as links and action `list` or `assign`. The executor is read-only here. Changing a person leaves active attempts under the original session's control.
 
@@ -295,15 +296,15 @@ Security Gates does not run the browser suite. Use `npm run test:limited` on a b
 WIDTHS=320,390,640,768,1001,1040,1280,1440,1710 npm run visual
 ```
 
-Open `artifacts/index.html` to compare each screenshot with the prototype. Set `VISUAL_PROTOTYPE` to the HTML file if the design checkout lives elsewhere. Run without `WIDTHS` for the full nine widths in both themes. The test pins the clock, timezone, locale and fictional member ID. The server clock override applies only to this disposable test process.
+Open `artifacts/index.html` to compare each screenshot with the prototype. Set `VISUAL_PROTOTYPE` to the HTML file if the design checkout lives elsewhere. Run without `WIDTHS` for the full nine widths in both themes. The test pins the clock, timezone and locale. Activity keeps the disposable member ID so events match their author. Other views use a fixed fictional member ID. The server clock override applies only to this disposable test process.
 
-The [review notes](test/visual-review.js) describe 36 screens with changes at all widths and the desktop sidebar on the remaining 20. The [sidebar review](../docs/v7/sidebar-review.csv) tracks all 1,008 pairs. Run `node ../scripts/check-gallery.mjs artifacts` after visual, accessibility and zoom captures to check coverage and results. Each of the 848 reviewed pairs has its own width and theme record. The test compares both renderings in tiles and records a checksum of the pixel pairs wherever the two images differ. A new, changed or missing tile counts at its full area against the 0.05% limit. Narrow layouts through 768 pixels use four-pixel squares and wider layouts use eight. Different screenshot dimensions from the record fail. Views without a record use the raw pixel threshold. Page errors and horizontal overflow always fail.
+The [review notes](test/visual-review.js) describe 50 screens with changes at all widths and the desktop sidebar on the remaining six. The [sidebar review](../docs/v7/sidebar-review.csv) tracks all 1,008 pairs. Run `node ../scripts/check-gallery.mjs artifacts` after visual, accessibility and zoom captures to check coverage and results. Each of the 960 reviewed pairs has its own width and theme record. The test compares both renderings in tiles and records a checksum of the pixel pairs wherever the two images differ. A new, changed or missing tile counts at its full area against the 0.05% limit. Narrow layouts through 768 pixels use four-pixel squares and wider layouts use eight. Different screenshot dimensions from the record fail. Views without a record use the raw pixel threshold. Page errors and horizontal overflow always fail.
 
 Keep the original prototype intact. Review raw differences in `artifacts/visual.json` and both images before proposing a change. Run `node test/visual-record.js artifacts > /tmp/proposed-views.json` after a complete capture. Compare individual entries to `test/visual-records.json`, document the reason, and change only reviewed entries. Repeat the entire run independently. Rendering differences across Chrome versions, fonts and operating systems need investigation. Never refresh the records just to clear a failure.
 
-Run `npm run accessibility` for automated axe-core checks on the 88 screen fixtures (including the open New skill menu and populated audit log) and the four account screens. The report in `artifacts/accessibility.json` retains rules that need follow-up. The test checks contrast separately for select text beside the arrow, dashboard text inside the solid center of the ring, and Chat mode labels. An unhandled result fails the run.
+Run `npm run accessibility` for automated axe-core checks on the 92 screen fixtures (including the open New skill menu and populated audit log) and the four account screens. The report in `artifacts/accessibility.json` retains rules that need follow-up. The test checks contrast separately for select text beside the arrow, dashboard text inside the solid center of the ring, and Chat mode labels. An unhandled result fails the run.
 
-Run `npm run zoom` to exercise a disposable Chrome profile with browser zoom set to 200%. The test verifies viewport dimensions and pixel ratio, checks for page overflow and controls clipped by ancestors, and exercises navigation, settings, task actions and Chat. Results are in `artifacts/zoom.json`. Both checks cover light and dark appearance with reduced motion. Keep automated accessibility checks and keyboard tests in the release review. The [7.0 release decision](https://github.com/BradGroux/veritas-kanban/issues/1950) defers participant comparisons and hands-on VoiceOver testing until after 7.0. Record both as skipped. Visual sign-off remains separate.
+Run `npm run zoom` to exercise a disposable Chrome profile with browser zoom set to 200%. The test verifies viewport dimensions and pixel ratio, checks for page overflow, overlapping controls and controls clipped by ancestors, and exercises navigation, settings, task actions and Chat. Results are in `artifacts/zoom.json`. Both checks cover light and dark appearance with reduced motion. Keep automated accessibility checks and keyboard tests in the release review. The [7.0 release decision](https://github.com/BradGroux/veritas-kanban/issues/1950) defers participant comparisons and hands-on VoiceOver testing until after 7.0. Record both as skipped for that decision. Keep separate pilot observations unverified until there is evidence. Visual sign-off remains separate.
 
 The Lucide icon set is covered by LUCIDE-LICENSE.
 
@@ -355,7 +356,7 @@ Open a row and use Previous task or Next task to follow the filtered list. Due d
 
 On wide screens, the drawer keeps filtered tasks in order on the left. Expand task hides the list. Phones show the task full screen. Previous task and Next task follow the displayed order. Back returns to the task you originally opened. Press Escape to close More or return to the board. Use Tab or the arrow keys to move through the section buttons.
 
-Plan combines the task summary, notes and checks. Use the pencil by a check to rename or reorder it. Changing a check's wording clears its completed state. Chat opens the dock linked to this task. History includes the decisions and the link to field history. More contains Overview, Run, Handoff and Git. Run prepares work in Chat and Git displays the project's repository and environment.
+Plan combines the task summary, notes and checks. Use the pencil by a check to rename or reorder it. Changing a check's wording clears its completed state. Chat opens the dock linked to this task. History includes the decisions and the link to field history. More includes Overview, Goals, Run, Handoff and Git. Procedure tasks also offer Workflow. Run prepares work in Chat and Git displays the project's repository and environment.
 
 In Results, expand **Preview HTML** below an attached UTF-8 .html or .htm file, the current HTML work product or a previous HTML version. This local reading view preserves headings, lists, text and tables. It omits original styling, scripts, images and interactions. The sandbox opens on demand and closes when collapsed. Use the file name to download the original attachment. The preview never connects to a development server.
 
@@ -363,17 +364,20 @@ Results separates source files, requested deliverables, versions of the work pro
 
 ### Task links
 
-Use `/#task/VK-3?tab=work-products` or `/?personal#task/3?tab=progress` for a browser-only board. The server accepts `/task/3` and `/tasks/3` with a tab or mode query and resolves the link after sign-in. Keep the check, attempt, decision and proof parameters from the original link to reopen the selected evidence. Decision numbers identify entries in the task activity log. A historical task identifier requires a matching legacyId in the selected workspace. Opening a link never imports data or grants access.
+Use `/?personal#task/VK-3?tab=work-products` or `/?personal#task/3?tab=progress` for a browser-only board. The server accepts `/task/3` and `/tasks/3` with a tab or mode query and resolves the link after sign-in. Keep the check, attempt, decision and proof parameters from the original link to reopen the selected evidence. Decision numbers identify entries in the task activity log. A historical task identifier requires a matching legacyId in the selected workspace. Opening a link never imports data or grants access.
 
 | Saved section or mode | Opens |
 | --- | --- |
-| plan, details, progress, observations, dependencies, changes | Plan |
+| plan, details, progress, observations, dependencies | Plan |
+| goals | Goals |
 | overview, work | Overview |
 | run, agent, access | Run |
 | workflow | Workflow for procedure tasks, otherwise Run |
 | git, handoff, chat | Git, Handoff or Chat |
-| results, attachments, work-products, review, verification, evidence | Results |
+| results, attachments, work-products, review, verification, evidence, changes | Results |
 | history, timeline, edits, metrics | History |
+
+In Board only mode, Run and Git open Overview. This also applies when Workflow falls back to Run.
 
 Unknown sections fall back to Plan with an explanation. Use `DRAWER_DIR=artifacts/drawer node --test test/drawer.test.js` to capture the local drawer walkthrough.
 
@@ -416,10 +420,16 @@ Find settings → General lets the local owner choose a configured default agent
 In Settings → Personal → Find settings, search for "recurring work". Schedules and Queue monitors open the same list. Board only hides these entries without stopping existing schedules. Owners and admins can manage the shared list. On a personal board the browser profile manages its own list.
 
 - Scheduled work creates a To do task with no owner or reviewer.
+- **Project update draft** creates a task for the person who set up the schedule. Check the figures and up to 20 linked tasks before sharing. The schedule sends nothing to the audience.
 - A queue monitor samples the selected project's To do, In progress or In review stage. It posts to Inbox → Discussions for that project when the count reaches the threshold. It rearms after sampling a lower count.
+- **Open checklist report** posts the total number of unfinished checklist items and affected tasks. It lists up to eight task numbers with counts. It excludes finished tasks, titles and checklist text.
 - Scheduled reports post stage counts in project discussions. Reports and queue monitors use the board as it stood at the start of each check. Archived and backlog tasks do not count.
 
-Timed triggers repeat hourly, daily or weekly from the first run in UTC. Leave the first run empty for the next check. The list shows the next run in local time. The server checks at startup and every 15 seconds. A personal board checks when open and visible. A missed interval produces one catch-up run. No external messages or model calls occur.
+Each schedule shows its latest result. Open **Earlier results** to see up to 29 previous runs, skips or pauses caused by access changes. Dates use the time zone you chose.
+
+Choose the time zone for the first run. UTC is the default. Leave the first run empty to start at the next check. The preview shows up to three runs in the selected zone. The saved list uses the same time zone for the next run, last run and receipt. Hourly schedules repeat every 60 minutes. Daily and weekly schedules keep the local time. If clocks advance past it, that run moves forward by the clock change. If a time occurs twice, only the first counts.
+
+The server checks at startup and every 15 seconds. A personal board checks when open and visible. After an outage, run once or skip work at least a minute late. You can skip a task while the last one is open, set a last day and limit the number of runs. Only completed schedule actions use the limit. These schedules do not send external messages or call models.
 
 Turn off a schedule to pause it. A paused schedule can be removed. Resuming skips missed intervals and attributes future activity to the person resuming the schedule. A project found archived during a check pauses its schedules. Removing or demoting an admin pauses their schedules. A restored backup starts with all schedules paused.
 
@@ -459,7 +469,7 @@ Choose Settings → Find settings → Providers & routing → Check Pi as the si
 
 The host looks for the Homebrew JavaScript entry at `/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi`. On other installations set `VERITAS_PI_CLI` to the absolute path of the trusted Pi bundle’s `cli.js`. Use an operator-managed local directory. This runs installed code as the host user. The check uses Node permissions and on macOS also runs under sandbox-exec with network access disabled. Other hosts require Node network permission support for the offline check. See [provider access](../docs/v7/PROVIDERS.md#what-each-provider-can-access).
 
-The check accepts 1.8.0 and 1.10.0 and sends only idle RPC checks. It gives each process five seconds and limits each output stream to 128 KiB. A blank temporary profile does not use existing logins. Missing model setup describes that isolated profile. Bundle changes after a successful probe require operator review and a host restart. This check never enables execution or confirms a working provider login.
+The check accepts 1.8.0, 1.10.0 and 1.12.0 and sends only idle RPC checks. It gives each process five seconds and limits each output stream to 128 KiB. A blank temporary profile does not use existing logins. Missing model setup describes that isolated profile. Bundle changes after a successful probe require operator review and a host restart. This check never enables execution or confirms a working provider login.
 
 ## Offline issue imports
 
@@ -472,6 +482,8 @@ Open Projects (Alt+P) → Import issues. Choose an active destination and paste 
 - Review batch shows the changes before undo. Undo archives unchanged tasks from that batch and skips edited or linked work. Use Archive to recover them within the recovery window.
 
 ## Library actions, skills and references
+
+For the planning trial, see the [Library guide to briefs, outcomes, checks, evidence, responses and approval](../docs/v7/planning/terms.md).
 
 Use **Actions** to describe when an operation applies, its inputs and expected result, what it can change, approval requirements, limits and failure handling. Edit creates a replacement for new selections. Remove asks for confirmation and hides the action from future selections. Existing procedures and task copies keep their original instructions. Review each affected SOP before publishing a new version.
 
@@ -493,7 +505,7 @@ Expand a task to see its brief and link. Copy handoff checks the latest saved wo
 
 Select **My work → Home → Reports** for your trends. Existing server links to `/reports` and `/reports/` open that same view after sign-in. Use `/reports?personal` for the local browser board.
 
-Select My work → Home for overdue tasks, blockers, reviews, the next seven days, pins and current work across active projects. Each open task appears once in these groups. Recent changes uses the same journal as Inbox → Activity and shows the latest five matching changes from its first page. The last visit, startup choice and last project are saved on this device per account and workspace. Select Home or First project under Open on this device to change the default. The project Dashboard remains available. Assigned agents indicate responsibility only. Live sessions remain disabled.
+Select My work → Home for overdue tasks, blockers, reviews, the next seven days, pins and current work across active projects. Matching tasks appear at most once. Home can omit To do tasks without a date, pin, blocker or plan. Recent changes uses the same journal as Inbox → Activity and shows the latest five matching changes from its first page. The last visit, startup choice and last project are saved on this device per account and workspace. Select Home or First project under Open on this device to change the default. The project Dashboard remains available. Assigned agents indicate responsibility only. Outside Board only mode, a local owner with a configured text provider can see running agents.
 
 ## Compare helpers
 
@@ -507,7 +519,7 @@ A suggestion needs a declared task type or work of the same type independently a
 
 Open Library → SOPs → New SOP → Browse catalog or import. Read-only roles can open Catalog directly from SOPs. Use Import SOP to review a saved playbook before publishing. The searchable index covers 19 source documents. A source link opens the reviewed revision on GitHub. Search and draft creation work locally. The suggested document owners and 30- or 90-day review intervals are planning defaults. Pick a workspace owner for each procedure before use.
 
-Three starters cover intake, change review and release readiness. Expand Steps and example for the expected outcome and optional developer view. Use starter creates an editable copy. Saving a draft or publishing never starts a run. An existing task keeps its selected version.
+Three starters cover intake, change review and release readiness. Five more procedures support the planning pilot. Expand Steps and example for the expected outcome and optional developer view. Use starter creates an editable copy. Saving a draft or publishing never starts a run. An existing task keeps its selected version.
 
 Run `node check-catalog.js /path/to/docs` against a checkout of the guidance to detect missing or changed files and overdue reviews. The browser shows review dates and flags older starter versions without making a network request. Update the pinned source revision, file identifiers and reference check date after reviewing changes. Increment the starter version for changes to its guidance.
 
@@ -558,7 +570,7 @@ Choose Browse templates on an empty board or Start from in New task. Start from 
 
 Template edits in New task belong to this copy. Cancel discards them and preserves any earlier blank-task draft. Edit the shared template in Library to change what teammates start with. Versioned SOPs have a separate workflow.
 
-In Templates, choose a published procedure to preview the current edition. Open Procedure and policy to inspect the original. Creating a task pins the edition alongside its editable manual checks. Save as template lets you keep a private template with your chosen defaults. Select a saved copy to share it with the workspace or add it to your personal Library. This makes a separate template without the deadline or procedure policy.
+In **New task → Start from → Procedures**, choose a published procedure to preview the current edition. Open Procedure and policy to inspect the original. Creating a task pins the edition alongside its editable manual checks. Save as template lets you keep a private template with your chosen defaults. Select a saved copy to share it with the workspace or add it to your personal Library. This makes a separate template without the deadline or procedure policy.
 
 On a local server with a configured helper, the owner can use Edit check to assign one step. This records responsibility only. It sends no prompt, runs no tools and never marks the check complete. Duplicating the task clears those assignments.
 
@@ -596,14 +608,14 @@ Run `node --test test/recovery.test.js` for disposable backup, interruption, ret
 
 ### Pi qualification limits
 
-Pi starts disabled. On a Mac, the local owner can [enable task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews) with Pi 1.10.0 and a loopback model. Local harness and model routes remain separate text providers with their own configuration. The team server cannot use them. A successful check leaves the default provider unchanged.
+Pi starts disabled. On a Mac, the local owner can [enable task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews) with a loopback model and Pi 1.10.0 or 1.12.0. Local harness and model routes remain separate text providers with their own configuration. The team server cannot use them. A successful check leaves the default provider unchanged.
 
 Run `node --test test/pi*.test.js` for the readiness and controlled transport checks. On a Mac host with sandbox-exec, a disposable linked worktree test launches a controlled JavaScript fixture with the same disabled tool flags. The fixture can write one approved file. This test excludes network access and child processes. It does not qualify arbitrary Pi code or third-party providers for shared execution.
 
-The isolated turn reader follows the Pi 1.10.0 RPC event format. It checks command IDs and waits for settlement through retries and compaction. It records one streaming event per assistant message, withholds partial text, rejects unexpected tool calls and queued prompts, and returns settled text only for review. Reattachment requires an active in-memory attempt with matching workspace, task, session and attempt identifiers. Restart requires a fresh attempt. No model credentials or terminal sessions are needed for these tests.
+The isolated turn reader follows the RPC event format in Pi 1.10.0 and 1.12.0. It checks command IDs and waits for settlement through retries and compaction. It records one streaming event per assistant message, withholds partial text, rejects unexpected tool calls and queued prompts, and returns settled text only for review. Reattachment requires an active in-memory attempt with matching workspace, task, session and attempt identifiers. Restart requires a fresh attempt. No model credentials or terminal sessions are needed for these tests.
 
 
-On macOS with Node 26 and a trusted Homebrew installation of Pi 1.10.0, run the following optional integration check from the web repository.
+On macOS with Node 26 and a trusted Homebrew installation of Pi 1.10.0 or 1.12.0, run the following optional integration check from `standalone`.
 
 ```sh
 TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-offline.js
@@ -615,7 +627,7 @@ The test launches the installed CLI in a disposable profile with tools disabled.
 
 A local owner can follow a task in an existing Rex session on macOS. This is optional. Leave it off for shared deployments. Use a trusted Rex installation, your own local Rex socket and a dedicated detached Git worktree for the viewers. Keep the checkout separate from any repository being edited.
 
-Start the local server with its usual agent settings. From `standalone`, substitute your actual socket and review checkout paths.
+From `standalone`, set your usual agent options and substitute your actual socket and review checkout paths before starting the local server.
 
 ```sh
 export REX_LOCAL_SOCKET=/absolute/path/to/rex.sock
@@ -629,7 +641,7 @@ node server.js
 ```
 
 1. Run `rex -S "unix://$REX_LOCAL_SOCKET" --autostart=false ls --json` and copy the intended session ID, including `session:`.
-2. In the same browser session that started the task request, open **Run → Private sessions → Follow in Rex**. Enter the ID and choose **Open viewer**. Only the current attempt is eligible.
+2. In the same browser session that started the task request, open **More → Run → Private sessions → Follow in Rex**. Enter the ID and choose **Open viewer**. Only the current attempt is eligible.
 3. The new tab shows the task link and a short status. Review approval requests in VERITAS. Closing the tab leaves the run alone. The host supports up to eight viewers and rejects duplicate launches.
 
 After a Rex restart, a viewer can reconnect for 30 seconds if Rex restores its exact session, window and block. To enable this, scope the Rex resume rule to your absolute Node and viewer paths and detached checkout. See the [isolated test configuration](test/rex-browser.js). VERITAS never edits your Rex configuration. Signing out or stopping VERITAS ends the viewer. Rex may leave a shell open in the restored tab. A VERITAS restart requires a fresh viewer.
@@ -652,17 +664,17 @@ Agent profiles, approvals, pause state and run counts live in the local dispatch
 
 A board save sends the entire snapshot. The migration preview counts UTF-8 bytes and includes existing work and selected attachments. Test capacity using an isolated copy before changing production. Keep enough room for edits, test simultaneous saves and rehearse a full backup and restore. Larger boards increase memory use, transfer time and backup size.
 
-For authenticated board saves and workspace requests the host can set `VERITAS_SAVE_MIB` to an integer from 8 through 64. For example, run `VERITAS_SAVE_MIB=16 npm start` from this directory with the correct data directory configured. Restart the host and reload clients before previewing again. Keep the setting in the service configuration and recovery instructions. Reducing it below the saved board size can prevent future edits. Verify proxy limits separately. Other requests retain the 8 MiB limit. Individual and aggregate attachment limits still apply.
+For authenticated board saves and workspace requests the host can set `VERITAS_SAVE_MIB` to an integer from 8 through 64. For example, run `VERITAS_SAVE_MIB=16 npm start` from this directory with the correct data directory configured. Restart the host and reload clients before previewing again. Keep the setting in the service configuration and recovery instructions. Reducing it below the saved board size can prevent future edits. Verify proxy limits separately. Named caller actions and `/api/connections/caller` accept up to 128 KiB. The default for other requests is 8 MiB. Individual and aggregate attachment limits still apply.
 
 ### Check storage and recovery
 
-Open Settings → Backups & maintenance. At 80% of the configured save limit, personal backup limit or estimated browser quota, make a checked copy before adding more files. Browser quota covers all storage at this origin and can change. An unavailable estimate means capacity is unknown.
+Open Settings → Find settings → Backups & maintenance. At 80% of the configured save limit, personal backup limit or estimated browser quota, make a checked copy before adding more files. Browser quota covers all storage at this origin and can change. An unavailable estimate means capacity is unknown.
 
 For a personal board, select the downloaded file to verify it. This browser records the creation date of the last file checked for this board. A download request alone cannot confirm a saved file. A fresh destination shows its own restore time. On the server, owners can verify the daily copy and see the latest verified database restoration recorded in the audit log. A successful database restore still requires account recovery and comparison of the restored board with the source.
 
 ### Library acceptance
 
-From `standalone`, run `node test/library-acceptance.js` with Chrome and the matching Playwright WebKit browser installed. It checks the personal board at 320px and a fresh team workspace at 1440px in each browser. It cancels a draft, reuses the pricing template twice, checks the original, searches every catalog title and publishes two versions of each starter. Existing tasks must keep their initial steps. Any request to the agent endpoint fails the run.
+From `standalone`, run `node test/library-acceptance.js` with Chrome and the matching Playwright WebKit browser installed. It checks the personal board at 320px and a fresh password-protected local workspace at 1440px in each browser. It cancels a draft, reuses the pricing template twice, checks the original, searches every catalog title and publishes two versions of each of the three original starters. It skips the five pilot procedures. Existing tasks must keep their initial steps. Any request to the agent endpoint fails the run.
 
 #### Review after a check retry
 
@@ -675,3 +687,5 @@ before deciding. Never automatically substitute the latest count.
 Earlier decisions remain readable.
 
 For a personal Mac board, follow the [Mac Pi action setup](../docs/v7/PROVIDERS.md#mac-personal-task-reviews). It requires no VERITAS server.
+
+[Read shared workspace changes with a local client](../docs/v7/CONNECTION-READER.md)

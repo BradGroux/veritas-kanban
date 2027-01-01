@@ -1,7 +1,7 @@
 import { inspectReadiness, readinessRequests } from "./pi.js";
 import { randomUUID } from "node:crypto";
 
-// One already isolated 1.10.0 child per attempt. No provider selection or launch
+// One already isolated Pi child per attempt. No provider selection or launch
 // from an HTTP request. A reply is evidence for review, never a task mutation.
 export function piTurn(
   child,

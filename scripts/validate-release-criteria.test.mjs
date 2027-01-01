@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { reviewCriteria } from './release-criteria.mjs';
+import { caseRows, reviewCriteria } from './release-criteria.mjs';
 
 const read = (name) =>
   readFileSync(new URL('../docs/v7/release-' + name + '.csv', import.meta.url), 'utf8');
@@ -33,11 +33,18 @@ test('7.0 acceptance rejects unsupported status changes and moving checks past r
 });
 
 import { csv } from '../standalone/public/imports.js';
-import report from './replay-release-cases.mjs';
+import report, { replayCases } from './replay-release-cases.mjs';
+
+test('large case ledgers retain quoted names without raising the issue import limit', () => {
+  const ledger = 'Case,file,line,name,result,revision\r\n' +
+    '1,file,7,"one, two",Passed,revision\r\n'.repeat(501);
+  assert.equal(caseRows(ledger)[501][3], 'one, two');
+  assert.throws(() => csv(ledger), /500 issues/);
+  assert.throws(() => caseRows(ledger + '1,file,7,extra,name,Passed,revision'), /columns/);
+});
 
 test('the reporter requires exactly one successful execution per indexed test', async () => {
-  const events = csv(cases)
-    .slice(1)
+  const events = replayCases()
     .map(([, file, line, name]) => ({
       type: 'test:pass',
       data: { file, line: Number(line), name },
@@ -49,6 +56,13 @@ test('the reporter requires exactly one successful execution per indexed test', 
   };
   assert.match(await replay(events), /cases matched and passed/);
   const [first, ...rest] = events;
+  const old = caseRows(cases).slice(1);
+  const changes = csv(readFileSync(new URL('../docs/v7/replay-changes.csv', import.meta.url), 'utf8')).slice(1);
+  const added = changes.filter(row => !row[2]).length;
+  assert.equal(events.length, old.length + added);
+  const stale = events.map((e, i) => old[i] ? { ...e, data: { ...e.data, line: Number(old[i][2]) } } : e);
+  if (changes.length > added) await assert.rejects(replay(stale), /Incomplete/);
+  if (added) await assert.rejects(replay(events.slice(0, old.length)), /Incomplete/);
   for (const invalid of [
     rest,
     [...events, first],
@@ -165,4 +179,37 @@ test('Build 12 requires every added checkbox on the original milestone', async (
   assert.equal(check(), 1);
   report.body += '\n- [x] inserted';
   assert.throws(check, /2381/);
+});
+
+import { reviewWorkstreams } from './workstream-criteria.mjs';
+const streams = readFileSync(new URL('../docs/v7/workstream-criteria.json', import.meta.url), 'utf8');
+test('7.0 workstreams retain all checks and dependencies and require live completion', () => {
+  const milestone = { title: 'v7.0.0' };
+  const body = checks => checks.map(text => '- [x] ' + text).join('\n');
+  const list = nodes => ({ nodes, totalCount: nodes.length });
+  const repository = Object.fromEntries(JSON.parse(streams).map(group => ['p' + group.issue, {
+    number: group.issue, milestone, body: body(group.checklist),
+    subIssues: list(group.children.map(c => ({
+      number: c.issue, milestone, body: body(c.criteria),
+      blockedBy: list(c.blockers.map(number => ({
+        number, state: 'CLOSED', repository: { nameWithOwner: 'BradGroux/veritas-kanban' }
+      })))
+    })))
+  }]));
+  assert.equal(reviewWorkstreams(streams), 331 + 66 + 200);
+  assert.throws(() => reviewWorkstreams(streams.replace('2391', '2392')), /inventory/);
+  assert.equal(reviewWorkstreams(streams, repository), 0);
+  const v75 = repository.p2391.subIssues.nodes.find(c => c.number === 2447);
+  const v64 = v75.blockedBy.nodes.find(b => b.number === 2441);
+  v64.state = 'OPEN';
+  repository.p2449.body = repository.p2449.body.replace('[x]', '[ ]');
+  repository.p2465.subIssues.nodes[0].body = repository.p2465.subIssues.nodes[0].body.replace('[x]', '[ ]');
+  assert.equal(reviewWorkstreams(streams, repository), 3);
+  v64.number = 2440;
+  assert.throws(() => reviewWorkstreams(streams, repository), /dependencies/);
+  v64.number = 2441;
+  v75.body += ' changed';
+  assert.throws(() => reviewWorkstreams(streams, repository), /checklist/);
+  repository.p2391.subIssues.nodes.pop();
+  assert.throws(() => reviewWorkstreams(streams, repository), /Incomplete/);
 });

@@ -1,3 +1,10 @@
+import { validWorkflowRecord } from './public/automation.js';
+import {startStream,journalPage} from './connection-events.js';
+import {noteError} from './public/work-notes.js';
+import {galleryError} from './public/collection.js';
+import { reviewRounds } from './review-rounds.js';
+import {applySelection,undoSelection,planningHistory} from "./public/plan-apply.js";
+import {fields as briefFields, transition as validBrief} from "./public/brief-model.js";
 import {deliveryError} from "./public/deliveries.js";
 import { applyCommand } from "./workspace-api.js";
 import {auditPage,recordWorkspace} from "./audit.js";
@@ -117,7 +124,8 @@ const tool = z.object({
   failure: text.max(4000).optional(),
   effect: z.enum(["Read only", "Create or update", "Send or publish", "Delete"]).optional(),
   approval: z.enum(["Ask before each use", "No approval for reads"]).optional(),
-}).refine(t => t.approval !== "No approval for reads" || t.effect === "Read only");
+  runner: z.literal("checklist.open").optional(),
+}).refine(t => (!t.runner && t.approval !== "No approval for reads") || t.effect === "Read only");
 const snapshot = z.looseObject({
   name: text,
   steps: z.array(text),
@@ -125,6 +133,7 @@ const snapshot = z.looseObject({
   kind: index.optional(),
   version: index.optional(),
   tools: z.array(index).optional(),
+  missingActions: z.array(z.string().trim().min(1)).max(100).optional(),
   allowed: z.array(tool).optional(),
 });
 const procedure = snapshot.extend({ history: z.array(snapshot).optional() });
@@ -139,7 +148,32 @@ const template = z.tuple([text, text]).rest(
     days: text,
   }),
 );
+const briefText = z.string().max(2000);
+const briefBase = {actor:index, edition:z.int().positive(), workspace:z.string().min(1)};
+const briefRow = z.discriminatedUnion("kind", [
+  z.strictObject({...briefBase, kind:z.literal("draft"),
+    values:z.strictObject(Object.fromEntries(Object.keys(briefFields).map(k=>[k,briefText]))),
+    outcomes:z.array(z.strictObject({
+      id:z.uuid(), checkId:z.uuid(), goalCheck:z.uuid().optional(), since:index.optional(), label:briefText.trim().min(1), proof:briefText.trim().min(1),
+      verifier:briefText.trim().min(1), targets:z.array(index).max(100), proposal:briefText, change:briefText
+    })).min(1).max(100)
+  }),
+  z.strictObject({...briefBase,kind:z.literal("submit")}),
+  z.strictObject({...briefBase,kind:z.enum(["accept","return"]),reason:briefText.trim().min(1),correction:briefText.trim().min(1).optional()})
+]);
 const task = z.looseObject({
+  agentNotices: z.array(z.strictObject({
+    ref: z.string().regex(/^[0-9a-f]{64}$/),
+    project: index,
+    status: z.enum(["completed","failed"]),
+  })).optional(),
+  briefs:z.array(briefRow).optional(),
+  planUndos:z.array(z.strictObject({actor:index,receipt:z.uuid(),removed:z.array(z.string().max(64)).min(1).max(10000)})).optional(),
+  planReceipts:z.array(z.strictObject({
+    id:z.uuid(), actor:index, workspace:z.uuid(), edition:z.int().positive(),
+    selected:z.array(z.string().max(64)).min(1).max(10000),
+    rows:z.array(z.strictObject({key:z.string().max(64),task:index,created:z.boolean(),added:z.boolean(),outcome:z.uuid(),check:z.uuid()})).min(1).max(10000)
+  })).optional(),
   parent:index.optional(), priority:index.max(3).optional(),
   gate: z
     .strictObject({ proof: index.max(3), approval: z.boolean() })
@@ -175,6 +209,7 @@ const task = z.looseObject({
   owner: person,
   reviewer: person,
   type: index,
+  costCents: z.int().min(0).max(99999999999).nullable().optional(),
   minutes: z.number().nonnegative(),
   date: text,
   archivedAt: z.number().int().nonnegative().optional(),
@@ -246,6 +281,8 @@ const shared = z
     tasks: z.array(task),
     messages: z.array(event),
     templates: z.array(template),
+    workNotes: z.array(z.unknown()).max(5000).optional(),
+    gallery: z.array(z.unknown()).max(5000).optional(),
     deliveries: z.array(z.unknown()).max(5000).optional(),
     goalEvents: z
       .array(z.unknown())
@@ -277,6 +314,7 @@ const shared = z
     actions: z.array(tool).optional(),
     removedActions: z.array(index).optional(),
     resources:z.array(resource).optional(),
+    workflows: z.array(z.unknown().refine(validWorkflowRecord)).max(100).optional(),
     resourceArchive:z.array(z.object({item:resource,links:z.array(z.uuid())})).optional(),
     templateArchive:z.array(template).optional(),
     sops: z.array(procedure).optional(),
@@ -362,7 +400,14 @@ const personal = z.object({
         task: index.optional(),
         unread: z.boolean().optional(),
         messages: z.array(
-          z.looseObject({ author: text, body: text, time: text }),
+          z.looseObject({
+            author: text,
+            body: text,
+            time: text,
+            proposedTask: text.max(120).optional(),
+            proposedTitle: z.strictObject({ task: index, before: text, after: text.trim().min(1).max(120) }).optional(),
+            proposedProcedure: z.strictObject({ index, name: text, edition: index }).optional(),
+          }),
         ),
       }),
     )
@@ -375,13 +420,15 @@ function verifyReviewer(old, board, user) {
   const allowed =
     old &&
     board.tasks.length === old.tasks.length &&
-    equal({ ...board, tasks: old.tasks }, old) &&
+    equal({ ...board, tasks: old.tasks,workNotes:old.workNotes }, {...old,workNotes:old.workNotes}) &&
     board.tasks.every((task, i) => {
       const prior = old.tasks[i];
       const added = task.events.slice(prior.events.length);
       if (!added.every((e) => e[3] === "comment" || e[3] === "decision"))
         return false;
       const expected = { ...prior, events: task.events };
+      if (prior.reviewer === user.slot && ["accept","return"].includes(task.briefs?.at(-1)?.kind))
+        expected.briefs = task.briefs;
       if (added.some((e) => e[3] === "decision")) {
         if (
           prior.reviewer !== user.slot ||
@@ -401,7 +448,7 @@ function verifyReviewer(old, board, user) {
   );
 }
 
-function verifyHistory(old, board, user, gitChange, directory) {
+function verifyHistory(old, board, user, gitChange, directory, workspace, discussed, initialBriefTask) {
   const tasks = new Map(board.tasks.map((t) => [t.id, t]));
   const prefix = (before, after) =>
     check(
@@ -420,6 +467,44 @@ function verifyHistory(old, board, user, gitChange, directory) {
     check(tasks.has(id), "Archive tasks to preserve their history.");
   for (const t of board.tasks) {
     const prior = previous.get(t.id);
+    if (!equal(prior?.planUndos,t.planUndos)) {
+      const undo=t.planUndos?.at(-1);
+      check(prior && undo && !["viewer","reviewer"].includes(user.role),"Only the owner can undo work.",409);
+      let result;
+      try { result=undoSelection(old,t.id,undo.receipt,user.slot,workspace); }
+      catch { check(false,"Check the latest undo preview.",409); }
+      for(const row of result.tasks) {
+        if(row.bin==="archive" && previous.get(row.id)?.bin!=="archive") {
+          check(!discussed(row.id),"A task has a shared discussion. Keep the work and review it with the team.",409);
+          row.archivedAt=tasks.get(row.id)?.archivedAt;
+        }
+      }
+      check(equal({...old,tasks:result.tasks},board),"The work changed. Preview undo again.",409);
+    }
+    if (!equal(prior?.planReceipts, t.planReceipts)) {
+      const receipt=t.planReceipts?.at(-1);
+      check(prior && receipt && !["viewer","reviewer"].includes(user.role),"Review the plan before applying changes.",409);
+      const assignee=prior.reviewer>=0?prior.reviewer:prior.owner;
+      check(assignedReviewer({...prior,reviewer:assignee},assignee,directory),"Check the assigned reviewer again.",409);
+      let result;
+      try {
+        result=applySelection(old,{...receipt,source:t.id},user.slot,workspace,false);
+      } catch {
+        check(false,"The plan changed. Open a fresh preview.",409);
+      }
+      check(equal(result.tasks,board.tasks) && equal(old.projects,board.projects)
+        && equal(old.archived,board.archived),"Save other changes first and review the selection again.",409);
+    }
+    if (!equal(prior?.briefs, t.briefs)) {
+      const deciding = ["accept","return"].includes(t.briefs?.at(-1)?.kind);
+      check(user.role !== "reviewer" || deciding, "Only review the assigned brief.",403);
+      // A connector can seed a single draft when creating a task. Ordinary
+      // saves must still begin with an existing task and its actual history.
+      const start = !prior && initialBriefTask === t.id ? { ...t, briefs: [] } : prior;
+      check(validBrief(start,t,user.slot,workspace,false,
+        prior && assignedReviewer({...prior, reviewer: prior.reviewer < 0 ? prior.owner : prior.reviewer},user.slot,directory), board),
+        "Review the latest brief and check your assignment.",409);
+    }
     if (t.legacyId) {
       check(!legacyIds.has(t.legacyId), "Duplicate task link.");
       legacyIds.add(t.legacyId);
@@ -567,7 +652,7 @@ export const verifyWorkspaceBackup = (file) => inspectBackup(file, models);
 export const backupWorkspace = (dir, file) => backup(dir, file, models);
 export const restoreWorkspace = (file, dest) =>
   restore(file, dest, models, base);
-export function storage(dir, clock = Date.now) {
+export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
   refuseIncomplete(dir);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const sql = new DatabaseSync(join(dir, "veritas.sqlite"));
@@ -602,6 +687,8 @@ export function storage(dir, clock = Date.now) {
     host,
     name: teamName,
   } = get("SELECT * FROM installation");
+  let privateRounds;
+  const rounds=()=>privateRounds??=reviewRounds(dir,workspace,clock,reviewerRegistry);
   const team = host ? { host, name: teamName } : null;
   const audit = (actor, action, target = null, queue = false) =>
     run(
@@ -998,6 +1085,7 @@ export function storage(dir, clock = Date.now) {
         "A newer version is available. Reload before editing again.",
         409,
       );
+      let initialBriefTask;
       if (taskChange) {
         let data = JSON.parse(state.data);
         if (taskChange === "workspace" && b.action === "initialize") {
@@ -1006,7 +1094,8 @@ export function storage(dir, clock = Date.now) {
         } else if (taskChange === "workspace") {
           if (b.action === "replace")
             b.patch = z.strictObject(shared.shape).partial().parse(b.patch);
-          applyCommand(data, b, check);
+          applyCommand(data, b, check, u);
+          if (b.action === "create" && b.prd) initialBriefTask = data.tasks[0].id;
         } else if (b.action === "edit") {
           const task = activeTask(data, b.task);
           check(task.s !== 3, "Reopen the task before editing.");
@@ -1091,9 +1180,11 @@ export function storage(dir, clock = Date.now) {
             );
           const row = { ...t };
           for (const key of [
+            ...planningHistory,
             "gate",
             "parent",
             "priority",
+            "costCents",
             "links",
             "watchers",
             "executor",
@@ -1110,7 +1201,10 @@ export function storage(dir, clock = Date.now) {
             ...(saved.resourceArchive?{resourceArchive:saved.resourceArchive}:{}),
             ...(saved.templateArchive?{templateArchive:saved.templateArchive}:{}),
             ...(saved.resources ? {resources: saved.resources} : {}),
+            ...(saved.workflows ? {workflows: saved.workflows} : {}),
             ...(saved.removedActions ? { removedActions: saved.removedActions } : {}),
+            ...(saved.workNotes ? {workNotes:saved.workNotes} : {}),
+            ...(saved.gallery ? {gallery:saved.gallery} : {}),
             ...(saved.deliveries ? {deliveries: saved.deliveries} : {}),
             ...(saved.goalEvents ? { goalEvents: saved.goalEvents } : {}),
             ...(saved.helperProfiles
@@ -1143,6 +1237,8 @@ export function storage(dir, clock = Date.now) {
       );
       // Routing metadata is server-owned. The user controls only read state and preferences.
       const storedPrefs = JSON.parse(u.prefs);
+      if (prefs.procedureDrafts === undefined && storedPrefs.procedureDrafts)
+        prefs.procedureDrafts=storedPrefs.procedureDrafts;
       if (prefs.avatar === undefined && storedPrefs.avatar)
         prefs.avatar = storedPrefs.avatar;
       if (storedPrefs.notices) prefs.notices = storedPrefs.notices;
@@ -1157,7 +1253,7 @@ export function storage(dir, clock = Date.now) {
       pruneInbox(prefs, content, u);
       prunePins(prefs, content);
       const directory = sql
-        .prepare("SELECT id,role FROM users ORDER BY slot")
+        .prepare("SELECT id,role,username FROM users ORDER BY slot")
         .all();
       const members = directory.length;
       check(
@@ -1189,6 +1285,17 @@ export function storage(dir, clock = Date.now) {
       const priorTasks = new Map(old?.tasks.map(t => [t.id, t]));
       for (const task of content.tasks) {
         const prior = priorTasks.get(task.id);
+        const before = prior?.agentNotices ?? [];
+        const after = task.agentNotices ?? [];
+        if (!equal(before, after)) {
+          const notice = after.at(-1);
+          check(prior && !task.bin && task.p === prior.p && notice?.project === task.p &&
+            !old.archived?.includes(task.p) && !content.archived?.includes(task.p) &&
+            after.length === before.length + 1 && equal(before,after.slice(0,-1)) &&
+            !before.some(item => item.ref === notice.ref) && u.role === "owner" &&
+            queue?.attemptStatus?.(task.id,notice.ref) === notice.status,
+            "Check the project and the selected agent session before sharing its status.",409);
+        }
         if (["Approved", "Changes requested"].includes(task.decision) && prior?.decision === task.decision &&
             ((prior.s === 3 && task.s !== 3) ||
               (task.s !== 3 && !equal(reviewEvidence(prior), reviewEvidence(task)))))
@@ -1199,8 +1306,17 @@ export function storage(dir, clock = Date.now) {
         "Manage recurring work from Settings.",
         403,
       );
-      const deliveryIssue=deliveryError(old,content,directory,u.id);
+      const deliveryIssue=noteError(old,content,directory,u.id,digest)||galleryError(old,content,directory,u.id)||deliveryError(old,content,directory,u.id);
       check(!deliveryIssue,deliveryIssue);
+      if(old && (privateRounds || existsSync(join(dir,"private-reviews.sqlite")))) {
+        const required=new Set(content.tasks.filter(t=>t.s===3&&priorTasks.get(t.id)?.s!==3).map(t=>t.id));
+        const event=content.deliveries?.[old.deliveries?.length??0];
+        if(event && ["preview","approve","confirm","sent"].includes(event.kind)){
+          const plan=content.deliveries.find(row=>row.id===event.delivery);
+          for(const item of plan.items) required.add(item.id);
+        }
+        for(const t of content.tasks) if(required.has(t.id)) rounds().checkCompletion(content,t,directory);
+      }
       const goalIssue = goalError(old, content, u.id);
       check(!goalIssue, goalIssue);
       const added = content.goalEvents?.[old?.goalEvents?.length ?? 0];
@@ -1212,6 +1328,18 @@ export function storage(dir, clock = Date.now) {
         );
       const gateIssue = gateError(old, content, directory, u);
       check(!gateIssue, gateIssue);
+      const previousWorkflows = old?.workflows ?? [];
+      const nextWorkflows = content.workflows ?? [];
+      if (!equal(previousWorkflows, nextWorkflows)) {
+        check(!["viewer", "reviewer"].includes(u.role), "Workflow editing is unavailable.", 403);
+        check(new Set(nextWorkflows.map(workflow => workflow.id)).size === nextWorkflows.length,
+          "Workflow identifiers must be unique.");
+        for (const previous of previousWorkflows) {
+          const next = nextWorkflows.find(workflow => workflow.id === previous.id);
+          check(next && equal(previous.editions, next.editions.slice(0, previous.editions.length)),
+            "Workflow editions changed. Reload and try again.", 409);
+        }
+      }
       const versionError = playbookError(old, content, u.id, u.slot);
       check(!versionError, versionError);
       const issueError = importError(old, content);
@@ -1258,7 +1386,8 @@ export function storage(dir, clock = Date.now) {
         (prefs.avatar ?? null) !== (storedPrefs.avatar ?? null);
       if (json !== state.data || profileChanged) {
         if (u.role === "reviewer") verifyReviewer(old, content, u);
-        verifyHistory(old, content, u, gitChange, directory);
+        verifyHistory(old, content, u, gitChange, directory, workspace,
+          id => get("SELECT 1 FROM room_messages WHERE task=? LIMIT 1",id), initialBriefTask);
         check(
           !old || content.projects.length >= old.projects.length,
           "Archive projects to keep their history.",
@@ -1295,7 +1424,7 @@ export function storage(dir, clock = Date.now) {
     run("UPDATE board SET data=?", JSON.stringify(data));
   }
 
-  function recurring(user, command) {
+  function recurring(user, command, routes = []) {
     return transaction(() => {
       const { data, revision } = board();
       const content = JSON.parse(data);
@@ -1315,7 +1444,7 @@ export function storage(dir, clock = Date.now) {
           "Workspace changed. Refresh and retry.",
           409,
         );
-        const error = configure(content, command, user.slot, clock());
+        const error = configure(content, command, user.slot, clock(), user.role === "owner" ? routes : []);
         if (!error) audit(user.id, "recurrence");
         check(!error, error);
       } else {
@@ -1325,7 +1454,7 @@ export function storage(dir, clock = Date.now) {
           .all();
         const before = content.tasks.length;
         const now = clock();
-        if (!runDue(content, accounts, now)) return false;
+        if (!runDue(content, accounts, now, routes)) return false;
         for (const task of content.tasks.slice(
           0,
           content.tasks.length - before,
@@ -1428,6 +1557,8 @@ export function storage(dir, clock = Date.now) {
       );
     // Preserve the reviewed revision while retiring the current verdict.
     function retireApprovals(id) {
+      if (privateRounds || existsSync(join(dir, "private-reviews.sqlite")))
+        rounds().withdrawAccount(id);
       const member = get("SELECT slot,role,prefs FROM users WHERE id=?", id);
       const { slot } = member;
       const state = board();
@@ -1616,6 +1747,18 @@ export function storage(dir, clock = Date.now) {
     initial,
     lastRestore: () => get("SELECT MAX(at) AS at FROM audit WHERE action='restore' AND actor='operator' AND workspace=?", workspace).at,
     recurring,
+    startStream(events) {return startStream(sql,events);},
+    isOwnEvent(key) {
+      const match = /^(?:event:)?([a-f0-9-]{36})\.[1-9]\d*$/i.exec(key);
+      return !!match && match[1].toLowerCase() === sql.prepare('SELECT epoch FROM stream').get().epoch;
+    },
+    journalPage(stream,board,project,pending,accounts){return journalPage(sql,stream,board,project,pending,accounts);},
+    createdTask(u, revision) {
+      check(u.role==="owner","Owner access required.",403);
+      const rows=sql.prepare("SELECT task FROM journal WHERE actor=? AND revision=? AND created=1 LIMIT 2").all(u.id,revision);
+      check(rows.length===1,"Check the original task receipt.",409);
+      return rows[0].task;
+    },
     migrationReceipt(u, request) {
       check(u.role==="owner","Owner access required.",403);
       const row=get("SELECT revision FROM mutations WHERE actor=? AND request=?",u.id,z.uuid().parse(request));
@@ -1843,8 +1986,31 @@ export function storage(dir, clock = Date.now) {
       check(revoke === undefined, "Browser session unavailable.", 404);
       return list;
     },
+    discussedTasks() {
+      return new Set(sql.prepare("SELECT DISTINCT task FROM room_messages WHERE task IS NOT NULL").all().map(row=>row.task));
+    },
     discussion,
     sessionByHash,
+    exchangeReview(profile, expires, {task,round,reply}) {
+      return transaction(() => {
+        const {revision,data}=board();
+        const shared=JSON.parse(data);
+        activeTask(shared,task);
+        const accounts=sql.prepare("SELECT id,role FROM users ORDER BY slot").all();
+        const principal={workspace,task,round,expires,id:profile.id,identity:profile.identity,
+          role:profile.role,registered:profile};
+        return rounds().exchange({workspace,shared,revision,accounts},principal,task,round,reply);
+      });
+    },
+    reviewRound(u, input, connection) {
+      return transaction(() => {
+        const member=get("SELECT id,role,credential FROM users WHERE slot=?", u.slot);
+        check(member?.id===u.id && member.role===u.role && member.credential===u.credential, "Account changed.",403);
+        const state=read(u);
+        if (input.command !== "inbox") activeTask(state.shared,z.int().nonnegative().parse(input.task));
+        return rounds().handle(state,u.id,input,connection);
+      });
+    },
     taskOperation,
     workspace,
     team,
@@ -1897,6 +2063,12 @@ export function storage(dir, clock = Date.now) {
       }
     },
     read,
+    workflowContext(actor) {
+      return {
+        role: get("SELECT role FROM users WHERE id=?", actor)?.role,
+        board: JSON.parse(board().data),
+      };
+    },
     taskThread(user, thread, id) {
       return this.taskThreads(user, id).includes(thread);
     },
@@ -1917,7 +2089,7 @@ export function storage(dir, clock = Date.now) {
           run("DELETE FROM sessions WHERE key=?", digest(key)),
         );
     },
-    close: () => sql.close(),
+    close: () => { privateRounds?.close(); sql.close(); },
     operatorReset: (username, deliver = (code) => code) =>
       transaction(() => {
         const code = token();

@@ -34,8 +34,8 @@ export function checkMatrix(report, expected, now = Date.now()) {
     assert.match(row.sha256, /^[a-f0-9]{64}$/);
     if (state === 'route-activity')
       assert.deepEqual(
-        row.seeds,
-        seededCases.map(([name]) => name),
+        row.seeds.toSorted(),
+        seededCases.map(([name]) => name).sort(),
         'seeded failures'
       );
   }
@@ -57,17 +57,32 @@ export function decode(file) {
     { timeout: 60000 }
   );
 }
-export async function inventory(root) {
-  const files = execFileSync('git', ['ls-files', '-z', '--', 'README.md', 'docs'], {
+const mediaFile = /\.(mp4|gif|png|webm|jpe?g|webp|mov)$/i;
+// Support destinations, embedded help and CLI examples also change the instructions people see.
+const embeddedGuidance = new Set([
+  '.github/ISSUE_TEMPLATE/config.yml',
+  'standalone/vk.js',
+  ...['app', 'brand', 'brief-editor', 'diagnostics', 'settings'].map(name => 'standalone/public/' + name + '.js'),
+]);
+export function publicationFiles(root) {
+  return execFileSync('git', ['ls-files', '-z'], {
     cwd: root,
     encoding: 'utf8',
   })
     .split('\0')
-    .filter(Boolean);
+    .filter((name) =>
+      /^(docs|site|standalone\/examples)\//.test(name) ||
+      /\.(md|mdx|rst|html|svg|icns|ico)$/i.test(name) || mediaFile.test(name) ||
+      /(^|[/-])license$/i.test(name) || name === 'standalone/example-connection.js' ||
+      embeddedGuidance.has(name)
+    );
+}
+export async function inventory(root) {
+  const files = publicationFiles(root);
   const list = {};
   for (const name of files) {
     const file = await regular(root, name);
-    if (/\.(mp4|gif|png|webm)$/i.test(name)) decode(file);
+    if (mediaFile.test(name)) decode(file);
     list[name] = await fileDigest(file);
   }
   assert.ok(files.includes('docs/v7/demos/github-review.gif'));

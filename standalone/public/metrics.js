@@ -115,3 +115,21 @@ export function metrics(tasks, events, days, now) {
     undated: tasks.filter((t) => t.minutes > (recorded.get(t.id) || 0)),
   };
 }
+
+// The reporting journal has no ledger of charges. Never infer zero from an empty amount.
+export function projectUpdate(result, tasks, days, asOf) {
+  const updated = tasks.filter(t => t.events?.some(event => {
+    const at = Date.parse(event[2]);
+    return at >= days[0].from && at < days.at(-1).to && at <= asOf;
+  }));
+  return {
+    asOf, first:days[0].label, last:days.at(-1).label,
+    open:result.open.length, undated:result.missing.length,
+    groups:[
+      ['Finished in this period', result.rows.flatMap(r=>r.done)],
+      ['Activity in this period', updated],
+      ['Blocked now', result.blocked],
+      ['Waiting for review', result.open.filter(t=>t.s===2)],
+    ].map(([label,items])=>({label,items:items.map(t=>({id:t.id,title:t.title}))})),
+  };
+}

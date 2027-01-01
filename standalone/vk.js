@@ -1,27 +1,33 @@
 #!/usr/bin/env node
 import { main, request, load, startSession } from "./link-client.js";
+import { downloadId } from "./caller-actions.js";
 import { operations } from "./operations.js";
 import { resources } from "./workspace-api.js";
 import pkg from "./package.json" with { type: "json" };
 import { z } from "zod";
 
 const help = `VERITAS 7 · vk
+  rehearse FILE [--confirm KEY]  preview or confirm one offline browser step
+  compare-agents FILE            compare recorded results offline without assigning work
+  extract FILE                   preview local evidence as JSON on stdout
   login USER                     pipe password on stdin
   logout                         revoke and remove session
   list | show ID | read RESOURCE
+  preview-plan ID | apply-plan | undo-plan   pipe versioned JSON for writes
   update ID REVISION VERSION [UUID]   pipe task patch on stdin
   initialize | create | archive | restore | backlog | board | replace
                                  pipe versioned JSON on stdin
   links ID | add/remove ID KIND TARGET REVISION VERSION [UUID]
   assignments ID | assign ID REVISION VERSION PATCH [UUID]
   api                            list routes and resource fields as JSON
-  api NAME [key=value ...]       GET, changes accepts since, cursor and limit
-  api NAME --stdin               POST JSON or pipe a token for agent/summary
+  api NAME [key=value ...]       GET, changes accepts since or cursor and optional limit
+  api NAME --stdin               POST a JSON object
+  api agent/summary --stdin      GET board totals with a raw token on stdin
   operator backup FILE | verify FILE | restore FILE NEW_DIRECTORY
   operator plan-team DIR HOST NAME USER | enroll-team DIR HOST NAME USER ID
   operator reset USER | check-tailnet
   mcp [--tasks] [--assignments]
-Set VERITAS_LINK_SESSION to a new private path outside the checkout.
+For login, set VERITAS_LINK_SESSION to a new private path outside the checkout.
 Use PORT for loopback or VERITAS_TEAM_HOST for a private team hostname.`;
 const print = (value) => console.log(JSON.stringify(value));
 function requireArgs(condition) {
@@ -68,8 +74,15 @@ async function api([name, ...args]) {
   }
   if (["login", "logout"].includes(name))
     throw Error("Use vk login USER or vk logout.");
-  requireArgs(Object.hasOwn(operations.POST, name) && piped);
+  requireArgs((Object.hasOwn(operations.POST, name) || downloadId("/api/" + name)) && piped);
   const body = await input();
+  if (name === "connections/caller" || name.startsWith("connections/caller/v1/") || name === "connections/reviewer" || name === "connections/worker") {
+    const { code, request: payload } = z.strictObject({
+      code: z.string().regex(/^[a-zA-Z0-9_-]{43}$/),
+      request: z.record(z.string(), z.unknown()),
+    }).parse(body);
+    return print((await request(name, payload, undefined, code)).data);
+  }
   if (["setup", "join", "recover"].includes(name))
     return print(await startSession(name, body));
   const auth = await load();
@@ -83,6 +96,32 @@ async function run([command, ...args]) {
   if (!command || ["--help", "help", "-h"].includes(command))
     return console.log(help);
   if (command === "--version") return console.log(pkg.version);
+  if (command === "rehearse") {
+    requireArgs(args.length === 1 || (args.length === 3 && args[1] === "--confirm" && /^[a-f0-9]{64}$/.test(args[2])));
+    const { rehearse } = await import("./browser-rehearsal.js");
+    return print(await rehearse(args[0], args[2]));
+  }
+  if (command === "compare-agents") {
+    requireArgs(args.length === 1 && !!args[0]);
+    const {readFileSync,statSync} = await import("node:fs");
+    const file = statSync(args[0]);
+    if (!file.isFile() || file.size > 1024*1024) throw Error("Choose a JSON file up to 1 MB.");
+    const {compareAgents} = await import("./agent-comparison.js");
+    try { print(compareAgents(JSON.parse(readFileSync(args[0],"utf8")))); }
+    catch (error) { throw Error(error.name==="Error"?error.message:"Check the comparison file against the example."); }
+    return;
+  }
+  if (command === "extract") {
+    requireArgs(args.length === 1 && !!args[0]);
+    const {spawnSync} = await import("node:child_process");
+    const {fileURLToPath} = await import("node:url");
+    const result = spawnSync("python3",["-I",fileURLToPath(new URL("./extract-document.py",import.meta.url)),args[0]],{
+      timeout:12000,encoding:"utf8",maxBuffer:2*1024*1024,
+    });
+    if(result.status!==0) throw Error(result.stderr?.trim()||"Extraction stopped. Check Python 3 and try a smaller file.");
+    process.stdout.write(result.stdout);
+    return;
+  }
   if (command === "operator") {
     const [action, ...rest] = args;
     const counts = {
@@ -106,10 +145,17 @@ async function run([command, ...args]) {
     return;
   }
   if (command === "api") return api(args);
+  if (command === "preview-plan") {
+    requireArgs(args.length === 1 && /^(?:0|[1-9]\d*)$/.test(args[0]) && Number.isSafeInteger(Number(args[0])));
+    const auth = await load();
+    return print((await request("workspace", {action:command,workspace:auth.workspace,task:Number(args[0])},auth)).data);
+  }
   if (
     [
       "read",
       "list",
+      "apply-plan",
+      "undo-plan",
       "initialize",
       "create",
       "replace",

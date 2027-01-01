@@ -28,7 +28,7 @@ try{
     ''
   ].join('\n'),{mode:0o700});
 }catch{
-  console.error("Check Pi 1.10.0, the model configuration and .agents/skills in the detached checkout.");
+  console.error("Check Pi 1.10.0 or 1.12.0, the model configuration and .agents/skills in the detached checkout.");
   process.exit(1);
 }
 JS

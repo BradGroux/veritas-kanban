@@ -1,5 +1,7 @@
 # Join a private VERITAS 7 workspace
 
+The [Rust release plan](v7/rust/README.md) retains private team access and revocation rules. Operators should use the setup commands that match the installed server.
+
 ## Choose where to sign in
 
 On your own computer, choose **Open personal board** to work without an account. Anyone using that browser profile can open the board. To keep local work behind a password, create a workspace on the host instead. Its first account is the local owner. When remote sign-in is disabled, open the local address on the host computer.
@@ -8,7 +10,7 @@ A team uses its own server and accounts. A local owner needs a separate invitati
 
 ## Invite a person
 
-An owner or admin verifies the recipient and chooses **Settings → People → New invitation** on the enrolled team server. Reserve a unique username and select Member, Reviewer or Read-only. Send the private address, username and single-use code directly to the recipient. The invitation expires after 24 hours. Replace a lost code or revoke an unused invitation. Never include codes in a support ticket.
+An owner or admin verifies the recipient and chooses **Settings → People → New invitation** on the enrolled team server. For a new account, reserve a unique username and select Member, Reviewer or Read-only. For an existing account, use the current username and role. Owners and admins cannot receive these invitations. Select **I verified this recipient** and choose **Create invitation**. Send the private address, username and single-use code directly to the recipient. The invitation expires after 24 hours. Replace a lost code or revoke an unused invitation. Never include codes in a support ticket.
 
 Before confirming verification, contact the recipient through a channel you already trust and confirm the username and role. For a new member, the invitation reserves the username. They choose a password during acceptance, before their first sign-in. For an existing member, confirm their current username and have them enter their current password when accepting. This keeps their identity and role. If you remove a member, their outstanding invitation cannot restore access.
 
@@ -16,14 +18,14 @@ Before confirming verification, contact the recipient through a channel you alre
 
 1. Connect to the approved Tailscale network. Confirm the exact private hostname with the operator.
 2. On Mac use **File → Connect to Team** (⇧⌘K) and enter the hostname alone. In a browser open the supplied HTTPS URL. Check the host before entering anything.
-3. Choose **Join workspace**. Enter the reserved username, code, display name and a new password. Save the recovery key offline. Existing members use their current login. Sign in and verify the workspace name and role.
+3. Choose **Join workspace**. Enter your display name, username and invitation code. For a new account, enter a password of at least 12 characters twice and save the recovery key offline. For an existing account, enter your current password twice. Your existing name and role stay the same. Sign in and verify the workspace name and role.
 4. Ask a teammate to create a test task. Confirm both clients show the same task and appropriate controls. A personal board stays separate.
 
 ## End a browser session
 
-Use **Settings → Access → Browser sessions** to end a selected session. Use **Sign out** for the current one. Closing a window can leave you signed in. Changing your password gives the current browser a new session and ends the old ones. Revoke API tokens separately.
+Use **Settings → Access → Browser sessions** to end a selected session. Use **Sign out** for the current one. Closing a window can leave you signed in. Changing your password gives the current browser a new session and ends the old ones. It also invalidates agent tokens you issued. Signing out alone leaves those tokens active.
 
-Browser sessions authorize live updates. An expired or revoked session stops receiving updates. After a role change the browser reconnects with its new permissions. Removing a member disables sign-in and ends access across browsers. There is no separate temporary suspension control. Agent API tokens authorize HTTP requests only and cannot subscribe to live updates.
+Browser sessions authorize live updates. An expired or revoked session stops receiving updates. After a role change the browser reconnects with its new permissions. Removing a member disables sign-in and ends access across browsers. There is no separate temporary suspension control. Agent API tokens can only read board totals over HTTP. They expire after 30 days and cannot subscribe to live updates.
 
 ## Know which access to revoke
 

@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "name": "Launch planner",
+  "actions": ["task.create", "task.update", "workflow.start", "events.read"]
+}

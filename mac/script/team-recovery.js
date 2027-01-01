@@ -27,6 +27,9 @@ try {
   if (step === 0) {
     check(db.projects[0] === 'Launch recovery rehearsal' && db.tasks.length === 500, 'Fixture');
     await wait(() => live?.readyState === 1 && !saving && !queued, 'Initial connection');
+    if (!!isDark(db) !== dark) action('theme');
+    await wait(() => !saving && !queued, 'Appearance save');
+    check(!failed && document.body.classList.contains('dark') === dark, 'Workspace appearance');
     q('.switch-workspace').click();
     const picker = q('dialog[open][aria-label="Switch workspace"]');
     check(picker?.querySelector('a.mac-personal')?.href === 'https://personal.veritas.invalid/?personal', 'Mac board route');
@@ -64,6 +67,15 @@ try {
     await wait(() => task()?.id === 2 && input() && chatTask === 2, 'Second room');
     check(input().value === '', 'Leaked draft');
     draft('Check deployment');
+    const earlier = () => q('[data-a=olderMessages]');
+    await wait(() => earlier() && !roomView.loading, 'Earlier messages button');
+    check(document.querySelectorAll('.chat-log article').length === 50, 'Initial page');
+    // Request history during a real refresh, before its response can arrive.
+    loadRoom(roomView);
+    earlier().click();
+    await wait(() => document.querySelectorAll('.chat-log article').length === 51, 'Queued history');
+    check(q('.chat-log article p').textContent === 'Deployment update 0', 'Oldest update');
+    check(input().value === 'Check deployment', 'Draft after history');
     action('adjacent:' + (1 - direction));
     await wait(() => task()?.id === 1 && input() && chatTask === 1, 'First room');
     check(input().value === 'Confirm release timing', 'Lost draft');

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "goal": "Create a task for the launch schedule",
+  "audience": "Launch coordinators",
+  "environment": "local",
+  "start": "project",
+  "fixture": "example",
+  "width": 1280,
+  "height": 800,
+  "steps": [
+    {
+      "control": "New task",
+      "expected": "Create task",
+      "caption": "Choose New task in the project header."
+    },
+    {
+      "control": "Task title",
+      "input": "title",
+      "expected": "Launch schedule",
+      "caption": "Enter Launch schedule as the title."
+    },
+    {
+      "control": "Create task",
+      "expected": "Add subtask",
+      "caption": "Create the task. You can now add subtasks for each launch date."
+    }
+  ]
+}

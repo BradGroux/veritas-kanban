@@ -42,14 +42,38 @@ enum Address {
 }
 
 @MainActor
-final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate,
-  WKDownloadDelegate
-{
+final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+  private lazy var files = WorkspaceFiles { [weak self] in
+    self?.review.fileSaveFailed()
+  }
   let codingTask = CodingTask()
   let personalAgent = PersonalAgent()
   let review = WorkspaceReview()
   let web: WKWebView
   let address: URL
+  // Use the same click path as the sidebar so draft and permission checks still run.
+  // Compact boards omit Library and Reports. Task detail omits the New task button.
+  func boardCommand(_ action: String) {
+    guard review.section == nil, !erasing else { return }
+    web.callAsyncJavaScript("""
+      const root = document.getElementById('app');
+      if (!root?.querySelector('main header') || document.querySelector('dialog[open]')) return;
+      if (document.querySelector('.screen [data-form^="create:"]') && key === 'new') {
+        document.querySelector('.screen [name=title]')?.focus();
+        return;
+      }
+      const scope = key === 'new' ? 'main header' : 'aside';
+      const target = root.querySelector(scope + ' [data-a="' + key + '"]');
+      if (target) { target.click(); return; }
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.hidden = true;
+      trigger.dataset.a = key;
+      root.append(trigger);
+      try { trigger.click(); } finally { trigger.remove(); }
+      """, arguments: ["key": action], in: nil, in: .page, completionHandler: nil)
+  }
+
   var localPort: Int? {
     address.host == "127.0.0.1" ? address.port : nil
   }
@@ -64,7 +88,11 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   }
   @Published var enteredHost = ""
   private var signOutRetry: Task<Void, Never>?
-  @Published var failure: String?
+  @Published var failure: String? {
+    didSet {
+      if failure != nil { endPage(clearSessionKey: false) }
+    }
+  }
   var confirmingErase: Bool {
     get { review.section == .backup }
     set { review.toggle(.backup, newValue) }
@@ -74,8 +102,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
 
   func erasePersonalBoard() async {
     guard address == Address.personal, !erasing else { return }
-    codingTask.cancel()
-    personalAgent.reset(clearSessionKey: true)
+    endPage(clearSessionKey: true)
     erasing = true
     defer { erasing = false }
     // Close the old page and its IndexedDB connection before clearing storage.
@@ -345,13 +372,18 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
               panel.innerHTML = codingControls(db.tasks[0], false);
               const menu = panel.querySelector("#coding-provider");
               const options = Array.from(menu.options, option => option.value);
-              // Build 7 also offered Claude Code. Only the previous client may include it.
-              const profiles = previous ? options.filter(id => id !== "claude-code") : options;
-              if (!session.personal || profiles.length !== supported.length ||
-                  new Set(options).size !== options.length || !supported.every(id => profiles.includes(id)) ||
+              // Compare only providers available to the previous build.
+              const shared = id => !["claude-code", "pi-cli", "antigravity"].includes(id);
+              const profiles = options.filter(shared);
+              const expected = previous ? supported.filter(shared) : supported;
+              const actual = previous ? profiles : options;
+              if (!session.personal || actual.length !== expected.length ||
+                  new Set(options).size !== options.length || !expected.every(id => actual.includes(id)) ||
                   !chatProviders().includes("OpenAI") || codingJob)
                 return null;
-              return JSON.stringify([profiles, menu.value, chatProviders(), preferredAgent(),
+              const chats = chatProviders();
+              if (!previous && !chats.includes("ChatGPT via Codex")) return null;
+              return JSON.stringify([profiles, menu.value, chats.filter(name => !["ChatGPT via Codex", "Google Antigravity"].includes(name)), preferredAgent(),
                 db.defaultAgent, db.tasks[0].executor]);
               """
             var oldRouting: String?
@@ -421,7 +453,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                   let checked = try? await web.callAsyncJavaScript(
                     """
                     const file = await browserBoard.backup(session);
-                    const plan = await browserBoard.preview(new Blob([JSON.stringify(file)]),session);
+                    const plan = await browserBoard.preview(file.blob ?? new Blob([JSON.stringify(file)]),session);
                     return plan.tasks === 1 && plan.changes > 0;
                     """, arguments: [:], in: nil, contentWorld: .page)
                   guard checked as? Bool == true else {
@@ -605,23 +637,40 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
 
   private func deliverTaskURL(_ url: URL) async -> Bool {
     guard let fragment = Address.taskFragment(url) else { return false }
-    let result = try? await web.callAsyncJavaScript(
-      """
-      if (typeof openTaskLink !== "function" || !document.querySelector("header") ||
-          document.querySelector(".screen, dialog[open]") || saving || queued || failed) return false;
-      if (location.hash === fragment) openTaskLink();
-      else location.hash = fragment;
-      return true;
-      """, arguments: ["fragment": fragment], in: nil, contentWorld: .page)
-    return result as? Bool == true
+    do {
+      let result = try await web.callAsyncJavaScript(
+        """
+        if (typeof openTaskLink !== "function") return "link handler missing";
+        if (!document.querySelector("header")) return "board header missing";
+        if (document.querySelector(".screen, dialog[open]")) return "editor open";
+        if (failed) return "save failed";
+        if (saving || queued) return "save pending";
+        if (location.hash === fragment) openTaskLink();
+        else location.hash = fragment;
+        return true;
+        """, arguments: ["fragment": fragment], in: nil, contentWorld: .page)
+      if Rehearsal.active, let reason = result as? String {
+        print("Task link blocked:", reason)
+      }
+      return result as? Bool == true
+    } catch {
+      if Rehearsal.active { print("Task link dispatch error", (error as NSError).code) }
+      return false
+    }
+  }
+
+  // A send decision belongs to the page that requested it. Only a reload
+  // or recovery in the same window may keep an unsaved key.
+  func endPage(clearSessionKey: Bool) {
+    signOutRetry?.cancel()
+    signOutRetry = nil
+    codingTask.cancel()
+    personalAgent.reset(clearSessionKey: clearSessionKey)
   }
 
   func load() {
-    signOutRetry?.cancel()
-    signOutRetry = nil
+    endPage(clearSessionKey: false)
     failure = nil
-    codingTask.cancel()
-    personalAgent.reset(clearSessionKey: false)
     let request = URLRequest(url: address)
     if address == Address.personal {
       guard let path = Bundle.main.url(forResource: "Personal", withExtension: "html"),
@@ -684,24 +733,14 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   func webView(
     _ view: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload
   ) {
-    download.delegate = self
-  }
-  func download(
-    _ download: WKDownload, decideDestinationUsing response: URLResponse,
-    suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void
-  ) {
-    let panel = NSSavePanel()
-    panel.nameFieldStringValue = (suggestedFilename as NSString).lastPathComponent
-    panel.begin { result in completionHandler(result == .OK ? panel.url : nil) }
+    download.delegate = files
   }
   func webView(
     _ view: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
     initiatedByFrame frame: WKFrameInfo,
     completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void
   ) {
-    let panel = NSOpenPanel()
-    panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-    panel.begin { result in completionHandler(result == .OK ? panel.urls : nil) }
+    files.open(parameters, completion: completionHandler)
   }
   func webView(
     _ view: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
@@ -742,7 +781,6 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     signOutRetry = nil
   }
   func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
-    codingTask.cancel()
     failure = "The workspace closed unexpectedly. Reopen it to recover saved work."
   }
 }
@@ -751,42 +789,6 @@ struct ClientView: NSViewRepresentable {
   let web: WKWebView
   func makeNSView(context: Context) -> WKWebView { web }
   func updateNSView(_ view: WKWebView, context: Context) {}
-}
-
-struct HelpPage: NSViewRepresentable {
-  let name: String
-  func makeNSView(context: Context) -> WKWebView {
-    let config = WKWebViewConfiguration()
-    config.websiteDataStore = .nonPersistent()
-    config.defaultWebpagePreferences.allowsContentJavaScript = false
-    let view = WKWebView(frame: .zero, configuration: config)
-    view.navigationDelegate = context.coordinator
-    if let url = Bundle.main.url(forResource: name, withExtension: "html", subdirectory: "Help") {
-      view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
-    } else {
-      view.loadHTMLString(
-        "<p>Get support in <a href='https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a'>GitHub Q&amp;A</a>.</p>",
-        baseURL: nil)
-    }
-    return view
-  }
-  func updateNSView(_ view: WKWebView, context: Context) {}
-  func makeCoordinator() -> Coordinator { Coordinator() }
-  final class Coordinator: NSObject, WKNavigationDelegate {
-    func webView(
-      _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-      decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
-    ) {
-      if action.navigationType == .linkActivated, let url = action.request.url,
-        url.scheme == "mailto" || url.absoluteString == "https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a"
-      {
-        decisionHandler(.cancel)
-        NSWorkspace.shared.open(url)
-      } else {
-        decisionHandler(.allow)
-      }
-    }
-  }
 }
 
 struct ActiveWorkspace: FocusedValueKey {
@@ -804,7 +806,7 @@ struct BoardCommands: Commands {
   var body: some Commands {
     CommandGroup(replacing: .newItem) {
       Button("New Task") {
-        workspace?.web.evaluateJavaScript("document.querySelector('header [data-a=new]')?.click()")
+        workspace?.boardCommand("new")
       }.keyboardShortcut("n").disabled(workspace == nil)
       Button("Open Task Link…") {
         workspace?.taskLink = ""
@@ -846,8 +848,7 @@ struct BoardCommands: Commands {
       ForEach(["My Work", "Inbox", "Library", "Reports", "Settings"], id: \.self) { title in
         Button(title) {
           let action = title == "My Work" ? "mine" : title.lowercased()
-          workspace?.web.evaluateJavaScript(
-            "document.querySelector('aside [data-a=\(action)]')?.click()")
+          workspace?.boardCommand("go:" + action)
         }.disabled(workspace == nil)
       }
       Divider()
@@ -925,15 +926,21 @@ struct Board: View {
         workspace.connectingLocal = true
       } label: {
         Label("Connect to local server", systemImage: "desktopcomputer")
+          .foregroundStyle(Color(nsColor: .labelColor))
       }
       .help("Open a local VERITAS server and its AI agents")
       Button {
         workspace.connecting = true
       } label: {
         Label("Connect to team", systemImage: "network")
+          .foregroundStyle(Color(nsColor: .labelColor))
       }
       .help("Connect to a Tailscale workspace")
 
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
+      guard let window = note.object as? NSWindow, window === workspace.web.window else { return }
+      workspace.endPage(clearSessionKey: true)
     }
     .onReceive(NotificationCenter.default.publisher(for: .showPersonal, object: workspace)) { _ in
       openWindow(id: "personal")

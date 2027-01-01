@@ -1,6 +1,9 @@
+import {preservePersonalHistory} from "./plan-apply.js";
+import {noteError,images,imageKey} from './work-notes.js';
+import {galleryError} from './collection.js';
 import { validProjectColors } from "./project-icons.js";
 import {deliveryError} from "./deliveries.js";
-import { recovery } from "./personal-backup.js";
+import { recovery, resumeRecordingCleanup } from "./personal-backup.js";
 import { proposed as settingsUpdate } from "./transfer.js";
 import { gateError } from "./gates.js";
 import { goalError } from "./goals.js";
@@ -22,6 +25,7 @@ export async function openPersonal() {
     request.onerror = () => reject(request.error);
     request.onsuccess = () => resolve(request.result);
   });
+  await resumeRecordingCleanup(storage).catch(() => {}); // Retry on the next restore without blocking board access.
   const channel = new BroadcastChannel("veritas-personal");
   storage.onversionchange = () => storage.close();
   async function api(path, update) {
@@ -49,6 +53,9 @@ export async function openPersonal() {
       const bytes = new TextEncoder().encode(JSON.stringify([path, update]));
       signature = await crypto.subtle.digest("SHA-256", bytes);
     }
+    const lastNote=update?.data?.workNotes?.at(-1);
+    const file=lastNote?.kind==="mark" && images(update.data.tasks.find(t=>t.id===lastNote.task)??{})[lastNote.index];
+    const keyForFile=file && await imageKey(file.bytes);
     if(path==="migration-receipt") {
       const table=storage.transaction("board").objectStore("board");
       const receipt=table.get([update.workspace,update.mutation]);
@@ -235,10 +242,20 @@ export async function openPersonal() {
           } else {
             const { people, accounts, invites, ...data } = update.data;
             content = data;
+            const schedules = state.shared?.recurring;
+            if (content.recurring === undefined && schedules) content.recurring = schedules;
+            else if (JSON.stringify(content.recurring ?? []) !== JSON.stringify(schedules ?? [])) {
+              reject(Error("Manage recurring work from Settings."));
+              tx.abort();
+              return;
+            }
             state.accounts[0].name = update.name;
           }
           const error =
+            (path==="save" && preservePersonalHistory(state.shared, content)) ||
             (!validProjectColors(content) && "Choose a project color from the palette.") ||
+            noteError(state.shared,content,state.accounts,state.accounts[0].id,bytes=>bytes===file?.bytes?keyForFile:null) ||
+            galleryError(state.shared,content,state.accounts,state.accounts[0].id) ||
             deliveryError(state.shared,content,state.accounts,state.accounts[0].id) ||
             goalError(state.shared, content, state.accounts[0].id) ||
             (content.goalEvents?.[state.shared?.goalEvents?.length ?? 0]?.run &&

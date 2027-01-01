@@ -5,15 +5,21 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { inspect } from './inspect-signed.mjs';
 
-const [channel, app, revision] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const [channel, app, revision, number] = args;
 let binary;
-if (channel === 'debug' && !app && !revision) {
+let verifyInstall;
+if (channel === 'debug' && args.length === 1) {
   binary = fileURLToPath(new URL('../dist/VERITAS.app/Contents/MacOS/VeritasMac', import.meta.url));
 } else {
-  assert.ok(['direct', 'testflight'].includes(channel) && app);
+  assert.ok(['direct', 'testflight'].includes(channel) && app && args.length === 4);
+  const build = Number(number);
+  assert.ok(Number.isSafeInteger(build) && build > 0);
   assert.match(revision ?? '', /^[a-f0-9]{40}$/);
   const signed = inspect(app, channel === 'testflight');
   assert.equal(signed.commit, revision);
+  assert.equal(signed.build, build);
+  verifyInstall = () => assert.deepEqual(inspect(app, channel === 'testflight'), signed);
   const source = fileURLToPath(new URL('..', import.meta.url));
   assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: source, encoding: 'utf8' }).trim(), revision);
   binary = signed.binary;
@@ -43,4 +49,5 @@ try {
   run('empty');
 } finally {
   run('cleanup');
+  verifyInstall?.();
 }

@@ -84,6 +84,7 @@ test("History and change cursors share committed writes through retries, rollbac
   assert.deepEqual(empty.events, []);
   assert.deepEqual((await call("changes?cursor=" + empty.cursor)).events, []);
   const first = await call("changes?limit=1");
+  assert.deepEqual(Object.keys(first).sort(), ["cursor", "events", "more", "workspace"]);
   assert(first.more);
   const cursor = first.cursor;
   const last = await call("changes?cursor=" + cursor);
@@ -102,6 +103,10 @@ test("History and change cursors share committed writes through retries, rollbac
     "if-none-match": res.headers.get("etag"),
   });
   await call("changes?cursor=unknown", null, 410);
+  await call("changes?cursor=latest", null, 410);
+  await call("changes?cursor=" + cursor + "&since=1", null, 400);
+  await call("changes?limit=1&limit=2", null, 400);
+  await call("changes?limit=201", null, 400);
   await call("changes?limit=0", null, 400);
   await call("changes", null, 404, {
     "x-veritas-workspace": crypto.randomUUID(),
@@ -168,7 +173,7 @@ async function create(page, title) {
 async function edit(page, title) {
   await page.click("article h1");
   await page.fill("[name=title]", title);
-  await page.click("[data-form=edit] .primary");
+  await page.click("#actions .primary");
   await synced(page);
 }
 async function shot(page, label) {
@@ -277,7 +282,7 @@ test("Two tabs compare repeated conflicts and refuse a stale restore", async (t)
   await b.click("article h1");
   await b.fill("[name=title]", "My draft");
   await edit(a, "First intervening change");
-  await b.click("[data-form=edit] .primary");
+  await b.click("#actions .primary");
   await b.waitForSelector("dialog .field-value");
   assert.match(await b.innerText("dialog"), /First intervening change/);
   await a.selectOption("[data-change=owner]", "0");
@@ -328,7 +333,7 @@ test("A lost save response can be retried without recording another edit", async
   });
   await page.click("article h1");
   await page.fill("[name=title]", "After retry");
-  await page.click("[data-form=edit] .primary");
+  await page.click("#actions .primary");
   await page.click('dialog button:text("Retry")');
   await synced(page);
   await page.reload();
@@ -606,7 +611,8 @@ test("Review competing fields independently and preserve the other writer's titl
   b.setDefaultTimeout(6000);
   await b.goto(server.url);
   await b.click('[data-a="open:1"]');
-  await b.click("article h1");
+  await b.click("[data-a=more]");
+  await b.click('[data-a="edit:both"]');
   await b.fill("[name=title]", "Local title");
   await b.fill("[data-form=edit] textarea", "Local description");
   await edit(a, "Shared title");
@@ -624,7 +630,7 @@ test("Review competing fields independently and preserve the other writer's titl
   await a.click('[data-a="more"]');
   await a.click('[data-a="archive"]');
   await synced(a);
-  await b.click("[data-form=edit] .primary");
+  await b.click("#actions .primary");
   await b.waitForSelector('dialog :text("no longer active")');
   assert.equal(await b.locator("dialog .primary").count(), 0);
   assert.equal(await b.evaluate(() => draftShelf.records().length), 1);
@@ -662,7 +668,18 @@ test("Every journal field produces an ordered value-free change event", async (t
   for (const value of privateValues) {
     for (const field of names) {
       const next = structuredClone(board);
-      if (field === "goalResult")
+      if (field === "agentStatus")
+        (next.tasks[0].agentNotices ??= []).push({status:"failed",ref:value});
+      else if (field === "briefSubmission")
+        (next.tasks[0].briefs ??= []).push({kind:"submit",edition:1,reason:value});
+      else if (field === "galleryEntry")
+        (next.gallery ??= []).push({actor, task: 1, project: next.tasks[0].p, audience: value});
+      else if (field === "newlyBlocked") {
+        // Each fixture begins with a clear blocker. The reason stays private.
+        delete board.tasks[0].block;
+        next.tasks[0].block = value + " start";
+      }
+      else if (field === "goalResult")
         next.goalEvents.push({ kind: "record", task: 1, actor, outcome: "Passed", note: value });
       else if (field === "delivery") {
         const id = String(expected.length);
@@ -670,7 +687,7 @@ test("Every journal field produces an ordered value-free change event", async (t
       } else next.tasks[0][field] = value;
       const seq = expected.length + 1;
       record(sql, board, next, { id: actor }, seq, at);
-      expected.push({ seq, revision: seq, task: 1, actor, at, kind: "updated", fields: [field] });
+      expected.push({ seq, revision: seq, task: 1, actor, at, kind: "updated", fields: field === "newlyBlocked" ? ["block",field] : [field] });
       board = next;
     }
   }
@@ -682,6 +699,9 @@ test("Every journal field produces an ordered value-free change event", async (t
   for (const row of rows) {
     for (const [field, pair] of Object.entries(row.delta)) {
       if (field === "goalResult") assert.match(pair[1], /^#\d+ · Passed$/);
+      else if (field === "agentStatus") assert.deepEqual(pair,[null,"failed"]);
+      else if (field === "galleryEntry") assert.deepEqual(pair,[null, Math.ceil(row.seq / names.length)]);
+      else if (field === "newlyBlocked" || field === "briefSubmission") assert.deepEqual(pair,[null,1]);
       else if (field === "delivery") assert.deepEqual(pair, [null, "preview"]);
       else assert.deepEqual(pair, [field === "priority" && row.seq <= names.length ? 2 : null, null]);
     }

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { attachSelected, planMigration } from "../public/migrate.js";
+import { attachSelected, planMigration, reconciliation } from "../public/migrate.js";
 import { start, signup, synced, openBoard } from "./support.js";
 import { backupWorkspace, restoreWorkspace, verifyWorkspaceBackup } from "../store.js";
 const board = { projects: ["Private"], types: ["Work"], order: [0], tasks: [] };
@@ -54,11 +54,13 @@ const rows = [
 ];
 const raw = JSON.stringify(rows);
 test("conversion preserves source, records exceptions and rejects collisions or broken dependencies", () => {
-  const { data, tasks, report } = planMigration(board, raw);
+  const plan = planMigration(board, raw);
+  const { data, tasks, report } = plan;
+  assert.deepEqual(reconciliation({...plan, tasksById:new Map(tasks.map(t=>[t.legacyId,t])), selected: new Set()}, "committed", 2).rows[0].dependencies, ["VK-" + tasks[0].links[0].target]);
   assert.equal(board.tasks.length, 0);
   assert.equal(tasks.length, 3);
   assert.equal(report.length, 4);
-  assert.deepEqual(report[0].backupFields, ["assignee", "agent", "attachments", "attempt"]);
+  assert.deepEqual(report[0].backupFields, ["assignee", "agent", "attachments", "attempt", "timeTracking.totalSeconds"]);
   assert.ok(!JSON.stringify(data).includes("EXCLUDED"));
   assert.deepEqual(
     tasks.map((t) => t.bin),
@@ -176,10 +178,10 @@ for (const personal of [true, false])
       }
       await preview();
       await page.waitForSelector("#apply-import:visible");
-      assert.match(
-        await page.innerText("#summary"),
-        /1 of 1 attachments selected.*3 tasks/,
-      );
+      assert.match(await page.innerText("#summary"), /1 of 1 attachment selected · 1 new project · 3 tasks · 1 deleted row skipped/);
+      const previewRow = await page.locator("#rows p").first().innerText();
+      assert.match(previewRow, /Type: bug → bug · Priority: high → High/);
+      assert.match(previewRow, /Tracked time: 121 s → 2 min · 1 s left in the backup only/);
       async function report(phase) {
         const download = page.waitForEvent("download");
         await page.click("#download-map");
@@ -187,7 +189,7 @@ for (const personal of [true, false])
         assert.doesNotMatch(raw, /Reproduced|EXCLUDED|YWJj/);
         const map = JSON.parse(raw);
         assert.equal(map.phase, phase);
-        assert.equal(map.rows.length, 4);
+        checkConversions(map.rows);
         assert.equal(map.rows[0].attachments[0].disposition, "selected");
         assert.deepEqual(map.rows[0].dependencies, ["VK-2"]);
         assert.match(map.rows[3].disposition, /Deleted/);
@@ -524,6 +526,27 @@ for (const personal of [true,false]) test("recover missing migration confirmatio
  assert.equal(await page.evaluate(()=>db.tasks.length),3);
 });
 
+test('migration retry checks each existing task once and stops on either ID conflict', async () => {
+  const { observed } = await import('../public/migration-receipts.js');
+  const record = {
+    destination: 'desk', owner: 'owner', phase: 'unconfirmed', baseRevision: 3, accountVersion: 1,
+    rows: [{ source: 'task_1', target: null }, { source: 'task_2', target: 'VK-2' },
+      { source: 'task_3', target: 'VK-3' }],
+  };
+  let reads = 0;
+  const tasks = [{ get id() { reads++; return 1; }, legacyId: 'task_1' }];
+  const state = {
+    workspace: 'desk', revision: 3, version: 1, slot: 0,
+    accounts: [{ id: 'owner', role: 'owner' }], shared: { tasks },
+  };
+  assert.equal(observed(record, state, null), 'retry');
+  assert.equal(reads, 1);
+  tasks.push({ id: 4, legacyId: 'task_3' });
+  assert.equal(observed(record, state, null), 'review');
+  tasks[1] = { id: 3 };
+  assert.equal(observed(record, state, null), 'review');
+});
+
 test("same-name destination swaps, partial results and changed files stop migration recovery", async()=>{
  const {prepareRecord,observed,retryRecord}=await import("../public/migration-receipts.js");
  const request={mutation:crypto.randomUUID(),revision:3,version:1,name:"Same name",data:{tasks:[{id:1,legacyId:"task_1"}]}};
@@ -544,14 +567,14 @@ test("same-name destination swaps, partial results and changed files stop migrat
  assert.equal(retryRecord([{...record,phase:"stopped"}],changed),undefined);
 });
 
-for (const stop of [false, true])
+for (const dark of [false,true]) for (const stop of [false, true])
   for (const personal of [true, false])
     test(
       (stop
         ? 'stop an interrupted migration before starting over on '
         : 'resume interrupted migration with the same operation on ') +
         (personal ? 'personal' : 'server') +
-        ' board',
+        (dark ? ' board dark' : ' board light'),
       async (t) => {
         const host = await start();
         t.after(() => host.close());
@@ -563,7 +586,11 @@ for (const stop of [false, true])
           await synced(page);
         } else await signup(page, host.url);
         page.setDefaultTimeout(8000);
+
+        await page.evaluate(dark => { if (isDark(db) !== dark) action('theme'); }, dark);
+        await synced(page);
         const open = async () => {
+          await page.waitForSelector(dark ? 'body.dark' : 'body:not(.dark)');
           await page.keyboard.press('Alt+p');
           await page.click('.migrate-start');
         };
@@ -642,6 +669,31 @@ for (const stop of [false, true])
         await open();
         await page.click('#past summary');
         await page.getByText('Check receipt', { exact: true }).click();
+        await page.waitForSelector('[data-end-retry]');
+        async function loseReceipt() {
+          if (personal) {
+            await page.evaluate(() => {
+              const send = browserBoard.api;
+              browserBoard.api = async (path, update) => {
+                if (path === 'migration-receipt') {
+                  browserBoard.api = send;
+                  throw Error('Offline');
+                }
+                return send(path, update);
+              };
+            });
+          } else await page.route('**/api/migration-receipt', (r) => r.abort(), { times: 1 });
+        }
+        const check = page.getByRole('button', { name: 'Check receipt' });
+        for (const action of [check, page.locator('[data-end-retry]')]) {
+          await loseReceipt();
+          await action.click();
+          await page.getByText(/Receipt unavailable|Could not verify the original state/).waitFor();
+          assert.equal(await page.locator('[data-end-retry]').count(), 0);
+          assert.deepEqual(await records(), original);
+          await check.click();
+          await page.waitForSelector('[data-end-retry]');
+        }
         await page.click('[data-end-retry]');
         await page.getByText('Retry stopped.', { exact: false }).waitFor();
         await reload();
@@ -714,6 +766,9 @@ test('backup identity binds every table and refuses incomplete or unrelated inve
     raw, 'owner', {rows:[{source:'source',target:1}]}
   );
   const original = await entry(id);
+  assert.match(original.backup, /Restore unverified/);
+  assert.deepEqual(original.pending, ["Compare imported rows and files", "Verify a separate restore"]);
+  await assert.rejects(identify({}), /complete rehearsal/);
   assert.equal(tables.length,40);
   const reordered = {workspace:'local',inventory:Object.fromEntries(Object.entries(report.inventory).reverse())};
   assert.equal(retryRecord([original],await entry(await identify(reordered))),original);
@@ -766,3 +821,192 @@ test('a tasks-only preview cannot import until the matching private backup repor
   assert.ok(await page.locator('#apply-import').isEnabled());
   assert.equal(await page.evaluate(()=>db.tasks.length),0);
 });
+
+for (const dark of [false, true])
+  test("Migration boundaries before and after save " + dark, async (t) => {
+    const host = await start();
+    t.after(() => host.close());
+    const browser = await browserFor(t);
+    const page = await browser.newPage({
+      colorScheme: dark ? "dark" : "light",
+    });
+    page.setDefaultTimeout(5000);
+    await page.goto(host.url + "/?personal");
+    await page.waitForSelector("header");
+    await synced(page);
+    await page.waitForSelector(dark ? "body.dark" : "body:not(.dark)");
+    await page.evaluate(async () => {
+      const get = IDBObjectStore.prototype.getAll;
+      IDBObjectStore.prototype.getAll = function (...args) {
+        if (this.name === "operations") {
+          IDBObjectStore.prototype.getAll = get;
+          throw Error("Full");
+        }
+        return get.apply(this, args);
+      };
+      const { openImport } = await import("/import-dialog.js");
+      openImport(0, true);
+    });
+    await page.getByText(/Private migration history is unavailable/).waitFor();
+    const file = async (name, text) =>
+      page.setInputFiles(".issue-import [name=" + name + "]", {
+        name: name + ".json",
+        mimeType: "application/json",
+        buffer: Buffer.from(text),
+      });
+    await page.evaluate(() => {
+      const get = Object.getOwnPropertyDescriptor(Blob.prototype, "size").get;
+      Object.defineProperty(File.prototype, "size", {
+        get() {
+          return this.name.startsWith("big") ? 67108865 : get.call(this);
+        },
+      });
+    });
+    const big = (name) =>
+      page.setInputFiles(".issue-import [name=" + name + "]", {
+        name: "big.json",
+        mimeType: "application/json",
+        buffer: Buffer.from("[]"),
+      });
+    await big("file");
+    await page.getByText(/Choose tasks.json up to/).waitFor();
+    await file("file", raw);
+    await page.waitForFunction(
+      () => document.querySelector(".issue-import textarea").value.length,
+    );
+    await big("inventory");
+    await page.click("#preview-import");
+    await page.getByText(/Choose a backup report up to/).waitFor();
+    await file("inventory", "{");
+    await page.click("#preview-import");
+    await page.getByText(/Choose a readable rehearsal/).waitFor();
+    await selectReport(page, raw);
+    async function preview() {
+      if (await page.locator("#preview-import").isHidden())
+        await page.click("#sources summary");
+      await page.click("#preview-import");
+      await page.check("#backup-ready");
+    }
+    for (const [change, expected] of [
+      ["viewer", /Check editing access/],
+      ["member", /Preview again/],
+      ["ending", /Review the destination/],
+    ]) {
+      await preview();
+      const message = await page.evaluate(async (change) => {
+        if (change === "ending") ending = true;
+        else db.accounts[me].role = change;
+        await document.querySelector("#apply-import").onclick();
+        ending = false;
+        db.accounts[me].role = "owner";
+        return document.querySelector(".issue-import [role=alert]").textContent;
+      }, change);
+      assert.match(message, expected);
+      assert.equal(await page.evaluate(() => db.tasks.length), 0);
+    }
+    await preview();
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === "operations") {
+          session.revision++;
+          IDBObjectStore.prototype.put = put;
+        }
+        return put.apply(this, args);
+      };
+    });
+    await page.click("#apply-import");
+    await page
+      .getByText(/Check the migration receipt before continuing/)
+      .waitFor();
+    assert.ok(await page.locator("#apply-import").isHidden());
+    assert.equal(await page.evaluate(() => db.tasks.length), 0);
+    await page.reload();
+    await page.waitForSelector("header");
+    await synced(page);
+    await page.keyboard.press("Alt+p");
+    await page.click(".migrate-start");
+    await selectReport(page, raw);
+    await file("file", raw);
+    await page.waitForFunction(
+      () => document.querySelector(".issue-import textarea").value.length,
+    );
+    await preview();
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === "operations" && args[0].phase === "committed") {
+          session.revision++;
+          throw Error("Storage full");
+        }
+        return put.apply(this, args);
+      };
+    });
+    await page.click("#apply-import");
+    await page.getByText(/Saved. Download the report/).waitFor();
+    await page
+      .locator(".issue-import")
+      .getByText("Done", { exact: true })
+      .waitFor();
+    await page.reload();
+    await page.waitForSelector("header");
+    await synced(page);
+    assert.deepEqual(
+      await page.evaluate(async () => {
+        const { readRecords } = await import("/migration-receipts.js");
+        return [
+          db.tasks.length,
+          (await readRecords(session.workspace, session.accounts[me].id)).map(
+            (r) => r.phase,
+          ),
+        ];
+      }),
+      [3, ["unconfirmed"]],
+    );
+  });
+
+test("partial 6.4 mappings name backup fields without copying private metadata", () => {
+  const source = row(7, {
+    comments: [{ author: "Sam", timestamp: "2026-12-10", text: "Done", id: "EXCLUDED" }],
+    subtasks: [{ title: "Check", completed: true, assignee: "EXCLUDED" }],
+    verificationSteps: [{ description: "Verify", checked: false, note: "EXCLUDED" }],
+    dependencies: { reason: "EXCLUDED" },
+    timeTracking: { totalSeconds: 60, entries: [{ text: "EXCLUDED" }] },
+  });
+  const plan = planMigration(board, JSON.stringify([source]));
+  assert.deepEqual(plan.report[0].backupFields, [
+    "subtasks[0].assignee",
+    "verificationSteps[0].note",
+    "comments[0].id",
+    "dependencies.reason",
+    "timeTracking.entries",
+  ]);
+  assert.equal(plan.tasks[0].minutes, 1);
+  assert.equal(plan.report[0].sourceSeconds, 60);
+  assert.equal(plan.report[0].minutes, 1);
+  assert.equal(plan.report[0].discardedSeconds, 0);
+  for (const [priority, label] of Object.entries({
+    critical: "Urgent", high: "High", medium: "Normal", low: "Low",
+  })) {
+    const input = { ...row(8, { priority }), priority };
+    const mapped = planMigration({ ...board, types: ["Bug"] }, JSON.stringify([input]));
+    const [item] = mapped.report;
+    assert.equal(item.sourceType, "bug");
+    assert.equal(item.type, "Bug");
+    assert.equal(item.sourcePriority, priority);
+    assert.equal(item.priority, label);
+  }
+  assert.doesNotMatch(JSON.stringify([plan.report, plan.data]), /EXCLUDED/);
+});
+
+function checkConversions(rows) {
+  assert.equal(rows.length, 4);
+  const { sourceType, type, sourcePriority, priority, sourceSeconds, minutes, discardedSeconds } = rows[0];
+  assert.deepEqual(
+    [sourceType, type, sourcePriority, priority, sourceSeconds, minutes, discardedSeconds],
+    ["bug", "bug", "high", "High", 121, 2, 1],
+  );
+  assert.equal(rows[1].minutes, 0);
+  assert.equal(rows[1].discardedSeconds, 0);
+  assert.ok(!("minutes" in rows[3]));
+}

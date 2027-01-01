@@ -114,3 +114,14 @@ test("A skipped midnight cannot shift later report days or drop the final date",
   );
   assert.deepEqual(period("2026-09-06", "2026-09-06"), [days[1]]);
 });
+
+import {projectUpdate as report,metrics as summarize,period as dateRange} from '../public/metrics.js';
+test('project update excludes reopened completions, tracks reviewed work and dates',()=>{
+ const days=dateRange('2026-06-01','2026-06-02'),now=days[1].from+500;
+ const tasks=[3,1,2,3].map((s,i)=>({id:i,title:'Work '+i,s,checks:[],events:[[0,'Updated',new Date(now).toISOString()]],block:i===1?'Blocked':''}));
+ const events=[0,1,0].map((task,i)=>({task,at:now-5+i,done:true}));
+ const summary=report(summarize(tasks,events,days,now),tasks,days,now);
+ assert.equal(summary.open,2);
+ assert.equal(summary.undated,1);
+ assert.deepEqual(summary.groups.map(g=>g.items.map(t=>t.id)),[[0],[0,1,2,3],[1],[2]]);
+});

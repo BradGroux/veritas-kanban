@@ -1,0 +1,138 @@
+[
+  {
+    "profile": {
+      "provider": "Fixture A",
+      "version": "1",
+      "model": "example",
+      "identity": "A",
+      "path": "offline",
+      "settings": "default"
+    },
+    "kind": "fixture",
+    "edition": 1,
+    "results": [
+      {
+        "profile": {
+          "provider": "Fixture A",
+          "version": "1",
+          "model": "example",
+          "identity": "A",
+          "path": "offline",
+          "settings": "default"
+        },
+        "attempt": "609ff95d-0d0c-4dad-83ba-26efb8dd8eba",
+        "input": "Budget 80 USD. Spent 23 USD. Return only the remaining amount in USD.",
+        "output": "57 USD",
+        "timeMs": 20,
+        "actualCents": 0,
+        "estimateCents": 0,
+        "interventions": 0,
+        "uncertainty": "Fictional example. No provider was called."
+      },
+      {
+        "profile": {
+          "provider": "Fixture A",
+          "version": "1",
+          "model": "example",
+          "identity": "A",
+          "path": "offline",
+          "settings": "default"
+        },
+        "attempt": "25df2534-8513-41d7-8a29-bc4b158e7d5c",
+        "input": "Rewrite \"Approval was granted by Jo.\" in active voice. Keep the verb and noun.",
+        "output": "Jo granted approval.",
+        "timeMs": 21,
+        "actualCents": 0,
+        "estimateCents": 0,
+        "interventions": 0,
+        "uncertainty": "Fictional example. No provider was called."
+      },
+      {
+        "profile": {
+          "provider": "Fixture A",
+          "version": "1",
+          "model": "example",
+          "identity": "A",
+          "path": "offline",
+          "settings": "default"
+        },
+        "attempt": "5dd455fc-c73e-41da-bc9d-cd408e1831df",
+        "input": "Return only the JavaScript expression for the product of price and count in that order.",
+        "output": "price * count",
+        "timeMs": 22,
+        "actualCents": 0,
+        "estimateCents": 0,
+        "interventions": 0,
+        "uncertainty": "Fictional example. No provider was called."
+      }
+    ]
+  },
+  {
+    "profile": {
+      "provider": "Fixture B",
+      "version": "1",
+      "model": "example",
+      "identity": "B",
+      "path": "offline",
+      "settings": "default"
+    },
+    "kind": "fixture",
+    "edition": 1,
+    "results": [
+      {
+        "profile": {
+          "provider": "Fixture B",
+          "version": "1",
+          "model": "example",
+          "identity": "B",
+          "path": "offline",
+          "settings": "default"
+        },
+        "attempt": "48970751-57ec-4952-9b04-956fac96d6b2",
+        "input": "Budget 80 USD. Spent 23 USD. Return only the remaining amount in USD.",
+        "output": "57 USD",
+        "timeMs": 20,
+        "actualCents": null,
+        "estimateCents": 0,
+        "interventions": 0,
+        "uncertainty": "Fictional example. No provider was called."
+      },
+      {
+        "profile": {
+          "provider": "Fixture B",
+          "version": "1",
+          "model": "example",
+          "identity": "B",
+          "path": "offline",
+          "settings": "default"
+        },
+        "attempt": "c0333e0c-184b-4eda-838f-cacb9c40527e",
+        "input": "Rewrite \"Approval was granted by Jo.\" in active voice. Keep the verb and noun.",
+        "output": "Jo approved.",
+        "timeMs": 21,
+        "actualCents": null,
+        "estimateCents": 0,
+        "interventions": 0,
+        "uncertainty": "Fictional example. No provider was called."
+      },
+      {
+        "profile": {
+          "provider": "Fixture B",
+          "version": "1",
+          "model": "example",
+          "identity": "B",
+          "path": "offline",
+          "settings": "default"
+        },
+        "attempt": "f1a657d9-ab3c-4141-b74f-73dc3745b1ad",
+        "input": "Return only the JavaScript expression for the product of price and count in that order.",
+        "output": "price * count",
+        "timeMs": 22,
+        "actualCents": null,
+        "estimateCents": 0,
+        "interventions": 0,
+        "uncertainty": "Fictional example. No provider was called."
+      }
+    ]
+  }
+]

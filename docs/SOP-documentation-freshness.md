@@ -6,7 +6,7 @@ Check a procedure when its source changes or its review interval expires.
 
 ## Procedure
 
-1. Open Library → SOPs → New SOP and browse the catalog. Record the starter version and source revisions used by the saved procedure.
+1. Open Library → SOPs → New SOP → Browse catalog or import. Record the starter version and source revisions used by the saved procedure.
 2. Compare every changed source against the saved steps. Exercise the example in a disposable project and check permissions and failure handling.
 3. Edit the existing procedure with a change note. Confirm that a new task uses the revised steps and old tasks retain their recorded procedure.
 

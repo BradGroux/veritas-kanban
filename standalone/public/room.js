@@ -229,10 +229,11 @@ async function roomChanged() {
 async function loadRoom(view, older = false) {
   if (!currentRoom(view)) return;
   if (view.loading) {
-    view.again = true;
+    if (!older) view.again = true;
+    else if (view.loading !== "older") view.olderRequested = true;
     return;
   }
-  view.loading = true;
+  view.loading = older ? "older" : "latest";
   const log = dock.querySelector(".chat-log");
   try {
     const before = older ? view.messages[0]?.seq : undefined;
@@ -372,6 +373,13 @@ async function loadRoom(view, older = false) {
     await mark();
   } catch (e) {
     if (currentRoom(view)) {
+      if (older && (e instanceof TypeError || e.status >= 500 || e.status === 429)) {
+        const retry = log.querySelector("[data-a=olderMessages]");
+        if (retry) {
+          retry.textContent = "Retry earlier messages";
+          return;
+        }
+      }
       if ([401, 403, 404].includes(e.status)) {
         const form = dock.querySelector("[data-form=room]");
         if (form) form.remove();
@@ -384,7 +392,11 @@ async function loadRoom(view, older = false) {
     }
   } finally {
     view.loading = false;
-    if (view.again) {
+    const fetchOlder = view.olderRequested && view.more && view.messages.length;
+    view.olderRequested = false;
+    if (fetchOlder) {
+      loadRoom(view, true);
+    } else if (view.again) {
       view.again = false;
       loadRoom(view);
     }

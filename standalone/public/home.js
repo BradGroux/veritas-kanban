@@ -446,7 +446,7 @@ const reloadViews = {
   project: 6,
   mine: 4,
   inbox: 2,
-  library: 4,
+  library: 5,
   reports: 3,
   settings: 7,
   archive: 0,

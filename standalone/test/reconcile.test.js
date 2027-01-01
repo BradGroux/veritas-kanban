@@ -378,3 +378,50 @@ test("Revoking membership during offline conflict review clears protected work o
   const row = await owner.evaluate(async () => (await api("state")).shared.tasks[0]);
   assert.equal(row.date, "2027-06-02");
 });
+
+test("Queued edits recheck links, stopped workflows and approval rules", () => {
+  const edge = target => ({v:1,kind:"dependsOn",target});
+  const archived=scenario();
+  archived.mine.links=[edge(2)];
+  archived.latest.tasks[1].bin="archive";
+  assert.match(archived.plan().blocked,/linked task was archived/);
+  for (const [change, expected] of [
+    [s=>{s.mine.links=[edge(2)];s.latest.tasks[1].links=[edge(1)]},/cycle|circular|loop/i],
+    [s=>{s.mine.s=1;s.live.procedure={};s.live.events=[[0,'Stopped',1,'work-cancelled']]},/Resume the workflow/],
+    [s=>{s.mine.gate={approval:true,proof:0};s.latest.accounts=[{role:"member"}]},/Only an owner/],
+  ]){
+    const s=scenario();
+    change(s);
+    const plan=s.plan();
+    assert.throws(()=>plan.build(plan.changes),expected);
+  }
+});
+
+test('task cost merges with independent changes and competing amounts need review', () => {
+  const { mine, live, plan } = scenario();
+  mine.costCents = 0;
+  live.title = 'Launch';
+  const p = plan();
+  assert.equal(p.build(p.changes).tasks[0].costCents, 0);
+  live.costCents = 123;
+  assert.ok(plan().changes.some(c => c.conflict));
+});
+
+test("A stale plan cannot be split into individual tasks or history fields", () => {
+  for (const field of ["briefs", "planReceipts", "planUndos"]) {
+    const { local, mine, live, plan } = scenario();
+    live.reviewer = 1;
+    mine[field] = [{ edition: 1 }];
+    if (field === "planReceipts")
+      local.tasks.unshift({ id: 4, title: "Check price", p: 0, events: [] });
+    const result = plan();
+    assert.match(result.blocked, /Preview work/);
+    assert.equal(result.changes, undefined);
+  }
+  const { base, mine, live, plan } = scenario();
+  for (const row of [base.tasks[0], mine, live])
+    row.briefs = [{ edition: 1 }];
+  mine.title = "Changed title";
+  live.desc = "Remote description";
+  assert.equal(plan().changes.length, 1);
+});

@@ -88,7 +88,7 @@ for (const width of [390, 1710])
       await page.innerText("body"),
       /exporting the member list/,
     );
-    await page.click("[popovertarget=history]");
+    await page.click("[aria-controls=history]");
     await click("chatArchive");
     await page.click("#history .item");
     await click("toggleChat");

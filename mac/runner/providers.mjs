@@ -2,7 +2,6 @@ import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { join, dirname, relative, isAbsolute } from 'node:path';
 import { writeFile, realpath, lstat } from 'node:fs/promises';
-import { Codex } from '@openai/codex-sdk';
 
 const acp = {
   copilot: [
@@ -16,6 +15,7 @@ const acp = {
     '--no-experimental',
   ],
   'grok-build': ['grok', 'agent', '--no-leader', 'stdio'],
+  antigravity: ['agy', 'acp', '--process-per-session', '--sandbox', '--disable-telemetry'],
   'buzz-agent': ['buzz-agent'],
   'buzz-goose': [
     '/Applications/Buzz.app/Contents/Resources/bin/goose-acp',
@@ -26,6 +26,8 @@ const acp = {
 };
 export function providerCommand(profile) {
   if (Object.hasOwn(acp,profile)) return acp[profile][0];
+  if (profile === 'pi-cli') return 'pi';
+  if (profile === 'claude-code') return 'claude';
   if (profile === 'hermes-cli') return 'hermes';
   if (profile === 'openclaw') return 'openclaw';
   if (profiles.includes(profile)) return 'codex';
@@ -37,6 +39,8 @@ export const profiles = [
   'codex-cli',
   'codex-sdk',
   'codex-app-server',
+  'claude-code',
+  'pi-cli',
   'hermes-cli',
   'openclaw',
 ];
@@ -76,7 +80,10 @@ async function editOption(params, cwd, session) {
 // Stdio only. A permission prompt cannot grant additional rights silently.
 async function protocol(child, cwd, prompt, profile, progress) {
   const codex = profile === 'codex-app-server';
+  const checkoutServer = profile === 'antigravity'
+    ? 'veritas_checkout_' + randomUUID().replaceAll('-', '') : 'checkout';
   let seq = 0,
+    workSent = false,
     session,
     turnStart,
     done,
@@ -93,14 +100,17 @@ async function protocol(child, cwd, prompt, profile, progress) {
       const id = ++seq;
       pending.set(id, { yes, no });
       send({ id, method, params });
+      if (method === 'turn/start' || method === 'session/prompt') workSent = true;
     });
   function stop(cause) {
     const err = Error(
-      cause?.code === 'ENOENT'
-        ? 'Could not start ' + child.spawnfile + '. Check installation.'
-        : profile === 'buzz-agent' && cause === 2 && !session
-          ? 'Provider setup failed. Check BUZZ_AGENT_PROVIDER, the model and the API key in the Buzz Agent launch environment.'
-          : 'Provider closed the connection. Check installation and sign-in.'
+      workSent
+        ? 'Provider disconnected during the run. Check the agent before retrying.'
+        : cause?.code === 'ENOENT'
+          ? 'Could not start ' + child.spawnfile + '. Check installation.'
+          : profile === 'buzz-agent' && cause === 2 && !session
+            ? 'Provider setup failed. Check BUZZ_AGENT_PROVIDER, the model and the API key in the Buzz Agent launch environment.'
+            : 'Provider closed the connection. Check installation and sign-in.'
     );
     for (const p of pending.values()) p.no(err);
     pending.clear();
@@ -121,6 +131,11 @@ async function protocol(child, cwd, prompt, profile, progress) {
       const p = pending.get(id);
       if (!p) return;
       pending.delete(id);
+      if (profile === 'grok-build' && msg.error && /\b402\b/.test(msg.error.message) &&
+          /usage balance (?:is )?exhausted/i.test(msg.error.message)) {
+        p.no(Error('Provider usage balance exhausted. Check your Grok plan before retrying.'));
+        return;
+      }
       if (msg.error)
         p.no(
           Error(
@@ -132,9 +147,16 @@ async function protocol(child, cwd, prompt, profile, progress) {
       else p.yes(msg.result);
     } else if (id != null) {
       if (method === 'session/request_permission') {
-        const optionId = await editOption(params, cwd, session).catch(() => null);
+        const tool = params.toolCall;
+        // This name belongs to the checkout process passed only to this session below.
+        const ownCheckout = profile === 'antigravity' && session && params.sessionId === session &&
+          tool?.kind === 'execute' && tool.rawInput?.ServerName === checkoutServer &&
+          ['list_files', 'read_file', 'write_file'].includes(tool.rawInput.ToolName);
+        const optionId = ownCheckout
+          ? params.options.find(option => option.kind === 'allow_once')?.optionId
+          : await editOption(params, cwd, session).catch(() => null);
         if (!optionId)
-          progress('Additional permission denied. Only isolated file edits are authorized.');
+          progress('Additional permission denied. Only isolated checkout tools are authorized.');
         send({
           id,
           result: {
@@ -196,12 +218,12 @@ async function protocol(child, cwd, prompt, profile, progress) {
         clientInfo,
       });
       if (init.protocolVersion !== 1) throw Error('Unsupported ACP version.');
-      // Standalone Buzz supplies skill loading but no checkout tools.
+      // Supply the same repository-scoped file tools to clients that need them.
       const mcpServers =
-        profile === 'buzz-agent'
+        ['buzz-agent', 'antigravity'].includes(profile)
           ? [
               {
-                name: 'checkout',
+                name: checkoutServer,
                 command: process.execPath,
                 args: [join(import.meta.dirname, 'checkout-tools.mjs'), cwd],
                 env: [],
@@ -225,6 +247,20 @@ async function protocol(child, cwd, prompt, profile, progress) {
 
 export async function dispatch({ profile, cwd, prompt, launch, run, progress, signal, env, base }) {
   if (!profiles.includes(profile)) throw Error('Unknown provider.');
+  if (profile === 'claude-code')
+    return run('claude', [
+      '-p', '--no-session-persistence', '--setting-sources', '',
+      '--settings', '{"disableAllHooks":true}', '--strict-mcp-config',
+      '--disable-slash-commands', '--no-chrome', '--max-turns', '25',
+      '--permission-mode', 'dontAsk', '--tools', 'Read,Edit,Write,Glob,Grep',
+      '--allowedTools', 'Read(./**),Edit(./**),Glob,Grep',
+    ], prompt);
+  if (profile === 'pi-cli')
+    return run('pi', [
+      '--print', '--no-session', '--model', 'openai-codex/gpt-5.6-luna',
+      '--no-extensions', '--no-mcp', '--no-context-files', '--no-skills',
+      '--no-prompt-templates', '--tools', 'read,edit,write,grep,find,ls',
+    ], prompt);
   if (profile === 'codex-cli')
     return run(
       'codex',
@@ -240,6 +276,9 @@ export async function dispatch({ profile, cwd, prompt, launch, run, progress, si
       prompt
     );
   if (profile === 'codex-sdk') {
+    // The installer imports this module in a clean source tree. Only the
+    // installed action has the SDK, and only this route needs it.
+    const { Codex } = await import('@openai/codex-sdk');
     const sdk = new Codex({ codexPathOverride: 'codex', env, config: { mcp_servers: {} } });
     const thread = sdk.startThread({
       workingDirectory: cwd,

@@ -65,6 +65,7 @@ export function openImport(initial, migrate = false) {
         note.textContent=new Date(entry.created).toLocaleString()+" · "+entry.phase+" ";
         check.onclick=async()=>{
           if(!authorized()||!panel.isConnected)return;
+          line.querySelector("[data-end-retry]")?.remove();
           check.disabled=true;
           try{
             const {receipt}=await api("migration-receipt",{workspace:destination,mutation:entry.mutation});
@@ -79,29 +80,29 @@ export function openImport(initial, migrate = false) {
               check.onclick=()=>{if(authorized()&&panel.isConnected)downloadJSON(current,"VERITAS-migration-receipt.json")};
             }else if(outcome==="retry"){
               note.textContent="No receipt. Select the same export, backup report and files to review a retry. ";
-              if(!line.querySelector("[data-end-retry]")){
-                const stop=document.createElement("button");
-                stop.type="button";
-                stop.dataset.endRetry="";
-                stop.textContent="End this retry";
-                stop.onclick=async()=>{
-                  if(!authorized()||!panel.isConnected)return;
-                  stop.disabled=true;
-                  try{
-                    const current=await api("migration-receipt",{workspace:destination,mutation:entry.mutation});
-                    const latest=await api("state");
-                    if(!authorized()||observed(entry,latest,current.receipt)!=="retry")throw Error();
-                    await saveRecord({...entry,phase:"stopped"});
-                    note.textContent="Retry stopped. Original record retained. ";
-                    stop.remove();
-                    check.remove();
-                  }catch{
-                    note.textContent="Could not verify the original state. Check the receipt again. ";
-                    stop.disabled=false;
-                  }
-                };
-                line.append(stop);
-              }
+              const stop=document.createElement("button");
+              stop.type="button";
+              stop.dataset.endRetry="";
+              stop.textContent="End this retry";
+              stop.onclick=async()=>{
+                if(!authorized()||!panel.isConnected)return;
+                stop.disabled=check.disabled=true;
+                try{
+                  const current=await api("migration-receipt",{workspace:destination,mutation:entry.mutation});
+                  const latest=await api("state");
+                  if(!authorized()||observed(entry,latest,current.receipt)!=="retry")throw Error();
+                  await saveRecord({...entry,phase:"stopped"});
+                  note.textContent="Retry stopped. Original record retained. ";
+                  stop.remove();
+                  check.remove();
+                }catch{
+                  note.textContent="Could not verify the original state. Check the receipt again. ";
+                  stop.remove();
+                  check.disabled=false;
+                  check.focus();
+                }
+              };
+              line.append(stop);
             }else note.textContent="The board or receipt differs. Stop and compare the backup and board. ";
           }catch{note.textContent="Receipt unavailable. Reconnect before retrying. "}
           finally{check.disabled=false}
@@ -140,16 +141,17 @@ export function openImport(initial, migrate = false) {
       raw.closest("label").hidden =
         true;
     file.accept = ".json";
+    file.closest("label").firstChild.textContent = "Export file (tasks.json)";
     file
       .closest("label")
       .insertAdjacentHTML(
         "afterend",
-        '<label class="field">Backup report (required to import)<input name="inventory" type="file" accept=".json"></label><label class="field">Original attachment files (optional, up to 256 KiB each)<input name="attachments" type="file" multiple></label>',
+        '<label class="field">Backup report (rehearsal.json, required to import)<input name="inventory" type="file" accept=".json"></label><label class="field">Original attachment files (optional, up to 256 KiB each)<input name="attachments" type="file" multiple></label>',
       );
     find("[name=inventory]").onchange = reset;
     find("[name=attachments]").onchange = reset;
     find("#sources .muted").textContent =
-      "Choose data/sqlite/tasks.json (up to 64 MiB) to preview on this device. To import, add rehearsal.json from the 6.4 backup check. Keep the original database and files.";
+      "Choose data/sqlite/tasks.json (up to 64 MiB) from your 6.4 export. Add rehearsal.json from the backup check before importing. Preview shows the changes without saving them.";
   }
   let source,
     request,
@@ -196,7 +198,8 @@ export function openImport(initial, migrate = false) {
       const row = document.createElement("div");
       row.className = "bar";
       const ref = tasks[0].importRef;
-      row.innerHTML = `<span>${esc(ref.origin)} · VK-${tasks[0].id} · ${tasks.length} imported</span><button class="border">Review batch</button>`;
+      const label = [...format.options].find(option => option.value === ref.origin)?.textContent;
+      row.innerHTML = `<span>${esc(label ?? ref.origin)} · VK-${tasks[0].id} · ${tasks.length} imported</span><button class="border">Review batch</button>`;
       row.querySelector("button").onclick = () => {
         reset();
         const ids = new Set(
@@ -233,17 +236,28 @@ export function openImport(initial, migrate = false) {
         duplicates = rows.filter((r) => r.duplicate).length;
       const count = rows.length - errors - duplicates;
       summary.textContent = `${count} new · ${duplicates} duplicate · ${errors} invalid`;
-      list.innerHTML = rows
-        .map(
-          (r) =>
-            `<p>Row ${r.row} · ${r.error ? esc(r.error) : `${r.duplicate ? "Duplicate" : "New"} · ${esc(r.ref.repo)} ${esc(r.ref.externalId)} · ${esc(r.title)}`}</p>`,
-        )
-        .join("");
+      list.innerHTML = rows.map((r) => {
+        const prefix = "Row " + r.row + " · ";
+        if (r.error) return "<p>" + prefix + esc(r.error) + " · Skipped" + "</p>";
+        const ref = esc(r.ref.repo) + " " + esc(r.ref.externalId);
+        if (!r.comparison) {
+          const outcome = r.duplicate ? "Duplicate · Skipped" : "New";
+          return "<p>" + prefix + outcome + " · " + ref + " · " + esc(r.title) + "</p>";
+        }
+        const { task, conflict, original, current } = r.comparison;
+        const outcome = conflict ? "Title conflict" : "Proposed title edit";
+        return `<p><strong>${prefix}${outcome} · ${ref}</strong>
+          <br>Original · ${esc(original)}
+          <br>VK-${task} now · ${esc(current)}
+          <br>Incoming · ${esc(r.title)}
+          <br>Skipped. Review the title on VK-${task}.</p>`;
+      }).join("");
       list.hidden = false;
       apply.hidden = !count;
       apply.textContent =
         "Import " + count + (count === 1 ? " task" : " tasks");
-      apply.onclick = () => write();
+      const {workspace, version, revision} = session;
+      apply.onclick = () => write(undefined, {workspace, version, revision});
     } catch (e) {
       alert.textContent = e.message;
     }
@@ -292,6 +306,7 @@ export function openImport(initial, migrate = false) {
         find("#sources summary").textContent = "Change selected files";
         find("#reconciliation").hidden = false;
         migrationStep("2. Review changes");
+        const count = (n, noun) => n + " " + noun + (n === 1 ? "" : "s");
         summary.textContent =
           bytes.toLocaleString() +
           " of " +
@@ -302,15 +317,14 @@ export function openImport(initial, migrate = false) {
           " · " +
           selected.length +
           " of " +
-          plan.attachments.length +
-          " attachments selected" +
+          count(plan.attachments.length, "attachment") +
+          " selected · " +
+          count(plan.projects, "new project") +
           " · " +
-          plan.projects +
-          " new projects · " +
-          plan.tasks.length +
-          " tasks · " +
-          (plan.report.length - plan.tasks.length) +
-          " deleted rows skipped";
+          count(plan.tasks.length, "task") +
+          " · " +
+          count(plan.report.length - plan.tasks.length, "deleted row") +
+          " skipped";
         list.hidden = false;
         list.innerHTML = plan.report
           .map(
@@ -331,6 +345,10 @@ export function openImport(initial, migrate = false) {
                       r.to +
                       " · " +
                       r.area +
+                      ` · Type: ${r.sourceType} → ${r.type}` +
+                      ` · Priority: ${r.sourcePriority} → ${r.priority}` +
+                      ` · Tracked time: ${r.sourceSeconds} s → ${r.minutes} min` +
+                      (r.discardedSeconds ? ` · ${r.discardedSeconds} s left in the backup only` : "") +
                       " · Selected files: " +
                       (plan.tasksById
                         .get(r.source)
@@ -378,10 +396,11 @@ export function openImport(initial, migrate = false) {
       alert.textContent = e.message;
     }
   }
-  async function write(batch) {
+  async function write(batch, reviewed) {
     if (busy) return;
     busy = true;
     panel.inert = true;
+    let sent = false;
     alert.textContent = "";
     try {
       await savingDone;
@@ -400,6 +419,16 @@ export function openImport(initial, migrate = false) {
             db.accounts[me]?.role !== "owner")
         )
           throw Error("Workspace changed. Preview again.");
+        if (!migrate && !batch) {
+          if (!reviewed || reviewed.workspace !== session.workspace)
+            throw Error("Close the import and select the right workspace.");
+          if (reviewed.revision !== session.revision || reviewed.version !== session.version) {
+            alert.textContent = "Workspace changed. Preview again.";
+            apply.textContent = "Refresh preview";
+            apply.onclick = review;
+            return;
+          }
+        }
         const data = migrate ? plan.data : structuredClone(db);
         const tasks = migrate
           ? plan.tasks
@@ -447,6 +476,7 @@ export function openImport(initial, migrate = false) {
         if(!authorized()||session.revision!==request.revision||session.version!==request.version)
           throw Error("Check the migration receipt before continuing.");
       }
+      sent = true;
       const updated = await api("save", request);
       if (migrate) {
         phase = "committed";
@@ -492,7 +522,7 @@ export function openImport(initial, migrate = false) {
       render();
       panel.scrollTop = 0;
     } catch (e) {
-      if (!request || (migrate&&!journalEntry) || (e.status >= 400 && e.status < 500)) {
+      if (!sent || (e.status >= 400 && e.status < 500)) {
         alert.textContent = e.message;
         request = null;
         journalEntry=undefined;

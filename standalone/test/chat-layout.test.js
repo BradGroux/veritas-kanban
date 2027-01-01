@@ -55,3 +55,38 @@ test("Minimized chat never covers the workspace, including beside the Mac inspec
   await page.click("[data-a=chatResume]");
   assert.equal(await page.inputValue(".chat-panel textarea"), "Keep this draft");
 });
+
+test("Chat highlights the focused field once in both appearances", async t => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(server.url + "/?personal");
+  await page.waitForSelector("header");
+  await synced(page);
+  await page.click("header .chat-launch");
+  for (const dark of [false, true]) {
+    await page.evaluate(dark => {
+      if (isDark(db) !== dark) action("theme");
+    }, dark);
+    await synced(page);
+    for (const width of [390, 1180]) {
+      await page.setViewportSize({ width, height: 760 });
+      const field = page.locator(".chat-panel textarea");
+      const result = await field.evaluate(input => {
+        input.blur();
+        const border = getComputedStyle(input.form).borderColor;
+        input.focus();
+        const style = getComputedStyle(input);
+        return {
+          dark: document.body.classList.contains("dark"),
+          focused: document.activeElement === input,
+          outline: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2,
+          stable: getComputedStyle(input.form).borderColor === border,
+        };
+      });
+      assert.deepEqual(result, { dark, focused: true, outline: true, stable: true });
+    }
+  }
+});

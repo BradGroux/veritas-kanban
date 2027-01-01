@@ -80,6 +80,17 @@ class TaskAttempts extends HTMLElement {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.hasAttribute("data-refresh")) this.load();
+      if (b.hasAttribute("data-share-status")) {
+        const t = task(), r = this.current;
+        if (!r || !this.loadedFor || this.binding() !== this.loadedFor ||
+            t.p !== Number(b.dataset.shareStatus) || t.bin ||
+            !["completed","failed"].includes(r.status) ||
+            t.agentNotices?.some(n => n.ref === r.ref)) return this.load();
+        b.disabled = true;
+        (t.agentNotices ??= []).push({ ref:r.ref, status:r.status, project:t.p });
+        commit();
+        return;
+      }
       if (b.hasAttribute("data-monitor")) {
         const result = this.querySelector("[data-monitor-result]");
         if (!this.current || this.binding() !== this.loadedFor) return this.load();
@@ -189,7 +200,13 @@ class TaskAttempts extends HTMLElement {
     ${r.progress?.input != null ? `<small>Tokens · ${esc(String(r.progress.input))} in · ${esc(String(r.progress.output))} out</small>` : ""}
     ${target === "Run" && reply ? `<p class="private-reply">${esc(reply)}</p>` : ""}
     ${checks.length ? checks.map(({ result: c, status }) => `<p>${esc(c.title)} · ${status === "Passed" ? "Verified" : esc(status)} · ${attemptLink(t, c)}</p>`).join("") : "<p>Incomplete · No recorded checks for this session.</p>"}
-   </div><div class="wrap">${record}<button class="border" data-view="${target}">View ${target}</button></div>`
+   </div>
+   ${!t.bin && ["completed","failed"].includes(r.status) ?
+      t.agentNotices?.some(n=>n.ref===r.ref) ? '<small>Agent status added to task history.</small>' :
+      `<details class="project-guide"><summary>Share agent status ${I("ChevronDown")}</summary>
+       <div class="stack"><p>Add “${r.status === "completed" ? "Completed" : "Failed"}” to this task in ${esc(db.projects[t.p])}. Subscribers can receive the status and permitted task details. The prompt and reply stay private.</p>
+       <div class="wrap"><button type="button" class="border" data-share-status="${t.p}">Share status</button></div></div></details>` : ""}
+   <div class="wrap">${record}<button class="border" data-view="${target}">View ${target}</button></div>`
        : ""
    }</section>`;
     if (focus) this.querySelector("select").focus({ preventScroll: true });
@@ -221,8 +238,12 @@ async function checkCoding(t) {
       'Sign-in and service access are unverified. No task was sent.'
     ].join(' ');
   } catch (error) {
-    codingSelection.code='SETUP-01';
-    codingSelection.report=error.message || 'Setup stopped. No task was sent.';
+    if (cancelledBeforeDispatch(job, error.message)) {
+      codingSelection.report='Setup cancelled. No task was sent.';
+    } else {
+      codingSelection.code='SETUP-01';
+      codingSelection.report=error.message || 'Setup stopped. No task was sent.';
+    }
   } finally {
     if(job.cancelled) codingSelection.report=job.cancelConfirmed ? 'Setup cancelled. No task was sent.' : 'Setup cancellation unconfirmed. No task was sent.';
     if(job.scope!==codingScope(job.id)) codingSelection=undefined;
@@ -235,8 +256,11 @@ const codingProfiles = {
   'codex-cli': 'Codex CLI',
   'codex-sdk': 'Codex SDK',
   'codex-app-server': 'Codex app-server',
+  'claude-code': 'Claude Code',
+  'pi-cli': 'Pi (ChatGPT)',
   copilot: 'GitHub Copilot',
   'grok-build': 'Grok Build',
+  antigravity: 'Google Antigravity',
   'buzz-goose': 'Buzz Desktop · Goose with Codex (GPT-5.5)',
   'buzz-agent': 'Buzz Agent CLI',
   'acp-stdio': 'Custom ACP',
@@ -270,6 +294,7 @@ function codingEntries(key){
   } catch {return [];}
 }
 const codingReasons = {
+  notSent:'Assignment cancelled. No task was sent.',
   cancelled:'Cancelled',
   unconfirmed:'Cancellation unconfirmed',
   timeout:'Timed out',
@@ -287,7 +312,12 @@ function codingFailureCode(message) {
   if (/veritas-run|setup|installation|configuration/i.test(message)) return 'SETUP-01';
   return 'RUN-01';
 }
+function cancelledBeforeDispatch(job, message) {
+  // Only these native responses confirm cancellation before the provider can run.
+  return !job.dispatchApproved && (message === 'Assignment cancelled.' || message === 'Setup cancelled.');
+}
 function stopReason(job, message) {
+  if (cancelledBeforeDispatch(job, message)) return 'notSent';
   if (job.cancelled && !job.cancelConfirmed) return 'unconfirmed';
   if (job.cancelled || /cancelled/i.test(message)) return 'cancelled';
   if (/timeout|timed out/i.test(message)) return 'timeout';
@@ -310,8 +340,8 @@ function codingHistory(id){
  const entries=key && codingEntries(key).filter(e=>e.attempt!==codingJob?.attempt);
  if(!entries?.length)return '';
  return '<details data-coding-history><summary>Recent runs on this Mac</summary><ol>'+entries.map(e=>{
-   const uncertain=!['saved','failed'].includes(e.stage);
-   const last = ['stopped','cancel'].includes(e.stage) && Object.hasOwn(codingStates,e.lastStage) ? codingStates[e.lastStage]+' · ' : '';
+   const uncertain=!['saved','failed'].includes(e.stage) && e.reason !== 'notSent';
+   const last = uncertain && ['stopped','cancel'].includes(e.stage) && Object.hasOwn(codingStates,e.lastStage) ? codingStates[e.lastStage]+' · ' : '';
    const state = Object.hasOwn(codingReasons,e.reason) ? codingReasons[e.reason] : codingStates[e.stage];
    return '<li>'+esc(new Date(e.at).toLocaleString())+' · '+esc(codingProfiles[e.profile])+' · '+esc(last+state)+(uncertain?' · Check Results and the agent’s history before retrying.':'')+'</li>';
  }).join('')+'</ol></details>';
@@ -335,6 +365,7 @@ function codingControls(t, blocked) {
           `<option value="${key}" ${selected?.profile === key ? 'selected' : ''}>${label}</option>`
       )
       .join('')}</select></label>
+    <vk-agent-comparison></vk-agent-comparison>
     <label class="field">Verification<select id="coding-test" ${running ? 'disabled' : ''}>${Object.entries(
       {
         node: 'node --test',
@@ -402,6 +433,7 @@ function beginCodingReview(attempt) {
 function finishCodingReview(attempt) {
   if (!codingJob?.reviewing || !canDispatchCoding(attempt)) return false;
   codingJob.reviewing = false;
+  codingJob.dispatchApproved = true;
   return true;
 }
 
@@ -521,10 +553,11 @@ async function assignCoding(t) {
       ? 'Patch and test output ready in Results.'
       : 'Tests failed. Review the patch in Results.';
   } catch (error) {
-    if (codingSelection?.scope===codingScope(id) && !job.cancelled)
+    const reason = stopReason(job, error.message);
+    if (codingSelection?.scope===codingScope(id) && !job.cancelled && reason !== 'notSent')
       codingSelection.code=codingFailureCode(error.message);
-    if(job.scope && codingEntries(job.scope).some(e=>e.attempt===job.attempt)) recordCoding(job,'stopped',stopReason(job,error.message));
-    notice = error.message;
+    if(job.scope && codingEntries(job.scope).some(e=>e.attempt===job.attempt)) recordCoding(job,'stopped',reason);
+    notice = reason === 'notSent' ? codingReasons.notSent : error.message;
     if (job.scope===codingScope(id)) codingOutcome=notice;
   } finally {
     codingJob = null;

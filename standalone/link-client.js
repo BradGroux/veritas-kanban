@@ -72,7 +72,17 @@ const session = z.strictObject({
 });
 export async function request(path, body, auth, token) {
   const headers = { origin, "content-type": "application/json" };
-  if (token) headers.authorization = "Bearer " + token;
+  if (path === "connections/capabilities") headers["x-veritas-connection-version"] = "1";
+  if (path === "connections/worker") {
+    if (host || auth || !token) throw Error("Use a local worker code.");
+    headers["x-veritas-worker"] = token;
+  } else if (path === "connections/reviewer") {
+    if (host || auth || !token) throw Error("Use a local reviewer key.");
+    headers["x-veritas-reviewer"] = token;
+  } else if (path === "connections/caller" || path.startsWith("connections/caller/v1/")) {
+    if (host || auth || !token) throw Error("Use a local caller code.");
+    headers["x-veritas-caller"] = token;
+  } else if (token) headers.authorization = "Bearer " + token;
   if (auth)
     Object.assign(headers, {
       cookie: auth.cookie,
@@ -86,6 +96,12 @@ export async function request(path, body, auth, token) {
     redirect: "error",
     signal: AbortSignal.timeout(10000),
   });
+  const plan = path === "workspace" && ["preview-plan", "apply-plan", "undo-plan"].includes(body?.action);
+  if ((plan || path === "reviews") && [404, 405, 501].includes(response.status)) {
+    const view = plan ? "Plan" : "Results";
+    throw Object.assign(Error("Operation unavailable. Open the task in " + view +
+      " and check its current state before trying again."), { status: response.status });
+  }
   const data = await response.json();
   if (!response.ok)
     throw Object.assign(Error(data.error || "Request refused."), {

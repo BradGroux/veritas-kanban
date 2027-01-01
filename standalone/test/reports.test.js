@@ -78,6 +78,67 @@ for (const { personal, midnight } of [
       assert.equal(await owner.inputValue(), "0");
       await panel.getByText("1 open task", { exact: true }).waitFor();
       await panel.getByText("2 unfinished checks", { exact: true }).waitFor();
+      if(!midnight){
+        await panel.getByText('Prepare a project update').click();
+        const report=panel.locator('[data-summary]');
+        await report.getByText(/Costs unknown/).waitFor();
+        assert.ok(await report.locator('button').count()>0);
+        const summary = panel.getByLabel('Summary and decisions needed');
+        const readers = panel.getByLabel('Audience');
+        await summary.fill('Internal budget review');
+        await readers.selectOption({label:'Leadership'});
+        assert.equal(await summary.inputValue(), '');
+        await summary.fill('Leadership forecast');
+        await readers.selectOption({label:'External readers'});
+        assert.equal(await summary.inputValue(), '');
+        await summary.fill('Review <draft> & confirm');
+        await report.getByText(/Totals only/).waitFor();
+        assert.ok(!await report.locator('button').count());
+        await panel.getByRole('button',{name:'Refresh',exact:true}).click();
+        await panel.getByText('Prepare a project update').click();
+        assert.equal(await panel.getByLabel('Summary and decisions needed').inputValue(),'Review <draft> & confirm');
+        assert.equal(await panel.getByLabel('Audience').inputValue(),'External readers');
+        if (!personal) {
+          await page.evaluate(() => {
+            const original = api;
+            api = async (...args) => {
+              const state = await original(...args);
+              if (args[0] !== 'state') return state;
+              return { ...state, revision: state.revision + 1 };
+            };
+            window.restoreReportState = () => { api = original; };
+          });
+          await panel.getByText('Download report').click();
+          await panel.getByText(/Refresh the report before exporting/).waitFor();
+          assert.equal(await report.innerText(), '');
+          assert.equal(await summary.inputValue(),'Review <draft> & confirm');
+          await page.evaluate(() => { window.restoreReportState(); delete window.restoreReportState; });
+        }
+        const download=page.waitForEvent('download');
+        await panel.getByText('Download report').click();
+        const {readFile}=await import('node:fs/promises');
+        const html=await readFile(await (await download).path(),'utf8');
+        const offline = await browser.newPage({viewport:{width:320,height:720}});
+        await offline.context().setOffline(true);
+        await offline.setContent(html);
+        assert.equal(await offline.getByRole('heading',{level:1}).count(),1);
+        assert.equal(await offline.getByRole('heading',{level:3}).count(),4);
+        assert.ok(await offline.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        assert.match(await offline.innerText('main'),/Costs unknown/);
+        await offline.close();
+        await panel.getByText('Clear summary').click();
+        assert.equal(await panel.getByLabel('Summary and decisions needed').inputValue(),'');
+        assert.doesNotMatch(html,/Review issue|My project|<draft>|data-a=|Internal budget|Leadership forecast/);
+        await readers.selectOption({label:'Project owners'});
+        assert.equal(await summary.inputValue(), 'Internal budget review');
+        await readers.selectOption({label:'Leadership'});
+        assert.equal(await summary.inputValue(), 'Leadership forecast');
+        await readers.selectOption({label:'External readers'});
+        assert.equal(await summary.inputValue(), '');
+        assert.match(html,/Review &lt;draft&gt; &amp; confirm/);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await panel.getByText('Prepare a project update').click();
+      }
       const inputs = panel.locator("input");
       const end = await inputs.last().inputValue();
       await panel.getByText("1 blocked task", { exact: true }).waitFor();

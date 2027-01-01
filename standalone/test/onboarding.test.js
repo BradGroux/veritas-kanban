@@ -73,7 +73,7 @@ test("Getting started opens with the steps and About remains accessible from set
       await first.getByText("Explore demo projects").waitFor();
       await first.getByText("Browse templates").waitFor();
       assert.equal(await first.locator("h2 + ol.steps > li").count(), 3);
-      await first.getByText("Created by Brad Groux").waitFor();
+      assert.equal(await first.getByText("Created by Brad Groux").count(), 0);
       const visible = page.locator(".wordmark:visible");
       assert.equal(await visible.count(), 1);
       await aligned(visible.locator(".."));
@@ -92,7 +92,7 @@ test("Getting started opens with the steps and About remains accessible from set
         /Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy/,
       );
       assert.match(dialogText, /Veritas in actis. Truth in action./);
-      assert.match(dialogText, /Brad Groux/);
+      assert.match(dialogText, /Created by Brad Groux/);
       assert.deepEqual(
         await dialog
           .locator("a")
@@ -129,7 +129,7 @@ test("Getting started opens with the steps and About remains accessible from set
   await page.click('[data-a="tab:5"]');
   const guide = page.locator(".help-page section").first();
   await guide.locator("h2 + ol.steps").waitFor();
-  await guide.getByText("Created by Brad Groux").waitFor();
+  assert.equal(await guide.getByText("Created by Brad Groux").count(), 0);
   await aligned(guide);
   await guide.locator("[data-about]").press("Enter");
   await dialog.waitFor();
@@ -139,6 +139,12 @@ test("Getting started opens with the steps and About remains accessible from set
 test("An empty personal board reopens offline and retains edits across closed tabs without caching account data", async (t) => {
   const { page, context, server, errors } = await fixture(t);
   const url = server.url + "/?personal";
+  // A lookup across all caches would return this unrelated page first.
+  await page.goto(server.url);
+  await page.evaluate(async (address) => {
+    const other = await caches.open("other-app");
+    await other.put(address, new Response("Wrong board"));
+  }, url);
   await page.goto(url);
   await page.waitForSelector("header");
   await synced(page);
@@ -155,10 +161,15 @@ test("An empty personal board reopens offline and retains edits across closed ta
     ),
     url,
   );
-  const paths = await page.evaluate(async () =>
-    (await (await caches.open((await caches.keys())[0])).keys()).map(
-      (r) => r.url,
-    ),
+  const paths = await page.evaluate(async () => {
+    const names = await caches.keys();
+    const shell = names.find((name) => name.startsWith("veritas-personal-shell-"));
+    const cache = await caches.open(shell);
+    return (await cache.keys()).map((request) => request.url);
+  });
+  assert.equal(
+    await page.evaluate(async () => (await caches.match(location.href)).text()),
+    "Wrong board",
   );
   assert.ok(paths.includes(url));
   assert.ok(

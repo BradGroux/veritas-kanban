@@ -12,7 +12,9 @@ The comparison enumerated both Git trees recursively and read every blob, includ
 | [HTTP recovery map](route-audit.csv) | All 95 source route modules, including shared registration and permission code | Migration treatment by module |
 | [Interface declarations](surface-audit.csv) | 2,701 matches across both trees | 686 HTTP method registrations, 94 middleware and router mounts, 158 CLI commands, 17 aliases, 390 options, 42 MCP tool declarations, 681 React declarations, 86 Electron functions, 451 browser functions, 61 action comparisons and 35 Swift declarations |
 | [Test declarations](test-audit.csv) | 5,702 literal test and suite declarations | Search by file and line for the original acceptance criteria. These are declarations, not execution results. |
-| [Storage entities](ENTITIES.md) | 65 source tables and indexes, 13 destination workspace tables and 5 admission tables | 40 tables appear in a 6.4 format 3 bundle. Original-only data requires independent retention. |
+| [Storage entities](ENTITIES.md) | 65 source tables including two full-text indexes. The original destination had 13 workspace tables and 5 admission tables. | 40 tables appear in a 6.4 format 3 bundle. Original-only data requires independent retention. |
+
+The current [entity dictionary](ENTITIES.md) includes a sixth admission table, `pi_progress`. It stores the latest Pi phase and usage for each attempt. No 6.4 data goes into this table.
 
 The source indexes use static declaration matching. A router may be mounted more than once. Options and aliases repeat under different parents. Computed paths, generated tests and inline callbacks need inspection in their containing file. Counts do not establish distinct endpoints, UI parity, performance, or test passage. The release checkout, installed packages, external services and real workspace exports require separate verification. Later branches are outside this snapshot.
 
@@ -25,7 +27,26 @@ The CSV inventories above preserve the original comparison. On December 23, 2026
 | [Mac build 6](https://github.com/BradGroux/veritas-kanban/tree/caf4bae1) | 809 | 2,721 | 375 | 168 | 1,912 | 266 |
 | [Runner and test updates](https://github.com/BradGroux/veritas-kanban/tree/f25bc1ce) | 810 | 2,722 | 375 | 168 | 1,912 | 267 |
 
-All 95 legacy route modules have a recorded disposition. A disposition can require retaining the original workspace. Check the [migration guide](../MIGRATION.md) before moving data. Both build 6 bundled clients passed the nine browser checks for migration, backup and project transfer. Track native file selection separately in [#2175](https://github.com/BradGroux/veritas-kanban/issues/2175).
+All 95 legacy route modules have a recorded disposition. A disposition can require retaining the original workspace. Check the [migration guide](../MIGRATION.md) before moving data. [Build 6 verification](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-7985087474) records nine migration and recovery cases per channel. Track native file selection separately in [#2175](https://github.com/BradGroux/veritas-kanban/issues/2175).
+
+## Planning and review source comparison
+
+We compared every path and verified each Git object in 6.4.0 and [revision 72eff232](https://github.com/BradGroux/veritas-kanban/tree/72eff232878b89940507c23fd56aad048255a328). The trees contain 2,455 and 827 paths respectively. Of 3,007 distinct paths, 50 stayed the same, 225 changed, 2,180 disappeared and 552 were added.
+
+The recovery map covers all 95 original route modules. All 2,158 original interface entries and 5,467 original test entries in the inventories above point to source files and have a recorded treatment. The dictionary now covers 33 destination tables, including optional client and operator stores. These checks establish inventory coverage. Test each workflow you depend on before switching.
+
+### Changes since the planning comparison
+
+The importer now lists omitted fields inside checklist items, comments,
+dependencies and time records. It flags partial minutes. Use the
+[report and field map](../MIGRATION.md#task-field-map) to reconcile each task
+before you retire the original workspace.
+
+If a 6.4 automation checked a plan, first decide what it checked. A
+[local checklist reader](examples/README.md#try-a-local-checklist-worker)
+returns unchecked lines. A [brief check](CONNECTION-CALLER.md#check-a-brief)
+flags missing fields in one saved edition. Both require fresh permissions.
+Neither imports an old schedule, edits a plan or approves a release.
 
 ## Upgrade decisions
 
@@ -36,6 +57,7 @@ flowchart TD
   C -->|Mapped| D[Rehearse and compare every record]
   C -->|Manual| E[Recreate with the owner and verify]
   B -->|No| F{Still required?}
+  C -->|No transfer or manual path| F
   F -->|Yes| G[Block the switch and retain 6.4]
   F -->|No| H[Document retirement and preserve the archive]
   D --> I[Collect verification evidence]
@@ -69,6 +91,8 @@ flowchart TD
 | Skill risk and capability profiles, policy engines, sandbox controls, tool servers, credential broker | No direct permission translation. Treat skills as instructions. Do not restore an old trust decision, tool grant or token from a backup. Keep unsupported privileged work disabled. |
 | Scoring, drift, feedback, reflections, lessons, goals and cost prediction | Keep original history for accountability. Recreate ongoing goals, evaluate current work independently and reconcile billing outside the app. |
 | Activity, governance, reporting, traces, telemetry, Prometheus and system health | Verify alert destinations, health checks, report definitions and audit retention separately. Board history and workspace audit cannot stand in for provider telemetry or old decision traces. |
+
+For a local sender, [set up a new webhook](CONNECTION-CALLER.md#receive-a-local-webhook) and test its mapping with fictional data. For scheduled work, [rehearse a project update](examples/README.md#schedule-a-project-update-for-review). Recreate the permissions and schedules you need. VERITAS leaves the 6.4 settings in the original workspace.
 
 ### Every command family
 

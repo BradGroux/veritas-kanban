@@ -210,8 +210,8 @@ for (const phone of [true, false])
         await synced(page);
       };
       const act = (key) => press('[data-a^="' + key + '"]:visible');
-      const submit = () => press(".screen .primary");
-      const fill = (key, text) => page.fill(".screen [name=" + key + "]", text);
+      const submit = () => press(":is(.screen,.task-editor) .primary");
+      const fill = (key, text) => page.fill(":is(.screen,.task-editor) [name=" + key + "]", text);
       for (const title of ["Simple task", "Check the release notes"]) {
         await page.evaluate(() => action("new"));
         await fill("title", title);
@@ -417,6 +417,22 @@ test("Exceptions require an owner opt-in, current authority, one grant and a mat
     title: "Check date",
     method: "Human review",
   });
+  // A choice in History records intent. It grants no permission, even
+  // when the owner describes the decision as an exception.
+  const prior = read().shared;
+  write(owner, (data, u) => {
+    data.workNotes = [{
+      id: crypto.randomUUID(), task: 1, actor: u.id, kind: "decision",
+      edition: 1, previous: null, at: Date.now(),
+      body: "Accept the paper confirmation for this date only.",
+      alternatives: "Wait for email", evidence: "Signed schedule",
+      tradeoff: "Manual check", reconsider: "The date changes",
+    }];
+  });
+  const logged = read();
+  assert.deepEqual(logged.shared, { ...prior, workNotes: logged.shared.workNotes });
+  assert.equal(logged.shared.workNotes.length, 1);
+  assert.match(proofIssue(logged.shared, logged.shared.tasks[0], logged.accounts), /passing evidence/);
   const scope = checkScope(read().shared.tasks[0]);
   const allow = { goal, check, scope, product: 1, revision: 1, edition: 1 };
   const request = {
@@ -447,6 +463,9 @@ test("Exceptions require an owner opt-in, current authority, one grant and a mat
   assert.equal(proofIssue(board, task, accounts), undefined);
   assert.match(stageIssue(board, task, 3, accounts), /explicit decision/);
   const g = projectGoals(board.goalEvents).get(goal);
+  assert.equal(permissionFor({ ...task, id: 2 }, g, g.checks.get(check), accounts), undefined);
+  assert.equal(permissionFor(task, g, { ...g.checks.get(check), id: crypto.randomUUID() }, accounts), undefined);
+  assert.deepEqual(task.gate, prior.tasks[0].gate);
   assert.equal(
     permissionFor(task, g, g.checks.get(check), accounts, grant.expires),
     undefined,
@@ -512,4 +531,107 @@ test("Exceptions require an owner opt-in, current authority, one grant and a mat
     read().shared.goalEvents.filter((x) => x.kind === "waive").length,
     2,
   );
+});
+
+test("two sessions retain a decision note through exception expiry and a new proof", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const { client } = await import("./round-client.js");
+  const owner = client(host);
+  await owner("setup", credentials);
+  const { code } = await owner("invite", { label: "Reviewer" });
+  await client(host)("join", { ...credentials, code, username: "eli", name: "Eli" });
+  const change = async (apply) => {
+    const state = await owner("state");
+    const data = { ...state.prefs, ...state.shared };
+    apply(data, state.accounts[0].id);
+    await owner("save", { ...state, data, name: credentials.name });
+  };
+  await change(data => Object.assign(data, {
+    projects: ["Launch"], types: ["Release"], messages: [], templates: [],
+    tasks: [{ id: 1, p: 0, title: "Check the checkout fix", output: "Retry creates one order",
+      owner: 0, reviewer: 1, type: 0, s: 0, minutes: 0, bin: "", date: "", checks: [], events: [] }],
+  }));
+  await change(data => data.tasks[0].s = 2);
+  const browser = await browserFor(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto(host.url);
+  await page.fill("[name=username]", "eli");
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  const open = async (op) => {
+    await page.evaluate(op => {openTask(1); action(op)}, op);
+    await page.waitForSelector(".screen [name=text]");
+  };
+  const submit = async () => {
+    await page.locator(".screen .primary").first().press("Enter");
+    await synced(page);
+  };
+  await open("revise");
+  await page.fill(".screen [name=text]", "Show the retry test.");
+  await submit();
+  const state = () => owner("state").then(x => x.shared);
+  assert.equal((await state()).tasks[0].decision, "Changes requested");
+  await change(data => data.tasks[0].gate = { proof: 3, approval: true });
+  const event = async (kind, fields) => {
+    const id = crypto.randomUUID();
+    await change((data, actor) => (data.goalEvents ??= []).push({
+      id, actor, kind, at: Date.now(), task: 1, ...fields,
+    }));
+    return id;
+  };
+  const goal = await event("create", { title: "Verify checkout" });
+  const check = await event("add", {goal, title:"Verify a single order", method:"Human review"});
+  const scope = checkScope((await state()).tasks[0]);
+  const proof = {goal, check, product:1, revision:1, edition:1};
+  const permission = await event("allow", {...proof, scope});
+  await change(data => { data.tasks[0].s = 2; delete data.tasks[0].decision; });
+  const expires = Date.now() + 4000;
+  await event("waive", {goal, check, permission, expires, note:"Manual verification pending", role:"owner"});
+  await page.reload();
+  await page.waitForSelector("header");
+  await open("approve");
+  assert.match(await page.innerText("[data-review-checks]"), /Manual verification pending/);
+  const note = "One order after a second click.";
+  await page.fill(".screen [name=text]", note);
+  await new Promise(resolve => setTimeout(resolve, Math.max(0, expires - Date.now() + 5)));
+  await submit();
+  assert.match(await page.innerText("[data-review-error]"), /passing evidence/);
+  assert.equal(await page.inputValue(".screen [name=text]"), note);
+  assert.equal((await state()).tasks[0].s, 2);
+  await event("record",{...proof, note:"Retried and counted one saved order", outcome:"Passed"});
+  await page.reload();
+  await page.waitForSelector("header");
+  await page.waitForSelector(".screen [name=text]");
+  assert.equal(await page.inputValue(".screen [name=text]"), note);
+  await submit();
+  const final = (await state()).tasks[0];
+  assert.equal(final.s, 3);
+  assert.deepEqual(final.events.filter(e=>e[3]==="decision").map(e=>e[1]),
+    ["Changes requested · Show the retry test.","Approved · "+note]);
+  await page.goto(host.url + "/task/1?tab=results");
+  const decisions = page.locator("vk-decisions");
+  await decisions.waitFor();
+  await decisions.locator('[data-outcome="approved"]').getByText(note, {exact:false}).first().waitFor();
+  await decisions.locator('[data-outcome="returned"]').getByText('Show the retry test.', {exact:false}).first().waitFor();
+  t.diagnostic(JSON.stringify({browser:page.context().browser().version(), source:process.env.VERITAS_TEST_REVISION || 'local workspace'}));
+});
+
+test("Software proof applies to direct completion and delivery even without a project gate", async () => {
+  const { gateError, proofIssue, softwareEvidence } = await import("../public/gates.js");
+  const task = { id: 1, s: 1, p: 0, procedure: { starterId: "pilot-software" } };
+  const board = t => ({ projects: ["Launch"], tasks: [t] });
+  const check = output => {
+    const done = { ...task, s: 3, output };
+    const error = gateError(board(task), board(done), [], { id: "owner", role: "owner" });
+    assert.equal(error, proofIssue(board(done), done, []));
+    return error;
+  };
+  assert.match(check("Recording attached"), /build ID/);
+  assert.match(check("Build ID · git-18\nActual assertions ·  "), /actual assertions/);
+  assert.match(check("Build ID · \nActual assertions · Draft recovered"), /build ID/);
+  assert.equal(check("Build ID · git-18\nActual assertions · Draft recovered"), undefined);
+  assert.equal(softwareEvidence({...task, procedure: {starterId:"pilot-service"}}), undefined);
 });

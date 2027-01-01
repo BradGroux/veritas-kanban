@@ -10,7 +10,7 @@ For setup help, use [Q&A](https://github.com/BradGroux/veritas-kanban/discussion
 
 ## Reviewed support details
 
-Open Connection diagnostics, select the problem and preview the report. Share only the fields you reviewed.
+In Settings → Find settings, search for Connection diagnostics. Open Sign-in & recovery and expand Connection diagnostics. Choose a problem under Support report and select Preview report. Share only the fields you reviewed.
 
 - Problem code and stage
 - Client mode, version and build
@@ -37,18 +37,19 @@ A clear and concise description of what actually happened.
 
 ## Screenshots
 
-If applicable, add screenshots to help explain your problem.
+Use fictional data or remove private details from screenshots before attaching them.
 
 ## Environment
 
 - **OS:** [e.g., macOS 14.1, Windows 11, Ubuntu 22.04]
-- **Node.js version:** [e.g., 24.x for the v7 web server]
+- **Server or worker build:** [version and platform, if applicable]
+- **Node.js version:** [only for builds or tools that use Node]
 - **Browser:** [e.g., Chrome 120, Safari 17]
 - **Veritas Kanban version:** [e.g., 7.0.0]
 
 ## Desktop verification boundary
 
-For desktop UI reports, identify what was actually tested: browser, packaged macOS candidate, or installed macOS app. Include the app build/commit, package version, theme, window size, and redacted screenshot when available. Browser screenshots or a simulated desktop bridge do not prove packaged or installed behavior. Record blocked verification explicitly; it is not a passing result.
+For desktop UI reports, identify what was actually tested: browser, packaged Mac app, or installed macOS app. Include the app build/commit, package version, theme, window size, and redacted screenshot when available. Browser screenshots or a simulated desktop bridge do not prove packaged or installed behavior. Record blocked verification explicitly; it is not a passing result.
 
 ## Additional Context
 

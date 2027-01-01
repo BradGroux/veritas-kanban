@@ -20,4 +20,4 @@ A clear and concise description of any alternative solutions or features you've 
 
 ## Additional Context
 
-Add any other context, screenshots, or examples about the feature request here.
+Add any other context or examples here. Use fictional data or remove private details from screenshots.

@@ -55,7 +55,7 @@ test('destination release tags resolve to their commit, not an annotated tag obj
 });
 
 test(
-  'GitHub validation rejects a destination tag bound to a different commit',
+  'GitHub validation requires a published stable release on the candidate commit',
   { skip: process.platform === 'win32' },
   async (t) => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'native-release-tag-test-'));
@@ -81,17 +81,34 @@ else if (args[0] === 'ls-remote') {
     await writeFile(
       path.join(directory, 'gh'),
       `#!${process.execPath}
-console.log(${JSON.stringify(JSON.stringify({ tagName: tag, isDraft: false, body: releaseBody }))});
+const fields = process.argv.at(-1).split(',');
+if (!fields.includes('isDraft') || !fields.includes('isPrerelease')) process.exit(2);
+console.log(process.env.TEST_RELEASE_JSON);
 `,
       { mode: 0o755 }
     );
+    const release = { tagName: tag, isDraft: false, isPrerelease: false, body: releaseBody };
     const env = {
       ...process.env,
-      PATH: `${directory}${path.delimiter}${process.env.PATH}`,
+      PATH: directory,
       TEST_RELEASE_COMMIT: candidate,
+      TEST_RELEASE_JSON: JSON.stringify(release),
     };
     const matching = validate(['--source-only', '--github'], env);
     assert.equal(matching.code, 0, matching.output);
+    for (const [changes, failure] of [
+      [{ isDraft: true }, /FAIL GitHub release is published/],
+      [{ isPrerelease: true }, /FAIL GitHub release is stable/],
+      [{ isPrerelease: undefined }, /FAIL GitHub release is stable/],
+      [{ isPrerelease: 'false' }, /FAIL GitHub release is stable/],
+    ]) {
+      const rejected = validate(['--source-only', '--github'], {
+        ...env,
+        TEST_RELEASE_JSON: JSON.stringify({ ...release, ...changes }),
+      });
+      assert.equal(rejected.code, 1, rejected.output);
+      assert.match(rejected.output, failure);
+    }
     const mismatched = validate(['--source-only', '--github'], {
       ...env,
       TEST_RELEASE_COMMIT: 'c'.repeat(40),

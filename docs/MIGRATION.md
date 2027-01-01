@@ -1,5 +1,7 @@
 # Moving from Veritas Kanban 6.4 to VERITAS 7
 
+The [Rust release plan](v7/rust/README.md) adds a separate rehearsal for pre-release 7.0 data. Keep an independently restorable copy and reconcile all records before switching. The steps below apply to the current implementation.
+
 **Keep 6.4, its complete workspace and a tested backup.** Version 7 creates a separate installation. It can import task data from a 6.4 SQLite export. An import does **not** move your entire installation. If you need editable historical results, original approvals, automation or an integration that has no equivalent, keep 6.4 as the working system until the gap is resolved.
 
 [Upgrade audit](v7/UPGRADE-AUDIT.md) · [Entity dictionary and physical ERDs](v7/ENTITIES.md) · [Task mapping](#task-field-map) · [Recovery](#roll-back) · [Support](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
@@ -11,11 +13,11 @@ On Mac, VERITAS checks for the earlier app when you open your personal board. Yo
 ```mermaid
 flowchart TD
   A[Inventory every workspace and integration] --> B[Freeze writes and verify a complete backup]
-  B --> C[Export one workspace from 6.4]
+  B --> C[Export each workspace separately]
   C --> D[Check the manifest and preview locally]
   D --> E{All required data accounted for?}
-  E -->|No| F[Keep 6.4 active and reconcile gaps]
-  E -->|Yes| G[Import into a disposable 7 board]
+  E -->|No| F[Keep 6.4 as the source and resolve gaps]
+  E -->|Yes| G[Import into a disposable 7.0 board]
   G --> H{Counts, permissions and relationships verified?}
   H -->|No| F
   H -->|Yes| I[Repeat on a clean destination and switch writers]
@@ -94,51 +96,85 @@ With Node.js 24 or newer, run this read-only check from the 7.0 source root. Use
 ```sh
 umask 077
 bundle="$HOME/Private/veritas-64-export"
-report_dir=$(mktemp -d)
-node standalone/migration-check.js "$bundle" > "$report_dir/rehearsal.json" &&
+report_dir=$(mktemp -d) &&
+  node standalone/migration-check.js "$bundle" > "$report_dir/rehearsal.json" &&
   printf 'Review %s/rehearsal.json\n' "$report_dir"
 ```
 
 Run the checker on each scoped export. A multi-workspace task array fails the single-workspace check. Use the source comparison above for the database-wide export. A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. For each table the report lists every zero-based row index, its column names and disposition. Use the file hash and row index together to locate records even in tables without simple primary keys. Task rows also list the original JSON field names. Keep nested values in the original export and use the field map below to check transformations. The report contains private titles and IDs. Never post it publicly.
 
-You can preview `tasks.json` alone. To import, select the matching `rehearsal.json` from the bundle check above. The browser checks the exact task file bytes, workspace and task count against that report. It reads the report locally. It cannot inspect the other files in the export. Keep the report with the protected backup and repeat the bundle check if any file changes. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
+You can preview `tasks.json` alone if it contains at least one row. Each file (`tasks.json` and `rehearsal.json`) must be 64 MiB or smaller. To import, select the matching `rehearsal.json` from the bundle check above. The browser checks the exact task file bytes, workspace and task count against that report. It reads the report locally. It cannot inspect the other files in the export. Keep the report with the protected backup and repeat the bundle check if any file changes. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
 
 For a synthetic rehearsal, run `node standalone/test/rehearse-64.js` in a checkout containing the 6.4.0 Git history. It creates an in-memory database from all 36 tagged schema migrations and constructs 40 workspace arrays with fictional active, backlog and archived tasks. It checks the six exclusions against the schema and repeats the read-only inspection. This fixture exercises the schema and checker. A real export and restore rehearsal is still required.
 
 ## 3. Preview and import
 
+If you select any attachments, VERITAS checks all stored filenames in the import for duplicates. Two files can share a display name. If their stored filenames match, reconcile the backup or preview again without attachments.
+
 1. Open a fresh personal board or sign in as the destination owner. On a shared server, review access first. Task descriptions and copied comments become visible to everyone with board access.
-2. Open **Projects → Migrate from 6.4**. Select **data/sqlite/tasks.json** and choose **rehearsal.json** under **Backup report**. Optionally select approved originals under **Original attachment files**, then choose **Preview**. Never select a live database. The preview is local. Check the source workspace, project names, original IDs, proposed VK numbers, stages and excluded fields. Cancel leaves the board unchanged.
+2. Click **Projects** above the project list in the sidebar. Choose **Migrate from 6.4**. Under **Select files**, use these fields.
+
+   | Field | File |
+   | --- | --- |
+   | Export file | `data/sqlite/tasks.json` from your 6.4 export |
+   | Backup report | `rehearsal.json` from the backup check. You need this to import. |
+   | Original attachment files | Leave empty unless you want to include approved originals. |
+
+   Choose **Preview**. Never select a live database. The preview is local. Check the source workspace, project names, original IDs, proposed VK numbers, stages and excluded fields. Compare each task’s type, priority and tracked time with the proposed values. The preview and final reports show how many seconds remain in the backup after conversion to whole minutes. Cancel leaves the board unchanged.
 3. In **Review changes**, choose **Download preview report**. Compare the preview with the independent 6.4 inventory. Verify that eligible tasks plus excluded soft-deleted rows equal the source task count. Resolve ambiguous projects, malformed data, missing dependencies, cycles or repeated IDs in the source copy and export again. Do not delete records to make validation pass.
 4. Confirm you verified your backup and reviewed access. Choose **Import** only after reviewing the exceptions. Wait for **Save your ID map**, choose **Download import report** before closing the dialog and reload. The normal board save applies revision checks. If a response is lost use **Retry** on the same operation or reopen and check IDs. Never create a new request blindly. Existing legacy IDs or destination project names block a second import.
-5. Compare the preview and final reports by source ID, including each skipped row. Protect both files like the original workspace. A report marked `unconfirmed` cannot establish that a save succeeded. Check the destination before retrying. A rehearsal assumes an empty board. Existing destination IDs change assigned numbers. The input limit is 64 MiB. Preview counts the encoded save request including existing board data and selected files. It warns at 80% and blocks oversized imports. The checker’s empty-board estimate excludes the destination and selected files.
+5. Compare the preview and final reports by source ID, including each skipped row. Protect both files like the original workspace. A report marked `unconfirmed` cannot establish that a save succeeded. Check the destination before retrying. A rehearsal assumes an empty board. Existing destination IDs change assigned numbers. If all rows are deleted, you can preview the exclusions but cannot import them. Preview counts the encoded save request including existing board data and selected files. It warns at 80% and blocks oversized imports. The checker’s empty-board estimate excludes the destination and selected files.
 
 Keep linked projects together. For shared boards above the default 8 MiB, follow the [host sizing instructions](../standalone/README.md#large-workspaces) before retrying. Personal imports allow up to 64 MiB subject to device storage. If the combined data exceeds capacity, keep the original installation, omit optional files only with owner approval and document every exception. Never split interdependent projects to force a save.
 
 The report includes the source workspace, destination, base revision, committed revision when known, task titles, original and assigned IDs, dependencies, converted states, excluded field names and attachment metadata. It omits transcripts, file contents and descriptions. Attachments labelled `selected` belong to the proposed import until the report says `committed`. Keep the separate bundle inventory for all other entities. Closing the dialog discards its in-memory report.
 
+Read each task’s `backupFields` list before switching. For example, `subtasks[0].assignee` means the first subtask’s owner stays in the source backup. A field such as `timeTracking.entries` covers the whole list. If the total includes a partial minute, the report names `timeTracking.totalSeconds` because 7.0 keeps only whole minutes.
+
 ### Resume with the same backup
 
-The preview shows the first 12 characters of the backup fingerprint. The private download includes the full `backupId`, calculated from all 40 table names, row counts and file checksums in export order. A task-only preview has no backup fingerprint. Neither a fingerprint nor a saved receipt proves that you can restore the original data.
+The preview shows the first 12 characters of the backup fingerprint. The private download includes the full `backupId`, calculated from all 40 table names, row counts and file checksums in a fixed table order. The order in `rehearsal.json` does not matter. A task-only preview has no backup fingerprint. Neither a fingerprint nor a saved receipt proves that you can restore the original data.
 
 After an interruption, open **Previous migrations on this device** and choose **Check receipt**. If a retry is available, select the same task file, backup report and original attachments. If the report changed or an older receipt has no fingerprint, stop and compare the original files, receipt and destination. Use **End this retry** only after confirming that the earlier write did not reach the board. Keep the stopped record and review the new preview before starting another import.
 
 ## Task field map
 
+**Tasks and their contents in 6.4**
+
 ```mermaid
 erDiagram
   SOURCE_WORKSPACE ||--o{ SOURCE_TASK : contains
+  SOURCE_TASK ||--o{ SOURCE_COMMENT : embeds
+  SOURCE_TASK ||--o{ SOURCE_CHECK : embeds
+```
+
+**Task IDs and selected attachments**
+
+```mermaid
+erDiagram
   SOURCE_TASK ||--o{ ATTACHMENT_METADATA : lists
   ATTACHMENT_METADATA ||..o| SOURCE_FILE : verified_copy
   TARGET_TASK ||--o{ SOURCE_FILE : embeds
-  SOURCE_TASK ||--o{ SOURCE_COMMENT : embeds
-  SOURCE_TASK ||--o{ SOURCE_CHECK : embeds
-  SOURCE_TASK }o--o{ SOURCE_TASK : prerequisites
   SOURCE_TASK ||..o| TARGET_TASK : legacyId
+```
+
+**Projects, types and checks in 7.0**
+
+```mermaid
+erDiagram
   TARGET_PROJECT ||--o{ TARGET_TASK : contains
   TARGET_TYPE ||--o{ TARGET_TASK : classifies
   TARGET_TASK ||--o{ TARGET_CHECK : embeds
-  TARGET_TASK }o--o{ TARGET_TASK : dependsOn
+```
+
+**Dependencies before and after import**
+
+A prerequisite is another task on the same board. A task can depend on several other tasks, and several tasks can share a prerequisite.
+
+```mermaid
+erDiagram
+  SOURCE_TASK }o--o{ SOURCE_PREREQUISITE : depends_on
+  TARGET_TASK }o--o{ TARGET_PREREQUISITE : dependsOn
 ```
 
 This is a logical model. A row in 6.4 stores its indexed columns alongside a JSON task. The new shared board stores projects, types and tasks together in `board.data`. Personal boards use IndexedDB. The import assigns fresh numeric IDs and keeps the old string as `legacyId`. It never replays earlier activity under the importing owner’s identity.
@@ -171,7 +207,7 @@ Compare the checker’s `attachmentMetadata` count from undeleted tasks with `at
 
 ### Recover after the window closes
 
-Reopen the 6.4 import on the same device, in the same profile, workspace and owner account. Expand **Previous migrations on this device**. Choose **Check receipt**. The original backup remains separate. A checked backup still needs a test restore.
+Reopen the 6.4 import on the same device, in the same profile, workspace and owner account. Expand **Previous migrations on this device**. Choose **Check receipt**. If VERITAS confirms the saved revision, choose **Download private record** to recover the ID map. The record omits task titles and file contents. The original backup remains separate. A checked backup still needs a test restore.
 
 ```mermaid
 flowchart TD
@@ -270,10 +306,11 @@ Use the address of the new server with the old path. Sign in to the intended wor
 | Saved path | Where it goes in 7.0 |
 | --- | --- |
 | `/` | Your configured start page |
+| `/reports` | Reports with your filters |
 | `/activity` | Inbox → Activity |
 | `/backlog`, `/archive` | Backlog or Archive in the active project. Check the project name before making changes. |
 | `/templates`, `/workflows` | Library → Tasks or SOPs. Review and rebuild any automation separately. |
-| `/workflows/{id}`, `/workflows/{id}/edit`, `/workflows/{id}/duplicate` | A notice explains how to recreate the workflow. Choose **View SOPs** to open the Library. The old ID never selects or changes an SOP. |
+| `/workflows/{id}`, `/workflows/{id}/edit`, `/workflows/{id}/duplicate` | The ID must start with an ASCII letter or digit. It can contain ASCII letters, digits, hyphens and underscores. A notice explains how to recreate the workflow. Choose **View SOPs** to open the Library. The old ID never selects or changes an SOP. |
 | `/time`, `/decisions` | Reports → Time or Decisions |
 | `/operations`, `/evidence`, `/drift`, `/scoring`, `/policies` | A notice identifies the retired view. Keep the old workspace for these records. |
 
@@ -283,7 +320,7 @@ Old Settings links such as `/#settings/maintenance/maintenance-backup` open the 
 
 For **every** task verify the original ID, target number, project, status, priority, bin, type, description, complete checklist and dependency set. Compare counts by project and state, including deleted rows. Verify the comment transcript, minute totals and every backup-only field. Verify every attachment and version against the archive. Confirm each role using its own sign-in. Confirm old jobs cannot run concurrently. Record each discrepancy and keep the old system authoritative until the owner accepts the reconciliation.
 
-For a shared server, [back up and restore](../standalone/README.md#back-up-and-recover-a-used-workspace) the new workspace into a separate directory. For local personal boards, verify reopening the same app or browser profile offline. A server backup excludes personal boards. Rehearse rollback before allowing new writes. Retain the original installation and its verified archive for as long as any historical record depends on them.
+For a shared server, [back up and restore](../standalone/README.md#back-up-and-recover-a-used-workspace) the new workspace into a separate directory. For personal boards, reopen the same app or browser profile offline. In **Backups & maintenance**, check a saved backup. Restore it in a fresh profile and compare the tasks and files with the original. A server backup excludes personal boards. Rehearse rollback before allowing new writes. Retain the original installation and its verified archive for as long as any historical record depends on them.
 
 ## Roll back
 

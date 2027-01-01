@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, X509Certificate } from "node:crypto";
 import { once } from "node:events";
-import { request } from "node:http";
+import { createServer as httpServer, request } from "node:http";
 import { createServer } from "node:https";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -42,7 +42,22 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
     name: "Eli",
   });
   db.close();
-  const server = await start({ VERITAS_TEAM_HOST: host, VERITAS_DATA: path });
+  let modelRequest;
+  const model = httpServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    modelRequest = JSON.parse(body);
+    res.end(JSON.stringify({ choices: [{ message: { content: "The venue has room for 80 guests." } }] }));
+  }).listen(0, "127.0.0.1");
+  await once(model, "listening");
+  t.after(() => model.close());
+  const server = await start({
+    VERITAS_TEAM_HOST: host, VERITAS_DATA: path,
+    VERITAS_TEAM_MODEL_URL: "http://127.0.0.1:" + model.address().port + "/chat",
+    VERITAS_TEAM_MODEL_NAME: "fixture",
+    VERITAS_TEAM_MODEL_EXTRA_MODELS: "fixture-writing",
+    VERITAS_TEAM_MODEL_MONTHLY_REQUESTS: "3",
+  });
   t.after(() => server.close());
   async function certificate(name) {
     const key = join(dir, name + ".key");
@@ -185,6 +200,48 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
       });
     }
   }
+  await a.evaluate(actor => {
+    db.tasks[0].owner = db.accounts.findIndex(account => account.id === actor);
+    db.tasks[0].reviewer = me;
+    db.tasks[0].s = 1;
+    commit();
+  }, member.actor);
+  await synced(a);
+  await a.getByRole("button", { name: "Settings", exact: true }).click();
+  await a.getByRole("button", { name: "Access", exact: true }).click();
+  await a.getByRole("checkbox", { name: "fixture-writing", exact: true }).check();
+  await a.getByRole("button", { name: "Save model access" }).click();
+  await a.getByText("Model access saved.", { exact: true }).waitFor();
+  await b.reload();
+  await b.waitForSelector("header");
+  await b.evaluate(() => openTask(db.tasks[0].id));
+  await b.locator(".chat-launch").click();
+  await b.getByRole("combobox", { name: "Agent", exact: true }).selectOption("Workspace model:fixture-writing");
+  const message = b.getByRole("textbox", { name: "Message", exact: true });
+  await message.fill("How many guests fit in the venue?");
+  await b.locator(".cloud-preview summary").click();
+  await b.locator(".cloud-preview pre").filter({ hasText: "3 requests a month" }).waitFor();
+  assert.equal(modelRequest, undefined);
+  await message.press("Enter");
+  await b.getByRole("button", { name: "Review as work product", exact: true }).click();
+  assert.equal(modelRequest.model, "fixture-writing");
+  const results = b.locator('form[data-form="output"]');
+  assert.match(await results.locator("textarea").inputValue(), /^The venue has room for 80 guests\./);
+  assert.equal(await b.evaluate(() => task().output ?? ""), "");
+  await results.getByRole("button", { name: "Save", exact: true }).click();
+  await synced(b);
+  await a.waitForFunction(() => db.tasks[0]?.output?.includes("80 guests"));
+  await b.getByRole("button", { name: "Results", exact: true }).click();
+  await b.getByRole("button", { name: "Send to review", exact: true }).click();
+  await synced(b);
+  await a.waitForFunction(() => db.tasks[0]?.s === 2);
+  await a.evaluate(() => openTask(db.tasks[0].id));
+  await a.getByRole("button", { name: "Results", exact: true }).click();
+  await a.getByRole("button", { name: "Approve and complete", exact: true }).click();
+  await a.locator('form[data-form="approve"]').getByRole("button", { name: "Approve", exact: true }).click();
+  await synced(a);
+  await b.waitForFunction(() => db.tasks[0]?.decision === "Approved");
+
   const other = prepareTeam(join(dir, "other"), "other.test.ts.net", "Other", credentials.username);
   assert.ok(other.workspace && other.workspace !== workspace);
   async function denied(page, role) {
@@ -211,7 +268,12 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
       }
       return outcomes;
     }, localOnly);
-    results.forEach((code, i) => assert.equal(code, 403, role + " " + JSON.stringify(localOnly[i])));
+    results.forEach((code, i) => {
+      const [route] = localOnly[i];
+      const available = ["owner", "admin", "member"].includes(role) &&
+        ["agent/launch", "agent/status", "agent/cancel"].includes(route);
+      assert.equal(code, available ? 400 : 403, role + " " + route);
+    });
   }
   await denied(a, "owner");
   await denied(b, "member");

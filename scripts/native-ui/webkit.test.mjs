@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkMatrix, schema } from './webkit-verify.mjs';
+import path from 'node:path';
+import { checkMatrix, publicationFiles, schema } from './webkit-verify.mjs';
 import { modes, states, seededCases } from './contract.mjs';
 const expected = {
   schema,
@@ -39,6 +40,10 @@ for (const [name, change] of Object.entries({
   theme: (r) => (r.entries[0].dark = true),
   geometry: (r) => r.entries[0].w--,
   seeds: (r) => r.entries.find((e) => e.seeds.length).seeds.pop(),
+  duplicateSeed: (r) => {
+    const seeds = r.entries.find((e) => e.seeds.length).seeds;
+    seeds[0] = seeds[1];
+  },
   invalidHash: (r) => (r.entries[0].sha256 = ''),
   stale: (r) => (r.completedAt = new Date(0).toISOString()),
   future: (r) => (r.completedAt = new Date(Date.now() + 60000).toISOString()),
@@ -51,3 +56,24 @@ for (const [name, change] of Object.entries({
     change(report);
     assert.throws(() => checkMatrix(report, expected));
   });
+
+test('review checks can run before the board checks without changing coverage', () => {
+  const report = fixture();
+  for (const row of report.entries) row.seeds.reverse();
+  checkMatrix(report, expected);
+});
+
+test('publication evidence includes guides, examples and artwork outside docs', () => {
+  const files = publicationFiles(path.resolve(import.meta.dirname, '../..'));
+  for (const file of [
+    'README.md', 'AGENTS.md', 'CLAUDE.md', 'docs/v7/demos/github-review.gif',
+    'mac/STORE.md', 'mac/Veritas.icns', 'standalone/GUIDE.md', 'site/index.html',
+    'standalone/examples/request/plan.json', 'assets/brand/veritas-kanban-icon-source.jpg',
+    'standalone/public/veritas.png', 'prompt-registry/README.md',
+    'standalone/example-connection.js', 'standalone/LUCIDE-LICENSE',
+    '.github/ISSUE_TEMPLATE/config.yml', 'standalone/vk.js', 'standalone/public/app.js',
+    'standalone/public/brand.js', 'standalone/public/brief-editor.js',
+    'standalone/public/diagnostics.js', 'standalone/public/settings.js',
+  ]) assert.ok(files.includes(file), file);
+  assert.ok(!files.includes('scripts/native-ui/webkit.test.mjs'));
+});

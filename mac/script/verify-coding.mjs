@@ -6,11 +6,12 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { checkInstalled } from '../runner/installed.mjs';
 import { profiles } from '../runner/providers.mjs';
+import { verifyAssignments } from './coding-results.mjs';
 import { inspect } from './inspect-signed.mjs';
 
 const [channel, app, selected] = process.argv.slice(2);
 assert.ok(['direct', 'testflight'].includes(channel));
-assert.ok(selected === '--all' || profiles.includes(selected));
+assert.ok(['--all', '--chatgpt'].includes(selected) || profiles.includes(selected));
 const git = (...args) =>
   execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8' }).trim();
 const signed = inspect(app, channel === 'testflight');
@@ -40,24 +41,28 @@ try {
   cpSync(join(stage, dir), modules, { recursive: true, verbatimSymlinks: true });
   copyFileSync(join(stage, 'veritas-run'), action, constants.COPYFILE_EXCL);
   installed = true;
-  for (const profile of selected === '--all' ? profiles : [selected]) {
+  if (selected === '--chatgpt') {
     checkInstalled(homedir(), true);
-    const run = spawnSync(signed.binary, [
+    const output = execFileSync(signed.binary, ['--rehearse-release', '--live-codex'], {
+      timeout: 420000, encoding: 'utf8',
+    });
+    assert.match(output, /Verified two saved task replies, unchanged task and cancellation. ChatGPT via Codex/);
+    console.log(output.trim().split('\n').at(-1));
+  }
+  const assignments = selected === '--chatgpt' ? [] : selected === '--all' ? profiles : [selected];
+  const passed = verifyAssignments(assignments, (profile) => {
+    checkInstalled(homedir(), true);
+    return spawnSync(signed.binary, [
       '--rehearse-release', '--coding-check', '--isolated-action', '--provider=' + profile,
     ], {
       env: { HOME: homedir(), PATH: '/usr/bin:/bin' },
       encoding: 'utf8',
       timeout: 660000,
     });
-    if (run.error) throw run.error;
-    const result = JSON.parse(run.stdout.trim().split('\n').at(-1));
-    if (run.status === 0 && result.agent === profile && result.passed === true) {
-      console.log(profile, 'passed');
-    } else {
-      console.error(profile, 'failed', run.status);
-      process.exitCode = 1;
-    }
-  }
+  }, (result) => {
+    console.log(JSON.stringify({ channel, build: signed.build, revision: signed.commit, ...result }));
+  });
+  if (!passed) process.exitCode = 1;
 } finally {
   if (installed) rmSync(action, { force: true });
   if (modules) rmSync(modules, { recursive: true, force: true });

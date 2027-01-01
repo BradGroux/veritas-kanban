@@ -1,3 +1,4 @@
+import { callerRoutes } from './caller-actions.js';
 // Public operation names are also the CLI command paths. Do not infer authority
 // from this directory. Each handler checks the active session and role.
 export const operations = {
@@ -5,11 +6,20 @@ export const operations = {
     operations: "Authenticated API directory and resource keys",
     state:
       "Board snapshot, account version, permissions and personal preferences",
+    "connections/capabilities": "Discover version 1 connection permissions",
     changes: "Change feed. Use cursor or since with an optional limit of 1–200",
     personal: "Availability of the offline personal client",
     "agent/summary": "Read-only board totals using a scoped bearer token",
   },
   POST: {
+    reviews: "Read or participate in a version 1 review round",
+    ...callerRoutes,
+    "connections/worker": "Claim or complete one approved brief check with a separate worker code",
+    "connections/reviewer": "Read or answer an invitation with a local reviewer key",
+    "connections/caller": "Use an approved local connection with its own code",
+    "connections/owner": "Manage local grants and review requests as the owner",
+    recordings: "List, save, play, seek, export or unlink a task recording",
+    "connections/reader": "Grant or revoke local change reads as an owner",
     setup: "Create the first local account",
     join: "Accept an invitation",
     login: "Start a browser session",
@@ -26,7 +36,7 @@ export const operations = {
     issueToken: "Create a read-only agent token with label and revision",
     revokeToken: "Revoke an agent token by id and revision",
     workspace:
-      "Read or replace a shared resource, initialize a board or manage task lifecycle",
+      "Read or replace shared data, manage tasks, preview-plan, apply-plan or undo-plan",
     tasks: "Read or edit title, description and due date",
     links: "Read, add or remove a typed task relationship",
     assignments: "Read or change human assignments",
@@ -39,6 +49,7 @@ export const operations = {
     metrics: "Read reporting data",
     backups: "Check automatic backups or verify the latest copy",
     recurring: "Manage recurring work",
+    "workflow/runs": "Schedule, watch, inspect or decide a saved workflow run",
     "save-inbox": "Persist personal notification state",
     "transfer-settings": "Import or export personal settings",
     room: "Read, send or acknowledge project and task discussions",
@@ -56,5 +67,8 @@ export const operations = {
     "agent/monitor": "Open a Rex viewer for a local task attempt",
     "agent/capacity": "Inspect agent capacity",
     "agent/controls": "Manage agent admission controls",
+    "chat/workspace-models": "Save approved workspace Chat models as owner or admin",
+    "chat/oauth": "Start or disconnect the browser’s Google sign-in for Chat",
+    "chat/connection": "Connect or disconnect the current session’s personal Chat key",
   },
 };

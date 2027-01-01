@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fixture } from './fixture.mjs';
-import { execute, providerSettings } from './run.mjs';
-import { dispatch, profiles, openClawOptions } from './providers.mjs';
+import { fixture, verifyFixture } from './fixture.mjs';
+import { antigravityChat, codexChat, execute, providerSettings } from './run.mjs';
+import { dispatch, profiles, openClawOptions, providerCommand } from './providers.mjs';
 
 function sample(t) {
   const job = { ...fixture(), profile: 'codex-cli' };
@@ -14,6 +14,49 @@ function sample(t) {
   return { job, run, controller };
 }
 const edit = ({ cwd }) => writeFile(join(cwd, 'price.cjs'), 'module.exports = (p,q) => p*q;\n');
+test('disposable rehearsal replays only the assigned patch against the original tests', async () => {
+  const signal = new AbortController().signal;
+  const profile = 'codex-cli';
+  const env = { PATH: '/usr/bin:/bin', GIT_CONFIG_GLOBAL: '/dev/null' };
+  let root;
+  const check = (run) =>
+    verifyFixture(
+      profile,
+      async (repository, revision) => {
+        root = repository;
+        return run(repository, revision);
+      },
+      env,
+      signal
+    );
+  const valid = await check((repository, expectedRevision) =>
+    execute(
+      { profile, repository, expectedRevision, title: 'Multiply', description: '', test: 'node' },
+      () => {},
+      signal,
+      edit
+    )
+  );
+  assert.equal(valid.exit, 0);
+  await assert.rejects(readFile(join(root, 'price.cjs')), { code: 'ENOENT' });
+  for (const change of [
+    { revision: 'stale' },
+    { profile: 'other' },
+    { exit: 1 },
+    { diff: valid.diff.replace('p*q', 'p+q') },
+    {
+      diff:
+        valid.diff +
+        'diff --git a/extra b/extra\nnew file mode 100644\n--- /dev/null\n+++ b/extra\n@@ -0,0 +1 @@\n+extra\n',
+    },
+  ]) {
+    await assert.rejects(
+      check((_, revision) => ({ ...valid, revision, ...change })),
+      /The test/
+    );
+    await assert.rejects(readFile(join(root, 'price.cjs')), { code: 'ENOENT' });
+  }
+});
 test('patch and passing tests leave the original unchanged', async (t) => {
   const { job, run } = sample(t);
   const result = await run(edit);
@@ -80,15 +123,13 @@ test('abort does not deliver a partial patch', async (t) => {
   );
 });
 test('every profile is documented and available in native and web selectors', async () => {
-  assert.ok(!profiles.includes('claude-code'));
-  await assert.rejects(dispatch({ profile: 'claude-code' }), /Unknown provider/);
+  await assert.rejects(dispatch({ profile: 'unknown-client' }), /Unknown provider/);
   for (const file of [
     '../../docs/v7/PROVIDERS.md',
     '../Sources/VeritasMac/CodingTask.swift',
     '../../standalone/public/attempts.js',
   ]) {
     const body = await readFile(new URL(file, import.meta.url), 'utf8');
-    assert.ok(!body.includes('claude-code'));
     for (const profile of profiles) assert.ok(body.includes(profile), file + ' lacks ' + profile);
   }
 });
@@ -199,27 +240,58 @@ function acpFixture(mode, seen) {
     dispatch({
       ...ctx,
       progress: (message) => seen.push(message),
-      launch: () =>
-        ctx.launch(process.execPath, [
+      launch: (command, args) => {
+        if (ctx.profile === 'antigravity') {
+          assert.equal(command, 'agy');
+          assert.deepEqual(args, ['acp', '--process-per-session', '--sandbox', '--disable-telemetry']);
+        }
+        return ctx.launch(process.execPath, [
           '-e',
           `
       const send = msg => console.log(JSON.stringify({jsonrpc: "2.0", ...msg}));
       const sessionId = process.argv[1];
+      let checkout, turn;
+      function complete(id) {
+        require('node:fs').writeFileSync('price.cjs','module.exports = (p,q) => p*q;');
+        send({id,result:{stopReason:'end_turn'}});
+      }
       require('node:readline').createInterface({input:process.stdin}).on('line', line => {
-        const {id, method, params} = JSON.parse(line);
+        const {id, method, params, result} = JSON.parse(line);
         if (method === 'initialize') return send({id, result:{protocolVersion:1}});
-        if (method === 'session/new') return send({id, result:{sessionId}});
+        if (method === 'session/new') {
+          checkout = params.mcpServers[0]?.name;
+          return send({id, result:{sessionId}});
+        }
+        if (sessionId === 'antigravity-permissions' && !method) {
+          if (id === 'own' && result?.outcome?.outcome === 'selected') {
+            return send({id:'foreign', method:'session/request_permission', params:{sessionId,
+              options:[{kind:'allow_once',optionId:'once'}], toolCall:{kind:'execute',
+                rawInput:{ServerName:'different-server', ToolName:'write_file'}}}});
+          }
+          if (id === 'foreign' && result?.outcome?.outcome === 'cancelled') return complete(turn);
+          process.exit(5);
+        }
         if (method !== 'session/prompt' || !sessionId.trim() || params.sessionId !== sessionId)
           process.exit(3);
+        if (sessionId === 'antigravity-permissions') {
+          if (!checkout?.startsWith('veritas_checkout_')) process.exit(4);
+          turn = id;
+          return send({id:'own', method:'session/request_permission', params:{sessionId,
+            options:[{kind:'allow_once',optionId:'once'}], toolCall:{kind:'execute',
+              rawInput:{ServerName:checkout, ToolName:'write_file'}}}});
+        }
+        if (sessionId === 'disconnect') process.exit(17);
+        if (sessionId === 'depleted')
+          return send({id, error:{code:-32603, message:'HTTP status 402 Payment Required: usage balance exhausted. Private details.'}});
         for (const source of ['unrelated', sessionId])
           send({method:'session/update', params:{sessionId:source, update:{sessionUpdate:'tool_call'}}});
         send({id:id-1,result:{stopReason:'cancelled'}});
-        require('node:fs').writeFileSync('price.cjs','module.exports = (p,q) => p*q;');
-        send({id,result:{stopReason:'end_turn'}});
+        complete(id);
       });
     `,
           mode,
-        ]),
+        ]);
+      },
     });
 }
 
@@ -227,6 +299,22 @@ test('ACP rejects an empty session before dispatching a prompt', async (t) => {
   const { job, run } = sample(t);
   job.profile = 'acp-stdio';
   await assert.rejects(run(acpFixture(' ', [])), /invalid session/i);
+});
+
+test('A disconnect after prompt dispatch is a run failure', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'acp-stdio';
+  await assert.rejects(run(acpFixture('disconnect', [])), /Provider disconnected during the run/);
+});
+
+test('Antigravity uses the official sandboxed ACP CLI and returns a checked patch', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'antigravity';
+  const seen = [];
+  const result = await run(acpFixture('antigravity-permissions', seen));
+  assert.equal(result.exit, 0);
+  assert.equal(seen.length, 1);
+  assert.match(seen[0], /permission denied/i);
 });
 
 test('Each ACP profile ignores foreign progress and late acknowledgements', async (t) => {
@@ -274,4 +362,91 @@ test('Codex waits for its own turn even when completion and start arrive togethe
   );
   assert.equal(result.exit, 0);
   assert.equal(seen.length, 1);
+});
+
+test('Claude Code uses login and sends only stdin to a noninteractive editor', async () => {
+  const profile = 'claude-code';
+  const prompt = 'Fix totals in the billing module.';
+  const [command, args, input] = await dispatch({ profile, prompt, run: (...args) => args });
+  assert.equal(command, 'claude');
+  assert.equal(providerCommand(profile), command);
+  assert.equal(input, prompt);
+  assert.ok(!args.includes(prompt));
+  assert.equal(args[args.indexOf('--tools') + 1], 'Read,Edit,Write,Glob,Grep');
+  assert.equal(args[args.indexOf('--permission-mode') + 1], 'dontAsk');
+  assert.ok(args.includes('--strict-mcp-config'));
+  assert.deepEqual(providerSettings(profile, { ANTHROPIC_API_KEY: 'unused' }), {});
+});
+
+test('Pi coding uses its ChatGPT connection and file tools only', async () => {
+  const profile = 'pi-cli';
+  const [cmd, args, prompt] = await dispatch({profile, prompt: 'Fix totals', run: (...args) => args});
+  assert.equal(cmd, providerCommand(profile));
+  assert.equal(cmd, 'pi');
+  assert.match(args[args.indexOf('--model') + 1], /^openai-codex\//);
+  assert.equal(args[args.indexOf('--tools') + 1], 'read,edit,write,grep,find,ls');
+  assert.ok(args.includes('--no-extensions') && args.includes('--no-mcp'));
+  assert.equal(prompt, 'Fix totals');
+});
+
+test('Codex chat rejects API billing and missing login before sending', async () => {
+  for (const stderr of ['Logged in using an API key', 'Not logged in']) {
+    let calls = 0;
+    await assert.rejects(codexChat('draft', undefined, async (_, args) => {
+      calls++;
+      assert.deepEqual(args, ['login', 'status']);
+      return {stderr, stdout: ''};
+    }), /Sign in/);
+    assert.equal(calls, 1);
+  }
+});
+
+test('Codex chat requires a completed turn and passes no API key or prompt in argv', async () => {
+  for (const complete of [true, false]) {
+    const call = (cmd, args, options) => {
+      assert.equal(cmd, 'codex');
+      if (args[0] === 'login') return {stderr: 'Logged in using ChatGPT', stdout: ''};
+      assert.equal(options.env.OPENAI_API_KEY, undefined);
+      assert.ok(args.includes('read-only') && args.includes('shell_tool'));
+      assert.ok(!args.includes('draft'));
+      const stdout = JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'hello'}}) +
+        (complete ? '\n{"type":"turn.completed"}' : '');
+      return Object.assign(Promise.resolve({stdout}), {child:{stdin:{
+        on() {}, end(text) { assert.equal(text, 'draft'); }
+      }}});
+    };
+    const reply = codexChat('draft', undefined, call);
+    if (complete) assert.equal(await reply, 'hello');
+    else await assert.rejects(reply, /complete reply/);
+  }
+});
+
+test('Antigravity chat sends a single text turn on stdin using the CLI account', async () => {
+  const call = (name, args, options) => {
+    assert.equal(name, 'agy');
+    assert.ok(args.includes('--no-server') && args.includes('--disable-slash-commands'));
+    assert.ok(!args.includes('Fictional question'));
+    assert.equal(options.env.GEMINI_API_KEY, undefined);
+    const settings = JSON.parse(args[args.indexOf('--settings') + 1]);
+    assert.ok(settings.permissions.deny.includes('command(*)'));
+    const stdout = JSON.stringify({ event: 'result',
+      result: { status: 'SUCCESS', response: 'Fictional answer' } });
+    return Object.assign(Promise.resolve({ stdout }), { child: { stdin: {
+      on() {},
+      end(line) {
+        const { event, message } = JSON.parse(line);
+        assert.equal(event, 'user');
+        assert.match(message.content, /Fictional question$/);
+      },
+    } } });
+  };
+  assert.equal(await antigravityChat('Fictional question', undefined, call), 'Fictional answer');
+});
+
+test('Grok reports exhausted usage without exposing the raw response', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'grok-build';
+  await assert.rejects(run(acpFixture('depleted', [])), {
+    message: 'Provider usage balance exhausted. Check your Grok plan before retrying.',
+  });
 });

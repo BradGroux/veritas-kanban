@@ -35,12 +35,31 @@ try {
       throw Error('Missing skill');
     }],
     ['dashboard', () => go('project', 4)],
-    ['calendar', () => go('project', 6)],
+    ['calendar', () => {
+      // Show the busier month when launch week crosses a month boundary.
+      const dates = db.tasks.filter(t => t.p === 0).map(t => t.date).sort();
+      const [year, month] = dates[Math.floor(dates.length / 2)].split('-').map(Number);
+      const now = new Date();
+      calendarOffset = (year - now.getFullYear()) * 12 + month - 1 - now.getMonth();
+      go('project', 6);
+    }],
     ['library', () => go('library')],
     ['list', () => go('project', 1)],
     ['progress', () => go('reports', 0)],
-    ['time', () => go('reports', 2)]
+    ['time', () => {
+      go('reports', 2);
+      const project = document.querySelector('[data-change="reportProject"]');
+      project.value = '0';
+      project.dispatchEvent(new Event('change', { bubbles: true }));
+    }]
   ];
+  // Recheck after the native capture delay. A task switch during that
+  // interval must invalidate the gallery, even if the initial render passed.
+  if (step === 3 && (page !== 'task' || id !== 7 ||
+      document.querySelector('.edit h1')?.innerText !== 'Triage beta feedback' ||
+      !document.body.innerText.includes('Five customers reported a blank receipt') ||
+      !document.body.innerText.includes('Request changes')))
+    throw Error('The captured review must show VK-7, its work and reviewer actions');
   if (step >= pages.length) return {done: true};
   if (step === 4) action('close');
   if (isDark(db) !== (step >= 6)) action('theme');
@@ -49,6 +68,12 @@ try {
   await display();
   await document.fonts.ready;
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  if (state === 'time') {
+    const rows = [...document.querySelectorAll('.time-row')];
+    if (reportProject !== 0 || rows.length !== 9 ||
+        rows.some(row => row.getBoundingClientRect().bottom > innerHeight))
+      throw Error('Expected all nine timed launch tasks to fit');
+  }
   const title = document.querySelector('.edit h1')?.innerText;
   if ((state === 'engineering' && title !== 'Fix duplicate charges') ||
       (state === 'review' && title !== 'Triage beta feedback'))
@@ -60,7 +85,9 @@ try {
   if (page !== expected[0] || (expected.length > 1 && view !== expected[1]) ||
       (state !== 'skills' && document.querySelector('.skill-preview')))
     throw Error('Unexpected screen for ' + state + ' (' + page + ', ' + view + ')');
-  return {state};
+  const dark = document.body.classList.contains('dark');
+  if (dark !== (step >= 6)) throw Error('Wrong board appearance for ' + state);
+  return {state, dark};
 } catch (error) {
   return {error: String(error)};
 }

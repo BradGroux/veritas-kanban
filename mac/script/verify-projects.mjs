@@ -23,6 +23,7 @@ for (const [index, expected] of [
   'Opened Launch notes in Results from Home',
 ].entries()) {
   const args = ['--rehearse-release', '--project-restart'];
+  if (process.argv.includes('--dark')) args.push('--dark');
   if (index) args.push('--resume-rehearsal');
   if (index === 3) args.push('--project-link');
   const matrix = index === 3 && process.argv.includes('--all-project-links');

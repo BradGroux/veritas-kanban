@@ -21,6 +21,13 @@ import WebKit
     bytes.append(10)
     try FileHandle.standardOutput.write(contentsOf: bytes)
   }
+  static func nativeAppearance(_ window: NSWindow) -> String {
+    switch window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) {
+    case .aqua: return "light"
+    case .darkAqua: return "dark"
+    default: return "unknown"
+    }
+  }
   static func run(_ workspace: Workspace) async {
     do {
       let web = workspace.web
@@ -48,13 +55,13 @@ import WebKit
       }
       for _ in 0..<100 where web.window == nil { try await Task.sleep(for: .milliseconds(50)) }
       guard let window = web.window else { exit(21) }
-      window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      // The page sets its board theme. Leave native controls in the system appearance.
       window.setContentSize(size)
       try await Task.sleep(for: .milliseconds(200))
       window.setContentSize(
         NSSize(width: size.width, height: size.height + size.height - web.bounds.height))
       // The board defers refreshes while WebKit reports a hidden document.
-      if gallery || (!server && !codingCheck && !projects) {
+      if gallery || team || (!server && !codingCheck && !projects) {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
       }
@@ -91,17 +98,64 @@ import WebKit
         }
         try await Task.sleep(for: .milliseconds(100))
       }
-      if args.contains("--live-cloud") {
+      if args.contains("--verify-personal") {
+        let bundle = Bundle.main
+        guard !server, !projects, !codingCheck, !CloudRehearsal.live, CloudRehearsal.id == nil,
+          !args.contains("--verify-interactions"), !args.contains("--verify-commands"),
+          let file = bundle.url(forResource: "PersonalChecks", withExtension: "js"),
+          let identifier = bundle.bundleIdentifier,
+          let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+          let revision = bundle.object(forInfoDictionaryKey: "VeritasSourceRevision") as? String,
+          let channel = bundle.object(forInfoDictionaryKey: "VeritasChannel") as? String,
+          let raw = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+          let build = Int(raw)
+        else { exit(20) }
+        let result = try await web.callAsyncJavaScript(
+          String(contentsOf: file, encoding: .utf8), arguments: ["dark": dark, "resume": resume],
+          in: nil, contentWorld: .page)
+        guard var row = result as? [String: Any],
+          row["checks"] as? [String] == ["brief", "self", "apply", "planner", "plan-export", "plan-import"]
+        else { exit(72) }
+        row["bundle"] = identifier
+        row["version"] = version
+        row["revision"] = revision
+        row["channel"] = channel == "store" ? "testflight" : channel
+        row["build"] = build
+        row["dark"] = dark
+        row["resume"] = resume
+        try emit(row)
+        exit(0)
+      }
+      if args.contains("--verify-interactions") {
+        guard !server, !resume, !projects, !codingCheck, !CloudRehearsal.live,
+          CloudRehearsal.id == nil,
+          let file = Bundle.main.url(forResource: "InteractionChecks", withExtension: "js")
+        else { exit(20) }
+        let result = try await web.callAsyncJavaScript(
+          String(contentsOf: file, encoding: .utf8), arguments: ["dark": dark],
+          in: nil, contentWorld: .page)
+        guard let rows = result as? [[String: Any]] else { exit(71) }
+        try emit(["dark": dark, "checks": rows])
+        let ids = rows.compactMap { $0["id"] as? Int }
+        exit(rows.count == 9 && ids == Array(1...9) &&
+          rows.allSatisfy { $0["passed"] as? Bool == true } ? 0 : 71)
+      }
+      if args.contains("--verify-commands") {
+        guard !server, !resume, !projects, !codingCheck, !CloudRehearsal.live, CloudRehearsal.id == nil else { exit(20) }
+        try await commands(workspace, window: window, dark: dark)
+        exit(0)
+      }
+      if args.contains("--live-cloud") || CloudRehearsal.codex {
         guard !server, CloudRehearsal.live, CloudAccount.load() == nil,
           let script = Bundle.main.url(forResource: "LiveCloud", withExtension: "js")
         else { exit(20) }
         let result = try await web.callAsyncJavaScript(
-          String(contentsOf: script, encoding: .utf8), arguments: [:], in: nil, contentWorld: .page)
+          String(contentsOf: script, encoding: .utf8), arguments: ["viaCodex": CloudRehearsal.codex], in: nil, contentWorld: .page)
         guard result as? String == "verified", CloudAccount.load() == nil else {
           print("Live check failed", result as? String ?? "No result")
           exit(41)
         }
-        print("Verified two saved task replies, unchanged task, cancellation and disconnect.")
+        print("Verified two saved task replies, unchanged task and cancellation.", CloudRehearsal.codex ? "ChatGPT via Codex" : "OpenAI API and disconnect")
         exit(0)
       }
       if args.contains("--cloud-settings") {
@@ -191,21 +245,27 @@ import WebKit
           openTask(task.id);
           switchSection('Run');
           const picker = document.querySelector('#coding-provider');
-          if(!picker) return {error:'Missing provider picker'};
+          const reject = reason => ({agent,passed:false,reason});
+          if(!picker) return reject('missing picker');
           picker.value = agent;
-          if(!picker.value) return {error:'Unknown profile'};
+          if(!picker.value) return reject('unknown profile');
           document.querySelector('[data-a=assignCoding]').click();
           await wait();
           while(codingJob || saving || queued) await wait();
           const saved = (await api('state')).shared.tasks.find(t=>t.id===task.id);
+          if(!saved || saved.bin || saved.title!==title.value || saved.s!==0 || saved.decision)
+            return reject('task changed');
           const patch = saved.sources?.find(f=>f.name.endsWith('.patch'));
           const log = saved.sources?.find(f=>f.name.endsWith('.txt'));
-          if(!patch || !log) return {error:codingOutcome || 'Missing attachments'};
+          if(!patch || !log) return reject(codingOutcome ? codingFailureCode(codingOutcome) : 'missing results');
           const changes = atob(patch.bytes), output=atob(log.bytes);
-          return {agent,passed:patch.name.startsWith(agent+'-') && changes.includes('price.cjs')
-            && !changes.includes('price.test.cjs') && output.includes('node --test') &&
-            output.includes('exit 0') && output.includes('multiple units') && output.includes('empty order')
-            && saved.output.includes(patch.name) && !failed};
+          const passed = saved.sources.length===2 && patch.name.startsWith(agent+'-') && log.name===patch.name.slice(0,-6)+'.txt'
+            && changes.startsWith('diff --git a/price.cjs b/price.cjs') &&
+            !changes.includes('price.test.cjs') && changes.split('diff --git ').length===2 &&
+            output.includes('node --test') && output.includes('exit 0') &&
+            output.includes('multiple units') && output.includes('empty order') &&
+            saved.output.includes(patch.name) && saved.output.includes(log.name) && !failed;
+          return passed ? {agent,passed} : reject('unverified evidence');
           """, arguments: ["agent": agent], in: nil, contentWorld: .page)
         guard let result = row as? [String: Any] else { exit(30) }
         try emit(result)
@@ -255,9 +315,12 @@ import WebKit
           exit(24)
         }
         if gallery {
-          guard let name = row["state"] as? String else { exit(23) }
+          guard let name = row["state"] as? String, let boardDark = row["dark"] as? Bool else { exit(23) }
           try await Task.sleep(for: .milliseconds(600))
-          try emit(["state": name, "window": window.windowNumber])
+          try emit([
+            "state": name, "window": window.windowNumber, "dark": boardDark,
+            "nativeAppearance": nativeAppearance(window),
+          ])
           try await Task.sleep(for: .seconds(2))
         } else if projects || team {
           try emit(row)
@@ -307,7 +370,26 @@ import WebKit
     try await waitForFocus()
     try await Task.sleep(for: .milliseconds(650))
     _ = try await web.evaluateJavaScript("go('project');true")
-    try await waitForFocus()
+    // SwiftUI can publish a key window before its scene commands are enabled.
+    // A disabled menu item can consume the shortcut without running its action.
+    let readyBy = ContinuousClock.now + .seconds(10)
+    while true {
+      try await waitForFocus()
+      let menu = NSApp.mainMenu?.items.compactMap(\.submenu).first {
+        $0.item(withTitle: "New Task") != nil
+      }
+      if let menu {
+        menu.delegate?.menuNeedsUpdate?(menu)
+        menu.update()
+      }
+      if let item = menu?.item(withTitle: "New Task"), item.isEnabled, item.action != nil,
+        window.isKeyWindow, NSApp.isActive { break }
+      guard ContinuousClock.now < readyBy else {
+        print("New Task unavailable in the focused workspace.")
+        exit(31)
+      }
+      try await Task.sleep(for: .milliseconds(100))
+    }
     guard
       let key = NSEvent.keyEvent(
         with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
@@ -354,6 +436,7 @@ import WebKit
     guard let tiff = image.tiffRepresentation,
       let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
     else { exit(25) }
+    row["nativeAppearance"] = nativeAppearance(window)
     row["image"] = png.base64EncodedString()
     try emit(row)
   }

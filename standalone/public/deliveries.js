@@ -51,6 +51,7 @@ export function validHistory(events) {
         !text(e.name, 120) ||
         !text(e.summary, 4000) ||
         (e.intended !== undefined && !text(e.intended, 160)) ||
+        (e.channel !== undefined && !text(e.channel, 120)) ||
         !text(e.target, 240, true) ||
         !Array.isArray(e.items) ||
         !e.items.length ||
@@ -88,7 +89,35 @@ export function records(board) {
   }
   return rows;
 }
+// Inbox entries are projections of the same append-only delivery history.
+// Only task output is rendered. This is a shared board, not a private message.
+function recipient(accounts, plan) {
+  return accounts.find(a => a.id === plan.inbox && edit(accounts, a.id) &&
+    a.role === plan.inboxRole && '@' + a.username === plan.target);
+}
+export function received(board, account, accounts) {
+  if (!account) return [];
+  const tasks = new Map(board.tasks.map(t => [t.id, t]));
+  return [...records(board).values()].filter(({state, plan}) =>
+    state === 'sent' && plan.inbox === account && recipient(accounts, plan) &&
+    plan.items.every(item => visibleTask(board, tasks.get(item.id)) && !tasks.get(item.id).bin)
+  ).reverse().map(({plan}) => recipientCopy(plan));
+}
+export function reportInbox() {
+  if (session.personal) return '';
+  const copies = received(db, db.accounts[me]?.id, db.accounts);
+  if (!copies.length) return '';
+  return '<section class="stack section"><h2>Approved updates</h2>' +
+    copies.map(copy => copy.editions.map(item =>
+      '<details><summary>VK-' + item.id + ' · Edition ' + item.version +
+      '</summary><p class="delivery-copy" dir="auto">' + esc(item.text) + '</p></details>'
+    ).join('')).join('') + '</section>';
+}
 export function stale(board, plan, accounts) {
+  if (plan.inbox !== undefined && (!recipient(accounts, plan) || plan.channel !== 'Team Inbox' ||
+      plan.inbox === plan.actor || plan.items.length !== 1))
+    return 'Choose one report and an active teammate. Check their current access.';
+  if (!plan.channel || !plan.target) return 'Prepare a new preview with the recipient and channel.';
   if (!edit(accounts, plan.actor)) return 'The author no longer has editing access.';
   for (const item of plan.items) {
     const t = board.tasks.find((t) => t.id === item.id);
@@ -98,7 +127,8 @@ export function stale(board, plan, accounts) {
 }
 export const steps = {
   preview: ['approve', 'withdraw'],
-  approve: ['confirm', 'withdraw'],
+  approve: ['confirm', 'sent', 'withdraw'],
+  sent: [],
   confirm: ['unknown', 'failed', 'applied'],
   unknown: ['failed', 'applied'],
   failed: ['recover', 'problem'],
@@ -156,7 +186,7 @@ export function deliveryError(old, board, accounts, actor) {
     'at',
     'kind',
     ...(e.kind === 'preview'
-      ? ['name', 'summary', 'target', 'second', 'items', 'correction', 'intended']
+      ? ['name', 'summary', 'target', 'second', 'items', 'correction', 'intended', 'channel', 'inbox', 'inboxRole']
       : ['note', 'version', 'target', 'owner', 'task', 'attempt']),
   ];
   if (Object.keys(e).some((k) => !allowed.includes(k))) return 'Unexpected delivery fields.';
@@ -164,6 +194,7 @@ export function deliveryError(old, board, accounts, actor) {
   if (containsCredential(e)) return 'Remove credentials before saving this delivery.';
   const prior = records(old);
   if (e.kind === 'preview') {
+    if (!text(e.channel, 120) || !text(e.target, 240)) return 'Enter a recipient or destination and a channel.';
     if (
       e.id !== e.delivery ||
       !text(e.name, 120) ||
@@ -218,7 +249,9 @@ export function deliveryError(old, board, accounts, actor) {
   )) return 'Restore the source project and tasks before updating this delivery.';
   if (!text(e.note) || !text(e.version, 160, true) || !text(e.target, 240, true))
     return 'Record evidence and check the version and destination.';
-  if (e.kind === 'approve' || e.kind === 'confirm') {
+  if (e.kind === 'sent' && !row.plan.inbox) return 'Choose a Team Inbox first.';
+  if (e.kind === 'confirm' && row.plan.inbox) return 'Use Send to Inbox.';
+  if (e.kind === 'approve' || e.kind === 'confirm' || e.kind === 'sent') {
     const issue = stale(old, row.plan, accounts) || stale(board, row.plan, accounts);
     if (issue) return issue;
     if (e.target !== row.plan.target) return 'The destination changed. Create a new preview.';
@@ -234,7 +267,12 @@ export function deliveryError(old, board, accounts, actor) {
       )
     )
       return 'Check the unresolved delivery at this destination before trying again.';
-    if (e.kind === 'confirm' && !edit(accounts, row.approval.actor))
+    if (e.kind === 'sent' && [...prior.values()].some(other =>
+      other.state === 'sent' && other.plan.inbox === row.plan.inbox &&
+      other.plan.items[0].id === row.plan.items[0].id &&
+      other.plan.items[0].version === row.plan.items[0].version))
+      return 'This edition is already in that Inbox.';
+    if (['sent','confirm'].includes(e.kind) && !edit(accounts, row.approval.actor))
       return 'The reviewer lost access. Request a new review.';
   }
   if (
@@ -281,6 +319,7 @@ export function deliveryError(old, board, accounts, actor) {
 const states = {
   preview: 'Awaiting review',
   approve: 'Approved',
+  sent: 'Sent to Inbox',
   confirm: 'Destination confirmed',
   withdraw: 'Withdrawn',
   unknown: 'Outcome unknown',
@@ -296,6 +335,7 @@ function itemProgress(row, item) {
   const task = db.tasks.find((t) => t.id === item.id);
   const preserved = !task || !same(snapshot(task), item) ? ' · Original version preserved' : '';
   const outcome = row.history.find((e) => ['withdraw', 'failed', 'applied'].includes(e.kind));
+  if (row.state === 'sent') return 'Sent to Inbox' + preserved;
   if (!outcome) return 'Pending' + preserved;
   if (outcome.kind === 'applied') return 'Applied' + preserved;
   return (outcome.kind === 'withdraw' ? 'Skipped · ' : 'Failed · ') + outcome.note + preserved;
@@ -303,6 +343,7 @@ function itemProgress(row, item) {
 const labels = {
   preview: 'Preview',
   approve: 'Approve delivery',
+  sent: 'Send to Inbox',
   confirm: 'Confirm destination',
   withdraw: 'Withdraw',
   unknown: 'Outcome unknown',
@@ -328,9 +369,26 @@ function actions(row) {
     if (kind === 'approve')
       return !issue && (!row.plan.second || row.plan.actor !== db.accounts[me].id);
     if (kind === 'verified') return !mismatch(row);
-    if (kind === 'confirm') return !issue && edit(db.accounts, row.approval.actor);
+    if (kind === 'sent') return !!row.plan.inbox && !issue && edit(db.accounts, row.approval.actor);
+    if (kind === 'confirm') return !row.plan.inbox && !issue && edit(db.accounts, row.approval.actor);
     return true;
   });
+}
+// Only this projection is shown as the recipient's copy. Keep review records on the board.
+export function recipientCopy(plan) {
+  return {
+    recipient: plan.target,
+    channel: plan.channel,
+    editions: plan.items.map(({ id, version, evidence }) => ({
+      id, version, text: evidence.output
+    })),
+  };
+}
+function recipientPreview(plan) {
+  const copy = recipientCopy(plan);
+  return `<section class="section stack"><h3>Recipient preview</h3>
+  <p>To · ${esc(copy.recipient || 'Unspecified')}<br>Channel · ${esc(copy.channel || 'Unspecified')}</p>
+  ${copy.editions.map(i => `<div class="stack"><small>VK-${i.id} · Edition ${i.version}</small><p class="delivery-copy" dir="auto">${esc(i.text)}</p></div>`).join('')}</section>`;
 }
 export function panel(t) {
   const all = records(db);
@@ -338,18 +396,18 @@ export function panel(t) {
   const enabled = !cannotEditBoard() && edit(db.accounts, db.accounts[me].id) && visibleTask(db, t);
   if (!linked.length && (t.s !== 3 || !enabled)) return '';
   return `<section class="stack"><h2>Deliveries</h2>
- <small>Record work you share or deploy yourself. VERITAS sends nothing.</small>
+ <small>Share an approved update in a teammate’s Inbox or record a delivery you made elsewhere.</small>
  ${enabled && t.s === 3 ? btn('delivery', 'Prepare delivery', '', 'border') : ''}
  ${linked
    .map((row) => {
      const p = row.plan;
      const warning = ['preview', 'approve'].includes(row.state) && stale(db, p, db.accounts);
      return `<details data-delivery="${esc(p.id)}"><summary>${esc(p.name)} · ${esc(states[row.state])}</summary><div class="stack">
- <p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}<p>Destination · ${esc(p.target || 'Unspecified')}</p>
+ <p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}${recipientPreview(p)}
  ${row.state === 'applied' && mismatch(row) ? '<p role="alert">The version or destination differs from the preview. Report the problem or record a correction.</p>' : ''}
  ${p.correction ? `<p>Corrects ${esc(all.get(p.correction)?.plan.name)}</p>` : ''}
  ${p.second && row.state === 'preview' ? '<p>Another editor must approve this version.</p>' : ''}
- ${p.items.map((i) => `<details><summary>VK-${i.id} · ${esc(i.evidence.title)} · v${i.version} · ${esc(itemProgress(row, i))}</summary><p>${esc(i.evidence.output)}</p></details>`).join('')}
+ ${p.items.map((i) => `<details><summary>VK-${i.id} · ${esc(i.evidence.title)} · v${i.version} · ${esc(itemProgress(row, i))}</summary><p>Decision · ${esc(i.decision || 'No separate decision')}</p></details>`).join('')}
  ${warning ? `<p class="danger">${esc(warning)}</p>` : ''}
  ${row.state === 'approve' && !edit(db.accounts, row.approval.actor) ? '<p>Reviewer access changed. Withdraw and prepare a new preview.</p>' : ''}
  ${row.state === 'unknown' || row.state === 'confirm' ? '<p>Check the destination before another attempt. Record what you find here.</p>' : ''}
@@ -431,11 +489,13 @@ export function open(t, kind = 'preview', ref) {
   const owner = followUp?.owner ?? actor;
   const preview = kind === 'preview';
   dialog.innerHTML = `<form class="stack resource-links"><h2 id="delivery-heading">${preview ? (ref ? 'Prepare correction' : 'Prepare delivery') : labels[kind]}</h2>
- <p>This record stays on the board. Share or deploy the work separately. Leave credentials out.</p>
+ <p>This record stays on the board. Only Send to Inbox delivers a copy. Leave credentials out.</p>
  ${
    preview
      ? `${input('name', 'Delivery name', ref ? 'Correction · ' + p.name : t.title, 120)}
- ${input('target', 'Audience or destination (optional)', p?.target || '', 240, false)}
+ ${session.personal || editors.length < 2 ? '' : `<label class="field">Delivery method<select name="inbox"><option value="">Record a manual delivery</option>${editors.filter(a=>a.id!==actor).map(a=>'<option value="'+esc(a.id)+'">Team Inbox · @'+esc(a.username)+'</option>').join('')}</select></label>`}
+ ${input('target', 'Recipient or destination', p?.target || '')}
+ ${input('channel', 'Channel', p?.channel || '', 120)}
  ${input('intended', 'Intended version (optional)', '', 160, false)}
  <fieldset class="delivery-items"><legend>Work products</legend>${tasks
    .map((x) => {
@@ -443,10 +503,10 @@ export function open(t, kind = 'preview', ref) {
      return `<label class="check"><input type="checkbox" name="items" value="${x.id}" ${why ? 'disabled' : x.id === t.id ? 'checked' : ''}>${esc(x.title)} · ${esc(why || 'v' + productVersion(x))}</label>`;
    })
    .join('')}</fieldset>
- <label class="field">Summary<textarea name="summary" maxlength="4000" required>${esc(t.title)}</textarea></label>
+ <label class="field">Internal summary<textarea name="summary" maxlength="4000" required>${esc(t.title)}</textarea></label>
  ${editors.length > 1 ? '<label class="check"><input type="checkbox" name="second">Require another editor to approve</label>' : ''}`
-     : `<h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}<p>Reviewed destination · ${esc(p.target || 'Unspecified')}</p>
- ${p.items.map((item) => `<p>VK-${item.id} · v${item.version} · ${esc(item.evidence.title)}</p><p>${esc(item.evidence.output)}</p>`).join('')}
+     : `<h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}${recipientPreview(p)}
+ ${kind === 'sent' ? '<p>The recipient will see this edition in Inbox. The original stays on the shared board.</p>' : ''}
  ${kind === 'confirm' ? '<label class="check"><input type="checkbox" required> I checked the audience and this exact version</label>' : ''}
  ${row.attempt ? input('target', 'Actual audience or destination', previous.target || p.target, 240, ['applied', 'verified', 'recovered'].includes(kind)) + input('version', 'Observed version', previous.version, 160, ['applied', 'verified', 'recovered'].includes(kind)) : ''}
  ${
@@ -459,6 +519,13 @@ export function open(t, kind = 'preview', ref) {
  }
  <p role="alert" class="danger"></p><div class="wrap"><button class="primary">${preview ? 'Save preview' : labels[kind]}</button><button type="button">Cancel</button></div></form>`;
   const form = dialog.querySelector('form');
+  const method = form.querySelector('[name=inbox]');
+  if (method) method.onchange = () => {
+    for (const name of ['target','channel']) {
+      form.elements[name].disabled = !!method.value;
+      form.elements[name].closest('label').hidden = !!method.value;
+    }
+  };
   dialog.onclose = () => dialog.remove();
   form.querySelector('button[type="button"]').onclick = () => dialog.close();
   form.onsubmit = (event) => {
@@ -485,10 +552,16 @@ export function open(t, kind = 'preview', ref) {
       Object.assign(e, {
         name: get('name'),
         target: get('target'),
+        channel: get('channel'),
         summary: get('summary'),
         second: data.has('second'),
         items: tasks.filter((x) => ids.includes(x.id)).map(snapshot),
       });
+      if (get('inbox')) {
+        const to = editors.find(a => a.id === get('inbox'));
+        if (!to) { alert.textContent = 'Choose an active teammate.'; return; }
+        Object.assign(e, { inbox: to.id, inboxRole: to.role, target: '@' + to.username, channel: 'Team Inbox' });
+      }
       if (get('intended')) e.intended = get('intended');
       if (ref) e.correction = ref;
     } else {

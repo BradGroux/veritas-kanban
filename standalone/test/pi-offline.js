@@ -24,15 +24,17 @@ import { piTurn } from "../pi-turn.js";
 // Opt-in local qualification only, with a disposable profile and only the loopback fixture.
 assert.ok(
   process.env.TEST_PI,
-  "Set TEST_PI to the trusted Pi 1.10.0 CLI entry",
+  "Set TEST_PI to the trusted Pi 1.10.0 or 1.12.0 CLI entry",
 );
 const entry = realpathSync(process.env.TEST_PI);
 const installation = piProfile(entry);
-assert.equal((await installation.check()).protocol, "compatible");
+const { protocol, version } = await installation.check();
+assert.equal(protocol, "compatible");
+assert.ok(["1.10.0", "1.12.0"].includes(version));
 const root = dirname(dirname(dirname(entry)));
 assert.equal(
   JSON.parse(readFileSync(join(root, "package.json"))).version,
-  "1.10.0",
+  version,
 );
 const modes = [
   "success",
@@ -53,7 +55,7 @@ for (const scenario of [
     .filter((m) => !["handled", "compact", "retry", "changed"].includes(m))
     .flatMap((m) => ["local-" + m, "web-" + m]),
 ])
-  test("Pi 1.10.0 offline provider " + scenario, async (t) => {
+  test(`Pi ${version} offline provider ${scenario}`, async (t) => {
     const mode = scenario.replace(/^(local|web)-/, "");
     const prompt =
       mode === "apple"
@@ -379,8 +381,13 @@ for (const scenario of [
         .filter({ hasText: prompt })
         .waitFor();
       assert.equal(calls, 0);
-      const preview = (reviewed = await page.innerText(".cloud-preview pre"));
+      const preview = await page.innerText(".cloud-preview pre");
       assert.ok(preview.includes("Plan offline task creation"));
+      assert.doesNotMatch(preview, /"role"/);
+      reviewed = await page.evaluate(() => {
+        const form = document.querySelector('form[data-form="chat"]');
+        return JSON.stringify(reviewedMessages.get(form).messages, null, 2);
+      });
       await page.press(".chat-panel textarea", "Enter");
       if (mode === "cancel") {
         await page.getByText("Pi is writing a reply…").waitFor();

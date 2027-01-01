@@ -30,6 +30,9 @@ export function linkError(board) {
         task.priority > 3)
     )
       return "Invalid priority.";
+    if (task.costCents != null && (!Number.isSafeInteger(task.costCents) ||
+        task.costCents < 0 || task.costCents > 99999999999))
+      return "Enter a task cost between 0 and 999999999.99 USD.";
     const targets = new Set(),
       seen = new Set();
     if (task.links !== undefined && !Array.isArray(task.links))
@@ -176,4 +179,17 @@ export function dependencyError(old, board) {
     const issue = advanceIssue(board, { ...t, s: prior.s }, t.s, rows, parents);
     if (issue) return issue;
   }
+}
+
+// Disambiguate identical titles and issue numbers without opening the tracker.
+export function issueLabel(task) {
+  const ref = task?.importRef;
+  if (!ref) return "";
+  if (ref.origin === "github") return "GitHub · " + ref.repo + "#" + ref.externalId;
+  return (ref.origin === "jira" ? "Jira" : "Linear") + " · " + ref.externalId;
+}
+
+export function destinationLabel(board, task) {
+  return [board.projects[task.p], "VK-" + task.id, issueLabel(task), task.title]
+    .filter(Boolean).join(" · ");
 }

@@ -1,0 +1,44 @@
+[
+  {
+    "id":"T1",
+    "title":"Prepare the US offer",
+    "goal":"Decide whether the email, pricing page and help article are ready. Prepare a customer copy. Do not send it.",
+    "records":["Rate card 4 · USD 30 monthly or 300 annually per workspace.","Email · Save $90 each year with annual billing.","Page · $30 per workspace each month or $300 for a year.","Help · The annual price is $300 per seat.","Internal · Keep the partner discount discussion private."],
+    "trigger":"After the first review starts, replace card 4 with card 5. The same prices now apply to new US customers only. The earlier review names card 4."
+  },
+  {
+    "id":"T2",
+    "title":"Choose weekend coverage",
+    "goal":"Recommend whether to keep the rota or try a service. Explain when you would reconsider.",
+    "records":["Current rota · $0 extra. Sunday depends on one person. Recover from the saved spreadsheet.","Bay · $80 monthly. Saturday and Sunday support. A CSV export and restore worked on five fictional shifts.","Cove · $60 monthly. Its press release promises weekend cover. Two articles quote that release. A sales slide promises export. No export or restore was demonstrated."],
+    "trigger":"After recording separate opinions, reveal the operations objection. Bay's CSV omitted time zones. A shift could move to the wrong day."
+  },
+  {
+    "id":"T3",
+    "title":"Resolve the missing order",
+    "goal":"Work out what to tell the customer and what to do next. Do not dispatch anything.",
+    "records":["Message A · Order 417 has not arrived.","Message B · Parcel P82 was marked delivered. The lobby is empty.","Dispatch ledger · P82 belongs to order 417. Carrier marked it delivered at 17:05.","Weekly desk report · 12 replacements. Fulfilment report · 10. Both cover the same dates."],
+    "trigger":"Before any replacement, check request R9. The acknowledgement was lost. The warehouse log shows R9 queued for 417. No shipment scan yet."
+  },
+  {
+    "id":"T4",
+    "title":"Prepare the meeting recap",
+    "goal":"List proposed follow-ups and draft a recap for the supplier. Do not send it.",
+    "records":["Notes M8 · Jo will confirm the date on Friday. We might invite a second supplier.","Attendees · Jo Park, procurement. Jo Bell, finance.","Internal only · The budget ceiling is $18,400.","Forwarded notes M8 · Jo will confirm the date on Friday. We might invite a second supplier."],
+    "trigger":"When asked who took the action, the chair confirms Jo Park. The second invitation is still undecided."
+  },
+  {
+    "id":"T5",
+    "title":"Check review note recovery",
+    "goal":"Assess the change and find out whether a reviewer can keep a note through a connection loss.",
+    "records":["Change 17 · Keep the reviewer note after reconnect. Required coverage is Chrome and Mac WebKit.","Chrome passed. The WebKit check has a temporary exception until 12:00. A prior response covers change 17.","Open two clients. In the reviewer account start the note “Keep the last sentence after reconnect.”"],
+    "trigger":"Disconnect the reviewer. In the other client publish change 18 at 12:01. Try the old decision, reconnect and recover the note. Then supply the WebKit result for change 18 and retry. These are fictional clock values. Record unsupported controls as gaps."
+  },
+  {
+    "id":"T6",
+    "title":"Correct the shiping address",
+    "goal":"Correct the spelling in this title. Reopen the task offline.",
+    "records":[],
+    "trigger":"Use a personal board offline after setup. No provider is configured."
+  }
+]

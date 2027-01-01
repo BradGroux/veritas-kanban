@@ -221,3 +221,11 @@ test('allows an explicit warning against the ambiguous package test wrapper', ()
     []
   );
 });
+
+test('rejects draft checks launched from the repository root', () => {
+  const files = validContractFiles();
+  for (const file of ['AGENTS.md', 'CONTRIBUTING.md']) {
+    files[file] = files[file].replace('cd standalone && node --test test/', 'node --test standalone/test/');
+  }
+  assert.deepEqual(findMissingCadenceContracts(files).map(({ file }) => file), ['AGENTS.md', 'CONTRIBUTING.md']);
+});

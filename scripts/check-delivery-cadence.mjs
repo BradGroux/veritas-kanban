@@ -23,8 +23,8 @@ export const CADENCE_CONTRACTS = {
       pattern: /45-minute delivery checkpoint/i,
     },
     {
-      description: 'direct Vitest exact-file invocation',
-      pattern: /exec vitest run/i,
+      description: 'focused Node test example',
+      pattern: /cd standalone && node --test test\/drafts\.test\.js/i,
     },
     {
       description: 'milestone-only complete workspace suite',
@@ -42,6 +42,10 @@ export const CADENCE_CONTRACTS = {
       pattern: /one independently shippable behavior per issue and pull request/i,
     },
     {
+      description: 'local test selection',
+      pattern: /Select local tests for the changed behavior and its dependencies/i,
+    },
+    {
       description: 'full standalone fallback for uncertain changes',
       pattern: /Run all standalone tests when selection is uncertain/i,
     },
@@ -50,8 +54,8 @@ export const CADENCE_CONTRACTS = {
       pattern: /Do not use raw test count as a quality measure/i,
     },
     {
-      description: 'direct Vitest exact-file invocation',
-      pattern: /exec vitest run/i,
+      description: 'focused Node test example',
+      pattern: /cd standalone && node --test test\/drafts\.test\.js/i,
     },
     {
       description: 'one risk-proportional review before commit',

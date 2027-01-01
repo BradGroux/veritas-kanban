@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "plan": {
+    "id": "d67fcd37-61f4-4593-8d84-8466a822331e",
+    "sites": ["http://127.0.0.1:9011", "http://127.0.0.1:9012"],
+    "steps": [
+      {"site":"http://127.0.0.1:9011","control":"Save brief","expected":"Brief saved"},
+      {"site":"http://127.0.0.1:9012","control":"Send to review","expected":"Review requested"}
+    ]
+  },
+  "pages": {
+    "http://127.0.0.1:9011": "<button onclick=\"document.body.innerText='Brief saved'\">Save brief</button>",
+    "http://127.0.0.1:9012": "<button onclick=\"document.body.innerText='Review requested'\">Send to review</button>"
+  }
+}

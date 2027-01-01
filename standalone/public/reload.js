@@ -16,9 +16,9 @@ try {
 // Only reopen editors. Never dispatch arbitrary actions or restore hidden
 // authority, credentials, file inputs, confirmation dialogs or submitters.
 const draftEditors =
-  /^(?:create:\d+|bulkEdit|project|rename|saveview|type:\d+|(?:template|sop|addAction)(?::\d+)?|edit(?:Skill|Reference)(?::[\w-]+)?)$/;
+  /^(?:briefDraft|create:\d+|bulkEdit|project|rename|saveview|type:\d+|(?:template|sop|addAction)(?::\d+)?|edit(?:Skill|Reference)(?::[\w-]+)?)$/;
 const taskEditors =
-  /^(?:edit|subtask|output|step|block|handoff|requirement|editCheck:\d+|revise|approve|goal|rules|linkTask|helperProfile)$/;
+  /^(?:edit(?::title|:description)?|workflow:(?:step-failed|work-cancelled)|subtask|output|step|block|handoff|requirement|editCheck:\d+|revise|approve|goal|rules|linkTask|helperProfile)$/;
 const inlineDrafts =
   /^(?:name|boardDefaults|recurring|defaultAgent|linkCommit)$/;
 const touchedForms = new WeakSet();
@@ -70,6 +70,7 @@ function captureEditor(form) {
   return {
     route,
     key: draftShelf.keyFor(form),
+    ...(route==="briefDraft" ? {brief:form.briefSnapshot()} : {}),
     fields,
     template,
     draft,
@@ -134,6 +135,11 @@ window.addEventListener("pagehide", () => {
 
 function reopenEditor(saved) {
   const { route, template, draft, starter, goal } = saved;
+  if (route==="briefDraft") {
+    if (cannotEditBoard() || !saved.brief || !["library","task"].includes(page) ||
+        (page==="task" && task()?.id!==saved.brief.task)) return;
+    return briefEditor.openBrief("brief",saved.brief.task,saved.brief);
+  }
   if (inlineDrafts.test(route))
     return [...app.querySelectorAll("main form")].find(
       (f) => f.dataset.form === route,
@@ -188,12 +194,13 @@ function reopenEditor(saved) {
     useStarter(Number(starter));
   else if (route === "goal" && Array.isArray(goal)) goalEditor(task(), ...goal);
   else if (route === "editSkill" && saved.example)
-    openResource(route, "example");
+    openResource(route, saved.example === "true" ? "example" : saved.example);
   else if (route === "rules") editRules(task());
   else if (route === "linkTask") {
     action("more");
     if (app.querySelector('[data-a="linkTask"]')) editLink(task());
-  } else action(route);
+  } else if (route === "edit") action("edit:both");
+  else action(route);
   const form = [...app.querySelectorAll("main form")].find(
     (f) => f.dataset.form === route,
   );
