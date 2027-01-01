@@ -124,7 +124,8 @@ impl Chrome {
                     return Ok((chrome, format!("ws://127.0.0.1:{port}{path}")));
                 }
             }
-            if started.elapsed() > Duration::from_secs(5)
+            // A first start on a busy computer can take more than five seconds.
+            if started.elapsed() > Duration::from_secs(20)
                 || chrome.child.try_wait().map_err(|_| CHROME)?.is_some()
             {
                 return Err(CHROME.into());

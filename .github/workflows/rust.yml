@@ -49,7 +49,10 @@ jobs:
           cargo clippy --locked --workspace --all-targets -- -D warnings
           cargo clippy --locked -p veritas-cli -- -D warnings
       - name: Test
-        run: cargo test --locked --workspace --no-fail-fast
+        # Some tests start Chrome with an empty PATH, so skip its shell launcher.
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then export VERITAS_CHROME=/opt/google/chrome/chrome; fi
+          cargo test --locked --workspace --no-fail-fast
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: runner.os == 'macOS'
         with:
