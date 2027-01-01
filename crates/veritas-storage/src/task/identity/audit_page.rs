@@ -1,13 +1,16 @@
 use rusqlite::{OpenFlags, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use uuid::Uuid;
+use uuid::{Uuid, Variant};
 
 use super::session;
 use crate::{
     Store,
-    task::{TaskError, decode_json},
+    task::{MAX_NUMBER, TaskError, decode_json, workspace_audit},
 };
+
+#[cfg(test)]
+mod tests;
 
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
@@ -31,6 +34,18 @@ pub struct AuditPage {
 }
 
 const PAGE: usize = 25;
+const BAD_FILTERS: TaskError = TaskError::InvalidInput("Could not process this request.");
+
+fn valid_actor(actor: &str) -> bool {
+    matches!(actor, "" | "operator" | "anonymous")
+        || Uuid::parse_str(actor).is_ok_and(|id| {
+            id.hyphenated().to_string().eq_ignore_ascii_case(actor)
+                && (id.is_nil()
+                    || id.is_max()
+                    || (id.get_variant() == Variant::RFC4122
+                        && (1..=8).contains(&id.get_version_num())))
+        })
+}
 
 impl Store {
     pub fn preview_audit(
@@ -46,27 +61,28 @@ impl Store {
             .filter(|user| user.id == actor)
             .ok_or(TaskError::Unauthenticated)?;
         if !veritas_core::access::allowed(&active.role, "invite") {
-            return Err(TaskError::Denied("Owner access required."));
+            return Err(TaskError::Denied("Owner or admin access required."));
         }
         if !matches!(
             query.category.as_str(),
             "" | "access" | "workspace" | "tasks" | "messages"
-        ) || (!matches!(query.actor.as_str(), "" | "operator" | "anonymous")
-            && Uuid::parse_str(&query.actor).is_err())
-            || query
-                .before
-                .as_ref()
-                .is_some_and(|cursor| cursor.at < 0 || cursor.key.len() > 64)
+        ) || !valid_actor(&query.actor)
+            || query.before.as_ref().is_some_and(|cursor| {
+                !(0..=MAX_NUMBER).contains(&cursor.at) || cursor.key.encode_utf16().count() > 64
+            })
         {
-            return Err(TaskError::InvalidInput("Check the audit filters."));
+            return Err(BAD_FILTERS);
         }
+        let workspace_actions = json!(workspace_audit::actions().collect::<Vec<_>>()).to_string();
         let mut statement=tx.prepare(
             "WITH events AS (
-                SELECT at,printf('a%020d',seq) AS key,actor,action,target,'access' AS category,
-                  NULL AS revision,NULL AS origin,NULL AS delta,NULL AS project FROM preview_identity_audit
+                SELECT a.at,'a'||coalesce(imported.original_id,printf('%020d',a.seq)) AS key,a.actor,a.action,a.target,
+                  CASE WHEN a.action IN (SELECT value FROM json_each(?5)) THEN 'workspace' ELSE 'access' END AS category,
+                  NULL AS revision,NULL AS origin,NULL AS delta,NULL AS project FROM preview_identity_audit a
+                  LEFT JOIN preview_import_audit imported ON imported.seq=a.seq
                 UNION ALL
                 SELECT at,printf('t%020d',seq),actor,CASE WHEN created THEN 'created' ELSE 'edited' END,
-                  task,'tasks',revision,'human',delta,NULL FROM preview_journal
+                  task,'tasks',revision,origin,delta,NULL FROM preview_journal
                 UNION ALL
                 SELECT at,printf('m%020d',seq),actor,'posted',task,'messages',NULL,NULL,NULL,project
                   FROM preview_room_messages
@@ -81,6 +97,7 @@ impl Store {
             query.category,
             query.before.as_ref().map(|cursor| cursor.at),
             query.before.as_ref().map(|cursor| cursor.key.as_str()),
+            workspace_actions,
         ])?;
         let mut items = Vec::new();
         let mut last = None;
@@ -108,7 +125,10 @@ impl Store {
                 item["fields"] = json!(
                     fields
                         .as_object()
-                        .map(|value| value.keys().collect::<Vec<_>>())
+                        .map(|value| value
+                            .keys()
+                            .filter(|key| veritas_core::task::is_history_field(key))
+                            .collect::<Vec<_>>())
                         .unwrap_or_default()
                 );
             }

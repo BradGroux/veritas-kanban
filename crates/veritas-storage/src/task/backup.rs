@@ -49,6 +49,17 @@ fn source(path: &Path) -> Result<File> {
     ensure(metadata.is_file() && metadata.permissions().mode() & 0o077 == 0)?;
     Ok(file)
 }
+// Keep the operator-facing exclusion names shared with the web importer.
+// stream::projections clears account secrets and stream::OMIT drops access tables.
+const ACCESS_EXCLUSIONS: [&str; 6] = [
+    "sessions",
+    "invites",
+    "users.password",
+    "users.recovery",
+    "server environment and provider tokens",
+    "agent_tokens",
+];
+
 fn checked(tx: &Transaction<'_>, digest: &str) -> Result<Value> {
     ensure(tx.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? == "ok")?;
     ensure(!tx.prepare("PRAGMA foreign_key_check")?.exists([])?)?;
@@ -105,7 +116,7 @@ fn checked(tx: &Transaction<'_>, digest: &str) -> Result<Value> {
     };
     ensure(!tx.query_row("SELECT EXISTS(SELECT 1 FROM preview_journal WHERE revision>?1 OR NOT json_valid(delta)) OR EXISTS(SELECT 1 FROM preview_mutations WHERE revision>?1) OR EXISTS(SELECT 1 FROM preview_rounds WHERE workspace<>?2 OR json_type(data,'$.id') IS NOT 'text' OR json_extract(data,'$.mode') NOT IN ('choice','result','advice')) OR EXISTS(SELECT 1 FROM native_jobs WHERE workspace<>?2)", params![revision,id],|r|r.get::<_,bool>(0))?)?;
     Ok(
-        json!({"format":"veritas-native-7.1","recordings":recordings,"workspace":id,"revision":revision,"sha256":digest,
+        json!({"format":"veritas-native-7.1","excluded":ACCESS_EXCLUSIONS,"recordings":recordings,"workspace":id,"revision":revision,"sha256":digest,
       "counts":{"accounts":accounts,"tasks":tasks.len(),"audit":count("preview_identity_audit")?,"pending":0},
       "inventory":{"projects":rows(&board["projects"]).len(),"attachments":{"files":files,"bytes":bytes,"archivedFiles":archived},
         "procedures":rows(&board["sops"]).len(),"privateDrafts":drafts,"privateChats":chats,

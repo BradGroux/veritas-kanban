@@ -540,3 +540,85 @@ fn recording_requires_current_approval_and_one_private_atomic_link() {
     );
     assert_eq!(runs::job(&db, grant, stopped).unwrap().status(), "failed");
 }
+
+#[test]
+fn checklist_consent_and_replay_bind_the_exact_work_and_current_owner() {
+    let fixture = Fixture::new();
+    let added = fixture
+        .manage(
+            json!({"command":"addWorker","project":0,"label":"Fixture","worker":"Open items"}),
+            2,
+        )
+        .unwrap();
+    let grant_id = id(&added, "grantId").unwrap();
+    fixture
+        .manage(json!({"command":"resume","grantId":grant_id}), 3)
+        .unwrap();
+    let input = json!({"action":"checklist.open","text":"- [ ] Fixture"});
+    let preview = fixture
+        .manage(
+            json!({"command":"previewWorker","grantId":grant_id,"input":input}),
+            4,
+        )
+        .unwrap();
+    let retry = json!({"command":"runWorker","grantId":grant_id,"id":Uuid::new_v4(),"input":input});
+    let mut first = retry.clone();
+    first["_workerConfirmation"] =
+        json!({"fingerprint":preview["consent"],"expires":preview["until"]});
+    let mut changed = first.clone();
+    changed["input"]["text"] = json!("Changed");
+    assert_eq!(
+        fixture.manage(changed, 5).unwrap_err().to_string(),
+        "Confirm the current work and destination."
+    );
+    assert!(fixture.manage(retry.clone(), 5).is_err());
+    let submitted = fixture.manage(first, 5).unwrap();
+    assert_eq!(submitted["job"]["status"], "running");
+    assert_eq!(
+        fixture.manage(retry.clone(), 6).unwrap(),
+        json!({"job":submitted["job"]})
+    );
+    let job_id = id(&submitted["job"], "id").unwrap();
+    let finished = fixture
+        .store
+        .preview_connection_worker_finish(
+            &fixture.owner,
+            grant_id,
+            job_id,
+            submitted["_generation"].as_i64().unwrap(),
+            Some("- [ ] Fixture".to_owned()),
+            7,
+        )
+        .unwrap();
+    assert_eq!(finished["output"], "- [ ] Fixture");
+
+    let reopened = Store::open(&fixture.dir.path().join("workspace")).unwrap();
+    let replay = reopened
+        .preview_connection_owner(&fixture.owner, retry.clone(), 8)
+        .unwrap();
+    assert_eq!(replay, json!({"job":finished["job"]}));
+    assert_eq!(replay["job"]["status"], "succeeded");
+
+    let listed = fixture
+        .manage(json!({"command":"requests","grantId":grant_id}), 8)
+        .unwrap();
+    assert_eq!(listed["entries"], json!([replay["job"]]));
+    let grant = fixture
+        .manage(json!({"command":"inspect","grantId":grant_id}), 8)
+        .unwrap();
+    assert_eq!(grant["used"], 1);
+    assert_eq!(grant["cents"], 0);
+
+    fixture.manage(json!({"command":"pauseAll"}), 9).unwrap();
+    assert!(fixture.manage(retry.clone(), 10).is_err());
+    fixture.manage(json!({"command":"resumeAll"}), 10).unwrap();
+    assert!(
+        fixture
+            .manage(retry.clone(), preview["until"].as_i64().unwrap())
+            .is_err()
+    );
+    fixture
+        .manage(json!({"command":"revoke","grantId":grant_id}), 60_005)
+        .unwrap();
+    assert!(fixture.manage(retry, 60_006).is_err());
+}

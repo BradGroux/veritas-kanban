@@ -334,7 +334,8 @@ async function exercise(label, executable) {
     const run = await owner('runWorker', { grantId: openItems.grantId, id: consent.id, input });
     assert.equal(run.output, '- [ ] Keep this');
     assert.equal(run.job.status, 'succeeded');
-    await owner('runWorker', { grantId: openItems.grantId, id: consent.id, input }, 409);
+    const replay = await owner('runWorker', { grantId: openItems.grantId, id: consent.id, input }, executable ? 200 : 409);
+    if (executable) assert.deepEqual(replay, { job: run.job });
     assert.doesNotMatch(
       JSON.stringify(await owner('requests', { grantId: openItems.grantId })),
       /Keep this/

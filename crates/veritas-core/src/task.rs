@@ -202,21 +202,26 @@ const FIELDS: &[&str] = &[
     "sources",
 ];
 
+/// Field names that can appear in public task history and audit entries.
+pub fn is_history_field(name: &str) -> bool {
+    FIELDS.contains(&name)
+        || matches!(
+            name,
+            "goalResult"
+                | "delivery"
+                | "galleryEntry"
+                | "newlyBlocked"
+                | "agentStatus"
+                | "briefSubmission"
+        )
+}
+
 /// Imported journal entries go directly to the shared feed. Require the
 /// same field list and redaction rules as entries created here.
 pub fn valid_history_delta(delta: &Value) -> bool {
     delta.as_object().is_some_and(|map| {
         map.iter().all(|(key, pair)| {
-            (FIELDS.contains(&key.as_str())
-                || matches!(
-                    key.as_str(),
-                    "goalResult"
-                        | "delivery"
-                        | "galleryEntry"
-                        | "newlyBlocked"
-                        | "agentStatus"
-                        | "briefSubmission"
-                ))
+            is_history_field(key)
                 && pair.as_array().is_some_and(|values| {
                     values.len() == 2 && values.iter().all(|v| visible(key, Some(v)) == *v)
                 })

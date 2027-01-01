@@ -42,6 +42,10 @@ def overlay(root, files, wasm):
     apply(files, "drawer.js", json.loads((root / "chat/handoff.json").read_bytes()))
     for name, suffix in [("library.js", "js"), ("style.css", "css")]:
         files[name] += (root / "library" / ("editors." + suffix)).read_bytes()
+    files["chat.js"] = replace_once(
+        files["chat.js"], b"if ((workspaceModelLabel(engine) ||",
+        b"if (((engine && !macAgent()) || workspaceModelLabel(engine) ||",
+    )
     hook = b'  const picker = dock.querySelector(".agent-choice");'
     files["chat.js"] = replace_once(files["chat.js"], hook, b"  bindChatWork(dock, ctx);\n" + hook)
     files["chat.js"] += b"\n" + (root / "chat/work.js").read_bytes()

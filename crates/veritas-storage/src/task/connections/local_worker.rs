@@ -126,12 +126,7 @@ pub(super) fn owner(
     if grant.policy.action != ACTION || !installed(&grant.policy.caller, routes) {
         return Err(conflict("Choose an installed checklist worker."));
     }
-    if grant.state != "active"
-        || paused(tx)?
-        || active(tx, Some(grant.id))? > 0
-        || grant.used >= grant.policy.max_requests
-        || grant.policy.expires <= now
-    {
+    if grant.state != "active" || paused(tx)? || grant.policy.expires <= now {
         return Err(conflict("Check the worker limit and earlier requests."));
     }
     let label = project(&board, safe_number(&grant.policy.project)?)
@@ -144,8 +139,14 @@ pub(super) fn owner(
     let mut preview = json!({"input":work,"identity":{"grantId":grant.id,"caller":grant.policy.caller,"generation":grant.generation,"project":grant.policy.project},
         "profile":{"name":grant.policy.caller,"version":1,"actions":["checklist.open"],"cancel":true,"maxBytes":MAX_OUTPUT_BYTES,"cents":0},
         "edition":"1","expires":grant.policy.expires,"limit":grant.policy.max_millis});
-    let consent = hash(&preview);
+    let library = grant
+        .policy
+        .extra
+        .get("libraryAction")
+        .and_then(|slot| board["actions"].get(usize::try_from(slot.as_u64()?).ok()?));
+    let consent = hash(&json!([preview, label, library]));
     if command == "previewWorker" {
+        check_capacity(tx, &grant)?;
         preview["consent"] = json!(consent);
         preview["label"] = json!(label);
         preview["until"] = json!(grant.policy.expires.min(now + 60_000));
@@ -154,22 +155,59 @@ pub(super) fn owner(
         }
         return Ok(preview);
     }
-    if input["_consent"] != consent || input["_label"] != label {
-        return Err(conflict("Confirm the current work and destination."));
-    }
     let key = id(input, "id")?;
     let grant_id = grant.id.to_string();
+    let work_hash = hash(&json!(work.text));
+    // Store only a per-receipt digest of the session, along with its expiry.
+    // An old receipt without this binding remains available in history only.
+    let browser = hash(&json!([owner.session, key]));
+    let prior: Option<String> = tx
+        .query_row(
+            "SELECT id FROM preview_connection_jobs WHERE grant_id=?1 AND request_key=?2",
+            params![grant_id, key.to_string()],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(prior) = prior {
+        let job_id = Uuid::parse_str(&prior).map_err(|_| crate::Error::InvalidIdentity)?;
+        let current = runs::job(tx, grant.id, job_id)?;
+        if current.request["owner"] != owner.id.to_string()
+            || current.request["browser"] != browser
+            || !current.request["until"]
+                .as_i64()
+                .is_some_and(|until| until > now)
+        {
+            return Err(conflict(CHANGED));
+        }
+        if current.request["fields"]["consent"] != consent
+            || current.request["fields"]["text"] != work_hash
+        {
+            return Err(conflict("Confirm the current work and destination."));
+        }
+        return Ok(json!({"job":current.receipt}));
+    }
+
+    let confirmation = &input["_workerConfirmation"];
+    let until = confirmation["expires"]
+        .as_i64()
+        .filter(|until| *until > now && *until <= grant.policy.expires && *until <= now + 60_000)
+        .ok_or_else(|| conflict(CHANGED))?;
+    if confirmation["fingerprint"] != consent {
+        return Err(conflict("Confirm the current work and destination."));
+    }
+    check_capacity(tx, &grant)?;
+    let fields = std::collections::BTreeMap::from([
+        ("text".to_owned(), work_hash),
+        ("consent".to_owned(), consent),
+    ]);
     let fingerprint = model::fingerprint(
         &grant.policy.project,
         ACTION,
         &grant.policy.edition,
-        &std::collections::BTreeMap::from([
-            ("text".to_owned(), hash(&json!(work.text))),
-            ("consent".to_owned(), consent.clone()),
-        ]),
+        &fields,
     );
     let request = json!({"key":key,"project":grant.policy.project,"action":ACTION,"edition":grant.policy.edition,
-        "fields":{"text":hash(&json!(work.text)),"consent":consent},"owner":owner.id});
+        "fields":fields,"owner":owner.id,"browser":browser,"until":until});
     let job = Uuid::new_v4();
     let deadline = (now + grant.policy.max_millis).min(grant.policy.expires);
     tx.execute("INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
@@ -182,6 +220,13 @@ pub(super) fn owner(
     Ok(
         json!({"job":runs::job(tx,grant.id,job)?.receipt,"_workerPayload":work,"_generation":grant.generation,"_workerName":grant.policy.caller}),
     )
+}
+
+fn check_capacity(tx: &Connection, grant: &Grant) -> Result<(), TaskError> {
+    if active(tx, Some(grant.id))? > 0 || grant.used >= grant.policy.max_requests {
+        return Err(conflict("Check the worker limit and earlier requests."));
+    }
+    Ok(())
 }
 
 pub(super) fn finish(

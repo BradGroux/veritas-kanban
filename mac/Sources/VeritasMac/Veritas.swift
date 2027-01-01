@@ -610,6 +610,11 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                     const form = picker.form;
                     form.elements.text.value = 'Mac agent check';
                     form.elements.text.dispatchEvent(new Event('input', {bubbles:true}));
+                    const review = form.querySelector('.cloud-preview');
+                    if (!review) return 'Missing provider preview';
+                    review.open = true;
+                    for (let i=0; i<80 && !review.querySelector('pre')?.textContent.includes('Mac agent check'); i++) await wait();
+                    if (!review.querySelector('pre')?.textContent.includes('Mac agent check')) return 'Preview unavailable';
                     form.requestSubmit();
                     for (let i=0; i<120; i++) {
                       if (document.querySelector('.chat-log')?.innerText.includes('Mac provider reply')) return true;

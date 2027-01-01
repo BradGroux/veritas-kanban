@@ -740,7 +740,7 @@ impl Store {
         tx.execute(
             "INSERT INTO native_provider_attempts
              (request,queue,attempt,workspace,actor,session,signature,thread,task,engine,mode,created,deadline,revision,status,synthetic,endpoint_id)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,1,?15,?14,?16)",
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,CASE WHEN ?15='queued' THEN 0 ELSE 1 END,?15,?14,?16)",
             params![launch.request.to_string(), Uuid::new_v4().to_string(), launch.attempt.to_string(),
                 claim.workspace.to_string(), claim.actor.to_string(), user.session,
                 launch.signature, launch.thread.to_string(), launch.task, launch.engine, launch.mode,

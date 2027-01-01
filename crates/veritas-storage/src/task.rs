@@ -14,6 +14,7 @@ mod reports;
 pub mod reviews;
 pub mod settings;
 pub mod workflows;
+mod workspace_audit;
 pub use commands::Command;
 use veritas_core::board;
 mod records;
@@ -340,6 +341,7 @@ impl Store {
             None
         };
         let old_prefs = decode_json(&prefs)?;
+        let old_avatar = old_prefs["avatar"].clone();
         let users = identity::accounts(&tx)?;
         let people = commands::people(&users);
         let scope = plans::Scope::read(&tx, &users)?;
@@ -428,7 +430,16 @@ impl Store {
         identity::authorize_board(&current, old_board.as_ref(), &board)?;
         let next_version = increment(version)?;
         let mut next_revision = revision;
-        if old_board.as_ref() != Some(&board) || name != next_name {
+        let profile_changed = name != next_name || old_avatar != prefs["avatar"];
+        if old_board.as_ref() != Some(&board) || profile_changed {
+            workspace_audit::record(
+                &tx,
+                &actor_id,
+                old_board.as_ref(),
+                &board,
+                profile_changed,
+                now,
+            )?;
             next_revision = increment(revision)?;
             tx.execute(
                 "UPDATE preview_workspace SET revision = ?1",
@@ -659,6 +670,7 @@ fn split_board(old_prefs: &Value, data: Value) -> Result<(Value, Value), TaskErr
 mod tests {
     mod recovery;
     mod scheduling;
+    mod workspace_audit;
     use super::*;
     use std::sync::Barrier;
     use std::thread;

@@ -109,7 +109,8 @@ test('linked task Chat previews and runs only its approved local Library action'
   assert.equal(run[0].grantId, grants[0]);
   assert.doesNotMatch(JSON.stringify(sent), /Private task context|Release checklist task/);
   assert.equal(await page.evaluate(() => task().output), '');
-  await assert.rejects(call('runWorker', { grantId: run[0].grantId, id: run[0].id, input: run[0].input }), /Preview the current checklist again/);
+  const replay = await call('runWorker', { grantId: run[0].grantId, id: run[0].id, input: run[0].input });
+  assert.deepEqual(replay, { job: result.job });
 
   await page.reload();
   await page.waitForSelector('header');
@@ -515,4 +516,53 @@ test('personal Chat hands off a confirmed assignment to the inert Mac runner and
   assert.equal(await page.evaluate(() => db.tasks[0].events.findLast((event) => event[3] === 'decision')[4].output), result.output);
   assert.equal(git('rev-parse', 'HEAD'), revision);
   assert.equal(git('status', '--porcelain'), '');
+});
+
+test('native local Chat reviews a task before saving and sends once', async (t) => {
+  const calls = [];
+  const peer = httpServer(async (req, res) => {
+    const data = [];
+    for await (const chunk of req) data.push(chunk);
+    calls.push(JSON.parse(Buffer.concat(data)).messages.at(-1).content);
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ choices: [{ message: { content: 'Local reviewed reply' } }] }));
+  }).listen(0, '127.0.0.1');
+  await once(peer, 'listening');
+  t.after(() => peer.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const width of [1280, 390]) {
+    const host = await start({
+      VERITAS_NATIVE_LOOPBACK_CHAT: '1',
+      VERITAS_HARNESS_URL: 'http://127.0.0.1:' + peer.address().port + '/v1/chat/completions',
+    });
+    t.after(() => host.close());
+    const page = await browser.newPage({ viewport: { width, height: 850 } });
+    page.setDefaultTimeout(8000);
+    await signup(page, host.url);
+    await page.evaluate(() => {
+      db.tasks.push({ id: 1, p: 0, s: 1, owner: 0, reviewer: -1, type: 0, bin: '', checks: [],
+        events: [], date: '', minutes: 0, output: '', title: 'Task for local review' });
+      commit();
+    });
+    await synced(page);
+    await page.evaluate(() => { openTask(1); openChat(); });
+    await page.locator('.agent-choice').selectOption('My harness');
+    const input = page.getByRole('textbox', { name: 'Message', exact: true });
+    const sent = calls.length;
+    const message = 'Review task at ' + width;
+    await input.fill(message);
+    await input.press('Enter');
+    await page.locator('.cloud-preview[open] pre').filter({ hasText: message }).waitFor();
+    assert.equal(calls.length, sent);
+    assert.equal(await page.evaluate(() => db.chats.some((chat) => chat.pending)), false);
+    assert.equal(await input.inputValue(), message);
+    assert.equal(await input.evaluate((field) => field === document.activeElement), true);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await input.press('Enter');
+    await page.locator('.chat-log').filter({ hasText: 'Local reviewed reply' }).waitFor();
+    assert.equal(calls.length, sent + 1);
+    assert.equal(calls.at(-1), message);
+    await page.close();
+  }
 });

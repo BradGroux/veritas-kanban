@@ -154,18 +154,8 @@ pub(super) fn load(tx: &Transaction<'_>, file: File) -> Result<Value> {
         "format version scope excluded counts sha256",
         if version == 2 { "recordings" } else { "" },
     )?;
-    let mut excluded = json!([
-        "sessions",
-        "invites",
-        "users.password",
-        "users.recovery",
-        "server environment and provider tokens"
-    ]);
-    let old = m["excluded"] == excluded;
-    excluded
-        .as_array_mut()
-        .ok_or(INVALID)?
-        .push(json!("agent_tokens"));
+    let excluded = json!(super::ACCESS_EXCLUSIONS);
+    let old = m["excluded"] == json!(&super::ACCESS_EXCLUSIONS[..5]);
     ensure(
         m["format"] == "veritas-web-7"
             && m["version"] == version

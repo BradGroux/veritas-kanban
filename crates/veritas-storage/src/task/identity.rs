@@ -649,7 +649,7 @@ impl Store {
         };
         new_account(&tx, &actor, None, Some(recovery))?;
         audit(&tx, "operator", "enroll", Some(&actor.id.to_string()), now)?;
-        bump(&tx)?;
+        // Reserving the locked owner still leaves the shared board unopened.
         tx.commit()?;
         Ok(actor)
     }

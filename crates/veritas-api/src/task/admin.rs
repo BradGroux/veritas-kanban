@@ -193,6 +193,8 @@ pub(super) async fn audit(
     let workspace = validate_request(&preview, &headers).await?;
     let document = input(body, workspace, preview.save_limit)?;
     let (actor, session) = super::authorize_session(&preview, &headers, workspace, false).await?;
+    require_action(&actor, "invite")
+        .map_err(|_| ApiError(StatusCode::FORBIDDEN, "Owner or admin access required."))?;
     let query: veritas_storage::task::AuditQuery =
         serde_json::from_value(document).map_err(|_| SCHEMA)?;
     let page = database(move || {

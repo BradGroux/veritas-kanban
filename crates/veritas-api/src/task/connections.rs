@@ -48,7 +48,6 @@ struct Registry {
 struct LocalConsent {
     id: Uuid,
     session: String,
-    label: Value,
     fingerprint: Value,
     expires: i64,
 }
@@ -162,17 +161,13 @@ fn owner_request(preview: &Preview, owner: &Owner, mut input: Value) -> Result<V
     if command == "runWorker" {
         let grant = connection_id(&input, "grantId")?;
         let id = connection_id(&input, "id")?;
-        let saved = codes
+        let confirmation = codes
             .local
             .get(&grant)
             .filter(|entry| entry.id == id && entry.session == owner.session)
-            .ok_or(ApiError(
-                StatusCode::CONFLICT,
-                "Preview the current checklist again.",
-            ))?;
-        input["_consent"] = saved.fingerprint.clone();
-        input["_label"] = saved.label.clone();
-        codes.local.remove(&grant);
+            .map(|entry| json!({"fingerprint":entry.fingerprint,"expires":entry.expires}));
+        // This field is only ever set from the server's current preview.
+        input["_workerConfirmation"] = confirmation.unwrap_or(Value::Null);
     }
     codes.callers.retain(|_, code| code.expires > at);
     codes.workers.retain(|_, ticket| ticket.code.expires > at);
@@ -295,7 +290,6 @@ fn owner_request(preview: &Preview, owner: &Owner, mut input: Value) -> Result<V
             LocalConsent {
                 id,
                 session: owner.session.clone(),
-                label: result["label"].clone(),
                 fingerprint: result["consent"].clone(),
                 expires,
             },
@@ -303,7 +297,11 @@ fn owner_request(preview: &Preview, owner: &Owner, mut input: Value) -> Result<V
         result["id"] = json!(id);
     }
     if command == "runWorker" {
+        if result.get("_workerPayload").is_none() {
+            return Ok(result);
+        }
         let grant = connection_id(&input, "grantId")?;
+        codes.local.remove(&grant);
         let job = connection_id(&result["job"], "id")?;
         let generation = result["_generation"].as_i64().ok_or(UNAVAILABLE)?;
         let input = result["_workerPayload"].clone();

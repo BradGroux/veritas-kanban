@@ -32,7 +32,7 @@ class AssetTests(unittest.TestCase):
             after = ASSETS["expected"](ROOT, path)
             self.assertEqual(before["node"], after["node"])
             self.assertEqual({p for p in after["native"] if before["native"][p] != after["native"][p]},
-                             {"/personal-core.wasm", "/personal-worker.js"})
+                             {"/personal-core.wasm", "/personal-worker.js", "/personal/worker.js"})
 
     def test_missing_duplicate_or_changed_asset_fails(self):
         for text in [b"absent", b"hook and hook"]:

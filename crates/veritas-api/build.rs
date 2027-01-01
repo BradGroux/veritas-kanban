@@ -240,6 +240,19 @@ fn chat_work_asset(public: &std::path::Path, out: &std::path::Path) {
     let addition = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("chat/work.js");
     println!("cargo:rerun-if-changed={}", addition.display());
     let source = fs::read_to_string(public.join("chat.js")).unwrap();
+    // All native server launches need the provider and control revisions
+    // from a current preview, including task-linked loopback engines.
+    let review = "if ((workspaceModelLabel(engine) ||";
+    assert_eq!(
+        source.matches(review).count(),
+        1,
+        "Check the Chat preview hook."
+    );
+    let source = source.replacen(
+        review,
+        "if (((engine && !macAgent()) || workspaceModelLabel(engine) ||",
+        1,
+    );
     let hook = r#"  const picker = dock.querySelector(".agent-choice");"#;
     assert_eq!(
         source.matches(hook).count(),

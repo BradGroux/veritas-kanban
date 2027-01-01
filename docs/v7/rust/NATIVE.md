@@ -72,7 +72,15 @@ On Apple silicon running macOS 27.2.1, Node 26.15.1 and a Rust 1.100.1 debug bui
 
 The first comparison covered the draft receipt. Review then found the native store discarded the private task draft. The storage fix separates that draft from the board and clears it on creation. The test also checks that execution identifiers supplied inside task data never become authoritative.
 
+## Shutdown and signed-out commands
+
+On `SIGTERM` the native server finishes a clean shutdown with exit code 0. The Node process reported the signal. A signed-out CLI read exits with code 1 and explains that a private session file is required. Use `vk login USER` with the password on standard input to sign in. Scripts should check the exit status and avoid matching the old missing-file text.
+
 ## Transactions and recovery
+
+A native restore advances the revision of an existing board by one, even when its task data stays the same. This prevents a new submission based on the archived revision from overwriting the recovered board. If you have an unsent edit, keep the draft, reload the board and review the change before saving. The original installation and its revision stay unchanged.
+
+The audit log separates workspace changes from access decisions. Shared saves record workspace creation, changed settings and Library item IDs in the save transaction. The log omits resource contents, private drafts and preferences. Owners and administrators can filter the history by actor and category. Task history shows the source of a change and the names of the fields it affected.
 
 [RS03](https://github.com/BradGroux/veritas-kanban/issues/2610) reads an existing native board in a single transaction on first preview startup. It stores ordered fields and collection items with workspace and revision indexes. Unchanged records retain their content revision when moved. Schema 2 introduced the record layout. Schema 3 adds account and session history. The newer layout blocks a schema 1 executable from writing an outdated snapshot. Stop the old process and keep an independent copy before testing this upgrade. Restore that copy with the matching old binary to reverse the upgrade. Do not use a frozen snapshot to recover later writes.
 

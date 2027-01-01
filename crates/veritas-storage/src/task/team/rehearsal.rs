@@ -166,6 +166,24 @@ fn interrupted_enrollment_and_recovery_leave_one_retryable_owner() {
     let resume = || db.execute_batch("DROP TRIGGER interrupt").unwrap();
     let enroll =
         || store.preview_enroll_team(id, &plan.host, &plan.name, &plan.username, "one-use", 1);
+    let board_revision = || {
+        db.query_row("SELECT revision FROM preview_workspace", [], |row| {
+            row.get::<_, i64>(0)
+        })
+        .unwrap()
+    };
+    assert!(
+        store
+            .preview_enroll_team(
+                Uuid::new_v4(),
+                &plan.host,
+                &plan.name,
+                &plan.username,
+                "wrong-workspace",
+                1,
+            )
+            .is_err()
+    );
     interrupt();
     assert!(enroll().is_err());
     assert!(!store.registered_team().unwrap().unwrap().enrolled);
@@ -173,6 +191,7 @@ fn interrupted_enrollment_and_recovery_leave_one_retryable_owner() {
     let actor = enroll().unwrap();
     assert_eq!(actor.id, plan.owner);
     assert_eq!(enroll(), Err(TaskError::AlreadySetup));
+    assert_eq!(board_revision(), 0);
     let before = store.preview_authority_watermark().unwrap();
     let recover = || {
         store.preview_recover(
@@ -192,6 +211,7 @@ fn interrupted_enrollment_and_recovery_leave_one_retryable_owner() {
     resume();
     assert_eq!(recover().unwrap(), actor);
     assert!(recover().is_err());
+    assert_eq!(board_revision(), 0);
     let authority = store.preview_authority_watermark().unwrap();
     assert_eq!(authority.accounts.len(), 1);
     assert_eq!(

@@ -166,6 +166,9 @@ fn fifo_promotes_one_at_a_time_and_cancelled_turn_leaves_no_pending_payload() {
     let cancelled = admit_key(&fixture, HARNESS, 'a', "Cancel this", "queued");
     let next = admit_key(&fixture, HARNESS, 'a', "Next", "queued");
     let last = admit_key(&fixture, HARNESS, 'a', "Last", "queued");
+    let running = read(&fixture.store, &fixture.claim, first);
+    assert_eq!(running.revision, 1);
+    assert_eq!(json!(running)["synthetic"], false);
     let targets = [(HARNESS.to_owned(), endpoint('a'))];
     assert!(
         fixture
@@ -181,6 +184,8 @@ fn fifo_promotes_one_at_a_time_and_cancelled_turn_leaves_no_pending_payload() {
     assert_eq!(cancelled_receipt.status, "cancelled");
     assert_eq!(pending(&fixture.store, cancelled.request_id), None);
     let prior = read(&fixture.store, &fixture.claim, next);
+    assert_eq!(prior.revision, 0);
+    assert_eq!(json!(prior)["synthetic"], false);
     fixture
         .store
         .provider_complete(
@@ -208,7 +213,7 @@ fn fifo_promotes_one_at_a_time_and_cancelled_turn_leaves_no_pending_payload() {
     );
     let after = read(&fixture.store, &fixture.claim, next);
     assert_eq!(after.status, "running");
-    assert_eq!(after.revision, prior.revision + 1);
+    assert_eq!(after.revision, 1);
     assert_eq!(usage(&fixture.store, &fixture.claim), 2);
     assert!(
         fixture
@@ -227,6 +232,10 @@ fn fifo_promotes_one_at_a_time_and_cancelled_turn_leaves_no_pending_payload() {
             || Some(()),
         )
         .unwrap();
+    let completed = read(&fixture.store, &fixture.claim, next);
+    assert_eq!(completed.status, "completed");
+    assert_eq!(completed.revision, 2);
+    assert_eq!(json!(completed)["synthetic"], false);
     let promoted = fixture
         .store
         .provider_next(NOW + 2, &targets, LIMIT_FOR_TEST)
