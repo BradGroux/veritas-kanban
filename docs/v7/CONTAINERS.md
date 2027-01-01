@@ -30,17 +30,23 @@ This recipe serves a local workspace. Set up a private team proxy on a [separate
 
 The named volume holds `/data/workspace`. Stop with `docker compose -f packaging/native/compose.yaml -p veritas7 down` and restart with the same project, image and port. Leave the volume in place. Back up Personal Boards from the browser or Mac app.
 
-Choose a new archive filename each time. Keep an encrypted off-host copy of the verified archive.
+Use the matching native `vk` on the host to check the copied archive. The commands below create a private directory and use its unique name for the archive in the volume. They stop at the first error.
 
 ```sh
-umask 077
-copy=$(mktemp -d)
-docker compose -f packaging/native/compose.yaml -p veritas7 exec -T veritas /usr/local/bin/vk operator backup /data/preview.vk
-docker compose -f packaging/native/compose.yaml -p veritas7 exec -T veritas /usr/local/bin/vk operator verify /data/preview.vk
-docker compose -f packaging/native/compose.yaml -p veritas7 cp veritas:/data/preview.vk "$copy/preview.vk"
+(
+  set -e
+  umask 077
+  copy=$(mktemp -d "${TMPDIR:-/tmp}/vk-backup.XXXXXXXXXX")
+  archive="/data/${copy##*/}.vk"
+  docker compose -f packaging/native/compose.yaml -p veritas7 exec -T veritas /usr/local/bin/vk operator backup "$archive"
+  docker compose -f packaging/native/compose.yaml -p veritas7 exec -T veritas /usr/local/bin/vk operator verify "$archive"
+  docker compose -f packaging/native/compose.yaml -p veritas7 cp "veritas:$archive" "$copy/preview.vk"
+  vk operator verify "$copy/preview.vk"
+  printf 'Verified host copy %s\nVolume archive %s\n' "$copy/preview.vk" "$archive"
+)
 ```
 
-Stop if any command fails. Check the copy with `vk operator verify "$copy/preview.vk"` before relying on it.
+Use only the path printed after both checks succeed. Keep an encrypted off-host copy. The original archive remains on the private volume. Include these archives in your storage and retention plan.
 
 ## Restore and roll back
 
