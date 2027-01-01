@@ -20,6 +20,7 @@ mod reviews;
 mod settings;
 mod tokens;
 mod workflows;
+mod writes;
 
 use std::{
     sync::Arc,
@@ -58,7 +59,8 @@ struct Preview {
     backups: veritas_storage::task::backup::Daily,
     readers: feed::Readers,
     presence: live::Presence,
-    room_writes: collaboration::RoomWrites,
+    room_writes: writes::WriteQueue,
+    worker_claims: writes::WriteQueue,
     auth: auth::Security,
 }
 
@@ -84,7 +86,8 @@ pub fn router(
         backups: Default::default(),
         readers: feed::Readers::default(),
         presence: live::Presence::default(),
-        room_writes: collaboration::RoomWrites::default(),
+        room_writes: Default::default(),
+        worker_claims: Default::default(),
         auth: auth::Security::default(),
     };
     providers::start_rex(&preview);

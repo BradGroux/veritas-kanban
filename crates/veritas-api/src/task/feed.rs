@@ -169,6 +169,7 @@ mod tests {
             save_limit: 8 * 1024 * 1024,
             presence: Default::default(),
             room_writes: Default::default(),
+            worker_claims: Default::default(),
             backups: Default::default(),
             readers: Default::default(),
             auth: Default::default(),

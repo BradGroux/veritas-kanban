@@ -1,7 +1,5 @@
 //! Board Chat and inbox request adapters.
 
-use std::{sync::Arc, time::Duration};
-
 use axum::{
     Json, Router,
     extract::State,
@@ -9,50 +7,12 @@ use axum::{
     routing::post,
 };
 use serde_json::json;
-use tokio::{
-    sync::{Mutex, OwnedMutexGuard, OwnedSemaphorePermit, Semaphore},
-    time::timeout,
-};
 use veritas_storage::task::collaboration::{InboxSave, RoomRequest};
 
 use super::{
     ApiError, Input, Preview, Reply, SCHEMA, SIGN_IN, UNAVAILABLE, auth, authorize_actor,
     authorize_session, database, input, now, touch_actor, validate_request,
 };
-
-const ROOM_WRITES: usize = 64;
-const ROOM_WAIT: Duration = Duration::from_secs(2);
-
-#[derive(Clone)]
-pub(super) struct RoomWrites {
-    slots: Arc<Semaphore>,
-    writer: Arc<Mutex<()>>,
-}
-
-impl Default for RoomWrites {
-    fn default() -> Self {
-        Self {
-            slots: Arc::new(Semaphore::new(ROOM_WRITES)),
-            writer: Arc::new(Mutex::new(())),
-        }
-    }
-}
-
-impl RoomWrites {
-    async fn admit(&self) -> Result<(OwnedSemaphorePermit, OwnedMutexGuard<()>), ApiError> {
-        // SQLite has one writer. Admit bursts fairly before opening write
-        // transactions and bound both the pending count and the time in line.
-        let slot = self
-            .slots
-            .clone()
-            .try_acquire_owned()
-            .map_err(|_| UNAVAILABLE)?;
-        let writer = timeout(ROOM_WAIT, self.writer.clone().lock_owned())
-            .await
-            .map_err(|_| UNAVAILABLE)?;
-        Ok((slot, writer))
-    }
-}
 
 pub(super) fn routes() -> Router<Preview> {
     Router::new()
@@ -131,32 +91,4 @@ async fn save_inbox(State(preview): State<Preview>, headers: HeaderMap, body: In
         database(move || store.preview_save_inbox(actor.id, &hash, now(), preferences)).await?;
     preview.commits.send_replace(());
     Ok(Json(json!({"version":version})))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn room_writer_caps_admission_and_releases_cancelled_slots() {
-        let room = RoomWrites {
-            slots: Arc::new(Semaphore::new(2)),
-            writer: Arc::new(Mutex::new(())),
-        };
-        let active = room.admit().await.unwrap();
-        let mut waiting = Box::pin(room.admit());
-        tokio::select! {
-            biased;
-            _ = &mut waiting => panic!("The second writer should wait."),
-            _ = std::future::ready(()) => {}
-        }
-        assert_eq!(
-            room.admit().await.unwrap_err().0,
-            StatusCode::SERVICE_UNAVAILABLE
-        );
-        drop(waiting);
-        assert_eq!(room.slots.available_permits(), 1);
-        drop(active);
-        assert!(room.admit().await.is_ok());
-    }
 }

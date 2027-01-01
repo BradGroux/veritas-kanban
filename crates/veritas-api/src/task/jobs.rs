@@ -275,8 +275,17 @@ pub(super) async fn worker(
         | Operation::Finish { lease, .. }
         | Operation::Unavailable { lease } => lease.worker,
     };
+    // Even an empty claim refreshes leases in an immediate transaction.
+    // Keep worker polling separate from chat and never queue completion or
+    // cancellation behind a burst of claims.
+    let claim = if matches!(command, Operation::Claim { .. }) {
+        Some(preview.worker_claims.admit().await?)
+    } else {
+        None
+    };
     reply(
         database(move || {
+            let _claim = claim;
             let auth = WorkerAuth::Remote {
                 workspace,
                 worker,
