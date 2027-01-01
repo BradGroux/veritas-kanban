@@ -44,7 +44,7 @@ Replace `node workspace.js` with `vk operator`. The same arguments work directly
 | `node server.js` | Use the explicit preview command above. Plain `vk serve` starts the limited foundation service. Use the printed port when choosing `--port 0`. |
 | `node server.js --container` | The [Linux preview image](../../../packaging/native/RUNTIME.md) runs `vk serve --task-preview --container --data /data/workspace`. Publish only on host loopback. Use `vk health` inside the container for a silent local status and version check. Keep the previous image and volume isolated until both architectures pass [RS19](https://github.com/BradGroux/veritas-kanban/issues/2626). |
 
-Successful processes exit 0. HTTP client conflicts exit 3. Other command failures exit 1. A successful diagnostics command can report an unavailable server. Use `status` for health. Treat any unexpected exit during a write as an unknown outcome.
+Successful processes exit 0. A blocked rollback review exits 2. HTTP client conflicts exit 3. Other command failures exit 1. A successful diagnostics command can report an unavailable server. Use `status` for health. Treat any unexpected exit during a write as an unknown outcome.
 
 ## Session compatibility and queued work
 
@@ -58,7 +58,7 @@ From the checkout, run `node scripts/rust-reference/queue-cli.mjs "$PWD/target/d
 
 - Pipe a schedule, arm or webhook object to `vk run`. The client supplies the authenticated workspace and refuses mismatches. Read status and decide approvals through `vk api workflow/runs --stdin`.
 - Pipe one worker packet such as `{"command":"discover"}` to `vk worker stdio`. See `vk worker coding help` for the separate, reviewed Git workflow.
-- Use `vk migrate --help` or `vk migration --help` for read-only [migration reports](MIGRATION.md). Choose a new private output path. Success prints a text acknowledgment.
+- Use `vk migrate --help` or `vk migration --help` for read-only [migration reports](MIGRATION.md). Choose a new private output path. Most commands print a text acknowledgment. [Rollback review](MIGRATION.md#reconcile-changes-before-rollback) prints JSON with `status` and `unreviewed`. Exit 2 means the report still needs evidence. Exit 1 means the check failed. Exit 0 confirms complete dispositions and safeguards, without switching writers.
 
 ## Settings and limits
 

@@ -124,6 +124,8 @@ Each link opens the original 6.4 instructions. For 7.0, see the [migration guide
 
 ## Recover a migration or review a delivery
 
+Before switching back to an earlier installation, stop writers and dispatch. Use [native rollback review](v7/rust/MIGRATION.md#reconcile-changes-before-rollback) to compare the archives and account for changes made since cutover. The review leaves both workspaces unchanged.
+
 Run `vk read deliveries` to inspect the saved delivery attempts. Work from the current [workspace revision](API-REFERENCE.md#migration-receipts-and-deliveries). For an interrupted import, the workspace owner can check a saved operation with the UUIDs from its private record.
 
 ```sh

@@ -99,7 +99,7 @@ fn main() -> ExitCode {
         }
         [command, rest @ ..] if command == "extract" => return report(extract::run(rest)),
         [command, rest @ ..] if command == "migration" || command == "migrate" => {
-            return report(migration::run(rest));
+            return migration::run(rest).unwrap_or_else(|reason| report(Err(reason)));
         }
         [command, ..] if matches!(command.to_str(), Some("backup" | "verify" | "restore")) => {
             return report(backup::run(&arguments));

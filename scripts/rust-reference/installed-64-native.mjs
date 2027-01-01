@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, privateKey, workspaceFixture } from './identity-support.mjs';
 
 function operator(binary, directory, workspace, ...args) {
@@ -72,13 +71,12 @@ export async function recoverInstalledNative({
     await restored.stop();
   }
 
-  const script = fileURLToPath(new URL('./rollback-reconcile.mjs', import.meta.url));
   const draft = join(directory, 'native-reconciliation.json');
   const result = spawnSync(
-    process.execPath,
+    binary,
     [
-      script,
-      binary,
+      'migration',
+      'rollback',
       baseline,
       archive,
       draft,

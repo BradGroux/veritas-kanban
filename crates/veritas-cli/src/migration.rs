@@ -1,4 +1,9 @@
 //! Read-only migration previews. The only output is a new private report.
+mod reconcile;
+mod rollback;
+mod trees;
+
+use std::process::ExitCode;
 use std::{
     collections::BTreeSet,
     ffi::{OsStr, OsString},
@@ -17,8 +22,8 @@ use veritas_core::{
     migration::{MIGRATION_LIMIT, issues, legacy, personal, portable},
 };
 
-const USAGE: &str = "Use vk migration inventory, legacy, server, personal, transfer or issues. Run vk migration --help for arguments.";
-const HELP: &str = "vk migration inventory BUNDLE NEW_REPORT\nvk migration legacy BUNDLE DESTINATION_JSON NEW_REPORT [SELECTED_FILE ...]\nvk migration server BACKUP NEW_REPORT\nvk migration personal BACKUP NEW_REPORT\nvk migration transfer TRANSFER_FILE DESTINATION_JSON NEW_REPORT\nvk migration issues ORIGIN EXPORT DESTINATION_JSON PROJECT NEW_REPORT [--columns ID TITLE] [--repository OWNER/REPO]\nReports are private. Inputs are read only.";
+const USAGE: &str = "Use vk migration inventory, legacy, server, personal, transfer, issues or rollback. Run vk migration --help for arguments.";
+const HELP: &str = "vk migration inventory BUNDLE NEW_REPORT\nvk migration legacy BUNDLE DESTINATION_JSON NEW_REPORT [SELECTED_FILE ...]\nvk migration server BACKUP NEW_REPORT\nvk migration personal BACKUP NEW_REPORT\nvk migration transfer TRANSFER_FILE DESTINATION_JSON NEW_REPORT\nvk migration issues ORIGIN EXPORT DESTINATION_JSON PROJECT NEW_REPORT [--columns ID TITLE] [--repository OWNER/REPO]\nvk migration rollback BASELINE POST_CUTOVER NEW_REPORT --tree FROZEN COPY [--tree FROZEN COPY ...] [--decisions PRIVATE_JSON]\nRollback exits 2 for missing decisions or safeguards. Reports are private. Inputs are read only.";
 
 fn read(path: &Path, max: Option<usize>) -> Result<Vec<u8>, String> {
     let invalid = "Choose a readable regular file in the isolated copy.";
@@ -324,12 +329,13 @@ fn outside_bundle(output: &Path, root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn run(args: &[OsString]) -> Result<(), String> {
+pub(super) fn run(args: &[OsString]) -> Result<ExitCode, String> {
     let (output, value) = match args {
         [help] if help == "--help" || help == "-h" => {
             println!("{HELP}");
-            return Ok(());
+            return Ok(ExitCode::SUCCESS);
         }
+        [action, rest @ ..] if action == "rollback" => return rollback::run(rest),
         [action, bundle_path, output] if action == "inventory" => {
             outside_bundle(Path::new(output), Path::new(bundle_path))?;
             (output, bundle(Path::new(bundle_path), false)?.0)
@@ -361,5 +367,5 @@ pub(super) fn run(args: &[OsString]) -> Result<(), String> {
     };
     report(Path::new(output), &value)?;
     println!("Private migration report saved.");
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }

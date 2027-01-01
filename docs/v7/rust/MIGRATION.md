@@ -11,6 +11,7 @@ These commands read selected files. Applying a checked plan is a separate action
 | `vk migration inventory BUNDLE NEW_REPORT` | Checks the manifest and all 40 files in a 6.4 format 3 export. Records each row's fields and disposition, the file hashes, and the task mapping against an empty board. |
 | `vk migration legacy BUNDLE DESTINATION_JSON NEW_REPORT [SELECTED_FILE ...]` | Checks the full export and previews a single 6.4 workspace against the destination. Includes each task's ID map, relationships, exclusions, capacity estimate, and selected attachment checks. |
 | `vk migration server BACKUP NEW_REPORT` | Verifies a private server archive in a temporary database. Records board hashes, each task and relationship, attachment and edition digests, a fingerprint for every exported record and any original import manifest. |
+| `vk migration rollback BASELINE POST_CUTOVER NEW_REPORT --tree FROZEN COPY` | Compares two native archives and verifies an independent copy of each prior tree. See [rollback decisions](#reconcile-changes-before-rollback) for accepted evidence and exit codes. |
 | `vk migration personal BACKUP NEW_REPORT` | Verifies a complete personal JSON or VKB2 backup. Lists tasks, relationships, edition digests, attachment hashes, recordings, and the hashes of preserved board and state fields. |
 | `vk migration transfer TRANSFER_FILE DESTINATION_JSON NEW_REPORT` | Previews a portable work transfer. Records source and target IDs, remapped links and parents, and the content that stays in the original workspace. |
 | `vk migration issues ORIGIN EXPORT DESTINATION_JSON PROJECT NEW_REPORT` | Previews Jira or Linear CSV or GitHub issue JSON. Records field mapping, new issues, repeated references and row errors. |
@@ -62,11 +63,11 @@ Reopen the browser preview if the workspace ID, revision, account version or sou
 
 Stop new writes and dispatch. Preserve the original deployment and its offline data trees. Keep two private native archives for the same workspace. Take the first just before opening native access and the second after stopping all writers. Make an independent copy of every frozen prior tree. Compare the copies before opening them. Rehearse startup and access changes on a separate working copy so the compared trees stay unchanged.
 
-From a source checkout with Node and a native `vk` build, run the offline review helper. Supply real paths through the variables below. Use owner-only files in a private directory outside the repository. Repeat `--tree` for each additional pair.
+Use the native `vk` command offline. It needs no server or Node installation. Set the variables below to your two distinct archive files, private report directory and stopped original and copy directories. Keep archives and decisions readable only by their owner. Store reports outside the compared directories. Repeat `--tree` for every additional pair. Use separate, nonempty directories with UTF-8 filenames. A link, a special file, a changed file or a missing entry stops the comparison. Give the command space for a temporary archive copy and a restored database.
 
 ```sh
 umask 077
-node scripts/rust-reference/rollback-reconcile.mjs "$PWD/target/debug/vk" \
+vk migration rollback \
   "$BASELINE" "$POST_CUTOVER" "$PRIVATE/plan.json" --tree "$FROZEN" "$COPY"
 ```
 
@@ -80,7 +81,9 @@ Create a private JSON file with the report's `plan` value, a `decisions` array a
 | access | `verified-access` |
 | effect | `verified-outcome`, `confirmed-no-effect` or `retained-paused` |
 
-For each of `priorRestore`, `revocations` and `externalEffects` in `safeguards`, supply an object with `result` set to `verified` and an `evidence` string. Repeat the command with a new report filename and add `--decisions "$PRIVATE/decisions.json"`. Exit 0 means all required entries match the plan. The helper checks the records supplied by the operator. It cannot confirm external effects, transfer changes or authorize a switch. Leave dispatch paused until the restored copy and all dispositions have been independently checked.
+For each of `priorRestore`, `revocations` and `externalEffects` in `safeguards`, supply an object with `result` set to `verified` and an `evidence` string. Repeat the command with a new report filename and add `--decisions "$PRIVATE/decisions.json"`. Exit 0 means all required entries match the plan. The command checks the records supplied by the operator. It cannot confirm external effects, transfer changes or authorize a switch. Leave dispatch paused until the restored copy and all dispositions have been independently checked.
+
+To check compatibility from a development checkout, run `node scripts/rust-reference/rollback-native.mjs "$PWD/target/debug/vk"`. The fixture compares native reports with the earlier JavaScript helper. Only the comparison driver needs Node.
 
 ## Rehearse cutover with fictional work
 
