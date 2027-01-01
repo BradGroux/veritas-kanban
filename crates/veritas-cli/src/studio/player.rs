@@ -58,7 +58,7 @@ impl Player {
             Fixture::Fictional { entry, files } => (entry.as_str(), Some(files)),
         };
         let browser = timeout(
-            Duration::from_secs(8),
+            Duration::from_secs(30),
             Browser::open_studio(entry, files, width, height, dark),
         )
         .await

@@ -1,4 +1,6 @@
-// Run the two locally installed Codex SDKs against a disposable executable.
+// Run the pinned Codex SDK against a disposable executable. Install it first with
+// `npm ci --ignore-scripts --omit=optional` in this folder. Set VERITAS_OTHER_RUNNER
+// to another installed runner folder to compare a second SDK version.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -11,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const binary = resolve(process.env.VERITAS_RUST_BIN ?? fileURLToPath(new URL('../../target/debug/vk', import.meta.url)));
 const runners = [
   fileURLToPath(new URL('./', import.meta.url)),
-  fileURLToPath(new URL('../../../rust-record/sdk180/mac/runner/', import.meta.url)),
+  ...(process.env.VERITAS_OTHER_RUNNER ? [resolve(process.env.VERITAS_OTHER_RUNNER)] : []),
 ];
 const original = 'module.exports = (price, quantity) => price + quantity;\n';
 const draft = 'module.exports = (price, quantity) => price * quantity;\n';
@@ -123,8 +125,10 @@ for (const runner of runners) {
         run({ ...result, attempt: randomUUID() }, rejected);
         run({ ...result, revision: 'a'.repeat(40) }, rejected);
         run({ ...result, command: 'npm test' }, rejected);
-        run({ ...result, profile: 'fixture' }, rejected);
-        call(['run', scratch, attempt], result.diff, /check the assignment/i);
+        // Packages don't know the fixture profile or the manual `run` command. Test
+        // builds know both and still refuse them here.
+        run({ ...result, profile: 'fixture' }, /verified result is missing or changed|one valid coding record/i);
+        call(['run', scratch, attempt], result.diff, /check the assignment|Usage: vk worker coding/i);
         if (scenario === 'outside') {
           run(result, /unapproved or unsupported file/i);
           assert.equal(git('status', '--porcelain'), '');

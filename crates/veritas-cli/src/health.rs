@@ -79,12 +79,12 @@ mod tests {
                     }
                 }
                 assert!(request.starts_with("GET /health HTTP/1.1\r\n"));
-                write!(
-                    client,
+                // Send one piece. The client can hang up after the status line.
+                let reply = format!(
                     "HTTP/1.1 {status}\r\nContent-Length: {}\r\n\r\n{body}",
                     body.len()
-                )
-                .unwrap();
+                );
+                client.write_all(reply.as_bytes()).unwrap();
             });
             assert_eq!(check(port).is_ok(), healthy);
             worker.join().unwrap();

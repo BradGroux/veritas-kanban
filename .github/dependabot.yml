@@ -27,6 +27,24 @@ updates:
           - 'minor'
           - 'patch'
 
+  # Rust crates. VERITAS 7 is built on this branch until it merges to main.
+  - package-ecosystem: 'cargo'
+    directory: '/'
+    target-branch: 'feature/2605-rust-core'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+    open-pull-requests-limit: 5
+    labels:
+      - 'dependencies'
+    groups:
+      rust-minor-and-patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
+
   # Pinned Node base image
   - package-ecosystem: 'docker'
     directory: '/standalone'
