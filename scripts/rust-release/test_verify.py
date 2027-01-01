@@ -17,7 +17,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, PACKAGE_SOURCES, ROOT, TARGETS, inspect_archive
+from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, PACKAGE_SOURCES, ROOT, TARGETS, UPDATE_CASE, check_host_report, inspect_archive
 from test_oci import make_container_fixture
 from inventory import REPO, body_digest, compare_live, digest, endpoint
 from connection_evidence import reconcile as reconcile_connections
@@ -281,6 +281,20 @@ class CandidateEvidence(unittest.TestCase):
                 observation = {
                     **shared, **assertion, "artifact": artifact["id"], "environment": environment["id"],
                 }
+                if key == UPDATE_CASE and artifact["channel"] in TARGETS:
+                    target = artifact["channel"]
+                    package = inspect_archive(self.root / artifact["file"], target, REVISION, dict)
+                    system, machine = TARGETS[target]
+                    host = {"target": target, "platform": system, "machine": machine, "mode": "update",
+                            "candidate": {**package, "archiveSha256": artifact["sha256"]},
+                            "previous": {**package, "sourceRevision": "1"*40, "archiveSha256": "2"*64,
+                                         "binarySha256": "3"*64},
+                            "cleanInstall": True, "emptyPath": True, "workerExecuted": True,
+                            "scheduledOnce": True, "rollbackLocked": True,
+                            "rollback": {"before": 2, "after": 3, "unreviewed": 8, "planSha256": "4"*64}}
+                    path = self.root / f"host-{target}.json"
+                    observation["host"] = {"file": path.name, "sha256": write_json(path, host)}
+                    assertion["hostSha256"] = observation["host"]["sha256"]
                 if key == CONTAINER_CASE and artifact["channel"] in LINUX:
                     package = inspect_archive(self.root / artifact["file"], artifact["channel"], REVISION, dict)
                     binding = make_container_fixture(self.root, observation, package)
@@ -552,6 +566,23 @@ class CandidateEvidence(unittest.TestCase):
         row.pop("additional")
         with self.assertRaisesRegex(ValueError, "separate evidence required for both Mac channels"):
             self.verify(self.valid)
+
+    def test_host_update_requires_matching_packages_and_rollback(self):
+        row = next(item for item in self.rows if item["id"] == UPDATE_CASE)
+        hosts = [item for item in row["additional"] if "host" in item]
+        self.assertEqual(len(hosts), len(TARGETS))
+        binding = hosts[0].pop("host")
+        with self.assertRaisesRegex(ValueError, "missing host report"):
+            self.verify(self.valid)
+        report = json.loads((self.root / binding["file"]).read_bytes())
+        candidate = report["candidate"]
+        for change in ({"mode": "restart"}, {"machine": "unknown"}, {"workerExecuted": False},
+                       {"candidate": {**candidate, "archiveSha256": "0"*64}},
+                       {"previous": {**report["previous"], "binarySha256": candidate["binarySha256"]}},
+                       {"rollback": None}, {"rollback": {**report["rollback"], "after": 2}},
+                       {"rollback": {**report["rollback"], "unreviewed": True}}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check_host_report({**report, **change}, report["target"], candidate)
 
     def test_linux_requires_own_installed_container_proof(self):
         row = next(item for item in self.rows if item["id"] == CONTAINER_CASE)

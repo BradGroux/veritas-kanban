@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -15,7 +16,7 @@ import uuid
 from contextlib import closing, contextmanager
 
 from inventory import require
-from native_artifact import PACKAGE_SOURCES, ROOT, TARGETS, inspect_archive
+from native_artifact import PACKAGE_SOURCES, ROOT, TARGETS, check_environment, inspect_archive
 from verify import checked_members, content_digest
 
 spec = importlib.util.spec_from_file_location("smoke", ROOT / "scripts/rust-reference/native-smoke.py")
@@ -96,12 +97,52 @@ def server(package, root, data):
         service.stderr.close()
 
 
+def clean_install(root, candidate):
+    with server(candidate, root, root / "clean") as vk:
+        vk("api", "setup", "--stdin", payload=ACCOUNT)
+        fresh = vk("api", "state")
+        require(fresh["accounts"][fresh["slot"]]["role"] == "owner", "Clean setup lost ownership")
+        attempt = str(uuid.uuid4())
+        reply = vk("worker", "stdio", payload={
+            "command": "execute", "attempt": attempt,
+            "input": {"action": "checklist.open", "text": "- [x] Done\n- [ ] Check the installation"},
+        })
+        require(reply == {"attempt": attempt, "output": "- [ ] Check the installation"},
+                "Clean installation returned a different checklist")
+        vk("logout", raw=True)
+        return fresh["workspace"]
+
+
+def rollback_plan(root, candidate, baseline, after, frozen, copy):
+    # Offline review must work even with no running service or Node runtime.
+    output = root / "rollback-plan.json"
+    result = subprocess.run(
+        [candidate[0], "migration", "rollback", baseline, after, output, "--tree", frozen, copy],
+        cwd=root, env={"HOME": str(root), "TMPDIR": str(root), "PATH": ""},
+        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+    require(result.returncode == 2, "Expected rollback to block on unreviewed changes")
+    plan = json.loads(output.read_bytes())
+    require(output.stat().st_mode & 0o777 == 0o600 and plan["status"] == "blocked"
+            and plan["unreviewed"] == len(plan["changes"]) > 0
+            and json.loads(result.stdout) == {"status": "blocked", "unreviewed": plan["unreviewed"]}
+            and plan["anchors"]["baseline"]["archiveSha256"] == content_digest(baseline)
+            and plan["anchors"]["postCutover"]["archiveSha256"] == content_digest(after)
+            and plan["outstanding"] == ["priorRestore", "revocations", "externalEffects"]
+            and any(change["table"] == "preview_mutations" and change["operation"] == "added"
+                    for change in plan["changes"]), "Rollback missed an acknowledged update")
+    return {"planSha256": plan["plan"], "unreviewed": plan["unreviewed"],
+            "before": plan["anchors"]["baseline"]["revision"],
+            "after": plan["anchors"]["postCutover"]["revision"]}
+
+
 def exercise(root, previous, candidate):
+    clean_id = clean_install(root, candidate)
     workspace, backup = root / "workspace", root / "before.vk"
     workflow = str(uuid.uuid4())
     with server(previous, root, workspace) as vk:
         vk("api", "setup", "--stdin", payload=ACCOUNT)
         state = vk("api", "state")
+        require(state["workspace"] != clean_id, "Clean installation reused the update workspace")
         edition = {"name": "Upgrade check", "edition": 1, "trigger": "manual", "steps": [
             {"kind": "approval", "label": "Owner", "next": 1},
             {"kind": "result", "label": "Confirmed", "field": "title"},
@@ -123,6 +164,10 @@ def exercise(root, previous, candidate):
         require(scheduled["status"] == "scheduled", "Workflow was not scheduled")
         info = vk("backup", backup)
         vk("logout", raw=True)
+    frozen, copy = root / "frozen", root / "independent"
+    shutil.copytree(workspace, frozen)
+    shutil.copytree(frozen, copy)
+    after = root / "after.vk"
     with server(candidate, root, workspace) as vk:
         vk("login", ACCOUNT["username"], payload=ACCOUNT["password"], raw=True)
         require(vk("diagnostics")["session"] == "valid-file", "Private session unavailable")
@@ -136,12 +181,24 @@ def exercise(root, previous, candidate):
         require(report.stat().st_mode & 0o777 == 0o600 and json.loads(report.read_bytes()),
                 "Missing or non-private migration report")
         vk("migrate", "server", backup, report, failure=True)
+        data = {**current["shared"], **current["prefs"], "projects": ["After upgrade"]}
+        changed = vk("api", "save", "--stdin", payload={
+            "name": ACCOUNT["name"], "mutation": str(uuid.uuid4()), "revision": current["revision"],
+            "version": current["version"], "data": data,
+        })
+        require(changed["revision"] == original["revision"] + 1
+                and vk("backup", after)["revision"] == changed["revision"],
+                "Missing post-update write or backup")
         restored = root / "restored"
         require(vk("restore", backup, restored)["locked"] == 1, "Restored account unlocked")
         vk("logout", raw=True)
+    recovery = rollback_plan(root, candidate, backup, after, frozen, copy)
+    require((recovery["before"], recovery["after"]) == (original["revision"], changed["revision"]),
+            "Rollback missed a revision")
     with server(previous, root, restored) as vk:
         vk("login", ACCOUNT["username"], payload=ACCOUNT["password"], failure=True)
         require(vk("diagnostics")["session"] == "invalid-file", "Rollback restored an active session")
+    return recovery
 
 
 def main():
@@ -151,7 +208,7 @@ def main():
         parser.add_argument(name, nargs=3, metavar=("ARCHIVE", "REVISION", "SHA256"), required=name == "--candidate")
     args = parser.parse_args()
     system = "macos" if platform.system() == "Darwin" else platform.system().lower()
-    require(system == TARGETS[args.target][0], "Choose a package for the current host")
+    check_environment(args.target, {"platform": system, "architecture": platform.machine()})
     with tempfile.TemporaryDirectory(prefix="vk-host-") as directory:
         root = Path(directory)
         candidate = install(args.candidate, args.target, root / "candidate")
@@ -160,10 +217,11 @@ def main():
             require(candidate[1]["binarySha256"] != previous[1]["binarySha256"] and
                     candidate[1]["sourceRevision"] != previous[1]["sourceRevision"],
                     "Update requires distinct revisions and binaries")
-        exercise(root, previous, candidate)
-        print(json.dumps({"target": args.target, "host": platform.platform(), "machine": platform.machine(),
+        recovery = exercise(root, previous, candidate)
+        print(json.dumps({"target": args.target, "platform": system, "host": platform.platform(), "machine": platform.machine(),
                           "previous": previous[1] if args.previous else None, "candidate": candidate[1],
                           "mode": "update" if args.previous else "restart", "emptyPath": True,
+                          "cleanInstall": True, "workerExecuted": True, "rollback": recovery,
                           "scheduledOnce": True, "rollbackLocked": True}, indent=2))
 
 

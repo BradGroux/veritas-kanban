@@ -88,10 +88,12 @@ On a matching host, use the following command with trusted local archives. Obtai
 ```sh
 python3 -B scripts/rust-release/host.py "$target" \
   --candidate "$archive" "$revision" "$digest" \
-  --previous "$old_archive" "$old_revision" "$old_digest"
+  --previous "$old_archive" "$old_revision" "$old_digest" > "$evidence/host-$target.json"
 ```
 
-The host check starts the packaged executable with an empty search path. It compares the served module with that package’s digest, schedules work, restarts on the same volume and replays the receipt. It also checks the migration report and reopens a locked backup with the previous executable. Use [the migration rehearsal](../MIGRATION.md) for full rollback and access recovery. Keep the report beside the distribution evidence.
+Start with an existing private evidence directory. The check uses an empty search path. It creates a fresh candidate workspace and runs a checklist worker. In a separate workspace it upgrades the previous build, verifies the served module, replays a scheduling receipt and saves an edit. Offline rollback must flag the new work for review. The previous executable must reject the old login on a locked restore. Use [the migration rehearsal](../MIGRATION.md) for full rollback and access recovery.
+
+For each RS19.3 native observation, set `host` to an object with the report’s relative `file` and `sha256`. Put that digest in the proof result as `hostSha256`. Keep the previous archive with the evidence. Preflight checks the recorded previous identity and compares the candidate with the supplied archive. It does not rerun the installation or authenticate the previous archive.
 
 ## Record evidence
 

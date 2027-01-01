@@ -21,9 +21,10 @@ PACKAGE_SOURCES = {
     "RUNTIME.md": "packaging/native/RUNTIME.md",
     "notices/Lucide-LICENSE": "standalone/LUCIDE-LICENSE",
 }
+UPDATE_CASE = "issue:2626/rust:3"
 HOST_CASES = {
     "issue:2608/rust:2", "issue:2623/rust:2",
-    "issue:2626/rust:1", "issue:2626/rust:3", "issue:2630/rust:2",
+    "issue:2626/rust:1", UPDATE_CASE, "issue:2630/rust:2",
 }
 CONTAINER_CASE = "issue:2626/rust:2"
 
@@ -34,6 +35,29 @@ def check_environment(target, environment):
     aliases = {"arm64": {"arm64", "aarch64"}, "x86_64": {"x86_64", "amd64"}}
     require(environment["platform"].lower() == system and machine in aliases[arch],
             f"{target}: native observation has the wrong platform or architecture")
+
+
+def check_host_report(report, target, candidate):
+    require(isinstance(report, dict) and report.get("target") == target and
+            report.get("mode") == "update" and report.get("candidate") == candidate,
+            f"{target}: missing update or mismatched candidate")
+    check_environment(target, {"platform": str(report.get("platform")), "architecture": str(report.get("machine"))})
+    previous = report.get("previous")
+    require(isinstance(previous, dict) and previous.get("target") == target and
+            previous.get("component") == "vk" and previous.get("version") == "7.0.0" and
+            previous.get("dirtyRehearsal") is False and
+            all(isinstance(previous.get(key), str) and re.fullmatch(f"[0-9a-f]{{{length}}}", previous[key])
+                and previous[key] != candidate[key] for key, length in
+                (("archiveSha256", 64), ("binarySha256", 64), ("sourceRevision", 40))),
+            f"{target}: missing distinct previous package")
+    require(all(report.get(key) is True for key in
+                ("emptyPath", "cleanInstall", "workerExecuted", "scheduledOnce", "rollbackLocked")),
+            f"{target}: incomplete installation or update")
+    plan = report.get("rollback")
+    require(isinstance(plan, dict) and isinstance(plan.get("planSha256"), str) and
+            re.fullmatch("[0-9a-f]{64}", plan["planSha256"]) and
+            all(type(plan.get(key)) is int and plan[key] > 0 for key in ("before", "after", "unreviewed")) and
+            plan["after"] == plan["before"] + 1, f"{target}: missing rollback change")
 
 
 def binary_target(header, target):

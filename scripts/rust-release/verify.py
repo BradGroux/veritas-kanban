@@ -12,7 +12,7 @@ from pathlib import Path
 from connection_evidence import reconcile as reconcile_connections
 from mac_artifact import check_package
 from oci import check_container_observation
-from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, TARGETS, check_environment, inspect_archive
+from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, TARGETS, UPDATE_CASE, check_environment, check_host_report, inspect_archive
 
 from inventory import (
     REPO, compare_live, digest, endpoint, gh, ordered_checklists, owner_comment,
@@ -368,6 +368,13 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
                 proofs[path] = (checksum, read_json(file))
             recorded_digest, report = proofs[path]
             entry = {"criterion": fingerprint, "status": status}
+            if key == UPDATE_CASE and channel in TARGETS:
+                host_binding = observation.get("host")
+                require(isinstance(host_binding, dict), f"{channel}: missing host report")
+                file = checked_file(root, host_binding.get("file"), host_binding.get("sha256"), "Host update")
+                check_host_report(read_json(file), channel,
+                                  {**native[channel], "archiveSha256": observation["artifactSha256"]})
+                entry["hostSha256"] = host_binding["sha256"]
             if key == CONTAINER_CASE and channel in LINUX:
                 check_container_observation(observation, environments[environment], native[channel], root)
                 entry["containerSha256"] = observation["container"]["sha256"]
