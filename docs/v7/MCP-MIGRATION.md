@@ -20,7 +20,7 @@ Read with the new numeric task ID after reconciling it against the migration rep
 
 No old tool name is an alias. Alternatives outside MCP require a separate client and authorization. See the [HTTP directory](../API-REFERENCE.md), [migration runbook](../MIGRATION.md) and [original inventory](surface-audit.csv). For retired operations preserve source IDs, evidence and unresolved requirements in the private reconciliation log. Keep 6.4 available if any required behavior is missing.
 
-The HTTP endpoints for agent launch, status, cancellation, handoff and task attempts require a local connection to a personal server, an owner session and a configured agent. A team session cannot use them. The read-only board summary uses a separate scoped token.
+For HTTP agent calls on a personal server, use a local owner session and a configured agent. On an enrolled Rust team, owners, admins and members can launch a turn through an [available team provider](../../crates/veritas-api/src/task/providers/README.md#personal-api-keys-on-a-team). Check status or cancel from the same session using that turn’s ticket. Handoff and task attempt history remain local owner operations. These HTTP permissions do not add MCP tools. The read-only board summary uses a separate scoped token.
 
 | Former tool | 7.0 disposition |
 | --- | --- |

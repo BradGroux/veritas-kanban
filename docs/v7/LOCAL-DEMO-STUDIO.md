@@ -94,9 +94,11 @@ flowchart TD
   G --> H["Restore into a new server directory"]
 ```
 
-Manual server backups and daily backups include saved videos, task links, guides and recording history in one JSON file. A backup with recording data uses format version 2. Keep the original file intact and private. Base64 encoding adds about a third to the video size. Allow space for seven daily backups and an extra copy during verification.
+Manual and daily server backups include saved videos, task links, guides and recording history. The [Rust server](rust/NATIVE.md#rehearse-native-server-recovery) writes a `veritas-native-7.1` archive with one JSON record per line and a final digest. The Node reference writes a version 2 JSON document when it includes recordings. Use [archive comparison](rust/NATIVE.md#compare-an-existing-server-archive) to rehearse moving an earlier server backup to Rust.
 
-Pause team edits while making a manual backup. Verify the file, then restore into a new directory. VERITAS checks the videos and reopens the recording database before it allows startup. Reissue access and verify the task links and playback. If verification fails, keep the original workspace and try a known good backup in another new directory. Old backups that omitted video cannot recreate it. Keep the original server data directory until you verify a new backup.
+Keep the original file intact and private. Base64 encoding adds about a third to the video size. Allow space for seven daily backups and an extra copy during verification.
+
+Pause team edits while making a manual backup. Verify the file, then restore into a new directory. Check the recording count and hashes during verification. The Node reference also reopens its separate recording database. Reissue access and verify the task links and playback. If verification fails, keep the original workspace and try a known good backup in another new directory. Old backups that omitted video cannot recreate it. Keep the original server data directory until you verify a new backup.
 
 ## Watch a saved guide offline
 

@@ -65,7 +65,7 @@ Use UTF-8 JSON and UTC timestamps in the form `2026-12-31T19:00:00Z`. Use relati
 
 | Record | Fields |
 | --- | --- |
-| Manifest | `schema` set to 1, `repository` set to `BradGroux/veritas-kanban`, `milestone` set to 24, tested `revision`, `builtAt`, `artifacts`, `environments` and `results` |
+| Manifest | `schema` set to 1, `repository` set to `BradGroux/veritas-kanban`, `milestone` set to 24, tested `revision`, `builtAt`, `artifacts`, `environments`, `documentation` and `results` |
 | Artifact | Unique `id`, `revision`, `file`, `sha256` and release `channel`. Supply distinct `mac-direct` ZIP and `mac-store` PKG artifacts. Use other channel values for the additional native artifacts under test. |
 | Environment | Unique `id`, `platform`, `architecture`, `runtime` and `details`. Include version and setup details someone else can reproduce. Compute the environment digest from compact UTF-8 JSON with keys sorted and literal Unicode. |
 | Result | Criterion `id`, exact `criterion` SHA-256, candidate `revision`, `status` of `passed` or `rescoped`, scope comment IDs in `scope` when prescribed, and one observation. Use `additional` for more artifact and environment observations of the same criterion. |
@@ -75,6 +75,12 @@ Use UTF-8 JSON and UTC timestamps in the form `2026-12-31T19:00:00Z`. Use relati
 Rust criterion IDs follow `issue:<number>/rust:<one-based number>`. Use the SHA-256 of the exact criterion text in the register. Inherited IDs and fingerprints come from the `rules` list in the RS00 catalog. RS18.2, RS18.3 and RS23.2 require separately bound observations for both Mac packages. Use the full scope and original owner to identify the fixtures each row needs. Retain failed attempts in the evidence record. After a verified retest, link the passing observation to the outcome for that row.
 
 The verifier checks declarations, scope sources, file bytes and the owner decision. The underlying release procedures still establish the observations. Use the current [packaged acceptance procedure](../../mac-acceptance.md), both signed builds, applicable provider trials and the full original local verification plan.
+
+## Bind the documentation review
+
+Use the completed [documentation findings](../DOCUMENTATION.md#bind-local-observations-to-a-revision) for this commit. Set the manifest’s `documentation` object to the relative `file` and `sha256` of that findings file. If the reviewer included extra paths, list them in `documentation.include` exactly as supplied to the inventory command. Keep the tested commit and baseline Git objects available offline.
+
+Each observation for RS21.1–3 and RS23.1 and its matching proof entry must include `documentationSha256` equal to that file’s digest. A summary or a pending ledger cannot stand in for the findings. The validator rebuilds the inventory from Git. It checks the inventory ID, original historical file bytes and modes, and every required file and channel result. Each finding needs an evidence reference. A reviewer can record `not-applicable` with a reason only for a file’s examples, media accessibility or candidate media claims. All channels need passing results. Keep the underlying reports available for human review. Publication checks remain separate.
 
 ## Decisions
 

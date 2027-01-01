@@ -104,6 +104,30 @@ def from_worktree(committed):
     return entries
 
 
+def load_blobs(entries):
+    """Read each committed file once. Keep checkout reads independent for draft race checks."""
+    objects = {}
+    for entry in entries:
+        if entry.get("kind") == "blob" and "blob" in entry:
+            objects.setdefault(entry["blob"], []).append(entry)
+    ids = list(objects)
+    for offset in range(0, len(ids), 32):
+        group = ids[offset:offset + 32]
+        output = subprocess.check_output(
+            ["git", "cat-file", "--batch"], cwd=ROOT,
+            input="".join(blob + "\n" for blob in group).encode())
+        stream = io.BytesIO(output)
+        for blob in group:
+            name, kind, size = stream.readline().split()
+            data = stream.read(int(size))
+            if name.decode() != blob or kind != b"blob" or len(data) != int(size) or stream.read(1) != b"\n":
+                raise ValueError("Unexpected Git object in documentation inventory")
+            for entry in objects[blob]:
+                entry["contents"] = data
+        if stream.read(1):
+            raise ValueError("Extra Git object in documentation inventory")
+
+
 def contents(path, entry):
     if "contents" in entry:
         return entry["contents"]
@@ -216,6 +240,10 @@ def build_ledger(candidate, include):
     if REGISTER not in current or contents(REGISTER, current[REGISTER]) != pinned:
         raise ValueError("Candidate must preserve the baseline register bytes")
 
+    load_blobs([old_tree[path] for path in register] + [
+        entry for path, entry in current.items()
+        if in_scope(path, expanded=True) or path in register or path in include
+    ])
     baseline_files = {path: fingerprint(path, old_tree[path])[0] for path in register}
     candidates = {
         path: fingerprint(path, entry)[0]
@@ -278,6 +306,12 @@ def build_ledger(candidate, include):
     }
 
 
+def inventory(candidate, include):
+    ledger = build_ledger(candidate, include)
+    ledger["inventoryId"] = sha256(json.dumps(ledger, sort_keys=True, ensure_ascii=True).encode())
+    return ledger
+
+
 def apply_findings(ledger, findings):
     targets = {row["path"]: row["checks"] for row in ledger["rows"]}
     targets[None] = ledger["channels"]
@@ -313,8 +347,7 @@ def main():
         if args.candidate:
             candidate = text(git("rev-parse", "--verify", "--end-of-options",
                                  f"{args.candidate}^{{commit}}")).strip()
-        ledger = build_ledger(candidate, args.include)
-        ledger["inventoryId"] = sha256(json.dumps(ledger, sort_keys=True, ensure_ascii=True).encode())
+        ledger = inventory(candidate, args.include)
         if args.findings:
             apply_findings(ledger, json.loads(args.findings.read_text()))
         results = Counter(check["result"] for check in ledger["channels"].values())

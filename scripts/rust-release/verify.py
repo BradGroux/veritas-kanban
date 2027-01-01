@@ -2,6 +2,8 @@
 import argparse
 import json
 import re
+import runpy
+from functools import lru_cache
 import subprocess
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -106,6 +108,44 @@ def checked_file(root, name, digest, label):
     return file
 
 
+DOCUMENT_CHECKS = {"issue:2628/rust:1", "issue:2628/rust:2", "issue:2628/rust:3", "issue:2630/rust:1"}
+
+
+@lru_cache(maxsize=1)
+def documentation_inventory(revision, additions):
+    # Git objects for a full revision are immutable. Never cache evidence supplied by the reviewer.
+    ledger = runpy.run_path(str(ROOT / "scripts/rust-reference/documentation-ledger.py"))
+    return ledger["inventory"](revision, additions)
+
+
+def verify_documentation(binding, root, revision):
+    require(isinstance(binding, dict), "Missing documentation evidence")
+    path = checked_file(root, binding.get("file"), binding.get("sha256"), "Documentation")
+    findings = read_json(path)
+    additions = binding.get("include", [])
+    require(isinstance(additions, list) and all(isinstance(p, str) for p in additions)
+            and len(set(additions)) == len(additions), "Invalid documentation scope")
+    ledger = documentation_inventory(revision, tuple(sorted(additions)))
+    require(findings.get("inventoryId") == ledger["inventoryId"], "Stale documentation inventory")
+    expected = {(row["path"], check) for row in ledger["rows"] for check in row["checks"]}
+    expected.update((None, check) for check in ledger["channels"])
+    for row in ledger["rows"]:
+        if row["classification"] == "Preserve historical record":
+            require(row["baselineFile"] == row["candidateFile"], f"Historical file changed: {row['path']}")
+    for item in findings["findings"]:
+        key = item.get("path"), item["check"]
+        require(key in expected, f"Unknown or duplicate documentation finding: {key}")
+        expected.remove(key)
+        result = item.get("result")
+        require(result == "pass" or (result == "not-applicable" and key[0] is not None
+                and key[1] in {"examples", "candidate-media-claims", "media-accessibility"}),
+                f"Incomplete documentation check: {key}")
+        require(isinstance(item.get("evidence"), str) and item["evidence"].strip(),
+                f"Missing documentation evidence or reason: {key}")
+    require(not expected, f"Missing documentation checks: {len(expected)}")
+    return binding["sha256"]
+
+
 def verify_candidate(manifest, root, revision, checks, scope, now):
     require(manifest.get("schema") == 1 and COMMIT.fullmatch(revision) and manifest.get("revision") == revision,
             "Candidate revision changed or is missing")
@@ -152,6 +192,7 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
     extra = sorted(rows.keys() - checks.keys())
     require(not missing, "Missing required evidence for " + ", ".join(missing[:8]))
     require(not extra, "Unexpected evidence for " + ", ".join(extra[:8]))
+    documentation = verify_documentation(manifest.get("documentation"), root, revision)
     latest = built
     for key, (fingerprint, status) in checks.items():
         row = rows[key]
@@ -190,6 +231,10 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
                 proofs[path] = (checksum, read_json(file))
             recorded_digest, report = proofs[path]
             entry = {"criterion": fingerprint, "status": status}
+            if key in DOCUMENT_CHECKS:
+                require(observation.get("documentationSha256") == documentation,
+                        f"{key}: disconnected documentation evidence")
+                entry["documentationSha256"] = documentation
             entry.update({name: observation[name] for name in ("checkedAt", "steps", "expected", "observed", "gaps")})
             require(recorded_digest == checksum and report.get("revision") == revision and
                     report.get("artifactSha256") == observation["artifactSha256"] and

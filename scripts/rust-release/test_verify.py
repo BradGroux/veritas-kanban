@@ -13,9 +13,12 @@ from pathlib import Path
 
 from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, PACKAGE_SOURCES, ROOT, TARGETS, inspect_archive
 from inventory import REPO, body_digest, compare_live, digest, endpoint
-from verify import content_digest, json_digest, load_register, verify_candidate, verify_decision
+from verify import (
+    DOCUMENT_CHECKS, content_digest, documentation_inventory, json_digest, load_register,
+    verify_candidate, verify_decision,
+)
 
-REVISION = "a" * 40
+REVISION = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
 NOW = datetime(2026, 12, 31, 20, tzinfo=timezone.utc)
 BUILT = "2026-12-31T18:00:00Z"
 CHECKED = "2026-12-31T19:00:00Z"
@@ -94,6 +97,14 @@ class CandidateEvidence(unittest.TestCase):
                               "sha256": content_digest(path), "revision": REVISION})
             environments.append({"id": target.replace("_", "-"), "platform": platform, "architecture": machine,
                                  "runtime": "Rust fixture", "details": "Synthetic host"})
+        ledger = documentation_inventory(REVISION, ())
+        findings = [{"path": row["path"], "check": check}
+                    for row in ledger["rows"] for check in row["checks"]]
+        findings.extend({"check": check} for check in ledger["channels"])
+        self.findings = {"inventoryId": ledger["inventoryId"], "findings": [
+            {**item, "result": "pass", "evidence": "Synthetic test fixture"} for item in findings]}
+        self.docs = self.root / "documentation.json"
+        documentation = {"file": self.docs.name, "sha256": write_json(self.docs, self.findings)}
         self.rows = []
         bindings = {}
         both = {"issue:2625/rust:2", "issue:2625/rust:3", "issue:2630/rust:2"}
@@ -112,6 +123,8 @@ class CandidateEvidence(unittest.TestCase):
                 assertion = {"criterion": checksum, "status": status, "checkedAt": CHECKED,
                              "steps": "Run the local fixture", "expected": "One result",
                              "observed": "One result", "gaps": []}
+                if key in DOCUMENT_CHECKS:
+                    assertion["documentationSha256"] = documentation["sha256"]
                 report[key] = assertion
                 observation = {
                     **shared, **assertion, "artifact": artifact["id"], "environment": environment["id"],
@@ -130,7 +143,7 @@ class CandidateEvidence(unittest.TestCase):
                 event["proof"] = receipt
         self.valid = {
             "schema": 1, "repository": REPO, "milestone": 24, "revision": REVISION,
-            "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
+            "documentation": documentation, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
         }
         self.key = self.rows[0]["id"]
 
@@ -193,6 +206,28 @@ class CandidateEvidence(unittest.TestCase):
                 change(fixture)
                 with self.assertRaisesRegex(ValueError, reason):
                     self.verify(fixture)
+
+    def test_documentation_must_cover_exact_inventory_and_channels(self):
+        self.valid.pop("documentation")
+        with self.assertRaisesRegex(ValueError, "Missing documentation evidence"):
+            self.verify(self.valid)
+        for label, change, reason in [
+            ("missing file", lambda f: f["findings"].pop(0), "Missing documentation checks"),
+            ("missing channel", lambda f: f["findings"].pop(), "Missing documentation checks"),
+            ("duplicate", lambda f: f["findings"].append(f["findings"][0]), "duplicate documentation"),
+            ("stale", lambda f: f.update(inventoryId="0" * 64), "Stale documentation"),
+            ("blank", lambda f: f["findings"][0].update(evidence=" "), "evidence or reason"),
+            ("failed", lambda f: f["findings"][0].update(result="fail"), "Incomplete documentation"),
+            ("blocked", lambda f: f["findings"][-1].update(result="blocked"), "Incomplete documentation"),
+            ("skipped", lambda f: f["findings"][-1].update(result="not-applicable"), "Incomplete documentation"),
+            ("changed", lambda f: f["findings"][0].update(evidence="changed"), "disconnected documentation"),
+        ]:
+            with self.subTest(label=label):
+                findings = copy.deepcopy(self.findings)
+                change(findings)
+                self.valid["documentation"] = {"file": self.docs.name, "sha256": write_json(self.docs, findings)}
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.verify(self.valid)
 
     def test_mutated_artifact_and_proof_bytes(self):
         proof = self.root / self.rows[0]["proof"]["file"]

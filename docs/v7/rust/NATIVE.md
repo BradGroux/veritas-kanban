@@ -49,7 +49,7 @@ The workspace uses the [MIT license](../../../LICENSE). Inspect all resolved pac
 
 ## Compare a task edit in Chrome
 
-[RS02](https://github.com/BradGroux/veritas-kanban/issues/2609) adds an opt-in loopback preview. Use disposable data only. Pass `--task-preview` and an explicit `--data` directory. Omitting the preview flag keeps the health-only service. The executable embeds the unmodified public shell at build time. The comparison needs local Chrome and the [reference dependencies](../../../standalone/README.md) because it also starts the reference service.
+[RS02](https://github.com/BradGroux/veritas-kanban/issues/2609) adds an opt-in loopback preview. Use disposable data only. Pass `--task-preview` and an explicit `--data` directory. Omitting the preview flag keeps the health-only service. The [build script](../../../crates/veritas-api/build.rs) embeds the shared browser files with native changes for offline retries, Chat, Pi, Library and accessibility. The [Personal module](PERSONAL-CORE.md) is optional for source builds. The comparison needs local Chrome and the [reference dependencies](../../../standalone/README.md) because it also starts the reference service.
 
 ```sh
 cargo build --locked -p veritas-cli
@@ -158,7 +158,7 @@ These limits apply to the preview checklist operation. Installed worker controls
 
 ## Exercise planning and Library records
 
-[RS06](https://github.com/BradGroux/veritas-kanban/issues/2613) handles brief editions, preview, selection and undo in the workspace transaction. Changing a source or its evidence can invalidate a decision. A new task with a shared discussion cannot be undone by archiving it. A demoted administrator's grant stays withdrawn after promotion. A restored identity history reapplies intervening withdrawals. New agent citations require a separately authorized completed run and stay disabled until that route is available.
+[RS06](https://github.com/BradGroux/veritas-kanban/issues/2613) handles brief editions, preview, selection and undo in the workspace transaction. Changing a source or its evidence can invalidate a decision. A new task with a shared discussion cannot be undone by archiving it. A demoted administrator's grant stays withdrawn after promotion. A restored identity history reapplies intervening withdrawals. A goal check can cite a completed local agent turn. The [evidence check](../../../crates/veritas-storage/src/task/providers/evidence.rs) requires the current controlling owner session, a visible task and its active conversation in the same project. A task status notice can also report a verified failure. Team sessions cannot add either kind of local reference.
 
 The preview now serves the browser's existing personal board on a local installation without an enrolled team. Open `/?personal`, wait for the offline-ready message and reopen that address in the same browser profile. Anyone using the profile can open that board. Team accounts and native SQLite do not store the personal board.
 
