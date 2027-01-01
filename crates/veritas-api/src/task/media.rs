@@ -8,6 +8,9 @@ pub(super) async fn recordings(
     let workspace = validate_request(&preview, &headers).await?;
     let doc = input(body, workspace, preview.save_limit)?;
     let (actor, hash) = authorize(&preview, &headers, workspace).await?;
+    if doc.get("workspace").is_none() {
+        return Err(UNKNOWN);
+    }
     let result =
         tokio::task::spawn_blocking(move || preview.store.recording(actor.id, &hash, now(), &doc))
             .await

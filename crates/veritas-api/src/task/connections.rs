@@ -531,16 +531,15 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
 async fn worker(State(preview): State<Preview>, headers: HeaderMap, body: Input) -> Reply {
     let workspace = validate_request(&preview, &headers).await?;
     let doc = input(body, workspace, preview.save_limit)?;
+    let code = credential(&headers, WORKER_CODE)
+        .ok_or(ApiError(StatusCode::FORBIDDEN, "Worker unavailable."))?;
     if remote(&preview, &headers) || headers.contains_key(header::COOKIE) {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
             "Use the local worker endpoint.",
         ));
     }
-    let digest = auth::digest(
-        credential(&headers, WORKER_CODE)
-            .ok_or(ApiError(StatusCode::FORBIDDEN, "Worker unavailable."))?,
-    );
+    let digest = auth::digest(code);
     let value = tokio::task::spawn_blocking(move || {
         let ticket = preview
             .connections

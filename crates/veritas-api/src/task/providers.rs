@@ -1122,6 +1122,14 @@ async fn cancel(State(preview): State<Preview>, headers: HeaderMap, body: Input)
 
 async fn inspect(preview: Preview, headers: HeaderMap, body: Input, cancel: bool) -> Reply {
     let (who, input) = caller(&preview, &headers, body).await?;
+    // Keep the legacy empty probe without making durable tickets depend on
+    // the continued availability of their provider.
+    if input.as_object().is_some_and(|object| object.is_empty())
+        && !team(&who)
+        && preview.providers.engines(false).is_empty()
+    {
+        return Err(UNAVAILABLE_AGENT);
+    }
     let key = serde_json::from_value(input).map_err(|_| INVALID)?;
     let store = preview.store;
     let receipt = provider_db({
