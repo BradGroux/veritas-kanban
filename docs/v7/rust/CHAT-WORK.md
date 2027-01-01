@@ -28,9 +28,9 @@ You need the [VERITAS Mac action](../PROVIDERS.md), its Codex sign-in and a clea
 5. Follow the work in the same panel. You or the workspace owner can cancel it. When it finishes, choose **View results** to read the patch and test output, then use the normal task review.
 6. To change the original repository, run the two commands the worker printed. The first approves that exact patch. The second stages it if the repository is still clean and on the same commit. Commit it yourself.
 
-Your worker and the server check access, the owner setting, the task text and the commit again before the agent starts. Editing the task, moving it, signing out, losing edit access or disconnecting the worker stops the work.
+Your worker and the server check access, the owner setting, the task text and the commit again before the agent starts. Moving the task, signing out, losing edit access or disconnecting the worker stops the work at any point. Editing the task text before the agent starts cancels the run. If the text changes later, the run finishes, but its patch stays in the worker’s private folder and Results stay as they are.
 
-Every run ends with one result. The agent can fail, time out, change nothing or touch a file you didn't list. In those cases nothing is saved. If the tests fail, the patch is kept for review. If the worker stops responding for a minute, the run ends. Check your setup, then approve the work again. A task has one active run at a time, and sending the same approval twice returns the same run.
+Every run ends with one result. The agent can fail, time out, change nothing or touch a file you didn't list. In those cases nothing is saved. If the tests fail, the patch is kept for review. If the worker stops responding for a minute, the run ends. Check your setup, then approve the work again. A task has one active run at a time. A workspace runs two worker jobs at once, including checklists. Others wait up to 15 minutes, then end and need a new approval. Sending the same approval twice returns the same run.
 
 Run `node --test scripts/rust-reference/chat-coding.test.mjs` on a Mac after installing the packages in `mac/runner` and `standalone`. It uses two members, the real Mac action and a local stand-in for Codex.
 

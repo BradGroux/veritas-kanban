@@ -289,3 +289,4 @@ These choices apply to the planned 7.0 work. Record revisions here with the affe
 | End an interrupted coding run with a reason (#2648) | Hold the task as uncertain, as for checklist workers | The agent edits a private copy, so a lost run can't have changed the original. The member can approve it again. |
 | Keep the patch when its tests fail (#2648) | Discard it | A reviewer needs to see what failed. The result says so, and the task stays where it is. |
 | Apply a patch with the existing operator commands (#2648) | Add an Apply button to Chat | The original repository is on the member's computer. Applying there repeats the clean and commit checks at the moment of change. |
+| Let the owner allow workers from a signed-in browser on the team address (#2648) | Keep that one setting on the local app | Coding work needs it once per workspace, and the owner may not be at the host. Only the owner can change it, and pausing works from there too. |
