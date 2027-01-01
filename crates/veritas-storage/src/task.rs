@@ -112,6 +112,7 @@ pub struct Snapshot {
     pub shared: Option<Value>,
     pub actor: Actor,
     pub accounts: Vec<Actor>,
+    pub photos: serde_json::Map<String, Value>,
     pub invites: Vec<Invitation>,
     pub team: Option<Team>,
     pub prefs: Value,
@@ -200,7 +201,7 @@ impl Store {
     }
 
     pub fn preview_state(&self, actor: Uuid) -> Result<Snapshot, TaskError> {
-        self.read_state(actor, None, 0)
+        self.read_state(actor, None, 0, false)
     }
 
     pub fn preview_state_authorized(
@@ -209,10 +210,26 @@ impl Store {
         hash: &str,
         now: i64,
     ) -> Result<Snapshot, TaskError> {
-        self.read_state(actor, Some(hash), now)
+        self.read_state(actor, Some(hash), now, false)
     }
 
-    fn read_state(&self, actor: Uuid, hash: Option<&str>, now: i64) -> Result<Snapshot, TaskError> {
+    /// Only the browser board response needs the other members’ profile images.
+    pub fn preview_browser_state(
+        &self,
+        actor: Uuid,
+        hash: &str,
+        now: i64,
+    ) -> Result<Snapshot, TaskError> {
+        self.read_state(actor, Some(hash), now, true)
+    }
+
+    fn read_state(
+        &self,
+        actor: Uuid,
+        hash: Option<&str>,
+        now: i64,
+        with_photos: bool,
+    ) -> Result<Snapshot, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let tx = db.transaction()?;
         let current = if let Some(hash) = hash {
@@ -243,6 +260,11 @@ impl Store {
             version,
             cursor,
             accounts: identity::accounts(&tx)?,
+            photos: if with_photos {
+                identity::profile_photos(&tx, current.slot)?
+            } else {
+                Default::default()
+            },
             invites: identity::invitations(&tx, &current.role, now)?,
             team: identity::state_team(&tx)?,
             actor: current,
@@ -267,8 +289,15 @@ impl Store {
         session_hash: &str,
         now: i64,
         input: Save,
+        configured_agents: Vec<String>,
     ) -> Result<Receipt, TaskError> {
-        self.apply_edit(actor, session_hash, now, Edit::LocalSave(input), |_| Ok(()))
+        self.apply_edit(
+            actor,
+            session_hash,
+            now,
+            Edit::LocalSave(input, configured_agents),
+            |_| Ok(()),
+        )
     }
 
     pub fn preview_restore(
@@ -347,7 +376,17 @@ impl Store {
         let scope = plans::Scope::read(&tx, &users)?;
         let planning = matches!(&input,Edit::Command(command) if matches!(command.body["action"].as_str(),Some("apply-plan"|"undo-plan")));
         let evidence = matches!(&input, Edit::Git(..));
-        let local = matches!(&input, Edit::LocalSave(_)).then_some(session_hash);
+        let local = matches!(&input, Edit::LocalSave(..)).then_some(session_hash);
+        let routes = match &input {
+            Edit::LocalSave(_, configured)
+                if !configured.is_empty()
+                    && current.role == "owner"
+                    && identity::state_team(&tx)?.is_none() =>
+            {
+                providers::assignment_routes(&tx, configured, now)?
+            }
+            _ => Vec::new(),
+        };
         let validated_by_command = !planning && matches!(&input, Edit::Command(_));
         let (mut board, mut prefs, next_name) = match input {
             Edit::Git(edit, _) => (
@@ -356,28 +395,44 @@ impl Store {
                 name.clone(),
             ),
             Edit::Command(command) => {
+                let action = command.body["action"].as_str();
                 if !veritas_core::access::allowed(&current.role, "edit") {
-                    return Err(identity::command_edit_denial(
-                        &current.role,
-                        command.body["action"].as_str(),
-                    ));
+                    return Err(identity::command_edit_denial(&current.role, action));
                 }
                 let board = if planning {
                     scope.change(&current, now, old_board.as_ref(), &command)?
                 } else {
+                    // Link writes on an existing board treat an unavailable
+                    // endpoint as invalid input. Reads and an empty board use 404.
+                    let link = matches!(action, Some("add" | "remove"));
+                    if link && old_board.is_none() {
+                        return Err(TaskError::Missing("Task unavailable."));
+                    }
                     board::apply(
                         old_board.as_ref(),
                         &command.body,
                         &people,
                         current.slot,
                         now,
-                    )?
+                    )
+                    .map_err(|error| match error.status {
+                        404 if link => TaskError::Board(400, error.message),
+                        _ => error.into(),
+                    })?
                 };
                 (board, old_prefs, name.clone())
             }
-            Edit::Save(save) | Edit::LocalSave(save) | Edit::ConnectionSave(save, _) => {
+            Edit::Save(save) | Edit::LocalSave(save, _) | Edit::ConnectionSave(save, _) => {
                 let (mut board, mut prefs) = split_board(&old_prefs, save.data.clone())?;
                 board::preserve_omitted(old_board.as_ref(), &mut board, &current.role)?;
+                // A viewer cannot modify shared goals. Reject that operation
+                // before checking evidence that only a writer can submit.
+                if current.role == "viewer"
+                    && old_board.as_ref().and_then(|old| old.get("goalEvents"))
+                        != board.get("goalEvents")
+                {
+                    identity::authorize_board(&current, old_board.as_ref(), &board)?;
+                }
                 collaboration::save_preferences(
                     &current, &old_prefs, &mut prefs, &board, &save.data,
                 )?;
@@ -412,13 +467,17 @@ impl Store {
                     }),
                     edits::ConnectionChange::InitialBrief => None,
                 });
-            board::validate_with_connection(
+            let agents = match executor {
+                Some(executor) => board::TaskAgentAuthority::Connection(executor),
+                None => board::TaskAgentAuthority::Local(&routes),
+            };
+            board::validate_with_agents(
                 old_board.as_ref(),
                 &mut board,
                 &people,
                 current.slot,
                 now,
-                executor,
+                agents,
             )?;
         }
         let initial_brief = connection_scope
@@ -716,6 +775,101 @@ mod tests {
             .id;
         assert!(!store.preview_setup_pending().unwrap());
         (directory, store, workspace, actor)
+    }
+
+    #[test]
+    fn local_save_routes_configured_agents_only_when_they_are_available() {
+        let (_directory, store, workspace, actor) = setup();
+        let hash = "opaque session hash";
+        let mut input = save(1, 0, "Assign a helper");
+        input.data["tasks"][0]["executor"] = json!("Veritas");
+        let configured = vec!["Veritas".to_owned()];
+        assert!(store.preview_save(actor, hash, 1, input.clone()).is_err());
+
+        let access = providers::Access {
+            workspace,
+            actor,
+            hash,
+            now: 2,
+        };
+        let (receipt, _) = store
+            .provider_start(
+                &access,
+                providers::Launch {
+                    request: Uuid::new_v4(),
+                    thread: Uuid::new_v4(),
+                    attempt: Uuid::new_v4(),
+                    task: None,
+                    engine: "Veritas".to_owned(),
+                    mode: "start".to_owned(),
+                    signature: "1".repeat(64),
+                    billing: providers::Billing::Actor,
+                    monthly_limit: 2,
+                    synthetic: true,
+                    model_revision: None,
+                },
+            )
+            .unwrap();
+        assert_eq!(receipt.status, "running");
+        assert!(
+            store
+                .preview_local_save(actor, hash, 3, input.clone(), configured.clone())
+                .is_err()
+        );
+        assert!(store.preview_state(actor).unwrap().shared.is_none());
+        store
+            .provider_cancel_route(&access, "Veritas", || Some(()))
+            .unwrap();
+
+        let assigned = store
+            .preview_local_save(actor, hash, 4, input.clone(), configured)
+            .unwrap();
+        assert_eq!(
+            store.preview_state(actor).unwrap().shared.unwrap()["tasks"][0]["executor"],
+            "Veritas"
+        );
+        assert_eq!(
+            store
+                .preview_local_save(actor, hash, 5, input, Vec::new())
+                .unwrap(),
+            assigned
+        );
+    }
+
+    #[test]
+    fn browser_photos_exclude_self_removed_invalid_and_private_fields() {
+        let (_dir, store, _, owner) = setup();
+        let db = store
+            .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .unwrap();
+        let jpeg = "data:image/jpeg;base64,/9j/YQ==";
+        db.execute(
+            "UPDATE preview_accounts SET prefs=?1 WHERE slot=0",
+            [json!({"avatar":jpeg}).to_string()],
+        )
+        .unwrap();
+        for (slot, role, photo) in [
+            (1, "member", jpeg),
+            (2, "removed", jpeg),
+            (3, "viewer", "other"),
+            (4, "reviewer", jpeg),
+        ] {
+            db.execute("INSERT INTO preview_accounts(slot,id,username,name,role,prefs) VALUES(?1,?2,?3,'Profile',?4,?5)",
+                params![slot,Uuid::new_v4().to_string(),format!("member{slot}"),role,json!({"avatar":photo,"taskDraft":{"title":"Private"}}).to_string()]).unwrap();
+        }
+        let state = store
+            .preview_browser_state(owner, "opaque session hash", 1)
+            .unwrap();
+        assert_eq!(Value::Object(state.photos), json!({"1":jpeg,"4":jpeg}));
+        assert_eq!(state.prefs, json!({"avatar":jpeg}));
+        assert!(
+            store
+                .preview_state_authorized(owner, "opaque session hash", 1)
+                .unwrap()
+                .photos
+                .is_empty()
+        );
+        assert!(store.preview_browser_state(owner, "invalid", 1).is_err());
     }
 
     #[test]

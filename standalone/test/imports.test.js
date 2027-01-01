@@ -71,7 +71,7 @@ test("Repository scope, same numbers, unsupported records, invalid input and siz
     assert.throws(() => parseIssues("jira", raw));
 });
 
-import { submitLogin, credentials, signup, start, synced, watchPage } from "./support.js";
+import { boardAccounts, submitLogin, credentials, signup, start, synced, watchPage } from "./support.js";
 import { mkdir, readFile } from "node:fs/promises";
 for (const personal of [true, false])
   test(
@@ -419,30 +419,28 @@ for (const [origin, source, references] of [
     },
   );
 
-import { storage } from "../store.js";
-
 test("Changing import destination recomputes preview and demotion blocks apply", async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const store = storage(host.dir);
-  t.after(() => store.close());
+  const store = await boardAccounts(t, host);
   const owner = await store.auth("setup", credentials);
-  const user = store.session(owner.key);
-  const { code } = store.admin(user, "invite", { label: "Editor" });
+  const { code } = await store.admin(owner, "invite", { label: "Editor" });
   const editor = await store.auth("join", { ...credentials, username: "editor", code });
+  const state = await store.read(owner);
   const data = {
-    ...store.read(user).prefs,
+    ...state.prefs,
     projects: ["Alpha", "Beta"], types: ["Content"], templates: [], messages: [], tasks: [],
   };
   const csv = "Issue key,Summary\nOPS-1,<b>Inspect</b>\n,Missing\nOPS-2,Second";
   applyIssues(data, 0, parseIssues("jira", csv), undefined, "", crypto.randomUUID());
-  store.write(user, { ...store.read(user), data, name: user.name });
+  await store.write(owner, { ...state, data, name: credentials.name });
   const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(6000);
   await page.goto(host.url);
   await submitLogin(page, "editor");
-  const before = store.read(store.session(owner.key)).shared.tasks;
+  const tasks = async () => (await store.read(owner)).shared.tasks;
+  const before = await tasks();
   assert.equal(before.length, 2);
   await page.keyboard.press("Alt+p");
   await page.click(".import-start");
@@ -465,14 +463,17 @@ test("Changing import destination recomputes preview and demotion blocks apply",
   await page.evaluate(revision => { session.revision = revision; }, prior);
   await panel.getByRole("button",{name:"Refresh preview"}).press("Enter");
   assert.equal(await apply.innerText(),"Import 3 tasks");
-  assert.deepEqual(store.read(store.session(owner.key)).shared.tasks, before);
+  assert.deepEqual(await tasks(), before);
   await page.route("**/api/save", async route => {
-    store.admin(user, "role", { id: editor.actor, role: "viewer" });
-    await route.continue();
+    try {
+      await store.admin(owner, "role", { id: editor.actor, role: "viewer", previous: "member" });
+    } finally {
+      await route.continue();
+    }
   });
   const saved = page.waitForResponse("**/api/save");
   await apply.click();
   assert.equal((await saved).status(), 409);
   await apply.waitFor({ state: "hidden" });
-  assert.deepEqual(store.read(store.session(owner.key)).shared.tasks, before);
+  assert.deepEqual(await tasks(), before);
 });

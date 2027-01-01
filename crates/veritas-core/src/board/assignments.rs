@@ -70,16 +70,7 @@ pub(super) fn validate(
     new: &Value,
     people: &[Person],
     role: &str,
-) -> Result<(), BoardError> {
-    validate_connection(old, new, people, role, None)
-}
-
-pub(super) fn validate_connection(
-    old: Option<&Value>,
-    new: &Value,
-    people: &[Person],
-    role: &str,
-    connection: Option<super::ConnectionExecutor<'_>>,
+    agents: TaskAgentAuthority<'_>,
 ) -> Result<(), BoardError> {
     profiles(old, new, people, role)?;
     let previous: HashMap<_, _> = old
@@ -133,18 +124,21 @@ pub(super) fn validate_connection(
         {
             return Err(denied("Only the owner can clear the task agent."));
         }
-        let approved_executor = connection.is_some_and(|grant| {
+        let allowed = |engine: &Value| {
             role == "owner"
-                && before.is_none()
-                && task["id"] == grant.task
-                && task["p"] == grant.project
-                && task["executor"] == grant.name
-        });
+                && matches!(agents, TaskAgentAuthority::Local(routes) if engine.as_str()
+                    .is_some_and(|name| routes.iter().any(|route| route == name) && available(new, task, name)))
+        };
+        let approved_executor = role == "owner"
+            && before.is_none()
+            && matches!(agents, TaskAgentAuthority::Connection(grant) if task["id"] == grant.task
+                && task["p"] == grant.project && task["executor"] == grant.name);
         if !task["executor"].is_null()
             && before.is_none_or(|before| {
                 before["executor"] != task["executor"] || before["p"] != task["p"]
             })
             && !approved_executor
+            && !allowed(&task["executor"])
         {
             return Err(invalid("Choose an available task agent."));
         }
@@ -158,11 +152,64 @@ pub(super) fn validate_connection(
         let assigned = routes(task);
         if !assigned.is_empty()
             && before.is_none_or(|prior| prior["p"] != task["p"] || routes(prior) != assigned)
+            && (stopped(task) || assigned.iter().any(|step| !allowed(&step[1])))
         {
             return Err(invalid("Choose an available step helper."));
         }
     }
     Ok(())
+}
+
+fn available(board: &Value, task: &Value, engine: &str) -> bool {
+    if !matches!(engine, "Veritas" | "My harness")
+        || task["s"] == 3
+        || ["block", "bin"]
+            .iter()
+            .any(|field| task[*field].as_str().is_some_and(|s| !s.is_empty()))
+        || !rows(&task["procedure"]["allowed"]).is_empty()
+    {
+        return false;
+    }
+    let Some(profile) = rows(&board["helperProfiles"])
+        .iter()
+        .find(|profile| profile["project"] == task["p"] && profile["key"] == engine)
+    else {
+        return true;
+    };
+    if profile["suspended"] == true || profile["budgetHold"] == true {
+        return false;
+    }
+    let limit = profile["maxOpen"].as_u64().unwrap_or(0);
+    if limit == 0 || rows(&board["archived"]).contains(&task["p"]) {
+        return true;
+    }
+    let open = rows(&board["tasks"])
+        .iter()
+        .filter(|other| {
+            other["id"] != task["id"]
+                && other["p"] == task["p"]
+                && other["s"] != 3
+                && other["bin"].as_str().unwrap_or_default().is_empty()
+                && (other["executor"] == engine
+                    || rows(&other["checks"])
+                        .iter()
+                        .any(|check| check[1] != true && check[2] == engine))
+        })
+        .count();
+    (open as u64) < limit
+}
+
+fn stopped(task: &Value) -> bool {
+    !task["procedure"].is_null()
+        && rows(&task["events"])
+            .iter()
+            .rev()
+            .find_map(|event| match event[3].as_str() {
+                Some("step-failed" | "work-cancelled") => Some(true),
+                Some("step-retried" | "work-resumed") => Some(false),
+                _ => None,
+            })
+            == Some(true)
 }
 
 fn profiles(

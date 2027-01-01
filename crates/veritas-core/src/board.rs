@@ -4,6 +4,7 @@
 mod archive;
 mod assignments;
 mod commands;
+mod decisions;
 mod imports;
 mod merge;
 mod preferences;
@@ -14,7 +15,7 @@ use serde_json::{Map, Value, json};
 use std::fmt;
 
 pub use merge::{ConflictChoice, ReconcilePlan, merge_selected, reconcile};
-pub use preferences::preferences;
+pub use preferences::{preferences, valid_avatar};
 pub use relationships::{connections, graph as validate_graph, prune_pins, visible_task};
 
 const MAX_SAFE: i64 = 9_007_199_254_740_991;
@@ -279,7 +280,7 @@ pub fn validate(
     actor_slot: i64,
     now: i64,
 ) -> Result<(), BoardError> {
-    validate_with_connection(old, next, people, actor_slot, now, None)
+    validate_with_agents(old, next, people, actor_slot, now, TaskAgentAuthority::None)
 }
 
 /// Scope of one trusted Caller approval. This is never deserialized from a
@@ -291,18 +292,29 @@ pub struct ConnectionExecutor<'a> {
     pub name: &'a str,
 }
 
-pub fn validate_with_connection(
+/// Authority for routing work. Host configuration is supplied only for a
+/// local owner save. A Caller approval matches one specific new task instead.
+#[derive(Clone, Copy)]
+pub enum TaskAgentAuthority<'a> {
+    None,
+    Local(&'a [String]),
+    Connection(ConnectionExecutor<'a>),
+}
+
+pub fn validate_with_agents(
     old: Option<&Value>,
     next: &mut Value,
     people: &[Person],
     actor_slot: i64,
     now: i64,
-    connection: Option<ConnectionExecutor<'_>>,
+    agents: TaskAgentAuthority<'_>,
 ) -> Result<(), BoardError> {
     let members =
         i64::try_from(people.len()).map_err(|_| invalid("Check the workspace members."))?;
-    crate::task::validate_workspace_change(old, next, members)
-        .map_err(|_| invalid("Check the task and board fields."))?;
+    crate::task::validate_workspace_change(old, next, members).map_err(|error| match error {
+        crate::task::TaskError::Deleted => invalid("Archive tasks to preserve their history."),
+        crate::task::TaskError::Invalid => invalid("Check the task and board fields."),
+    })?;
     project::validate(old, next)?;
     imports::validate(old, next)?;
     crate::migration::validate_provenance(old, next)?;
@@ -311,11 +323,7 @@ pub fn validate_with_connection(
         .ok()
         .and_then(|slot| people.get(slot))
         .map_or("", |person| person.role.as_str());
-    if let Some(connection) = connection {
-        assignments::validate_connection(old, next, people, role, Some(connection))?;
-    } else {
-        assignments::validate(old, next, people, role)?;
-    }
+    assignments::validate(old, next, people, role, agents)?;
     commands::validate_completion(old, next, people, actor_slot)?;
     archive::validate(old, next, now)?;
     Ok(())

@@ -14,7 +14,10 @@ import assert from 'node:assert/strict';
 import { start, launch, credentials } from './support.js';
 
 test('an independent local caller can propose but only an owner creates the exact task once', async (t) => {
-  const s = await start({ VERITAS_DEMO_RUNNER: '1', VERITAS_HARNESS_URL: 'http://127.0.0.1:1' });
+  const s = await start({
+    ...(process.env.VERITAS_TEST_NATIVE ? { VERITAS_NATIVE_LOOPBACK_CHAT: '1' } : {}),
+    VERITAS_DEMO_RUNNER: '1', VERITAS_HARNESS_URL: 'http://127.0.0.1:1',
+  });
   t.after(() => s.close());
   const headers = { origin: s.url, 'content-type': 'application/json' };
   let cookie, actor;
@@ -27,7 +30,7 @@ test('an independent local caller can propose but only an owner creates the exac
     const result = await res.json();
     if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0];
     if (result.actor) actor = result.actor;
-    assert.equal(res.status, status, result.error ?? path);
+    assert.equal(res.status, status, `${path}: ${result.error ?? 'unexpected status'}`);
     return result;
   }
   await member('setup', credentials);
@@ -69,7 +72,7 @@ test('an independent local caller can propose but only an owner creates the exac
       body: JSON.stringify({ workspace, version: 1, command, ...opts }),
     });
     const result = await res.json();
-    assert.equal(res.status, status, result.error ?? command);
+    assert.equal(res.status, status, `${command}: ${result.error ?? 'unexpected status'}`);
     assert.equal(res.headers.get('link'),
       status === 200 && ['submit', 'event'].includes(command) ? monitor : null);
     return result;
@@ -110,7 +113,7 @@ test('an independent local caller can propose but only an owner creates the exac
       method:'POST', headers:{...headers,'x-veritas-caller':code},body:JSON.stringify(body)
     });
     const result=await res.json();
-    assert.equal(res.status,expected,result.error??id);
+    assert.equal(res.status, expected, `${route}: ${result.error ?? 'unexpected status'}`);
     const linked = Boolean(actions.paths[route]?.post.responses[200].headers?.Link);
     assert.equal(res.headers.get('link'), expected === 200 && linked ? monitor : null);
     if (expected === 200) assert.equal(linked, Object.hasOwn(input, 'fields'));
@@ -286,7 +289,9 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.deepEqual(await getLink(), original);
   assert.deepEqual(await downloadLink(original), response);
   assert.deepEqual(await independent('download', '--job', job), response);
-  const cli = spawnSync(process.execPath, ['vk.js', 'api', original.url.slice(5), '--stdin'], {
+  const native = process.env.VERITAS_TEST_CLI;
+  const argv = ['api', original.url.slice(5), '--stdin'];
+  const cli = spawnSync(native || process.execPath, native ? argv : ['vk.js', ...argv], {
     input: JSON.stringify({ code, request: { workspace, job } }), encoding: 'utf8',
     env: { PATH: process.env.PATH, PORT: new URL(s.url).port },
   });

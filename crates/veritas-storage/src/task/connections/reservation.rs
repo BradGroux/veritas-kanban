@@ -3,7 +3,10 @@
 use super::*;
 use std::collections::{BTreeMap, HashSet};
 
+pub mod read_only;
+
 const ACTION: &str = "review";
+pub(super) const READ_ONLY_ACTION: &str = "review.read";
 const MARKER: &str = "trustedReviewV1";
 const OWNER_REQUIRED: TaskError =
     TaskError::AccountChanged("Only an owner can manage connections.");
@@ -49,6 +52,10 @@ pub enum Transition<'a> {
     Approve {
         reason: &'a str,
     },
+    /// If no slot is available, leave the proposal unapproved.
+    ApproveAndStart {
+        reason: &'a str,
+    },
     Start,
     Cancel,
     Finish {
@@ -63,6 +70,8 @@ pub enum Transition<'a> {
 
 pub enum Outcome<'a> {
     Succeeded(&'a str),
+    /// The current worker can report an ordinary failure without a result
+    /// reference. Reconciling uncertain work still requires evidence.
     Failed(&'a str),
     Uncertain,
 }
@@ -102,7 +111,7 @@ fn selected(tx: &Connection, scope: &Scope<'_>, now: i64) -> Result<Grant, TaskE
     owner_for_workspace(tx, scope.workspace, scope.owner, now)?;
     let grant = grant(tx, scope.grant)?;
     if !internal(&grant.policy)
-        || grant.policy.action != ACTION
+        || !matches!(grant.policy.action.as_str(), ACTION | READ_ONLY_ACTION)
         || grant.generation != scope.generation
         || grant.policy.caller != scope.caller
     {
@@ -151,11 +160,86 @@ fn effect(outcome: Outcome<'_>) -> Result<(&'static str, Option<&str>), TaskErro
             "succeeded",
             Some(safe_reference(reference).ok_or(RECONCILE)?),
         )),
+        Outcome::Failed("") => Ok(("failed", None)),
         Outcome::Failed(reference) => {
             Ok(("failed", Some(safe_reference(reference).ok_or(RECONCILE)?)))
         }
         Outcome::Uncertain => Ok(("uncertain", None)),
     }
+}
+
+fn browser(tx: &Connection, identity: &Owner) -> Result<String, TaskError> {
+    Ok(tx.query_row(
+        "SELECT id FROM preview_sessions WHERE digest=?1 AND actor=?2",
+        params![identity.session, identity.id.to_string()],
+        |row| row.get(0),
+    )?)
+}
+
+fn start(
+    tx: &Transaction<'_>,
+    grant: &Grant,
+    job: Uuid,
+    identity: &Owner,
+    now: i64,
+    deadline: i64,
+    decision: Option<Value>,
+) -> Result<Uuid, TaskError> {
+    if active(tx, Some(grant.id))? >= grant.policy.max_concurrent {
+        return Err(conflict("Concurrent run limit reached."));
+    }
+    let attempt = Uuid::new_v4();
+    let deadline = (now + grant.policy.max_millis)
+        .min(grant.policy.expires)
+        .min(deadline);
+    tx.execute(
+        "UPDATE preview_connection_jobs
+         SET status='running',deadline=?2,worker_attempt=?3,decision=coalesce(?4,decision),
+             request=json_set(request,'$.leaseBrowser',?5)
+         WHERE id=?1",
+        params![
+            job.to_string(),
+            deadline,
+            attempt.to_string(),
+            decision.map(|row| row.to_string()),
+            browser(tx, identity)?
+        ],
+    )?;
+    Ok(attempt)
+}
+
+fn finish(
+    tx: &Transaction<'_>,
+    grant: &Grant,
+    identity: &Owner,
+    before_expiry: &runs::Job,
+    now: i64,
+    completion: (Uuid, Outcome<'_>),
+) -> Result<(), TaskError> {
+    let (attempt, outcome) = completion;
+    let job = id(&before_expiry.receipt, "id")?;
+    let browser = browser(tx, identity)?;
+    if before_expiry.status() != "running"
+        || before_expiry.worker_attempt.as_deref() != Some(&attempt.to_string())
+        || before_expiry.request["leaseBrowser"] != browser
+    {
+        return Err(conflict("Use the assigned attempt."));
+    }
+    // A result arriving after deadline or access loss never resolves an effect.
+    let (status, result) = if runs::job(tx, grant.id, job)?.status() == "running" {
+        match ready(tx, grant, now) {
+            Ok(()) => effect(outcome)?,
+            Err(TaskError::Denied(_) | TaskError::AccountChanged(_)) => ("uncertain", None),
+            Err(error) => return Err(error),
+        }
+    } else {
+        ("uncertain", None)
+    };
+    tx.execute(
+        "UPDATE preview_connection_jobs SET status=?2,result=?3 WHERE id=?1",
+        params![job.to_string(), status, result],
+    )?;
+    Ok(())
 }
 
 impl Store {
@@ -164,6 +248,17 @@ impl Store {
         workspace_id: Uuid,
         who: &Owner,
         policy: Policy,
+        now: i64,
+    ) -> Result<Value, TaskError> {
+        self.create_trusted_review(workspace_id, who, policy, ACTION, now)
+    }
+
+    fn create_trusted_review(
+        &self,
+        workspace_id: Uuid,
+        who: &Owner,
+        policy: Policy,
+        action: &'static str,
         now: i64,
     ) -> Result<Value, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
@@ -199,7 +294,7 @@ impl Store {
             &model::Policy {
                 caller: caller.to_owned(),
                 project: policy.project.to_string(),
-                action: ACTION.to_owned(),
+                action: action.to_owned(),
                 edition: "1".to_owned(),
                 fields: policy.fields,
                 expires: policy.expires,
@@ -272,6 +367,11 @@ impl Store {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let grant = selected(&tx, scope, now)?;
+        if grant.policy.action != ACTION {
+            return Err(conflict(
+                "Review the current destination, evidence and deadline.",
+            ));
+        }
         ready(&tx, &grant, now)?;
         expire(&tx, now)?;
         let key = request.key.trim();
@@ -337,6 +437,9 @@ impl Store {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let grant = selected(&tx, scope, now)?;
+        if grant.policy.action == READ_ONLY_ACTION && !matches!(command, Transition::Reconcile(_)) {
+            return Err(conflict("Use the read-only review consent and attempt."));
+        }
         let before_expiry = if matches!(command, Transition::Finish { .. }) {
             Some(runs::job(&tx, grant.id, job_id)?)
         } else {
@@ -346,23 +449,24 @@ impl Store {
         let current = runs::job(&tx, grant.id, job_id)?;
         let job = job_id.to_string();
         let mut lease = None;
+        let approve_and_start = matches!(command, Transition::ApproveAndStart { .. });
         match command {
             Transition::Start => {
                 ready(&tx, &grant, now)?;
                 if current.status() != "queued" {
                     return Err(conflict("Work is not queued."));
                 }
-                if active(&tx, Some(grant.id))? >= grant.policy.max_concurrent {
-                    return Err(conflict("Concurrent run limit reached."));
-                }
-                let attempt = Uuid::new_v4();
-                tx.execute(
-                    "UPDATE preview_connection_jobs SET status='running',deadline=?2,worker_attempt=?3 WHERE id=?1",
-                    params![job, (now + grant.policy.max_millis).min(grant.policy.expires), attempt.to_string()],
-                )?;
-                lease = Some(attempt);
+                lease = Some(start(
+                    &tx,
+                    &grant,
+                    job_id,
+                    scope.owner,
+                    now,
+                    grant.policy.expires,
+                    None,
+                )?);
             }
-            Transition::Approve { reason } => {
+            Transition::Approve { reason } | Transition::ApproveAndStart { reason } => {
                 ready(&tx, &grant, now)?;
                 if current.status() != "pending approval"
                     || current.request["approver"] != scope.owner.id.to_string()
@@ -375,10 +479,22 @@ impl Store {
                 }
                 let decision =
                     json!({"actor":scope.owner.id,"choice":"approve","reason":reason,"at":now});
-                tx.execute(
-                    "UPDATE preview_connection_jobs SET status='queued',decision=?2 WHERE id=?1",
-                    params![job, decision.to_string()],
-                )?;
+                if approve_and_start {
+                    lease = Some(start(
+                        &tx,
+                        &grant,
+                        job_id,
+                        scope.owner,
+                        now,
+                        grant.policy.expires,
+                        Some(decision),
+                    )?);
+                } else {
+                    tx.execute(
+                        "UPDATE preview_connection_jobs SET status='queued',decision=?2 WHERE id=?1",
+                        params![job, decision.to_string()],
+                    )?;
+                }
             }
             Transition::Cancel => {
                 if !matches!(current.status(), "pending approval" | "queued") {
@@ -390,28 +506,13 @@ impl Store {
                 )?;
             }
             Transition::Finish { attempt, outcome } => {
-                if !before_expiry.is_some_and(|prior| {
-                    prior.status() == "running"
-                        && prior.worker_attempt.as_deref() == Some(&attempt.to_string())
-                }) {
-                    return Err(conflict("Use the assigned attempt."));
-                }
-                // A result arriving after deadline or access loss never
-                // resolves an effect on behalf of the adapter.
-                let status = if current.status() == "running" {
-                    match ready(&tx, &grant, now) {
-                        Ok(()) => effect(outcome)?,
-                        Err(TaskError::Denied(_) | TaskError::AccountChanged(_)) => {
-                            ("uncertain", None)
-                        }
-                        Err(error) => return Err(error),
-                    }
-                } else {
-                    ("uncertain", None)
-                };
-                tx.execute(
-                    "UPDATE preview_connection_jobs SET status=?2,result=?3 WHERE id=?1",
-                    params![job, status.0, status.1],
+                finish(
+                    &tx,
+                    &grant,
+                    scope.owner,
+                    &before_expiry.ok_or(INVALID)?,
+                    now,
+                    (attempt, outcome),
                 )?;
             }
             Transition::Reconcile(outcome) => {
@@ -488,7 +589,7 @@ impl Store {
         expire(&tx, now)?;
         let mut entries = runs::history(
             &tx,
-            grant.id,
+            &grant,
             before.unwrap_or(i64::MAX),
             i64::from(limit) + 1,
         )?;

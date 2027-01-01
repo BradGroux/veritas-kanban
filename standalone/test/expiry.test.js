@@ -44,10 +44,13 @@ for (const deadline of ["idle", "expires"]) {
     }));
     assert.ok(liveSocket && !liveSocket.isClosed());
     let frames = 0;
-    const sql = new DatabaseSync(join(server.dir, "veritas.sqlite"));
+    const native = process.env.VERITAS_TEST_NATIVE;
+    const sql = new DatabaseSync(join(server.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
     try {
       // Move only this disposable session's deadline past the live server clock.
-      assert.equal(sql.prepare("UPDATE sessions SET " + deadline + "=0").run().changes, 1);
+      sql.exec("PRAGMA busy_timeout=4000");
+      const table = native ? "preview_sessions" : "sessions";
+      assert.equal(sql.prepare(`UPDATE ${table} SET ${deadline}=0`).run().changes, 1);
     } finally {
       sql.close();
     }

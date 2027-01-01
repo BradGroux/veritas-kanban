@@ -2,8 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import { webkit } from "playwright";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { start, signup, synced, credentials } from "./support.js";
-import { storage } from "../store.js";
+import { boardAccounts, start, signup, synced, credentials } from "./support.js";
 
 for (const engine of process.env.TEST_WEBKIT
   ? ["chrome", "webkit"]
@@ -55,10 +54,9 @@ for (const engine of process.env.TEST_WEBKIT
         );
         let other;
         if (!personal) {
-          const db = storage(server.dir);
-          t.after(() => db.close());
-          const { key } = await db.auth("login", credentials);
-          const { code } = db.admin(db.session(key), "invite", {
+          const db = await boardAccounts(t, server);
+          const signedIn = await db.auth("login", credentials);
+          const { code } = await db.admin(signedIn, "invite", {
             label: "Another member",
           });
           const member = await db.auth("join", {
@@ -67,10 +65,10 @@ for (const engine of process.env.TEST_WEBKIT
             name: "Another member",
             code,
           });
-          other = () => db.read(db.session(member.key));
-          assert.equal(other().photos[0], src);
-          assert(!other().prefs.avatar);
-          assert(!JSON.stringify(other().shared).includes(src));
+          other = () => db.read(member);
+          assert.equal((await other()).photos[0], src);
+          assert(!(await other()).prefs.avatar);
+          assert(!JSON.stringify((await other()).shared).includes(src));
         }
         await page.reload();
         await page.waitForSelector("header");
@@ -91,7 +89,7 @@ for (const engine of process.env.TEST_WEBKIT
         );
         await synced(page);
         if (other)
-          assert.equal(other().photos[0], await photo.getAttribute("src"));
+          assert.equal((await other()).photos[0], await photo.getAttribute("src"));
         await page.click("#remove-photo");
         await synced(page);
         await page.reload();
@@ -100,7 +98,7 @@ for (const engine of process.env.TEST_WEBKIT
           await page.locator(".profile .avatar").innerText(),
           initial,
         );
-        if (other) assert(!other().photos);
+        if (other) assert(!(await other()).photos);
         assert.deepEqual(errors, []);
       },
     );

@@ -582,9 +582,15 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
       await page.tap("header [data-a=new]");
       await page.fill(".screen [name=title]", "Private draft before expiry");
       await synced(page);
-      const sql = new DatabaseSync(join(server.dir, "veritas.sqlite"));
-      sql.exec("PRAGMA busy_timeout=4000; UPDATE sessions SET idle=0");
-      sql.close();
+      const native = Boolean(process.env.VERITAS_TEST_NATIVE);
+      const sql = new DatabaseSync(join(server.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
+      try {
+        sql.exec("PRAGMA busy_timeout=4000");
+        const table = native ? "preview_sessions" : "sessions";
+        assert.ok(sql.prepare(`UPDATE ${table} SET idle=0`).run().changes > 0);
+      } finally {
+        sql.close();
+      }
       await page.waitForSelector(".gate [name=username]");
       assert.doesNotMatch(
         await page.innerText("body"),

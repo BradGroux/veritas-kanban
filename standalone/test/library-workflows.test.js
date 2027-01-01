@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { join } from 'node:path';
@@ -206,8 +207,17 @@ test('A saved workflow runs from the Automation picker and keeps a server receip
   await page.getByRole('button', { name: 'Open workflow', exact: true }).click();
   await page.getByText('Check rollout · Edition 1 · complete', { exact: true }).waitFor();
   const backup = join(server.dir, 'workflow-verification.json');
-  backupWorkspace(server.dir, backup);
-  assert.equal(verifyWorkspaceBackup(backup).inventory.workflowRuns, 1);
+  const native = process.env.VERITAS_TEST_NATIVE && (process.env.VERITAS_TEST_CLI || process.env.VERITAS_TEST_NATIVE);
+  let verified;
+  if (native) {
+    const options = { env: { PATH: '', HOME: server.dir, VERITAS_DATA: server.dir }, encoding: 'utf8', timeout: 10_000 };
+    execFileSync(native, ['backup', backup], options);
+    verified = JSON.parse(execFileSync(native, ['verify', backup], options));
+  } else {
+    backupWorkspace(server.dir, backup);
+    verified = verifyWorkspaceBackup(backup);
+  }
+  assert.equal(verified.inventory.workflowRuns, 1);
   const workflowId = await page.evaluate(() => db.workflows[0].id);
   await page.goto(server.url + '/#library/workflows/' + workflowId);
   await page.getByText('Check rollout · Edition 1 · complete', { exact: true }).waitFor();
@@ -241,11 +251,13 @@ test('A Library skill is previewed and sent with the exact local harness request
     let body = '';
     for await (const part of req) body += part;
     request = JSON.parse(body);
+    res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ choices: [{ message: { content: 'Checked with the selected skill.' } }] }));
   }).listen(0, '127.0.0.1');
   t.after(() => model.close());
   await once(model, 'listening');
-  const server = await start({ VERITAS_HARNESS_URL: 'http://127.0.0.1:' + model.address().port + '/chat' });
+  const server = await start({ VERITAS_NATIVE_LOOPBACK_CHAT: '1',
+    VERITAS_HARNESS_URL: 'http://127.0.0.1:' + model.address().port + '/chat' });
   t.after(() => server.close());
   const browser = await browserFor(t);
   const page = await browser.newPage();
@@ -288,11 +300,13 @@ test('A live workflow from Chat sends only the reached step input and saves its 
     let body = '';
     for await (const part of req) body += part;
     calls.push(JSON.parse(body));
+    res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ choices: [{ message: { content: 'Review complete.' } }] }));
   }).listen(0, '127.0.0.1');
   t.after(() => model.close());
   await once(model, 'listening');
   const server = await start({
+    VERITAS_NATIVE_LOOPBACK_CHAT: '1',
     VERITAS_MODEL_URL: 'http://127.0.0.1:' + model.address().port + '/chat',
     VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS: '1',
   });

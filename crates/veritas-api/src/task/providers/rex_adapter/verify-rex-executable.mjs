@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -27,6 +27,8 @@ const executable = join(root, 'fixture-rex');
 const opened = join(root, 'opened');
 const openCommands = join(root, 'open-commands');
 const changed = join(root, 'changed');
+const suspendLaunch = join(root, 'suspend-launch');
+const unknownOpen = join(root, 'unknown-open');
 const session = 'session:10000000-0000-4000-8000-000000000001';
 const window = 'window:20000000-0000-4000-8000-000000000001';
 const block = 'block:30000000-0000-4000-8000-000000000001';
@@ -228,6 +230,8 @@ const worktree = ${JSON.stringify(worktree)};
 const opened = ${JSON.stringify(opened)};
 const openCommands = ${JSON.stringify(openCommands)};
 const changed = ${JSON.stringify(changed)};
+const suspendLaunch = ${JSON.stringify(suspendLaunch)};
+const unknownOpen = ${JSON.stringify(unknownOpen)};
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 if (equal(args, ['window','new','--help'])) {
   console.log('--shell --cwd --json --session --focus');
@@ -235,6 +239,10 @@ if (equal(args, ['window','new','--help'])) {
 }
 if (!equal(args.splice(0,3), ['-S','unix://' + terminal,'--autostart=false'])) process.exit(9);
 if (equal(args, ['session','inspect',session,'--json'])) {
+  if (fs.existsSync(suspendLaunch)) {
+    fs.unlinkSync(suspendLaunch);
+    fs.chmodSync(process.argv[1], 0o600);
+  }
   console.log(JSON.stringify({session_id:session, windows:fs.existsSync(opened) ? [
     {window_id:window,focused_block_id:fs.existsSync(changed) ? 'block:30000000-0000-4000-8000-000000000002' : block}
   ] : []}));
@@ -249,6 +257,11 @@ fs.appendFileSync(opened, attempt + '\\n', {mode:0o600});
 fs.appendFileSync(openCommands, JSON.stringify({
   shell: args[5], focus: args[4], command: args.at(-3),
 }) + '\\n', {mode:0o600});
+if (fs.existsSync(unknownOpen)) {
+  fs.unlinkSync(unknownOpen);
+  console.log('Unrecognized fixture response');
+  process.exit(0);
+}
 setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]})), 350);
 `, { mode: 0o700 });
   const pin = createHash('sha256').update(await readFile(executable)).digest('hex');
@@ -331,10 +344,39 @@ setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]}
     await server.call('agent/monitor', selection, 409, { ...identity, cookie: alternate.cookie });
     await server.call('agent/monitor', { ...selection, session: 'session:' + randomUUID() }, 409);
     await server.call('agent/monitor', { ...selection, ref }, 409);
-    const opening = server.call('agent/monitor', selection);
-    await until(async () => (await readFile(opened, 'utf8').catch(() => '')).includes(fresh.attemptId), 'Expected fixture pane reservation');
+    const db = sql => run('/usr/bin/sqlite3', ['-readonly', join(data, 'veritas-rust.sqlite'), sql]);
+    await writeFile(suspendLaunch, '');
+    await server.call('agent/monitor', selection, 409);
+    assert.equal((await stat(executable)).mode & 0o777, 0o600);
+    assert.equal(db('SELECT count(*) FROM native_rex_views'), '0\n', 'A rejected spawn releases its reservation');
+    await assert.rejects(stat(opened), { code: 'ENOENT' });
+    await chmod(executable, 0o700);
+
+    await writeFile(changed, '');
+    await Promise.all([
+      server.call('agent/monitor', selection, 409),
+      server.call('agent/monitor', selection, 409),
+    ]);
+    assert.equal(await readFile(opened, 'utf8'), fresh.attemptId + '\n', 'Concurrent opens run one command');
+    assert.equal(db('SELECT window,block FROM native_rex_views'),
+      `opened:${window.slice(7)}|opened:${block.slice(6)}\n`);
+    await server.call('agent/monitor', { ...selection, action: 'resume', window, block }, 409);
+    const gated = child(['rex-viewer', relay, fresh.attemptId], { REX_BLOCK: block });
+    await pause(150);
+    assert.equal(gated.output.stdout, '', 'A provisional pane receives no link or status');
+    await gated.stop();
+
+    await server.host.stop();
+    server = await start();
+    await until(async () => {
+      try {
+        await server.call('agent/monitor', { ...selection, action: 'resume', window, block }, 409);
+        return true;
+      } catch { return false; }
+    }, 'Relay restart retained the unconfirmed pane');
+    await rm(changed);
     const early = child(['rex-viewer', relay, fresh.attemptId], { REX_BLOCK: block });
-    const open = await opening;
+    const open = await server.call('agent/monitor', selection);
     await link(early);
     await early.stop();
     await pause(150);
@@ -390,7 +432,18 @@ setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]}
     assert.equal(await restoredPane.close, 0, 'Revoked browser closes the attached viewer');
     assert.equal(await viewer().close, 1, 'Revoked browser cannot reconnect');
     assert.equal(await readFile(opened, 'utf8'), fresh.attemptId + '\n');
-    console.log('Verified pinned local Rex capability, explicit shell-free viewer, session fences, disconnect, exact reconnect, host restart, backup and restore exclusion, pane drift, and revocation.');
+
+    const signedIn = await server.call('login', credentials, 200, {});
+    Object.assign(identity, { cookie: signedIn.cookie, actor: signedIn.reply.actor });
+    const unconfirmed = await launch();
+    const unknown = { task, session, ref: createHash('sha256').update(unconfirmed.attemptId).digest('hex') };
+    await writeFile(unknownOpen, '');
+    await server.call('agent/monitor', unknown, 409);
+    await server.call('agent/monitor', unknown, 409);
+    assert.equal(await readFile(opened, 'utf8'), `${fresh.attemptId}\n${unconfirmed.attemptId}\n`,
+      'An unknown launch outcome must not run a second command');
+    assert.equal(db(`SELECT window IS NULL AND block IS NULL FROM native_rex_views WHERE attempt='${unconfirmed.attemptId}'`), '1\n');
+    console.log('Verified Rex session fences, shell-free viewer, concurrent launches, retry before spawn, provisional pane recovery, unknown launch denial, backup exclusion, and revocation.');
   }
 } finally {
   for (const [process, closed] of processes) {

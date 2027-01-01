@@ -8,7 +8,9 @@ const load = () => JSON.parse(readFileSync(file));
 test('offline comparison explains failures and cannot enable a profile', () => {
   const runs = load(),
     a = runs[0].profile;
-  const report = JSON.parse(execFileSync(process.execPath, ['vk.js', 'compare-agents', file]));
+  const native = process.env.VERITAS_TEST_CLI;
+  const argv = ['compare-agents', file];
+  const report = JSON.parse(execFileSync(native || process.execPath, native ? argv : ['vk.js', ...argv]));
   assert.deepEqual(report, compareAgents(runs));
   assert.equal(report[1].checks[1].passed, false);
   assert.equal(report[1].checks[1].actualCents, null);

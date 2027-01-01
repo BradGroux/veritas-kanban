@@ -273,6 +273,50 @@ fn legacy_hydration_keeps_ids_and_counters_without_enabling_running_work() {
 }
 
 #[test]
+fn read_only_review_history_redacts_imported_reconciliation_reference() {
+    let fixture = Fixture::new();
+    let grant = Uuid::new_v4();
+    let job = Uuid::new_v4();
+    let payload = json!({"project":"0","action":"review.read","edition":"1","key":"legacy-review",
+        "fields":{"payload":"Fixture review","binding":"fixture-binding"}});
+    let fields = serde_json::from_value(payload["fields"].clone()).unwrap();
+    let fingerprint = model::fingerprint("0", "review.read", "1", &fields)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    let policy = json!({"caller":"Legacy reviewer","project":"0","action":"review.read","edition":"1",
+        "fields":["payload","binding"],"expires":60000,"maxRequests":10,"maxConcurrent":1,
+        "maxMillis":15000,"maxCents":2,"approval":false});
+    let backup = json!({
+        "connection_stop":[],
+        "connection_policies":[{"id":grant,"policy":policy.to_string(),"state":"active","generation":2,"used":1,"cents":2}],
+        "connection_jobs":[{"seq":5,"id":job,"grantId":grant,"requestKey":"legacy-review","edition":"1",
+            "fingerprint":fingerprint,"status":"failed","created":1,"deadline":10,"cents":2,"result":"private-reference"}],
+        "connection_inputs":[{"job":job,"payload":payload.to_string()}]
+    });
+    let mut db = fixture
+        .store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+    let tx = db.transaction().unwrap();
+    import(&tx, &fixture.workspace.to_string(), &backup).unwrap();
+    tx.commit().unwrap();
+
+    let page = fixture
+        .manage(json!({"command":"requests","grantId":grant}), 3)
+        .unwrap();
+    assert_eq!(
+        page["entries"][0],
+        json!({"seq":5,"id":job,"requestKey":"legacy-review","edition":"1",
+            "status":"failed","created":1,"deadline":10,"cents":2,"result":null})
+    );
+    assert_eq!(
+        runs::job(&db, grant, job).unwrap().receipt["result"],
+        "private-reference"
+    );
+}
+
+#[test]
 fn pinned_procedure_produces_one_checked_task_without_invoking_tools() {
     let fixture = Fixture::new();
     let sop = json!({"name":"Review the launch","author":fixture.owner.id,"change":"First edition",

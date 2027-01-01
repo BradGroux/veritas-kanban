@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { command, inventory } from './client-cases.mjs';
+import { command, expectedBrowser, inventory, recordsDemo, testSourceDigests } from './client-cases.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const cwd = join(root, 'standalone');
@@ -21,6 +21,19 @@ async function sha256(path) {
   const hash = createHash('sha256');
   for await (const bytes of createReadStream(path)) hash.update(bytes);
   return hash.digest('hex');
+}
+
+function checkoutRevision() {
+  const result = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 5000 });
+  const revision = result.stdout?.trim();
+  if (result.status !== 0 || !/^[a-f0-9]{40}$/.test(revision ?? '')) throw Error('Cannot identify checkout revision.');
+  return revision;
+}
+
+function cleanCheckout() {
+  const status = spawnSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8', timeout: 10000 });
+  if (status.status !== 0) throw Error('Cannot check candidate files.');
+  return status.stdout === '';
 }
 
 async function binary(path, label) {
@@ -110,7 +123,7 @@ async function invoke(argv, env, timeLimit) {
   }
 }
 
-function matchResult(row, run, nativeAttempts) {
+function matchResult(row, run, nativeAttempts, nativeServers, nativeCommands) {
   if (run.expired || run.overflow) return 'interrupted';
   const events = [];
   for (const line of run.stdout.split('\n').filter(Boolean)) {
@@ -121,7 +134,8 @@ function matchResult(row, run, nativeAttempts) {
   if (exact[0].skip || exact[0].todo || events.some(event => event.skip || event.todo)) return 'skipped';
   const observedSubtests = events.filter(event => event.level > 0 && event.type === 'test:pass');
   if (run.status !== 0 || exact[0].type !== 'test:pass') return 'fail';
-  if (nativeAttempts === 0) return 'native-host-unobserved';
+  if (nativeAttempts === 0 || (row.evidence.server && nativeServers === 0)) return 'native-host-unobserved';
+  if (row.evidence.nativeCli && nativeCommands === 0) return 'native-command-unobserved';
   if (observedSubtests.length !== row.subtests.length ||
       row.subtests.some(item => !observedSubtests.some(event => item.name === event.name && item.line === event.line))) {
     return 'subtests-unobserved';
@@ -129,19 +143,19 @@ function matchResult(row, run, nativeAttempts) {
   return 'pass';
 }
 
-async function demoTools(home, env) {
-  const local = join(home, 'encoder-bin');
+async function localTools(home, env, names) {
+  const local = join(home, 'fixture-bin');
   await fs.mkdir(local, { mode: 0o700 });
-  for (const tool of ['ffmpeg', 'ffprobe']) {
+  for (const tool of names) {
     let executable;
-    for (const directory of ['/usr/bin', '/usr/local/bin', '/opt/homebrew/bin']) {
+    for (const directory of ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin']) {
       executable = await binary(join(directory, tool), tool).catch(() => undefined);
       if (executable) break;
     }
-    if (!executable) throw Error(`Install local ${tool} for the retained demo fixture.`);
+    if (!executable) throw Error(`Install local ${tool} for this retained fixture.`);
     await fs.symlink(executable, join(local, tool));
   }
-  env.PATH += ':' + local;
+  env.PATH = local + ':' + env.PATH;
 }
 
 async function one(row, engine, runRoot, native, webkit, timeout, slides) {
@@ -151,8 +165,11 @@ async function one(row, engine, runRoot, native, webkit, timeout, slides) {
   const marker = join(home, 'native-invocations');
   try {
     const env = isolatedEnv(home, temp);
-    if (engine === 'reference' && row.file === 'standalone/test/connection-demo-ui.test.js') {
-      await demoTools(home, env);
+    if (engine === 'reference' && recordsDemo(row)) {
+      await localTools(home, env, ['ffmpeg', 'ffprobe']);
+    }
+    if (row.evidence.nodeCommand && row.file === 'standalone/test/extract.test.js') {
+      await localTools(home, env, ['python3', ...(row.evidence.browser && engine === 'reference' ? ['pdftotext'] : [])]);
     }
     const decks = join(home, 'decks');
     if (slides) {
@@ -166,7 +183,7 @@ async function one(row, engine, runRoot, native, webkit, timeout, slides) {
       // The original admission fixture supplies an isolated HTTP harness.
       // The native host also requires an explicit loopback opt-in.
       const local = row.file === 'standalone/test/admission.test.js' ? 'export VERITAS_NATIVE_LOOPBACK_CHAT=1\n' : '';
-      const script = `#!/bin/sh\nif [ "$1" = serve ]; then\n  ${local}printf 'serve\\n' >> ${quote(marker)}\nfi\nexec ${quote(native)} "$@"\n`;
+      const script = `#!/bin/sh\nif [ "$1" = serve ]; then\n  ${local}printf 'serve\\n' >> ${quote(marker)}\nelse\n  printf 'cli\\n' >> ${quote(marker)}\nfi\nexec ${quote(native)} "$@"\n`;
       await fs.writeFile(wrapper, script, { flag: 'wx', mode: 0o700 });
       env.VERITAS_TEST_NATIVE = wrapper;
       if (row.evidence.nativeCli) env.VERITAS_TEST_CLI = wrapper;
@@ -178,8 +195,10 @@ async function one(row, engine, runRoot, native, webkit, timeout, slides) {
       if (error.code === 'ENOENT') return '';
       throw error;
     }) : null;
-    const nativeAttempts = log === null ? null : log.split('\n').filter(line => line === 'serve').length;
-    const result = matchResult(row, results, nativeAttempts);
+    const nativeServers = log === null ? null : log.split('\n').filter(line => line === 'serve').length;
+    const nativeCommands = log === null ? null : log.split('\n').filter(line => line === 'cli').length;
+    const nativeAttempts = log === null ? null : nativeServers + nativeCommands;
+    const result = matchResult(row, results, nativeAttempts, nativeServers, nativeCommands);
     if (slides && result === 'pass') {
       const destination = join(slides, engine);
       await fs.mkdir(destination, { mode: 0o700 });
@@ -192,8 +211,8 @@ async function one(row, engine, runRoot, native, webkit, timeout, slides) {
         await fs.copyFile(source, join(destination, name), constants.COPYFILE_EXCL);
       }
     }
-    return { engine, result, nativeAttempts, ...results,
-      environment: { browser: webkit ? 'WebKit' : row.evidence.browser ? 'Chrome' : null, isolation: 'macOS loopback-only', home: 'disposable' },
+    return { engine, result, nativeAttempts, nativeServers, nativeCommands, ...results,
+      environment: { browser: expectedBrowser(row), isolation: 'macOS loopback-only', home: 'disposable' },
       argv: ['node', ...argv] };
   } finally {
     await fs.rm(home, { recursive: true, force: true });
@@ -218,10 +237,15 @@ async function main() {
   const webkit = values.webkit ? await binary(values.webkit, 'WebKit') : null;
   const timeout = Number(values.timeout);
   if (!Number.isSafeInteger(timeout) || timeout < 1000 || timeout > 600000) throw Error('Choose a case timeout of 1000 to 600000 milliseconds.');
+  const revision = checkoutRevision();
+  const clean = cleanCheckout();
+  const sourceDigests = JSON.stringify(testSourceDigests());
   const report = inventory();
-  const eligible = row => values.scope === 'reference'
-    ? !['paired', 'todo', 'skipped', 'installed-provider', 'installed-archive'].includes(row.kind)
-    : row.kind === 'paired';
+  if (JSON.stringify(report.sourceDigests) !== sourceDigests) throw Error('Test sources changed during discovery.');
+  const referenceRunnable = row => !['todo', 'skipped', 'installed-provider', 'installed-archive'].includes(row.kind);
+  const eligible = row => referenceOnly ? referenceRunnable(row)
+    : values.scope === 'reference' ? row.kind !== 'paired' && referenceRunnable(row)
+      : row.kind === 'paired';
   const selected = values.case ? values.case.map(id => {
     const row = report.cases.find(item => item.id === id);
     if (!row || !eligible(row)) throw Error(`Case is absent or requires a different fixture: ${id}`);
@@ -233,6 +257,7 @@ async function main() {
     throw Error('Use --slides NEW_ABSOLUTE_DIR with the single paired slide export case.');
   }
   const nativeSha256 = native ? await sha256(native) : null;
+  const webkitSha256 = webkit ? await sha256(webkit) : null;
   const runRoot = await fs.mkdtemp(join(tmpdir(), 'veritas-differential-'));
   process.umask(0o077);
   let handle;
@@ -244,8 +269,8 @@ async function main() {
     verifySandbox(isolatedEnv(runRoot, join(runRoot, 'probe-tmp')));
     handle = await fs.open(values.output, 'wx', 0o600);
     if (values.slides) await fs.mkdir(values.slides, { mode: 0o700 });
-    await handle.write(JSON.stringify({ event: 'start', inventoryId: report.inventoryId,
-      nativeSha256, scope: values.scope ?? (referenceOnly ? 'selected-reference' : 'selected'), selected: selected.map(row => row.id) }) + '\n');
+    await handle.write(JSON.stringify({ event: 'start', inventoryId: report.inventoryId, revision, clean,
+      nativeSha256, webkitSha256, scope: values.scope ?? (referenceOnly ? 'selected-reference' : 'selected'), selected: selected.map(row => row.id) }) + '\n');
     for (const row of selected) {
       if (process.exitCode === 130) break;
       const runs = [];
@@ -262,6 +287,18 @@ async function main() {
     }
     if (native && await sha256(native) !== nativeSha256) {
       await handle.write(JSON.stringify({ event: 'invalid', reason: 'Native binary changed during verification.' }) + '\n');
+      if (process.exitCode !== 130) process.exitCode = 1;
+    }
+    if (webkit && await sha256(webkit) !== webkitSha256) {
+      await handle.write(JSON.stringify({ event: 'invalid', reason: 'WebKit executable changed during verification.' }) + '\n');
+      if (process.exitCode !== 130) process.exitCode = 1;
+    }
+    if (checkoutRevision() !== revision || (clean && !cleanCheckout())) {
+      await handle.write(JSON.stringify({ event: 'invalid', reason: 'Checkout changed during verification.' }) + '\n');
+      if (process.exitCode !== 130) process.exitCode = 1;
+    }
+    if (JSON.stringify(testSourceDigests()) !== sourceDigests) {
+      await handle.write(JSON.stringify({ event: 'invalid', reason: 'Test sources changed during verification.' }) + '\n');
       if (process.exitCode !== 130) process.exitCode = 1;
     }
     await handle.write(JSON.stringify({ event: 'end', completed: process.exitCode !== 130,

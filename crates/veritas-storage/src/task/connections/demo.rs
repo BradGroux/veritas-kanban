@@ -95,7 +95,8 @@ fn allowed(
             .as_i64()
             .is_some_and(|d| d > now)
         && !paused(tx)?
-        && current.request["fields"]["revision"] == revision(tx)?.to_string()
+        && current.request["fields"]["revision"].as_str()
+            == Some(revision(tx)?.to_string().as_str())
         && owner(tx, identity, now).is_ok())
 }
 

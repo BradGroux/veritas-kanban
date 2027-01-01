@@ -2,9 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { storage } from "../store.js";
 import { reviewEvidence } from "../public/review.js";
-import { submitLogin, start, launch, credentials } from "./support.js";
+import { boardAccounts, submitLogin, start, launch, credentials } from "./support.js";
 
 test("Compare task, reviewer, workspace and token authority without editing access", async (t) => {
   const { workspaceActionAllowed } = await import("../public/access.js");
@@ -18,14 +17,12 @@ test("Compare task, reviewer, workspace and token authority without editing acce
   }
   const host = await start();
   t.after(() => host.close());
-  const db = storage(host.dir);
-  t.after(() => db.close());
+  const db = await boardAccounts(t, host);
   const owner = await db.auth("setup", credentials);
-  const user = (a) => db.session(a.key);
   async function add(username, name, role) {
-    const { code } = db.admin(user(owner), "invite", { label: name });
+    const { code } = await db.admin(owner, "invite", { label: name });
     const a = await db.auth("join", { ...credentials, username, name, code });
-    if (role) db.admin(user(owner), "role", { id: a.actor, role });
+    if (role) await db.admin(owner, "role", { id: a.actor, role, previous: "member" });
     return a;
   }
   const member = await add("writer", "Jon Bell");
@@ -33,20 +30,20 @@ test("Compare task, reviewer, workspace and token authority without editing acce
   const admin = await add("admin1", "Maya Chen", "admin");
   const viewer = await add("reader", "Robin Lake", "viewer");
   const actors = [owner, member, reviewer, admin, viewer];
-  const state = () => db.read(user(owner));
-  function save(actor, edit) {
-    const u = user(actor);
-    const s = db.read(u);
+  const state = () => db.read(owner);
+  async function save(actor, edit) {
+    const s = await db.read(actor);
     const data = { ...s.shared, ...s.prefs };
-    edit(data, data.tasks?.[0], u.slot);
-    return db.write(u, {
+    edit(data, data.tasks?.[0], s.slot);
+    return db.write(actor, {
+      workspace: s.workspace,
       revision: s.revision,
       version: s.version,
-      name: u.name,
+      name: s.accounts[s.slot].name,
       data,
     });
   }
-  save(owner, (d) =>
+  await save(owner, (d) =>
     Object.assign(d, {
       projects: ["Field guide"],
       types: ["Writing"],
@@ -73,10 +70,10 @@ test("Compare task, reviewer, workspace and token authority without editing acce
       sops: [],
     }),
   );
-  save(owner, (_, task) => (task.gate = { approval: true, proof: 0 }));
+  await save(owner, (_, task) => (task.gate = { approval: true, proof: 0 }));
   const browser = await launch();
   t.after(() => browser.close());
-  const before = state();
+  const before = await state();
   const matrix = {
     complete: ["Review required", "Review required", "Denied", "Review required", "Denied", "Denied"],
     approve: ["Denied", "Denied", "Allowed", "Denied", "Denied", "Denied"],
@@ -127,8 +124,9 @@ test("Compare task, reviewer, workspace and token authority without editing acce
         }
       }
     }
-    assert.deepEqual(state().shared, before.shared);
-    assert.deepEqual(state().accounts, before.accounts);
+    const after = await state();
+    assert.deepEqual(after.shared, before.shared);
+    assert.deepEqual(after.accounts, before.accounts);
     await page.close();
   }
   for (const [name, slot, width] of [
@@ -211,7 +209,7 @@ test("Compare task, reviewer, workspace and token authority without editing acce
         path: join(process.env.POLICY_DIR, width + ".png"),
       });
     }
-    assert.deepEqual(state(), before);
+    assert.deepEqual(await state(), before);
     if (slot === 3) {
       await action("issueToken");
       await page.press('[data-a="policySettings:issueToken"]', "Enter");
@@ -221,7 +219,7 @@ test("Compare task, reviewer, workspace and token authority without editing acce
       );
     } else {
       await page.focus("[data-actor]");
-      db.admin(user(owner), "role", { id: member.actor, role: "admin" });
+      await db.admin(owner, "role", { id: member.actor, role: "admin", previous: "member" });
       await page.waitForSelector('[data-verdict="1"] b:text("Admin")');
       assert.equal(await page.inputValue("[data-operation]"), "approve");
       assert.equal(
@@ -230,32 +228,33 @@ test("Compare task, reviewer, workspace and token authority without editing acce
         ),
         true,
       );
-      db.admin(user(owner), "role", { id: member.actor, role: "member" });
+      await db.admin(owner, "role", { id: member.actor, role: "member", previous: "admin" });
       await page.waitForSelector('[data-verdict="1"] b:text("Member")');
       await page.press('vk-policy [data-a="open:1"]', "Enter");
       await page.waitForSelector("article h1");
     }
     await page.close();
   }
-  assert.deepEqual(state().shared, before.shared);
-  assert.deepEqual(state().accounts, before.accounts);
+  const after = await state();
+  assert.deepEqual(after.shared, before.shared);
+  assert.deepEqual(after.accounts, before.accounts);
   for (const actor of [member, reviewer, admin]) {
-    assert.throws(
-      () => db.admin(user(actor), "role", { id: member.actor, role: "admin" }),
+    await assert.rejects(
+      async () => db.admin(actor, "role", { id: member.actor, role: "admin", previous: "member" }),
       /Owner access/,
     );
   }
   for (const actor of [member, reviewer])
-    assert.throws(
-      () =>
-        db.admin(user(actor), "issueToken", {
-          revision: state().revision,
+    await assert.rejects(
+      async () =>
+        db.admin(actor, "issueToken", {
+          revision: (await state()).revision,
           label: "Counts",
         }),
       /Owner access/,
     );
-  const { code } = db.admin(user(admin), "issueToken", {
-    revision: state().revision,
+  const { code } = await db.admin(admin, "issueToken", {
+    revision: (await state()).revision,
     label: "Counts",
   });
   const agent = (path, method) =>
@@ -265,7 +264,7 @@ test("Compare task, reviewer, workspace and token authority without editing acce
     });
   assert.equal((await agent("agent/summary", "GET")).status, 200);
   assert.equal((await agent("issueToken", "POST")).status, 403);
-  assert.throws(
+  await assert.rejects(
     () => save(owner, (_, task) => (task.s = 3)),
     /decision|approval|review/i,
   );
@@ -281,29 +280,28 @@ test("Compare task, reviewer, workspace and token authority without editing acce
     task.decision = "Approved";
   }
   for (const actor of [member, admin])
-    assert.throws(() => save(actor, approve), /reviewer/i);
+    await assert.rejects(() => save(actor, approve), /reviewer/i);
   for (const [i, account] of actors.entries()) {
-    const outcome = (key, perform) => {
+    const outcome = async (key, perform) => {
       if (matrix[key][i] === "Allowed") return perform();
-      assert.throws(perform, error => [400, 403, 409].includes(error.status), key + " " + i);
+      await assert.rejects(async () => perform(), error => [400, 403, 409].includes(error.status), key + " " + i);
     };
-    const principal = user(account);
     const counts = await fetch(host.url + "/api/agent/summary", {
-      headers: { cookie: "vk7=" + account.key },
+      headers: { cookie: account.cookieName + "=" + account.key },
     });
     assert.equal(counts.status, 401);
-    outcome("complete", () => save(account, (_, task) => (task.s = 3)));
-    outcome("invite", () => db.admin(principal, "invite", { label: "Reviewer " + i }));
-    outcome("issueToken", () => db.admin(principal, "issueToken", {
-      label: "Check " + i, revision: state().revision,
+    await outcome("complete", () => save(account, (_, task) => (task.s = 3)));
+    await outcome("invite", () => db.admin(account, "invite", { label: "Reviewer " + i }));
+    await outcome("issueToken", async () => db.admin(account, "issueToken", {
+      label: "Check " + i, revision: (await state()).revision,
     }));
-    outcome("role", () => db.admin(principal, "role", { id: viewer.actor, role: "member" }));
-    if (i === 0) db.admin(principal, "role", {id: viewer.actor, role:"viewer"});
-    if (account !== reviewer) outcome("approve", () => save(account, approve));
+    await outcome("role", () => db.admin(account, "role", { id: viewer.actor, role: "member", previous: "viewer" }));
+    if (i === 0) await db.admin(account, "role", { id: viewer.actor, role: "viewer", previous: "member" });
+    if (account !== reviewer) await outcome("approve", () => save(account, approve));
   }
   for (const path of ["save", "invite", "role", "issueToken"])
     assert.equal((await agent(path, "POST")).status, 403);
-  assert.equal(state().shared.tasks[0].s, 2);
-  save(reviewer, approve);
-  assert.equal(state().shared.tasks[0].s, 3);
+  assert.equal((await state()).shared.tasks[0].s, 2);
+  await save(reviewer, approve);
+  assert.equal((await state()).shared.tasks[0].s, 3);
 });

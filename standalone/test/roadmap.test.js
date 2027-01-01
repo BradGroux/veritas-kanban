@@ -1,5 +1,7 @@
 import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
+import { execFileSync } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -187,21 +189,60 @@ for (const personal of [true, false])
       await page.waitForSelector("vk-storage-status:has-text('Close to')");
       await page.waitForSelector("vk-backups:has-text('No verified database restore')");
       const folder = join(server.dir, "automatic-backups");
-      const copy = join(folder, (await readdir(folder))[0]);
-      verifyWorkspaceBackup(copy);
-      restoreWorkspace(copy, join(server.dir, "restored"));
-      const recovered = storage(join(server.dir, "restored"));
-      try {
-        assert.ok(recovered.lastRestore() > 0);
-      } finally {
-        recovered.close();
+      const native = process.env.VERITAS_TEST_NATIVE && (process.env.VERITAS_TEST_CLI || process.env.VERITAS_TEST_NATIVE);
+      if (native) {
+        const run = (...args) => JSON.parse(execFileSync(native, args, {
+          env: { PATH: "", HOME: server.dir, VERITAS_DATA: server.dir }, encoding: "utf8", timeout: 10000,
+        }));
+        const check = () => page.evaluate(() => api("backups", { verify: true }));
+        const current = await check();
+        assert.equal(current.error, false);
+        const copy = join(folder, current.last + ".vknative");
+        const info = run("verify", copy);
+        const destination = join(server.dir, "restored");
+        const restored = run("restore", copy, destination);
+        assert.equal(restored.workspace, info.workspace);
+        const recovered = new DatabaseSync(join(destination, "veritas-rust.sqlite"), { readOnly: true });
+        try {
+          assert.ok(recovered.prepare(
+            "SELECT max(at) AS stamp FROM preview_identity_audit WHERE actor='operator' AND action='restore'",
+          ).get().stamp > 0);
+        } finally {
+          recovered.close();
+        }
+        // Run the actual service clock. Supply nine previous daily archives
+        // in order, then check the exact seven survivors and damaged latest copy.
+        const days = [];
+        for (let offset = 9; offset > 0; offset--) {
+          const day = new Date(Date.parse(current.last) - offset * 86400000).toISOString().slice(0, 10);
+          const name = day + ".vknative";
+          days.push(name);
+          const previous = join(folder, name);
+          run("backup", previous);
+          assert.equal(run("verify", previous).workspace, info.workspace);
+          assert.equal((await check()).error, false);
+        }
+        assert.deepEqual((await readdir(folder)).sort(), [...days.slice(-6), current.last + ".vknative"]);
+        await writeFile(copy, "invalid");
+        assert.equal((await check()).error, true);
+        assert.equal(await readFile(copy, "utf8"), "invalid");
+      } else {
+        const copy = join(folder, (await readdir(folder))[0]);
+        verifyWorkspaceBackup(copy);
+        restoreWorkspace(copy, join(server.dir, "restored"));
+        const recovered = storage(join(server.dir, "restored"));
+        try {
+          assert.ok(recovered.lastRestore() > 0);
+        } finally {
+          recovered.close();
+        }
+        const run = automaticBackups(server.dir, { initial: () => false });
+        for (let n = 1; n <= 9; n++)
+          assert.equal(run(new Date(Date.UTC(2099, 0, n))).error, false);
+        assert.equal((await readdir(folder)).length, 7);
+        await writeFile(join(folder, "2099-01-09.json"), "invalid");
+        assert.equal(run(new Date(Date.UTC(2099, 0, 9)), true).error, true);
       }
-      const run = automaticBackups(server.dir, { initial: () => false });
-      for (let n = 1; n <= 9; n++)
-        assert.equal(run(new Date(Date.UTC(2099, 0, n))).error, false);
-      assert.equal((await readdir(folder)).length, 7);
-      await writeFile(join(folder, "2099-01-09.json"), "invalid");
-      assert.equal(run(new Date(Date.UTC(2099, 0, 9)), true).error, true);
       await go("settings", 7);
       await page.click("vk-audit-log summary");
       const download = page.waitForEvent("download");

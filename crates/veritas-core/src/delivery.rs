@@ -13,7 +13,7 @@ use crate::{
     planning::{product_version, review_evidence},
 };
 
-pub use gallery::{approved_edition, current_task, valid_entry};
+pub use gallery::{active_gallery_entry, approved_edition, current_task, valid_entry};
 pub use manual::{received, snapshot, valid_history};
 pub use notes::valid_note;
 

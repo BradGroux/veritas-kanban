@@ -369,8 +369,7 @@ test("Shared drafts survive offline reconnect but expire without replaying a wri
   const { page, server } = await setup(t, false, 390);
   const { DatabaseSync } = await import("node:sqlite");
   const { join } = await import("node:path");
-  const sql = new DatabaseSync(join(server.dir, "veritas.sqlite"));
-  t.after(() => sql.close());
+  const native = Boolean(process.env.VERITAS_TEST_NATIVE);
   const personal = await page.context().newPage();
   personal.setDefaultTimeout(5500);
   await personal.goto(server.url + "/?personal");
@@ -410,7 +409,14 @@ test("Shared drafts survive offline reconnect but expire without replaying a wri
     "Private unpublished notes",
   );
   assert.equal(writes, 0);
-  assert.equal(sql.prepare("UPDATE sessions SET expires=1").run().changes, 1);
+  const sql = new DatabaseSync(join(server.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
+  try {
+    sql.exec("PRAGMA busy_timeout=4000");
+    const table = native ? "preview_sessions" : "sessions";
+    assert.equal(sql.prepare(`UPDATE ${table} SET expires=1`).run().changes, 1);
+  } finally {
+    sql.close();
+  }
   await page
     .evaluate(() => syncWorkspace())
     .catch((err) => {

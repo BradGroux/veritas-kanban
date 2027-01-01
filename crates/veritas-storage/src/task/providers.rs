@@ -97,6 +97,38 @@ const LIMIT: &str = "Monthly run limit reached.";
 const MAX_PENDING: u32 = 20;
 const FULL: &str = "Agent queue full. Try later.";
 
+pub(super) fn assignment_routes(
+    tx: &Connection,
+    configured: &[String],
+    now: i64,
+) -> Result<Vec<String>, TaskError> {
+    if configured.is_empty() {
+        return Ok(Vec::new());
+    }
+    let attempts = tx
+        .prepare(
+            "SELECT p.engine,p.status='queued' FROM native_provider_attempts p
+             WHERE p.status IN ('queued','running') AND p.deadline>?1 AND EXISTS(
+                 SELECT 1 FROM preview_sessions s JOIN preview_accounts a
+                 ON a.id=s.actor AND a.credential=s.credential
+                 WHERE s.id=p.session AND s.actor=p.actor AND s.expires>?1 AND s.idle>?1
+                   AND (a.role='owner' OR (p.status='running' AND a.role IN ('admin','member')))
+             )",
+        )?
+        .query_map([now], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    if attempts.iter().filter(|(_, queued)| *queued).count() >= MAX_PENDING as usize {
+        return Ok(Vec::new());
+    }
+    Ok(configured
+        .iter()
+        .filter(|engine| !attempts.iter().any(|(busy, _)| busy == *engine))
+        .cloned()
+        .collect())
+}
+
 pub struct Access<'a> {
     pub workspace: Uuid,
     pub actor: Uuid,

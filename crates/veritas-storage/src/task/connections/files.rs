@@ -46,8 +46,14 @@ pub(super) fn inspect(
     if grant.policy.action == "demo.record" {
         return Err(TaskError::Denied("Recording stays in VERITAS."));
     }
-    let receipt = runs::job(tx, grant.id, job_id)?;
     let missing = || conflict("Open an active task from this connection.");
+    let receipt = runs::job(tx, grant.id, job_id).map_err(|error| {
+        if error == UNAVAILABLE {
+            missing()
+        } else {
+            error
+        }
+    })?;
     let task_id = runs::receipt_task(&receipt.receipt["result"]).ok_or_else(missing)?;
     if receipt.status() != "succeeded" {
         return Err(missing());

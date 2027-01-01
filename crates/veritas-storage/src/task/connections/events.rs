@@ -144,16 +144,8 @@ fn ready_kind(
     let index = usize::try_from(delta["galleryEntry"][1].as_i64()?)
         .ok()?
         .checked_sub(1)?;
-    let entries = board["gallery"].as_array()?;
-    let entry = entries.get(index)?;
-    if entry["task"] != task
-        || entry["withdraw"] == true
-        || entries[index + 1..].iter().any(|other| {
-            other["task"] == task
-                && other["project"] == entry["project"]
-                && other["collection"] == entry["collection"]
-        })
-    {
+    let entry = veritas_core::delivery::active_gallery_entry(board, index)?;
+    if entry["task"] != task {
         return None;
     }
     let task = veritas_core::delivery::current_task(board, entry, accounts, now)?;
@@ -522,4 +514,132 @@ pub(super) fn resend(
     row.deferred = Some(true);
     persist(tx, grant, &stream)?;
     Ok(json!({"status":"pending"}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn approved_task(id: i64, output: &str) -> Value {
+        let mut task = json!({
+            "id":id,"title":"Review artifact","desc":"","output":output,
+            "owner":-1,"reviewer":0,"p":0,"type":0,"s":3,"bin":"","checks":[],
+            "decision":"Approved"
+        });
+        let review = veritas_core::planning::review_evidence(&task);
+        task["events"] =
+            json!([[0,"Approved · checked","fixture time","decision",review,{"product":1}]]);
+        task
+    }
+
+    #[test]
+    fn replaced_gallery_delivery_is_retired_before_retry_and_replacement_is_announced_once() {
+        let scratch = tempfile::tempdir().unwrap();
+        let store = Store::open(scratch.path()).unwrap();
+        store.preview_workspace().unwrap();
+        let actor = store
+            .preview_setup(
+                "owner",
+                "Owner",
+                "fixture-password",
+                "fixture-session",
+                90_000,
+            )
+            .unwrap();
+        let mut connection = store
+            .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .unwrap();
+        let tx = connection.transaction().unwrap();
+        let append = |task, slot, now| {
+            tx.execute(
+                "INSERT INTO preview_journal(task,revision,actor,at,created,delta,origin) VALUES(?1,?2,?3,?2,0,?4,'human')",
+                params![task, now, actor.id.to_string(), json!({"galleryEntry":[null,slot]}).to_string()],
+            ).unwrap();
+        };
+        let grant = create_grant(
+            &tx,
+            &Policy {
+                caller: "Fixture".into(),
+                project: "0".into(),
+                action: "events.read".into(),
+                edition: "1".into(),
+                fields: vec!["task".into()],
+                expires: 90000,
+                max_requests: 2,
+                max_concurrent: 1,
+                max_millis: 100,
+                max_cents: 0,
+                approval: true,
+                extra: Default::default(),
+            },
+        )
+        .unwrap();
+        let mut stream = parse(start(&tx, &json!({"events":["demo.ready"]})).unwrap()).unwrap();
+        let entry = |task| {
+            json!({
+                "actor":actor.id,"at":100,"audience":"Private fixture audience","edition":0,
+                "collection":"Release","project":0,"task":task,"withdraw":false
+            })
+        };
+        let output = format!("Private fixture content\n\nRecording · {}", "f".repeat(64));
+        let mut board = json!({
+            "projects":["Release"],"tasks":[approved_task(1,&output),approved_task(2,&output)],
+            "gallery":[entry(1)]
+        });
+        let mut pull = |board: &Value, cmd: &Value, now| {
+            poll(
+                &tx,
+                board,
+                &grant,
+                &mut stream,
+                cmd,
+                now,
+                "synthetic fixture",
+            )
+            .unwrap()
+        };
+        append(1, 1, 100);
+        let first = pull(&board, &json!({}), 100);
+        let first: Value = serde_json::from_str(first["body"].as_str().unwrap()).unwrap();
+        assert_eq!(first["fields"], json!({"task":1}));
+        assert_eq!(first["types"], json!(["demo.ready"]));
+
+        let mut replacement = entry(2);
+        replacement["replaces"] = json!(0);
+        board["gallery"].as_array_mut().unwrap().push(replacement);
+        append(2, 2, 101);
+        // Both tasks still have their approved work and are in the project.
+        // Only replacement of the gallery slot should retire the old reply.
+        let retired = pull(&board, &json!({}), 15100);
+        assert_eq!(retired["status"], "unavailable");
+        assert!(retired.get("body").is_none());
+        let replacement = pull(&board, &json!({"cursor":retired["cursor"]}), 15101);
+        let body = replacement["body"].as_str().unwrap();
+        let event: Value = serde_json::from_str(body).unwrap();
+        assert_eq!(event["fields"], json!({"task":2}));
+        assert_eq!(event["types"], json!(["demo.ready"]));
+        assert_eq!(event["attempt"], 1);
+        assert_ne!(event["id"], first["id"]);
+        assert!(!body.contains("Private fixture"));
+        let delivered = ack(
+            &mut stream,
+            &json!({"event":event["id"],"attempt":1}),
+            15102,
+        )
+        .unwrap();
+        assert_eq!(delivered["status"], "delivered");
+        let final_page = poll(
+            &tx,
+            &board,
+            &grant,
+            &mut stream,
+            &json!({"cursor":delivered["cursor"]}),
+            15103,
+            "synthetic fixture",
+        )
+        .unwrap();
+        assert_eq!(final_page["more"], false);
+        assert_eq!(stream.history.len(), 2);
+        assert_eq!(stream.history[0].attempts, 1);
+    }
 }

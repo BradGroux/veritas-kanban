@@ -1,5 +1,5 @@
 //! Fixed OpenAI-compatible HTTP adapter for an operator-selected loopback host.
-//! No DNS or redirects. Only the managed route accepts a host-configured token.
+//! No DNS or redirects. Optional bearer tokens come from the operator only.
 use axum::{
     body::Bytes,
     http::{Request, StatusCode, Uri, header},
@@ -25,6 +25,7 @@ pub(crate) struct Endpoint {
     path: String,
     model: String,
     bearer: Option<header::HeaderValue>,
+    local_bearer_generation: Option<uuid::Uuid>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -84,6 +85,7 @@ impl Endpoint {
             path: path.to_owned(),
             model: model.to_owned(),
             bearer: None,
+            local_bearer_generation: None,
         })
     }
 
@@ -100,9 +102,22 @@ impl Endpoint {
         Ok(self)
     }
 
-    /// Keep the original identity for anonymous endpoints. A change to
-    /// authenticated transport requires reapproval without hashing the secret.
+    pub(super) fn with_local_bearer(self, token: String) -> Result<Self, Failure> {
+        let mut endpoint = self.with_bearer(token)?;
+        // Reconfirm protected personal routes on restart. Never expose a
+        // reusable digest of a token that the operator may have chosen.
+        endpoint.local_bearer_generation = Some(uuid::Uuid::new_v4());
+        Ok(endpoint)
+    }
+
+    /// Keep the original identity for anonymous and managed endpoints.
     pub(crate) fn id(&self) -> String {
+        if let Some(generation) = self.local_bearer_generation {
+            return super::digest(
+                serde_json::to_vec(&(self.address, &self.path, &self.model, generation))
+                    .expect("bounded endpoint fields are JSON"),
+            );
+        }
         if self.bearer.is_some() {
             return super::digest(
                 serde_json::to_vec(&(self.address, &self.path, &self.model, "bearer"))

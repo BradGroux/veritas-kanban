@@ -28,7 +28,7 @@ pub(super) enum ConnectionChange {
 
 pub(super) enum Edit {
     Save(Save),
-    LocalSave(Save),
+    LocalSave(Save, Vec<String>),
     ConnectionSave(Save, ConnectionScope),
     Command(Command),
     Restore(Restore),
@@ -39,7 +39,7 @@ impl Edit {
     pub(super) fn base(&self) -> (i64, i64, Uuid) {
         match self {
             Self::Command(v) => (v.revision, v.version, v.mutation),
-            Self::Save(v) | Self::LocalSave(v) | Self::ConnectionSave(v, _) => {
+            Self::Save(v) | Self::LocalSave(v, _) | Self::ConnectionSave(v, _) => {
                 (v.revision, v.version, v.mutation)
             }
             Self::Git(v, id) => (v.revision, v.version, *id),
@@ -50,7 +50,7 @@ impl Edit {
         // RS02 serialized Save in struct order with sorted nested JSON keys.
         // Preserve old receipts when retaining field order for the change feed.
         let bytes = match self {
-            Self::Save(input) | Self::LocalSave(input) => {
+            Self::Save(input) | Self::LocalSave(input, _) => {
                 let mut normalized = input.clone();
                 normalized.data.sort_all_objects();
                 serde_json::to_vec(&normalized)

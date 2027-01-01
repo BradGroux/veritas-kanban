@@ -7,20 +7,23 @@ use std::{
 };
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct TaskError;
+pub enum TaskError {
+    Invalid,
+    Deleted,
+}
 
 const MAX_SAFE: i64 = 9_007_199_254_740_991;
 fn tasks(board: &Value) -> Result<&[Value], TaskError> {
     board["tasks"]
         .as_array()
         .map(Vec::as_slice)
-        .ok_or(TaskError)
+        .ok_or(TaskError::Invalid)
 }
 fn number(value: &Value, min: i64, max: i64) -> Result<i64, TaskError> {
     value
         .as_i64()
         .filter(|v| (min..=max).contains(v))
-        .ok_or(TaskError)
+        .ok_or(TaskError::Invalid)
 }
 fn id(task: &Value) -> Result<i64, TaskError> {
     number(&task["id"], 0, MAX_SAFE)
@@ -112,20 +115,20 @@ pub fn validate_workspace_change(
             .get("projectInfo")
             .is_some_and(|v| !v.as_array().is_some_and(|a| a.iter().all(project_info)))
     {
-        return Err(TaskError);
+        return Err(TaskError::Invalid);
     }
     for field in ["projects", "types"] {
-        let names = new[field].as_array().ok_or(TaskError)?;
+        let names = new[field].as_array().ok_or(TaskError::Invalid)?;
         if names.is_empty()
             || names
                 .iter()
                 .any(|n| n.as_str().is_none_or(|v| v.trim().is_empty()))
         {
-            return Err(TaskError);
+            return Err(TaskError::Invalid);
         }
     }
     if !new["messages"].is_array() || !new["templates"].is_array() {
-        return Err(TaskError);
+        return Err(TaskError::Invalid);
     }
     let mut ids = HashSet::new();
     for task in tasks(new)? {
@@ -136,10 +139,10 @@ pub fn validate_workspace_change(
             || !task["minutes"].as_f64().is_some_and(|v| v >= 0.)
             || !task["checks"].is_array()
         {
-            return Err(TaskError);
+            return Err(TaskError::Invalid);
         }
         for (key, collection) in [("p", "projects"), ("type", "types")] {
-            let len = new[collection].as_array().ok_or(TaskError)?.len();
+            let len = new[collection].as_array().ok_or(TaskError::Invalid)?.len();
             number(&task[key], 0, len as i64 - 1)?;
         }
         for field in ["owner", "reviewer"] {
@@ -155,7 +158,7 @@ pub fn validate_workspace_change(
     if let Some(board) = old {
         for task in tasks(board)? {
             if !ids.contains(&id(task)?) {
-                return Err(TaskError);
+                return Err(TaskError::Deleted);
             }
         }
     }
@@ -358,11 +361,11 @@ pub fn changes(
             let label = json!(format!(
                 "#{} · {}{}",
                 goal_index + 1,
-                goal["outcome"].as_str().ok_or(TaskError)?,
+                goal["outcome"].as_str().ok_or(TaskError::Invalid)?,
                 suffix
             ));
             if visible("goalResult", Some(&label)) != label {
-                return Err(TaskError);
+                return Err(TaskError::Invalid);
             }
             delta["goalResult"] = json!([null, label]);
         }

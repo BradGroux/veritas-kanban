@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { admission } from "../admission.js";
 import { digest, storage } from "../store.js";
-import { submitLogin, credentials, start, signup, synced } from "./support.js";
+import { boardAccounts, submitLogin, credentials, start, signup, synced } from "./support.js";
 
 const turn = (content, mode = "start") => ({
   requestId: randomUUID(),
@@ -68,6 +68,20 @@ async function connect(server, action, account = credentials) {
     assert.equal(res.status, status, path + " " + JSON.stringify(data));
     return data;
   };
+}
+// Native task and profile launches require the current provider preview.
+// Keep the old five-field tickets for the reference and the legacy queue cases.
+async function reviewedLaunch(post, input) {
+  if (!process.env.VERITAS_TEST_NATIVE) return input;
+  const preview = await post("agent/controls", { action: "preview", engine: input.engine });
+  assert.ok(preview.providerRevision);
+  return { ...input, previewRevision: preview.revision, providerRevision: preview.providerRevision };
+}
+async function reviewMessage(page, text) {
+  if (!process.env.VERITAS_TEST_NATIVE) return;
+  const panel = page.locator(".cloud-preview");
+  if (!(await panel.evaluate(element => element.open))) await panel.locator("summary").press("Enter");
+  await panel.locator("pre").filter({ hasText: text }).waitFor();
 }
 async function until(check) {
   for (let i = 0; i < 100; i++) {
@@ -216,6 +230,7 @@ test("Chat shows queue ownership after reload, cancels and delivers only to the 
   async function send(value) {
     await page.selectOption(".agent-choice", "My harness");
     await page.fill("[name=text]", value);
+    await reviewMessage(page, value);
     await page.press("[name=text]", "Enter");
   }
   await send("hold chat");
@@ -280,6 +295,7 @@ test("Chat keeps queue identity through a lost launch response, offline polling 
   await page.click(".chat-launch");
   await page.selectOption(".agent-choice", "My harness");
   await page.fill("[name=text]", "hold second");
+  await reviewMessage(page, "hold second");
   await page.press("[name=text]", "Enter");
   const status = page.locator(".turn-status");
   async function capture(name) {
@@ -386,6 +402,7 @@ test("Squad Chat refresh and retries observe private runs without dispatching", 
   await page.click(".chat-launch");
   await page.selectOption(".agent-choice", "My harness");
   await page.fill("[name=text]", "hold squad");
+  await reviewMessage(page, "hold squad");
   await page.press("[name=text]", "Enter");
   await until(() => calls.length === 1);
   await page.click("[data-a=newChat]");
@@ -497,6 +514,7 @@ test("Reassign a task during a private attempt without transferring its controls
   await click("askTask");
   assert.equal(await page.inputValue(".agent-choice"), "My harness");
   await page.fill(".chat-panel textarea", "hold private");
+  await reviewMessage(page, "hold private");
   await page.press(".chat-panel textarea", "Enter");
   await page.locator(".turn-status").filter({ hasText: "Working" }).waitFor();
   const ticket = await page.evaluate(() => {
@@ -533,16 +551,16 @@ test("Reassign a task during a private attempt without transferring its controls
   const other = await start();
   t.after(() => other.close());
   await connect(other, "setup");
-  const foreign = storage(other.dir);
-  t.after(() => foreign.close());
-  const { actor } = await foreign.auth("login", credentials);
-  assert.notEqual(workspace, foreign.workspace);
-  assert.ok(actor && foreign.workspace);
-  await member("assignments", { ...change, workspace: foreign.workspace }, 404);
+  const foreign = await boardAccounts(t, other);
+  const account = await foreign.auth("login", credentials);
+  const foreignWorkspace = (await foreign.read(account)).workspace;
+  assert.notEqual(workspace, foreignWorkspace);
+  assert.ok(account.actor && foreignWorkspace);
+  await member("assignments", { ...change, workspace: foreignWorkspace }, 404);
   for (const patch of [
-    { owner: actor },
-    { reviewer: actor },
-    { watchers: [actor] },
+    { owner: account.actor },
+    { reviewer: account.actor },
+    { watchers: [account.actor] },
   ]) {
     await member("assignments", { ...change, patch }, 400);
   }
@@ -781,6 +799,7 @@ for (const width of [320, 1440])
       await page.selectOption(".agent-choice", "My harness");
       const message = width === 320 ? "hold headers" : "hold run";
       await page.fill(".chat-panel textarea", message);
+      await reviewMessage(page, message);
       await page.press(".chat-panel textarea", "Enter");
       await until(() => calls.length === 1);
       await press("chatClose");
@@ -969,10 +988,7 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
   await a.selectOption(".agent-choice", "My harness");
   const message = "hold transfer";
   await a.fill(".chat-panel textarea", message);
-  if (native) {
-    await a.locator(".cloud-preview summary").press("Enter");
-    await a.locator(".cloud-preview pre").filter({ hasText: message }).waitFor();
-  }
+  await reviewMessage(a, message);
   const launch = a.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/agent/launch",
   );
@@ -1208,6 +1224,7 @@ for (const width of [320, 1440])
         await act("askTask");
         await page.selectOption(".agent-choice", "My harness");
         await page.fill(".chat-panel textarea", message);
+        await reviewMessage(page, message);
         assert.equal(calls.length, message === "initial" ? 0 : 1);
         await page.press(".chat-panel textarea", "Enter");
         await until(() => calls.at(-1) === message);
@@ -1326,11 +1343,9 @@ test("Owner control holds launches, approves once, cancels running work and reta
   const { code } = await post("invite", { label: "QA" });
   const account = { ...credentials, name: "QA", username: "qauser" };
   const colleague = await connect(server, "join", { ...account, code });
-  const database = storage(server.dir);
-  t.after(() => database.close());
-  const session = await database.auth("login", credentials);
-  const actor = database.session(session.key);
-  const id = database.read(actor).accounts[1].id;
+  const database = await boardAccounts(t, server);
+  const actor = await database.auth("login", credentials);
+  const id = (await database.read(actor)).accounts[1].id;
   const input = turn("hold review");
   const policy = await post("agent/controls", {
     action: "configure",
@@ -1341,13 +1356,14 @@ test("Owner control holds launches, approves once, cancels running work and reta
     profiles: { "My harness": "Use plain language" },
   });
   assert.equal(policy.used, 0);
-  const job = await post("agent/launch", input, 201);
+  if (process.env.VERITAS_TEST_NATIVE) await post("agent/launch", input, 409);
+  const job = await post("agent/launch", await reviewedLaunch(post, input), 201);
   assert.equal((await read()).waiting[0].preview, "hold review");
   assert.equal(calls.length, 0);
   const approve = { action: "approve", attempt: job.attemptId };
   await colleague("agent/controls", approve, 403);
   for (const role of ["reviewer", "admin", "viewer"]) {
-    database.admin(actor, "role", { id, role });
+    await database.admin(actor, "role", { id, role });
     const user = await connect(server, "login", account);
     await user("agent/controls", approve, 403);
     await user("agent/controls", { action: "pause" }, 403);
@@ -1365,7 +1381,7 @@ test("Owner control holds launches, approves once, cancels running work and reta
   assert.equal(paused.history[0].status, "cancelled");
   await post("agent/launch", turn("not allowed"), 409);
   await post("agent/controls", { action: "resume", revision: paused.revision });
-  await post("agent/launch", turn("over budget"), 429);
+  await post("agent/launch", await reviewedLaunch(post, turn("over budget")), 429);
   assert.equal((await read()).used, 1);
 });
 
@@ -1398,8 +1414,15 @@ test("Local owner can set a profile and review held runs from Home", async (t) =
   });
   assert.equal(await readProfile(), saved);
   await page.evaluate(
-    (input) => api("agent/launch", input),
-    turn("await my review"),
+    async ({ input, native }) => {
+      if (native) {
+        const preview = await api("agent/controls", { action: "preview", engine: input.engine });
+        input.previewRevision = preview.revision;
+        input.providerRevision = preview.providerRevision;
+      }
+      return api("agent/launch", input);
+    },
+    { input: turn("await my review"), native: Boolean(process.env.VERITAS_TEST_NATIVE) },
   );
   await page.evaluate(() => go("mine", 3));
   await page
@@ -1486,6 +1509,7 @@ test("Lost agent admission and replayed result saves produce one turn and one ta
   await page.click(".chat-launch");
   await page.selectOption(".agent-choice", "My harness");
   await page.fill(".chat-panel textarea", "Summarize changes");
+  await reviewMessage(page, "Summarize changes");
   await page.press(".chat-panel textarea", "Enter");
   await page.getByText("reply Summarize changes", {exact:true}).waitFor();
   await synced(page);
@@ -1548,6 +1572,7 @@ test("Home links a running task across projects and agrees with handoff and each
   await page.click(".chat-launch");
   await page.selectOption(".agent-choice", "My harness");
   await page.fill("[name=text]", "hold mobile");
+  await reviewMessage(page, "hold mobile");
   await page.press("[name=text]", "Enter");
   await until(() => calls.includes("hold mobile"));
   await page.evaluate(() => go("mine", 3));
@@ -1559,15 +1584,15 @@ test("Home links a running task across projects and agrees with handoff and each
     ([name, tasks]) => tasks.map(({ task }) => [name, task.id]),
   ));
   assert.deepEqual(rows, [["Needs attention", 1], ["Needs attention", 3], ["Upcoming", 2]]);
-  const digest = await page.evaluate(async () => (await shiftSummary(0, Date.now())).text);
+  const summary = await page.evaluate(async () => (await shiftSummary(0, Date.now())).text);
   assert.equal(await page.locator('section > [data-a="open:1"] time.danger').count(), 1);
-  assert.equal(digest.match(/Overdue · /g)?.length, 1);
-  assert.equal(digest.match(/Due · /g)?.length, 1);
-  assert.match(digest, /Outstanding decisions \(2\)/);
-  assert.match(digest, /Active work \(1\)/);
-  assert.doesNotMatch(digest, /Previous campaign/);
+  assert.equal(summary.match(/Overdue · /g)?.length, 1);
+  assert.equal(summary.match(/Due · /g)?.length, 1);
+  assert.match(summary, /Outstanding decisions \(2\)/);
+  assert.match(summary, /Active work \(1\)/);
+  assert.doesNotMatch(summary, /Previous campaign/);
   for (const title of ["Fix signup", "Check mobile layout", "Review launch page"])
-    assert.equal(digest.split(title).length, 2);
+    assert.equal(summary.split(title).length, 2);
   await link.press("Enter");
   await page.waitForFunction(() => page === "task" && task().id === 2 && p === 1);
   release("hold mobile");
@@ -1600,27 +1625,26 @@ test("Home links a running task across projects and agrees with handoff and each
 test("Retired task-only completions cannot change a newer attempt", async (t) => {
   const { server, calls, release } = await fixture(t);
   const post = await connect(server, "setup");
-  const db = storage(server.dir);
-  t.after(() => db.close());
-  const owner = db.session((await db.auth("login", credentials)).key);
-  const state = db.read(owner);
+  const db = await boardAccounts(t, server);
+  const owner = await db.auth("login", credentials);
+  const state = await db.read(owner);
   const first = { ...turn("hold older"), task: 1 };
   const task = {
     id: 1, p: 0, title: "Verify order pagination", s: 0, minutes: 0,
     checks: [], owner: 0, reviewer: -1, date: "", type: 0, bin: "", events: [],
   };
-  db.write(owner, {
-    name: owner.name, revision: state.revision, version: state.version,
+  await db.write(owner, {
+    name: state.accounts[state.slot].name, workspace: state.workspace, revision: state.revision, version: state.version,
     data: { ...state.prefs, ...state.shared, projects: ["Orders"], types: ["Task"],
       tasks: [task], messages: [], templates: [],
       chats: [{ id: first.threadId, title: "Orders", project: 0, task: 1, messages: [] }] },
   });
-  const original = db.read(owner).shared;
-  const old = { ...first, ...await post("agent/launch", first) };
+  const original = (await db.read(owner)).shared;
+  const old = { ...first, ...await post("agent/launch", await reviewedLaunch(post, first)) };
   await until(() => calls.length === 1);
   await post("agent/cancel", old);
   const next = { ...turn("hold newer"), task: 1, threadId: first.threadId };
-  const current = await post("agent/launch", next);
+  const current = await post("agent/launch", await reviewedLaunch(post, next));
   const ticket = { ...next, ...current };
   await until(() => calls.length === 2);
   const running = await post("agent/status", ticket);
@@ -1638,7 +1662,7 @@ test("Retired task-only completions cannot change a newer attempt", async (t) =>
   await post(path, { result: "duplicate", status: "complete" }, 410);
   assert.deepEqual(await post("agent/status", ticket), completed);
   assert.equal((await post("agent/status", old)).status, "cancelled");
-  assert.deepEqual(db.read(owner).shared, original);
+  assert.deepEqual((await db.read(owner)).shared, original);
   assert.deepEqual(calls, ["hold older", "hold newer"]);
 });
 
@@ -1652,7 +1676,8 @@ test("vk keeps queued ownership for all five modes through restart", async (t) =
     VERITAS_LINK_SESSION: join(server.dir, "cli-session"),
   };
   function vk(args, input) {
-    const result = spawnSync(process.execPath, ["vk.js", ...args], {
+    const native = process.env.VERITAS_TEST_CLI;
+    const result = spawnSync(native || process.execPath, native ? args : ["vk.js", ...args], {
       env, input, encoding: "utf8", timeout: 10000,
     });
     assert.equal(result.status, 0, result.stderr);
@@ -1753,11 +1778,13 @@ test("Share one verified agent failure without disclosing private messages or gr
 test("Home agent polling preserves the idle deadline while owner actions renew it", async (t) => {
   const { server } = await fixture(t);
   const post = await connect(server, "setup");
-  const db = new DatabaseSync(join(server.dir, "veritas.sqlite"));
+  const native = process.env.VERITAS_TEST_NATIVE;
+  const table = native ? "preview_sessions" : "sessions";
+  const db = new DatabaseSync(join(server.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
   t.after(() => db.close());
   const deadline = Date.now() + 60_000;
-  db.prepare("UPDATE sessions SET idle=?").run(deadline);
-  const idle = () => db.prepare("SELECT idle FROM sessions").get().idle;
+  db.prepare(`UPDATE ${table} SET idle=?`).run(deadline);
+  const idle = () => db.prepare(`SELECT idle FROM ${table}`).get().idle;
   await post("agent/controls", { action: "read" });
   assert.equal(idle(), deadline);
   await post("agent/controls", { action: "pause" });

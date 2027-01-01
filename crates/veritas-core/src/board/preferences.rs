@@ -134,9 +134,11 @@ fn uuid(value: &Value) -> bool {
 }
 
 fn avatar(value: &Value) -> bool {
-    if value.is_null() {
-        return true;
-    }
+    value.is_null() || valid_avatar(value)
+}
+
+/// The shared profile can expose only the same bounded JPEG accepted on save.
+pub fn valid_avatar(value: &Value) -> bool {
     value
         .as_str()
         .filter(|value| value.len() <= 49_152)

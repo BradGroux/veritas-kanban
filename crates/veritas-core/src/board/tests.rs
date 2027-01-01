@@ -384,14 +384,136 @@ fn helper_preferences_respect_project_and_agent_scope() {
     let old = fixture();
     let mut profiles = old.clone();
     profiles["helperProfiles"] = json!([{"project":0,"key":"member-id","types":[0],"maxOpen":3,"suspended":false,"budgetHold":false,"limits":"No external work"}]);
-    assert!(assignments::validate(Some(&old), &profiles, &people(), "member").is_err());
-    assert!(assignments::validate(Some(&old), &profiles, &people(), "admin").is_ok());
+    let validate = |before: &Value, after: &Value, role: &str| {
+        assignments::validate(
+            Some(before),
+            after,
+            &people(),
+            role,
+            TaskAgentAuthority::None,
+        )
+    };
+    assert!(validate(&old, &profiles, "member").is_err());
+    assert!(validate(&old, &profiles, "admin").is_ok());
     profiles["helperProfiles"][0]["key"] = json!("My harness");
-    assert!(assignments::validate(Some(&old), &profiles, &people(), "admin").is_err());
-    assert!(assignments::validate(Some(&old), &profiles, &people(), "owner").is_ok());
+    assert!(validate(&old, &profiles, "admin").is_err());
+    assert!(validate(&old, &profiles, "owner").is_ok());
     let mut routed = profiles.clone();
     routed["tasks"][0]["executor"] = json!("My harness");
-    assert!(assignments::validate(Some(&profiles), &routed, &people(), "owner").is_err());
+    assert!(validate(&profiles, &routed, "owner").is_err());
     profiles["helperProfiles"][0]["types"] = json!([0, 0]);
-    assert!(assignments::validate(Some(&old), &profiles, &people(), "owner").is_err());
+    assert!(validate(&old, &profiles, "owner").is_err());
+}
+
+#[test]
+fn configured_local_agents_check_role_scope_and_workload() {
+    let before = fixture();
+    let mut assigned = before.clone();
+    assigned["tasks"][0]["executor"] = json!("My harness");
+    assigned["tasks"][0]["checks"] = json!([["Check results", false, "My harness"]]);
+    let configured = ["My harness".to_owned(), "Pi".to_owned()];
+    let local = TaskAgentAuthority::Local(&configured);
+    let validate = |prior: &Value, next: &Value, role: &str, authority: TaskAgentAuthority<'_>| {
+        assignments::validate(Some(prior), next, &people(), role, authority)
+    };
+    assert!(validate(&before, &assigned, "owner", local).is_ok());
+    assert!(validate(&before, &assigned, "admin", local).is_err());
+    assert!(validate(&before, &assigned, "owner", TaskAgentAuthority::None).is_err());
+    assert!(validate(&assigned, &assigned, "member", TaskAgentAuthority::None).is_ok());
+
+    for (field, value) in [
+        ("executor", json!("Pi")),
+        ("block", json!("Wait")),
+        ("s", json!(3)),
+    ] {
+        let mut unavailable = assigned.clone();
+        unavailable["tasks"][0][field] = value;
+        assert!(validate(&before, &unavailable, "owner", local).is_err());
+    }
+    for (field, value) in [
+        ("suspended", json!(true)),
+        ("budgetHold", json!(true)),
+        ("maxOpen", json!(1)),
+    ] {
+        let mut limited = assigned.clone();
+        limited["tasks"][1]["p"] = json!(1);
+        limited["tasks"][1]["checks"] = json!([["Routed", false, "My harness"]]);
+        limited["helperProfiles"] = json!([{"project":1,"key":"My harness","types":[0],"maxOpen":3,"suspended":false,"budgetHold":false,"limits":""}]);
+        limited["helperProfiles"][0][field] = value;
+        assert!(
+            validate(&before, &limited, "owner", local).is_err(),
+            "{field}"
+        );
+    }
+    let connection = TaskAgentAuthority::Connection(ConnectionExecutor {
+        task: 2,
+        project: 1,
+        name: "My harness",
+    });
+    assert!(validate(&before, &assigned, "owner", connection).is_err());
+    let mut new_task_only = assigned;
+    new_task_only["tasks"][0]["checks"] = json!([]);
+    let mut empty = before;
+    empty["tasks"][0] = new_task_only["tasks"][1].clone();
+    empty["tasks"].as_array_mut().unwrap().pop();
+    assert!(validate(&empty, &new_task_only, "owner", connection).is_ok());
+    new_task_only["tasks"][0]["checks"] = json!([["Check results", false, "My harness"]]);
+    assert!(validate(&empty, &new_task_only, "owner", connection).is_err());
+}
+
+#[test]
+fn both_review_decisions_bind_assignment_activity_work_and_checks() {
+    use crate::planning::review_evidence;
+    let people = people();
+    let mut before = fixture();
+    let task = &mut before["tasks"][0];
+    task["s"] = json!(2);
+    task["reviewer"] = json!(1);
+    task["events"] = json!([[0, "Ready", "today", "comment"]]);
+    let evidence = review_evidence(task);
+    before["goalEvents"] = json!([{"kind":"record","task":before["tasks"][0]["id"]}]);
+    for (label, stage) in [("Changes requested", 1), ("Approved", 3)] {
+        let mut next = before.clone();
+        let task = &mut next["tasks"][0];
+        task["s"] = json!(stage);
+        task["decision"] = json!(label);
+        task["events"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!([1,label,"today","decision",evidence,{"product":0,"goalCount":1}]));
+        let check = |board: &Value, slot| {
+            commands::validate_completion(Some(&before), board, &people, slot)
+        };
+        check(&next, 1).unwrap();
+        assert_eq!(check(&next, 0).unwrap_err().status, 403);
+        let mut wrong = next.clone();
+        wrong["tasks"][0]["events"][1][0] = json!(0);
+        assert_eq!(check(&wrong, 0).unwrap_err().status, 403);
+        for field in ["title", "reviewer"] {
+            let mut changed = next.clone();
+            changed["tasks"][0][field] = if field == "title" {
+                json!("Other")
+            } else {
+                json!(0)
+            };
+            assert_eq!(check(&changed, 1).unwrap_err().status, 409);
+        }
+        let mut stale = next.clone();
+        stale["tasks"][0]["events"][1][5] = Value::Null;
+        assert_eq!(check(&stale, 1).unwrap_err().status, 409);
+        let mut amended = next.clone();
+        amended["goalEvents"][0]["run"] = json!("different");
+        assert_eq!(check(&amended, 1).unwrap_err().status, 409);
+        let mut removed = next.clone();
+        removed["tasks"][0]["events"][0][1] = json!("Rewritten");
+        assert!(check(&removed, 1).is_err());
+        let mut missing = next.clone();
+        missing["tasks"][0]["events"].as_array_mut().unwrap().pop();
+        assert!(check(&missing, 1).is_err());
+        if stage == 3 {
+            let mut changed = next.clone();
+            changed["tasks"][0]["title"] = json!("Other");
+            assert!(commands::validate_completion(Some(&next), &changed, &people, 0).is_err());
+        }
+    }
 }

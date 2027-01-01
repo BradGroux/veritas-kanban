@@ -444,19 +444,19 @@ fn daily_retention_rotates_only_after_verification_and_preserves_damage() {
     let day = 86_400_000;
     let now = 1_800_000_000_000;
     let mut names = vec![];
-    for i in 0..8 {
+    for i in 0..9 {
         let result = daily.check(&store, now + i * day, false).unwrap();
         assert_eq!(result["error"], false);
         names.push(folder.join(format!("{}.vknative", result["last"].as_str().unwrap())));
     }
-    assert!(!names[0].exists());
-    for path in &names[1..] {
+    assert!(!names[0].exists() && !names[1].exists());
+    for path in &names[2..] {
         assert!(backup::verify(path).is_ok())
     }
-    let newest = &names[7];
+    let newest = &names[8];
     fs::write(newest, b"truncated").unwrap();
     assert_eq!(
-        daily.check(&store, now + 7 * day, true).unwrap()["error"],
+        daily.check(&store, now + 8 * day, true).unwrap()["error"],
         true
     );
     assert_eq!(fs::read(newest).unwrap(), b"truncated");

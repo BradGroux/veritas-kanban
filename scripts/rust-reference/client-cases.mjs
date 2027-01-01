@@ -10,10 +10,96 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const scripts = fileURLToPath(new URL('.', import.meta.url));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const esc = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// These individual tests inspect both database formats or run the matching
+// backup tools. Other cases in the same files can still require Node storage.
+const nativeStorageCases = new Map([
+  ['standalone/test/activity.test.js', new Set([
+    'Origin filters use trusted journal metadata rather than display names or task input',
+    'Squad Chat keyboard search, ordered journal, channels and task access',
+  ])],
+  ['standalone/test/admission.test.js', new Set([
+    'Home agent polling preserves the idle deadline while owner actions renew it',
+  ])],
+  ['standalone/test/board.test.js', new Set([
+    'Phone recovery and stable List rows on Chrome', 'Phone recovery and stable List rows on WebKit',
+  ])],
+  ['standalone/test/deliveries.test.js', new Set([
+    'manual delivery survives reload on personal board, dark=false',
+    'manual delivery survives reload on personal board, dark=true',
+    'manual delivery survives reload on shared board, dark=false',
+    'manual delivery survives reload on shared board, dark=true',
+  ])],
+  ['standalone/test/drafts.test.js', new Set([
+    'Shared drafts survive offline reconnect but expire without replaying a write',
+  ])],
+  ['standalone/test/expiry.test.js', new Set([
+    'Quiet live browser returns to sign-in once after idle',
+    'Quiet live browser returns to sign-in once after expires',
+  ])],
+  ['standalone/test/goals.test.js', new Set([
+    'Shared objective, independent checks and retained evidence on phone',
+    'Shared objective, independent checks and retained evidence on desktop',
+  ])],
+  ['standalone/test/isolation.test.js', new Set([
+    'Two populated local installations with matching usernames, projects and task IDs',
+  ])],
+  ['standalone/test/library-workflows.test.js', new Set([
+    'A saved workflow runs from the Automation picker and keeps a server receipt',
+  ])],
+  ['standalone/test/links.test.js', new Set([
+    'Task relationships survive old clients, retries, rollback, archive and restore',
+  ])],
+  ['standalone/test/migrate.test.js', new Set([
+    '6.4 migration preview, cancellation and reload personal',
+    '6.4 migration preview, cancellation and reload server',
+  ])],
+  ['standalone/test/notifications.test.js', new Set([
+    'Restoring a board retires viewer approvals and withdraws pending reviews',
+  ])],
+  ['standalone/test/portable.test.js', new Set([
+    'transfer personal to server and back through the preview with no private draft',
+  ])],
+  ['standalone/test/private-https.test.js', new Set([
+    'Private HTTPS sign-in, browser save and live revocation through a loopback proxy',
+    'Owner reserves a read-only identity, recipient accepts before signing in',
+  ])],
+  ['standalone/test/projects.test.js', new Set([
+    'Private project pins follow visibility and are pruned on move, archive and removal',
+  ])],
+  ['standalone/test/reviewer-host.test.js', new Set([
+    'two independent local clients pull only their invitation and resume after restart',
+  ])],
+  ['standalone/test/roadmap.test.js', new Set([
+    'Core work, Library and recovery personal', 'Core work, Library and recovery server',
+  ])],
+  ['standalone/test/room.test.js', new Set([
+    'Task reads isolate siblings across restart, backup, archive and revocation',
+  ])],
+  ['standalone/test/team.test.js', new Set([
+    'Two browser sessions share assignments, discussions and individual preferences',
+  ])],
+  ['standalone/test/transfer.test.js', new Set([
+    'Settings round trip preserves work and restore history on team board',
+    'Settings round trip preserves work and restore history on personal board',
+  ])],
+]);
 
 export function command(row) {
   return ['node', '--test', '--test-concurrency=1', '--test-forbid-only',
     '--test-name-pattern', `^${esc(row.name)}$`, row.file.replace(/^standalone\//, '')];
+}
+
+export function expectedBrowser(row) {
+  // Both discovery profiles register the explicit Chrome walkthrough. Only
+  // the separately named WebKit walkthrough uses the extra executable.
+  if (row.file === 'standalone/test/walkthrough.test.js' && !row.name.endsWith(' in WebKit')) return 'Chrome';
+  return row.profile === 'webkit' ? 'WebKit' : row.evidence.browser ? 'Chrome' : null;
+}
+
+export function recordsDemo(row) {
+  return row.file === 'standalone/test/connection-demo-ui.test.js' ||
+    (row.file === 'standalone/test/connection-host.test.js' &&
+      row.name === 'an independent local caller can propose but only an owner creates the exact task once');
 }
 
 function discover(profile, testFiles, toolEnv) {
@@ -32,7 +118,8 @@ function classify(row, evidence) {
   if (row.file === 'standalone/test/installed-64.js') return 'installed-archive';
   if (evidence.installedRex) return 'installed-provider';
   if (row.skip) return 'skipped';
-  if (row.file.endsWith('/vk.test.js') && evidence.server && evidence.nativeCli && !evidence.nodeStorage) return 'paired';
+  if (evidence.nativeCli && !evidence.nodeStorage) return 'paired';
+  if (evidence.server && evidence.nativeAware && nativeStorageCases.get(row.file)?.has(row.name)) return 'paired';
   if (evidence.nodeStorage || evidence.nodeCommand) {
     if (row.file.endsWith('/walkthrough.test.js') && evidence.server && evidence.nativeAware && !evidence.nodeStorage) return 'paired';
     if (row.file.endsWith('/git-evidence.test.js') && evidence.nativeAware) return 'paired';
@@ -63,9 +150,17 @@ export function inventory() {
   return inventory;
 }
 
-function buildInventory() {
-  const entries = readdirSync(resolve(root, 'standalone/test'), { withFileTypes: true })
+function testFiles() {
+  return readdirSync(resolve(root, 'standalone/test'), { withFileTypes: true })
     .filter(entry => entry.isFile()).map(entry => entry.name).sort();
+}
+
+export function testSourceDigests(entries = testFiles()) {
+  return Object.fromEntries(entries.map(name => [name, sha256(readFileSync(resolve(root, 'standalone/test', name)))]));
+}
+
+function buildInventory() {
+  const entries = testFiles();
   const files = entries.filter(name => name.endsWith('.test.js')).map(name => `standalone/test/${name}`);
   const extras = entries.filter(name => !name.endsWith('.test.js'));
   for (const file of extras) {
@@ -83,6 +178,20 @@ function buildInventory() {
   for (const registration of [...defaults, ...optional, ...containers]) {
     const key = `${registration.file}:${registration.line} ${registration.name}`;
     const { evidence, subtests } = analyze(registration);
+    // The shared test body runs the backup CLI only on the team board.
+    // Keep the source reference without requiring a command the personal branch never runs.
+    if (evidence.nativeCli && (
+      (registration.file === 'standalone/test/roadmap.test.js' &&
+        registration.name === 'Core work, Library and recovery personal') ||
+      (registration.file === 'standalone/test/migrate.test.js' &&
+        registration.name === '6.4 migration preview, cancellation and reload personal') ||
+      (registration.file === 'standalone/test/goals.test.js' &&
+        registration.name === 'Shared objective, independent checks and retained evidence on phone') ||
+      (registration.file === 'standalone/test/deliveries.test.js' &&
+        registration.name.startsWith('manual delivery survives reload on personal board,')))) {
+      evidence.teamOnlyCli = evidence.nativeCli;
+      delete evidence.nativeCli;
+    }
     const reusedName = seen.has(key);
     if (reusedName && !evidence.optionalWebKit) continue;
     const id = reusedName ? `${key} [WebKit]` : key;
@@ -95,11 +204,17 @@ function buildInventory() {
     if (evidence.fullTaskLinks) prerequisites.push('VK_ALL_TASK_LINKS=1 expands the link matrix; use on the integrated candidate');
     if (kind === 'installed-provider') prerequisites.push('Approved local installed provider; excluded from the runner');
     if (kind === 'installed-archive') prerequisites.push('6.4.0 Mac app or disposable Docker image; separate package check');
-    if (registration.file === 'standalone/test/connection-demo-ui.test.js') {
+    if (recordsDemo(registration)) {
       prerequisites.push('Chrome plus FFmpeg and FFprobe for the reference recording.');
       prerequisites.push('On macOS, native recording needs Chrome to initialize its renderer sandbox. Run this named native fixture separately when an outer Seatbelt profile prevents initialization.');
     }
-    if (evidence.nodeCommand && /extract\.test\.js$/.test(registration.file)) prerequisites.push('Python and Poppler for reference extraction');
+    if (registration.file === 'standalone/test/browser-work.test.js' && evidence.nativeCli) {
+      prerequisites.push('On macOS, native rehearsal needs Chrome to initialize its renderer sandbox. Preserve the separate native observation if the outer Seatbelt profile prevents initialization.');
+    }
+    if (evidence.nodeCommand && /extract\.test\.js$/.test(registration.file)) {
+      prerequisites.push('Python for synthetic Office files and reference extraction');
+      if (evidence.browser) prerequisites.push('Poppler for reference PDF extraction');
+    }
     const row = { ...registration, id, kind, prerequisites, evidence, subtests,
       referenceEnv: registration.profile === 'webkit' ? { TEST_WEBKIT: 'ABSOLUTE_WEBKIT' }
         : registration.profile === 'container-64' ? { VERITAS_TEST_64_IMAGE: 'IMAGE_DIGEST' }
@@ -125,7 +240,7 @@ function buildInventory() {
     const [kind, command, prerequisites] = tools[file] ?? ['helper', null, 'Imported by another fixture or contains supporting data'];
     return { file: `standalone/test/${file}`, kind, command, prerequisites };
   });
-  const sourceDigests = Object.fromEntries(entries.map(name => [name, sha256(readFileSync(`standalone/test/${name}`))]));
+  const sourceDigests = testSourceDigests(entries);
   const report = {
     schemaVersion: 1, node: process.version, sourceDigests,
     counts: { testFiles: files.length, topLevelCases: rows.length,

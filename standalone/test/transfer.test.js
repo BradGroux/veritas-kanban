@@ -195,10 +195,13 @@ for (const personal of [false, true])
       await page.press(reset, "Enter");
       await page.waitForSelector(apply);
       if (!personal) {
-        const sql = new DatabaseSync(join(host.dir, "veritas.sqlite"));
+        const native = process.env.VERITAS_TEST_NATIVE;
+        const sql = new DatabaseSync(join(host.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
         t.after(() => sql.close());
+        sql.exec("PRAGMA busy_timeout=4000");
+        const accounts = native ? "preview_accounts" : "users";
         sql.exec(
-          "CREATE TRIGGER fail_settings AFTER UPDATE OF prefs ON users BEGIN SELECT RAISE(ABORT,'disk unavailable'); END",
+          `CREATE TRIGGER fail_settings AFTER UPDATE OF prefs ON ${accounts} BEGIN SELECT RAISE(ABORT,'disk unavailable'); END`,
         );
         await page.press(apply, "Enter");
         await page.waitForSelector("dialog [role=alert]:not(:empty)");

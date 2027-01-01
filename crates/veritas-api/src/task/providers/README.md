@@ -10,13 +10,13 @@ Use `VERITAS_SYNTHETIC_CHAT_MODE` to select `reply`, `slow`, `timeout`, `failure
 
 Set `VERITAS_NATIVE_LOOPBACK_CHAT=1` and configure the OpenAI-compatible endpoint on the host.
 
-| Route | URL | Model name |
-| --- | --- | --- |
-| Personal Veritas | `VERITAS_MODEL_URL` | `VERITAS_MODEL_NAME` |
-| Personal My harness | `VERITAS_HARNESS_URL` | `VERITAS_HARNESS_NAME` |
-| Workspace model | `VERITAS_TEAM_MODEL_URL` | `VERITAS_TEAM_MODEL_NAME` |
+| Route | URL | Model name | Optional bearer token |
+| --- | --- | --- | --- |
+| Personal Veritas | `VERITAS_MODEL_URL` | `VERITAS_MODEL_NAME` | `VERITAS_MODEL_TOKEN` |
+| Personal My harness | `VERITAS_HARNESS_URL` | `VERITAS_HARNESS_NAME` | `VERITAS_HARNESS_TOKEN` |
+| Workspace model | `VERITAS_TEAM_MODEL_URL` | `VERITAS_TEAM_MODEL_NAME` | `VERITAS_TEAM_MODEL_TOKEN` |
 
-Use HTTP with an explicit port and an exact loopback host. The adapter maps `localhost` to `127.0.0.1` without DNS and accepts IPv6 loopback. It sends one bounded request with streaming disabled. Responses stay private and have size and time limits. The managed route alone accepts a bearer token from the host through `VERITAS_TEAM_MODEL_TOKEN`. Do not set it for an untrusted local endpoint. Invalid token syntax disables the managed route. TLS, redirects and external hosts are outside this adapter's scope. A local model host may have its own network behavior. Check it before sending private work.
+Use HTTP with an explicit port and an exact loopback host. The adapter maps `localhost` to `127.0.0.1` without DNS and accepts IPv6 loopback. It sends one bounded request with streaming disabled. Responses stay private and have size and time limits. Each route sends its own operator-configured token only to its loopback endpoint. Do not set tokens for untrusted local endpoints. An invalid token disables the corresponding route. TLS, redirects and external hosts are outside this adapter's scope. A local model host may have its own network behavior. Check it before sending private work.
 
 Set `VERITAS_TEAM_MODEL_MONTHLY_REQUESTS` to a positive integer. Configure up to 20 distinct IDs by listing extra models in `VERITAS_TEAM_MODEL_EXTRA_MODELS`. The primary model is initially approved. Workspace owners and admins can change approvals in Settings. Members see only approved choices. All managed choices share the same monthly allowance. A stale change fails and an approval update cancels active managed work. The workflow scheduler can reuse the fixed host endpoint through `Service::workspace_endpoint` and `Endpoint::complete` after enforcing its own authority and budget.
 
@@ -26,7 +26,7 @@ Personal Veritas and My harness loopback calls share one running slot and up to 
 
 The local owner can require approval, reject a waiting turn or pause agents. Pausing cancels active work and retains spent usage. Changing an engine's instructions discards its waiting turns. Accepting a waiting handoff requires a fresh approval when approval is enabled. A running handoff keeps one executor. The old browser loses control. The new browser receives the reply.
 
-During a restart, interrupted calls stay interrupted. Waiting local turns can resume on the same configured endpoint. Removing the endpoint, changing its address or model, signing out or losing the task cancels the waiting turn. No waiting payload is included in a portable archive. Private cloud, team and Pi adapters do not enter this local queue.
+During a restart, interrupted calls stay interrupted. Waiting local turns can resume on the same configured endpoint. Removing the endpoint, changing its address or model, signing out or losing the task cancels the waiting turn. After every restart, a personal route with a token requires a fresh review. Its waiting turns are cancelled and keep their receipts. This prevents an old approved message from starting with a replacement token. No waiting payload is included in a portable archive. Private cloud, team and Pi adapters do not enter this local queue.
 
 The original five-field My harness ticket can run only on the explicitly enabled personal loopback adapter, without a linked task and before any profile changes. Explicit review fields always take precedence. Modern browser launches still require the reviewed settings and provider revisions.
 

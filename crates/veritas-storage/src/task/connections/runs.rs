@@ -17,7 +17,6 @@ impl Job {
 }
 
 const RECEIPT: &str = "seq,id,request_key,edition,status,created,deadline,cents,result";
-const WAITING: &str = "SELECT seq,id,request_key,edition,status,created,deadline,cents,result FROM preview_connection_jobs";
 
 fn read_receipt(row: &rusqlite::Row<'_>) -> Result<Value, rusqlite::Error> {
     Ok(json!({
@@ -62,20 +61,28 @@ pub(super) fn job(tx: &Connection, grant: Uuid, id: Uuid) -> Result<Job, TaskErr
 
 pub(super) fn history(
     tx: &Connection,
-    grant: Uuid,
+    grant: &Grant,
     before: i64,
     limit: i64,
 ) -> Result<Vec<Value>, TaskError> {
-    let sql = format!("{WAITING} WHERE grant_id=?1 AND seq<?2 ORDER BY seq DESC LIMIT ?3");
+    // Read-only review reconciliation references belong to the individual receipt.
+    let projection = if grant.policy.action == super::reservation::READ_ONLY_ACTION {
+        "seq,id,request_key,edition,status,created,deadline,cents,NULL AS result"
+    } else {
+        RECEIPT
+    };
+    let sql = format!(
+        "SELECT {projection} FROM preview_connection_jobs WHERE grant_id=?1 AND seq<?2 ORDER BY seq DESC LIMIT ?3"
+    );
     let mut stmt = tx.prepare(&sql)?;
     Ok(stmt
-        .query_map(params![grant.to_string(), before, limit], read_receipt)?
+        .query_map(params![grant.id.to_string(), before, limit], read_receipt)?
         .collect::<Result<_, _>>()?)
 }
 
 pub(super) fn requests(tx: &Connection, grant_id: Uuid, before: i64) -> Result<Value, TaskError> {
     let grant = public_grant(tx, grant_id)?;
-    let mut entries = history(tx, grant.id, before, 26)?;
+    let mut entries = history(tx, &grant, before, 26)?;
     let next = (entries.len() > 25).then(|| entries[24]["seq"].clone());
     entries.truncate(25);
     if grant.policy.action == "brief.review" {
@@ -372,7 +379,7 @@ pub(super) fn caller_action(
                     .filter(|v| (1..=200).contains(v))
                     .ok_or(INVALID)
             })?;
-            Ok(json!({"receipts":history(tx,grant.id,page_before(input)?,limit)?}))
+            Ok(json!({"receipts":history(tx,grant,page_before(input)?,limit)?}))
         }
         "cancel" => cancel(tx, grant.id, id(input, "job")?, true),
         "attachment" | "attachment.link" | "attachment.download" | "next" | "ack" => Err(

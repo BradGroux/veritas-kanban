@@ -133,6 +133,10 @@ The older-copy rehearsal uses the current identity and audit record to invalidat
 
 The existing browser and typed commands share the same revision, private version and mutation receipts. Board saves preserve omitted fields for older clients. A valid date must exist on the calendar. The task owner and reviewer are workspace members. Neither assignment enrolls a worker. Room messages have their own sequence. Live frames include the latest chat sequence once the first message exists. Session settings store coarse browser and platform labels.
 
+Shared boards show active teammates’ profile pictures. Each member’s filters and notification settings remain private. Approval and requests for changes both require the assigned reviewer and the current work. Reopen approved work before editing it. A solo owner can still review an unassigned task when the task has no independent approval requirement.
+
+On a local board the owner can assign an available configured helper. The host checks live capacity, project limits, task status and suspended helpers when saving. Assigning a helper does not start a request. A Caller still needs an approved request for its own new task.
+
 Run the comparisons from the repository root after building the CLI and installing the reference dependencies.
 
 ```sh
@@ -309,9 +313,14 @@ umask 077
 evidence=$(mktemp -d)
 node scripts/rust-reference/client-cases-run.mjs --native "$PWD/target/debug/vk" --webkit "$TEST_WEBKIT" --scope paired --output "$evidence/paired.jsonl"
 node scripts/rust-reference/client-cases-run.mjs --webkit "$TEST_WEBKIT" --scope reference --output "$evidence/reference.jsonl"
+node scripts/rust-reference/client-evidence.mjs "$PWD/target/debug/vk" "$TEST_WEBKIT" "$evidence/paired.jsonl" "$evidence/reference.jsonl" >"$evidence/clients.json"
 ```
 
 The paired run executes both hosts. The reference run covers remaining local cases. An absent host marker, skip, missing nested case, interruption or changed binary invalidates the affected evidence. Account for installed tools, archive variants and companion programs separately. Compare authorized response bodies and event order with the reference traces before signing off.
+
+The last command checks saved runs offline. It exits with a nonzero status while local cases remain missing. Read the counts and each report’s list of unverified cases. Keep raw output private. For a partial run without WebKit, use `-` as the second argument. This cannot qualify a WebKit result.
+
+After diagnosing a failure, rerun just that case with `--case "$id"` in place of `--scope paired`. For a reference case use `--case "$id" --reference-only` in place of `--scope reference`. Use a new file and append its path to the evidence command. The original failure remains in the report. A reference run alone cannot qualify a pair. Discard interrupted streams. Keep different revisions, inventories and host binaries in separate reports.
 
 For connection storage on Darwin, build with `cargo test --release --locked -p veritas-storage --lib --no-run --message-format=json`. Use the executable reported for the veritas_storage test target. Run `python3 scripts/rust-reference/connection-capacity-native.py "$TEST_BINARY" 1 "$evidence/one.json"`. Repeat with 10, 100 and recovery, each with a new output name. Use the same idle host for the reference. Keep the raw latency files with the observer output. The optional `--preflight` checks just 12 requests and cannot establish capacity. Follow the [capacity contract](../../../standalone/CAPACITY.md) for the remaining browser, team and planning workloads.
 

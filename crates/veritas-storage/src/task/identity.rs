@@ -15,7 +15,7 @@ use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
 };
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{DEFAULT_PREFS, Edit, TaskError, display_name, increment, read_uuid, records};
@@ -242,6 +242,25 @@ fn account(db: &Connection, username: &str) -> Result<Option<Account>, TaskError
             },
         )
         .optional()?)
+}
+
+pub(super) fn profile_photos(
+    db: &Connection,
+    slot: i64,
+) -> Result<serde_json::Map<String, Value>, TaskError> {
+    let mut query = db.prepare(
+        "SELECT slot,json_extract(prefs,'$.avatar') FROM preview_accounts
+         WHERE slot!=?1 AND role!='removed' AND json_type(prefs,'$.avatar')='text'",
+    )?;
+    let mut rows = query.query([slot])?;
+    let mut photos = serde_json::Map::new();
+    while let Some(row) = rows.next()? {
+        let photo = Value::String(row.get(1)?);
+        if veritas_core::board::valid_avatar(&photo) {
+            photos.insert(row.get::<_, i64>(0)?.to_string(), photo);
+        }
+    }
+    Ok(photos)
 }
 
 pub(super) fn accounts(db: &Connection) -> Result<Vec<Actor>, TaskError> {

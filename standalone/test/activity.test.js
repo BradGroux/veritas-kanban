@@ -52,6 +52,26 @@ const seq = (page) =>
     .locator("vk-activity a")
     .evaluateAll((rows) => rows.map((x) => Number(x.dataset.seq)));
 const range = (start, n) => Array.from({ length: n }, (_, i) => start - i);
+
+function seedOrigins(host, agent, system, sameClock = false) {
+  const native = Boolean(process.env.VERITAS_TEST_NATIVE);
+  const sql = new DatabaseSync(join(host.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
+  try {
+    sql.exec("PRAGMA busy_timeout=4000; BEGIN IMMEDIATE");
+    const table = native ? "preview_journal" : "journal";
+    // Restore the native journal's immutability before committing fixture rows.
+    const trigger = native && sql.prepare("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='journal_update'").get().sql;
+    if (trigger) sql.exec("DROP TRIGGER journal_update");
+    const origin = sql.prepare(`UPDATE ${table} SET origin=? WHERE seq=?`);
+    assert.equal(origin.run("agent", agent).changes, 1);
+    assert.equal(origin.run("system", system).changes, 1);
+    if (sameClock) assert.equal(sql.prepare(`UPDATE ${table} SET at=(SELECT at FROM ${table} WHERE seq=?) WHERE seq=?`).run(agent, system).changes, 1);
+    if (trigger) sql.exec(trigger);
+    sql.exec("COMMIT");
+  } finally {
+    sql.close();
+  }
+}
 for (const personal of [false, true])
   test(
     "Activity order, actor, keyboard, paging and return on " +
@@ -191,11 +211,7 @@ test("Version five migration retains account attribution and restores the previo
 test("Origin filters use trusted journal metadata rather than display names or task input", async (t) => {
   const { page, host } = await fixture(t);
   // Read-only agents cannot write tasks. Seed only the isolated test journal.
-  const sql = new DatabaseSync(join(host.dir, "veritas.sqlite"));
-  sql.exec(
-    "UPDATE journal SET origin='agent' WHERE seq=5;UPDATE journal SET origin='system' WHERE seq=8",
-  );
-  sql.close();
+  seedOrigins(host, 5, 8);
   await page.evaluate(() => {
     db.tasks[0].origin = "agent";
     db.tasks[0].title = "System";
@@ -244,11 +260,7 @@ test("Squad Chat keyboard search, ordered journal, channels and task access", as
   assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
 
   const { page, host } = await fixture(t);
-  const sql = new DatabaseSync(join(host.dir, "veritas.sqlite"));
-  sql.exec(
-    "UPDATE journal SET origin='agent' WHERE seq=8;UPDATE journal SET origin='system', at=(SELECT at FROM journal WHERE seq=8) WHERE seq=5",
-  );
-  sql.close();
+  seedOrigins(host, 8, 5, true);
   await page.keyboard.press("Control+k");
   await page.fill("[name=query]", "Squad Chat");
   await page.locator('#hits [data-a="go:squad"]').press("Enter");

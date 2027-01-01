@@ -4,8 +4,9 @@ import { evidenceState } from "../public/gates.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { submitLogin, start, signup, synced, credentials, openBoard, inviteEditor } from "./support.js";
+import { execFileSync } from "node:child_process";
+import { isAbsolute, join, relative } from "node:path";
+import { boardAccounts, readPrivateFixture, submitLogin, start, signup, synced, credentials, openBoard } from "./support.js";
 import {
   goalError,
   projectGoals,
@@ -335,69 +336,63 @@ for (const personal of [true, false])
       if (!personal) {
         const file = join(server.dir, "goals.json"),
           dest = join(server.dir, "restored");
-        backupWorkspace(server.dir, file);
-        restoreWorkspace(file, dest);
-        const db = storage(dest);
-        t.after(() => db.close());
-        const owner = await db.auth("recover", {
-          ...credentials,
-          code: db.operatorReset(credentials.username),
-          password: "replacement test phrase 1956",
-        });
-        const user = db.session(owner.key);
-        const state = db.read(user);
-        assert.equal(state.shared.goalEvents.length, 12);
-        const altered = structuredClone(state.shared);
-        altered.tasks.find((t) => t.id === 2).sources[0].bytes = "YWJj";
-        assert.throws(
-          () =>
-            db.write(user, {
-              ...state,
-              name: credentials.name,
-              data: { ...altered, ...state.prefs },
-            }),
-          /exact file/,
-        );
-        const forged = structuredClone(state.shared);
-        forged.goalEvents[0].title = "Rewrite";
-        assert.throws(
-          () =>
-            db.write(user, {
-              ...state,
-              name: credentials.name,
-              data: { ...forged, ...state.prefs },
-            }),
-          /prior goal evidence/,
-        );
-        const invite = db.admin(user, "invite", { label: "Reader" });
-        const reader = await db.auth("join", {
-          ...credentials,
-          username: "reader",
-          code: invite.code,
-        });
-        db.admin(user, "role", { id: reader.actor, role: "viewer" });
-        const viewer = db.session(reader.key);
-        const current = db.read(viewer);
-        const added = event(reader.actor, "create", { title: "Unapproved" });
-        const data = {
-          ...current.shared,
-          ...current.prefs,
-          goalEvents: [...current.shared.goalEvents, added],
-        };
-        assert.throws(
-          () => db.write(viewer, { ...current, name: viewer.name, data }),
-          { status: 403 },
-        );
-        assert.throws(
-          () =>
-            db.write(user, {
-              ...state,
-              revision: state.revision - 1,
-              name: user.name,
-              data,
-            }),
-          { status: 409 },
-        );
+        const native = process.env.VERITAS_TEST_NATIVE;
+        let restored = { dir: dest };
+        let code;
+        if (native) {
+          const vk = process.env.VERITAS_TEST_CLI || process.env.VERITAS_TEST_NATIVE;
+          const run = (data, ...args) => JSON.parse(execFileSync(vk, args, {
+            env: { PATH: "", HOME: server.dir, VERITAS_DATA: data }, encoding: "utf8", timeout: 10_000,
+          }));
+          run(server.dir, "backup", file);
+          run(server.dir, "restore", file, dest);
+          const { keyFile } = run(dest, "reset", credentials.username);
+          const within = relative(dest, keyFile);
+          assert.ok(within && !within.startsWith("..") && !isAbsolute(within));
+          code = readPrivateFixture(keyFile).trim();
+          restored = await start({ VERITAS_DATA: dest });
+        } else {
+          backupWorkspace(server.dir, file);
+          restoreWorkspace(file, dest);
+          const db = storage(dest);
+          try {
+            code = db.operatorReset(credentials.username);
+          } finally {
+            db.close();
+          }
+        }
+        try {
+          const accounts = await boardAccounts(t, restored);
+          const owner = await accounts.auth("recover", { ...credentials, code, password: "replacement test phrase 1956" });
+          const state = await accounts.read(owner);
+          assert.equal(state.shared.goalEvents.length, 12);
+          const altered = structuredClone(state.shared);
+          altered.tasks.find((t) => t.id === 2).sources[0].bytes = "YWJj";
+          await assert.rejects(async () => accounts.write(owner, {
+            ...state, name: credentials.name, data: { ...altered, ...state.prefs },
+          }), /exact file/);
+          const forged = structuredClone(state.shared);
+          forged.goalEvents[0].title = "Rewrite";
+          await assert.rejects(async () => accounts.write(owner, {
+            ...state, name: credentials.name, data: { ...forged, ...state.prefs },
+          }), /prior goal evidence/);
+          const invite = await accounts.admin(owner, "invite", { label: "Reader" });
+          const reader = await accounts.auth("join", { ...credentials, username: "reader", code: invite.code });
+          await accounts.admin(owner, "role", { id: reader.actor, role: "viewer" });
+          const current = await accounts.read(reader);
+          const added = event(reader.actor, "create", { title: "Unapproved" });
+          const data = {
+            ...current.shared,
+            ...current.prefs,
+            goalEvents: [...current.shared.goalEvents, added],
+          };
+          await assert.rejects(async () => accounts.write(reader, { ...current, name: credentials.name, data }), { status: 403 });
+          await assert.rejects(async () => accounts.write(owner, {
+            ...state, revision: state.revision - 1, name: credentials.name, data,
+          }), { status: 409 });
+        } finally {
+          await restored.close?.();
+        }
       }
     },
   );
@@ -723,9 +718,12 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   await new Promise(resolve => provider.listen(0, "127.0.0.1", resolve));
   t.after(() => provider.close());
   const endpoint = "http://127.0.0.1:" + provider.address().port;
-  const server = await start({ VERITAS_MODEL_URL: endpoint, VERITAS_HARNESS_URL: endpoint });
+  const server = await start({ VERITAS_NATIVE_LOOPBACK_CHAT: "1", VERITAS_MODEL_URL: endpoint, VERITAS_HARNESS_URL: endpoint });
   t.after(() => server.close());
-  const { store, user, editor } = await inviteEditor(t, server);
+  const accounts = await boardAccounts(t, server);
+  const owner = await accounts.auth("setup", credentials);
+  const { code } = await accounts.admin(owner, "invite", { label: "Editor" });
+  const editor = await accounts.auth("join", { ...credentials, username: "editor", code });
   const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
@@ -737,7 +735,7 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   await page.fill(".screen [name=text]", "Private registration result");
   await page.locator(".screen .primary").press("Enter");
   await synced(page);
-  const baseline = store.read(user()).shared;
+  const baseline = (await accounts.read(owner)).shared;
   await record("Failed", "Missing confirmation");
   assert.equal(await advice.count(), 0);
   await record("Failed", "Still missing after refresh");
@@ -745,7 +743,7 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   assert.equal(await advice.locator("a").count(), 2);
   const attemptURL = await advice.locator("a").first().evaluate(el => el.href);
   assert.equal(await page.locator(".verification [data-result] details").count(), 2);
-  const before = store.read(user()).shared;
+  const before = (await accounts.read(owner)).shared;
   assert.deepEqual(before.tasks, baseline.tasks);
   assert.deepEqual(before.helperProfiles, baseline.helperProfiles);
   assert.equal(before.goalEvents.length, baseline.goalEvents.length + 2);
@@ -754,7 +752,7 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   await page.selectOption(".screen [name=outcome]", "Passed");
   await page.fill(".screen [name=note]", "Stale retry");
   await page.route("**/api/save", async route => {
-    store.admin(user(), "remove", { id: editor.actor });
+    await accounts.admin(owner, "remove", { id: editor.actor });
     await route.continue();
   });
   const response = page.waitForResponse("**/api/save");
@@ -765,6 +763,6 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   await page.waitForSelector(".gate [name=username]");
   assert.equal(await page.locator("[data-result]").count(), 0);
   assert.doesNotMatch(await page.textContent("body"), /Private registration result|Missing confirmation/);
-  assert.deepEqual(store.read(user()).shared, before);
+  assert.deepEqual((await accounts.read(owner)).shared, before);
   assert.equal(calls, 0);
 });

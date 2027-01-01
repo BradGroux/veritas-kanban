@@ -21,6 +21,10 @@ use tokio::{
 };
 
 type Local<T> = Result<T, ()>;
+enum LaunchFailure {
+    NotStarted,
+    Unknown,
+}
 const FLAGS: [&str; 5] = ["--shell", "--cwd", "--json", "--session", "--focus"];
 const WAIT: Duration = Duration::from_secs(3);
 
@@ -70,8 +74,11 @@ impl Host {
         self.ready.load(std::sync::atomic::Ordering::Acquire)
     }
 
-    async fn cli(&self, args: &[&str], terminal: bool) -> Local<Vec<u8>> {
-        let _permit = self.commands.try_acquire().map_err(|_| ())?;
+    async fn cli(&self, args: &[&str], terminal: bool) -> Result<Vec<u8>, LaunchFailure> {
+        let _permit = self
+            .commands
+            .try_acquire()
+            .map_err(|_| LaunchFailure::NotStarted)?;
         let binary = self.binary.clone();
         let pin = self.pin.clone();
         tokio::task::spawn_blocking(move || {
@@ -96,10 +103,11 @@ impl Host {
                 .ok_or(())
         })
         .await
-        .map_err(|_| ())??;
+        .map_err(|_| LaunchFailure::NotStarted)?
+        .map_err(|_| LaunchFailure::NotStarted)?;
         let mut cmd = Process::new(&self.binary);
         if terminal {
-            own_socket(&self.terminal, false)?;
+            own_socket(&self.terminal, false).map_err(|_| LaunchFailure::NotStarted)?;
             cmd.arg("-S")
                 .arg(format!("unix://{}", self.terminal.display()))
                 .arg("--autostart=false");
@@ -129,7 +137,7 @@ impl Host {
             "/usr/bin/git", "--no-replace-objects", "-c", "core.fsmonitor=false",
             "rev-parse", "--show-toplevel", "HEAD", "--abbrev-ref", "HEAD",
         ]);
-        let state = command(&mut cmd, 8192).await?;
+        let state = command(&mut cmd, 8192).await.map_err(|_| ())?;
         if state != format!("{}\n{}\nHEAD\n", self.worktree.display(), self.revision).as_bytes() {
             return Err(());
         }
@@ -147,7 +155,8 @@ impl Host {
         let terminal = format!("session:{terminal}");
         let bytes = self
             .cli(&["session", "inspect", &terminal, "--json"], true)
-            .await?;
+            .await
+            .map_err(|_| ())?;
         let report: Value = serde_json::from_slice(&bytes).map_err(|_| ())?;
         let windows = report["windows"].as_array().ok_or(())?;
         if report["session_id"] != terminal
@@ -163,7 +172,7 @@ impl Host {
         Ok(())
     }
 
-    async fn open(&self, terminal: Uuid, attempt: Uuid) -> Local<(Uuid, Uuid)> {
+    async fn open(&self, terminal: Uuid, attempt: Uuid) -> Result<(Uuid, Uuid), LaunchFailure> {
         let terminal = format!("session:{terminal}");
         let result = self
             .cli(
@@ -176,30 +185,35 @@ impl Host {
                     "--shell=none",
                     "--json",
                     "--cwd",
-                    self.worktree.to_str().ok_or(())?,
+                    self.worktree.to_str().ok_or(LaunchFailure::NotStarted)?,
                     "VERITAS",
                     "--",
-                    self.viewer.to_str().ok_or(())?,
+                    self.viewer.to_str().ok_or(LaunchFailure::NotStarted)?,
                     "rex-viewer",
-                    self.relay.to_str().ok_or(())?,
+                    self.relay.to_str().ok_or(LaunchFailure::NotStarted)?,
                     &attempt.to_string(),
                 ],
                 true,
             )
             .await?;
-        let data: Value = serde_json::from_slice(&result).map_err(|_| ())?;
+        let data: Value = serde_json::from_slice(&result).map_err(|_| LaunchFailure::Unknown)?;
         let blocks = data["block_ids"]
             .as_array()
             .filter(|items| items.len() == 1)
-            .ok_or(())?;
+            .ok_or(LaunchFailure::Unknown)?;
         Ok((
-            id(data["window_id"].as_str().ok_or(())?, "window:").map_err(|_| ())?,
-            id(blocks[0].as_str().ok_or(())?, "block:").map_err(|_| ())?,
+            id(
+                data["window_id"].as_str().ok_or(LaunchFailure::Unknown)?,
+                "window:",
+            )
+            .map_err(|_| LaunchFailure::Unknown)?,
+            id(blocks[0].as_str().ok_or(LaunchFailure::Unknown)?, "block:")
+                .map_err(|_| LaunchFailure::Unknown)?,
         ))
     }
 }
 
-async fn command(cmd: &mut Process, max: u64) -> Local<Vec<u8>> {
+async fn command(cmd: &mut Process, max: u64) -> Result<Vec<u8>, LaunchFailure> {
     let mut child = cmd
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
@@ -210,8 +224,8 @@ async fn command(cmd: &mut Process, max: u64) -> Local<Vec<u8>> {
         .stdout(Stdio::piped())
         .kill_on_drop(true)
         .spawn()
-        .map_err(|_| ())?;
-    let stdout = child.stdout.take().ok_or(())?;
+        .map_err(|_| LaunchFailure::NotStarted)?;
+    let stdout = child.stdout.take().ok_or(LaunchFailure::Unknown)?;
     timeout(WAIT, async {
         let mut bytes = Vec::new();
         stdout
@@ -225,7 +239,8 @@ async fn command(cmd: &mut Process, max: u64) -> Local<Vec<u8>> {
         Ok(bytes)
     })
     .await
-    .map_err(|_| ())?
+    .map_err(|_| LaunchFailure::Unknown)?
+    .map_err(|_| LaunchFailure::Unknown)
 }
 
 fn uid() -> u32 {
@@ -504,6 +519,7 @@ pub(super) async fn browser(
     terminal: Uuid,
     expected: Option<(Uuid, Uuid)>,
 ) -> Reply {
+    let port = port(preview).ok_or(MISSING_VIEW)?;
     let digest = host.checkout().await.map_err(|_| UNAVAILABLE_VIEW)?;
     let checkout = digest_hex(digest);
     let opening = matches!(cmd.action, Action::Open);
@@ -538,14 +554,19 @@ pub(super) async fn browser(
         RexOperation::Read
     })
     .await?;
-    let Some(port) = port(preview) else {
-        return Err(MISSING_VIEW);
-    };
-    if opening && view.pane.is_none() {
-        let (window, block) = host
-            .open(terminal, view.attempt)
-            .await
-            .map_err(|_| UNAVAILABLE_VIEW)?;
+    if opening {
+        if view.pane.is_none() && view.opened.is_none() {
+            let (window, block) = match host.open(terminal, view.attempt).await {
+                Ok(pane) => pane,
+                Err(LaunchFailure::NotStarted) => {
+                    db(RexOperation::ReleaseUnstarted).await?;
+                    return Err(UNAVAILABLE_VIEW);
+                }
+                Err(LaunchFailure::Unknown) => return Err(UNAVAILABLE_VIEW),
+            };
+            view = db(RexOperation::RecordOpened(window, block)).await?;
+        }
+        let (window, block) = view.pane.or(view.opened).ok_or(UNAVAILABLE_VIEW)?;
         host.inspect(terminal, Some((window, block)))
             .await
             .map_err(|_| UNAVAILABLE_VIEW)?;
@@ -553,11 +574,6 @@ pub(super) async fn browser(
             return Err(UNAVAILABLE_VIEW);
         }
         view = db(RexOperation::Confirm(window, block)).await?;
-    } else if opening {
-        host.inspect(terminal, view.pane)
-            .await
-            .map_err(|_| UNAVAILABLE_VIEW)?;
-        view = db(RexOperation::Read).await?;
     }
     if expected.is_some() && expected != view.pane {
         return Err(UNAVAILABLE_VIEW);

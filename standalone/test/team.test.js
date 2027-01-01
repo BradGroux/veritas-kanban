@@ -296,13 +296,16 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await a.click('[data-a="removeMember:1"]');
   await a.click("dialog .danger");
   await b.waitForSelector(".gate");
-  const sql = new DatabaseSync(pathJoin(server.dir, "veritas.sqlite"), {
+  const native = process.env.VERITAS_TEST_NATIVE;
+  const sql = new DatabaseSync(pathJoin(server.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"), {
     readOnly: true,
   });
   try {
     const records = sql
       .prepare(
-        "SELECT actor,action,target FROM audit WHERE action IN ('role','remove') ORDER BY rowid",
+        native
+          ? "SELECT actor,action,target FROM preview_identity_audit WHERE action IN ('role','remove') ORDER BY seq"
+          : "SELECT actor,action,target FROM audit WHERE action IN ('role','remove') ORDER BY rowid",
       )
       .all();
     assert.deepEqual(

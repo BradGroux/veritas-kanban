@@ -288,8 +288,10 @@ pub(super) fn validate_completion(
         .flat_map(|board| rows(&board["tasks"]))
         .filter_map(|task| Some((id(&task["id"])?, task)))
         .collect();
+    let decisions = decisions::Decisions::new(old, board);
     for task in tasks(board)? {
         let before = id(&task["id"]).and_then(|id| prior.get(&id)).copied();
+        decisions.check(before, task, people, actor)?;
         if task["s"] != 3 || before.is_some_and(|before| before["s"] == 3) {
             continue;
         }
@@ -308,49 +310,10 @@ pub(super) fn validate_completion(
         {
             return Err(invalid("Deliver the pending items in Results first."));
         }
-        let assigned = before
-            .and_then(|row| number(&row["reviewer"], 0, MAX_SAFE))
-            .or_else(|| number(&task["reviewer"], 0, MAX_SAFE));
         if task["gate"]["approval"] == true && task["owner"] == task["reviewer"] {
             return Err(invalid(
                 "An editor must assign an active reviewer other than the owner.",
             ));
-        }
-        if before.is_some_and(|row| row["s"] == 2)
-            || assigned.is_some()
-            || task["gate"]["approval"] == true
-        {
-            let who = assigned.or_else(|| {
-                (task["gate"]["approval"] != true
-                    && people
-                        .iter()
-                        .filter(|person| person.role != "removed")
-                        .count()
-                        == 1)
-                    .then_some(0)
-            });
-            let allowed = who == Some(actor)
-                && usize::try_from(actor)
-                    .ok()
-                    .and_then(|slot| people.get(slot))
-                    .is_some_and(|person| assignments::eligible(&person.role, "reviewer"));
-            let previous = before.map_or(0, |row| rows(&row["events"]).len());
-            let approval = rows(&task["events"]).get(previous..).is_some_and(|events| {
-                events.iter().any(|event| {
-                    event[0] == actor
-                        && event[3] == "decision"
-                        && event[1].as_str().is_some_and(|label| {
-                            label == "Approved" || label.starts_with("Approved ·")
-                        })
-                })
-            });
-            if !allowed
-                || before.is_none_or(|row| row["s"] != 2)
-                || !approval
-                || task["decision"] != "Approved"
-            {
-                return Err(invalid("Review the work before completing it."));
-            }
         }
     }
     Ok(())

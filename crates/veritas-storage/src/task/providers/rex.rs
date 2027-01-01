@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS native_rex_views (
 
 const UNAVAILABLE: Error =
     Error::Conflict("Viewer unavailable. Check the Rex session and current attempt.");
+// Keep the existing private pane row and archive exclusion. Older readers
+// reject a tagged ID, and only a confirmed (plain UUID) pair reaches a viewer.
+const OPENED: &str = "opened:";
 
 pub struct RexView {
     pub attempt: Uuid,
@@ -20,6 +23,7 @@ pub struct RexView {
     pub terminal: Uuid,
     pub checkout: String,
     pub pane: Option<(Uuid, Uuid)>,
+    pub opened: Option<(Uuid, Uuid)>,
     pub status: String,
 }
 
@@ -81,10 +85,20 @@ fn read(tx: &rusqlite::Transaction<'_>, attempt: Uuid, now: i64) -> Result<RexVi
     let (workspace, actor, browser, task, thread, terminal, checkout, window, block, status) = row;
     let actor = read_uuid(actor)?;
     check_task(tx, actor, read_uuid(thread)?, task)?;
-    let pane = window
-        .zip(block)
-        .map(|(window, block)| -> Result<_> { Ok((read_uuid(window)?, read_uuid(block)?)) })
-        .transpose()?;
+    let (pane, opened) = match (window, block) {
+        (None, None) => (None, None),
+        (Some(window), Some(block)) => {
+            match (window.strip_prefix(OPENED), block.strip_prefix(OPENED)) {
+                (Some(window), Some(block)) => (
+                    None,
+                    Some((read_uuid(window.to_owned())?, read_uuid(block.to_owned())?)),
+                ),
+                (None, None) => (Some((read_uuid(window)?, read_uuid(block)?)), None),
+                _ => return Err(crate::Error::InvalidIdentity.into()),
+            }
+        }
+        _ => return Err(crate::Error::InvalidIdentity.into()),
+    };
     Ok(RexView {
         attempt,
         workspace: read_uuid(workspace)?,
@@ -94,13 +108,16 @@ fn read(tx: &rusqlite::Transaction<'_>, attempt: Uuid, now: i64) -> Result<RexVi
         terminal: read_uuid(terminal)?,
         checkout,
         pane,
+        opened,
         status: monitor_status(tx, &attempt.to_string(), status)?,
     })
 }
 
 pub enum RexOperation {
     Reserve,
+    RecordOpened(Uuid, Uuid),
     Confirm(Uuid, Uuid),
+    ReleaseUnstarted,
     Read,
 }
 
@@ -141,15 +158,37 @@ impl Store {
             return Err(UNAVAILABLE);
         }
         match operation {
-            RexOperation::Reserve if !reserved && view.pane.is_none() => return Err(UNAVAILABLE),
-            RexOperation::Confirm(window, block) => {
+            RexOperation::Reserve if !reserved && view.pane.is_none() && view.opened.is_none() => {
+                return Err(UNAVAILABLE);
+            }
+            RexOperation::RecordOpened(window, block) => {
                 if tx.execute(
                     "UPDATE native_rex_views SET window=?1,block=?2 WHERE attempt=?3 AND window IS NULL",
-                    params![window.to_string(),block.to_string(),attempt],
+                    params![format!("{OPENED}{window}"),format!("{OPENED}{block}"),attempt],
                 )? != 1 {
                     return Err(UNAVAILABLE);
                 }
+                view.opened = Some((window, block));
+            }
+            RexOperation::Confirm(window, block) if view.pane != Some((window, block)) => {
+                if view.opened != Some((window, block)) {
+                    return Err(UNAVAILABLE);
+                }
+                tx.execute(
+                    "UPDATE native_rex_views SET window=?1,block=?2 WHERE attempt=?3",
+                    params![window.to_string(), block.to_string(), attempt],
+                )?;
+                view.opened = None;
                 view.pane = Some((window, block));
+            }
+            RexOperation::ReleaseUnstarted => {
+                let removed = tx.execute(
+                    "DELETE FROM native_rex_views WHERE attempt=?1 AND window IS NULL",
+                    [&attempt],
+                )?;
+                if removed != 1 {
+                    return Err(UNAVAILABLE);
+                }
             }
             _ => {}
         }

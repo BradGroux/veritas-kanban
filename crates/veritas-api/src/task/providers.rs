@@ -451,14 +451,12 @@ fn configured_endpoint(prefix: &str) -> Option<loopback::Endpoint> {
     let model =
         std::env::var(format!("VERITAS_{prefix}_NAME")).unwrap_or_else(|_| "local".to_owned());
     let endpoint = loopback::Endpoint::parse(&url, &model).ok()?;
-    if prefix == "TEAM_MODEL" {
-        match std::env::var("VERITAS_TEAM_MODEL_TOKEN") {
-            Ok(token) => return endpoint.with_bearer(token).ok(),
-            Err(std::env::VarError::NotUnicode(_)) => return None,
-            Err(std::env::VarError::NotPresent) => {}
-        }
+    match std::env::var(format!("VERITAS_{prefix}_TOKEN")) {
+        Ok(token) if prefix == "TEAM_MODEL" => endpoint.with_bearer(token).ok(),
+        Ok(token) => endpoint.with_local_bearer(token).ok(),
+        Err(std::env::VarError::NotUnicode(_)) => None,
+        Err(std::env::VarError::NotPresent) => Some(endpoint),
     }
-    Some(endpoint)
 }
 
 pub(super) fn routes() -> Router<Preview> {
@@ -1365,6 +1363,24 @@ pub(super) async fn provider_db<T: Send + 'static>(
 #[cfg(test)]
 mod reply_only_tests {
     use super::*;
+
+    #[test]
+    fn local_bearer_routes_keep_their_names_and_stay_out_of_team_configuration() {
+        let endpoint = || {
+            loopback::Endpoint::parse("http://127.0.0.1:12345/fixture", "fictional")
+                .unwrap()
+                .with_local_bearer("fictional-token".to_owned())
+                .unwrap()
+        };
+        let mut service = Service::configured(false, "", 20);
+        service.personal = Some(endpoint());
+        service.harness = Some(endpoint());
+        assert_eq!(service.engines(false), ["Veritas", "My harness"]);
+        assert!(service.engines(true).is_empty());
+        assert!(service.backend(true, "Veritas").is_none());
+        assert!(service.backend(true, "My harness").is_none());
+        assert!(service.workspace_endpoint(true).is_none());
+    }
 
     #[test]
     fn original_ticket_never_defaults_explicit_review_fields() {

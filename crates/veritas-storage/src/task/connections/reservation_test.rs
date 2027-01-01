@@ -4,7 +4,7 @@ use std::{sync::Barrier, thread};
 
 const CALLER: &str = "External reference";
 
-fn fixture() -> (tempfile::TempDir, Store, Uuid, Owner, Owner) {
+pub(super) fn fixture() -> (tempfile::TempDir, Store, Uuid, Owner, Owner) {
     let directory = tempfile::tempdir().unwrap();
     let store = Store::open(directory.path()).unwrap();
     let workspace = store.preview_workspace().unwrap();
@@ -782,4 +782,390 @@ fn workspace_reconciliation_rejects_creation_in_the_wrong_project() {
     let moved = store.preview_state(owner.id).unwrap().shared.unwrap();
     assert_eq!(moved["tasks"][0]["p"], 0);
     reconcile(after + 1);
+}
+
+#[test]
+fn approve_and_start_never_records_a_decision_without_a_slot() {
+    let (_directory, store, workspace, owner, member) = fixture();
+    let now = 100;
+    let created = store
+        .create_review_reservation(
+            workspace,
+            &owner,
+            Policy {
+                approval: true,
+                max_requests: 4,
+                ..policy()
+            },
+            now,
+        )
+        .unwrap();
+    let scope = Scope {
+        workspace,
+        grant: id(&created, "grantId").unwrap(),
+        generation: created["generation"].as_i64().unwrap(),
+        caller: CALLER,
+        owner: &owner,
+    };
+    store
+        .control_review_reservation(&scope, Control::Resume, now)
+        .unwrap();
+    let first = store
+        .reserve_review(&scope, request("first", "Inventory"), 2, now)
+        .unwrap();
+    let waiting = store
+        .reserve_review(&scope, request("waiting", "Review price"), 2, now)
+        .unwrap();
+    let first_id = id(&first, "id").unwrap();
+    let waiting_id = id(&waiting, "id").unwrap();
+    let begin = |job, reason| {
+        store.advance_review_reservation(&scope, job, Transition::ApproveAndStart { reason }, now)
+    };
+    let decision = |job: Uuid| -> Option<Value> {
+        let db = store
+            .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+        db.query_row(
+            "SELECT decision FROM preview_connection_jobs WHERE id=?1",
+            [job.to_string()],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .unwrap()
+        .map(|value| serde_json::from_str(&value).unwrap())
+    };
+    let running = begin(first_id, "Open the first review").unwrap();
+    assert_eq!(running["status"], "running");
+    assert_eq!(
+        decision(first_id).unwrap()["reason"],
+        "Open the first review"
+    );
+    let denied = begin(waiting_id, "Try an occupied slot").unwrap_err();
+    assert_eq!(denied.to_string(), "Concurrent run limit reached.");
+    assert_eq!(
+        store
+            .review_reservation_status(&scope, waiting_id, now)
+            .unwrap(),
+        waiting
+    );
+    assert!(decision(waiting_id).is_none());
+
+    let first_attempt = id(&running, "attempt").unwrap();
+    let failed = store
+        .advance_review_reservation(
+            &scope,
+            first_id,
+            Transition::Finish {
+                attempt: first_attempt,
+                outcome: Outcome::Failed(""),
+            },
+            now + 1,
+        )
+        .unwrap();
+    assert_eq!(failed["status"], "failed");
+    assert!(failed["result"].is_null());
+    assert_eq!(
+        store
+            .reserve_review(&scope, request("first", "Inventory"), 3, now + 1)
+            .unwrap(),
+        failed
+    );
+    assert_eq!(
+        failed["cents"], 2,
+        "a retry preserves the originally reserved ceiling"
+    );
+
+    let barrier = Barrier::new(2);
+    let attempt = |reason| {
+        barrier.wait();
+        store.advance_review_reservation(
+            &scope,
+            waiting_id,
+            Transition::ApproveAndStart { reason },
+            now + 2,
+        )
+    };
+    let (a, b) = thread::scope(|threads| {
+        let a = threads.spawn(|| attempt("Decision A"));
+        let b = threads.spawn(|| attempt("Decision B"));
+        (a.join().unwrap(), b.join().unwrap())
+    });
+    let (accepted, decision_reason, rejected) = match (a, b) {
+        (Ok(accepted), Err(rejected)) => (accepted, "Decision A", rejected),
+        (Err(rejected), Ok(accepted)) => (accepted, "Decision B", rejected),
+        _ => panic!("exactly one approval and execution lease must commit"),
+    };
+    assert_eq!(rejected.to_string(), "Owner decision required.");
+    assert_eq!(accepted["status"], "running");
+    assert_eq!(decision(waiting_id).unwrap()["reason"], decision_reason);
+    assert_eq!(accepted["fields"], json!({"title":"Review price"}));
+    assert!(
+        store
+            .advance_review_reservation(&scope, waiting_id, Transition::Cancel, now + 3)
+            .is_err()
+    );
+
+    let cancelled = store
+        .reserve_review(&scope, request("last", "Skip"), 1, now + 3)
+        .unwrap();
+    let last_id = id(&cancelled, "id").unwrap();
+    assert!(
+        store
+            .advance_review_reservation(
+                &Scope {
+                    owner: &member,
+                    ..scope
+                },
+                last_id,
+                Transition::Cancel,
+                now + 3,
+            )
+            .is_err()
+    );
+    let final_receipt = store
+        .advance_review_reservation(&scope, last_id, Transition::Cancel, now + 3)
+        .unwrap();
+    assert_eq!(final_receipt["status"], "cancelled");
+    assert_eq!(
+        store
+            .reserve_review(&scope, request("last", "Skip"), 1, now + 4)
+            .unwrap(),
+        final_receipt
+    );
+    let deliberately_new = store
+        .reserve_review(&scope, request("new-key", "Skip"), 0, now + 4)
+        .unwrap();
+    assert_eq!(deliberately_new["status"], "pending approval");
+    assert_ne!(deliberately_new["id"], final_receipt["id"]);
+}
+
+#[test]
+fn completion_is_bound_to_the_dispatch_browser_after_sign_out() {
+    let (_directory, store, workspace, owner, _) = fixture();
+    let now = 100;
+    let created = store
+        .create_review_reservation(workspace, &owner, policy(), now)
+        .unwrap();
+    let scope = Scope {
+        workspace,
+        grant: id(&created, "grantId").unwrap(),
+        generation: created["generation"].as_i64().unwrap(),
+        caller: CALLER,
+        owner: &owner,
+    };
+    store
+        .control_review_reservation(&scope, Control::Resume, now)
+        .unwrap();
+    let other = Owner {
+        id: owner.id,
+        session: "another-owner-browser".into(),
+    };
+    store
+        .preview_sign_in(other.id, &other.session, 5000)
+        .unwrap();
+    let peer = Scope {
+        owner: &other,
+        ..scope
+    };
+    let first = store
+        .reserve_review(&scope, request("first", "Inventory"), 2, now)
+        .unwrap();
+    let job = id(&first, "id").unwrap();
+    let started = store
+        .advance_review_reservation(&scope, job, Transition::Start, now)
+        .unwrap();
+    let finish = || Transition::Finish {
+        attempt: id(&started, "attempt").unwrap(),
+        outcome: Outcome::Succeeded("unverified-result"),
+    };
+    let denied = store
+        .advance_review_reservation(&peer, job, finish(), now + 1)
+        .unwrap_err();
+    assert_eq!(denied.to_string(), "Use the assigned attempt.");
+    let live = store
+        .review_reservation_status(&peer, job, now + 1)
+        .unwrap();
+    assert_eq!(live["status"], "running");
+    assert!(live.get("attempt").is_none() && live.get("leaseBrowser").is_none());
+
+    store.preview_logout(&owner.session).unwrap();
+    assert!(
+        store
+            .advance_review_reservation(&scope, job, finish(), now + 2)
+            .is_err()
+    );
+    assert!(
+        store
+            .advance_review_reservation(&peer, job, finish(), now + 2)
+            .is_err()
+    );
+    let deadline = started["deadline"].as_i64().unwrap();
+    let uncertain = store
+        .review_reservation_status(&peer, job, deadline)
+        .unwrap();
+    assert_eq!(uncertain["status"], "uncertain");
+    assert!(uncertain["result"].is_null());
+    let reconcile = |outcome| {
+        store.advance_review_reservation(&peer, job, Transition::Reconcile(outcome), deadline)
+    };
+    assert!(reconcile(Outcome::Failed("")).is_err());
+    let settled = reconcile(Outcome::Failed("review-no-effect")).unwrap();
+    assert_eq!(settled["status"], "failed");
+    assert_eq!(settled["result"], "review-no-effect");
+    assert_eq!(
+        store
+            .reserve_review(&peer, request("first", "Inventory"), 2, deadline)
+            .unwrap(),
+        settled
+    );
+}
+
+#[test]
+fn policy_changes_preserve_running_evidence_and_cancel_only_waiting_work_on_revoke() {
+    let (directory, store, workspace, owner, _) = fixture();
+    let now = 100;
+    let policy = || Policy {
+        approval: true,
+        max_requests: 3,
+        ..policy()
+    };
+    let create = || {
+        store
+            .create_review_reservation(workspace, &owner, policy(), now)
+            .unwrap()
+    };
+    let main = create();
+    let sibling = create();
+    let scope = Scope {
+        workspace,
+        grant: id(&main, "grantId").unwrap(),
+        generation: main["generation"].as_i64().unwrap(),
+        caller: CALLER,
+        owner: &owner,
+    };
+    let other = Scope {
+        grant: id(&sibling, "grantId").unwrap(),
+        ..scope
+    };
+    store
+        .control_review_reservation(&scope, Control::Resume, now)
+        .unwrap();
+    store
+        .control_review_reservation(&other, Control::Resume, now)
+        .unwrap();
+    let unrelated = store
+        .reserve_review(&other, request("same-key", "Sibling"), 0, now)
+        .unwrap();
+    let first = store
+        .reserve_review(&scope, request("same-key", "Inventory"), 2, now)
+        .unwrap();
+    let next = store
+        .reserve_review(&scope, request("next", "Next"), 2, now)
+        .unwrap();
+    let third = store
+        .reserve_review(&scope, request("third", "Third"), 1, now)
+        .unwrap();
+    let running = |receipt| id(receipt, "id").unwrap();
+    let first_id = running(&first);
+    let next_id = running(&next);
+    let third_id = running(&third);
+    let input = request("different", "Inventory");
+    let denied_requests = [
+        Request {
+            project: 1,
+            ..request("different", "Inventory")
+        },
+        Request {
+            edition: "2".into(),
+            ..request("different", "Inventory")
+        },
+        Request {
+            fields: BTreeMap::from([("private".into(), "Fixture".into())]),
+            ..input
+        },
+    ];
+    for rejected in denied_requests {
+        assert_eq!(
+            store
+                .reserve_review(&scope, rejected, 0, now)
+                .unwrap_err()
+                .to_string(),
+            "Review the project, edition, action and fields."
+        );
+    }
+
+    for job in [first_id, next_id] {
+        store
+            .advance_review_reservation(
+                &scope,
+                job,
+                Transition::Approve { reason: "Reviewed" },
+                now,
+            )
+            .unwrap();
+    }
+    store
+        .advance_review_reservation(&scope, first_id, Transition::Start, now)
+        .unwrap();
+    let all = |command| {
+        store
+            .preview_connection_owner(&owner, json!({"command":command}), now)
+            .unwrap()
+    };
+    assert_eq!(all("pauseAll")["active"], 1);
+    store
+        .control_review_reservation(&scope, Control::Pause, now)
+        .unwrap();
+    all("resumeAll");
+    assert!(
+        store
+            .advance_review_reservation(&scope, next_id, Transition::Start, now)
+            .is_err()
+    );
+    let phases = |store: &Store, scope| {
+        let read =
+            |job| store.review_reservation_status(scope, job, now).unwrap()["status"].clone();
+        [read(first_id), read(next_id), read(third_id)]
+    };
+    assert_eq!(
+        phases(&store, &scope),
+        ["uncertain", "queued", "pending approval"].map(Value::from)
+    );
+
+    store
+        .control_review_reservation(&scope, Control::Revoke, now)
+        .unwrap();
+    let reopened = Store::open(directory.path()).unwrap();
+    assert_eq!(
+        phases(&reopened, &scope),
+        ["uncertain", "cancelled", "cancelled"].map(Value::from)
+    );
+    assert_eq!(
+        reopened
+            .review_reservation_status(&other, id(&unrelated, "id").unwrap(), now)
+            .unwrap(),
+        unrelated
+    );
+    assert!(
+        reopened
+            .reserve_review(&scope, request("same-key", "Inventory"), 2, now)
+            .is_err()
+    );
+    assert!(
+        reopened
+            .advance_review_reservation(
+                &scope,
+                third_id,
+                Transition::ApproveAndStart { reason: "Too late" },
+                now,
+            )
+            .is_err()
+    );
+    let revoked = reopened
+        .control_review_reservation(&scope, Control::Resume, now)
+        .unwrap_err();
+    assert_eq!(revoked.to_string(), "Access was revoked.");
+    let expired = reopened
+        .reserve_review(&other, request("expired", "Sibling"), 0, 1000)
+        .unwrap_err();
+    assert_eq!(expired.to_string(), "Connection expired.");
 }

@@ -499,7 +499,8 @@ test('shared server preserves winning revision, rejects stale edits and binds re
     version: currentState.version,
   };
   const cli = (args, input='')=>{
-    const result=spawnSync(process.execPath,['vk.js',...args],{encoding:'utf8',timeout:5000,
+    const native=process.env.VERITAS_TEST_CLI;
+    const result=spawnSync(native || process.execPath,native ? args : ['vk.js',...args],{encoding:'utf8',timeout:5000,
       env:{PATH:process.env.PATH,PORT:new URL(s.url).port,VERITAS_LINK_SESSION:join(s.dir,'planning-cli')},
       input:typeof input==='string'?input:JSON.stringify(input)});
     assert.equal(result.status,0,result.stderr);

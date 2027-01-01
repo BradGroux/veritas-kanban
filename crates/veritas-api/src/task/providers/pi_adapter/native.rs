@@ -262,12 +262,10 @@ impl Native {
                         | Failure::Invalid
                         | Failure::MissingModel
                         | Failure::Unsupported
-                ) {
-                    if let Ok(mut ready) = self.ready.write()
-                        && ready.as_ref() == Some(&qualified)
-                    {
-                        *ready = None;
-                    }
+                ) && let Ok(mut ready) = self.ready.write()
+                    && ready.as_ref() == Some(&qualified)
+                {
+                    *ready = None;
                 }
                 return (failure.outcome(), None);
             }

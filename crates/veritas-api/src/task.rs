@@ -604,7 +604,11 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
             actor(&preview, hash).await?
         };
         if let Some(actor) = active {
-            let state = snapshot(&preview, actor.id, hash).await?;
+            let store = preview.store.clone();
+            let session = hash.to_owned();
+            let state =
+                database(move || store.preview_browser_state(actor.id, &session, now())).await?;
+            let photos = state.photos;
             let accounts: Vec<_> = state
                 .accounts
                 .iter()
@@ -628,6 +632,9 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Reply {
                 "engines": [], "personalChatConnection": false,
                 "workflowAgentModel": null, "googleChatConnection": false
             });
+            if !photos.is_empty() {
+                state["photos"] = Value::Object(photos);
+            }
             let extra = providers::provider_state(
                 &preview,
                 &actor,
@@ -736,9 +743,14 @@ async fn save(
     };
     let store = preview.store.clone();
     let local = !remote(&preview, &headers);
+    let configured_agents = if local && actor.role == "owner" {
+        preview.providers.engines(false)
+    } else {
+        Vec::new()
+    };
     let receipt = match tokio::task::spawn_blocking(move || {
         if local {
-            store.preview_local_save(actor.id, &hash, now(), save)
+            store.preview_local_save(actor.id, &hash, now(), save, configured_agents)
         } else {
             store.preview_save(actor.id, &hash, now(), save)
         }

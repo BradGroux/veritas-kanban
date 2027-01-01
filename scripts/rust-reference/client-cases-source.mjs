@@ -70,6 +70,7 @@ function inspect(info, root, evidence, visited) {
       if (value === '../store.js' || value === 'node:sqlite') tag(evidence, 'nodeStorage', info, node);
       if (value.endsWith('/sandbox-exec')) tag(evidence, 'macSandbox', info, node);
       if (value === 'playwright') tag(evidence, 'browser', info, node);
+      if (value === 'rehearse' && info.path.endsWith('/browser-work.test.js')) tag(evidence, 'browser', info, node);
       if (/^https?:\/\//.test(value) && !/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?=[:/]|$)/.test(value)) {
         tag(evidence, 'nonLoopbackLiteral', info, node);
       }

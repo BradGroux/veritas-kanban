@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { join } from 'node:path';
 import { start, credentials } from './support.js';
@@ -187,9 +187,67 @@ test('HTTP handlers, vk directory and documented routes agree', async () => {
       .sort(),
     routes.sort()
   );
+  const native = process.env.VERITAS_TEST_CLI;
+  if (native) {
+    const actual = execFileSync(native, ['api'], { encoding: 'utf8', timeout: 5000 });
+    assert.deepEqual(JSON.parse(actual), { operations, resources });
+  }
 });
 
 test('unsupported plan and review routes offer read-only recovery without a second request', async t => {
+  const native = process.env.VERITAS_TEST_CLI;
+  if (native) {
+    const { createServer } = await import('node:http');
+    const { mkdtemp, rm, writeFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const dir = await mkdtemp(join(tmpdir(), 'vk-unavailable-'));
+    const calls = [];
+    const server = createServer((req, res) => {
+      const chunks = [];
+      req.on('data', chunk => chunks.push(chunk));
+      req.on('end', () => {
+        calls.push([req.method, req.url, Buffer.concat(chunks).toString()]);
+        res.writeHead(405).end('Not available');
+      });
+    }).listen(0, '127.0.0.1');
+    t.after(async () => {
+      try {
+        await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    });
+    await once(server, 'listening');
+    const port = String(server.address().port);
+    const session = join(dir, 'session');
+    await writeFile(session, JSON.stringify({
+      origin: 'http://127.0.0.1:' + port, cookie: 'vk7=' + 'a'.repeat(43),
+      actor: crypto.randomUUID(), workspace: crypto.randomUUID(),
+    }), { mode: 0o600, flag: 'wx' });
+    const request = (route, body) => new Promise((resolve, reject) => {
+      const child = execFile(native, ['api', route, '--stdin'], {
+        env: { PORT: port, VERITAS_LINK_SESSION: session }, timeout: 5000,
+      }, (error, stdout, stderr) => {
+        if (error?.code !== 1) reject(error ?? Error('Expected unavailable operation'));
+        else resolve({ stdout, stderr });
+      });
+      child.stdin.end(JSON.stringify(body));
+    });
+    const probes = [
+      ['workspace', { action: 'preview-plan' }, 'Plan'],
+      ['workspace', { action: 'apply-plan' }, 'Plan'],
+      ['workspace', { action: 'undo-plan' }, 'Plan'],
+      ['reviews', { command: 'submit' }, 'Results'],
+    ];
+    for (const [route, body, view] of probes) {
+      const { stdout, stderr } = await request(route, body);
+      assert.equal(stdout, '');
+      assert.match(stderr, new RegExp(`Open the task in ${view}`));
+    }
+    assert.deepEqual(calls.map(([method, route, body]) => [method, route, JSON.parse(body)]),
+      probes.map(([route, body]) => ['POST', '/api/' + route, body]));
+    return;
+  }
   const { request } = await import('../link-client.js');
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (_, options) => {

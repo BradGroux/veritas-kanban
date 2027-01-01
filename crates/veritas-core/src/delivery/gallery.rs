@@ -78,6 +78,14 @@ fn entries(history: &[Value], project: &Value, collection: &Value) -> BTreeMap<i
     active
 }
 
+/// Resolve a gallery slot only while it is the active entry for its task.
+pub fn active_gallery_entry(board: &Value, slot: usize) -> Option<&Value> {
+    let history = board["gallery"].as_array()?;
+    let row = history.get(slot)?;
+    let task = number(&row["task"])?;
+    (entries(history, &row["project"], &row["collection"]).get(&task) == Some(&slot)).then_some(row)
+}
+
 /// Validate the persisted entry without replaying historical authorization.
 pub fn valid_entry(entry: &Value) -> bool {
     let fields = [
