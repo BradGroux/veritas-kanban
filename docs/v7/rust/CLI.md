@@ -1,6 +1,6 @@
 # Use the native command line in a disposable workspace
 
-This is the [RS16](https://github.com/BradGroux/veritas-kanban/issues/2623) preview. Keep existing hosts and their data intact. Build the [native preview](NATIVE.md) and use an absolute path to the resulting `vk`. Use a separate terminal for the client. Choose a new directory for each test.
+This guide covers the [RS16](https://github.com/BradGroux/veritas-kanban/issues/2623) command line. 7.0 is on hold. Keep existing hosts and their data intact. Build the [native server](NATIVE.md) and use an absolute path to the resulting `vk`. Use a separate terminal for the client. Choose a new directory for each test.
 
 ```sh
 export VK="$PWD/target/debug/vk"
@@ -8,7 +8,7 @@ umask 077
 export VERITAS_DATA="$(mktemp -d)"
 export PORT=7030
 export VERITAS_LINK_SESSION="$VERITAS_DATA/client"
-"$VK" serve --task-preview --data "$VERITAS_DATA" --port "$PORT"
+"$VK" serve --data "$VERITAS_DATA" --port "$PORT"
 ```
 
 In the second terminal, set the same variables to the existing paths and port. Create the first account through the local browser. Pipe a password from a private source into `"$VK" login USER`. Check `"$VK" status`, `"$VK" diagnostics` and `"$VK" list`. Run `"$VK" logout` before deleting the test workspace. Never share the session, password, setup or recovery response, backup, API payload or private report.
@@ -41,8 +41,8 @@ Replace `node workspace.js` with `vk operator`. The same arguments work directly
 | `plan-team DIRECTORY HOST NAME USER`, `enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID` | Review the plan before enrollment. Preserve the workspace ID and protect the recovery key file. |
 | `node server.js reset USER` | Use `vk operator reset USER`. Read the key file path from the private JSON result. |
 | `node server.js check-tailnet` | Use `vk operator check-tailnet`. Read the diagnostic text. Check connectivity separately. |
-| `node server.js` | Use the explicit preview command above. Plain `vk serve` starts the limited foundation service. Use the printed port when choosing `--port 0`. |
-| `node server.js --container` | The [Linux preview image](../../../packaging/native/RUNTIME.md) runs `vk serve --task-preview --container --data /data/workspace`. Publish only on host loopback. Use `vk health` inside the container for a silent local status and version check. Keep the previous image and volume isolated until both architectures pass [RS19](https://github.com/BradGroux/veritas-kanban/issues/2626). |
+| `node server.js` | Use `vk serve`. It starts the app, first-owner setup and the API. Use the printed port when choosing `--port 0`. |
+| `node server.js --container` | The [Linux image](../../../packaging/native/RUNTIME.md) runs `vk serve --container --data /data/workspace`. Publish only on host loopback. Use `vk health` inside the container for a silent local status and version check. Keep the previous image and volume isolated until both architectures pass [RS19](https://github.com/BradGroux/veritas-kanban/issues/2626). |
 
 Successful processes exit 0. A blocked rollback review exits 2. HTTP client conflicts exit 3. Other command failures exit 1. A successful diagnostics command can report an unavailable server. Use `status` for health. Treat any unexpected exit during a write as an unknown outcome.
 
@@ -62,7 +62,7 @@ From the checkout, run `node scripts/rust-reference/queue-cli.mjs "$PWD/target/d
 
 ## Settings and limits
 
-- Explicit server `--data` and `--port` win over `VERITAS_DATA` and `PORT`. Defaults are `.data` under the working directory and 7030. The preview requires explicit `--data`. Set `VERITAS_SAVE_MIB` from 8 through 64. Remove `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` and `VERITAS_AUTH_LOCALHOST_BYPASS` before startup.
+- Explicit server `--data` and `--port` win over `VERITAS_DATA` and `PORT`. Defaults are `.data` under the working directory and 7030. Pass `--data` or set `VERITAS_DATA` so the same workspace opens from any directory. Set `VERITAS_SAVE_MIB` from 8 through 64. Remove `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` and `VERITAS_AUTH_LOCALHOST_BYPASS` before startup.
 - `VERITAS_TEAM_HOST` selects an enrolled private host and takes precedence over loopback in the client. Protect `VERITAS_LINK_SESSION` with owner-only permissions. The client refuses links, redirects and inherited proxies. Its request timeout is ten seconds. Use `VERITAS_REVIEWERS` for the review registry and `VERITAS_GIT_REPOSITORIES` for local Git evidence.
 - [Model settings](../../../crates/veritas-api/src/task/providers/README.md) cover the URL and NAME suffixes of `VERITAS_MODEL`, `VERITAS_HARNESS` and `VERITAS_TEAM_MODEL`, plus `VERITAS_TEAM_MODEL_EXTRA_MODELS` and `VERITAS_TEAM_MODEL_MONTHLY_REQUESTS`. Only explicitly enabled loopback endpoints work. The managed route accepts a host-only bearer token through `VERITAS_TEAM_MODEL_TOKEN`. These custom endpoints cannot use remote URLs. Workflows need their own `VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS` allowance.
 - [Personal API keys](../../../crates/veritas-api/src/task/providers/README.md#personal-api-keys-on-a-team) use separate opt-ins for OpenAI and Gemini. Enable them only on a trusted private team host. A submitted request can incur charges.

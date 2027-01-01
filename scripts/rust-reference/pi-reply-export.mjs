@@ -35,7 +35,7 @@ function git(path, ...args) {
 }
 
 async function start(dir, worktree, revision, pin) {
-  const child = spawn(binary, ['serve', '--task-preview', '--data', join(dir, 'data'), '--port', '0'], {
+  const child = spawn(binary, ['serve', '--data', join(dir, 'data'), '--port', '0'], {
     env: {
       PATH: '/usr/bin:/bin', HOME: dir, TMPDIR: join(dir, 'scratch'),
       VERITAS_NATIVE_PI: '1', VERITAS_NATIVE_PI_EXECUTABLE: executable, VERITAS_NATIVE_PI_SHA256: pin,

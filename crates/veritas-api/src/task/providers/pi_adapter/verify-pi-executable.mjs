@@ -22,7 +22,7 @@ const children = new Set();
 const identity = {};
 
 async function start(pin, model = 'fixture-native-pi', runtime = executable, worktree = null) {
-  const child = spawn(binary, ['serve', '--task-preview', '--data', data, '--port', '0'], {
+  const child = spawn(binary, ['serve', '--data', data, '--port', '0'], {
     env: {
       PATH: '/usr/bin:/bin',
       TMPDIR: scratch,

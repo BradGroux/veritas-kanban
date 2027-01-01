@@ -61,6 +61,38 @@ def check_health(port):
         connection.close()
 
 
+def request(port, method, path, body=None):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    headers = {"Origin": f"http://127.0.0.1:{port}", "Content-Type": "application/json"}
+    try:
+        connection.request(method, path, json.dumps(body) if body else None, headers)
+        response = connection.getresponse()
+        return response.status, response.read(2 * 1024 * 1024)
+    finally:
+        connection.close()
+
+
+def check_product(port):
+    """Plain `vk serve` must deliver the app, first-owner setup and API."""
+    for path in ("/", "/personal/"):
+        status, body = request(port, "GET", path)
+        require(status == 200 and b"<html" in body.lower(), f"GET {path} did not return the app")
+    status, body = request(port, "GET", "/api/state")
+    state = json.loads(body)
+    require(status == 200 and state.get("login") is True and state.get("setup") is True,
+            "GET /api/state did not offer first-owner setup")
+    owner = {"username": "smoke-owner", "name": "Smoke Owner",
+             "password": "Fictional native smoke phrase 41"}
+    status, _ = request(port, "POST", "/api/setup", owner)
+    require(200 <= status < 300, "first-owner setup did not succeed")
+    status, _ = request(port, "POST", "/api/setup", owner)
+    require(400 <= status < 500, "a second owner setup was accepted")
+    status, body = request(port, "GET", "/api/state")
+    state = json.loads(body)
+    require(status == 200 and state.get("login") is True and not state.get("setup")
+            and "accounts" not in state, "signed-out state still offered setup or exposed accounts")
+
+
 def group_exists(group):
     # Starting a fresh session keeps the service and any inherited children in
     # a process group that cannot include the test runner or the user's shell.
@@ -104,6 +136,7 @@ def serve(binary, cwd, env, stop_signal, *, precedence=False):
         try:
             port = startup_port(process.stdout)
             check_health(port)
+            check_product(port)
             require(data.is_dir(), "serve did not initialize the --data directory")
             require(not ignored.exists(), "serve used VERITAS_DATA despite the --data flag")
             start = time.monotonic()
@@ -116,7 +149,7 @@ def serve(binary, cwd, env, stop_signal, *, precedence=False):
             check_listener_closed(port)
         finally:
             cleanup_process(process)
-    print(f"PASS serve, /health and {stop_signal.name} on a disposable loopback port")
+    print(f"PASS serve, app, first owner, API and {stop_signal.name} on a disposable loopback port")
 
 
 def run(binary, args, cwd, env):

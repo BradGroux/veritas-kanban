@@ -61,7 +61,7 @@ async fn health(State(store): State<Store>) -> (StatusCode, Json<Value>) {
     }
 }
 
-/// Serve the native HTTP router on a loopback listener.
+/// Serve the application and its API on a loopback listener.
 ///
 /// When shutdown resolves, the listener stops accepting and gives active
 /// connections up to three seconds to drain. Expiry returns `TimedOut`.
@@ -69,7 +69,6 @@ pub async fn serve(
     listener: TcpListener,
     store: Store,
     save_limit: SaveLimit,
-    task_preview: bool,
     team_origin: Option<String>,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> io::Result<()> {
@@ -80,17 +79,13 @@ pub async fn serve(
         ));
     }
 
-    let app = if task_preview {
-        let origin = format!("http://{}", listener.local_addr()?);
-        preview_router(store, save_limit, origin, team_origin)
-            .layer(axum::middleware::from_fn(assets::headers))
-    } else {
-        router(store, save_limit)
-    };
+    let origin = format!("http://{}", listener.local_addr()?);
+    let app = product_router(store, save_limit, origin, team_origin)
+        .layer(axum::middleware::from_fn(assets::headers));
     serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await
 }
 
-/// Serve the Linux container preview. Publish the container port only on host loopback.
+/// Serve inside a Linux container. Publish the container port only on host loopback.
 pub async fn serve_container(
     listener: TcpListener,
     store: Store,
@@ -101,12 +96,12 @@ pub async fn serve_container(
     if !cfg!(target_os = "linux") || address.ip() != Ipv4Addr::UNSPECIFIED {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "Container preview requires a Linux IPv4 container listener.",
+            "Container mode requires a Linux IPv4 container listener.",
         ));
     }
     let port = address.port();
     let origin = format!("http://127.0.0.1:{port}");
-    let app = preview_router(store, save_limit, origin, None)
+    let app = product_router(store, save_limit, origin, None)
         .layer(axum::middleware::from_fn_with_state(
             [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
             container_authority,
@@ -157,20 +152,20 @@ async fn container_authority(
     next.run(request).await
 }
 
-fn preview_router(
+fn product_router(
     store: Store,
     save_limit: SaveLimit,
     origin: String,
     team_origin: Option<String>,
 ) -> Router {
-    let preview = router(store.clone(), save_limit).merge(task::router(
+    let product = router(store.clone(), save_limit).merge(task::router(
         store,
         origin,
         save_limit.bytes(),
         team_origin,
     ));
     // Run the layer after the inner router sets method-specific headers.
-    Router::new().fallback_service(preview)
+    Router::new().fallback_service(product)
 }
 
 async fn serve_router(

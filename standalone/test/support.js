@@ -24,7 +24,7 @@ export async function start(extra = {}) {
   let port = 0;
   let child;
   async function run() {
-    const args = native ? ["serve", "--task-preview", "--port", String(port), "--data", dir] : ["server.js"];
+    const args = native ? ["serve", "--port", String(port), "--data", dir] : ["server.js"];
     child = spawn(native || process.execPath, args, {
       env: {
         PATH: process.env.PATH,

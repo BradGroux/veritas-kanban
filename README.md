@@ -93,10 +93,10 @@ cargo build --locked -p veritas-cli
 target/debug/vk --version
 umask 077
 work=$(mktemp -d) &&
-  target/debug/vk serve --task-preview --data "$work" --port 7030
+  target/debug/vk serve --data "$work" --port 7030
 ```
 
-In a second terminal, run `curl --fail http://127.0.0.1:7030/health`. Expect `status` to be `ok` and `version` to be `7.0.0`. Open the preview only on this computer. If 7030 is busy, choose an unused port and use it in every link below. See the [native CLI guide](docs/v7/rust/CLI.md) for local operators. The [optional browser module](docs/v7/rust/PERSONAL-CORE.md) has a separate build step.
+In a second terminal, run `curl --fail http://127.0.0.1:7030/health`. Expect `status` to be `ok` and `version` to be `7.0.0`. Open the app only on this computer. If 7030 is busy, choose an unused port and use it in every link below. See the [native CLI guide](docs/v7/rust/CLI.md) for local operators. The [optional browser module](docs/v7/rust/PERSONAL-CORE.md) has a separate build step.
 
 1. Leave the server running and open [Personal board](http://127.0.0.1:7030/personal/). You can start without an account.
 2. Press **N** or click **New task**. Type **Verify checkout on Safari** and choose **Create task**. A title is enough.
@@ -251,7 +251,7 @@ npm start
 )
 ```
 
-Open [the reference server](http://127.0.0.1:7031) in a separate browser profile. See the [reference instructions](standalone/README.md#run-locally). Use the [native instructions](#start-the-web-app) for the Rust preview.
+Open [the reference server](http://127.0.0.1:7031) in a separate browser profile. See the [reference instructions](standalone/README.md#run-locally). Use the [native instructions](#start-the-web-app) for the Rust server.
 
 | Goal | Guide |
 | --- | --- |

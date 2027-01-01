@@ -1,5 +1,5 @@
 FROM scratch
-LABEL org.opencontainers.image.title="VERITAS native preview" \
+LABEL org.opencontainers.image.title="VERITAS" \
       org.opencontainers.image.source="https://github.com/BradGroux/veritas-kanban" \
       org.opencontainers.image.revision="@SOURCE_REVISION@" \
       org.opencontainers.image.licenses="MIT" \
@@ -15,4 +15,4 @@ EXPOSE 7030
 HEALTHCHECK --interval=10s --timeout=3s --start-period=3s --retries=3 \
   CMD ["/usr/local/bin/vk", "health"]
 ENTRYPOINT ["/usr/local/bin/vk"]
-CMD ["serve", "--task-preview", "--container", "--data", "/data/workspace"]
+CMD ["serve", "--container", "--data", "/data/workspace"]

@@ -12504,7 +12504,7 @@
   ],
   "scope": {
     "coverage": "Source inventory. A native mapping is not a parity decision. Local probes cover anonymous/default boundaries and a synthetic browser session. Authenticated operation variants, private HTTPS and configured external capabilities remain open.",
-    "native": "Rust task preview. Only /health is exposed by the default serve command.",
+    "native": "VERITAS 7 native server as started by vk serve.",
     "oldRouteModuleInventory": {
       "entries": 95,
       "scope": "6.4 source modules and dispositions",

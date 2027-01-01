@@ -40,7 +40,7 @@ async function fixture(binary, rustc, version, run, options = {}) {
     });
     const pin = await digest(executable);
     async function start(model = 'fixture-native-pi', directory = join(root, randomUUID()), existing) {
-      const child = spawn(binary, ['serve', '--task-preview', '--data', directory, '--port', '0'], {
+      const child = spawn(binary, ['serve', '--data', directory, '--port', '0'], {
         cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
         env: {
           PATH: '/usr/bin:/bin', HOME: root, TMPDIR: scratch, LC_ALL: 'C',

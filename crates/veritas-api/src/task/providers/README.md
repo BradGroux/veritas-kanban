@@ -1,6 +1,6 @@
 # Chat provider transport
 
-By default, the service starts with no configured provider. For local verification, the operator can set `VERITAS_SYNTHETIC_CHAT=1` on an isolated task preview. The picker shows the synthetic Veritas route on a personal workspace or a synthetic Workspace model on a team. The preview identifies the fixture before sending. The fixture never calls an external endpoint, reads a credential, executes a tool or writes a task.
+By default, the service starts with no configured provider. For local verification, the operator can set `VERITAS_SYNTHETIC_CHAT=1` on an isolated server. The picker shows the synthetic Veritas route on a personal workspace or a synthetic Workspace model on a team. The preview identifies the fixture before sending. The fixture never calls an external endpoint, reads a credential, executes a tool or writes a task.
 
 The browser first asks `/api/agent/controls` for the current provider preview. When the panel is closed, Send opens the preview before saving any provider turn. Launch requires the current settings and provider revisions, including for a local task sent to My harness. The server binds the request to its browser session, workspace, conversation, selected provider generation and task. The stored signature also binds the messages. Chat replies go back to the same browser session for review. Saving or approving a task still uses the board or coding workflow and its own current revision checks.
 

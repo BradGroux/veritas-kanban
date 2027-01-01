@@ -65,7 +65,7 @@ export async function workspaceFixture(root, tag, binary) {
   };
   async function start({ teamMode = true, hostname = host, demo = false, checklist = undefined, harness = undefined } = {}) {
     const command = binary ?? process.execPath;
-    const args = binary ? ['serve', '--task-preview', '--data', dir, '--port', port] : ['server.js'];
+    const args = binary ? ['serve', '--data', dir, '--port', port] : ['server.js'];
     child = spawn(command, args, {
       cwd: binary ? root : standalone,
       env: {

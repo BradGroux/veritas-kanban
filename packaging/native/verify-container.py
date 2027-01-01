@@ -58,7 +58,7 @@ def health(port):
         except OSError:
             pass
         time.sleep(0.2)
-    raise AssertionError("Preview did not become healthy.")
+    raise AssertionError("The container did not become healthy.")
 
 
 def sha256(path):
@@ -293,7 +293,7 @@ def verify(args):
                  "--tmpfs=/tmp:rw,noexec,nosuid,nodev,mode=1777",
                  "-v", f"{project}_workspace:/data", "-e", f"PORT={port}",
                  "-p", f"127.0.0.1:{port}:{port}", env["VERITAS_NATIVE_IMAGE"],
-                 "serve", "--task-preview", "--container", "--data", "/data/restored"], env)
+                 "serve", "--container", "--data", "/data/restored"], env)
             health(port)
             runtime["restoredOldLoginStatus"] = request(port, "/api/login", payload=OWNER)[0]
             assert runtime["restoredOldLoginStatus"] == 403
@@ -320,7 +320,7 @@ def verify(args):
         runtime["disposableVolumeRemoved"] = not volumes.stdout.strip()
         record[1](runtime)
 
-    print("PASS Node-free preview, authority, nonroot runtime, persistence, shutdown and restore")
+    print("PASS Node-free server, authority, nonroot runtime, persistence, shutdown and restore")
     if args.update_image:
         print("PASS replacement image mounted the same workspace")
 

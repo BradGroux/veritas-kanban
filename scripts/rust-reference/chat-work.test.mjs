@@ -182,7 +182,7 @@ test('a competing title edit blocks Chat confirmation', async (t) => {
 });
 
 async function startManagedHost(t, data, settings) {
-  const child = spawn(process.env.VERITAS_TEST_NATIVE, ['serve', '--task-preview', '--port', '0', '--data', data], {
+  const child = spawn(process.env.VERITAS_TEST_NATIVE, ['serve', '--port', '0', '--data', data], {
     env: { PATH: '', ...settings }, stdio: ['ignore', 'pipe', 'inherit'],
   });
   const closed = once(child, 'close');

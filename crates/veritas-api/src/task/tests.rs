@@ -54,7 +54,6 @@ async fn preview_binds_writes_to_origin_workspace_and_signed_in_actor() {
         listener,
         store,
         veritas_core::SaveLimit::DEFAULT,
-        true,
         None,
         std::future::pending(),
     ));

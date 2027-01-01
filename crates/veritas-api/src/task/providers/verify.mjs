@@ -44,7 +44,7 @@ function callTeam(url, path, data, headers) {
 }
 
 async function start(environment, { data = directory, identity = account, host } = {}) {
-  const process = spawn(binary, ['serve', '--task-preview', '--data', data, '--port', '0'], {
+  const process = spawn(binary, ['serve', '--data', data, '--port', '0'], {
     env: { PATH: '/usr/bin:/bin', ...environment, ...(host ? { VERITAS_TEAM_HOST: host } : {}) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

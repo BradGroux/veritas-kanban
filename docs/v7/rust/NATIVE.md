@@ -2,7 +2,7 @@
 
 See the [command migration guide](CLI.md) for native scripts, environment settings and remaining limits.
 
-[RS01](https://github.com/BradGroux/veritas-kanban/issues/2608) provides an isolated service for contributors. The first command below starts the storage health check. For a working board, use the [task preview](#compare-a-task-edit-in-chrome) or the [quick start](../../../README.md#quick-start). Keep the [reference application](../../../standalone/README.md) available for comparison. Never point the development service at a real workspace.
+[RS01](https://github.com/BradGroux/veritas-kanban/issues/2608) provides the native service. `vk serve` starts the app, first-owner setup and the API. For a guided first task, use the [quick start](../../../README.md#quick-start). Keep the [reference application](../../../standalone/README.md) available for comparison. Never point the development service at a real workspace.
 
 ## Build and start
 
@@ -22,7 +22,7 @@ From another terminal run `curl --fail http://127.0.0.1:7030/health`. Expect sta
 | Port | `--port`, then `PORT`, then 7030. Use 0 to request a free port and read the bound address from stdout. Only the IPv4 loopback interface is used. |
 | Data | `--data`, then `VERITAS_DATA`, then `.data` relative to the working directory. Use an owner-controlled location. |
 | Save limit | `VERITAS_SAVE_MIB` accepts 8 through 64, default 8. The configured allowance applies to authenticated board saves and workspace writes. Other requests retain their own limits. See [request limits](#check-request-limits). |
-| Host and credentials | The task preview accepts `VERITAS_TEAM_HOST` only for a matching enrolled team. Nonempty `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` or `VERITAS_AUTH_LOCALHOST_BYPASS` stop startup. |
+| Host and credentials | The server accepts `VERITAS_TEAM_HOST` only for a matching enrolled team. Nonempty `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` or `VERITAS_AUTH_LOCALHOST_BYPASS` stop startup. |
 
 Flags override the corresponding environment setting. Unknown flags, repeated options, invalid values and legacy authentication settings fail before storage initialization. Configuration errors omit the supplied values. SIGINT and SIGTERM close the listener and allow three seconds for requests to drain. The runtime permits one more second for shutdown. A timed-out drain exits with an error.
 
@@ -49,7 +49,7 @@ The workspace uses the [MIT license](../../../LICENSE). Inspect all resolved pac
 
 ## Compare a task edit in Chrome
 
-[RS02](https://github.com/BradGroux/veritas-kanban/issues/2609) adds an opt-in loopback preview. Use disposable data only. Pass `--task-preview` and an explicit `--data` directory. Omitting the preview flag keeps the health-only service. The [build script](../../../crates/veritas-api/build.rs) embeds the shared browser files with native changes for offline retries, Chat, Pi, Library and accessibility. The [Personal module](PERSONAL-CORE.md) is optional for source builds. The comparison needs local Chrome and the [reference dependencies](../../../standalone/README.md) because it also starts the reference service.
+[RS02](https://github.com/BradGroux/veritas-kanban/issues/2609) adds the browser app and task API on loopback. Use disposable data only. Pass `--data` to choose the directory. Earlier builds needed a preview flag for the app. That flag is gone, so remove it from saved commands. The [build script](../../../crates/veritas-api/build.rs) embeds the shared browser files with native changes for offline retries, Chat, Pi, Library and accessibility. The [Personal module](PERSONAL-CORE.md) is optional for source builds. The comparison needs local Chrome and the [reference dependencies](../../../standalone/README.md) because it also starts the reference service.
 
 ```sh
 cargo build --locked -p veritas-cli
@@ -103,11 +103,11 @@ export VERITAS_DATA="$(mktemp -d)/studio"
 target/debug/vk plan-team "$VERITAS_DATA" machine.example.ts.net Studio samlee
 ```
 
-Check the directory, host, name and username. Planning reserves a stable workspace and future owner without creating an account. Repeat the same command after an interruption. The task preview refuses to start an unfinished plan. Substitute the returned workspace ID for `WORKSPACE_ID` when confirming.
+Check the directory, host, name and username. Planning reserves a stable workspace and future owner without creating an account. Repeat the same command after an interruption. The server refuses to start an unfinished plan. Substitute the returned workspace ID for `WORKSPACE_ID` when confirming.
 
 ```sh
 target/debug/vk enroll-team "$VERITAS_DATA" machine.example.ts.net Studio samlee WORKSPACE_ID
-target/debug/vk serve --task-preview --data "$VERITAS_DATA" --port 7031
+target/debug/vk serve --data "$VERITAS_DATA" --port 7031
 ```
 
 The enrollment record describes an empty workspace. It cannot restore user data. Confirmation commits one owner and an audit event before creating the private key file. Only the first successful operator receives the key path. Use **Forgot password** on loopback with the reserved username and file contents. Keep the replacement recovery key offline and remove the spent file. If publication of the local file fails after commit, repeat the same confirmation to inspect status. Stop the service and run `target/debug/vk reset samlee` with the same data directory to rotate credentials. Never send a key in an argument, issue or report.
@@ -129,7 +129,7 @@ The older-copy rehearsal uses the current identity and audit record to invalidat
 
 ## Compare board work and collaboration
 
-[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences to the task preview. Use disposable data. The first preview start upgrades older native copies to schema 7 after saving the original database. Keep the original file with its matching binary. Never downgrade an upgraded file in place.
+[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences. Use disposable data. The first preview start upgrades older native copies to schema 7 after saving the original database. Keep the original file with its matching binary. Never downgrade an upgraded file in place.
 
 The existing browser and typed commands share the same revision, private version and mutation receipts. Board saves preserve omitted fields for older clients. A valid date must exist on the calendar. The task owner and reviewer are workspace members. Neither assignment enrolls a worker. Room messages have their own sequence. Live frames include the latest chat sequence once the first message exists. Session settings store coarse browser and platform labels.
 
@@ -285,7 +285,7 @@ Local agent profiles and owner controls belong to the installation. A portable r
 
 A native team archive preserves explicit managed model approvals. If a team archive has no approval record, the restored team starts with no approved models. Ask an owner or admin to review the configured models in Settings before enabling them. To preserve approved model IDs from a standalone team, use the stopped-source option in the [migration guide](MIGRATION.md#preserve-managed-model-approvals).
 
-The task preview checks daily backups on startup and every 15 minutes. Once the workspace has an owner, the first check of a UTC day writes or verifies that day's copy. The server retains seven dated copies under `automatic-backups`. The owner's verification action checks the current copy again. A damaged file stays in place and the check reports an error.
+The server checks daily backups on startup and every 15 minutes. Once the workspace has an owner, the first check of a UTC day writes or verifies that day's copy. The server retains seven dated copies under `automatic-backups`. The owner's verification action checks the current copy again. A damaged file stays in place and the check reports an error.
 
 Run `node scripts/rust-reference/recovery.mjs "$PWD/target/debug/vk"` to create two test accounts, compare automatic and manual backups, verify without the source directory, race two restores to one new destination and recover the owner. The test checks that prior access fails and that the original migration receipt survives. The storage fixtures separately inject a full destination and compare both editions after a later source write.
 
