@@ -146,3 +146,26 @@ python3 -B packaging/native/verify-container.py "$context" "$image" "$wasm_diges
 ```
 
 Copy the printed observation fields into that target’s record. Preserve the exact `checkedAt`, `artifactSha256`, `environmentSha256` and `container` values. Set the matching proof result’s `containerSha256` to the receipt hash in `container.sha256`. The verifier compares the image, installed executable, served module, restart, backup and restored task. Run the update rehearsal separately. The synthetic tests in `scripts/rust-release/test_oci.py` check the verifier alone.
+
+### Reopen the previous container after a native trial
+
+For [#2367](https://github.com/BradGroux/veritas-kanban/pull/2367), keep the pinned Node 24 image available until the old runtime is retired. Use the same disposable local Docker context and native image as above. Build the reference from the frozen checkout in a new temporary directory. The build needs access to the pinned base image and locked dependencies. Use a unique tag and keep the image ID in the private record.
+
+```sh
+(
+  set -eu
+  ref=12a54909d7841ff91eff2b616afe9abde95e8446
+  work=$(mktemp -d)
+  tag="vk-reference:$(basename "$work")"
+  git archive "$ref:standalone" > "$work/source.tar"
+  mkdir "$work/source"
+  tar -xf "$work/source.tar" -C "$work/source"
+  docker --context "$context" build --label "org.opencontainers.image.revision=$ref" \
+    -t "$tag" "$work/source"
+  trap 'docker --context "$context" image rm "$tag"' EXIT
+  python3 -B packaging/native/verify-container.py "$context" "$image" "$wasm_digest" \
+    --reference-image "$tag"
+)
+```
+
+Remove the temporary build directory and disposable profile after checking for retained data. The check keeps the old image offline on an independent volume while the native service runs. It reopens the original session and compares the workspace, revision and task, even when the trial fails. Preserve both errors if recovery also fails. This covers the return to untouched storage. Use [rollback review](../MIGRATION.md) to account for work accepted after cutover. Record this drill separately from the native image receipt.

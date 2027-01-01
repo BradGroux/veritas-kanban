@@ -312,12 +312,81 @@ def verify(args):
         print("PASS replacement image mounted the same workspace")
 
 
+REFERENCE = "12a54909d7841ff91eff2b616afe9abde95e8446"
+
+
+def reference_fallback(args):
+    """Keep the pre-cutover volume offline for the whole native trial."""
+    docker = ["docker", "--context", args.context]
+
+    def local(*parts, stdin=None):
+        return run([*docker, *parts], os.environ, stdin=stdin).stdout.strip()
+
+    endpoint = json.loads(local("context", "inspect", args.context))[0]["Endpoints"]["docker"]["Host"]
+    if not endpoint.startswith("unix://"):
+        raise SystemExit("Use a disposable local Docker context.")
+    reference, = json.loads(local("image", "inspect", args.reference_image))
+    if (reference["Config"].get("Labels") or {}).get("org.opencontainers.image.revision") != REFERENCE:
+        raise SystemExit("Use the frozen reference image with its full revision label.")
+    image = reference["Id"]
+    assert reference["Config"]["User"] == "node" and reference["Config"]["Cmd"] == ["node", "server.js", "--container"]
+    container = local("create", "--pull=never", "--network=none", "--read-only", "--init",
+                      "--cap-drop=ALL", "--security-opt=no-new-privileges:true", "--tmpfs=/tmp",
+                      "--mount=type=volume,destination=/data", "-e", "VERITAS_LINK_SESSION=/data/session",
+                      image)
+
+    def start():
+        local("start", container)
+        deadline = time.monotonic() + 35
+        while time.monotonic() < deadline:
+            info, = json.loads(local("inspect", container))
+            assert info["Image"] == image and info["State"]["Running"]
+            if info["State"]["Health"]["Status"] == "healthy":
+                mount, = [m for m in info["Mounts"] if m["Destination"] == "/data"]
+                assert mount["Type"] == "volume"
+                return mount["Name"]
+            time.sleep(0.5)
+        raise AssertionError("Reference service did not become healthy")
+
+    def cli(*parts, payload=None):
+        return json.loads(local("exec", "-i", container, "node", "vk.js", *parts,
+                                stdin=json.dumps(payload) if payload is not None else ""))
+
+    def write(command, **values):
+        version = cli("list")
+        payload = {field: version[field] for field in ("workspace", "revision", "version")}
+        cli(command, payload={**payload, "mutation": str(uuid4()), **values})
+
+    try:
+        volume = start()
+        cli("api", "setup", "--stdin", payload=OWNER)
+        write("initialize", project="Previous installation")
+        title = f"Keep the original task {uuid4()}"
+        write("create", project=0, title=title)
+        before, task = cli("list"), cli("show", "1")
+        assert task["title"] == title
+        local("stop", "--time=6", container)
+        assert local("inspect", "--format", "{{.State.Status}}", container) == "exited"
+        # Recovery matters most when the trial fails. Preserve that failure too.
+        try:
+            verify(args)
+        finally:
+            assert start() == volume
+            assert cli("list") == before and cli("show", "1") == task, "Reference data changed"
+            local("stop", "--time=6", container)
+    finally:
+        local("rm", "-f", "--volumes", container)
+    assert volume not in local("volume", "ls", "--quiet").splitlines()
+    print(f"PASS reference rollback {REFERENCE} {image} with original session, workspace, revision and task")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("context", help="Explicit disposable local Docker context")
     parser.add_argument("image", help="Locally built candidate image")
     parser.add_argument("wasm_sha256", help="Personal module hash from manifest.json")
     parser.add_argument("--update-image", help="A second local image for the update rehearsal")
+    parser.add_argument("--reference-image", help="Reopen the frozen Node image on its own volume after the trial")
     parser.add_argument("--compose", help="Optional standalone Docker Compose command")
     parser.add_argument("--receipt", type=Path, help="Write a new digest-bound OCI runtime receipt")
     parser.add_argument("--evidence-root", type=Path, help="Local candidate evidence directory")
@@ -336,7 +405,12 @@ def main():
         parser.error("Capture same-image RS19.2 lifecycle independently from the update rehearsal.")
     if args.context in ("default", "colima", "desktop-linux"):
         parser.error("Choose a separate disposable Docker context.")
-    verify(args)
+    if args.reference_image:
+        if not __debug__ or args.receipt:
+            parser.error("Run fallback separately with assertions enabled and without a candidate receipt.")
+        reference_fallback(args)
+    else:
+        verify(args)
 
 
 if __name__ == "__main__":
