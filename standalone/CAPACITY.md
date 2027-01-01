@@ -88,10 +88,13 @@ From the repository root, run the reference and native measurements separately. 
       "$evidence/$workload-node.jsonl" "$evidence/$workload-rust.jsonl" \
       > "$evidence/$workload-comparison.json"
   done
+  node scripts/rust-reference/compare-scale.mjs \
+    "$evidence/scale-node.jsonl" "$evidence/scale-rust.jsonl" \
+    > "$evidence/scale-comparison.json"
 )
 ```
 
-On macOS or Linux, the team and planning drivers preserve raw timings in observation order. They record the checkout revision, working tree status and executable hashes. Each comparison checks the machine description, tiers, effect counts and budgets. It recalculates percentiles before rounding and records both input hashes. Confirm the physical machine and power settings separately. Keep the scale logs for separate review.
+On macOS or Linux, the team and planning drivers preserve raw timings in observation order. They record the checkout revision, working tree status and executable hashes. Each comparison checks the machine description, tiers, effect counts and budgets. It recalculates percentiles before rounding and records both input hashes. Confirm the physical machine and power settings separately. Keep both scale logs with the comparison. A full comparison requires clean checkouts at the same revision and matching host and Node driver details. It verifies task recovery, message replay, raw timings and worker effects. If a host refuses a larger board without changing its revision, the report marks that size unsupported. Review every refusal before drawing conclusions about supported loads.
 
 The drivers record their own CPU time. They sample the resident memory of the driver and its descendants and the CPU time of live child processes every 250 ms. The process list excludes command arguments. Samples can miss short processes and brief peaks. Shared pages can count toward several processes. Sampling adds overhead. Keep the same settings for both engines.
 
@@ -99,7 +102,7 @@ The native enrollment rehearsal closes the command's output pipe before the resu
 
 The scale driver isolates board size, concurrent HTTP reads under a single principal and worker demand. It samples process CPU time and resident memory, measures contention during a controlled write lock, kills the service, reopens the workspace and checks every task and the replayed message. A rejected size remains unsupported. An unexpected failure blocks the run. The separate team test uses distinct accounts and live connections.
 
-For 1, 5, 10 and 25 workers, the driver starts independent native processes and verifies every attempt and output. It separately queues requests through the workspace API. Two simultaneous leases and 32 pending jobs are the workspace limits. At the largest tier, the next submission must fail. Compare the event sequence, durable result and one successful attempt per job after restart. This measures local synthetic work only. Record provider timings separately.
+For 1, 5, 10 and 25 workers, the driver starts independent native processes and verifies every attempt and output. It separately queues requests through the workspace API. Two simultaneous leases and 32 pending jobs are the workspace limits. At the largest tier, the next submission must fail. Check the event sequence and durable result for every job after restart. The interrupted native job with a known effect ends in reconciliation. Only the unstarted lease runs again. The reference uses a simulated expiry and separate grants, so compare the normal workload separately from each recovery check. This measures local synthetic work only. Record provider timings separately.
 
 For a development check, append `--fixture-check` to each driver and the comparison command before redirecting output. This checks one tier per workload. Its timings are ineligible for qualification. A release needs every tier, the full ten-minute connection runs, restore-only checks and the remaining [release plan](../docs/v7/rust/PLAN.md#local-verification-and-capacity).
 

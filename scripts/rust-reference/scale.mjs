@@ -14,6 +14,7 @@ import { activeWorkerProcesses, nativeWorkerDemand, referenceWorkerDemand, worke
 const binary = process.argv[2] === '--reference' ? null : process.argv[2];
 assert.ok(binary === null || isAbsolute(binary));
 const smoke = process.argv[3] === '--fixture-check';
+assert.equal(process.argv.length, smoke ? 4 : 3, 'Unexpected scale option');
 const now = () => performance.now();
 const print = (value) => console.log(JSON.stringify(value));
 const root = await mkdtemp(join(os.tmpdir(), 'vk-scale-'));
@@ -95,7 +96,9 @@ async function measure(label, tasks, clients, workers) {
     metrics.saveStatus = response.status;
     if (response.status !== 200) {
       assert.ok([400, 413, 422].includes(response.status));
-      assert.equal((await call('state')).revision, revision);
+      const recovered = (await call('state')).revision;
+      assert.equal(recovered, revision);
+      metrics.refusal = { original: revision, recovered };
       metrics.unsupported = 'Board refused. Original revision retained.';
       return;
     }
@@ -170,6 +173,7 @@ async function measure(label, tasks, clients, workers) {
       db.close();
     }
     metrics.recovered = tasks;
+    metrics.replay = { original: acknowledged, recovered: restored.revision, messages: 1 };
   } catch (e) {
     metrics.failure = e.code || e.name;
     throw e;
@@ -186,12 +190,14 @@ async function workerTier(n) {
 }
 
 try {
+  const driverSha256 = createHash('sha256').update(await readFile(process.execPath)).digest('hex');
   print({
     fixtureOnly: smoke,
     engine: binary ? 'native' : 'reference',
-    sha256: createHash('sha256')
-      .update(await readFile(binary ?? process.execPath))
-      .digest('hex'),
+    platform: os.platform(),
+    clean: !execFileSync('git', ['status', '--porcelain', '--untracked-files=normal']).length,
+    driverSha256,
+    sha256: binary ? createHash('sha256').update(await readFile(binary)).digest('hex') : driverSha256,
     revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
     node: process.version,
     os: os.release(),
