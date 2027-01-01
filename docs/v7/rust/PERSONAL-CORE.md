@@ -41,4 +41,10 @@ node scripts/rust-reference/personal-rules.mjs /path/to/optional/vk
 node scripts/rust-reference/personal-core-incompatibility.mjs /path/to/optional/vk
 ```
 
+## Recover from loss of local storage
+
+Run `node scripts/rust-reference/personal-storage-loss.mjs /path/to/vk` in Chrome and repeat with `--webkit`. The fixture disconnects two disposable profiles in turn. It downloads a full backup in a second tab and deletes the Personal IndexedDB database while keeping the cached app. The desktop case first aborts a save with a simulated quota error. The phone case removes storage before the next edit.
+
+Check that keyboard focus reaches **Download my copy** and the partial copy includes the newer draft. The fresh board must reject that copy for restore. Restoring the full backup through Settings must recover the saved task, earlier draft and history under a new workspace ID. See [personal recovery](../../../standalone/README.md#recover-a-personal-board) for user instructions.
+
 Playwright WebKit is a browser engine check. Installed Safari, assistive technology, operating system eviction and the two signed Mac distributions require their own evidence.

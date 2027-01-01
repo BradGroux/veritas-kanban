@@ -340,19 +340,35 @@ async function flush() {
       warning.onclose = () => warning.remove();
       warning.innerHTML =
         '<h2>Changes not saved</h2><p></p><div class="wrap"><button class="border">Download my copy</button><button>Reload</button></div>';
-      warning.querySelector("p").textContent = error.message;
+      const storageClosed = browserBoard?.storageClosed;
+      const message = warning.querySelector("p");
+      message.textContent = browserBoard && error.name === "QuotaExceededError"
+        ? "Browser storage is full. Free space without clearing this site’s data, then retry."
+        : error.message;
       const [download, reload] = warning.querySelectorAll("button");
       download.onclick = () => exportCopy(queued);
       reload.onclick = () => {
         queued = null;
         location.reload();
       };
-      if (!error.status || error.status >= 500) {
+      const explainClosure = () => {
+        message.textContent = storageClosed.reason.message + " “Download my copy” saves a partial copy for reference only.";
+      };
+      if (storageClosed?.aborted) explainClosure();
+      else if (!error.status || error.status >= 500) {
         const retry = document.createElement("button");
         retry.textContent = "Retry";
         retry.className = "primary";
         const reconnect=()=>{if(warning.isConnected) retry.click()};
-        if(!error.status && !entry.inbox){
+        if (storageClosed) {
+          const stopRetry = () => {
+            explainClosure();
+            if (document.activeElement === retry) download.focus();
+            retry.remove();
+          };
+          storageClosed.addEventListener("abort", stopRetry, { once: true });
+          warning.addEventListener("close", () => storageClosed.removeEventListener("abort", stopRetry));
+        } else if (!error.status && !entry.inbox) {
           if(!navigator.onLine)warning.querySelector("p").textContent="Offline. Keep this tab open to retry when you reconnect.";
           window.addEventListener("online",reconnect,{once:true});
         }
@@ -366,6 +382,13 @@ async function flush() {
       }
       document.body.append(warning);
       openReview(warning);
+      if (storageClosed) {
+        message.id = "personal-save-explanation";
+        warning.setAttribute("aria-labelledby", "personal-save-heading");
+        warning.querySelector("h1").id = "personal-save-heading";
+        warning.setAttribute("aria-describedby", message.id);
+        if (storageClosed.aborted) download.focus();
+      }
       if (review) compareConflict(warning, review);
       break;
     }
@@ -429,6 +452,7 @@ async function syncWorkspace({ savedControl } = {}) {
   } catch {
     if (
       ending ||
+      browserBoard?.storageClosed?.aborted ||
       refreshLifetime.signal.aborted ||
       document.querySelector(".refresh-notice")
     )
@@ -461,7 +485,7 @@ async function refresh(savedControl) {
     version = session.version;
   const sequence = ++refreshSequence;
   const state = await api("state", undefined, refreshLifetime.signal);
-  if (refreshLifetime.signal.aborted || sequence < latestResponse) return;
+  if (refreshLifetime.signal.aborted || browserBoard?.storageClosed?.aborted || sequence < latestResponse) return;
   latestResponse = sequence;
   document.querySelector(".refresh-notice")?.remove();
   document.querySelector("vk-diagnostics")?.drawStatus();
@@ -677,6 +701,18 @@ function trackUpdates() {
   }
   if (browserBoard) {
     browserBoard.channel.onmessage = sync;
+    const closed = browserBoard.storageClosed;
+    const showStorageLoss = () => {
+      if (ending) return;
+      document.querySelector(".refresh-notice")?.remove();
+      const notice = document.createElement("div");
+      notice.className = "wrap refresh-notice";
+      notice.setAttribute("role", "alert");
+      draftShelf.notices.append(notice);
+      notice.textContent = closed.reason.message;
+    };
+    if (closed.aborted) showStorageLoss();
+    else closed.addEventListener("abort", showStorageLoss, { once: true });
     const tick = async () => {
       if (
         !db.recurring?.length ||

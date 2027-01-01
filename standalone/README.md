@@ -134,6 +134,10 @@ The server uses .data by default. Settings → System downloads a partial person
 
 Version 1 stores the personal board and journal as JSON. Version 2 bundles recordings with the JSON. Restore recordings in a browser with Web Locks support. The 128 MiB limit applies to compact JSON. The backup can include an unfinished new task. Other unsaved forms, device preferences, retry receipts and the offline app cache stay on the old device. Restore creates a new workspace ID while preserving the owner and task IDs. If the file is incomplete, too large or rejected, keep the original profile intact. **Download my copy**, settings exports and server backups use different formats. For earlier versions follow the [6.4 migration guide](../docs/MIGRATION.md).
 
+If **Browser storage is full** appears, keep the tab open. Free space without clearing this site’s data, then choose **Retry**. Reconnecting to the network cannot free local storage.
+
+If **Personal storage closed** appears, copy unsaved edits before reloading. In **Changes not saved**, choose **Download my copy** to keep a private reference. This file cannot restore the board. If the board is missing after reload, restore your last checked personal backup on a fresh board and reapply newer edits from the reference copy. If the browser also removed the offline app, reopen the same address while connected first.
+
 ### Back up and recover a used workspace
 
 Run these commands from this application directory. Use the installation's VERITAS_DATA setting when the source is outside .data. Choose new paths for both the file and recovery directory. Keep backups private. They contain shared work, account identities, every member’s saved preferences, procedure drafts, private chats and workspace audit records. They can also contain private review replies, connection requests and recordings. Unsaved forms in browser storage stay on that device. Save or copy those edits before moving to another browser or server. Anyone who can read the file can read those contents.

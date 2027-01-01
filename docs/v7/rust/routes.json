@@ -11399,7 +11399,7 @@
       "reference": {
         "asset": "standalone/public/personal.js",
         "contentType": "text/javascript",
-        "sha256": "f920176a03873b943416c5e23f4400ecdc0d7facf876342fe234235a2818ea54",
+        "sha256": "ce99c2b76f9f96856a84c87c773e897c570e94502af15bcf24e2e5539ec10cfe",
         "source": "standalone/server.js:104"
       }
     },
@@ -11973,7 +11973,7 @@
       "reference": {
         "asset": "standalone/public/session.js",
         "contentType": "text/javascript",
-        "sha256": "e4782f510ccda21525dcbbf9b4408c517b6ca9455e6cecbc40c02c953a29b7f1",
+        "sha256": "951b5ddcb62186917a9861bc1953195ba83362a421b08f90a9e1c627fb7d2f7b",
         "source": "standalone/server.js:104"
       }
     },

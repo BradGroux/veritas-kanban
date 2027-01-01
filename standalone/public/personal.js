@@ -25,10 +25,17 @@ export async function openPersonal() {
     request.onerror = () => reject(request.error);
     request.onsuccess = () => resolve(request.result);
   });
+  // An upgrade request or a browser-forced close invalidates this handle.
+  // Never reconnect queued writes to a different board at the same origin.
+  const lifetime = new AbortController();
+  storage.onclose = storage.onversionchange = () => {
+    storage.close();
+    lifetime.abort(Error("Personal storage closed. Copy unsaved edits before reloading. If your board is missing, restore a personal backup in Settings → Backups."));
+  };
   await resumeRecordingCleanup(storage).catch(() => {}); // Retry on the next restore without blocking board access.
   const channel = new BroadcastChannel("veritas-personal");
-  storage.onversionchange = () => storage.close();
   async function api(path, update) {
+    lifetime.signal.throwIfAborted();
     if (
       ![
         "state",
@@ -337,5 +344,5 @@ export async function openPersonal() {
       },
     };
   }
-  return { api, channel, launchPreferences, ...recovery(storage, channel) };
+  return { api, channel, storageClosed: lifetime.signal, launchPreferences, ...recovery(storage, channel) };
 }
