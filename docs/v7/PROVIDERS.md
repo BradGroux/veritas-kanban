@@ -287,7 +287,18 @@ export VERITAS_PI_REVIEW="$(node -e 'console.log(JSON.stringify({
 }))' "$(git rev-parse HEAD)")"
 ```
 
-To rehearse with the standalone browser reference, run `cd standalone && node server.js` from that shell with disposable data. For a personal board in the Mac app, use the installation steps below instead.
+For the standalone browser reference, use the same shell. This command starts the server in a new private workspace and prints its location. Stop it with Control-C when finished.
+
+```sh
+(
+  cd standalone || exit 1
+  data=$(mktemp -d "${TMPDIR:-/tmp}/vk.XXXXXXXXXX") || exit 1
+  printf 'Test workspace %s\n' "$data"
+  VERITAS_DATA="$data" node server.js
+)
+```
+
+For a personal board in the Mac app, use the installation steps below.
 
 The local `.agents/skills` directory stops Pi from searching parent directories. Leave it empty in a fresh review checkout. If it is absent or linked elsewhere, VERITAS disables the review route.
 

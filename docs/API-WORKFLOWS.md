@@ -9,7 +9,7 @@ Use a disposable server while porting. Keep 6.4 installed, take a [verified back
 Run these examples in the same zsh shell with jq and the `uuidgen` utility. Inspect the project and type indices first. This example assumes project zero is active and exactly one type is named **Engineering**. It stops if that type is missing or ambiguous, the project is unavailable or the two reads disagree on the workspace or version. Save the request outside the repository. If you lose the response, replay the saved request with its original mutation ID.
 
 ```sh
-work=$(mktemp -d) || return 1
+work=$(mktemp -d "${TMPDIR:-/tmp}/vk.XXXXXXXXXX") || return 1
 (
   set -eo pipefail
   umask 077
@@ -45,7 +45,7 @@ Use this loopback example in a private terminal. It reads a password silently, k
   set -eo pipefail
   umask 077
   base=http://127.0.0.1:7030
-  dir=$(mktemp -d)
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/vk.XXXXXXXXXX")
   trap 'rm -rf -- "$dir"' EXIT
   IFS= read -rs 'secret?Workspace password: '
   printf '%s' "$secret" | jq -Rs '{username:"samlee", password:.}' |
@@ -119,7 +119,7 @@ Sign in as the owner of a local server in non-team mode. Start the server with `
 
 ```sh
 umask 077
-job=$(mktemp -d) || return 1
+job=$(mktemp -d "${TMPDIR:-/tmp}/vk.XXXXXXXXXX") || return 1
 (
 set -eo pipefail
 cd "$job"

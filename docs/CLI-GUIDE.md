@@ -13,7 +13,7 @@ export PATH="$PWD/target/debug:$PATH"
 vk --version
 vk --help
 umask 077
-vk_dir=$(mktemp -d) || return 1
+vk_dir=$(mktemp -d "${TMPDIR:-/tmp}/vk.XXXXXXXXXX") || return 1
 export VERITAS_LINK_SESSION="$vk_dir/session"
 IFS= read -rs 'vkpassword?Workspace password: '
 printf '%s' "$vkpassword" | vk login samlee

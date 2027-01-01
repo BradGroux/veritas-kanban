@@ -4,7 +4,8 @@ import { execFile, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { access, mkdir, readFile, stat, symlink } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { credentials, start } from '../../standalone/test/support.js';
 
@@ -92,10 +93,11 @@ try {
   );
   assert.equal(signedIn.includes(credentials.password), false);
   env.VERITAS_LINK_SESSION = signedIn.trim().split('\n').at(-1);
+  assert.equal(dirname(dirname(env.VERITAS_LINK_SESSION)), host.dir);
   assert.equal((await stat(env.VERITAS_LINK_SESSION)).mode & 0o777, 0o600);
   const create = page.split('## Create an engineering task')[1].split('```sh')[1].split('```')[0];
   const work = (await shell(create + '\nprint -r -- "$work"')).trim().split('\n').at(-1);
-  assert.ok(isAbsolute(work));
+  assert.equal(dirname(work), host.dir);
   env.work = work;
   await shell('vk create < "$work/create.json"');
   const tasks = JSON.parse(await shell('vk list')).data.tasks;
@@ -132,19 +134,44 @@ try {
   });
   assert.match(output.toString(), /Verify order pagination/);
   const job = (await shell(blocks[0] + '\nprint -r -- "$job"')).trim().split('\n').at(-1);
-  assert.ok(isAbsolute(job));
+  assert.equal(dirname(job), host.dir);
   assert.equal(calls.length, 0);
   env.job = job;
   let result = JSON.parse(await shell(blocks[1]));
-  for (let i = 0; i < 20 && result.status === 'running'; i++) {
-    result = JSON.parse(
-      await shell('sleep 0.05; vk api agent/status --stdin < "$job/pending.json"')
-    );
+  const ticket = JSON.parse(await readFile(join(job, 'pending.json'), 'utf8'));
+  for (let i = 0; ; i++) {
+    for (const key of ['queueId', 'attemptId', 'threadId']) {
+      assert.ok(ticket[key]);
+      assert.equal(result[key], ticket[key]);
+    }
+    if (result.status === 'completed') break;
+    assert.ok(i < 20 && ['running', 'queued'].includes(result.status));
+    const delay = result.status === 'queued' ? result.retryAfterMs : 50;
+    assert.ok(Number.isSafeInteger(delay) && delay > 0 && delay <= 5000);
+    await pause(delay);
+    result = JSON.parse(await shell('vk api agent/status --stdin < "$job/pending.json"'));
   }
-  assert.equal(result.status, 'completed');
+
   assert.match(JSON.stringify(result), /Fixture reply/);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].model, 'fixture');
+  const lookup = page.split('Example ID lookup')[1].split('```sh')[1].split('```')[0];
+  await assert.rejects(shell(lookup), /Resolve the source ID/);
+  // Project a post-import list locally. Existing tasks cannot acquire a legacy ID by editing.
+  const projected = (filter) => lookup.replace('vk list |', `vk list | jq '${filter}' |`);
+  const matched = '.data.tasks[0].legacyId = "task_example"';
+  assert.equal((await shell(projected(matched))).trim(), '1');
+  await assert.rejects(
+    shell(projected(matched + ' | .data.tasks += .data.tasks')),
+    /Resolve the source ID/
+  );
+  const monitor = page
+    .split('## Follow a local task attempt')[1]
+    .split('```sh')[1]
+    .split('```')[0]
+    .replace('CURRENT_REF', '0'.repeat(64))
+    .replace('SESSION_UUID', crypto.randomUUID());
+  await assert.rejects(shell(monitor), /Local viewer unavailable/);
   await shell('vk logout');
   await assert.rejects(access(env.VERITAS_LINK_SESSION), { code: 'ENOENT' });
   console.log(

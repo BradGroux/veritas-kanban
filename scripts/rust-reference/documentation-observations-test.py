@@ -7,6 +7,21 @@ import unittest
 rendered = runpy.run_path(str(Path(__file__).with_name("documentation-observations.py")))["rendered"]
 
 
+assign_checks = runpy.run_path(str(Path(__file__).with_name("documentation-ledger.py")))["assign_checks"]
+
+
+class ExampleScopeTests(unittest.TestCase):
+    def test_inline_fenced_and_html_examples(self):
+        for path, data in (("a.md", b"Try `vk list`."), ("a.md", b"  ~~~sh\nvk list\n~~~"),
+                           ("a.html", b"<CODE class='cli'>vk list</CODE>"),
+                           ("a.htm", b"<pre>vk list</pre>")):
+            with self.subTest(path=path, data=data):
+                args = (path, {"mode": "100644"})
+                self.assertIn("examples", assign_checks(*args, "Current", data))
+                self.assertNotIn("examples", assign_checks(*args, "Preserve historical record", data))
+                self.assertNotIn("examples", assign_checks(*args, "Current", b"Plain text"))
+
+
 class RenderedTests(unittest.TestCase):
     def setUp(self):
         self.ledger = {"rows": [

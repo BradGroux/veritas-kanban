@@ -221,7 +221,9 @@ def assign_checks(path, entry, disposition, file_data):
     if path.startswith("packaging/"):
         checks += ["package-reference"]
     if disposition != "Preserve historical record" and suffix in {".md", ".html", ".htm"}:
-        if re.search(r"(?m)^\s*[`~]{3,}", text(file_data)):
+        # Inline commands are just as actionable as fenced scripts. Include
+        # identifiers too so reviewers can record why execution is inapplicable.
+        if re.search(r"(?im)^\s*(?:`{3,}|~{3,})|`[^`]+`|<(?:pre|code)\b", text(file_data)):
             checks += ["examples"]
     return checks
 

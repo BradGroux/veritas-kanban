@@ -7,7 +7,12 @@ flowchart TD
   B -->|Saved| D[Check workspace, profile and address]
   D --> E[Clear filters and search by title]
   E --> F[Check Backlog and Archive]
-  B -->|Unsure| G[Keep the editor open and download a copy before retrying]
+  B -->|Unsure| G[Keep the editor open]
+  G --> H{Is Download my copy available?}
+  H -->|Yes| I[Choose Download my copy]
+  H -->|No| J[Copy the unsaved text somewhere private]
+  I --> K[Compare the current revision before retrying]
+  J --> K
 ```
 
 | Symptom | First check | Safe recovery |

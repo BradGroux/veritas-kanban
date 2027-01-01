@@ -156,7 +156,8 @@ erDiagram
 erDiagram
   SOURCE_TASK ||--o{ ATTACHMENT_METADATA : lists
   ATTACHMENT_METADATA ||..o| SOURCE_FILE : verified_copy
-  TARGET_TASK ||--o{ SOURCE_FILE : embeds
+  SOURCE_FILE ||..o| IMPORTED_FILE : selected_as
+  TARGET_TASK ||--o{ IMPORTED_FILE : embeds
   SOURCE_TASK ||..o| TARGET_TASK : legacyId
 ```
 

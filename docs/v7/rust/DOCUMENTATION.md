@@ -30,6 +30,8 @@ The findings above describe the planning revision. The preview now includes a na
 
 Use `python3 -B scripts/rust-reference/documentation-ledger.py --candidate HEAD` to compare the whole checkout at a pinned commit with the planning register. Retain the per-path hashes and classifications outside the source tree. Run `node --run check:public-docs` for the public contract and tracked links. The local [preview check](../../../scripts/rust-reference/documentation-preview.mjs) opens all seven HTML pages in Chrome at desktop and phone widths, checks keyboard focus and layout, and decodes the 27 media assets. The preview passed those checks, including 12 silent videos with written steps. These results cover local rendering and decoding. The candidate audit stays open for the final file inventory, clean installation instructions, external destinations, accessible playback and replacement captures on each applicable package.
 
+Check inline commands as well as fenced examples and HTML code blocks. Review each example in its documented environment. When a page contains only identifiers, record why execution does not apply. Keep the original commands in archived editions and check their historical context.
+
 ### Bind local observations to a revision
 
 Use a private directory outside this checkout. The first step lists every path and applicable check. The second records structural checks on JSON, CSV and YAML, preservation of each historical file, and earlier media observations only when the exact bytes match. Use Python 3.11 or newer and Ruby with YAML support. The preview uses the installed Chrome, FFmpeg and ffprobe. It checks all public HTML pages in `docs` and `site`. The request form and application HTML have their own Studio and client cases.
