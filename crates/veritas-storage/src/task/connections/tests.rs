@@ -100,6 +100,81 @@ fn task(id: i64, title: &str) -> Value {
 }
 
 #[test]
+fn deadline_and_grant_checks_skip_settled_connection_history() {
+    use rusqlite::StatementStatus;
+
+    let fixture = Fixture::new();
+    let grant = fixture.caller("project.summary", &["revision"], None).grant;
+    let other = fixture.caller("project.summary", &["revision"], None).grant;
+    let db = fixture
+        .store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+    // Start with the schema of an existing workspace, before the index upgrade.
+    db.execute_batch("DROP INDEX preview_connection_running_deadline")
+        .unwrap();
+    db.execute(
+        "WITH RECURSIVE rows(n) AS (
+             VALUES(1) UNION ALL SELECT n+1 FROM rows WHERE n<4096
+         )
+         INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
+         SELECT 'settled-'||n,CASE WHEN n%2=0 THEN ?1 ELSE ?2 END,n,x'01','1','succeeded',0,1,'{}' FROM rows",
+        params![grant.to_string(), other.to_string()],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
+         VALUES('due',?1,'due',x'01','1','running',0,8,'{}'),
+               ('future',?1,'future',x'01','1','running',0,9,'{}'),
+               ('unknown',?1,'unknown',x'01','1','uncertain',0,1,'{}'),
+               ('other-due',?2,'other-due',x'01','1','running',0,7,'{}'),
+               ('queued',?1,'queued',x'01','1','queued',0,1,'{}')",
+        params![grant.to_string(), other.to_string()],
+    )
+    .unwrap();
+    drop(db);
+
+    let store = Store::open(fixture.store.data_directory()).unwrap();
+    assert_eq!(store.preview_workspace().unwrap(), fixture.workspace);
+    let db = store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+
+    // Bound SQLite work units instead of relying on wall-clock speed.
+    let mut expiry = db.prepare(EXPIRE_RUNNING).unwrap();
+    assert_eq!(expiry.execute([8]).unwrap(), 2);
+    assert!(expiry.get_status(StatementStatus::VmStep) < 512);
+    let mut count = db.prepare(ACTIVE_FOR_GRANT).unwrap();
+    assert_eq!(
+        count
+            .query_row([grant.to_string()], |row| row.get::<_, i64>(0))
+            .unwrap(),
+        3
+    );
+    assert!(count.get_status(StatementStatus::VmStep) < 512);
+    assert_eq!(active(&db, Some(other)).unwrap(), 1);
+    assert_eq!(active(&db, None).unwrap(), 4);
+
+    for (job, expected) in [
+        ("due", "uncertain"),
+        ("future", "running"),
+        ("unknown", "uncertain"),
+        ("other-due", "uncertain"),
+        ("queued", "queued"),
+        ("settled-1", "succeeded"),
+    ] {
+        let status: String = db
+            .query_row(
+                "SELECT status FROM preview_connection_jobs WHERE id=?1",
+                [job],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(status, expected, "{job}");
+    }
+}
+
+#[test]
 fn receipt_replay_and_owner_approval_bind_one_board_mutation() {
     let fixture = Fixture::new();
     let caller = fixture.caller("task.create", &["revision", "title", "desc"], None);

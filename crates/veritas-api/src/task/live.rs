@@ -16,10 +16,11 @@ use tokio::sync::watch;
 use tokio::time::{self, Instant, MissedTickBehavior};
 use tungstenite::{Error, error::CapacityError};
 
-use super::{Actor, ApiError, Preview, actor, auth, snapshot, validate_request};
+use super::{Actor, ApiError, Preview, actor, auth, database, now, validate_request};
 pub(super) use presence::Presence;
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
+const CHAT_REFRESH_INTERVAL: Duration = Duration::from_millis(35);
 const PULSE_LIFETIME: Duration = Duration::from_secs(35);
 const SEND_LIMIT: Duration = Duration::from_secs(1);
 
@@ -178,6 +179,7 @@ async fn live(preview: Preview, mut socket: WebSocket, hash: String, actor: Acto
     let registration = preview.presence.register(&preview, &actor, &hash);
     let mut presence = preview.presence.subscribe();
     let mut commits = preview.commits.subscribe();
+    let mut chat_commits = preview.chat_commits.subscribe();
     let mut attempts = preview.attempts.subscribe();
     let mut attempt_generation = *attempts.borrow();
     let owner = actor.role == "owner";
@@ -195,6 +197,16 @@ async fn live(preview: Preview, mut socket: WebSocket, hash: String, actor: Acto
             tokio::select! {
                 _ = recheck.tick() => {}
                 _ = commits.changed() => { presence_after = Instant::now(); }
+                _ = chat_commits.changed() => {
+                    // Batch discussion notices. Board and access changes
+                    // wake the socket immediately and still recheck access.
+                    tokio::select! {
+                        biased;
+                        _ = commits.changed() => { presence_after = Instant::now(); }
+                        _ = time::sleep(CHAT_REFRESH_INTERVAL) => {}
+                    }
+                    chat_commits.borrow_and_update();
+                }
                 _ = attempts.changed(), if owner => {}
                 _ = presence.changed(), if pulse_at.is_some() => {}
                 message = socket.recv() => match message {
@@ -225,18 +237,22 @@ async fn live(preview: Preview, mut socket: WebSocket, hash: String, actor: Acto
 
         // Read the actor and revision in the same storage snapshot before
         // delivering anything. Pulse participants cannot outlive access.
-        let state = match snapshot(&preview, actor.id, &hash).await {
-            Ok(state) => state,
-            Err(error) if error.0 == StatusCode::UNAUTHORIZED => {
-                close(&mut socket, 4401, "Sign in again").await;
-                return;
-            }
-            Err(_) => {
-                close(&mut socket, 1011, "Cannot verify session").await;
-                return;
-            }
-        };
-        if state.actor.role != actor.role {
+        let store = preview.store.clone();
+        let session = hash.clone();
+        let actor_id = actor.id;
+        let state =
+            match database(move || store.preview_live_state(actor_id, &session, now())).await {
+                Ok(state) => state,
+                Err(error) if error.0 == StatusCode::UNAUTHORIZED => {
+                    close(&mut socket, 4401, "Sign in again").await;
+                    return;
+                }
+                Err(_) => {
+                    close(&mut socket, 1011, "Cannot verify session").await;
+                    return;
+                }
+            };
+        if state.role != actor.role {
             close(&mut socket, 4403, "Access changed").await;
             return;
         }

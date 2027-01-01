@@ -17,7 +17,7 @@ def number(value):
     return type(value) in (float, int) and math.isfinite(value) and value >= 0
 
 
-def validate(report, columns, rate, preflight):
+def validate(report, columns, rate, preflight, engine="Connection"):
     count = 12 if preflight else 600 * rate
     require(report["case"] == "connections" and report["preflight"] is preflight and
             type(report["rate"]) is int and report["rate"] == rate and
@@ -44,8 +44,18 @@ def validate(report, columns, rate, preflight):
             "Delivery precedes admission")
     budget = 2000 if rate <= 10 else None
     require(report["receiptBudgetMs"] == budget, "Changed receipt budget")
-    if not preflight and budget:
-        require(result["receipt"]["p95ms"] < budget, "Receipt budget exceeded")
+    if not preflight and budget is not None:
+        p95 = result["receipt"]["p95ms"]
+        require(p95 < budget, f"Receipt budget exceeded: {engine} at {rate}/s, p95 {p95} ms, limit < {budget} ms")
+    result.update(
+        elapsedMs=report["elapsed"],
+        loadOverrunMs=None if preflight else max(0, report["elapsed"] - report["seconds"] * 1000),
+        recoveryMs=report["recoveryMs"],
+        bytes=report["bytes"],
+        peakLoadKiB=report["peakLoadKiB"],
+        peakTotalKiB=report["peakTotalKiB"],
+        usage={key: report["usage"][key] for key in ("user", "system")},
+    )
     return result
 
 
@@ -60,11 +70,19 @@ def compare(reference, native, rate, preflight=False):
             "Timing file does not match the native report")
     host = {key: node[key] for key in ("cpu", "os", "arch")}
     require(all(value and rust[key] == value for key, value in host.items()), "Different hosts")
+    reference_result = validate(node, node["samples"], rate, preflight, "Node")
+    native_result = validate(rust, dict(zip(COLUMNS, samples, strict=True)), rate, preflight, "Rust")
+    budget = None if preflight else node["receiptBudgetMs"]
+    budget_status = "untimed" if preflight else "unbudgeted"
+    if budget is not None:
+        budget_status = "passed"
     return {
         "rate": rate, "preflight": preflight, "host": host,
+        "receiptBudgetMs": budget,
+        "receiptBudgetStatus": budget_status,
         "sha256": {key: hashlib.sha256(data).hexdigest() for key, data in raw.items()},
-        "reference": validate(node, node["samples"], rate, preflight),
-        "native": validate(rust, dict(zip(COLUMNS, samples, strict=True)), rate, preflight),
+        "reference": reference_result,
+        "native": native_result,
     }
 
 

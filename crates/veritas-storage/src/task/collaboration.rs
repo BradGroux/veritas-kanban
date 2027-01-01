@@ -20,6 +20,7 @@ const WORKSPACE: TaskError = TaskError::Missing("Unknown workspace.");
 const UNAVAILABLE: TaskError = TaskError::Missing("Conversation unavailable.");
 const TASK: TaskError = TaskError::Missing("Linked task unavailable.");
 const MESSAGE: TaskError = TaskError::Missing("Message unavailable.");
+const MAX_MESSAGE_UNITS: usize = 10_000;
 
 pub(super) fn initialize(db: &Connection) -> Result<(), TaskError> {
     db.execute_batch(
@@ -79,6 +80,7 @@ pub enum RoomRequest {
         #[serde(deserialize_with = "nullable_task")]
         task: Option<i64>,
         request: Uuid,
+        #[serde(deserialize_with = "message_body")]
         body: String,
     },
 }
@@ -88,6 +90,25 @@ where
     D: serde::Deserializer<'de>,
 {
     Option::deserialize(input)
+}
+
+fn message_body<'de, D>(input: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = String::deserialize(input)?;
+    let body = raw.trim();
+    // Keep queued messages small. Treat overlong text as an empty body so
+    // the transaction still checks access and room scope before rejecting it.
+    Ok(if valid_body(body) {
+        body.to_owned()
+    } else {
+        String::new()
+    })
+}
+
+fn valid_body(body: &str) -> bool {
+    !body.is_empty() && body.encode_utf16().take(MAX_MESSAGE_UNITS + 1).count() <= MAX_MESSAGE_UNITS
 }
 
 impl RoomRequest {
@@ -327,7 +348,7 @@ impl Store {
                     return Err(TaskError::Denied("Viewer access is read-only."));
                 }
                 let body = body.trim();
-                if !(1..=10000).contains(&body.encode_utf16().count()) {
+                if !valid_body(body) {
                     return Err(INVALID);
                 }
                 let request = request.to_string();

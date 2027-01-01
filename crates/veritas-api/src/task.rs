@@ -53,10 +53,12 @@ struct Preview {
     save_limit: usize,
     workspace: Arc<OnceCell<Uuid>>,
     commits: watch::Sender<()>,
+    chat_commits: watch::Sender<()>,
     attempts: watch::Sender<u64>,
     backups: veritas_storage::task::backup::Daily,
     readers: feed::Readers,
     presence: live::Presence,
+    room_writes: collaboration::RoomWrites,
     auth: auth::Security,
 }
 
@@ -77,10 +79,12 @@ pub fn router(
         save_limit,
         workspace: Arc::new(OnceCell::new()),
         commits,
+        chat_commits: watch::channel(()).0,
         attempts: watch::channel(0).0,
         backups: Default::default(),
         readers: feed::Readers::default(),
         presence: live::Presence::default(),
+        room_writes: collaboration::RoomWrites::default(),
         auth: auth::Security::default(),
     };
     providers::start_rex(&preview);
@@ -566,10 +570,20 @@ async fn authorize_session(
     touch: bool,
 ) -> Result<(Actor, String), ApiError> {
     let hash = auth::cookie_hash(headers, workspace).ok_or(SIGN_IN)?;
+    let actor = authorize_actor(preview, headers, &hash, touch).await?;
+    Ok((actor, hash))
+}
+
+async fn authorize_actor(
+    preview: &Preview,
+    headers: &HeaderMap,
+    hash: &str,
+    touch: bool,
+) -> Result<Actor, ApiError> {
     let actor = if touch {
-        touch_actor(preview, &hash).await?
+        touch_actor(preview, hash).await?
     } else {
-        actor(preview, &hash).await?
+        actor(preview, hash).await?
     }
     .ok_or(SIGN_IN)?;
     if headers
@@ -582,7 +596,7 @@ async fn authorize_session(
             "Account changed. Reload before continuing.",
         ));
     }
-    Ok((actor, hash))
+    Ok(actor)
 }
 
 async fn snapshot(preview: &Preview, actor: Uuid, hash: &str) -> Result<Snapshot, ApiError> {

@@ -137,6 +137,53 @@ def synthetic_connections(root):
             "sha256": write_json(file, reconcile_connections(root))}
 
 
+class ConnectionEvidence(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        self.binding = synthetic_connections(self.root)
+        self.report_path = self.root / self.binding["file"]
+
+    def change_native_receipt(self, rate, p95, elapsed):
+        report_path = self.root / f"native-{rate}.json"
+        samples_path = self.root / f"native-{rate}.latency.json"
+        report = json.loads(report_path.read_bytes())
+        samples = json.loads(samples_path.read_bytes())
+        samples[0] = [p95] * len(samples[0])
+        report["receipt"].update(p95ms=p95, maxMs=p95)
+        write_json(report_path, {**report, "elapsed": elapsed})
+        write_json(samples_path, samples)
+
+    def test_unbudgeted_load_and_restore_retain_their_timings(self):
+        self.change_native_receipt(100, 394571, 1042160)
+        recovery_path = self.root / "native-recovery.json"
+        recovery = json.loads(recovery_path.read_bytes())
+        write_json(recovery_path, {**recovery, "restoreMs": 6606})
+
+        report = reconcile_connections(self.root)
+        budgets = [(tier["receiptBudgetMs"], tier["receiptBudgetStatus"]) for tier in report["tiers"]]
+        self.assertEqual(budgets, [(2000, "passed"), (2000, "passed"), (None, "unbudgeted")])
+        native = report["tiers"][2]["native"]
+        self.assertEqual(native["receipt"]["p95ms"], 394571)
+        self.assertEqual(native["loadOverrunMs"], 442160)
+        self.assertIsNone(report["restoreBudgetMs"])
+        self.assertEqual(report["recovery"]["native"]["restoreMs"], 6606)
+        self.assertEqual(report["recovery"]["native"]["uncertain"], 1)
+        self.binding["sha256"] = write_json(self.report_path, report)
+        self.assertEqual(connection_evidence(self.binding, self.root, REVISION), self.binding["sha256"])
+
+        report["tiers"][2]["receiptBudgetStatus"] = "passed"
+        self.binding["sha256"] = write_json(self.report_path, report)
+        with self.assertRaisesRegex(ValueError, "differs from retained"):
+            connection_evidence(self.binding, self.root, REVISION)
+
+    def test_required_receipt_budget_blocks_release(self):
+        self.change_native_receipt(10, 2000, 600000)
+        with self.assertRaisesRegex(ValueError, "Receipt budget exceeded: Rust at 10/s, p95 2000 ms"):
+            connection_evidence(self.binding, self.root, REVISION)
+
+
 class BackupCompatibility(unittest.TestCase):
     def test_only_the_access_exclusion_disclosure_may_be_added(self):
         from host import check_backup_report

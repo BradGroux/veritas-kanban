@@ -2,6 +2,29 @@ use super::*;
 use crate::task::{Admin, Join, Save};
 
 #[test]
+fn room_commands_retain_only_text_within_the_message_limit() {
+    let parse = |text: String| {
+        let command = serde_json::from_value::<RoomRequest>(json!({
+            "action": "send",
+            "workspace": Uuid::new_v4(),
+            "project": -1,
+            "task": null,
+            "request": Uuid::new_v4(),
+            "body": text,
+        }))
+        .unwrap();
+        let RoomRequest::Send { body, .. } = command else {
+            panic!("Expected a send command.");
+        };
+        body
+    };
+
+    let at_limit = "🚀".repeat(MAX_MESSAGE_UNITS / 2);
+    assert_eq!(parse(format!("  {at_limit}  ")), at_limit);
+    assert!(parse(format!("{at_limit}!")).is_empty());
+}
+
+#[test]
 fn task_threads_and_inbox_share_one_authorized_idempotent_message() {
     let scratch = tempfile::tempdir().unwrap();
     let store = Store::open(scratch.path()).unwrap();
@@ -98,6 +121,21 @@ fn task_threads_and_inbox_share_one_authorized_idempotent_message() {
         }])
     );
     assert_eq!(recipient.task_unread, json!({"1":1}));
+    let live = store
+        .preview_live_state(member.id, "member-session", 106)
+        .unwrap();
+    assert_eq!(live.role, recipient.actor.role);
+    assert_eq!(live.revision, recipient.revision);
+    assert_eq!(live.version, recipient.version);
+    assert_eq!(json!(live.chat_revision), first.payload["seq"]);
+    assert!(matches!(
+        store.preview_live_state(owner.id, "member-session", 106),
+        Err(TaskError::Unauthenticated)
+    ));
+    assert!(matches!(
+        store.preview_live_state(member.id, "member-session", 100_000),
+        Err(TaskError::Unauthenticated)
+    ));
     let author = store.preview_state(owner.id).unwrap();
     assert!(author.prefs["notices"].is_null());
     assert_eq!(author.room_unread, json!({}));

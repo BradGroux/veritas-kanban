@@ -118,6 +118,13 @@ pub struct Snapshot {
     pub prefs: Value,
 }
 
+pub struct LiveState {
+    pub role: String,
+    pub revision: i64,
+    pub version: i64,
+    pub chat_revision: i64,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Save {
     pub revision: i64,
@@ -211,6 +218,38 @@ impl Store {
         now: i64,
     ) -> Result<Snapshot, TaskError> {
         self.read_state(actor, Some(hash), now, false)
+    }
+
+    /// Read live counters and current access in one snapshot.
+    pub fn preview_live_state(
+        &self,
+        actor: Uuid,
+        hash: &str,
+        now: i64,
+    ) -> Result<LiveState, TaskError> {
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let tx = db.transaction()?;
+        let current = session(&tx, hash, now)?
+            .filter(|user| user.id == actor && user.role != "removed")
+            .ok_or(TaskError::Unauthenticated)?;
+        let (revision, version) = tx
+            .query_row(
+                "SELECT w.revision, u.version
+                 FROM preview_workspace w CROSS JOIN preview_accounts u
+                 WHERE w.singleton = 1 AND u.id = ?1",
+                [actor.to_string()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?
+            .ok_or(TaskError::Unauthenticated)?;
+        let chat_revision = collaboration::revision(&tx)?;
+        tx.commit()?;
+        Ok(LiveState {
+            role: current.role,
+            revision,
+            version,
+            chat_revision,
+        })
     }
 
     /// Only the browser board response needs the other members’ profile images.

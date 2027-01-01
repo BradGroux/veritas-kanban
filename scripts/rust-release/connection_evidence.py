@@ -49,7 +49,8 @@ def reconcile(directory):
         if case != "recovery":
             tiers.append(comparison["compare"](node, native, case))
             continue
-        require(rust["billedUnits"] == rust["cents"] == 0 and rust["bytes"] > 0,
+        require(rust["billedUnits"] == rust["cents"] == 0
+                and type(rust["bytes"]) is int and rust["bytes"] > 0,
                 "Invalid native recovery effects")
         for name, row, path in (("reference", reference, node), ("native", rust, native)):
             require(row["case"] == "recovery" and row["count"] == row["verified"] == 60000
@@ -57,9 +58,11 @@ def reconcile(directory):
                     and all(number(row[key]) and row[key] > 0 for key in ("restoreMs", "peakKiB")),
                     "Incomplete interrupted recovery")
             recovery[name] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                              "restoreMs": row["restoreMs"], "peakKiB": row["peakKiB"]}
+                              "restoreMs": row["restoreMs"], "peakKiB": row["peakKiB"],
+                              "verified": row["verified"], "uncertain": row["uncertain"]}
+        recovery["native"]["bytes"] = rust["bytes"]
     return {"revision": revision, "nodeSha256": driver, "testBinarySha256": storage,
-            "node": version, "host": host, "tiers": tiers, "recovery": recovery}
+            "node": version, "host": host, "tiers": tiers, "restoreBudgetMs": None, "recovery": recovery}
 
 
 if __name__ == "__main__":

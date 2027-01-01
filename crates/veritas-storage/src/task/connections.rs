@@ -82,7 +82,13 @@ CREATE TABLE IF NOT EXISTS preview_connection_jobs(
     UNIQUE(grant_id,request_key)
 ) STRICT;
 CREATE INDEX IF NOT EXISTS preview_connection_job_status ON preview_connection_jobs(grant_id,status,seq);
+CREATE INDEX IF NOT EXISTS preview_connection_running_deadline ON preview_connection_jobs(deadline) WHERE status='running';
 ";
+
+const ACTIVE_FOR_GRANT: &str = "SELECT count(*) FROM preview_connection_jobs
+    WHERE grant_id=?1 AND status IN('running','uncertain')";
+const EXPIRE_RUNNING: &str = "UPDATE preview_connection_jobs SET status='uncertain'
+    WHERE status='running' AND deadline<=?1";
 
 pub(super) fn initialize(tx: &Transaction<'_>) -> Result<(), TaskError> {
     tx.execute_batch(TABLES)?;
@@ -125,18 +131,19 @@ fn paused(tx: &Connection) -> Result<bool, TaskError> {
 }
 
 fn active(tx: &Connection, grant: Option<Uuid>) -> Result<i64, TaskError> {
+    // Use a direct grant constraint so admission can seek past settled jobs.
+    if let Some(grant) = grant {
+        return Ok(tx.query_row(ACTIVE_FOR_GRANT, [grant.to_string()], |row| row.get(0))?);
+    }
     Ok(tx.query_row(
-        "SELECT count(*) FROM preview_connection_jobs WHERE (?1 IS NULL OR grant_id=?1) AND status IN('running','uncertain')",
-        [grant.map(|id| id.to_string())],
+        "SELECT count(*) FROM preview_connection_jobs WHERE status IN('running','uncertain')",
+        [],
         |row| row.get(0),
     )?)
 }
 
 fn expire(tx: &Connection, now: i64) -> Result<(), TaskError> {
-    tx.execute(
-        "UPDATE preview_connection_jobs SET status='uncertain' WHERE status='running' AND deadline<=?1",
-        [now],
-    )?;
+    tx.execute(EXPIRE_RUNNING, [now])?;
     Ok(())
 }
 
