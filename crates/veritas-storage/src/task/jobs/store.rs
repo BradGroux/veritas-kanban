@@ -173,7 +173,7 @@ fn valid_digest(value: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-fn valid_work(work: &Work) -> bool {
+pub fn valid_work(work: &Work) -> bool {
     work.project >= 0
         && work.task.is_none_or(|id| id >= 0)
         && work.edition == 1

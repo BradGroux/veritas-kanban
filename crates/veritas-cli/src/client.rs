@@ -1,6 +1,7 @@
 //! Native client for the same HTTP and stdio contracts as standalone/vk.js.
 mod mcp;
 mod transport;
+mod worker;
 use serde_json::{Value, json};
 use std::{
     ffi::OsString,
@@ -230,6 +231,7 @@ fn run(args: &[&str]) -> Result<()> {
         }
         ("logout", []) => return client.logout(),
         ("api", _) => api(&client, args)?,
+        ("worker", ["once", "--stdin"]) => worker::once(&client)?,
         ("status", []) => client.health()?,
         ("diagnostics", []) => client.diagnostics(),
         ("run", []) => {

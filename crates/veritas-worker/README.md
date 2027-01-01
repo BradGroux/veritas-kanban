@@ -34,3 +34,13 @@ Use `vk worker coding recover SCRATCH ATTEMPT` to remove the attempt's abandoned
 The runner uses fixed system Git commands and accepts a bounded patch as input. It has no network transport, provider calls, arbitrary programs or repository scripts. The authorization file keeps the local checkout path so an independent command can reopen it. Inspect output includes patch content and should stay with reviewers authorized to see it.
 
 Run `cargo test --locked -p veritas-worker -p veritas-cli --test coding` from the repository root. These checks use disposable Git repositories and verify independent CLI steps, changed and dirty destinations, cancellation, interrupted work and approval bound to evidence.
+
+## Run one enrolled checklist
+
+Use `vk worker once --stdin` for a worker enrolled by the local owner. Supply a single private JSON object on standard input with the workspace UUID in `workspace`, the enrolled worker UUID in `worker` and its one-time enrollment secret in `token`. Keep that object out of shell history and logs. The command reads up to 1 KiB and needs no login file.
+
+The command connects to loopback on `PORT`. Leave `VERITAS_TEAM_HOST` unset. On a separate machine the operator must first provide a private, authenticated forward restricted to `/api/native/worker`. Use the same loopback port at both ends to preserve the expected origin. Never expose the local owner service or send browser credentials through the forward.
+
+The worker claims at most one job. It validates the assignment, begins the lease, checks that it is still active and reads the open checklist items. It accepts no program or arguments. The owner can inspect the result on the host. Standard output contains only an idle status or the run ID, attempt ID and status. An oversized result leaves the attempt uncertain. If confirmation fails, inspect the host record before taking further action. The command never retries automatically.
+
+The [local relay check](../../scripts/rust-reference/enrolled-worker.mjs) uses separate processes on one host. A second machine still needs verification.

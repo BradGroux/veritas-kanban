@@ -80,7 +80,7 @@ fn whitespace(character: char) -> bool {
     (character.is_whitespace() && character != '\u{0085}') || character == '\u{feff}'
 }
 
-fn open_items(text: &str) -> String {
+pub fn open_items(text: &str) -> String {
     text.split('\n')
         .filter_map(|line| {
             let check = line.trim_start_matches(' ');

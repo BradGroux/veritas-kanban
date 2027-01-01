@@ -181,7 +181,7 @@ impl Client {
                     return Err("Use a local connection code.".into());
                 }
                 let name = match path {
-                    "connections/worker" => "x-veritas-worker",
+                    "connections/worker" | "native/worker" => "x-veritas-worker",
                     "connections/reviewer" => "x-veritas-reviewer",
                     s if s == "connections/caller" || s.starts_with("connections/caller/v1/") => {
                         "x-veritas-caller"
