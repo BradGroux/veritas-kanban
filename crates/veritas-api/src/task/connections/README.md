@@ -51,7 +51,7 @@ Set `VERITAS_DEMO_RUNNER=1` on the native host after installing Chrome and FFmpe
 
 The owner approves the exact task revision. Ending the session, changing the task, pausing the grant or reaching the deadline prevents a late save. The video, guide, save history and receipt commit together. If the process stops, reconcile an uncertain receipt before deciding whether to record again. Restart with the option unset to disable new recordings. Existing clips remain available to workspace members.
 
-Run `node scripts/rust-reference/demo.mjs "$PWD/target/debug/vk"` from the repository root to check recording, access limits, revocation, restart and restored export with a disposable local workspace.
+Run `node scripts/rust-reference/demo.mjs "$PWD/target/debug/vk"` from the repository root to check recording, access limits, revocation, restart and restored export with a disposable local workspace. The default records the review scene in light mode. Append `review dark`, `skills light` or `skills dark` to check the other scene and theme combinations. Each invocation checks the owner’s preview and compares the restored export with the saved video byte for byte.
 
 ## Open compatibility work
 

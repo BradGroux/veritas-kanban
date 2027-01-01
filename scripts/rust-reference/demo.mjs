@@ -7,7 +7,10 @@ import { join, isAbsolute } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { workspaceFixture, expect } from './identity-support.mjs';
 
-const binary = process.argv[2];
+const [binary, scene = 'review', theme = 'light'] = process.argv.slice(2);
+assert.ok(process.argv.length <= 5 && ['review', 'skills'].includes(scene));
+assert.ok(['light', 'dark'].includes(theme));
+const expected = scene === 'review' ? 'In review' : 'New skill';
 assert.ok(isAbsolute(binary));
 const temp = await mkdtemp(join(tmpdir(), 'vk-demo-'));
 const fixture = await workspaceFixture(temp, 'demo', binary);
@@ -86,8 +89,8 @@ try {
   const fields = {
     task: '1',
     revision: String((await named('discover')).revision),
-    scene: 'review',
-    theme: 'light',
+    scene,
+    theme,
   };
   const submit = (key) => named('demo.record', { key, project: '0', fields });
   const list = async () => (await call('recordings', { workspace, action: 'list', task: 1 })).items;
@@ -96,7 +99,9 @@ try {
   assert.deepEqual(await list(), []);
   const ref = { grantId, job: pending.id };
   const preview = await owner('preview', ref);
-  assert.equal(preview.demo.expected, 'In review');
+  assert.equal(preview.demo.scene, scene);
+  assert.equal(preview.demo.theme, theme);
+  assert.equal(preview.demo.expected, expected);
   const decision = { ...ref, revision: preview.revision, reason: 'Reviewed the example' };
   const running = await owner('accept', decision);
   assert.equal(running.status, 'running');
@@ -115,7 +120,7 @@ try {
   assert.deepEqual(await owner('accept', decision), saved);
   const clips = await list();
   assert.equal(clips.length, 1);
-  assert.equal(clips[0].guide.steps[0].outcome, 'In review');
+  assert.equal(clips[0].guide.steps[0].outcome, expected);
   await named('attachment', { job: ref.job }, 403);
   await named('attachment.link', { job: ref.job }, 403);
   const second = await submit('second');
@@ -166,7 +171,7 @@ try {
   );
   assert.deepEqual(Buffer.from(exported.data, 'base64'), bytes);
   console.log(
-    'One approved clip survived restart and restored export. Revoked, duplicate and caller file requests created no extra effects.'
+    scene, theme, 'One approved clip survived restart and restored export. Revoked, duplicate and caller file requests created no extra effects.'
   );
 } finally {
   await restored.stop();

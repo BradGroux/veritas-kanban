@@ -341,7 +341,16 @@ test('managed model Chat preserves separate review, failed work and cancellation
   const call = (page, body) => page.evaluate((body) => api('chat/workspace-models', body), body);
   const settings = await owner.evaluate(() => session.workspaceChatSettings);
   const approval = { revision: settings.revision, models: ['fixture-review'] };
-  await assert.rejects(call(member, approval), /Workspace model settings unavailable/i);
+  const denied = await member.evaluate(async (body) => {
+    try {
+      await api('chat/workspace-models', body);
+      return null;
+    } catch (error) {
+      return { status: error.status, message: error.message };
+    }
+  }, approval);
+  assert.deepEqual(denied, { status: 403, message: 'Workspace administrator required.' });
+  assert.deepEqual(await owner.evaluate(async () => (await api('state')).workspaceChatSettings), settings);
   await call(owner, approval);
   await member.reload();
   await member.waitForSelector('header');
