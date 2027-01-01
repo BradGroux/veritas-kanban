@@ -8,12 +8,20 @@ struct Fixture {
 }
 impl Fixture {
     fn new(live: bool) -> Self {
-        let (dir, store, workspace, owner) = setup();
         let steps = if live {
             json!([{"kind":"agent","label":"Summarize","field":"title","retries":1,"next":1},{"kind":"result","label":"Summary","field":"reply1"}])
         } else {
             json!([{"kind":"wait","seconds":1,"next":1},{"kind":"approval","label":"Owner","next":2},{"kind":"result","label":"Reviewed","field":"title"}])
         };
+        Self::with_steps(steps, live)
+    }
+    fn with_steps(steps: Value, live: bool) -> Self {
+        let (dir, store, workspace, owner) = setup();
+        let approval = steps
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["kind"] == "approval");
         let workflow = Uuid::new_v4();
         let mut edit = save(1, 0, "Rehearsal");
         edit.data["workflows"] = json!([{"id":workflow,"archived":false,"editions":[{"name":"Launch","trigger":"manual","edition":1,"steps":steps}]}]);
@@ -21,7 +29,8 @@ impl Fixture {
         let mut request = json!({"workspace":workspace,"workflow":workflow,"action":"schedule","edition":1,"due":100,"project":0,"task":1,"id":Uuid::new_v4(),"event":{"title":"Ignored","ready":true,"units":2}});
         if live {
             request["liveAgent"] = json!(true)
-        } else {
+        }
+        if approval {
             request["approver"] = json!(owner)
         }
         Self {
@@ -164,4 +173,186 @@ fn workflow_budget_reservation_and_approval_expiry() {
         .unwrap(),
         "expired"
     );
+}
+
+// Read the entire durable record, including due time, dispatch revision and history.
+fn snapshot(store: &Store, held: bool) -> (String, i64) {
+    let db = store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .unwrap();
+    let rows = db
+        .prepare("SELECT record,due,held FROM preview_workflow_runs")
+        .unwrap()
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, bool>(2)?,
+            ))
+        })
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].2, held);
+    (rows[0].0.clone(), rows[0].1)
+}
+
+impl Fixture {
+    fn interrupted<T>(&self, status: &str, op: impl Fn(&Store) -> Result<T, TaskError>) -> T {
+        let before = snapshot(&self.store, false);
+        // Roll back after the new record reaches SQLite, before it can commit.
+        let db = self
+            .store
+            .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .unwrap();
+        db.execute_batch(
+            "CREATE TRIGGER interrupt_run AFTER UPDATE ON preview_workflow_runs
+          BEGIN SELECT RAISE(ROLLBACK, 'interrupted run'); END;",
+        )
+        .unwrap();
+        assert!(op(&self.store).is_err());
+        db.execute_batch("DROP TRIGGER interrupt_run").unwrap();
+        drop(db);
+        let reopened = Store::open(self.dir.path()).unwrap();
+        assert_eq!(snapshot(&reopened, false), before);
+        let result = op(&reopened).unwrap();
+        let committed = snapshot(&reopened, false);
+        drop(reopened);
+        let restarted = Store::open(self.dir.path()).unwrap();
+        assert_eq!(snapshot(&restarted, false), committed);
+        let record: Value = serde_json::from_str(&committed.0).unwrap();
+        assert_eq!(record["status"], status);
+        let folder = tempfile::tempdir().unwrap();
+        let copy = folder.path().join("history.vknative");
+        restarted.backup(&copy).unwrap();
+        let restored = folder.path().join("restored");
+        backup::restore(&copy, &restored, 3000).unwrap();
+        let restored = Store::open(&restored).unwrap();
+        assert_eq!(restored.workflow_tick(4000000).unwrap(), 0);
+        assert!(
+            restored
+                .workflow_claim(4000001, Some("fixture"), 10)
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(snapshot(&restored, true), committed);
+        result
+    }
+}
+
+#[test]
+fn workflow_interrupted_transitions_preserve_history_and_dispatch() {
+    let f = Fixture::with_steps(
+        json!([
+            {"kind":"condition","field":"title","equals":"Rehearsal","yes":1,"no":5},
+            {"kind":"wait","seconds":1,"next":2},
+            {"kind":"approval","label":"Owner","next":3},
+            {"kind":"agent","label":"Summarize","field":"title","retries":1,"next":4},
+            {"kind":"result","label":"Summary","field":"reply4"},
+            {"kind":"result","label":"Other","field":"title"}
+        ]),
+        true,
+    );
+    let run = f.run(&f.request, 2).unwrap();
+    assert_eq!(f.interrupted("wait", |s| s.workflow_tick(100)), 1);
+    assert_eq!(f.store.workflow_tick(100).unwrap(), 0);
+    assert_eq!(f.interrupted("approval", |s| s.workflow_tick(1100)), 1);
+    let decision = f.current(1101);
+    let approve = json!({"workspace":f.request["workspace"],"action":"approve","revision":decision["revision"],"id":run["id"]});
+    f.interrupted("agent", |s| {
+        s.workflow_command(f.owner, HASH, 1102, &approve, Some(("fixture", "sample")))
+    });
+    assert!(f.run(&approve, 1103).is_err());
+    let job = f
+        .interrupted("dispatching", |s| {
+            s.workflow_claim(1104, Some("fixture"), 1)
+        })
+        .unwrap();
+    assert!(
+        f.store
+            .workflow_claim(1105, Some("fixture"), 2)
+            .unwrap()
+            .is_none()
+    );
+    assert!(f.interrupted("complete", |s| s.workflow_reply(
+        1106,
+        &job,
+        Some("Verified")
+    )));
+    let done = f.current(1107);
+    assert!(
+        !f.store
+            .workflow_reply(1108, &job, Some("Duplicate"))
+            .unwrap()
+    );
+    assert_eq!(f.run(&f.request, 1109).unwrap(), done);
+    assert_eq!(done["run"]["result"], "Verified");
+    assert_eq!(
+        done["run"]["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["step"].as_u64().unwrap())
+            .collect::<Vec<_>>(),
+        [0, 1, 2, 2, 3, 3, 4]
+    );
+    assert_eq!(
+        done["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["at"].as_i64().unwrap())
+            .collect::<Vec<_>>(),
+        [2, 100, 1102, 1104, 1106]
+    );
+}
+
+#[test]
+fn workflow_uncertain_receipt_reconciles_once_without_sending_or_finishing() {
+    for outcome in ["processed", "notProcessed"] {
+        let f = Fixture::new(true);
+        f.run(&f.request, 2).unwrap();
+        f.store.workflow_tick(100).unwrap();
+        let job = f
+            .store
+            .workflow_claim(101, Some("fixture"), 1)
+            .unwrap()
+            .unwrap();
+        let mut note = json!({"action":"reconcile","workspace":f.request["workspace"],"id":job.id,
+            "revision":job.revision,"outcome":outcome,"evidenceSha256":"a".repeat(64)});
+        assert!(f.run(&note, 102).is_err());
+        assert!(f.store.workflow_reply(103, &job, None).unwrap());
+        assert!(f.run(&note, 104).is_err());
+        let unknown = f.current(105);
+        note["revision"] = unknown["revision"].clone();
+        for (key, value) in [
+            ("evidenceSha256", "private receipt text"),
+            ("outcome", "succeeded"),
+        ] {
+            let mut bad = note.clone();
+            bad[key] = json!(value);
+            assert!(f.run(&bad, 106).is_err());
+        }
+        let saved = f.interrupted("uncertain", |s| {
+            s.workflow_command(f.owner, HASH, 107, &note, None)
+        });
+        assert_eq!(saved["run"], unknown["run"]);
+        assert_eq!(saved["reconciliation"]["outcome"], outcome);
+        assert_eq!(
+            saved["events"].as_array().unwrap().len(),
+            unknown["events"].as_array().unwrap().len() + 1
+        );
+        assert_eq!(f.run(&note, 108).unwrap(), saved);
+        note["revision"] = saved["revision"].clone();
+        assert!(f.run(&note, 109).is_err());
+        assert!(!f.store.workflow_reply(110, &job, Some("Late")).unwrap());
+        assert!(
+            f.store
+                .workflow_claim(111, Some("fixture"), 9)
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(f.current(112), saved);
+    }
 }

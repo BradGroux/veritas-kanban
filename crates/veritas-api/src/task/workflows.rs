@@ -100,6 +100,7 @@ pub(super) async fn command(
             "Check the receipt from the host as owner.",
         ));
     }
+    let reconcile = doc["action"] == "reconcile";
     let tick = matches!(doc["action"].as_str(), Some("schedule" | "arm" | "webhook"));
     let store = preview.store.clone();
     let db = store.clone();
@@ -124,7 +125,9 @@ pub(super) async fn command(
     .map_err(|_| UNAVAILABLE)?;
     match result {
         Ok(r) => {
-            wake(preview.store, preview.providers);
+            if !reconcile {
+                wake(preview.store, preview.providers);
+            }
             Ok(Json(r).into_response())
         }
         Err(TaskError::Board(code, message)) => Ok((

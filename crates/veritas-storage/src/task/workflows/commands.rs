@@ -234,6 +234,47 @@ fn decide(
     if held {
         return Err(conflict("Restored workflow history is on hold."));
     }
+    if action == "reconcile" {
+        // An operator can attest to an external receipt, never supply a model
+        // reply, restart the workflow or release its reserved request budget.
+        if !manage(&who.role) {
+            return Err(DENIED);
+        }
+        if r["status"] != "uncertain" || r["liveAgent"] != true {
+            return Err(conflict(
+                "Only an uncertain model request can be reconciled.",
+            ));
+        }
+        let label = match text(&doc["outcome"])? {
+            "processed" => "Operator confirmed the provider processed the request",
+            "notProcessed" => "Operator confirmed the provider did not process the request",
+            _ => return Err(INVALID),
+        };
+        let digest = text(&doc["evidenceSha256"])?;
+        if digest.len() != 64
+            || !digest
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        {
+            return Err(INVALID);
+        }
+        let decision = json!({"actor":who.id,"revision":doc["revision"],"outcome":doc["outcome"],"evidenceSha256":digest});
+        if r["reconciliation"] == decision {
+            return Ok(r);
+        }
+        if r.get("reconciliation").is_some() || r["revision"] != doc["revision"] {
+            return Err(conflict(
+                "The run changed. Reload before recording the outcome.",
+            ));
+        }
+        r["reconciliation"] = decision;
+        r["events"]
+            .as_array_mut()
+            .ok_or(INVALID)?
+            .push(json!({"at":now,"action":label,"actor":who.id}));
+        save(tx, &mut r, true)?;
+        return Ok(r);
+    }
     if r["revision"] != doc["revision"] {
         return Err(conflict("The run changed. Reload before deciding."));
     }
@@ -295,7 +336,9 @@ impl Store {
                     "schedule" | "arm" | "webhook" => {
                         schedule(&tx, &who, &board, doc, now, provider)?
                     }
-                    "approve" | "reject" | "cancel" => decide(&tx, &who, &board, doc, now)?,
+                    "approve" | "reject" | "cancel" | "reconcile" => {
+                        decide(&tx, &who, &board, doc, now)?
+                    }
                     _ => return Err(INVALID),
                 }
             }

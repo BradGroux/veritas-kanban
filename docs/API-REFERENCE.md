@@ -168,6 +168,14 @@ Call `agent/controls` with `action: "preview"` and the chosen `engine` before su
 
 Send the current `workspace` to `workflow/runs`. Use `action: "list"` with the workflow UUID in `workflow` for visible receipts. To schedule a manual workflow, send `action: "schedule"` with a new run UUID in `id`, the `workflow` UUID, its current `edition`, a `due` time in Unix milliseconds and the previewed `event` input with a string `title`, number `units` and boolean `ready`. Use `arm` for an eligible task or event watch. Pass the run `id` and its current `revision` to cancel or, as the assigned owner or admin, approve or reject a waiting run. Reuse the original ID and exact input if a schedule response is lost. Read the receipt before trying a different request.
 
+### Record an uncertain workflow outcome
+
+On the Rust server, an owner or administrator can record whether the provider processed a request after VERITAS lost its reply. First list the runs with `workflow/runs` and check the provider’s receipt against the run. Keep the receipt private. If the evidence is inconclusive, leave the run unchanged.
+
+Send `action` set to `reconcile` to `POST /api/workflow/runs` with the current `workspace`, run `id`, `revision`, `outcome` and `evidenceSha256`. Use `processed` or `notProcessed` for the outcome and the 64 lowercase hexadecimal digits of the receipt’s SHA-256 digest for the evidence. VERITAS records the operator’s statement. It cannot verify the provider’s records independently.
+
+The run keeps its `uncertain` status and gains a `reconciliation` record and a history entry. No steps restart and the reserved request still counts against the budget. Repeating the same decision with the same account and original revision returns the saved receipt. A conflicting decision, stale revision or held restore returns 409.
+
 ## Errors and recovery
 
 Inspect the HTTP status and JSON error. Correct invalid requests before resubmitting. For 401 check the token or connection code on routes that use them. For a session request, sign in again. For 403 check role and host, for 404 check the selected workspace and record, and for 409 compare current data before any new write. For 507 check both free disk space and the 1 GiB team recording limit. For 413 check [capacity](../standalone/README.md#large-workspaces). For 429 check the message. Ask the owner about exhausted allowances. For a temporary rate limit, wait before retrying and limit the number of attempts. A timeout leaves the outcome unknown. Check history and the original receipt before resubmitting. Never replay side effects such as invitations or launches blindly.

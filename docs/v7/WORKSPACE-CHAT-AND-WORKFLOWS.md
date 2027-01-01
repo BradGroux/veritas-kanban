@@ -65,7 +65,9 @@ On a web workspace served by a VERITAS host, open a saved manual workflow from a
 
 Scheduled steps run while the host is available. The existing Open items action handles agent steps locally. Choose a workspace owner or admin for workflows that contain an approval. That person records any required decision. Open **Scheduled runs** in the workflow to refresh the result, inspect step output and see who made decisions. The Personal Board can still use the local rehearsal when the host is unavailable.
 
-Operator workspace backups include scheduled run records. A restore keeps completed receipts and cancels pending runs. Review them before scheduling again.
+Operator backups include scheduled runs. The Rust server holds restored runs and preserves their original status and history. The Node server marks pending runs cancelled on restore. Neither server resumes restored work automatically. Review the receipts before scheduling again.
+
+If a model request has an uncertain outcome, check the provider’s records before sending more work. Leave the run unresolved if those records are inconclusive. On the Rust server an owner or administrator can [record the provider’s outcome](../API-REFERENCE.md#record-an-uncertain-workflow-outcome). This records the decision in the run history. It cannot recover a missing reply or resume later steps.
 
 
 ### Watch a task or use the workspace model
