@@ -99,7 +99,7 @@
     "1949": "46e5a3ea0c602d21cea616b994dc423b33a6d6b2940c721e08d5770901e3ae44",
     "1950": "44b1c2b5298715f56d27a4dff50874c3dd9ec91b54f1e74ce6a38064017b2b27",
     "1951": "10dfaace00766d2f11a95678c8e412350c16f638a3b72c5366beab1c0604c194",
-    "1952": "5638ec439094af47daf4d839c8f33b763675e4c4f1a86663254c88e956b2ff00",
+    "1952": "9a56c6fee938176352a8055f36c50b8ee31e91e18f20af1822e5ce0e07f2221c",
     "1953": "0cfd3be766fba18c98f2eca1a45bf842e1d3d96ba6c5852d2ed0de11cb8d1cca",
     "1954": "988a26adb398b4f2ab1d6af0110613724748dd023d76f3db91fce190daf5ae5f",
     "1955": "f8673ed9ff2ee4c2a9883de4d0b96988771ae29ec9889cbed66044ad1da5d39e",
@@ -673,9 +673,6 @@
     "2638": [
       4
     ],
-    "2639": [
-      2
-    ],
     "2646": [
       1,
       2,
@@ -950,13 +947,6 @@
     "issue:2638/added:3": [
       10
     ],
-    "issue:2639/added:1": [
-      8
-    ],
-    "issue:2639/added:3": [
-      3,
-      8
-    ],
     "issue:2640/added:1": [
       1
     ],
@@ -1048,12 +1038,64 @@
     "issue:2649/added:5": [
       4,
       10
+    ],
+    "issue:2643/added:1": [
+      1,
+      9
+    ],
+    "issue:2643/added:2": [
+      1,
+      9
+    ],
+    "issue:2643/added:3": [
+      1,
+      9
+    ],
+    "issue:2643/added:4": [
+      1,
+      9
+    ],
+    "issue:2643/added:5": [
+      10
+    ],
+    "issue:2644/added:1": [
+      4
+    ],
+    "issue:2644/added:2": [
+      4
+    ],
+    "issue:2644/added:3": [
+      4
+    ],
+    "issue:2644/added:4": [
+      4
+    ],
+    "issue:2644/added:5": [
+      4
+    ],
+    "issue:2644/added:6": [
+      4
+    ],
+    "issue:2644/added:7": [
+      10
+    ],
+    "issue:2645/added:1": [
+      4
+    ],
+    "issue:2645/added:2": [
+      4
+    ],
+    "issue:2645/added:3": [
+      4
+    ],
+    "issue:2645/added:4": [
+      4
     ]
   },
   "additions": {
     "2634": {
       "title": "2c3f7db4f7605c97ae57c42698acc5ab911bd963e747ca562fd081161e5517f7",
-      "body": "a0f7fd969d8d752083cf2a08dc48fcd21597a169da09a12243a1b3e91c14f758",
+      "body": "d7fc611d435eb1efb6c89d5cdac8550bf8af68c53836df26d01984bfb8f66151",
       "evidence": true,
       "criteria": [
         "`vk serve` on an empty directory serves the app, first-owner setup and API.",
@@ -1111,16 +1153,6 @@
         "Supported environment settings are listed in one place. Unknown `VERITAS_` names are reported at startup."
       ]
     },
-    "2639": {
-      "title": "f5a596e3f927132145f72db9bacd338a73cc370ddcf74c4a712a758f297cb95e",
-      "body": "212389a0ba5d588d82881faecdce79540a186d9a53ef40e76fd521e42a5b2b41",
-      "evidence": true,
-      "criteria": [
-        "The decision and reason are recorded.",
-        "If local only: README, the container guide and release notes say so, and startup refuses team settings with an explanation.",
-        "If supported: HTTPS proxy, host checks, enrollment, restart and restore pass from a second device."
-      ]
-    },
     "2640": {
       "title": "a86541f850021cda12620355975d9dff2e7e2ed2fecb4688a27f3cf4837ce56b",
       "body": "b3e22f16a8bc3f3e7ae9f72349c32a457c88da500a5fd47e1887b28347aa20b3",
@@ -1135,12 +1167,12 @@
     },
     "2641": {
       "title": "db8d7a1c15473521b7da1bfb5ae00caa3ced0f45140a65ca2079a2fad2dfc5ee",
-      "body": "a5ff8f6366050caa2fbbdb9bcaff516458ffbd4ce6c69501ebfccc2503c87e0a",
+      "body": "7ca05c76e425f3ed673dc6ece1f37f260e5bc2a15951833ed7821a938750c280",
       "evidence": false,
       "criteria": [
         "The maintainer records which option applies. Rust stays in 7.0, and #2605 remains binding.",
         "One page lists the must-pass checks: data safety, migration and rollback, access, both Mac channels, packages and core journeys.",
-        "Every other check is marked as useful or moved to 7.1, with a reason.",
+        "Every other check is marked as useful, with a reason.",
         "A cutoff date or commit is set. After it, only release-blocking fixes land.",
         "The validator states which results a change invalidates, so unaffected results can be reused.",
         "RS issues are checked off or closed as their criteria are met, with evidence in the issue and not only in the #2632 description.",
@@ -1158,14 +1190,51 @@
         "#1950 links to the result."
       ]
     },
+    "2643": {
+      "title": "603a034ba7d7dd3448a1052b12780ea30ab43f51abb081e91b612ddfdd34c360",
+      "body": "96022915fe6b290c19e7294d51e61433cfc63389a0ed7a995c7c6481d58cb00a",
+      "evidence": true,
+      "criteria": [
+        "Measure growth from a simulated year of normal team use.",
+        "Define how long each record type is kept. Audit history stays until an owner chooses otherwise.",
+        "Clean up in small batches without blocking edits. Expired receipts can't cause an action to run twice.",
+        "Show database size and let the owner export before deletion.",
+        "Guides say how long each record type is kept."
+      ]
+    },
+    "2644": {
+      "title": "13378131bda2daaff5b11d538063609e95cd5934475f5a98ce145a4ded1184f0",
+      "body": "f9e7a048fbd41569a71caf87f661c8eab02ab59edc21121a48a1aef88f67ccc6",
+      "evidence": true,
+      "criteria": [
+        "Add list, search, get, create and comment, with pagination and size limits.",
+        "Tokens have separate read, create and comment permissions, a project scope and an expiry.",
+        "Create and comment accept a request ID, so a retry can't duplicate them.",
+        "Errors use the same codes as HTTP and the CLI (#2635).",
+        "Activity shows which agent acted and who authorized it.",
+        "Test with Claude Code and Codex from an empty board to a reviewed task.",
+        "Release notes list the 7.0 MCP tools and the 6.4 tools that have no replacement."
+      ]
+    },
+    "2645": {
+      "title": "a2dc618e6ac1ce6b88a5f84e92bac768df075668e480a055271ba63f35ad9ac0",
+      "body": "9dd40305a7219d87dfbd9a5d182090fddc84b46924275e382c8f77f73f3f437a",
+      "evidence": true,
+      "criteria": [
+        "A short design covers ownership, permissions, names, removal and history.",
+        "An agent can't approve its own work or count toward a human review quorum.",
+        "The stale-reply check applies to agents, not people.",
+        "Ship in order: identity, inbox, stale-reply check, wake. Each is useful on its own."
+      ]
+    },
     "2646": {
       "title": "9f0afcff9731e1add2c69f16632d6d78fda599d9d8607ab2c47a693e875c749f",
-      "body": "ae512ec63090dd2356f6f0413fc21e86fe3a8d8618aece70130d1dedbf78e709",
+      "body": "78ff1b6edec27f77d22aa8e29f42d2938b860414e2ec8950eb1570694f2f42c6",
       "evidence": false,
       "criteria": [
-        "#2641 Scope and cutoff (approved January 1; the validator rule and RS evidence remain)",
-        "#2639 Container teams (decided: supported in 7.0, work in #2647)",
-        "#2634 Start the product by default and drop the preview names",
+        "#2641 Scope and cutoff (approved January 1; RS evidence remains)",
+        "#2639 Container teams (decided: supported in 7.0, merged into #2647)",
+        "#2634 Start the product by default and drop the preview names (package check running)",
         "#2640 Numbered migrations (do the renames in the same change)",
         "#2635 Stable error codes and logged causes",
         "#2637 Automatic Rust checks (can start now)",
@@ -1182,11 +1251,11 @@
     },
     "2647": {
       "title": "c80dea7f472f4140c4ee930956aa4cf0bc3b958c7f545737d72a44311fea715f",
-      "body": "fe0e216719fbb50ae50c80cfeaf25401401bf1ee3e2f63d92b889365dae87a75",
+      "body": "10768c0b966bc8b4afa197fb58038e3ae1bf758015abd1a2aec00d81774784bc",
       "evidence": true,
       "criteria": [
         "The container accepts an explicit team address and refuses any host that isn't configured.",
-        "Startup refuses an unsafe team setup, such as one without HTTPS, and explains what to change.",
+        "Until a team setup passes these checks, startup refuses team settings with an explanation. After that, it refuses only an unsafe setup, such as one without HTTPS, and says what to change.",
         "First-owner setup, invitations and sign-in work from a second device through an HTTPS proxy.",
         "Restart, update, backup and restore keep the team's data. A restore never brings back removed access.",
         "The container guide covers a complete team setup, and someone has followed it from a clean host."
