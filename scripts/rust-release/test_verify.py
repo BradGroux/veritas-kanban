@@ -20,7 +20,7 @@ from native_artifact import CONTAINER_CASE, HOST_CASES, LINUX, PACKAGE_SOURCES, 
 from test_oci import make_container_fixture
 from inventory import REPO, body_digest, compare_live, digest, endpoint
 from verify import (
-    DOCUMENT_CHECKS, content_digest, documentation_inventory, json_digest, load_register,
+    CAPACITY_CHECKS, DOCUMENT_CHECKS, capacity_evidence, content_digest, documentation_inventory, json_digest, load_register,
     verify_candidate, verify_decision,
 )
 
@@ -188,6 +188,22 @@ class CandidateEvidence(unittest.TestCase):
             file = self.root / name
             file.write_text(f"Synthetic {name}")
             debug[name] = {"revision": REVISION, "file": name, "sha256": content_digest(file)}
+        self.capacity_binary = debug["debugBinary"]["sha256"]
+        subprocess.run([
+            "node", "--input-type=module", "--eval", """
+            import { capacityFixtures } from './scripts/rust-reference/capacity-fixtures.mjs';
+            import { writeFileSync } from 'node:fs';
+            import { join } from 'node:path';
+            const [dir, revision, binary] = process.argv.slice(1);
+            for (const [key, text] of Object.entries(capacityFixtures(revision, binary)))
+              writeFileSync(join(dir, key + '.jsonl'), text);
+            """, self.root, REVISION, self.capacity_binary,
+        ], cwd=ROOT, check=True)
+        self.capacity_file = self.root / "capacity.json"
+        self.capacity_report = json.loads(subprocess.check_output(
+            ["node", ROOT / "scripts/rust-release/capacity.mjs", self.root]))
+        capacity = {"file": self.capacity_file.name,
+                    "sha256": write_json(self.capacity_file, self.capacity_report)}
         self.bundle = json.loads(subprocess.check_output([
             "node", "--input-type=module", "--eval", """
             import { readFileSync } from 'node:fs';
@@ -229,6 +245,8 @@ class CandidateEvidence(unittest.TestCase):
                 if key == "issue:2630/rust:2":
                     assertion["tracesSha256"] = traces["sha256"]
                     assertion["clientsSha256"] = clients["sha256"]
+                if key in CAPACITY_CHECKS:
+                    assertion["capacitySha256"] = capacity["sha256"]
                 if key in DOCUMENT_CHECKS:
                     assertion["documentationSha256"] = documentation["sha256"]
                 report[key] = assertion
@@ -254,7 +272,7 @@ class CandidateEvidence(unittest.TestCase):
                 event["proof"] = receipt
         self.valid = {
             "schema": 1, "repository": REPO, "milestone": 24, "revision": REVISION,
-            "mac": mac, "documentation": documentation, "traces": traces, "clients": clients, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
+            "mac": mac, "documentation": documentation, "traces": traces, "clients": clients, "capacity": capacity, "builtAt": BUILT, "artifacts": artifacts, "environments": environments, "results": self.rows,
         }
         self.key = self.rows[0]["id"]
 
@@ -317,6 +335,42 @@ class CandidateEvidence(unittest.TestCase):
                 change(fixture)
                 with self.assertRaisesRegex(ValueError, reason):
                     self.verify(fixture)
+
+    def test_capacity_recomputes_every_pair_for_the_traced_binary(self):
+        binding = self.valid["capacity"]
+
+        def check(binary=self.capacity_binary):
+            return capacity_evidence(binding, self.root, REVISION, binary)
+
+        self.assertEqual(check(), binding["sha256"])
+        with self.assertRaisesRegex(ValueError, "different candidate"):
+            check("0" * 64)
+        for log in (self.root / f"{workload}-{engine}.jsonl"
+                    for workload in ("team", "planning", "scale") for engine in ("node", "rust")):
+            data = log.read_bytes()
+            log.write_bytes(data + b"\n")
+            with self.assertRaisesRegex(ValueError, "Capacity log: evidence bytes changed"):
+                check()
+            log.write_bytes(data)
+        log = self.root / "planning-rust.jsonl"
+        lines = log.read_text().splitlines()
+        header = json.loads(lines[0])
+        header["executableSha256"] = "0" * 64
+        lines[0] = json.dumps(header)
+        data = log.read_bytes()
+        log.write_text("\n".join(lines))
+        self.capacity_report["planning"]["rust"]["sha256"] = content_digest(log)
+        self.capacity_report["planning"]["rust"]["executableSha256"] = header["executableSha256"]
+        binding["sha256"] = write_json(self.capacity_file, self.capacity_report)
+        with self.assertRaisesRegex(ValueError, "differs from raw logs"):
+            check()
+        log.write_bytes(data)
+        self.capacity_report["planning"]["rust"].update(sha256=content_digest(log),
+                                                        executableSha256=self.capacity_binary)
+        self.capacity_report["team"]["rust"]["results"].pop()
+        binding["sha256"] = write_json(self.capacity_file, self.capacity_report)
+        with self.assertRaisesRegex(ValueError, "differs from raw logs"):
+            check()
 
     def test_clients_require_complete_logs_and_matching_package(self):
         from verify import client_evidence

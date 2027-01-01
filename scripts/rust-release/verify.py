@@ -198,6 +198,33 @@ def trace_evidence(binding, root, revision, native):
     return binding["sha256"]
 
 
+CAPACITY_CHECKS = {f"issue:2627/rust:{i}" for i in range(1, 4)}
+
+
+def capacity_evidence(binding, root, revision, binary):
+    require(isinstance(binding, dict), "Missing candidate capacity evidence")
+    path = checked_file(root, binding.get("file"), binding.get("sha256"), "Capacity report")
+    report = read_json(path)
+    require(isinstance(report, dict) and set(report) == {"team", "planning", "scale"},
+            "Incomplete capacity report")
+    for workload, pair in report.items():
+        for engine, side in (("node", "reference"), ("rust", "native")):
+            if workload == "scale":
+                checksum = pair[side]["logSha256"]
+            else:
+                checksum = pair[engine]["sha256"]
+            checked_file(root, str(path.relative_to(root).with_name(f"{workload}-{engine}.jsonl")),
+                         checksum, "Capacity log")
+    meta = report["scale"]["native"]["meta"]
+    require(meta.get("revision") == revision and meta.get("sha256") == binary,
+            "Capacity evidence uses a different candidate")
+    result = subprocess.run(["node", ROOT / "scripts/rust-release/capacity.mjs", path.parent],
+                            text=True, capture_output=True, timeout=30)
+    require(result.returncode == 0 and json_digest(json.loads(result.stdout)) == json_digest(report),
+            "Capacity comparison differs from raw logs or failed")
+    return binding["sha256"]
+
+
 def client_evidence(binding, root, revision, native):
     require(isinstance(binding, dict), "Missing candidate client evidence")
     target = binding.get("target")
@@ -288,6 +315,8 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
     binding = manifest.get("clients")
     require(isinstance(binding, dict) and isinstance(binding.get("sha256"), str), "Missing candidate client evidence")
     clients = binding["sha256"]
+    capacity = capacity_evidence(manifest.get("capacity"), root, revision,
+                                 manifest["traces"]["debugBinary"]["sha256"])
     latest = built
     for key, (fingerprint, status) in checks.items():
         row = rows[key]
@@ -340,6 +369,9 @@ def verify_candidate(manifest, root, revision, checks, scope, now):
                 entry["tracesSha256"] = traces
                 require(observation.get("clientsSha256") == clients, f"{key}: disconnected client evidence")
                 entry["clientsSha256"] = clients
+            if key in CAPACITY_CHECKS:
+                require(observation.get("capacitySha256") == capacity, f"{key}: disconnected capacity evidence")
+                entry["capacitySha256"] = capacity
             if key in DOCUMENT_CHECKS:
                 require(observation.get("documentationSha256") == documentation,
                         f"{key}: disconnected documentation evidence")
