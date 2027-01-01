@@ -142,7 +142,11 @@ fn message(
                 }
                 Err(e) if e.message == INVALID => return reject(-32602, INVALID),
                 Err(e) => {
-                    json!({"isError":true,"content":[{"type":"text","text":if e.status==0{"Workspace unavailable."}else{&e.message}}]})
+                    let mut failed = json!({"isError":true,"content":[{"type":"text","text":if e.status==0{"Workspace unavailable."}else{&e.message}}]});
+                    if let Some(refusal) = &e.refusal {
+                        failed["structuredContent"] = refusal.json(&e.message);
+                    }
+                    failed
                 }
             }
         }

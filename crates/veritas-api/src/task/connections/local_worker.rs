@@ -1,5 +1,6 @@
 //! Execute admitted checklist work without holding a blocking storage thread.
 use super::*;
+use crate::task::stopped;
 use std::time::Duration;
 use tokio::sync::OwnedSemaphorePermit;
 
@@ -20,7 +21,7 @@ pub(super) async fn run(preview: Preview, owner: Owner, doc: Value) -> Result<Va
         Ok::<_, ApiError>((result, slot))
     })
     .await
-    .map_err(|_| UNAVAILABLE)??;
+    .map_err(stopped)??;
     let Some(payload) = result
         .as_object_mut()
         .and_then(|value| value.remove("_workerPayload"))
@@ -55,7 +56,7 @@ pub(super) async fn run(preview: Preview, owner: Owner, doc: Value) -> Result<Va
         )
     })
     .await
-    .map_err(|_| UNAVAILABLE)??;
+    .map_err(stopped)??;
     drop(attempt.slot);
     Ok(receipt)
 }

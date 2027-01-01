@@ -1,4 +1,5 @@
 use super::*;
+use crate::task::stopped;
 
 pub(super) fn routes() -> Router<Preview> {
     Router::new()
@@ -56,7 +57,7 @@ async fn command(
         store.board_request(actor.id, &hash, now(), &route, document)
     })
     .await
-    .map_err(|_| UNAVAILABLE)?;
+    .map_err(stopped)?;
     match result {
         Ok(value) => {
             if !reading {

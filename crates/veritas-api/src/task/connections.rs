@@ -5,6 +5,7 @@ mod files;
 mod local_worker;
 mod wire;
 
+use crate::task::stopped;
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -510,7 +511,7 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
         }
     })
     .await
-    .map_err(|_| UNAVAILABLE)??;
+    .map_err(stopped)??;
     if monitor && response.status().is_success() {
         response.headers_mut().insert(
             header::LINK,
@@ -551,6 +552,6 @@ async fn worker(State(preview): State<Preview>, headers: HeaderMap, body: Input)
             .map_err(ApiError::from)
     })
     .await
-    .map_err(|_| UNAVAILABLE)??;
+    .map_err(stopped)??;
     Ok(Json(value))
 }

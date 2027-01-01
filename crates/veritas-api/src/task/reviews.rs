@@ -1,4 +1,5 @@
 use super::*;
+use crate::task::stopped;
 use veritas_storage::task::reviews::Access;
 
 pub(super) async fn human(
@@ -46,7 +47,7 @@ async fn run(
         preview.store.review_request(access, &doc, now())
     })
     .await
-    .map_err(|_| UNAVAILABLE)?;
+    .map_err(stopped)?;
     match result {
         Ok(reply) => Ok(Json(reply).into_response()),
         Err(TaskError::Board(code, message)) => Ok((

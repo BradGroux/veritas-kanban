@@ -31,6 +31,9 @@ pub enum Error {
     AlteredHistory,
     UpgradeRequired,
     Busy,
+    Full,
+    /// SQLite's extended result code. It identifies the cause without content.
+    Sqlite(i32),
 }
 
 impl Error {
@@ -41,7 +44,8 @@ impl Error {
             Self::LegacyData => {
                 "Legacy data requires a separate migration. Choose a new data directory."
             }
-            Self::StoreUnavailable => {
+            Self::Full => "The disk is full. Nothing was saved. Free some space, then try again.",
+            Self::StoreUnavailable | Self::Sqlite(_) => {
                 "The native data store is unavailable. Check file permissions."
             }
             Self::InvalidIdentity => "The selected file is not a VERITAS native data store.",
@@ -218,10 +222,16 @@ fn connect(path: &Path, flags: OpenFlags) -> Result<Connection, Error> {
 }
 
 fn sqlite_error(error: rusqlite::Error) -> Error {
-    match error.sqlite_error_code() {
+    match error.sqlite_error().map(|error| error.code) {
         Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => Error::Busy,
         Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => Error::InvalidIdentity,
-        _ => Error::StoreUnavailable,
+        Some(ErrorCode::DiskFull) => Error::Full,
+        Some(_) => error
+            .sqlite_error()
+            .map_or(Error::StoreUnavailable, |error| {
+                Error::Sqlite(error.extended_code.get())
+            }),
+        None => Error::StoreUnavailable,
     }
 }
 
@@ -232,6 +242,18 @@ mod tests {
     use std::sync::{Arc, Barrier};
     use std::thread;
     use std::time::Instant;
+
+    #[test]
+    fn a_full_disk_and_other_failures_keep_their_cause() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE notes(body TEXT UNIQUE) STRICT; PRAGMA max_page_count=4;")
+            .unwrap();
+        let full = db.execute("INSERT INTO notes VALUES (hex(zeroblob(100000)))", []);
+        assert_eq!(sqlite_error(full.unwrap_err()), Error::Full);
+        db.execute("INSERT INTO notes VALUES ('once')", []).unwrap();
+        let repeated = db.execute("INSERT INTO notes VALUES ('once')", []);
+        assert_eq!(sqlite_error(repeated.unwrap_err()), Error::Sqlite(2067));
+    }
 
     #[test]
     fn install_and_reopen_a_private_store() {

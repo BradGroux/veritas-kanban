@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { sentence } from './refusals.mjs';
 
 const standalone = fileURLToPath(new URL('../../standalone/', import.meta.url));
 const require = createRequire(join(standalone, 'package.json'));
@@ -148,7 +149,9 @@ export async function workspaceFixture(root, tag, binary) {
             res.once('end', () => {
               let value;
               try { value = JSON.parse(text); } catch { value = {}; }
-              resolveReply({ status: res.statusCode, headers: res.headers, body: value });
+              try {
+                resolveReply({ status: res.statusCode, headers: res.headers, body: sentence(res.statusCode, value) });
+              } catch (error) { reject(error); }
             });
           });
           req.end(payload ?? undefined);

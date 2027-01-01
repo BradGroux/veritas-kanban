@@ -70,7 +70,13 @@ async function api(path, data, signal) {
   const result = await res.json();
   if (!res.ok) {
     if (res.status === 401) leaveSession();
-    throw Object.assign(new Error(result.error), { status: res.status });
+    // The Node server sends no code. Only failures worth reporting have a
+    // request, and its first part finds the cause in the server log.
+    const reference = ["internal", "storage_failed"].includes(result.code) && result.request
+      ? ` Server log reference: ${result.request.slice(0, 8)}.` : "";
+    throw Object.assign(new Error(result.error + reference), {
+      status: res.status, code: result.code, request: result.request,
+    });
   }
   return result;
 }

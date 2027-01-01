@@ -112,7 +112,8 @@ impl Links {
             return Err(ApiError(
                 StatusCode::TOO_MANY_REQUESTS,
                 "Too many active provider connections. Try again later.",
-            ));
+            )
+            .rate_limited(60));
         }
         self.active.insert(
             key,
@@ -249,7 +250,8 @@ impl Connections {
             return Err(ApiError(
                 StatusCode::TOO_MANY_REQUESTS,
                 "Too many sign-in attempts. Try again later.",
-            ));
+            )
+            .rate_limited(60));
         }
         links
             .google
@@ -336,7 +338,8 @@ impl Connections {
             return Err(ApiError(
                 StatusCode::TOO_MANY_REQUESTS,
                 "Too many sign-in attempts. Try again later.",
-            ));
+            )
+            .rate_limited(60));
         }
         let state = Uuid::new_v4();
         links.pending.insert(

@@ -1,6 +1,6 @@
 # Run the native 7.0 development service
 
-See the [command migration guide](CLI.md) for native scripts, environment settings and remaining limits.
+See the [command migration guide](CLI.md) for native scripts, environment settings and remaining limits. See [refused requests](ERRORS.md) for error codes and the server log.
 
 [RS01](https://github.com/BradGroux/veritas-kanban/issues/2608) provides the native service. `vk serve` starts the app, first-owner setup and the API. For a guided first task, use the [quick start](../../../README.md#quick-start). Keep the [reference application](../../../standalone/README.md) available for comparison. Never point the development service at a real workspace.
 

@@ -10,6 +10,7 @@ use std::{
 };
 use transport::{Client, Session};
 use uuid::Uuid;
+use veritas_core::refusal::Code;
 const LIMIT: u64 = 128 * 1024 * 1024;
 const BAD: &str = "Invalid arguments. Run vk --help.";
 const INVALID: &str = "Invalid tool arguments";
@@ -17,12 +18,33 @@ const MAX: u64 = 9_007_199_254_740_991;
 struct Failure {
     status: u16,
     message: String,
+    /// The server's stable code, retry delay and log reference.
+    refusal: Option<Refusal>,
+}
+struct Refusal {
+    code: Code,
+    retry_after: Option<u16>,
+    request: Option<Uuid>,
+}
+impl Refusal {
+    fn json(&self, message: &str) -> Value {
+        let mut error = json!({"code":self.code.as_str(),"message":message,
+            "retryable":self.code.retryable()});
+        if let Some(seconds) = self.retry_after {
+            error["retryAfter"] = json!(seconds);
+        }
+        if let Some(request) = self.request {
+            error["request"] = json!(request);
+        }
+        json!({"error":error})
+    }
 }
 impl From<&str> for Failure {
     fn from(reason: &str) -> Self {
         Self {
             status: 0,
             message: reason.to_owned(),
+            refusal: None,
         }
     }
 }
@@ -289,6 +311,16 @@ pub(super) fn main(args: &[OsString]) -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{}", error.message);
+            if let Some(refusal) = &error.refusal {
+                eprint!("Code: {}", refusal.code.as_str());
+                if let Some(seconds) = refusal.retry_after {
+                    eprint!(". Retry after {seconds} seconds");
+                }
+                if let Some(request) = refusal.request {
+                    eprint!(". Server log reference: {request}");
+                }
+                eprintln!();
+            }
             ExitCode::from(if error.status == 409 { 3 } else { 1 })
         }
     }

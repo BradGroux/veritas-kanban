@@ -7,7 +7,7 @@ use tokio::{
     time::timeout,
 };
 
-use super::{ApiError, UNAVAILABLE};
+use super::{ApiError, BUSY};
 
 const CAPACITY: usize = 64;
 const MAX_WAIT: Duration = Duration::from_secs(2);
@@ -33,14 +33,10 @@ impl WriteQueue {
     ) -> Result<(OwnedSemaphorePermit, OwnedMutexGuard<()>), ApiError> {
         // SQLite has one writer. Admit bursts fairly before opening write
         // transactions and bound both the pending count and the time in line.
-        let slot = self
-            .slots
-            .clone()
-            .try_acquire_owned()
-            .map_err(|_| UNAVAILABLE)?;
+        let slot = self.slots.clone().try_acquire_owned().map_err(|_| BUSY)?;
         let writer = timeout(MAX_WAIT, self.writer.clone().lock_owned())
             .await
-            .map_err(|_| UNAVAILABLE)?;
+            .map_err(|_| BUSY)?;
         Ok((slot, writer))
     }
 }
@@ -64,7 +60,7 @@ mod tests {
             _ = std::future::ready(()) => {}
         }
         assert_eq!(
-            queue.admit().await.unwrap_err().0,
+            queue.admit().await.unwrap_err().status,
             StatusCode::SERVICE_UNAVAILABLE
         );
         drop(waiting);

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { sentence } from './refusals.mjs';
 
 const route = '/api/agent/monitor';
 const roles = ['admin', 'member', 'reviewer', 'viewer'];
@@ -167,7 +168,7 @@ function browser(origin) {
     });
     const mime = reply.headers.get('content-type');
     const text = await reply.text();
-    const body = mime?.startsWith('application/json') && text ? JSON.parse(text) : {};
+    const body = mime?.startsWith('application/json') && text ? sentence(reply.status, JSON.parse(text)) : {};
     const setCookie = reply.headers.get('set-cookie');
     if (setCookie) {
       cookie = setCookie.split(';', 1)[0];

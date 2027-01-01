@@ -7,6 +7,8 @@ objects have separate fixtures in body-limits.mjs.
 from http.client import HTTPConnection
 import json
 
+import refusals
+
 MIB = 1024 * 1024
 BUDGET = {"caller": 128 * 1024, "save": 8 * MIB, "default": 8 * MIB, None: 8 * MIB}
 CONFIGURED_MIB = 9
@@ -56,6 +58,7 @@ def probe(port, path, headers, scene, budget):
         text = response.read(4097)
         mime = response.getheader("Content-Type", "")
         payload = json.loads(text) if len(text) <= 4096 and mime.startswith("application/json") else None
+        payload = refusals.sentence(response.status, payload)
         error = "Invalid request." if expected == 400 else f"Workspace exceeds {budget / MIB:g} MiB."
         valid = response.status == expected and payload == {"error": error} and not response.getheader("Set-Cookie")
         return {"status": response.status, "Content-Type": mime,

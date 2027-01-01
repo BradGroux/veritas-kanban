@@ -20,6 +20,8 @@ import subprocess
 import tempfile
 import time
 
+import refusals
+
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = Path("docs/v7/rust/routes.json")
 SERVER = "standalone/server.js"
@@ -239,7 +241,7 @@ def reference_api(root):
 def native_routes(root):
     result = {}
     for path in sorted((root / NATIVE).rglob("*.rs")):
-        if path.name == "tests.rs" or "tests" in path.parts:
+        if path.name in {"tests.rs", "refusal_tests.rs"} or "tests" in path.parts:
             continue
         name = path.relative_to(root).as_posix()
         source = path.read_text(encoding="utf-8").split("#[cfg(test)]", 1)[0]
@@ -574,7 +576,7 @@ def exchange(port, method, path, *, body=None, headers=None, origin=True, finger
                 summary[name] = value
         payload = {}
         if mime and mime.startswith("application/json") and raw:
-            payload = json.loads(raw)
+            payload = refusals.sentence(response.status, json.loads(raw))
             if isinstance(payload, dict) and isinstance(payload.get("error"), str):
                 summary["error"] = payload["error"]
         if fingerprint and response.status == 200:

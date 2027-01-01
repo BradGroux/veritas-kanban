@@ -1,5 +1,6 @@
 //! Board Chat and inbox request adapters.
 
+use crate::task::stopped;
 use axum::{
     Json, Router,
     extract::State,
@@ -10,8 +11,8 @@ use serde_json::json;
 use veritas_storage::task::collaboration::{InboxSave, RoomRequest};
 
 use super::{
-    ApiError, Input, Preview, Reply, SCHEMA, SIGN_IN, UNAVAILABLE, auth, authorize_actor,
-    authorize_session, database, input, now, touch_actor, validate_request,
+    ApiError, Input, Preview, Reply, SCHEMA, SIGN_IN, auth, authorize_actor, authorize_session,
+    database, input, now, touch_actor, validate_request,
 };
 
 pub(super) fn routes() -> Router<Preview> {
@@ -38,7 +39,7 @@ async fn room(State(preview): State<Preview>, headers: HeaderMap, body: Input) -
         apply_room(preview, headers, hash, command, touch).await
     })
     .await
-    .map_err(|_| UNAVAILABLE)?
+    .map_err(stopped)?
 }
 
 async fn apply_room(
@@ -62,7 +63,7 @@ async fn apply_room(
     if touch
         && result.as_ref().is_err_and(|error| {
             !matches!(
-                error.0,
+                error.status,
                 StatusCode::UNAUTHORIZED | StatusCode::SERVICE_UNAVAILABLE
             )
         })

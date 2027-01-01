@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import caseMatrix from './authorized-chat.json' with { type: 'json' };
 import { privateKey, workspaceFixture } from './identity-support.mjs';
 import { certificate, proxy } from './network.mjs';
+import { sentence } from './refusals.mjs';
 
 const supportedCases = new Set(caseMatrix);
 const upstream = fileURLToPath(new URL('../../standalone/server.js', import.meta.url));
@@ -116,7 +117,7 @@ export function browser(edge, host, workspace) {
     let text = '';
     for await (const part of response.setEncoding('utf8')) text += part;
     const mime = response.headers['content-type'];
-    const data = text && mime?.startsWith('application/json') ? JSON.parse(text) : {};
+    const data = text && mime?.startsWith('application/json') ? sentence(response.statusCode, JSON.parse(text)) : {};
     const setCookie = response.headers['set-cookie']?.[0];
     if (setCookie) {
       cookie = setCookie.split(';')[0];
