@@ -1095,7 +1095,7 @@
   "additions": {
     "2634": {
       "title": "2c3f7db4f7605c97ae57c42698acc5ab911bd963e747ca562fd081161e5517f7",
-      "body": "d7fc611d435eb1efb6c89d5cdac8550bf8af68c53836df26d01984bfb8f66151",
+      "body": "c6b52b13d35874399c5eb42c93d70f4c9777ccaac0c366983888fd6da2026fc9",
       "evidence": true,
       "criteria": [
         "`vk serve` on an empty directory serves the app, first-owner setup and API.",
@@ -1229,12 +1229,12 @@
     },
     "2646": {
       "title": "9f0afcff9731e1add2c69f16632d6d78fda599d9d8607ab2c47a693e875c749f",
-      "body": "78ff1b6edec27f77d22aa8e29f42d2938b860414e2ec8950eb1570694f2f42c6",
+      "body": "20122b9878a004ac1f85334aeffbcb70001209322511a454164d638a5c4ce422",
       "evidence": false,
       "criteria": [
         "#2641 Scope and cutoff (approved January 1; RS evidence remains)",
         "#2639 Container teams (decided: supported in 7.0, merged into #2647)",
-        "#2634 Start the product by default and drop the preview names (package check running)",
+        "#2634 Start the product by default and drop the preview names",
         "#2640 Numbered migrations (do the renames in the same change)",
         "#2635 Stable error codes and logged causes",
         "#2637 Automatic Rust checks (can start now)",
