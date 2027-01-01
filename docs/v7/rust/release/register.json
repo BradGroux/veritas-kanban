@@ -99,7 +99,7 @@
     "1949": "46e5a3ea0c602d21cea616b994dc423b33a6d6b2940c721e08d5770901e3ae44",
     "1950": "44b1c2b5298715f56d27a4dff50874c3dd9ec91b54f1e74ce6a38064017b2b27",
     "1951": "10dfaace00766d2f11a95678c8e412350c16f638a3b72c5366beab1c0604c194",
-    "1952": "d20d93630ce73ca4e8929c813f232126081a8c610fdbaddeab9fd83957e52af9",
+    "1952": "5638ec439094af47daf4d839c8f33b763675e4c4f1a86663254c88e956b2ff00",
     "1953": "0cfd3be766fba18c98f2eca1a45bf842e1d3d96ba6c5852d2ed0de11cb8d1cca",
     "1954": "988a26adb398b4f2ab1d6af0110613724748dd023d76f3db91fce190daf5ae5f",
     "1955": "f8673ed9ff2ee4c2a9883de4d0b96988771ae29ec9889cbed66044ad1da5d39e",
@@ -490,7 +490,7 @@
     ],
     "2622": [
       "Reproduce all guide and recording cases, including rehearsal, separate media storage, recovery, captions, exports, issue attachments and gallery approvals.",
-      "Exercise every P01\u2013P09 scenario with approved fixtures. Compare references, consent, editable outputs and side effects. Deny unsupported actions and preserve author changes.",
+      "Exercise every P01–P09 scenario with approved fixtures. Compare references, consent, editable outputs and side effects. Deny unsupported actions and preserve author changes.",
       "Interrupt generation, upload and restore. Verify retained editions, cleanup, private file access and fresh playback on a second client."
     ],
     "2623": [
@@ -555,6 +555,10 @@
       "8029117481": {
         "issue": 2211,
         "body": "d071083d9894d41c956476d768e56324da2cedd9af2aec71852e4b793657cfcb"
+      },
+      "8286659619": {
+        "issue": 2641,
+        "body": "f1c38498738ac79ad3c1ca92b9a7536335d50d412bb7e2a0ddc19b7b30c238e9"
       }
     },
     "nonblockingFollowups": {
@@ -625,5 +629,594 @@
     "13": "Account for every milestone issue with tested evidence or explicit maintainer rescoping. Confirm no unresolved release blockers, review current dependency alerts and record security decisions.",
     "14": "Run the repository release gates on the clean candidate, including migration, multi-client authorization, web, desktop, packaging and applicable provider checks. Keep hosted CI disabled.",
     "15": "Bind screenshots and demo media to the verified build. Record signing, update and distribution checks, backup, rollback and post-publication verification steps for each supported channel."
-  }
+  },
+  "scopeDecision": 8286659619,
+  "nonblocking": {
+    "2607": [
+      1,
+      2,
+      3
+    ],
+    "2608": [
+      1
+    ],
+    "2609": [
+      3
+    ],
+    "2614": [
+      3
+    ],
+    "2620": [
+      1
+    ],
+    "2621": [
+      1
+    ],
+    "2622": [
+      1
+    ],
+    "2623": [
+      1
+    ],
+    "2635": [
+      5
+    ],
+    "2636": [
+      1,
+      2
+    ],
+    "2637": [
+      1,
+      3,
+      4
+    ],
+    "2638": [
+      4
+    ],
+    "2639": [
+      2
+    ],
+    "2646": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ]
+  },
+  "mustPass": {
+    "issue:2605/rust:1": [
+      12
+    ],
+    "issue:2605/rust:2": [
+      12
+    ],
+    "issue:2605/rust:3": [
+      12
+    ],
+    "issue:2608/rust:2": [
+      8
+    ],
+    "issue:2608/rust:3": [
+      6
+    ],
+    "issue:2609/rust:1": [
+      1
+    ],
+    "issue:2609/rust:2": [
+      1
+    ],
+    "issue:2610/rust:1": [
+      1
+    ],
+    "issue:2610/rust:2": [
+      1
+    ],
+    "issue:2610/rust:3": [
+      1
+    ],
+    "issue:2611/rust:1": [
+      3
+    ],
+    "issue:2611/rust:2": [
+      3
+    ],
+    "issue:2611/rust:3": [
+      3
+    ],
+    "issue:2612/rust:1": [
+      5
+    ],
+    "issue:2612/rust:2": [
+      3
+    ],
+    "issue:2612/rust:3": [
+      5
+    ],
+    "issue:2613/rust:1": [
+      5
+    ],
+    "issue:2613/rust:2": [
+      5
+    ],
+    "issue:2613/rust:3": [
+      4
+    ],
+    "issue:2614/rust:1": [
+      4
+    ],
+    "issue:2614/rust:2": [
+      4
+    ],
+    "issue:2615/rust:1": [
+      5
+    ],
+    "issue:2615/rust:2": [
+      3,
+      5
+    ],
+    "issue:2615/rust:3": [
+      3
+    ],
+    "issue:2616/rust:1": [
+      2
+    ],
+    "issue:2616/rust:2": [
+      2
+    ],
+    "issue:2616/rust:3": [
+      2
+    ],
+    "issue:2617/rust:1": [
+      4
+    ],
+    "issue:2617/rust:2": [
+      4
+    ],
+    "issue:2617/rust:3": [
+      4
+    ],
+    "issue:2618/rust:1": [
+      4
+    ],
+    "issue:2618/rust:2": [
+      4
+    ],
+    "issue:2618/rust:3": [
+      4
+    ],
+    "issue:2619/rust:1": [
+      4,
+      5
+    ],
+    "issue:2619/rust:2": [
+      4,
+      5
+    ],
+    "issue:2619/rust:3": [
+      4
+    ],
+    "issue:2620/rust:2": [
+      4
+    ],
+    "issue:2620/rust:3": [
+      4
+    ],
+    "issue:2621/rust:2": [
+      4
+    ],
+    "issue:2621/rust:3": [
+      4
+    ],
+    "issue:2622/rust:2": [
+      4
+    ],
+    "issue:2622/rust:3": [
+      3
+    ],
+    "issue:2623/rust:2": [
+      6,
+      8
+    ],
+    "issue:2623/rust:3": [
+      2,
+      6
+    ],
+    "issue:2624/rust:1": [
+      5
+    ],
+    "issue:2624/rust:2": [
+      5
+    ],
+    "issue:2624/rust:3": [
+      5
+    ],
+    "issue:2625/rust:1": [
+      7
+    ],
+    "issue:2625/rust:2": [
+      7
+    ],
+    "issue:2625/rust:3": [
+      7
+    ],
+    "issue:2626/rust:1": [
+      8
+    ],
+    "issue:2626/rust:2": [
+      8
+    ],
+    "issue:2626/rust:3": [
+      8
+    ],
+    "issue:2627/rust:1": [
+      9
+    ],
+    "issue:2627/rust:2": [
+      9
+    ],
+    "issue:2627/rust:3": [
+      9
+    ],
+    "issue:2628/rust:1": [
+      10
+    ],
+    "issue:2628/rust:2": [
+      10
+    ],
+    "issue:2628/rust:3": [
+      10
+    ],
+    "issue:2629/rust:1": [
+      12
+    ],
+    "issue:2629/rust:2": [
+      12
+    ],
+    "issue:2629/rust:3": [
+      12
+    ],
+    "issue:2630/rust:1": [
+      12
+    ],
+    "issue:2630/rust:2": [
+      12
+    ],
+    "issue:2630/rust:3": [
+      12
+    ],
+    "issue:2634/added:1": [
+      6
+    ],
+    "issue:2634/added:2": [
+      6
+    ],
+    "issue:2634/added:3": [
+      6
+    ],
+    "issue:2634/added:4": [
+      2
+    ],
+    "issue:2634/added:5": [
+      8
+    ],
+    "issue:2635/added:1": [
+      6
+    ],
+    "issue:2635/added:2": [
+      6
+    ],
+    "issue:2635/added:3": [
+      6
+    ],
+    "issue:2635/added:4": [
+      6
+    ],
+    "issue:2635/added:6": [
+      6
+    ],
+    "issue:2636/added:3": [
+      9
+    ],
+    "issue:2636/added:4": [
+      9
+    ],
+    "issue:2636/added:5": [
+      9
+    ],
+    "issue:2636/added:6": [
+      1,
+      9
+    ],
+    "issue:2637/added:2": [
+      11
+    ],
+    "issue:2638/added:1": [
+      6
+    ],
+    "issue:2638/added:2": [
+      6
+    ],
+    "issue:2638/added:3": [
+      10
+    ],
+    "issue:2639/added:1": [
+      8
+    ],
+    "issue:2639/added:3": [
+      3,
+      8
+    ],
+    "issue:2640/added:1": [
+      1
+    ],
+    "issue:2640/added:2": [
+      1
+    ],
+    "issue:2640/added:3": [
+      1
+    ],
+    "issue:2640/added:4": [
+      1
+    ],
+    "issue:2640/added:5": [
+      1
+    ],
+    "issue:2642/added:1": [
+      11
+    ],
+    "issue:2642/added:2": [
+      11
+    ],
+    "issue:2642/added:3": [
+      11
+    ],
+    "issue:2642/added:4": [
+      11
+    ],
+    "issue:2647/added:1": [
+      3,
+      8
+    ],
+    "issue:2647/added:2": [
+      3,
+      8
+    ],
+    "issue:2647/added:3": [
+      3,
+      8
+    ],
+    "issue:2647/added:4": [
+      3,
+      8
+    ],
+    "issue:2647/added:5": [
+      8,
+      10
+    ],
+    "issue:2648/added:1": [
+      4,
+      5
+    ],
+    "issue:2648/added:2": [
+      4,
+      5
+    ],
+    "issue:2648/added:3": [
+      4,
+      5
+    ],
+    "issue:2648/added:4": [
+      4,
+      5
+    ],
+    "issue:2648/added:5": [
+      4,
+      5
+    ],
+    "issue:2648/added:6": [
+      4,
+      5,
+      7
+    ],
+    "issue:2649/added:1": [
+      4,
+      10
+    ],
+    "issue:2649/added:2": [
+      4,
+      10
+    ],
+    "issue:2649/added:3": [
+      4,
+      10
+    ],
+    "issue:2649/added:4": [
+      4,
+      10
+    ],
+    "issue:2649/added:5": [
+      4,
+      10
+    ]
+  },
+  "additions": {
+    "2634": {
+      "title": "2c3f7db4f7605c97ae57c42698acc5ab911bd963e747ca562fd081161e5517f7",
+      "body": "a0f7fd969d8d752083cf2a08dc48fcd21597a169da09a12243a1b3e91c14f758",
+      "evidence": true,
+      "criteria": [
+        "`vk serve` on an empty directory serves the app, first-owner setup and API.",
+        "The foundation-only mode is removed or needs an explicit diagnostic flag.",
+        "Table names, the cookie, help, container labels and guides use final names. Any name kept on purpose has a recorded reason.",
+        "Existing preview workspaces either upgrade or are refused with clear instructions. A test covers the choice.",
+        "The packaged server and container are checked with the command users will actually run."
+      ]
+    },
+    "2635": {
+      "title": "024f33970c856822dfb369f7df37fb7f197b92bca4fc6b298b2252be5a9bf23d",
+      "body": "b57c1639f0b2fb39f89cbfbc3bdaf718381cdc4f455b101c2a8ca4b3e0ab379b",
+      "evidence": true,
+      "criteria": [
+        "Every refusal has a stable code. Busy, storage failure, conflict, validation and permission are distinct.",
+        "Busy and rate-limited replies include `Retry-After`.",
+        "Unexpected failures write one log line with a request ID, route and cause. Logs never contain credentials or board content.",
+        "The browser, Mac app, CLI and MCP handle the new shape. Compatibility with the Node shape is decided and recorded.",
+        "A test fails when a code is missing from the generated list.",
+        "Tests cover a locked database, a full disk and a panicking task."
+      ]
+    },
+    "2636": {
+      "title": "59e1a679ffd71c2494edde2d937860d0cfe431b5833add7d02f5b7f6c45f92e7",
+      "body": "fe21b7d14fff527d093b91e00e3779fb386e693063de916eca26f0670f2b4792",
+      "evidence": true,
+      "criteria": [
+        "Profile one connection request end to end: transactions, opened connections, full-board reads and syncs.",
+        "Compare reused connections and journal settings on an idle machine, with alternating order and at least five runs each.",
+        "Record the journal and sync settings, their durability tradeoff and unsupported filesystems.",
+        "Set a supported request rate for 7.0. Rust meets it in every run, or the limit is documented.",
+        "Overload returns a clear retryable error instead of an unbounded delay.",
+        "Backup, restore and forced-stop tests pass with the chosen settings."
+      ]
+    },
+    "2637": {
+      "title": "19c43167880b20c7fb5b3f889f13620f6d71c136b9b0a69494dcc055e0ee12b7",
+      "body": "679c9d843d292ee4bd4c9f5977ff00ad344537ac2cdd31121923e91dc2dcd9f3",
+      "evidence": true,
+      "criteria": [
+        "PRs that touch Rust run fmt, clippy and workspace tests on free standard runners. The PR stack targeting other branches is covered.",
+        "Dependabot covers Cargo. A scheduled advisory check covers `Cargo.lock`.",
+        "`rust-handoff.test.mjs` uses a fixture in the repo or a declared setup step.",
+        "Workflows use pinned actions and read-only permissions. Results stay advisory unless the maintainer makes them required."
+      ]
+    },
+    "2638": {
+      "title": "06cf9e433b41c02614bbb41eb3899c2f81e493e9b1f648f995b7ec2854f0fe04",
+      "body": "999cbf40a3879b9c3a75752fcf8ff55cebfb1906aed15852c67aa9e12f56be02",
+      "evidence": true,
+      "criteria": [
+        "Synthetic providers and the fixture check compile only for tests, or a separate test binary holds them.",
+        "A package check fails if the release binary contains a synthetic provider setting.",
+        "The UI and guides say exactly what was verified, and never imply tests ran when only the diff check did.",
+        "Supported environment settings are listed in one place. Unknown `VERITAS_` names are reported at startup."
+      ]
+    },
+    "2639": {
+      "title": "f5a596e3f927132145f72db9bacd338a73cc370ddcf74c4a712a758f297cb95e",
+      "body": "212389a0ba5d588d82881faecdce79540a186d9a53ef40e76fd521e42a5b2b41",
+      "evidence": true,
+      "criteria": [
+        "The decision and reason are recorded.",
+        "If local only: README, the container guide and release notes say so, and startup refuses team settings with an explanation.",
+        "If supported: HTTPS proxy, host checks, enrollment, restart and restore pass from a second device."
+      ]
+    },
+    "2640": {
+      "title": "a86541f850021cda12620355975d9dff2e7e2ed2fecb4688a27f3cf4837ce56b",
+      "body": "b3e22f16a8bc3f3e7ae9f72349c32a457c88da500a5fd47e1887b28347aa20b3",
+      "evidence": true,
+      "criteria": [
+        "One ordered list of migrations. Each has a number, name and checksum, and runs in a transaction that records it.",
+        "Opening an unchanged workspace makes no schema changes.",
+        "A newer or altered migration history is refused with a clear message.",
+        "Tests upgrade a populated workspace from every earlier version and interrupt each step.",
+        "Combine the preview renames with this work so the schema changes once."
+      ]
+    },
+    "2641": {
+      "title": "db8d7a1c15473521b7da1bfb5ae00caa3ced0f45140a65ca2079a2fad2dfc5ee",
+      "body": "a5ff8f6366050caa2fbbdb9bcaff516458ffbd4ce6c69501ebfccc2503c87e0a",
+      "evidence": false,
+      "criteria": [
+        "The maintainer records which option applies. Rust stays in 7.0, and #2605 remains binding.",
+        "One page lists the must-pass checks: data safety, migration and rollback, access, both Mac channels, packages and core journeys.",
+        "Every other check is marked as useful or moved to 7.1, with a reason.",
+        "A cutoff date or commit is set. After it, only release-blocking fixes land.",
+        "The validator states which results a change invalidates, so unaffected results can be reused.",
+        "RS issues are checked off or closed as their criteria are met, with evidence in the issue and not only in the #2632 description.",
+        "The v7.0.0 draft release, created December 25 for `892572a6`, is replaced or marked outdated."
+      ]
+    },
+    "2642": {
+      "title": "45ec91ad2aa00bba162cdfb3e932606d9c3a6e6d9eddfb6022004981ecc382cf",
+      "body": "8ada87a5c8c5ba3b54a0cbf9065c0842dcc42607575da67fcdf3fd44cdddb3f6",
+      "evidence": true,
+      "criteria": [
+        "Each issue gets a comment for every finding: fixed (with commit and test), removed (with what replaced it), or still open (with a new issue).",
+        "Each is checked against both the Node and Rust versions.",
+        "Anything exploitable is handled privately under SECURITY.md.",
+        "#1950 links to the result."
+      ]
+    },
+    "2646": {
+      "title": "9f0afcff9731e1add2c69f16632d6d78fda599d9d8607ab2c47a693e875c749f",
+      "body": "ae512ec63090dd2356f6f0413fc21e86fe3a8d8618aece70130d1dedbf78e709",
+      "evidence": false,
+      "criteria": [
+        "#2641 Scope and cutoff (approved January 1; the validator rule and RS evidence remain)",
+        "#2639 Container teams (decided: supported in 7.0, work in #2647)",
+        "#2634 Start the product by default and drop the preview names",
+        "#2640 Numbered migrations (do the renames in the same change)",
+        "#2635 Stable error codes and logged causes",
+        "#2637 Automatic Rust checks (can start now)",
+        "#2636 Connection slowdown (easier after #2635)",
+        "#2638 Remove test fixtures from release builds",
+        "#2642 Account for earlier closed findings",
+        "#2647 Container teams",
+        "#2648 Coding from shared team Chat",
+        "#2649 Live checks for Pi, Rex and the remaining providers",
+        "#2643 Limit history growth",
+        "#2644 Agent task tools",
+        "#2645 Agent identity and inbox, adapted from cookout"
+      ]
+    },
+    "2647": {
+      "title": "c80dea7f472f4140c4ee930956aa4cf0bc3b958c7f545737d72a44311fea715f",
+      "body": "fe0e216719fbb50ae50c80cfeaf25401401bf1ee3e2f63d92b889365dae87a75",
+      "evidence": true,
+      "criteria": [
+        "The container accepts an explicit team address and refuses any host that isn't configured.",
+        "Startup refuses an unsafe team setup, such as one without HTTPS, and explains what to change.",
+        "First-owner setup, invitations and sign-in work from a second device through an HTTPS proxy.",
+        "Restart, update, backup and restore keep the team's data. A restore never brings back removed access.",
+        "The container guide covers a complete team setup, and someone has followed it from a clean host."
+      ]
+    },
+    "2648": {
+      "title": "4bc7f5feca920c1b6f9e24b369ebebdc8d020003d1419c527768259cca0e3e08",
+      "body": "d9ae97225598aa36c36cd39ad63e62ce33353ab55cc258d64fdc94f06eccbdaa",
+      "evidence": true,
+      "criteria": [
+        "Chat shows the repository, worker, command and limits before anything runs, and asks for approval.",
+        "Permission is checked again when the work starts, not only when it is requested.",
+        "The assignment uses the existing task, worker and review steps. Original files change only after review.",
+        "Progress, cancel, timeout, provider failure and a retry all end in one clear result with no duplicate work.",
+        "One member can't use another member's credentials or see their private conversation.",
+        "One real assignment is completed from Chat through review on web and both Mac channels."
+      ]
+    },
+    "2649": {
+      "title": "d282d7054781743dbfa358e617d546a76973922244adc573710c07a05e152e0a",
+      "body": "f9d7b48520f4ff8b0abd8f88b2239ae8d213b21725fcc8afd496e41f7f1c81cd",
+      "evidence": true,
+      "criteria": [
+        "List every provider offered in 7.0, with its current label and the evidence behind it.",
+        "For each one, run a real request, a cancel, a timeout, a quota or sign-in failure, and a reconnect.",
+        "Check Pi cancel and resume, and Rex read-only reconnect.",
+        "Record the provider version, VERITAS build and Mac channel or server used.",
+        "Update the label in the app and the provider guide to match. Remove or turn off providers that don't pass."
+      ]
+    }
+  },
+  "inherited": "714db171f5123511669d59ce81c2ac8f69292d6fcab007238ddc5b8f120b4d45"
 }
