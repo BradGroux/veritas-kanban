@@ -174,8 +174,8 @@ try {
   assert.deepEqual(draft.board.tasks.map(({ id }) => id), [1, 2]);
   assert.equal(draft.board.tasks[0].before.attachments.length, 1);
   assert.deepEqual(draft.board.tasks[0].before.attachments, draft.board.tasks[0].after.attachments);
-  for (const [table, review] of [['preview_mutations', 'work'], ['preview_room_messages', 'work'],
-    ['preview_identity_audit', 'access'], ['native_jobs', 'effect']]) {
+  for (const [table, review] of [['mutations', 'work'], ['room_messages', 'work'],
+    ['identity_audit', 'access'], ['worker_jobs', 'effect']]) {
     assert.ok(draft.changes.some(change => change.table === table && change.review === review && change.operation === 'added'),
       `Expected a real post-cutover addition in ${table}`);
   }

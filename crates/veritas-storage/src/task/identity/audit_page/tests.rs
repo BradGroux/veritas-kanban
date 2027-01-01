@@ -28,11 +28,11 @@ fn audit_listing_filters_historical_and_native_events_and_pages_equal_clocks() {
         .unwrap();
     let tx = db.transaction().unwrap();
     tx.execute(
-        "INSERT INTO preview_accounts(slot,id,username,name,role,prefs) VALUES(1,?1,'peer','Peer','member','{}')",
+        "INSERT INTO accounts(slot,id,username,name,role,prefs) VALUES(1,?1,'peer','Peer','member','{}')",
         [peer.to_string()],
     ).unwrap();
     tx.execute(
-        "INSERT INTO preview_sessions(digest,id,actor,credential,idle,expires) VALUES('fixture-peer',?1,?2,1,100,100)",
+        "INSERT INTO sessions(digest,id,actor,credential,idle,expires) VALUES('fixture-peer',?1,?2,1,100,100)",
         params![Uuid::new_v4().to_string(), peer.to_string()],
     ).unwrap();
 
@@ -43,7 +43,7 @@ fn audit_listing_filters_historical_and_native_events_and_pages_equal_clocks() {
     {
         audit(&tx, &owner_id, action, None, AT).unwrap();
         tx.execute(
-            "INSERT INTO preview_import_audit VALUES(?1,?2,?3)",
+            "INSERT INTO import_audit VALUES(?1,?2,?3)",
             params![tx.last_insert_rowid(), id, was_pending],
         )
         .unwrap();
@@ -54,11 +54,11 @@ fn audit_listing_filters_historical_and_native_events_and_pages_equal_clocks() {
     }
     audit(&tx, "anonymous", "denied", None, AT).unwrap();
     tx.execute(
-        "INSERT INTO preview_journal(task,revision,actor,at,created,delta,origin) VALUES(7,5,?1,?2,0,?3,'system')",
+        "INSERT INTO journal(task,revision,actor,at,created,delta,origin) VALUES(7,5,?1,?2,0,?3,'system')",
         params![owner_id, AT, json!({"title":[null,"fictional task text"],"privateField":[null,"fictional private text"]}).to_string()],
     ).unwrap();
     tx.execute(
-        "INSERT INTO preview_room_messages(actor,request,project,task,body,at) VALUES(?1,?2,2,7,'fictional message',?3)",
+        "INSERT INTO room_messages(actor,request,project,task,body,at) VALUES(?1,?2,2,7,'fictional message',?3)",
         params![owner_id, Uuid::new_v4().to_string(), AT],
     ).unwrap();
     tx.commit().unwrap();
@@ -132,7 +132,7 @@ fn audit_listing_filters_historical_and_native_events_and_pages_equal_clocks() {
         Err(TaskError::Denied(_))
     ));
     db.execute(
-        "UPDATE preview_accounts SET role='admin' WHERE id=?1",
+        "UPDATE accounts SET role='admin' WHERE id=?1",
         [peer.to_string()],
     )
     .unwrap();

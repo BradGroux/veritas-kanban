@@ -127,7 +127,7 @@ try {
   }
   const before = await inventory(file, 'before');
   assert.deepEqual(before.verified, info);
-  assert.equal(before.records.preview_accounts.records.length, 2);
+  assert.equal(before.records.accounts.records.length, 2);
   assert.equal(before.board.tasks[0].attachments[0].sha256, sha(Buffer.from('AP+A', 'base64')));
   for (const item of [
     credentials.password,
@@ -225,10 +225,10 @@ try {
     assert.deepEqual(later.originalImport, before.originalImport);
     assert.notEqual(later.board.sourceBoard, before.board.sourceBoard);
     assert.deepEqual(later.board.tasks[0].attachments, before.board.tasks[0].attachments);
-    assert.deepEqual(later.records.preview_clips, before.records.preview_clips);
+    assert.deepEqual(later.records.clips, before.records.clips);
     assert.equal(
-      later.records.preview_journal.records.length,
-      before.records.preview_journal.records.length + 2
+      later.records.journal.records.length,
+      before.records.journal.records.length + 2
     );
     const rollback = join(host.dir, 'rollback');
     run(absent, 'restore', exported, rollback);
@@ -236,7 +236,7 @@ try {
     run(rollback, 'backup', preserved);
     const finalCopy = await inventory(preserved, 'retained');
     assert.deepEqual(finalCopy.board, later.board);
-    assert.deepEqual(finalCopy.records.preview_journal, later.records.preview_journal);
+    assert.deepEqual(finalCopy.records.journal, later.records.journal);
   } else
     assert.deepEqual(
       await recovered('migration-receipt', { workspace: after.workspace, mutation }),

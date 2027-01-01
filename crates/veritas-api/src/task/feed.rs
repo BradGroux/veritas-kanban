@@ -189,7 +189,7 @@ mod tests {
                 now() + 30000,
             )
             .unwrap();
-        let cookie = format!("vk7_preview_{}={token}", workspace.simple());
+        let cookie = format!("vk7_{workspace}={token}");
         let mut headers = HeaderMap::new();
         headers.insert(header::HOST, HeaderValue::from_static("127.0.0.1:7030"));
         headers.insert(header::COOKIE, HeaderValue::from_str(&cookie).unwrap());

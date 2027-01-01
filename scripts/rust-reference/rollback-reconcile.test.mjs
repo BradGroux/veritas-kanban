@@ -34,22 +34,22 @@ function archive(revision, version, records) {
 }
 function fixtures() {
   const common = {
-    preview_journal: table([row(1, '1')]),
-    preview_mutations: table([row('receipt', '8')]),
-    preview_identity_audit: table([row(1, '2')]),
-    preview_clip_history: table([row(null, '7')], []),
-    preview_connection_jobs: table([row('conn', '3')]),
-    preview_record_fields: table([row('recurring', '0', { name: 'recurring' })]),
-    preview_record_items: table([row(14, '4'), row(15, '5')]),
+    journal: table([row(1, '1')]),
+    mutations: table([row('receipt', '8')]),
+    identity_audit: table([row(1, '2')]),
+    clip_history: table([row(null, '7')], []),
+    connection_jobs: table([row('conn', '3')]),
+    record_fields: table([row('recurring', '0', { name: 'recurring' })]),
+    record_items: table([row(14, '4'), row(15, '5')]),
   };
   const first = archive(3, 'a', common);
   const post = archive(7, 'b', {
     ...common,
-    preview_journal: table([row(1, '1'), row(2, 'b')]),
-    preview_clip_history: table([row(null, '7'), row(null, '7')], []),
-    preview_connection_jobs: table([row('conn', 'c')]),
-    preview_record_fields: table([row('recurring', 'd', { name: 'recurring' })]),
-    preview_record_items: table([row(14, 'e')]),
+    journal: table([row(1, '1'), row(2, 'b')]),
+    clip_history: table([row(null, '7'), row(null, '7')], []),
+    connection_jobs: table([row('conn', 'c')]),
+    record_fields: table([row('recurring', 'd', { name: 'recurring' })]),
+    record_items: table([row(14, 'e')]),
   });
   return { first, post };
 }
@@ -67,11 +67,11 @@ test('accounts for every record and blocks missing or stale rollback evidence', 
     draft.changes.some((change) => change.operation === 'removed' && change.key === '[15]')
   );
   assert.ok(
-    draft.changes.some((change) => change.table === 'preview_clip_history' && change.key === '1')
+    draft.changes.some((change) => change.table === 'clip_history' && change.key === '1')
   );
   assert.ok(
     draft.changes.some(
-      (change) => change.table === 'preview_record_fields' && change.review === 'effect'
+      (change) => change.table === 'record_fields' && change.review === 'effect'
     )
   );
 
@@ -145,19 +145,19 @@ test('fails closed on forked history or changed archive identity and table cover
       x.originalImport = null;
     },
     (x) => {
-      delete x.records.preview_connection_jobs;
+      delete x.records.connection_jobs;
     },
     (x) => {
-      x.records.preview_journal.records[0].sha256 = h('2');
+      x.records.journal.records[0].sha256 = h('2');
     },
     (x) => {
-      x.records.preview_mutations.records = [];
+      x.records.mutations.records = [];
     },
     (x) => {
-      x.records.preview_identity_audit.records[0].recordKey = 'another';
+      x.records.identity_audit.records[0].recordKey = 'another';
     },
     (x) => {
-      x.records.preview_record_items.records.push(row(14, '1'));
+      x.records.record_items.records.push(row(14, '1'));
     },
   ]) {
     const alternative = structuredClone(post);
@@ -312,12 +312,12 @@ test(
     const draft = JSON.parse(await readFile(path('draft.json'), 'utf8'));
     assert.ok(
       draft.changes.some(
-        ({ table, operation }) => table === 'preview_mutations' && operation === 'added'
+        ({ table, operation }) => table === 'mutations' && operation === 'added'
       )
     );
     assert.ok(
       draft.changes.some(
-        ({ table, operation }) => table === 'preview_room_messages' && operation === 'added'
+        ({ table, operation }) => table === 'room_messages' && operation === 'added'
       )
     );
     assert.equal(draft.board.tasks.length, 2);

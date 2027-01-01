@@ -1,7 +1,8 @@
 //! Hold the directory lock for the life of each native writer. Supporting
 //! operators must stop the service before changing enrollment or credentials.
 use super::*;
-use std::{fs::File, time::Instant};
+use sha2::{Digest, Sha256};
+use std::{fs::File, io::Read, time::Instant};
 
 impl Store {
     pub fn writer_lock(&self) -> Result<File, Error> {
@@ -19,9 +20,10 @@ impl Store {
         }
     }
 
-    /// Run before starting a schema-changing transaction with no other writers.
-    /// Never reuse or overwrite a previous backup after an interrupted upgrade.
-    pub fn snapshot_before_upgrade(&self) -> Result<Option<PathBuf>, Error> {
+    /// Save the original file before a schema change, with no other writers.
+    /// The name comes from the contents. A server that keeps retrying a failed
+    /// upgrade reuses one verified copy instead of filling the disk.
+    pub(crate) fn snapshot_before_upgrade(&self) -> Result<Option<PathBuf>, Error> {
         let db = connect(
             &self.directory.join(DATABASE),
             OpenFlags::SQLITE_OPEN_READ_ONLY,
@@ -32,9 +34,7 @@ impl Store {
         if version == VERSION {
             return Ok(None);
         }
-        if !(1..VERSION).contains(&version) {
-            return Err(Error::UnsupportedVersion);
-        }
+        supported(version)?;
         let stage = tempfile::Builder::new()
             .prefix(".upgrade-")
             .tempfile_in(&self.directory)
@@ -53,10 +53,13 @@ impl Store {
             .as_file()
             .sync_all()
             .map_err(|_| Error::StoreUnavailable)?;
-        let path = self.directory.join(format!(
-            "before-schema-{version}-{}.sqlite",
-            uuid::Uuid::new_v4()
-        ));
+        let saved = fingerprint(stage.path())?;
+        let path = self
+            .directory
+            .join(format!("before-schema-{version}-{saved}.sqlite"));
+        if private_file_exists(&path)? && fingerprint(&path)? == saved {
+            return Ok(Some(path));
+        }
         stage
             .persist_noclobber(&path)
             .map_err(|_| Error::StoreUnavailable)?;
@@ -65,6 +68,23 @@ impl Store {
             .map_err(|_| Error::StoreUnavailable)?;
         Ok(Some(path))
     }
+}
+
+fn fingerprint(path: &Path) -> Result<uuid::Uuid, Error> {
+    let mut file = File::open(path).map_err(|_| Error::StoreUnavailable)?;
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0; 64 * 1024];
+    loop {
+        let read = file
+            .read(&mut buffer)
+            .map_err(|_| Error::StoreUnavailable)?;
+        if read == 0 {
+            break;
+        }
+        hash.update(&buffer[..read]);
+    }
+    let digest = hash.finalize();
+    uuid::Uuid::from_slice(&digest[..16]).map_err(|_| Error::StoreUnavailable)
 }
 
 #[cfg(test)]
@@ -85,6 +105,7 @@ mod tests {
         db.pragma_update(None, "user_version", VERSION - 1).unwrap();
         let file = store.snapshot_before_upgrade().unwrap().unwrap();
         assert!(private_file_exists(&file).unwrap());
+        assert_eq!(store.snapshot_before_upgrade().unwrap().unwrap(), file);
         db.pragma_update(None, "user_version", VERSION).unwrap();
         let backup = connect(&file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
         assert_eq!(

@@ -22,7 +22,7 @@ impl Store {
         let id = actor.to_string();
         let settings = settings::transfer(&id, &user.role, request)?;
         let (version, prefs): (i64, String) = tx.query_row(
-            "SELECT version,prefs FROM preview_accounts WHERE id=?1",
+            "SELECT version,prefs FROM accounts WHERE id=?1",
             [&id],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
@@ -35,7 +35,7 @@ impl Store {
         saved.extend(selected.clone());
         let next = increment(version)?;
         if tx.execute(
-            "UPDATE preview_accounts SET prefs=?1,version=?2 WHERE id=?3 AND version=?4",
+            "UPDATE accounts SET prefs=?1,version=?2 WHERE id=?3 AND version=?4",
             params![prefs.to_string(), next, id, version],
         )? != 1
         {
@@ -146,7 +146,7 @@ impl Store {
                 .map_err(|_| Error::StoreUnavailable)?
             {
                 tx.execute(
-                    "INSERT INTO preview_journal(task,revision,actor,at,created,delta,origin)
+                    "INSERT INTO journal(task,revision,actor,at,created,delta,origin)
                      VALUES (?1,?2,?3,?4,1,?5,'system')",
                     params![
                         entry["task"].as_i64(),
@@ -164,15 +164,11 @@ impl Store {
 }
 
 fn revision(tx: &Transaction<'_>) -> Result<i64, TaskError> {
-    Ok(
-        tx.query_row("SELECT revision FROM preview_workspace", [], |row| {
-            row.get(0)
-        })?,
-    )
+    Ok(tx.query_row("SELECT revision FROM workspace", [], |row| row.get(0))?)
 }
 
 fn commit(tx: &Transaction<'_>, revision: i64, board: &Value) -> Result<(), TaskError> {
-    tx.execute("UPDATE preview_workspace SET revision=?1", [revision])?;
+    tx.execute("UPDATE workspace SET revision=?1", [revision])?;
     records::commit(tx, revision, board)
 }
 
@@ -182,11 +178,9 @@ pub(super) fn pause_actor(
     actor: &str,
 ) -> Result<(), TaskError> {
     if let Some(slot) = tx
-        .query_row(
-            "SELECT slot FROM preview_accounts WHERE id=?1",
-            [actor],
-            |row| row.get::<_, i64>(0),
-        )
+        .query_row("SELECT slot FROM accounts WHERE id=?1", [actor], |row| {
+            row.get::<_, i64>(0)
+        })
         .optional()?
     {
         settings::pause(board, Some(slot));

@@ -145,6 +145,6 @@ impl Store {
 
     pub fn registered_workspace(&self) -> Result<Uuid, TaskError> {
         let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        read_uuid(db.query_row("SELECT id FROM preview_workspace", [], |r| r.get(0))?)
+        read_uuid(db.query_row("SELECT id FROM workspace", [], |r| r.get(0))?)
     }
 }

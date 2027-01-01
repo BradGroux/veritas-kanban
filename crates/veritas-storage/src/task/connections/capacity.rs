@@ -38,7 +38,7 @@ fn caller(fixture: &Fixture, count: usize) -> Caller {
     // catalog. Seed the same storage-only allowance without widening it.
     fixture.store.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap()
         .execute(
-            "INSERT INTO preview_connection_grants(id,workspace,policy,state,generation) VALUES(?1,?2,?3,'paused',1)",
+            "INSERT INTO connection_grants(id,workspace,policy,state,generation) VALUES(?1,?2,?3,'paused',1)",
             params![grant.to_string(), fixture.workspace.to_string(), policy.to_string()],
         )
         .unwrap();
@@ -93,7 +93,7 @@ fn start(store: &Store, identity: &Caller, receipt: &Value, now: i64) {
     let deadline = (now + grant.policy.max_millis).min(grant.policy.expires);
     assert_eq!(
         tx.execute(
-            "UPDATE preview_connection_jobs SET status='running',deadline=?3 WHERE grant_id=?1 AND id=?2 AND status='queued'",
+            "UPDATE connection_jobs SET status='running',deadline=?3 WHERE grant_id=?1 AND id=?2 AND status='queued'",
             params![grant.id.to_string(), receipt["id"].as_str().unwrap(), deadline],
         )
         .unwrap(),
@@ -106,7 +106,7 @@ fn finish(store: &Store, identity: &Caller, receipt: &Value, now: i64) {
     let id = receipt["id"].as_str().unwrap();
     assert_eq!(
         store.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap().execute(
-            "UPDATE preview_connection_jobs SET status='succeeded',result=?2 WHERE grant_id=?1 AND id=?2 AND status='running' AND deadline>?3",
+            "UPDATE connection_jobs SET status='succeeded',result=?2 WHERE grant_id=?1 AND id=?2 AND status='running' AND deadline>?3",
             params![identity.grant.to_string(), id, now],
         ).unwrap(),
         1
@@ -425,7 +425,7 @@ fn restore_only(preflight: bool) -> Value {
         .unwrap();
     {
         let mut insert = tx.prepare(
-            "INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,result,request)
+            "INSERT INTO connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,result,request)
              VALUES(?1,?2,?3,?4,'1','succeeded',10,30010,?1,?5)",
         ).unwrap();
         let first = model::parse::<model::Proposal>(initial.clone()).unwrap();
@@ -445,7 +445,7 @@ fn restore_only(preflight: bool) -> Value {
         }
     }
     tx.execute(
-        "UPDATE preview_connection_grants SET used=?2 WHERE id=?1",
+        "UPDATE connection_grants SET used=?2 WHERE id=?1",
         params![identity.grant.to_string(), i64::try_from(count).unwrap()],
     )
     .unwrap();

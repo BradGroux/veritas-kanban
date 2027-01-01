@@ -495,13 +495,13 @@ test("Restoring a board retires viewer approvals and withdraws pending reviews",
   }
   const db = new DatabaseSync(join(dest, native ? "veritas-rust.sqlite" : "veritas.sqlite"), { readOnly: true });
   t.after(() => db.close());
-  const accounts = native ? "preview_accounts" : "users";
+  const accounts = native ? "accounts" : "users";
   const row = db.prepare(`SELECT role,prefs FROM ${accounts} WHERE slot=1`).get();
   assert.equal(row.role, "viewer");
   assert.deepEqual(JSON.parse(row.prefs).alerts, []);
   assert.deepEqual(JSON.parse(row.prefs).notices, []);
   const task = native
-    ? JSON.parse(db.prepare("SELECT value FROM preview_record_items WHERE field='tasks' ORDER BY position LIMIT 1").get().value)
+    ? JSON.parse(db.prepare("SELECT value FROM record_items WHERE field='tasks' ORDER BY position LIMIT 1").get().value)
     : JSON.parse(db.prepare("SELECT data FROM board").get().data).tasks[0];
   assert.equal(task.decision, "Earlier decision · review updated work");
   assert.deepEqual(task.events, prior.shared.tasks[0].events);

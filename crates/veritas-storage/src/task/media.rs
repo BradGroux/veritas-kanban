@@ -9,21 +9,6 @@ const MISSING: TaskError = TaskError::Missing("Recording unavailable.");
 const GUIDE: TaskError = TaskError::InvalidInput("Choose the matching guide.json.");
 pub(super) const LIMIT: u64 = 1024 * 1024 * 1024;
 
-pub(super) fn initialize(db: &Connection) -> Result<(), TaskError> {
-    db.execute_batch("CREATE TABLE IF NOT EXISTS preview_clips(
-       id TEXT PRIMARY KEY, type TEXT NOT NULL CHECK(type IN('video/mp4','video/webm')),
-       video BLOB NOT NULL CHECK(length(video) BETWEEN 1 AND 4194304)) STRICT;
-       CREATE TABLE IF NOT EXISTS preview_clip_links(
-       task INTEGER NOT NULL CHECK(task>=0),id TEXT NOT NULL REFERENCES preview_clips(id),
-       guide TEXT CHECK(json_valid(guide) OR guide IS NULL),PRIMARY KEY(task,id)) STRICT;
-       CREATE INDEX IF NOT EXISTS preview_clip_use ON preview_clip_links(id);
-       CREATE TABLE IF NOT EXISTS preview_clip_history(
-       actor TEXT NOT NULL REFERENCES preview_accounts(id),action TEXT NOT NULL CHECK(action IN('save','unlink')),
-       task INTEGER NOT NULL CHECK(task>=0),id TEXT NOT NULL,at INTEGER NOT NULL) STRICT;
-       CREATE TABLE IF NOT EXISTS preview_clip_jobs(
-       job TEXT PRIMARY KEY,task INTEGER NOT NULL,id TEXT NOT NULL) STRICT;")?;
-    Ok(())
-}
 pub(super) fn valid_clip(mime: &str, bytes: &[u8]) -> bool {
     match mime {
         "video/mp4" => bytes.get(4..8) == Some(b"ftyp"),
@@ -78,7 +63,7 @@ pub(super) fn guide(value: &Value, id: &str) -> Result<Value, TaskError> {
 }
 fn available(db: &Connection, path: &Path) -> Result<u64, TaskError> {
     let used: i64 = db.query_row(
-        "SELECT coalesce(sum(length(video)),0) FROM preview_clips",
+        "SELECT coalesce(sum(length(video)),0) FROM clips",
         [],
         |r| r.get(0),
     )?;
@@ -92,7 +77,7 @@ fn available(db: &Connection, path: &Path) -> Result<u64, TaskError> {
 fn linked(db: &Connection, task: i64, id: &str) -> Result<Option<Option<String>>, TaskError> {
     Ok(db
         .query_row(
-            "SELECT guide FROM preview_clip_links WHERE task=? AND id=?",
+            "SELECT guide FROM clip_links WHERE task=? AND id=?",
             params![task, id],
             |r| r.get(0),
         )
@@ -140,7 +125,7 @@ pub(super) fn save_clip(
         .map(|v| guide(v, &id).map(|v| v.to_string()))
         .transpose()?;
     if !tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM preview_clips WHERE id=?)",
+        "SELECT EXISTS(SELECT 1 FROM clips WHERE id=?)",
         [&id],
         |r| r.get::<_, bool>(0),
     )? {
@@ -150,10 +135,7 @@ pub(super) fn save_clip(
                 "Free space on the server and try again.".into(),
             ));
         }
-        tx.execute(
-            "INSERT INTO preview_clips VALUES(?,?,?)",
-            params![id, mime, bytes],
-        )?;
+        tx.execute("INSERT INTO clips VALUES(?,?,?)", params![id, mime, bytes])?;
     }
     let previous = linked(tx, task, &id)?;
     if let Some(Some(prior)) = &previous
@@ -167,7 +149,7 @@ pub(super) fn save_clip(
     let changed = previous.is_none() || (previous == Some(None) && material.is_some());
     if changed {
         tx.execute(
-            "INSERT OR REPLACE INTO preview_clip_links VALUES(?,?,?)",
+            "INSERT OR REPLACE INTO clip_links VALUES(?,?,?)",
             params![task, id, material],
         )?;
     }
@@ -204,8 +186,7 @@ impl Store {
         let user = session(&tx, hash, now)?
             .filter(|u| u.id == actor)
             .ok_or(TaskError::Unauthenticated)?;
-        let workspace: String =
-            tx.query_row("SELECT id FROM preview_workspace", [], |r| r.get(0))?;
+        let workspace: String = tx.query_row("SELECT id FROM workspace", [], |r| r.get(0))?;
         if input["workspace"] != workspace {
             return Err(TaskError::Missing("Unknown workspace."));
         }
@@ -214,7 +195,7 @@ impl Store {
         if action == "list" {
             let mut items = vec![];
             let mut stmt =
-                tx.prepare("SELECT id,guide FROM preview_clip_links WHERE task=? ORDER BY rowid")?;
+                tx.prepare("SELECT id,guide FROM clip_links WHERE task=? ORDER BY rowid")?;
             let mut cursor = stmt.query([task])?;
             while let Some(row) = cursor.next()? {
                 let mut item = json!({"task":task,"id":row.get::<_,String>(0)?});
@@ -227,7 +208,7 @@ impl Store {
         }
         if !write {
             let id = clip_id(input)?;
-            let (mime,data):(String,Option<Vec<u8>>)=tx.query_row("SELECT type,CASE WHEN ?3 THEN video END FROM preview_clip_links JOIN preview_clips USING(id) WHERE task=?1 AND id=?2",params![task,id,action!="seek"],|r|Ok((r.get(0)?,r.get(1)?))).optional()?.ok_or(MISSING)?;
+            let (mime,data):(String,Option<Vec<u8>>)=tx.query_row("SELECT type,CASE WHEN ?3 THEN video END FROM clip_links JOIN clips USING(id) WHERE task=?1 AND id=?2",params![task,id,action!="seek"],|r|Ok((r.get(0)?,r.get(1)?))).optional()?.ok_or(MISSING)?;
             return Ok(match data {
                 Some(bytes) => json!({"type":mime,"data":STANDARD.encode(bytes)}),
                 None => json!({"type":mime,"ok":true}),
@@ -240,11 +221,11 @@ impl Store {
             "unlink" => {
                 let id = clip_id(input)?;
                 let changed = tx.execute(
-                    "DELETE FROM preview_clip_links WHERE task=? AND id=?",
+                    "DELETE FROM clip_links WHERE task=? AND id=?",
                     params![task, id],
                 )? > 0;
                 if changed {
-                    tx.execute("DELETE FROM preview_clips WHERE id=?1 AND NOT EXISTS(SELECT 1 FROM preview_clip_links WHERE id=?1)",[id])?;
+                    tx.execute("DELETE FROM clips WHERE id=?1 AND NOT EXISTS(SELECT 1 FROM clip_links WHERE id=?1)",[id])?;
                 }
                 (id.to_string(), changed)
             }
@@ -277,7 +258,7 @@ impl Store {
                     (id.to_string(), false)
                 } else {
                     tx.execute(
-                        "INSERT INTO preview_clip_links VALUES(?,?,?)",
+                        "INSERT INTO clip_links VALUES(?,?,?)",
                         params![task, id, encoded],
                     )?;
                     (id.to_string(), true)
@@ -288,7 +269,7 @@ impl Store {
         };
         if changed {
             tx.execute(
-                "INSERT INTO preview_clip_history VALUES (?,?,?,?,?)",
+                "INSERT INTO clip_history VALUES (?,?,?,?,?)",
                 params![
                     actor.to_string(),
                     if action == "unlink" { "unlink" } else { "save" },
@@ -310,7 +291,9 @@ pub(super) fn verify(db: &Connection, board: &Value) -> Result<Value, TaskError>
         .flatten()
         .filter_map(|t| t["id"].as_i64())
         .collect::<std::collections::HashSet<_>>();
-    let mut stmt=db.prepare("SELECT id,type,video,EXISTS(SELECT 1 FROM preview_clip_links l WHERE l.id=c.id) FROM preview_clips c")?;
+    let mut stmt = db.prepare(
+        "SELECT id,type,video,EXISTS(SELECT 1 FROM clip_links l WHERE l.id=c.id) FROM clips c",
+    )?;
     let mut rows = stmt.query([])?;
     let mut bytes = 0u64;
     let mut clips = 0;
@@ -326,7 +309,7 @@ pub(super) fn verify(db: &Connection, board: &Value) -> Result<Value, TaskError>
         }
         clips += 1;
     }
-    let mut stmt = db.prepare("SELECT task,id,guide FROM preview_clip_links")?;
+    let mut stmt = db.prepare("SELECT task,id,guide FROM clip_links")?;
     let mut rows = stmt.query([])?;
     let mut links = 0;
     while let Some(row) = rows.next()? {
@@ -344,19 +327,17 @@ pub(super) fn verify(db: &Connection, board: &Value) -> Result<Value, TaskError>
     // Unlink can retire the last copy of a video. Keep its historical receipt
     // bound to the original save even when the bytes no longer exist.
     if db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM preview_clip_jobs c
-          LEFT JOIN preview_connection_jobs j ON j.id=c.job
+        "SELECT EXISTS(SELECT 1 FROM clip_jobs c
+          LEFT JOIN connection_jobs j ON j.id=c.job
           WHERE j.status IS NOT 'succeeded'
              OR json_extract(j.request,'$.action') IS NOT 'demo.record'
              OR json_extract(j.request,'$.fields.task') IS NOT CAST(c.task AS TEXT)
              OR json_extract(j.decision,'$.choice') IS NOT 'approve'
              OR json_extract(j.decision,'$.actor') IS NOT json_extract(j.request,'$.approver')
              OR length(c.id)<>64 OR c.id GLOB '*[^0-9a-f]*'
-             OR NOT EXISTS(SELECT 1 FROM preview_clip_history h WHERE h.action='save' AND h.id=c.id AND h.task=c.task))",
+             OR NOT EXISTS(SELECT 1 FROM clip_history h WHERE h.action='save' AND h.id=c.id AND h.task=c.task))",
         [], |r|r.get::<_,bool>(0)
     )? {return Err(INVALID)}
-    let history: i64 = db.query_row("SELECT count(*) FROM preview_clip_history", [], |r| {
-        r.get(0)
-    })?;
+    let history: i64 = db.query_row("SELECT count(*) FROM clip_history", [], |r| r.get(0))?;
     Ok(json!({"clips":clips,"links":links,"history":history,"bytes":bytes}))
 }

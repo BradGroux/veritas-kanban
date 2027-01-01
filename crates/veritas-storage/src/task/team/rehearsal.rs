@@ -118,13 +118,13 @@ fn old_copy_cannot_reissue_spent_credentials_or_resume_queued_work() {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap();
     assert!(
-        db.query_row("SELECT paused FROM native_worker_control", [], |r| r
+        db.query_row("SELECT paused FROM worker_control", [], |r| r
             .get::<_, bool>(0))
             .unwrap()
     );
     assert_eq!(
         db.query_row(
-            "SELECT count(*) FROM preview_accounts WHERE role='owner'",
+            "SELECT count(*) FROM accounts WHERE role='owner'",
             [],
             |r| r.get::<_, i64>(0)
         )
@@ -134,7 +134,7 @@ fn old_copy_cannot_reissue_spent_credentials_or_resume_queued_work() {
     for action in ["setup", "recover", "restore"] {
         assert_eq!(
             db.query_row(
-                "SELECT count(*) FROM preview_identity_audit WHERE action=?1",
+                "SELECT count(*) FROM identity_audit WHERE action=?1",
                 [action],
                 |r| r.get::<_, i64>(0)
             )
@@ -158,7 +158,7 @@ fn interrupted_enrollment_and_recovery_leave_one_retryable_owner() {
         .unwrap();
     let interrupt = || {
         db.execute_batch(
-            "CREATE TRIGGER interrupt BEFORE INSERT ON preview_identity_audit
+            "CREATE TRIGGER interrupt BEFORE INSERT ON identity_audit
         BEGIN SELECT RAISE(ABORT,'interrupted'); END;",
         )
         .unwrap()
@@ -167,7 +167,7 @@ fn interrupted_enrollment_and_recovery_leave_one_retryable_owner() {
     let enroll =
         || store.preview_enroll_team(id, &plan.host, &plan.name, &plan.username, "one-use", 1);
     let board_revision = || {
-        db.query_row("SELECT revision FROM preview_workspace", [], |row| {
+        db.query_row("SELECT revision FROM workspace", [], |row| {
             row.get::<_, i64>(0)
         })
         .unwrap()

@@ -453,7 +453,7 @@ test("Task reads isolate siblings across restart, backup, archive and revocation
   }
   const sql = new DatabaseSync(join(dest, native ? "veritas-rust.sqlite" : "veritas.sqlite"), { readOnly: true });
   try {
-    const table = native ? "preview_room_reads" : "room_reads";
+    const table = "room_reads";
     assert.equal(sql.prepare(`SELECT task FROM ${table}`).get().task, 1);
   } finally {
     sql.close();

@@ -52,9 +52,6 @@ fn open(dir: &Path, create: bool) -> Result<(Store, File)> {
     }
     let store = Store::open(dir).map_err(|_| PLAN)?;
     let lock = store.writer_lock().map_err(|_| BUSY)?;
-    store
-        .snapshot_before_upgrade()
-        .map_err(|_| "Cannot save the original database before upgrade.")?;
     store.preview_workspace().map_err(failure)?;
     Ok((store, lock))
 }

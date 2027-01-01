@@ -77,7 +77,7 @@ pub(in crate::task) fn invitations(
         return Ok(Vec::new());
     }
     let mut statement = db.prepare(
-        "SELECT id,label,expires,username,role,accepted FROM preview_invitations
+        "SELECT id,label,expires,username,role,accepted FROM invitations
          WHERE accepted IS NOT NULL OR expires>?1 ORDER BY rowid DESC",
     )?;
     let mut rows = statement.query([now])?;
@@ -140,14 +140,14 @@ struct InvitationRequest {
 
 fn invite(tx: &Transaction<'_>, now: i64, input: InvitationRequest) -> Result<Uuid, TaskError> {
     tx.execute(
-        "DELETE FROM preview_invitations WHERE accepted IS NULL AND expires<=?1",
+        "DELETE FROM invitations WHERE accepted IS NULL AND expires<=?1",
         [now],
     )?;
     let (label, username, role, recipient) = if team(tx)?.is_some() {
         let (label, username, role, reserved) = if let Some(replace) = input.replace {
             let row = tx
                 .query_row(
-                    "SELECT label,username,role,recipient FROM preview_invitations
+                    "SELECT label,username,role,recipient FROM invitations
                  WHERE id=?1 AND accepted IS NULL AND username IS NOT NULL",
                     [replace.to_string()],
                     |row| {
@@ -161,10 +161,7 @@ fn invite(tx: &Transaction<'_>, now: i64, input: InvitationRequest) -> Result<Uu
                 )
                 .optional()?
                 .ok_or(INVITATION)?;
-            tx.execute(
-                "DELETE FROM preview_invitations WHERE id=?1",
-                [replace.to_string()],
-            )?;
+            tx.execute("DELETE FROM invitations WHERE id=?1", [replace.to_string()])?;
             (row.0, row.1, row.2, Some(read_uuid(row.3)?))
         } else {
             if !input.verified {
@@ -179,9 +176,14 @@ fn invite(tx: &Transaction<'_>, now: i64, input: InvitationRequest) -> Result<Uu
                 .ok_or(TaskError::InvalidInput(
                     "Choose a role for this invitation.",
                 ))?;
-            if tx.query_row("SELECT EXISTS(SELECT 1 FROM preview_invitations WHERE username=?1 AND accepted IS NULL)",
-                [&user],|row|row.get::<_,bool>(0))? {
-                return Err(TaskError::AccountChanged("Resend the pending invitation instead."));
+            if tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM invitations WHERE username=?1 AND accepted IS NULL)",
+                [&user],
+                |row| row.get::<_, bool>(0),
+            )? {
+                return Err(TaskError::AccountChanged(
+                    "Resend the pending invitation instead.",
+                ));
             }
             (display_name(&input.label)?.to_owned(), user, role, None)
         };
@@ -213,7 +215,7 @@ fn invite(tx: &Transaction<'_>, now: i64, input: InvitationRequest) -> Result<Uu
     };
     let id = Uuid::new_v4();
     tx.execute(
-        "INSERT INTO preview_invitations(id,digest,label,expires,username,recipient,role)
+        "INSERT INTO invitations(id,digest,label,expires,username,recipient,role)
          VALUES (?1,?2,?3,?4,?5,?6,?7)",
         params![
             id.to_string(),
@@ -267,7 +269,7 @@ impl Store {
             )?,
             Admin::RevokeInvite { id } => {
                 tx.execute(
-                    "DELETE FROM preview_invitations WHERE id=?1 AND accepted IS NULL",
+                    "DELETE FROM invitations WHERE id=?1 AND accepted IS NULL",
                     [id.to_string()],
                 )?;
                 id
@@ -278,7 +280,7 @@ impl Store {
                 }
                 let current = member(&tx, actor.id, id, previous.as_deref())?;
                 tx.execute(
-                    "UPDATE preview_accounts SET role=?2 WHERE id=?1",
+                    "UPDATE accounts SET role=?2 WHERE id=?1",
                     params![id.to_string(), role],
                 )?;
                 if role == "viewer" && current.role != "viewer" {
@@ -301,13 +303,13 @@ impl Store {
                 crate::task::reviews::withdraw(&tx, &id.to_string())?;
                 replace_credentials(&tx, id, None, None, false)?;
                 tx.execute(
-                    "UPDATE preview_accounts SET role='removed',
+                    "UPDATE accounts SET role='removed',
                      prefs=json_set(json_remove(prefs,'$.pins','$.notices','$.mutedTasks','$.taskDraft'),'$.alerts',json('[]'))
                      WHERE id=?1",
                     [id.to_string()],
                 )?;
                 tx.execute(
-                    "DELETE FROM preview_invitations WHERE recipient=?1 AND accepted IS NULL",
+                    "DELETE FROM invitations WHERE recipient=?1 AND accepted IS NULL",
                     [id.to_string()],
                 )?;
                 super::bump_after_revocations(
@@ -325,8 +327,8 @@ impl Store {
             Admin::RevokeSession { id } => {
                 let row = tx
                     .query_row(
-                        "SELECT s.digest,a.id,a.role FROM preview_sessions s
-                     JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
+                        "SELECT s.digest,a.id,a.role FROM sessions s
+                     JOIN accounts a ON a.id=s.actor AND a.credential=s.credential
                      WHERE s.id=?1 AND s.idle>?2 AND s.expires>?2 AND a.role<>'removed'",
                         params![id.to_string(), now],
                         |row| {
@@ -346,7 +348,7 @@ impl Store {
                 if row.0 == session_hash {
                     return Err(TaskError::AccountChanged("Use Sign out for this browser."));
                 }
-                tx.execute("DELETE FROM preview_sessions WHERE id=?1", [id.to_string()])?;
+                tx.execute("DELETE FROM sessions WHERE id=?1", [id.to_string()])?;
                 user
             }
         };
@@ -373,8 +375,8 @@ impl Store {
             .filter(|actor| actor.id == id)
             .ok_or(TaskError::Unauthenticated)?;
         let mut statement=tx.prepare(
-            "SELECT s.id,s.digest,a.id,a.role,a.username,s.client,s.idle,s.expires FROM preview_sessions s
-             JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
+            "SELECT s.id,s.digest,a.id,a.role,a.username,s.client,s.idle,s.expires FROM sessions s
+             JOIN accounts a ON a.id=s.actor AND a.credential=s.credential
              WHERE s.idle>?1 AND s.expires>?1 AND a.role<>'removed' ORDER BY s.idle DESC,s.rowid DESC",
         )?;
         let mut rows = statement.query([now])?;

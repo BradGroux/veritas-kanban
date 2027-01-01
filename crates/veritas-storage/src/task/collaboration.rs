@@ -22,34 +22,9 @@ const TASK: TaskError = TaskError::Missing("Linked task unavailable.");
 const MESSAGE: TaskError = TaskError::Missing("Message unavailable.");
 const MAX_MESSAGE_UNITS: usize = 10_000;
 
-pub(super) fn initialize(db: &Connection) -> Result<(), TaskError> {
-    db.execute_batch(
-        "CREATE TABLE IF NOT EXISTS preview_room_messages(
-            seq INTEGER PRIMARY KEY,
-            actor TEXT NOT NULL REFERENCES preview_accounts(id),
-            request TEXT NOT NULL,
-            project INTEGER NOT NULL CHECK(project >= -1),
-            task INTEGER CHECK(task >= 0),
-            body TEXT NOT NULL,
-            at INTEGER NOT NULL,
-            UNIQUE(actor,request)
-        ) STRICT;
-        CREATE INDEX IF NOT EXISTS preview_room_project_order ON preview_room_messages(project,seq);
-        CREATE INDEX IF NOT EXISTS preview_room_thread_order ON preview_room_messages(project,task,seq);
-        CREATE TABLE IF NOT EXISTS preview_room_reads(
-            actor TEXT NOT NULL REFERENCES preview_accounts(id),
-            project INTEGER NOT NULL CHECK(project >= -1),
-            task INTEGER NOT NULL CHECK(task >= -1),
-            seq INTEGER NOT NULL REFERENCES preview_room_messages(seq),
-            PRIMARY KEY(actor,project,task)
-        ) STRICT;",
-    )?;
-    Ok(())
-}
-
 pub(super) fn revision(db: &Connection) -> Result<i64, TaskError> {
     Ok(db.query_row(
-        "SELECT coalesce(max(seq),0) FROM preview_room_messages",
+        "SELECT coalesce(max(seq),0) FROM room_messages",
         [],
         |row| row.get(0),
     )?)
@@ -135,7 +110,7 @@ pub struct RoomResult {
 }
 
 fn workspace_matches(db: &Connection, workspace: Uuid) -> Result<(), TaskError> {
-    let current: String = db.query_row("SELECT id FROM preview_workspace", [], |row| row.get(0))?;
+    let current: String = db.query_row("SELECT id FROM workspace", [], |row| row.get(0))?;
     if current != workspace.to_string() {
         return Err(WORKSPACE);
     }
@@ -182,9 +157,9 @@ pub(super) fn summary(
         .collect();
     let room = actor.to_string();
     let mut statement = db.prepare(
-        "SELECT m.project,m.task,count(*) FROM preview_room_messages m
-         LEFT JOIN preview_room_reads r ON m.project=r.project AND r.actor=?1 AND r.task=-1
-         LEFT JOIN preview_room_reads t ON m.project=t.project AND t.actor=?1 AND t.task=m.task
+        "SELECT m.project,m.task,count(*) FROM room_messages m
+         LEFT JOIN room_reads r ON m.project=r.project AND r.actor=?1 AND r.task=-1
+         LEFT JOIN room_reads t ON m.project=t.project AND t.actor=?1 AND t.task=m.task
          WHERE m.actor<>?1 AND m.seq>max(coalesce(r.seq,0),coalesce(t.seq,0)) GROUP BY m.project,m.task",
     )?;
     let mut rows = statement.query([room])?;
@@ -220,7 +195,7 @@ fn list(
     let id = actor.to_string();
     let mut statement = db.prepare(
         "SELECT m.seq,m.actor,u.name,m.task,m.body,m.at,m.request
-         FROM preview_room_messages m JOIN preview_accounts u ON u.id=m.actor
+         FROM room_messages m JOIN accounts u ON u.id=m.actor
          WHERE m.project=?1 AND m.seq<?2 AND (?3 IS NULL OR m.task=?3)
          ORDER BY m.seq DESC LIMIT 51",
     )?;
@@ -251,9 +226,9 @@ fn list(
     let mut result = json!({"more":more,"messages":messages});
     if let Some(task) = task.filter(|_| before.is_none()) {
         let first = db.query_row(
-            "SELECT min(m.seq) FROM preview_room_messages m
-             LEFT JOIN preview_room_reads r ON m.project=r.project AND r.actor=?1 AND r.task=-1
-             LEFT JOIN preview_room_reads t ON m.project=t.project AND t.actor=?1 AND t.task=m.task
+            "SELECT min(m.seq) FROM room_messages m
+             LEFT JOIN room_reads r ON m.project=r.project AND r.actor=?1 AND r.task=-1
+             LEFT JOIN room_reads t ON m.project=t.project AND t.actor=?1 AND t.task=m.task
              WHERE m.project=?2 AND m.task=?3 AND m.actor<>?1
              AND m.seq>max(coalesce(r.seq,0),coalesce(t.seq,0))",
             params![id, project, task],
@@ -328,7 +303,7 @@ impl Store {
                     return Err(INVALID);
                 }
                 let exists = tx.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM preview_room_messages WHERE seq=?1 AND project=?2
+                    "SELECT EXISTS(SELECT 1 FROM room_messages WHERE seq=?1 AND project=?2
                      AND (?3 IS NULL OR task=?3))",
                     params![seq, project, task],
                     |row| row.get::<_, bool>(0),
@@ -337,7 +312,7 @@ impl Store {
                     return Err(MESSAGE);
                 }
                 tx.execute(
-                    "INSERT INTO preview_room_reads(actor,project,task,seq) VALUES(?1,?2,?3,?4)
+                    "INSERT INTO room_reads(actor,project,task,seq) VALUES(?1,?2,?3,?4)
                      ON CONFLICT(actor,project,task) DO UPDATE SET seq=max(seq,excluded.seq)",
                     params![actor_id, project, task.unwrap_or(-1), seq],
                 )?;
@@ -353,7 +328,7 @@ impl Store {
                 }
                 let request = request.to_string();
                 let prior = tx.query_row(
-                    "SELECT seq,body,task,project FROM preview_room_messages WHERE actor=?1 AND request=?2",
+                    "SELECT seq,body,task,project FROM room_messages WHERE actor=?1 AND request=?2",
                     params![actor_id, request],
                     |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?,
                         row.get::<_, Option<i64>>(2)?, row.get::<_, i64>(3)?)),
@@ -368,7 +343,7 @@ impl Store {
                     }
                     None => {
                         tx.execute(
-                            "INSERT INTO preview_room_messages(actor,request,project,task,body,at)
+                            "INSERT INTO room_messages(actor,request,project,task,body,at)
                              VALUES(?1,?2,?3,?4,?5,?6)",
                             params![actor_id, request, project, task, body, now],
                         )?;

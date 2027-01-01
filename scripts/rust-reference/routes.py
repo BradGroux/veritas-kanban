@@ -317,7 +317,7 @@ def boundary_catalog(root):
             "source": anchor(root, SERVER, "const cookie = (value)"),
             "localCookie": "vk7",
             "teamCookie": "vk7_<workspace>",
-            "nativePreviewCookie": "vk7_preview_<workspace simple UUID>",
+            "nativeCookie": "vk7_<workspace>",
             "cookieAttributes": {"HttpOnly": True, "Path": "/", "SameSite": "Lax", "Max-Age": 1209600, "Secure": "Remote only"},
             "logoutMaxAge": 0,
             "idleSeconds": 86400,
@@ -337,9 +337,9 @@ def boundary_catalog(root):
         },
         "crossCuttingGaps": [
             "Private HTTPS and method fallback need endpoint-level wire parity. Local host alias, bare-Origin compatibility and strict content type have local boundary probes.",
-            "Native routes currently use the preview's global limit. Node separately caps ordinary JSON and Caller requests.",
+            "Native routes currently use one global limit. Node separately caps ordinary JSON and Caller requests.",
             "Compare all inclusive limit boundaries, auth throttles, Cookie attributes, and method fallbacks on the final binary.",
-            "Do not expose the additional native endpoints or preview cookie namespace as a compatible mainline deployment without explicit disposition.",
+            "Do not expose the additional native endpoints as a compatible mainline deployment without explicit disposition.",
         ],
     }
 
@@ -591,7 +591,7 @@ def cookie_summary(cookie):
     token, _, attributes = tail.partition(";")
     flags = dict(part.strip().partition("=")[::2] for part in attributes.split(";"))
     return {
-        "nameClass": "vk7_preview_<workspace>" if re.fullmatch("vk7_preview_[0-9a-f]+", name) else "vk7" if name == "vk7" else "other",
+        "nameClass": "vk7_<workspace>" if re.fullmatch("vk7_[0-9a-f-]{36}", name) else "vk7" if name == "vk7" else "other",
         "Path": flags.get("Path"),
         "SameSite": flags.get("SameSite"),
         "HttpOnly": "HttpOnly" in flags,

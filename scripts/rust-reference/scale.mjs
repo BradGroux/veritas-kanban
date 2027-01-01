@@ -167,7 +167,7 @@ async function measure(label, tasks, clients, workers) {
     await host.stop();
     const db = new DatabaseSync(dbPath, { readOnly: true });
     try {
-      const table = binary ? 'preview_room_messages' : 'room_messages';
+      const table = 'room_messages';
       assert.equal(
         db.prepare('SELECT count(*) n FROM ' + table + ' WHERE request=?').get(request.request).n,
         1

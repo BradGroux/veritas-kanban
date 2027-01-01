@@ -3,40 +3,16 @@
 use super::*;
 use serde_json::Map;
 
-pub(super) const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS native_provider_controls (
-    workspace TEXT PRIMARY KEY REFERENCES preview_workspace(id),
-    revision INTEGER NOT NULL CHECK(revision BETWEEN 1 AND 9007199254740991),
-    paused INTEGER NOT NULL CHECK(paused IN (0,1)),
-    approve INTEGER NOT NULL DEFAULT 0 CHECK(approve IN (0,1)),
-    hard INTEGER NOT NULL CHECK(hard IN (0,1)),
-    monthly_limit INTEGER NOT NULL CHECK(monthly_limit BETWEEN 0 AND 1000000),
-    profiles TEXT NOT NULL CHECK(json_valid(profiles) AND json_type(profiles)='object')
-) STRICT;";
-
 const DENIED: TaskError = TaskError::Denied("Agent controls unavailable.");
 pub(super) const CHANGED: &str = "Controls changed. Refresh before saving.";
 pub(super) const PAUSED: &str = "Agents paused in Settings → Automation.";
 const REQUEST_CHANGED: Error = Error::Conflict("Request changed. Refresh the queue.");
 
-pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError> {
-    tx.execute_batch(SCHEMA)?;
-    if !tx
-        .prepare(
-            "SELECT 1 FROM pragma_table_info('native_provider_controls') WHERE name='approve'",
-        )?
-        .exists([])?
-    {
-        tx.execute_batch("ALTER TABLE native_provider_controls ADD COLUMN approve INTEGER NOT NULL DEFAULT 0 CHECK(approve IN (0,1));")?;
-    }
-    Ok(())
-}
-
 pub(super) fn settings(db: &Connection, workspace: Uuid) -> Result<Value> {
     let stored = db
         .query_row(
             "SELECT revision,paused,approve,hard,monthly_limit,profiles
-         FROM native_provider_controls WHERE workspace=?1",
+         FROM provider_controls WHERE workspace=?1",
             [workspace.to_string()],
             |row| {
                 Ok((
@@ -70,7 +46,7 @@ pub(super) fn settings(db: &Connection, workspace: Uuid) -> Result<Value> {
 /// Use the content-free allowance counter so a restore cannot reset usage.
 pub(super) fn used(db: &Connection, claim: &Access<'_>) -> Result<u64> {
     let count: i64 = db.query_row(
-        "SELECT coalesce(sum(used),0) FROM native_provider_usage
+        "SELECT coalesce(sum(used),0) FROM provider_usage
          WHERE workspace=?1 AND actor=?2 AND billing='actor'
            AND month=strftime('%Y-%m',?3/1000.0,'unixepoch')",
         params![
@@ -85,7 +61,7 @@ pub(super) fn used(db: &Connection, claim: &Access<'_>) -> Result<u64> {
 
 fn history(db: &Connection, claim: &Access<'_>) -> Result<Vec<Value>> {
     let mut rows = db.prepare(
-        "SELECT created,engine,task,status FROM native_provider_attempts
+        "SELECT created,engine,task,status FROM provider_attempts
          WHERE workspace=?1 AND actor=?2 AND status<>'queued' AND deadline<9223372036854775807 ORDER BY rowid DESC LIMIT 50",
     )?;
     let entries = rows.query_map(params![claim.workspace.to_string(), claim.actor.to_string()], |row| {
@@ -152,7 +128,7 @@ fn waiting(
 ) -> Result<Vec<Value>> {
     let mut awaiting = tx.prepare(
         "SELECT a.attempt,a.engine,a.task,a.thread,p.approved,json_extract(p.payload,'$[#-1].content')
-         FROM native_provider_attempts a JOIN native_provider_pending p ON p.request=a.request
+         FROM provider_attempts a JOIN provider_pending p ON p.request=a.request
          WHERE a.workspace=?1 AND a.actor=?2 AND a.session=?3 AND a.status='queued'
          ORDER BY a.rowid LIMIT 20",
     )?;
@@ -190,8 +166,8 @@ fn decide(
         .filter(|id| !id.is_nil())
         .ok_or(TaskError::InvalidInput("Invalid request."))?;
     let (request, engine, thread, task): (String, String, String, Option<i64>) = tx.query_row(
-        "SELECT a.request,a.engine,a.thread,a.task FROM native_provider_attempts a
-         JOIN native_provider_pending p ON p.request=a.request
+        "SELECT a.request,a.engine,a.thread,a.task FROM provider_attempts a
+         JOIN provider_pending p ON p.request=a.request
          WHERE a.workspace=?1 AND a.actor=?2 AND a.session=?3 AND a.status='queued' AND a.attempt=?4",
         params![claim.workspace.to_string(), claim.actor.to_string(), session, attempt.to_string()],
         |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?)),
@@ -201,11 +177,11 @@ fn decide(
     }
     let changed = if approve {
         tx.execute(
-            "UPDATE native_provider_pending SET approved=1 WHERE request=?1 AND approved=0",
+            "UPDATE provider_pending SET approved=1 WHERE request=?1 AND approved=0",
             [&request],
         )?
     } else {
-        tx.execute("UPDATE native_provider_attempts SET status='cancelled',reply=NULL,notice=NULL,revision=revision+1
+        tx.execute("UPDATE provider_attempts SET status='cancelled',reply=NULL,notice=NULL,revision=revision+1
                     WHERE request=?1 AND status='queued'", [&request])?
     };
     if changed != 1 {
@@ -228,7 +204,7 @@ impl Store {
         if user.actor.role != "owner"
             || user.actor.slot != 0
             || engines.is_empty()
-            || tx.prepare("SELECT 1 FROM preview_team")?.exists([])?
+            || tx.prepare("SELECT 1 FROM team")?.exists([])?
         {
             return Err(DENIED.into());
         }
@@ -263,7 +239,7 @@ impl Store {
                             .chain(engines.iter())
                             .collect::<std::collections::BTreeSet<_>>();
                         let mut cancel = tx.prepare(
-                            "UPDATE native_provider_attempts SET status='cancelled',reply=NULL,notice=NULL,revision=revision+1
+                            "UPDATE provider_attempts SET status='cancelled',reply=NULL,notice=NULL,revision=revision+1
                              WHERE workspace=?1 AND engine=?2 AND status='queued'",
                         )?;
                         for engine in changed {
@@ -281,13 +257,13 @@ impl Store {
                 refresh(&tx, claim.now)?;
                 if config["paused"] == true {
                     tx.execute(
-                        "UPDATE native_provider_attempts SET status='cancelled',reply=NULL,notice=NULL,revision=revision+1
+                        "UPDATE provider_attempts SET status='cancelled',reply=NULL,notice=NULL,revision=revision+1
                          WHERE workspace=?1 AND status='running'",
                         [claim.workspace.to_string()],
                     )?;
                 }
                 tx.execute(
-                    "INSERT INTO native_provider_controls (workspace,revision,paused,approve,hard,monthly_limit,profiles)
+                    "INSERT INTO provider_controls (workspace,revision,paused,approve,hard,monthly_limit,profiles)
                      VALUES (?1,?2,?3,?4,?5,?6,?7)
                      ON CONFLICT(workspace) DO UPDATE SET revision=excluded.revision,paused=excluded.paused,
                          approve=excluded.approve,hard=excluded.hard,monthly_limit=excluded.monthly_limit,profiles=excluded.profiles",
@@ -475,15 +451,13 @@ mod tests {
             .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
             .unwrap();
         let idle = || {
-            db.query_row(
-                "SELECT idle FROM preview_sessions WHERE digest=?1",
-                [HASH],
-                |row| row.get::<_, i64>(0),
-            )
+            db.query_row("SELECT idle FROM sessions WHERE digest=?1", [HASH], |row| {
+                row.get::<_, i64>(0)
+            })
             .unwrap()
         };
         db.execute(
-            "UPDATE preview_sessions SET idle=?1 WHERE digest=?2",
+            "UPDATE sessions SET idle=?1 WHERE digest=?2",
             params![NOW + 60_000, HASH],
         )
         .unwrap();
@@ -517,14 +491,14 @@ mod tests {
         let request = Uuid::new_v4();
         let attempt = Uuid::new_v4();
         db.execute(
-            "INSERT INTO native_provider_attempts
+            "INSERT INTO provider_attempts
              (request,queue,attempt,workspace,actor,session,signature,thread,task,engine,mode,created,deadline,revision,status)
-             VALUES (?1,?2,?3,?4,?5,(SELECT id FROM preview_sessions WHERE digest=?6),?7,?8,?9,?10,'start',?11,?12,0,'queued')",
+             VALUES (?1,?2,?3,?4,?5,(SELECT id FROM sessions WHERE digest=?6),?7,?8,?9,?10,'start',?11,?12,0,'queued')",
             params![request.to_string(),Uuid::new_v4().to_string(),attempt.to_string(),claim.workspace.to_string(),
                 claim.actor.to_string(),claim.hash,"b".repeat(64),Uuid::new_v4().to_string(),task,engine,NOW,NOW+30_000],
         ).unwrap();
         db.execute(
-            "INSERT INTO native_provider_pending(request,payload,endpoint) VALUES(?1,?2,?3)",
+            "INSERT INTO provider_pending(request,payload,endpoint) VALUES(?1,?2,?3)",
             params![
                 request.to_string(),
                 json!([{"role":"user","content":"Fictional held prompt"}]).to_string(),
@@ -555,10 +529,15 @@ mod tests {
         assert_eq!(monitor(), "permission");
         let (_, foreign_task) = queue(&db, &claim, &engines[0], Some(137));
         db.execute(
-            "INSERT INTO preview_sessions(digest,id,actor,credential,idle,expires,client)
-             SELECT ?1,?2,actor,credential,idle,expires,client FROM preview_sessions WHERE digest=?3",
-            params!["other-controls-browser",Uuid::new_v4().to_string(),claim.hash],
-        ).unwrap();
+            "INSERT INTO sessions(digest,id,actor,credential,idle,expires,client)
+             SELECT ?1,?2,actor,credential,idle,expires,client FROM sessions WHERE digest=?3",
+            params![
+                "other-controls-browser",
+                Uuid::new_v4().to_string(),
+                claim.hash
+            ],
+        )
+        .unwrap();
         let sibling = Access {
             hash: "other-controls-browser",
             workspace: claim.workspace,
@@ -615,7 +594,7 @@ mod tests {
         assert_eq!(cancelled["used"], 0);
         assert_eq!(cancelled["waiting"], json!([]));
         assert!(
-            !db.prepare("SELECT 1 FROM native_provider_pending WHERE request=?1")
+            !db.prepare("SELECT 1 FROM provider_pending WHERE request=?1")
                 .unwrap()
                 .exists([request.to_string()])
                 .unwrap()
@@ -649,7 +628,7 @@ mod tests {
         assert_eq!(changed["waiting"].as_array().unwrap().len(), 1);
         assert_eq!(changed["waiting"][0]["attempt"], json!(unaffected));
         assert!(
-            !db.prepare("SELECT 1 FROM native_provider_pending WHERE request=?1")
+            !db.prepare("SELECT 1 FROM provider_pending WHERE request=?1")
                 .unwrap()
                 .exists([old_request.to_string()])
                 .unwrap()

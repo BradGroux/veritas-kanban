@@ -94,7 +94,7 @@ flowchart TD
   G --> H["Restore into a new server directory"]
 ```
 
-Manual and daily server backups include saved videos, task links, guides and recording history. The [Rust server](rust/NATIVE.md#rehearse-native-server-recovery) writes a `veritas-native-7.1` archive with one JSON record per line and a final digest. The Node reference writes a version 2 JSON document when it includes recordings. Use [archive comparison](rust/NATIVE.md#compare-an-existing-server-archive) to rehearse moving an earlier server backup to Rust.
+Manual and daily server backups include saved videos, task links, guides and recording history. The [Rust server](rust/NATIVE.md#rehearse-native-server-recovery) writes a `veritas-native-7.2` archive with one JSON record per line and a final digest. The Node reference writes a version 2 JSON document when it includes recordings. Use [archive comparison](rust/NATIVE.md#compare-an-existing-server-archive) to rehearse moving an earlier server backup to Rust.
 
 Keep the original file intact and private. Base64 encoding adds about a third to the video size. Allow space for seven daily backups and an extra copy during verification.
 

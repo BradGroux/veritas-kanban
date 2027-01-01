@@ -90,8 +90,8 @@ pub(super) fn restore(
 ) -> Result<Option<Value>> {
     let team = tx
         .query_row(
-            "SELECT w.id,t.host,a.id,w.revision FROM preview_workspace w
-         JOIN preview_team t ON t.singleton=1 JOIN preview_accounts a ON a.slot=0",
+            "SELECT w.id,t.host,a.id,w.revision FROM workspace w
+         JOIN team t ON t.singleton=1 JOIN accounts a ON a.slot=0",
             [],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
@@ -110,7 +110,7 @@ pub(super) fn restore(
     let imported = approved.is_some();
     let (revision, names) = approved.unwrap_or_else(|| (1, "[]".to_owned()));
     let inserted = tx.execute(
-        "INSERT INTO native_provider_models(workspace,revision,approved) VALUES (?1,?2,?3)
+        "INSERT INTO provider_models(workspace,revision,approved) VALUES (?1,?2,?3)
          ON CONFLICT(workspace) DO NOTHING",
         params![team.0, revision, names],
     )?;
@@ -288,7 +288,7 @@ mod tests {
             .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
             .unwrap();
         db.execute(
-            "INSERT INTO preview_team VALUES(1,?1,'Fixture team','operator',?2)",
+            "INSERT INTO team VALUES(1,?1,'Fixture team','operator',?2)",
             params![HOST, owner.id.to_string()],
         )
         .unwrap();
@@ -299,7 +299,7 @@ mod tests {
             None
         );
         db.execute(
-            "INSERT INTO preview_identity_audit(actor,action,at) VALUES('operator','restore',1)",
+            "INSERT INTO identity_audit(actor,action,at) VALUES('operator','restore',1)",
             [],
         )
         .unwrap();

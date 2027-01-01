@@ -18,8 +18,8 @@ impl Daily {
             .to_string();
         let db = store.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let (workspace,ready,restored):(String,bool,Option<i64>)=db.query_row(
-            "SELECT id,EXISTS(SELECT 1 FROM preview_accounts WHERE slot=0 AND role='owner'),
-            (SELECT max(at) FROM preview_identity_audit WHERE actor='operator' AND action='restore') FROM preview_workspace",
+            "SELECT id,EXISTS(SELECT 1 FROM accounts WHERE slot=0 AND role='owner'),
+            (SELECT max(at) FROM identity_audit WHERE actor='operator' AND action='restore') FROM workspace",
             [],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
         drop(db);
         if ready && (force || status.last.as_ref() != Some(&day) || status.error) {

@@ -58,14 +58,14 @@ export async function nativeTier(root, n, clients, agents, board) {
   });
   try {
     assert.equal(
-      db.prepare("SELECT owner FROM preview_team").get().owner,
+      db.prepare("SELECT owner FROM team").get().owner,
       db
         .prepare(
-          "SELECT id FROM preview_accounts WHERE role='owner' AND slot=0",
+          "SELECT id FROM accounts WHERE role='owner' AND slot=0",
         )
         .get().id,
     );
-    for (const table of ["preview_accounts", "preview_identity_audit"])
+    for (const table of ["accounts", "identity_audit"])
       assert.equal(db.prepare("SELECT count(*) AS n FROM " + table).get().n, 1);
   } finally {
     db.close();
@@ -161,7 +161,7 @@ export async function nativeTier(root, n, clients, agents, board) {
         try {
           const tasks = sql
             .prepare(
-              "SELECT value FROM preview_record_items WHERE field='tasks' ORDER BY position",
+              "SELECT value FROM record_items WHERE field='tasks' ORDER BY position",
             )
             .all()
             .map((r) => JSON.parse(r.value));
@@ -171,7 +171,7 @@ export async function nativeTier(root, n, clients, agents, board) {
           );
           assert.equal(tasks[0].title, "Pending review");
           const ids = sql
-            .prepare("SELECT request FROM preview_room_messages")
+            .prepare("SELECT request FROM room_messages")
             .all()
             .map((r) => r.request);
           assert.equal(ids.length, sent.size);
@@ -199,7 +199,7 @@ export function nativeRounds(directory, workspace) {
   try {
     return sql
       .prepare(
-        "SELECT seq,id,task,data FROM preview_rounds WHERE workspace=? ORDER BY seq",
+        "SELECT seq,id,task,data FROM review_rounds WHERE workspace=? ORDER BY seq",
       )
       .all(workspace);
   } finally {
@@ -222,7 +222,7 @@ export async function planningRecovery(
   // The portable archive must contain every original row, byte for byte.
   // The locked copy must also retire live authority for the former reviewers.
   const lines = readFileSync(file, "utf8").trimEnd().split("\n");
-  const at = lines.indexOf(JSON.stringify(["preview_rounds", rounds.length]));
+  const at = lines.indexOf(JSON.stringify(["review_rounds", rounds.length]));
   assert.ok(at > 0);
   assert.deepEqual(
     lines.slice(at + 1, at + 1 + rounds.length).map((line) => JSON.parse(line)),

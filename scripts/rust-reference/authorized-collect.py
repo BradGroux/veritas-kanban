@@ -661,7 +661,7 @@ def check_contract(case, current, engine):
         return flags == {
             "HttpOnly": True, "Path": "/", "SameSite": "Lax", "Secure": False,
             "Max-Age": "0" if clearing else "1209600", "hasValue": not clearing,
-            "nameClass": "vk7" if engine == "node" else "vk7_preview_<workspace>",
+            "nameClass": "vk7" if engine == "node" else "vk7_<workspace>",
         }
     if case["route"] == "GET /api/personal" and scene in {
         "valid", "signed-out", "revoked-or-expired",

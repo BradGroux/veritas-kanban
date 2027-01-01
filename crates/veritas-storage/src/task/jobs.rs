@@ -3,5 +3,5 @@ mod store;
 mod types;
 
 pub use store::valid_work;
-pub(super) use store::{board_saved, initialize, pause_restored};
+pub(super) use store::{board_saved, pause_restored};
 pub use types::*;

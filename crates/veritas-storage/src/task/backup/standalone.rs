@@ -81,7 +81,7 @@ fn recordings(tx: &Transaction<'_>, input: &mut BufReader<File>) -> Result<Value
                 bytes += video.len() as u64;
                 ensure(bytes <= media::LIMIT && STANDARD.encode(&video) == raw)?;
                 tx.execute(
-                    "INSERT INTO preview_clips VALUES(?,?,?)",
+                    "INSERT INTO clips VALUES(?,?,?)",
                     params![id, string(&r["type"])?, video],
                 )?;
                 clips += 1;
@@ -94,7 +94,7 @@ fn recordings(tx: &Transaction<'_>, input: &mut BufReader<File>) -> Result<Value
                     Some(string(&r["guide"])?)
                 };
                 tx.execute(
-                    "INSERT INTO preview_clip_links VALUES(?,?,?)",
+                    "INSERT INTO clip_links VALUES(?,?,?)",
                     params![number(&r["task"])?, id, guide],
                 )?;
                 links += 1;
@@ -102,7 +102,7 @@ fn recordings(tx: &Transaction<'_>, input: &mut BufReader<File>) -> Result<Value
             "history" => {
                 shape(&r, "table id task actor action at", "")?;
                 tx.execute(
-                    "INSERT INTO preview_clip_history VALUES(?,?,?,?,?)",
+                    "INSERT INTO clip_history VALUES(?,?,?,?,?)",
                     params![
                         uuid(&r["actor"])?,
                         string(&r["action"])?,
@@ -183,13 +183,13 @@ pub(super) fn load(tx: &Transaction<'_>, file: File) -> Result<Value> {
     } else {
         Some(string(&p["data"])?)
     };
-    tx.execute("DELETE FROM preview_record_snapshots", [])?;
+    tx.execute("DELETE FROM record_snapshots", [])?;
     tx.execute(
-        "UPDATE preview_workspace SET id=?,revision=?,board=?",
+        "UPDATE workspace SET id=?,revision=?,board=?",
         params![id, revision, data],
     )?;
     records::initialize(tx)?;
-    tx.execute("UPDATE preview_workspace SET board=NULL", [])?;
+    tx.execute("UPDATE workspace SET board=NULL", [])?;
     let board = records::read(tx)?.unwrap_or(Value::Null);
     ensure(data.is_none() || board == parse(data.ok_or(INVALID)?)?)?;
     let accounts = array(&p["accounts"])?;
@@ -218,7 +218,18 @@ pub(super) fn load(tx: &Transaction<'_>, file: File) -> Result<Value> {
                 && prefs["alerts"].is_array(),
         )?;
         board::preferences(&prefs, &prefs).map_err(|_| INVALID)?;
-        tx.execute("INSERT INTO preview_accounts(slot,id,username,name,role,prefs,version) VALUES(?,?,?,?,?,?,?)",params![slot as i64,who,user,name,string(&a["role"])?,raw,number(&a["version"])?])?;
+        tx.execute(
+            "INSERT INTO accounts(slot,id,username,name,role,prefs,version) VALUES(?,?,?,?,?,?,?)",
+            params![
+                slot as i64,
+                who,
+                user,
+                name,
+                string(&a["role"])?,
+                raw,
+                number(&a["version"])?
+            ],
+        )?;
     }
     if let Some(team) = p.get("team") {
         shape(team, "host name", "")?;
@@ -226,7 +237,7 @@ pub(super) fn load(tx: &Transaction<'_>, file: File) -> Result<Value> {
         let name = string(&team["name"])?;
         ensure(veritas_core::access::valid_host(host) && bounded(name, 80))?;
         tx.execute(
-            "INSERT INTO preview_team SELECT 1,?,?,username,id FROM preview_accounts WHERE slot=0",
+            "INSERT INTO team SELECT 1,?,?,username,id FROM accounts WHERE slot=0",
             params![host, name],
         )?;
     }
@@ -283,12 +294,12 @@ fn history(
                 && task.is_none_or(|n| proj >= 0 && ids.contains(&n))
                 && bounded(body, 10000),
         )?;
-        tx.execute("INSERT INTO preview_room_messages(seq,actor,request,project,task,body,at) VALUES(?,?,?,?,?,?,?)",params![number(&r["seq"])?,uuid(&r["actor"])?,uuid(&r["request"])?,proj,task,body,number(&r["at"])?])?;
+        tx.execute("INSERT INTO room_messages(seq,actor,request,project,task,body,at) VALUES(?,?,?,?,?,?,?)",params![number(&r["seq"])?,uuid(&r["actor"])?,uuid(&r["request"])?,proj,task,body,number(&r["at"])?])?;
     }
     for r in list(p, "roomReads")? {
         shape(r, "seq actor project", "task")?;
         let task = r.get("task").map(number).transpose()?.unwrap_or(-1);
-        ensure(tx.execute("INSERT INTO preview_room_reads(actor,project,task,seq) SELECT ?1,project,?2,seq FROM preview_room_messages WHERE seq=?3 AND project=?4 AND (?2=-1 OR task=?2)",params![uuid(&r["actor"])?,task,number(&r["seq"])?,r["project"].as_i64().ok_or(INVALID)?])?==1)?;
+        ensure(tx.execute("INSERT INTO room_reads(actor,project,task,seq) SELECT ?1,project,?2,seq FROM room_messages WHERE seq=?3 AND project=?4 AND (?2=-1 OR task=?2)",params![uuid(&r["actor"])?,task,number(&r["seq"])?,r["project"].as_i64().ok_or(INVALID)?])?==1)?;
     }
     let mut seq = 0;
     for r in list(p, "history")? {
@@ -299,7 +310,7 @@ fn history(
                 && veritas_core::task::valid_history_delta(&r["delta"]),
         )?;
         seq = number(&r["seq"])?;
-        tx.execute("INSERT INTO preview_journal(seq,task,revision,actor,at,created,delta,origin) VALUES(?,?,?,?,?,?,?,?)",params![seq,number(&r["task"])?,number(&r["revision"])?,uuid(&r["actor"])?,number(&r["at"])?,r["created"].as_bool().ok_or(INVALID)?,r["delta"].to_string(),r.get("origin").map(string).transpose()?.unwrap_or("human")])?;
+        tx.execute("INSERT INTO journal(seq,task,revision,actor,at,created,delta,origin) VALUES(?,?,?,?,?,?,?,?)",params![seq,number(&r["task"])?,number(&r["revision"])?,uuid(&r["actor"])?,number(&r["at"])?,r["created"].as_bool().ok_or(INVALID)?,r["delta"].to_string(),r.get("origin").map(string).transpose()?.unwrap_or("human")])?;
     }
     for kind in ["audit", "pending"] {
         for r in array(&p[kind])? {
@@ -318,7 +329,7 @@ fn history(
             };
             identity::audit(tx, actor, action, target, number(&r["at"])?)?;
             tx.execute(
-                "INSERT INTO preview_import_audit VALUES(?,?,?)",
+                "INSERT INTO import_audit VALUES(?,?,?)",
                 params![tx.last_insert_rowid(), uuid(&r["id"])?, kind == "pending"],
             )?;
         }
@@ -428,7 +439,7 @@ fn private(tx: &Transaction<'_>, id: &str, state: &Value, people: &HashSet<&str>
         }
         ensure(veritas_core::review::valid_archive(&r))?;
         tx.execute(
-            "INSERT INTO preview_rounds(seq,workspace,task,id,data) VALUES(?,?,?,?,?)",
+            "INSERT INTO review_rounds(seq,workspace,task,id,data) VALUES(?,?,?,?,?)",
             params![seq, id, number(&row["task"])?, uuid(&row["id"])?, raw],
         )?;
     }
@@ -437,7 +448,7 @@ fn private(tx: &Transaction<'_>, id: &str, state: &Value, people: &HashSet<&str>
         let r = parse(string(&row["record"])?)?;
         workflow_history(row, &r, people)?;
         tx.execute(
-            "INSERT INTO preview_workflow_runs(id,record,due,held) VALUES(?,?,?,1)",
+            "INSERT INTO workflow_runs(id,record,due,held) VALUES(?,?,?,1)",
             params![
                 uuid(&row["id"])?,
                 string(&row["record"])?,
@@ -464,7 +475,7 @@ pub(super) fn board_inventory(board: &Value) -> Result<Value> {
 fn reconcile(tx: &Transaction<'_>, id: &str, digest: &str, board: &Value) -> Result<()> {
     let report = json!({"board":board_inventory(board)?,"excluded":["credentials","sessions","invitations","agent tokens"],"runs":"history only","connections":"paused","pending":"retained locally"});
     tx.execute(
-        "INSERT INTO preview_import_manifest VALUES(?,?,?)",
+        "INSERT INTO import_manifest VALUES(?,?,?)",
         params![id, digest, report.to_string()],
     )?;
     Ok(())

@@ -51,7 +51,7 @@ fn zero(value: &i64) -> bool {
 }
 
 fn epoch(tx: &Connection) -> Result<String, TaskError> {
-    Ok(tx.query_row("SELECT epoch FROM preview_stream", [], |row| row.get(0))?)
+    Ok(tx.query_row("SELECT epoch FROM event_stream", [], |row| row.get(0))?)
 }
 
 pub(super) fn start(tx: &Connection, input: &Value) -> Result<Value, TaskError> {
@@ -64,11 +64,9 @@ pub(super) fn start(tx: &Connection, input: &Value) -> Result<Value, TaskError> 
     }
     let stream = Stream {
         epoch: epoch(tx)?,
-        cursor: tx.query_row(
-            "SELECT coalesce(max(seq),0) FROM preview_journal",
-            [],
-            |row| row.get(0),
-        )?,
+        cursor: tx.query_row("SELECT coalesce(max(seq),0) FROM journal", [], |row| {
+            row.get(0)
+        })?,
         events,
         history: Vec::new(),
     };
@@ -97,7 +95,7 @@ fn persist(tx: &Connection, grant: &Grant, stream: &Stream) -> Result<(), TaskEr
     let mut policy = json!(grant.policy);
     policy["subscription"] = json!(stream);
     tx.execute(
-        "UPDATE preview_connection_grants SET policy=?2,used=?3 WHERE id=?1",
+        "UPDATE connection_grants SET policy=?2,used=?3 WHERE id=?1",
         params![
             grant.id.to_string(),
             policy.to_string(),
@@ -129,7 +127,7 @@ fn current(
         return Ok(false);
     }
     Ok(!tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM preview_journal WHERE task=?1 AND seq>?2 AND json_type(delta,'$.p') IS NOT NULL)",
+        "SELECT EXISTS(SELECT 1 FROM journal WHERE task=?1 AND seq>?2 AND json_type(delta,'$.p') IS NOT NULL)",
         params![task_id,seq],|row| row.get::<_,bool>(0),
     )?)
 }
@@ -241,7 +239,7 @@ fn next(
     now: i64,
 ) -> Result<(Option<Delivery>, bool), TaskError> {
     let accounts = accounts(tx)?;
-    let mut query=tx.prepare("SELECT seq,revision,task,at,origin,created,delta FROM preview_journal WHERE seq>?1 ORDER BY seq LIMIT 101")?;
+    let mut query=tx.prepare("SELECT seq,revision,task,at,origin,created,delta FROM journal WHERE seq>?1 ORDER BY seq LIMIT 101")?;
     let mut rows = query.query([stream.cursor])?;
     for _ in 0..100 {
         let Some(row) = rows.next()? else {
@@ -303,7 +301,7 @@ fn still_valid(
         return Ok(true);
     }
     let raw: String = tx.query_row(
-        "SELECT delta FROM preview_journal WHERE seq=?1 AND task=?2",
+        "SELECT delta FROM journal WHERE seq=?1 AND task=?2",
         params![row.seq, row.task],
         |row| row.get(0),
     )?;
@@ -552,7 +550,7 @@ mod tests {
         let tx = connection.transaction().unwrap();
         let append = |task, slot, now| {
             tx.execute(
-                "INSERT INTO preview_journal(task,revision,actor,at,created,delta,origin) VALUES(?1,?2,?3,?2,0,?4,'human')",
+                "INSERT INTO journal(task,revision,actor,at,created,delta,origin) VALUES(?1,?2,?3,?2,0,?4,'human')",
                 params![task, now, actor.id.to_string(), json!({"galleryEntry":[null,slot]}).to_string()],
             ).unwrap();
         };

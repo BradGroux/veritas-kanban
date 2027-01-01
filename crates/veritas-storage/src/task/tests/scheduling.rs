@@ -123,7 +123,7 @@ fn workflow_lost_response_and_late_reply_do_not_repeat_dispatch() {
         .unwrap();
     assert_eq!(
         db.query_row(
-            "SELECT json_extract(record,'$.status') FROM preview_workflow_runs",
+            "SELECT json_extract(record,'$.status') FROM workflow_runs",
             [],
             |r| r.get::<_, String>(0)
         )
@@ -166,7 +166,7 @@ fn workflow_budget_reservation_and_approval_expiry() {
         .unwrap();
     assert_eq!(
         db.query_row(
-            "SELECT json_extract(record,'$.status') FROM preview_workflow_runs",
+            "SELECT json_extract(record,'$.status') FROM workflow_runs",
             [],
             |r| r.get::<_, String>(0)
         )
@@ -181,7 +181,7 @@ fn snapshot(store: &Store, held: bool) -> (String, i64) {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap();
     let rows = db
-        .prepare("SELECT record,due,held FROM preview_workflow_runs")
+        .prepare("SELECT record,due,held FROM workflow_runs")
         .unwrap()
         .query_map([], |row| {
             Ok((
@@ -207,7 +207,7 @@ impl Fixture {
             .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
             .unwrap();
         db.execute_batch(
-            "CREATE TRIGGER interrupt_run AFTER UPDATE ON preview_workflow_runs
+            "CREATE TRIGGER interrupt_run AFTER UPDATE ON workflow_runs
           BEGIN SELECT RAISE(ROLLBACK, 'interrupted run'); END;",
         )
         .unwrap();
@@ -460,7 +460,7 @@ fn workflow_cancel_fences_the_slot_until_disconnect_or_recovery() {
             .unwrap();
         let raw: String = db
             .query_row(
-                "SELECT record FROM preview_workflow_runs WHERE id=?",
+                "SELECT record FROM workflow_runs WHERE id=?",
                 [&job.id],
                 |r| r.get(0),
             )
@@ -496,7 +496,7 @@ fn workflow_policy_change_during_dispatch_requires_reconciliation() {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
         .unwrap();
     db.execute(
-        "INSERT INTO native_provider_models SELECT id,1,'[]' FROM preview_workspace",
+        "INSERT INTO provider_models SELECT id,1,'[]' FROM workspace",
         [],
     )
     .unwrap();

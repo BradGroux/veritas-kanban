@@ -91,7 +91,7 @@ async function run(root, engine, binary, selected) {
     const base = 'https://' + edge.base;
     const send = transport(request, base, { host, origin: 'https://' + host }, edge.options);
     const owner = connection(send);
-    const name = binary ? 'vk7_preview_' + workspace.replaceAll('-', '') : 'vk7_' + workspace;
+    const name = 'vk7_' + workspace;
     const observations = [];
     function record(route, scene, reply, valid) {
       const slug = route + '|team-owner|' + scene;

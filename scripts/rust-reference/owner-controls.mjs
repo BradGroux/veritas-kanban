@@ -52,7 +52,7 @@ async function verify(root, tag, binary, harness, model) {
     assert.equal(peerState.accounts[peerState.slot].role, 'member');
 
     const database = new DatabaseSync(join(fixture.dir, binary ? 'veritas-rust.sqlite' : 'veritas.sqlite'));
-    const sessions = binary ? 'preview_sessions' : 'sessions';
+    const sessions = 'sessions';
     const deadline = Date.now() + 60_000;
     const idle = () => database.prepare('SELECT max(idle) AS deadline FROM ' + sessions).get().deadline;
     database.prepare('UPDATE ' + sessions + ' SET idle=?').run(deadline);

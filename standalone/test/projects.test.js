@@ -117,7 +117,7 @@ test("Private project pins follow visibility and are pruned on move, archive and
   try {
     assert.equal(
       JSON.parse(
-        sql.prepare(native ? "SELECT prefs FROM preview_accounts WHERE id=?" : "SELECT prefs FROM users WHERE id=?").get(member.actor)
+        sql.prepare(native ? "SELECT prefs FROM accounts WHERE id=?" : "SELECT prefs FROM users WHERE id=?").get(member.actor)
           .prefs,
       ).pins,
       undefined,

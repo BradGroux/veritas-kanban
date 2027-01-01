@@ -48,7 +48,7 @@ try {
       : { source: 'approval-required', approved: 0 });
     const db = new DatabaseSync(join(destination, 'veritas-rust.sqlite'), { readOnly: true });
     try {
-      const rows = db.prepare('SELECT workspace, approved FROM native_provider_models').all();
+      const rows = db.prepare('SELECT workspace, approved FROM provider_models').all();
       assert.equal(rows.length, 1);
       assert.equal(rows[0].workspace, workspace);
       assert.deepEqual(JSON.parse(rows[0].approved), include ? ['alternative'] : []);

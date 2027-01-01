@@ -211,7 +211,7 @@ fn native_round_connection_checks_current_exchange_without_sealing_a_reply() {
                 "edition" => write_task("Changed evidence", 102),
                 "invitation" => {
                     reopened.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap().execute(
-                        "UPDATE preview_rounds SET data=json_set(data,'$.invitations.adapter',?1) WHERE workspace=?2 AND id=?3",
+                        "UPDATE review_rounds SET data=json_set(data,'$.invitations.adapter',?1) WHERE workspace=?2 AND id=?3",
                         params![Uuid::new_v4().to_string(),workspace.to_string(),round.as_str().unwrap()],
                     ).unwrap();
                     let updated = ready_preview(

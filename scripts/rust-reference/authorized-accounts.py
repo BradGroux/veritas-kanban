@@ -48,7 +48,7 @@ def check_cookie(cookie, engine, workspace):
         return None
     pair, *attributes = [part.strip() for part in cookie.split(";")]
     name, sep, token = pair.partition("=")
-    expected = "vk7" if engine == "node" else "vk7_preview_" + UUID(workspace).hex
+    expected = "vk7" if engine == "node" else "vk7_" + str(UUID(workspace))
     if (sep != "=" or name != expected or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token)
             or len(attributes) != 4
             or set(attributes) != {"HttpOnly", "Max-Age=1209600", "Path=/", "SameSite=Lax"}):

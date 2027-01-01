@@ -20,11 +20,6 @@ const INVALID: TaskError = TaskError::InvalidInput("Invalid or incomplete worksp
 const FAILED: TaskError = TaskError::InvalidInput("Cannot save or verify this private backup.");
 const EXISTS: TaskError = TaskError::InvalidInput("Choose a new destination.");
 
-pub(super) fn initialize(db: &Connection) -> Result<()> {
-    db.execute_batch("CREATE TABLE IF NOT EXISTS preview_import_audit(seq INTEGER PRIMARY KEY REFERENCES preview_identity_audit(seq),original_id TEXT NOT NULL UNIQUE,pending INTEGER NOT NULL CHECK(pending IN (0,1))) STRICT;
-    CREATE TABLE IF NOT EXISTS preview_import_manifest(workspace TEXT PRIMARY KEY REFERENCES preview_workspace(id),digest TEXT NOT NULL,report TEXT NOT NULL CHECK(json_valid(report))) STRICT;")?;
-    Ok(())
-}
 fn ensure(ok: bool) -> Result<()> {
     if ok { Ok(()) } else { Err(INVALID) }
 }
@@ -91,7 +86,7 @@ fn checked(tx: &Transaction<'_>, digest: &str) -> Result<Value> {
     ensure(tx.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? == "ok")?;
     ensure(!tx.prepare("PRAGMA foreign_key_check")?.exists([])?)?;
     let (id, revision): (String, i64) =
-        tx.query_row("SELECT id, revision FROM preview_workspace", [], |r| {
+        tx.query_row("SELECT id, revision FROM workspace", [], |r| {
             Ok((r.get(0)?, r.get(1)?))
         })?;
     providers::approved_snapshot(tx, read_uuid(id.clone())?)?;
@@ -111,7 +106,7 @@ fn checked(tx: &Transaction<'_>, digest: &str) -> Result<Value> {
     let mut drafts = 0;
     let mut chats = 0;
     for row in tx
-        .prepare("SELECT prefs FROM preview_accounts")?
+        .prepare("SELECT prefs FROM accounts")?
         .query_map([], |r| r.get::<_, String>(0))?
     {
         let prefs = decode_json(&row?)?;
@@ -141,14 +136,14 @@ fn checked(tx: &Transaction<'_>, digest: &str) -> Result<Value> {
     let count = |table: &str| -> Result<i64> {
         Ok(tx.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))?)
     };
-    ensure(!tx.query_row("SELECT EXISTS(SELECT 1 FROM preview_journal WHERE revision>?1 OR NOT json_valid(delta)) OR EXISTS(SELECT 1 FROM preview_mutations WHERE revision>?1) OR EXISTS(SELECT 1 FROM preview_rounds WHERE workspace<>?2 OR json_type(data,'$.id') IS NOT 'text' OR json_extract(data,'$.mode') NOT IN ('choice','result','advice')) OR EXISTS(SELECT 1 FROM native_jobs WHERE workspace<>?2)", params![revision,id],|r|r.get::<_,bool>(0))?)?;
+    ensure(!tx.query_row("SELECT EXISTS(SELECT 1 FROM journal WHERE revision>?1 OR NOT json_valid(delta)) OR EXISTS(SELECT 1 FROM mutations WHERE revision>?1) OR EXISTS(SELECT 1 FROM review_rounds WHERE workspace<>?2 OR json_type(data,'$.id') IS NOT 'text' OR json_extract(data,'$.mode') NOT IN ('choice','result','advice')) OR EXISTS(SELECT 1 FROM worker_jobs WHERE workspace<>?2)", params![revision,id],|r|r.get::<_,bool>(0))?)?;
     Ok(
-        json!({"format":"veritas-native-7.1","excluded":ACCESS_EXCLUSIONS,"recordings":recordings,"workspace":id,"revision":revision,"sha256":digest,
-      "counts":{"accounts":accounts,"tasks":tasks.len(),"audit":count("preview_identity_audit")?,"pending":0},
+        json!({"format":stream::FORMAT,"excluded":ACCESS_EXCLUSIONS,"recordings":recordings,"workspace":id,"revision":revision,"sha256":digest,
+      "counts":{"accounts":accounts,"tasks":tasks.len(),"audit":count("identity_audit")?,"pending":0},
       "inventory":{"projects":rows(&board["projects"]).len(),"attachments":{"files":files,"bytes":bytes,"archivedFiles":archived},
         "procedures":rows(&board["sops"]).len(),"privateDrafts":drafts,"privateChats":chats,
-        "boardMessages":count("preview_room_messages")?,"privateReviews":count("preview_rounds")?,
-        "historyEntries":count("preview_journal")?,"workerJobs":count("native_jobs")?,"connectionRequests":count("preview_connection_jobs")?,"workflowRuns":count("preview_workflow_runs")?,
+        "boardMessages":count("room_messages")?,"privateReviews":count("review_rounds")?,
+        "historyEntries":count("journal")?,"workerJobs":count("worker_jobs")?,"connectionRequests":count("connection_jobs")?,"workflowRuns":count("workflow_runs")?,
         "schedulesToPause":rows(&board["recurring"]).iter().filter(|r|r["paused"]!=true).count()}}),
     )
 }
@@ -173,7 +168,7 @@ fn load(file: File, path: &Path) -> Result<(Store, Value)> {
         report
     };
     report["counts"]["pending"] = json!(tx.query_row(
-        "SELECT count(*) FROM preview_import_audit WHERE pending=1",
+        "SELECT count(*) FROM import_audit WHERE pending=1",
         [],
         |r| r.get::<_, i64>(0)
     )?);
@@ -254,7 +249,7 @@ fn lock_copy(
     }
     let users = identity::accounts(&tx)?;
     let owner = users.first().ok_or(INVALID)?.id.to_string();
-    tx.execute("UPDATE preview_accounts SET password_hash=NULL,recovery_hash=NULL,role=CASE WHEN slot=0 OR role='removed' THEN role ELSE 'viewer' END",[])?;
+    tx.execute("UPDATE accounts SET password_hash=NULL,recovery_hash=NULL,role=CASE WHEN slot=0 OR role='removed' THEN role ELSE 'viewer' END",[])?;
     let mut board = records::read(&tx)?;
     for user in users.iter().skip(1) {
         reviews::withdraw(&tx, &user.id.to_string())?;
@@ -280,12 +275,10 @@ fn lock_copy(
     }
     if board.is_some() || current_revision.is_some() {
         let archived_revision: i64 =
-            tx.query_row("SELECT revision FROM preview_workspace", [], |row| {
-                row.get(0)
-            })?;
+            tx.query_row("SELECT revision FROM workspace", [], |row| row.get(0))?;
         let revision =
             increment(archived_revision.max(current_revision.unwrap_or(archived_revision)))?;
-        tx.execute("UPDATE preview_workspace SET revision=?1", [revision])?;
+        tx.execute("UPDATE workspace SET revision=?1", [revision])?;
         if let Some(data) = board {
             records::commit(&tx, revision, &data)?;
         }
@@ -302,30 +295,30 @@ fn lock_copy(
 /// Check that a separately reopened restore cannot resume work or reuse access.
 fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
     let active: bool = tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM preview_accounts WHERE password_hash IS NOT NULL OR recovery_hash IS NOT NULL
+        "SELECT EXISTS(SELECT 1 FROM accounts WHERE password_hash IS NOT NULL OR recovery_hash IS NOT NULL
                            OR (slot>0 AND role NOT IN ('viewer','removed')))
-          OR EXISTS(SELECT 1 FROM preview_sessions)
-          OR EXISTS(SELECT 1 FROM preview_invitations)
-          OR EXISTS(SELECT 1 FROM preview_agent_tokens)
-          OR EXISTS(SELECT 1 FROM preview_admission)
-          OR EXISTS(SELECT 1 FROM preview_pending)
-          OR NOT EXISTS(SELECT 1 FROM native_worker_control WHERE singleton=1 AND paused=1)
-          OR EXISTS(SELECT 1 FROM native_workers WHERE kind='remote' AND enabled<>0)
-          OR EXISTS(SELECT 1 FROM native_worker_consent)
-          OR EXISTS(SELECT 1 FROM native_jobs WHERE status IN ('leased','running'))
-          OR EXISTS(SELECT 1 FROM native_job_attempts WHERE status IN ('leased','running'))
-          OR EXISTS(SELECT 1 FROM native_job_handoffs WHERE state='pending')
-          OR NOT EXISTS(SELECT 1 FROM preview_connection_control WHERE singleton=1 AND paused=1)
-          OR EXISTS(SELECT 1 FROM preview_connection_grants WHERE state NOT IN ('paused','revoked'))
-          OR EXISTS(SELECT 1 FROM preview_connection_jobs WHERE status='running')
-          OR EXISTS(SELECT 1 FROM preview_workflow_runs WHERE held<>1)
-          OR EXISTS(SELECT 1 FROM native_provider_attempts)
-          OR EXISTS(SELECT 1 FROM native_pi_journal)
-          OR NOT EXISTS(SELECT 1 FROM native_provider_controls WHERE paused=1 AND profiles='{}')
-          OR (EXISTS(SELECT 1 FROM preview_team) AND NOT EXISTS(SELECT 1 FROM native_provider_models))
-          OR EXISTS(SELECT 1 FROM native_provider_monitors)
-          OR EXISTS(SELECT 1 FROM native_rex_views)
-          OR EXISTS(SELECT 1 FROM native_provider_transfers WHERE binding IS NOT NULL OR status='Pending')",
+          OR EXISTS(SELECT 1 FROM sessions)
+          OR EXISTS(SELECT 1 FROM invitations)
+          OR EXISTS(SELECT 1 FROM agent_tokens)
+          OR EXISTS(SELECT 1 FROM admissions)
+          OR EXISTS(SELECT 1 FROM pending_mutations)
+          OR NOT EXISTS(SELECT 1 FROM worker_control WHERE singleton=1 AND paused=1)
+          OR EXISTS(SELECT 1 FROM workers WHERE kind='remote' AND enabled<>0)
+          OR EXISTS(SELECT 1 FROM worker_consent)
+          OR EXISTS(SELECT 1 FROM worker_jobs WHERE status IN ('leased','running'))
+          OR EXISTS(SELECT 1 FROM worker_job_attempts WHERE status IN ('leased','running'))
+          OR EXISTS(SELECT 1 FROM worker_job_handoffs WHERE state='pending')
+          OR NOT EXISTS(SELECT 1 FROM connection_control WHERE singleton=1 AND paused=1)
+          OR EXISTS(SELECT 1 FROM connection_grants WHERE state NOT IN ('paused','revoked'))
+          OR EXISTS(SELECT 1 FROM connection_jobs WHERE status='running')
+          OR EXISTS(SELECT 1 FROM workflow_runs WHERE held<>1)
+          OR EXISTS(SELECT 1 FROM provider_attempts)
+          OR EXISTS(SELECT 1 FROM pi_journal)
+          OR NOT EXISTS(SELECT 1 FROM provider_controls WHERE paused=1 AND profiles='{}')
+          OR (EXISTS(SELECT 1 FROM team) AND NOT EXISTS(SELECT 1 FROM provider_models))
+          OR EXISTS(SELECT 1 FROM provider_monitors)
+          OR EXISTS(SELECT 1 FROM rex_views)
+          OR EXISTS(SELECT 1 FROM provider_transfers WHERE binding IS NOT NULL OR status='Pending')",
         [],
         |row| row.get(0),
     )?;
@@ -407,7 +400,7 @@ pub fn restore_with_options(
         ensure(reopened["workspace"] == report["workspace"])?;
         verify_lockdown(&tx)?;
         report["owner"] = json!(tx.query_row(
-            "SELECT username FROM preview_accounts WHERE slot=0",
+            "SELECT username FROM accounts WHERE slot=0",
             [],
             |r| r.get::<_, String>(0)
         )?);
@@ -493,7 +486,7 @@ pub fn inventory(file: &Path) -> Result<Value> {
     let mut current = standalone::board_inventory(&board)?;
     current["collections"] = collections;
     let original = tx
-        .query_row("SELECT report FROM preview_import_manifest", [], |r| {
+        .query_row("SELECT report FROM import_manifest", [], |r| {
             r.get::<_, String>(0)
         })
         .optional()?

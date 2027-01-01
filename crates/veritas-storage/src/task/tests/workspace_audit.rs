@@ -6,14 +6,12 @@ const SKILL: &str = "c0078a11-ba10-4343-86ab-ddbb02d10530";
 const REFERENCE: &str = "77e411f3-04a4-4a60-b8e8-1353cb65946c";
 
 fn audit(db: &Connection) -> Vec<(String, Option<String>)> {
-    db.prepare(
-        "SELECT action,target FROM preview_identity_audit WHERE action<>'setup' ORDER BY seq",
-    )
-    .unwrap()
-    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-    .unwrap()
-    .collect::<std::result::Result<_, _>>()
-    .unwrap()
+    db.prepare("SELECT action,target FROM identity_audit WHERE action<>'setup' ORDER BY seq")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<std::result::Result<_, _>>()
+        .unwrap()
 }
 
 fn rows(values: &[(&str, Option<&str>)]) -> Vec<(String, Option<String>)> {
@@ -123,7 +121,7 @@ fn workspace_audit_shared_saves_are_private_atomic_and_replay_safe() {
     add.data["resources"] = json!([skill, reference]);
 
     db.execute_batch(
-        "CREATE TRIGGER broken_workspace_audit BEFORE INSERT ON preview_identity_audit
+        "CREATE TRIGGER broken_workspace_audit BEFORE INSERT ON identity_audit
          WHEN new.action='addReference' BEGIN SELECT RAISE(ABORT,'offline'); END;",
     )
     .unwrap();

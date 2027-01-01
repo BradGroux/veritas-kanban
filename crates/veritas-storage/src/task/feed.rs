@@ -165,7 +165,7 @@ impl Store {
         else {
             return Ok(None);
         };
-        let epoch = tx.query_row("SELECT epoch FROM preview_stream", [], |row| row.get(0))?;
+        let epoch = tx.query_row("SELECT epoch FROM event_stream", [], |row| row.get(0))?;
         Ok(Some(ReaderAuthority {
             actor: owner.id,
             epoch,
@@ -211,8 +211,8 @@ impl Store {
             return Err(FeedError::AccountChanged);
         }
         let (workspace, epoch) = tx.query_row(
-            "SELECT preview_workspace.id, preview_stream.epoch
-             FROM preview_workspace CROSS JOIN preview_stream",
+            "SELECT workspace.id, event_stream.epoch
+             FROM workspace CROSS JOIN event_stream",
             [],
             |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
         )?;
@@ -225,11 +225,9 @@ impl Store {
         let prefix = format!("{workspace}.{epoch}.");
         let mut position = 0;
         if let Some(cursor) = query.cursor.as_ref() {
-            let tail = tx.query_row(
-                "SELECT coalesce(max(seq), 0) FROM preview_journal",
-                [],
-                |row| row.get(0),
-            )?;
+            let tail = tx.query_row("SELECT coalesce(max(seq), 0) FROM journal", [], |row| {
+                row.get(0)
+            })?;
             position = cursor_position(cursor, &prefix, tail)?;
         }
         if let Some(since) = query.since.as_ref() {
@@ -237,7 +235,7 @@ impl Store {
             // sequences are returned even when the wall clock moved backward.
             position = tx.query_row(
                 "SELECT coalesce(min(CASE WHEN at >= ?1 THEN seq END) - 1, max(seq), 0)
-                 FROM preview_journal",
+                 FROM journal",
                 [timestamp(since)?],
                 |row| row.get(0),
             )?;
@@ -245,7 +243,7 @@ impl Store {
 
         let mut statements = tx.prepare(
             "SELECT seq, revision, task, actor, at, created, delta
-             FROM preview_journal WHERE seq > ?1 ORDER BY seq LIMIT ?2",
+             FROM journal WHERE seq > ?1 ORDER BY seq LIMIT ?2",
         )?;
         let mut rows = statements.query(params![position, query.limit + 1])?;
         let mut events = Vec::with_capacity(query.limit as usize);

@@ -24,141 +24,6 @@ use crate::Store;
 
 pub(super) const DAY: i64 = 86_400_000;
 const HARD_LIFETIME: i64 = 14 * DAY;
-const ACCOUNT_SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS preview_accounts (
-    slot INTEGER PRIMARY KEY CHECK(slot >= 0),
-    id TEXT NOT NULL UNIQUE,
-    username TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    role TEXT NOT NULL CHECK(
-        (slot = 0 AND role = 'owner') OR
-        (slot > 0 AND role IN ('admin','member','reviewer','viewer','removed'))
-    ),
-    password_hash TEXT,
-    recovery_hash TEXT,
-    credential INTEGER NOT NULL DEFAULT 1 CHECK(credential > 0),
-    prefs TEXT NOT NULL,
-    version INTEGER NOT NULL DEFAULT 0 CHECK(version >= 0)
-) STRICT;
-CREATE TABLE IF NOT EXISTS preview_sessions (
-    digest TEXT PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE,
-    actor TEXT NOT NULL REFERENCES preview_accounts(id),
-    credential INTEGER NOT NULL,
-    idle INTEGER NOT NULL,
-    expires INTEGER NOT NULL,
-    client TEXT NOT NULL DEFAULT 'Browser'
-) STRICT;
-CREATE INDEX IF NOT EXISTS preview_session_actor ON preview_sessions(actor, idle);
-CREATE TABLE IF NOT EXISTS preview_invitations (
-    id TEXT PRIMARY KEY,
-    digest TEXT UNIQUE,
-    label TEXT NOT NULL,
-    expires INTEGER NOT NULL,
-    username TEXT,
-    recipient TEXT,
-    role TEXT,
-    accepted INTEGER
-) STRICT;
-CREATE UNIQUE INDEX IF NOT EXISTS preview_pending_username
-    ON preview_invitations(username) WHERE accepted IS NULL;
-CREATE TABLE IF NOT EXISTS preview_identity_audit (
-    seq INTEGER PRIMARY KEY,
-    actor TEXT NOT NULL,
-    action TEXT NOT NULL,
-    target TEXT,
-    at INTEGER NOT NULL
-) STRICT;
-CREATE TRIGGER IF NOT EXISTS preview_identity_audit_update BEFORE UPDATE ON preview_identity_audit
-BEGIN SELECT RAISE(ABORT, 'immutable identity audit'); END;
-CREATE TRIGGER IF NOT EXISTS preview_identity_audit_delete BEFORE DELETE ON preview_identity_audit
-BEGIN SELECT RAISE(ABORT, 'immutable identity audit'); END;";
-
-pub(super) const EDIT_SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS preview_journal (
-    seq INTEGER PRIMARY KEY,
-    task INTEGER NOT NULL,
-    revision INTEGER NOT NULL,
-    actor TEXT NOT NULL REFERENCES preview_accounts(id),
-    at INTEGER NOT NULL,
-    created INTEGER NOT NULL CHECK (created IN (0, 1)),
-    delta TEXT NOT NULL
-) STRICT;
-CREATE INDEX IF NOT EXISTS preview_journal_task ON preview_journal(task, seq);
-CREATE TRIGGER IF NOT EXISTS journal_update BEFORE UPDATE ON preview_journal
-BEGIN SELECT RAISE(ABORT, 'immutable journal'); END;
-CREATE TRIGGER IF NOT EXISTS journal_delete BEFORE DELETE ON preview_journal
-BEGIN SELECT RAISE(ABORT, 'immutable journal'); END;
-CREATE TABLE IF NOT EXISTS preview_mutations (
-    actor TEXT NOT NULL REFERENCES preview_accounts(id),
-    request TEXT NOT NULL,
-    fingerprint BLOB NOT NULL,
-    revision INTEGER NOT NULL,
-    version INTEGER NOT NULL,
-    role TEXT NOT NULL,
-    PRIMARY KEY (actor, request)
-) STRICT;
-CREATE TABLE IF NOT EXISTS preview_pending (
-    seq INTEGER PRIMARY KEY AUTOINCREMENT,
-    actor TEXT NOT NULL,
-    request TEXT NOT NULL,
-    UNIQUE(actor,request),
-    FOREIGN KEY(actor,request) REFERENCES preview_mutations(actor,request)
-) STRICT;";
-
-pub(super) fn initialize(tx: &Transaction<'_>) -> Result<(), TaskError> {
-    let old: bool = tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='preview_owner')",
-        [],
-        |row| row.get(0),
-    )?;
-    if old {
-        tx.execute_batch(
-            "CREATE TEMP TABLE former_pending(seq INTEGER, actor TEXT, request TEXT);",
-        )?;
-        let pending: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='preview_pending')",
-            [],
-            |r| r.get(0),
-        )?;
-        if pending {
-            tx.execute(
-                "INSERT INTO former_pending SELECT seq,actor,request FROM preview_pending",
-                [],
-            )?;
-        }
-        // Previous sessions did not store idle expiry or a credential generation.
-        // Require sign-in again so startup cannot renew an older session.
-        tx.execute_batch(
-            "CREATE TEMP TABLE former_owner AS SELECT * FROM preview_owner;
-             CREATE TEMP TABLE former_journal AS SELECT * FROM preview_journal;
-             CREATE TEMP TABLE former_mutations AS SELECT * FROM preview_mutations;
-             DROP TABLE preview_sessions;
-             DROP TABLE IF EXISTS preview_pending;
-             DROP TABLE preview_journal;
-             DROP TABLE preview_mutations;
-             DROP TABLE preview_owner;",
-        )?;
-    }
-    tx.execute_batch(ACCOUNT_SCHEMA)?;
-    tx.execute_batch(EDIT_SCHEMA)?;
-    watermark::initialize(tx)?;
-    if old {
-        tx.execute_batch(
-            "INSERT INTO preview_accounts(slot,id,username,name,role,password_hash,prefs,version)
-             SELECT 0,id,username,name,'owner',password_hash,prefs,version FROM former_owner;
-             INSERT INTO preview_journal SELECT * FROM former_journal;
-             INSERT INTO preview_mutations
-             SELECT actor,request,fingerprint,revision,version,'owner' FROM former_mutations;
-             INSERT INTO preview_pending SELECT seq,actor,request FROM former_pending;
-             DROP TABLE former_pending;
-             DROP TABLE former_owner;
-             DROP TABLE former_journal;
-             DROP TABLE former_mutations;",
-        )?;
-    }
-    Ok(())
-}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct Actor {
@@ -221,7 +86,7 @@ fn actor_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Actor> {
 pub(super) fn account_by_id(db: &Connection, id: Uuid) -> Result<Option<Actor>, TaskError> {
     Ok(db
         .query_row(
-            "SELECT id,slot,username,name,role FROM preview_accounts WHERE id=?1",
+            "SELECT id,slot,username,name,role FROM accounts WHERE id=?1",
             [id.to_string()],
             actor_row,
         )
@@ -232,7 +97,7 @@ fn account(db: &Connection, username: &str) -> Result<Option<Account>, TaskError
     Ok(db
         .query_row(
             "SELECT id,slot,username,name,role,password_hash,recovery_hash
-         FROM preview_accounts WHERE username=?1",
+         FROM accounts WHERE username=?1",
             [username],
             |row| {
                 Ok(Account {
@@ -250,7 +115,7 @@ pub(super) fn profile_photos(
     slot: i64,
 ) -> Result<serde_json::Map<String, Value>, TaskError> {
     let mut query = db.prepare(
-        "SELECT slot,json_extract(prefs,'$.avatar') FROM preview_accounts
+        "SELECT slot,json_extract(prefs,'$.avatar') FROM accounts
          WHERE slot!=?1 AND role!='removed' AND json_type(prefs,'$.avatar')='text'",
     )?;
     let mut rows = query.query([slot])?;
@@ -266,23 +131,19 @@ pub(super) fn profile_photos(
 
 pub(super) fn accounts(db: &Connection) -> Result<Vec<Actor>, TaskError> {
     Ok(db
-        .prepare("SELECT id,slot,username,name,role FROM preview_accounts ORDER BY slot")?
+        .prepare("SELECT id,slot,username,name,role FROM accounts ORDER BY slot")?
         .query_map([], actor_row)?
         .collect::<Result<_, _>>()?)
 }
 
 fn team(db: &Connection) -> Result<Option<Team>, TaskError> {
     Ok(db
-        .query_row(
-            "SELECT host,name FROM preview_team WHERE singleton=1",
-            [],
-            |row| {
-                Ok(Team {
-                    host: row.get(0)?,
-                    name: row.get(1)?,
-                })
-            },
-        )
+        .query_row("SELECT host,name FROM team WHERE singleton=1", [], |row| {
+            Ok(Team {
+                host: row.get(0)?,
+                name: row.get(1)?,
+            })
+        })
         .optional()?)
 }
 
@@ -314,7 +175,7 @@ pub(super) fn audit(
     now: i64,
 ) -> Result<(), TaskError> {
     tx.execute(
-        "INSERT INTO preview_identity_audit(actor,action,target,at) VALUES (?1,?2,?3,?4)",
+        "INSERT INTO identity_audit(actor,action,target,at) VALUES (?1,?2,?3,?4)",
         params![actor, action, target, now],
     )?;
     Ok(())
@@ -331,12 +192,10 @@ fn bump_after_revocations<'a>(
     changes: impl IntoIterator<Item = (&'a str, &'a str, i64)>,
     restoring: bool,
 ) -> Result<(), TaskError> {
-    let revision: i64 = tx.query_row("SELECT revision FROM preview_workspace", [], |row| {
-        row.get(0)
-    })?;
+    let revision: i64 = tx.query_row("SELECT revision FROM workspace", [], |row| row.get(0))?;
     let board = records::read(tx)?;
     let next = increment(revision)?;
-    tx.execute("UPDATE preview_workspace SET revision=?1", [next])?;
+    tx.execute("UPDATE workspace SET revision=?1", [next])?;
     if let Some(mut board) = board {
         if restoring {
             veritas_core::settings::pause(&mut board, None);
@@ -346,7 +205,7 @@ fn bump_after_revocations<'a>(
             // the assigned reviewer subsequently changed. Preserve the evidence.
             let affected = tx
                 .query_row(
-                    "SELECT slot,role FROM preview_accounts WHERE id=?1",
+                    "SELECT slot,role FROM accounts WHERE id=?1",
                     [former_grantor],
                     |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
                 )
@@ -367,7 +226,7 @@ fn bump_after_revocations<'a>(
                         // A watermark may name a moderator who did not exist
                         // in the older copy. Restore has a separate audit event.
                         if !restoring {
-                            tx.execute("INSERT INTO preview_journal(task,revision,actor,at,created,delta) VALUES(?1,?2,?3,?4,0,?5)",
+                            tx.execute("INSERT INTO journal(task,revision,actor,at,created,delta) VALUES(?1,?2,?3,?4,0,?5)",
                                 params![task["id"].as_i64(),next,changed_by,at,json!({"decision":["Approved",retired]}).to_string()])?;
                         }
                     }
@@ -384,8 +243,8 @@ fn bump_after_revocations<'a>(
 pub(super) fn session(db: &Connection, hash: &str, now: i64) -> Result<Option<Actor>, TaskError> {
     Ok(db
         .query_row(
-            "SELECT a.id,a.slot,a.username,a.name,a.role FROM preview_sessions s
-         JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
+            "SELECT a.id,a.slot,a.username,a.name,a.role FROM sessions s
+         JOIN accounts a ON a.id=s.actor AND a.credential=s.credential
          WHERE s.digest=?1 AND s.idle>?2 AND s.expires>?2 AND a.role<>'removed'",
             params![hash, now],
             actor_row,
@@ -395,7 +254,7 @@ pub(super) fn session(db: &Connection, hash: &str, now: i64) -> Result<Option<Ac
 
 pub(super) fn touch(db: &Connection, hash: &str, now: i64) -> Result<(), TaskError> {
     db.execute(
-        "UPDATE preview_sessions SET idle=max(idle,?2) WHERE digest=?1",
+        "UPDATE sessions SET idle=max(idle,?2) WHERE digest=?1",
         params![hash, now.saturating_add(DAY)],
     )?;
     Ok(())
@@ -414,8 +273,8 @@ fn issue(
     }
     let expires = expires.min(now.saturating_add(HARD_LIFETIME));
     if db.execute(
-        "INSERT INTO preview_sessions(digest,id,actor,credential,idle,expires,client)
-         SELECT ?1,?2,id,credential,?3,?4,?6 FROM preview_accounts
+        "INSERT INTO sessions(digest,id,actor,credential,idle,expires,client)
+         SELECT ?1,?2,id,credential,?3,?4,?6 FROM accounts
          WHERE id=?5 AND role<>'removed' AND password_hash IS NOT NULL",
         params![
             digest,
@@ -440,7 +299,7 @@ fn new_account(
 ) -> Result<(), TaskError> {
     watermark::check_username(tx, &actor.username)?;
     tx.execute(
-        "INSERT INTO preview_accounts(slot,id,username,name,role,password_hash,recovery_hash,prefs)
+        "INSERT INTO accounts(slot,id,username,name,role,password_hash,recovery_hash,prefs)
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
         params![
             actor.slot,
@@ -458,7 +317,7 @@ fn new_account(
 
 fn installed(db: &Connection) -> Result<bool, TaskError> {
     Ok(db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM preview_accounts WHERE slot=0 AND role='owner')",
+        "SELECT EXISTS(SELECT 1 FROM accounts WHERE slot=0 AND role='owner')",
         [],
         |row| row.get(0),
     )?)
@@ -472,7 +331,7 @@ fn replace_credentials(
     preserve_recovery: bool,
 ) -> Result<(), TaskError> {
     let changed = tx.execute(
-        "UPDATE preview_accounts SET password_hash=?2,
+        "UPDATE accounts SET password_hash=?2,
          recovery_hash=CASE WHEN ?4 THEN recovery_hash ELSE ?3 END,
          credential=credential+1 WHERE id=?1 AND role<>'removed'",
         params![actor.to_string(), password, recovery, preserve_recovery],
@@ -480,10 +339,7 @@ fn replace_credentials(
     if changed != 1 {
         return Err(TaskError::Unauthenticated);
     }
-    tx.execute(
-        "DELETE FROM preview_sessions WHERE actor=?1",
-        [actor.to_string()],
-    )?;
+    tx.execute("DELETE FROM sessions WHERE actor=?1", [actor.to_string()])?;
     Ok(())
 }
 
@@ -636,13 +492,13 @@ impl Store {
         }
         let empty: bool = tx.query_row(
             "SELECT revision=0 AND board IS NULL
-             AND NOT EXISTS(SELECT 1 FROM preview_accounts)
-             AND NOT EXISTS(SELECT 1 FROM preview_identity_audit)
-             AND NOT EXISTS(SELECT 1 FROM preview_sessions)
-             AND NOT EXISTS(SELECT 1 FROM preview_invitations)
-             AND NOT EXISTS(SELECT 1 FROM preview_journal)
-             AND NOT EXISTS(SELECT 1 FROM preview_mutations)
-             FROM preview_workspace",
+             AND NOT EXISTS(SELECT 1 FROM accounts)
+             AND NOT EXISTS(SELECT 1 FROM identity_audit)
+             AND NOT EXISTS(SELECT 1 FROM sessions)
+             AND NOT EXISTS(SELECT 1 FROM invitations)
+             AND NOT EXISTS(SELECT 1 FROM journal)
+             AND NOT EXISTS(SELECT 1 FROM mutations)
+             FROM workspace",
             [],
             |r| r.get(0),
         )?;
@@ -653,8 +509,8 @@ impl Store {
         }
         let owner: Option<String> = tx
             .query_row(
-                "SELECT owner FROM preview_team CROSS JOIN preview_workspace
-             WHERE host=?1 AND name=?2 AND username=?3 AND preview_workspace.id=?4",
+                "SELECT owner FROM team CROSS JOIN workspace
+             WHERE host=?1 AND name=?2 AND username=?3 AND workspace.id=?4",
                 params![host, name, username, workspace.to_string()],
                 |row| row.get(0),
             )
@@ -708,14 +564,14 @@ impl Store {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let matches:bool=tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM preview_accounts WHERE id=?1 AND password_hash=?2 AND role<>'removed')",
+            "SELECT EXISTS(SELECT 1 FROM accounts WHERE id=?1 AND password_hash=?2 AND role<>'removed')",
             params![actor.to_string(),expected],|row|row.get(0))?;
         if !matches {
             return Err(TaskError::Denied("Incorrect username or password."));
         }
         issue(&self.client_label, &tx, actor, hash, now, expires)?;
         if let Some(prior) = prior.filter(|value| *value != hash) {
-            tx.execute("DELETE FROM preview_sessions WHERE digest=?1", [prior])?;
+            tx.execute("DELETE FROM sessions WHERE digest=?1", [prior])?;
         }
         audit(
             &tx,
@@ -773,7 +629,7 @@ impl Store {
             .filter(|current| current.id == actor)
             .ok_or(TaskError::Unauthenticated)?;
         let removed = read_uuid(tx.query_row(
-            "DELETE FROM preview_sessions WHERE digest=?1 RETURNING id",
+            "DELETE FROM sessions WHERE digest=?1 RETURNING id",
             [hash],
             |row| row.get(0),
         )?)?;
@@ -790,7 +646,7 @@ impl Store {
 
     pub fn preview_logout(&self, hash: &str) -> Result<(), TaskError> {
         let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        db.execute("DELETE FROM preview_sessions WHERE digest=?1", [hash])?;
+        db.execute("DELETE FROM sessions WHERE digest=?1", [hash])?;
         Ok(())
     }
 
@@ -896,7 +752,7 @@ impl Store {
         let invalid = TaskError::Denied("Invalid or expired invitation.");
         let invitation = tx
             .query_row(
-                "SELECT id,username,recipient,role FROM preview_invitations
+                "SELECT id,username,recipient,role FROM invitations
              WHERE digest=?1 AND accepted IS NULL AND expires>?2",
                 params![input.invitation_hash, input.now],
                 |row| {
@@ -934,9 +790,7 @@ impl Store {
             } else {
                 Uuid::new_v4()
             };
-            let slot = tx.query_row("SELECT max(slot)+1 FROM preview_accounts", [], |row| {
-                row.get(0)
-            })?;
+            let slot = tx.query_row("SELECT max(slot)+1 FROM accounts", [], |row| row.get(0))?;
             let actor = Actor {
                 id,
                 slot,
@@ -954,14 +808,11 @@ impl Store {
         };
         if team {
             tx.execute(
-                "UPDATE preview_invitations SET accepted=?2,digest=NULL WHERE id=?1",
+                "UPDATE invitations SET accepted=?2,digest=NULL WHERE id=?1",
                 params![invitation.0, input.now],
             )?;
         } else {
-            tx.execute(
-                "DELETE FROM preview_invitations WHERE id=?1",
-                [&invitation.0],
-            )?;
+            tx.execute("DELETE FROM invitations WHERE id=?1", [&invitation.0])?;
             let hash = input
                 .session_hash
                 .as_deref()

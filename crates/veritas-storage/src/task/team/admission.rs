@@ -3,22 +3,6 @@
 use super::*;
 use veritas_core::access::allowed;
 
-pub(super) fn initialize(db: &Connection) -> Result<(), TaskError> {
-    db.execute_batch("CREATE TABLE IF NOT EXISTS preview_admission (
-        operation TEXT PRIMARY KEY, workspace TEXT NOT NULL, actor TEXT NOT NULL,
-        session TEXT NOT NULL, capability TEXT NOT NULL, role TEXT NOT NULL,
-        credential INTEGER NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','claimed','revoked'))
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS admission_actor ON preview_admission(actor,state);
-    CREATE INDEX IF NOT EXISTS admission_session ON preview_admission(session,state);
-    CREATE TRIGGER IF NOT EXISTS invalidate_authority AFTER UPDATE OF role,credential ON preview_accounts
-      WHEN OLD.role != NEW.role OR OLD.credential != NEW.credential
-      BEGIN UPDATE preview_admission SET state='revoked' WHERE actor=OLD.id AND state!='revoked'; END;
-    CREATE TRIGGER IF NOT EXISTS invalidate_session AFTER DELETE ON preview_sessions
-      BEGIN UPDATE preview_admission SET state='revoked' WHERE session=OLD.id AND state!='revoked'; END;")?;
-    Ok(())
-}
-
 #[derive(Clone, Copy)]
 pub enum Capability {
     LocalWorker,
@@ -68,9 +52,9 @@ impl Store {
             _ => {}
         }
         let n = tx.execute(
-            "INSERT OR IGNORE INTO preview_admission
+            "INSERT OR IGNORE INTO admissions
           SELECT ?1,w.id,s.actor,s.id,?2,?3,s.credential,'pending'
-          FROM preview_workspace w CROSS JOIN preview_sessions s
+          FROM workspace w CROSS JOIN sessions s
           WHERE w.id=?4 AND s.digest=?5",
             params![
                 input.operation.to_string(),
@@ -98,10 +82,10 @@ impl Store {
     fn check_operation(&self, input: Admission, now: i64, claim: bool) -> Result<(), TaskError> {
         let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let n = db.execute(
-            "UPDATE preview_admission AS p SET state='claimed'
+            "UPDATE admissions AS p SET state='claimed'
           WHERE operation=?1 AND workspace=?2 AND actor=?3 AND capability=?4 AND state=?5
-          AND EXISTS (SELECT 1 FROM preview_accounts a JOIN preview_sessions s ON a.id=s.actor
-            JOIN preview_workspace w ON w.id=p.workspace
+          AND EXISTS (SELECT 1 FROM accounts a JOIN sessions s ON a.id=s.actor
+            JOIN workspace w ON w.id=p.workspace
             WHERE s.id=p.session AND a.id=p.actor AND a.role=p.role AND a.credential=p.credential
               AND s.credential=a.credential AND s.idle>?6 AND s.expires>?6 AND a.role!='removed')",
             params![
@@ -160,8 +144,8 @@ mod tests {
             .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
             .unwrap();
         let actor = Uuid::new_v4();
-        db.execute("INSERT INTO preview_accounts(slot,id,username,name,role,prefs) VALUES (1,?1,'admin','Admin','admin','{}')",[actor.to_string()]).unwrap();
-        db.execute("INSERT INTO preview_sessions(digest,id,actor,credential,idle,expires) VALUES ('digest','id',?1,1,100,200)",[actor.to_string()]).unwrap();
+        db.execute("INSERT INTO accounts(slot,id,username,name,role,prefs) VALUES (1,?1,'admin','Admin','admin','{}')",[actor.to_string()]).unwrap();
+        db.execute("INSERT INTO sessions(digest,id,actor,credential,idle,expires) VALUES ('digest','id',?1,1,100,200)",[actor.to_string()]).unwrap();
         let queued = Admission {
             workspace,
             actor,
@@ -176,7 +160,7 @@ mod tests {
             store.reserve_operation(input, "digest", false, 10).unwrap();
         }
         store.claim_operation(active, 11).unwrap();
-        db.execute_batch("UPDATE preview_accounts SET role='member' WHERE slot=1;UPDATE preview_accounts SET role='admin' WHERE slot=1;").unwrap();
+        db.execute_batch("UPDATE accounts SET role='member' WHERE slot=1;UPDATE accounts SET role='admin' WHERE slot=1;").unwrap();
         assert!(store.claim_operation(queued, 12).is_err());
         assert!(store.recheck_operation(active, 12).is_err());
     }

@@ -63,7 +63,7 @@ fn failed_system_journal_rolls_back_tick_and_restart_cannot_repeat_task() {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
         .unwrap();
     db.execute_batch(
-        "CREATE TRIGGER stop_schedule BEFORE INSERT ON preview_journal
+        "CREATE TRIGGER stop_schedule BEFORE INSERT ON journal
                        WHEN NEW.origin='system' BEGIN SELECT RAISE(ABORT,'test'); END;",
     )
     .unwrap();

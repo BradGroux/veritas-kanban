@@ -133,7 +133,7 @@ async function projectReconnect(server, attempt, data) {
   await reject('deny retry after revocation', view());
 
   const counts = run('/usr/bin/sqlite3', ['-readonly', join(data, 'veritas-rust.sqlite'),
-    'SELECT count(*) FROM native_rex_views; SELECT count(*) FROM native_provider_attempts;',
+    'SELECT count(*) FROM rex_views; SELECT count(*) FROM provider_attempts;',
   ]).trim().split('\n').map(Number);
   const opens = (await readFile(openCommands, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
   assert.equal(await readFile(opened, 'utf8'), attempt.attemptId + '\n');
@@ -348,7 +348,7 @@ setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]}
     await writeFile(suspendLaunch, '');
     await server.call('agent/monitor', selection, 409);
     assert.equal((await stat(executable)).mode & 0o777, 0o600);
-    assert.equal(db('SELECT count(*) FROM native_rex_views'), '0\n', 'A rejected spawn releases its reservation');
+    assert.equal(db('SELECT count(*) FROM rex_views'), '0\n', 'A rejected spawn releases its reservation');
     await assert.rejects(stat(opened), { code: 'ENOENT' });
     await chmod(executable, 0o700);
 
@@ -358,7 +358,7 @@ setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]}
       server.call('agent/monitor', selection, 409),
     ]);
     assert.equal(await readFile(opened, 'utf8'), fresh.attemptId + '\n', 'Concurrent opens run one command');
-    assert.equal(db('SELECT window,block FROM native_rex_views'),
+    assert.equal(db('SELECT window,block FROM rex_views'),
       `opened:${window.slice(7)}|opened:${block.slice(6)}\n`);
     await server.call('agent/monitor', { ...selection, action: 'resume', window, block }, 409);
     const gated = child(['rex-viewer', relay, fresh.attemptId], { REX_BLOCK: block });
@@ -412,12 +412,12 @@ setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]}
     const restored = join(root, 'restored');
     run(binary, ['backup', archive], { env: { ...safeEnv, VERITAS_DATA: data } });
     const portable = await readFile(archive, 'utf8');
-    assert.doesNotMatch(portable, /native_rex_views|native_provider_monitors/);
+    assert.doesNotMatch(portable, /rex_views|provider_monitors/);
     assert.ok(!portable.includes(fresh.attemptId) && !portable.includes(block));
     run(binary, ['restore', archive, restored], { env: { ...safeEnv, VERITAS_DATA: join(root, 'absent') } });
     const rows = run('/usr/bin/sqlite3', [
       '-readonly', join(restored, 'veritas-rust.sqlite'),
-      'SELECT count(*) FROM native_rex_views; SELECT count(*) FROM native_provider_attempts;',
+      'SELECT count(*) FROM rex_views; SELECT count(*) FROM provider_attempts;',
     ]);
     assert.equal(rows, '0\n0\n', 'Restored database contains no terminal bindings or private attempts');
 
@@ -442,7 +442,7 @@ setTimeout(() => console.log(JSON.stringify({window_id:window,block_ids:[block]}
     await server.call('agent/monitor', unknown, 409);
     assert.equal(await readFile(opened, 'utf8'), `${fresh.attemptId}\n${unconfirmed.attemptId}\n`,
       'An unknown launch outcome must not run a second command');
-    const pending = db(`SELECT window,block FROM native_rex_views WHERE attempt='${unconfirmed.attemptId}'`);
+    const pending = db(`SELECT window,block FROM rex_views WHERE attempt='${unconfirmed.attemptId}'`);
     assert.match(pending, /^(pending:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\|\1\n$/);
     console.log('Verified Rex session fences, shell-free viewer, concurrent launches, retry before spawn, provisional pane recovery, unknown launch denial, backup exclusion, and revocation.');
   }

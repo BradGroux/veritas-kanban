@@ -66,7 +66,7 @@ pub(crate) fn import(
         return Err(invalid());
     }
     if !policies.is_empty() || !stops.is_empty() {
-        tx.execute("UPDATE preview_connection_control SET paused=1", [])?;
+        tx.execute("UPDATE connection_control SET paused=1", [])?;
     }
     let mut counts = HashMap::new();
     for row in &policies {
@@ -94,7 +94,7 @@ pub(crate) fn import(
             "paused"
         };
         tx.execute(
-            "INSERT INTO preview_connection_grants(id,workspace,policy,state,generation,used,cents) VALUES(?1,?2,?3,?4,?5,?6,?7)",
+            "INSERT INTO connection_grants(id,workspace,policy,state,generation,used,cents) VALUES(?1,?2,?3,?4,?5,?6,?7)",
             params![row.id.to_string(), workspace, row.policy, status, row.generation, row.used, row.cents],
         )?;
     }
@@ -150,7 +150,7 @@ pub(crate) fn import(
             &row.status
         };
         tx.execute(
-            "INSERT INTO preview_connection_jobs(seq,id,grant_id,request_key,fingerprint,edition,status,created,deadline,cents,result,request,decision)
+            "INSERT INTO connection_jobs(seq,id,grant_id,request_key,fingerprint,edition,status,created,deadline,cents,result,request,decision)
              VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
             params![row.seq,row.id.to_string(),row.grant_id.to_string(),row.request_key,fingerprint.as_slice(),row.edition,status,
                 row.created,row.deadline,row.cents,row.result,request.to_string(),decision],

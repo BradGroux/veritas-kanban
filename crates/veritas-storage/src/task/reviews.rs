@@ -12,21 +12,10 @@ use veritas_core::{
 const INVALID: TaskError = TaskError::InvalidInput("Check this review request.");
 const DENIED: TaskError = TaskError::Denied("Review unavailable.");
 
-pub(super) fn initialize(db: &Connection) -> Result<(), TaskError> {
-    db.execute_batch(
-        "CREATE TABLE IF NOT EXISTS preview_rounds(
-      seq INTEGER PRIMARY KEY, workspace TEXT NOT NULL,task INTEGER NOT NULL,id TEXT NOT NULL,
-      data TEXT NOT NULL CHECK(json_valid(data) AND json_extract(data,'$.id')=id),
-      UNIQUE(workspace,task,id)) STRICT;
-      CREATE INDEX IF NOT EXISTS preview_round_list ON preview_rounds(workspace,task,seq);
-      CREATE INDEX IF NOT EXISTS preview_round_uuid ON preview_rounds(workspace,id,task);",
-    )?;
-    Ok(())
-}
 fn save(db: &Connection, workspace: &str, task: i64, update: Update) -> Result<Value, TaskError> {
     for r in update.rounds {
         db.execute(
-            "INSERT INTO preview_rounds(workspace,task,id,data) VALUES(?,?,?,?)
+            "INSERT INTO review_rounds(workspace,task,id,data) VALUES(?,?,?,?)
           ON CONFLICT(workspace,task,id) DO UPDATE SET data=excluded.data",
             params![
                 workspace,
@@ -46,7 +35,7 @@ fn load(
     result: bool,
 ) -> Result<Option<Value>, TaskError> {
     db.query_row(
-        "SELECT data FROM preview_rounds WHERE workspace=?1 AND task=?2
+        "SELECT data FROM review_rounds WHERE workspace=?1 AND task=?2
       AND (?3 IS NULL OR id=?3) AND (?4=0 OR json_extract(data,'$.mode')='result')
       ORDER BY seq DESC LIMIT 1",
         params![workspace, task, id, result],
@@ -79,7 +68,7 @@ pub(super) fn read_binding(
     }
     let round = round.to_string();
     let (count, task): (i64, Option<i64>) = tx.query_row(
-        "SELECT count(*),min(task) FROM preview_rounds WHERE workspace=?1 AND id=?2",
+        "SELECT count(*),min(task) FROM review_rounds WHERE workspace=?1 AND id=?2",
         params![workspace_id, round],
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
@@ -142,8 +131,8 @@ pub(super) fn read_binding(
 
 pub(super) fn withdraw(db: &Connection, id: &str) -> Result<(), TaskError> {
     let mut stmt = db.prepare(
-        "SELECT seq,data FROM preview_rounds WHERE seq IN (
-         SELECT MAX(seq) FROM preview_rounds GROUP BY workspace,task,json_extract(data,'$.mode'))",
+        "SELECT seq,data FROM review_rounds WHERE seq IN (
+         SELECT MAX(seq) FROM review_rounds GROUP BY workspace,task,json_extract(data,'$.mode'))",
     )?;
     let rows = stmt
         .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
@@ -154,7 +143,7 @@ pub(super) fn withdraw(db: &Connection, id: &str) -> Result<(), TaskError> {
         let updated = round.to_string();
         if updated != data {
             db.execute(
-                "UPDATE preview_rounds SET data=? WHERE seq=?",
+                "UPDATE review_rounds SET data=? WHERE seq=?",
                 params![updated, seq],
             )?;
         }
@@ -212,11 +201,9 @@ pub(super) fn check(
     Ok(())
 }
 fn scope(db: &Connection) -> Result<(String, i64), TaskError> {
-    Ok(
-        db.query_row("SELECT id,revision FROM preview_workspace", [], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })?,
-    )
+    Ok(db.query_row("SELECT id,revision FROM workspace", [], |r| {
+        Ok((r.get(0)?, r.get(1)?))
+    })?)
 }
 pub enum Access<'a> {
     Session { actor: Uuid, hash: &'a str },
@@ -372,7 +359,7 @@ fn human(db: &Connection, ctx: &Context, input: &Value) -> Result<Value, TaskErr
         return Err(DENIED);
     }
     if input["command"] == "history" {
-        let mut stmt=db.prepare("SELECT seq,data FROM preview_rounds r WHERE workspace=?1 AND task=?2 AND seq<?3 AND
+        let mut stmt=db.prepare("SELECT seq,data FROM review_rounds r WHERE workspace=?1 AND task=?2 AND seq<?3 AND
         (json_extract(data,'$.owner')=?4 OR EXISTS (SELECT 1 FROM json_each(r.data,'$.seats') WHERE value=?4))
         ORDER BY seq DESC LIMIT 20")?;
         let mut cursor = stmt.query(params![ctx.workspace, task, before(input)?, ctx.actor])?;
@@ -404,8 +391,8 @@ fn human(db: &Connection, ctx: &Context, input: &Value) -> Result<Value, TaskErr
 }
 fn inbox(db: &Connection, ctx: &Context, before: i64) -> Result<Value, TaskError> {
     // Select latest before applying the cursor so older pages cannot revive superseded requests.
-    let mut stmt=db.prepare("SELECT seq,task FROM preview_rounds r WHERE workspace=?1 AND seq<?2 AND
-        seq=(SELECT MAX(seq) FROM preview_rounds WHERE workspace=r.workspace AND task=r.task)
+    let mut stmt=db.prepare("SELECT seq,task FROM review_rounds r WHERE workspace=?1 AND seq<?2 AND
+        seq=(SELECT MAX(seq) FROM review_rounds WHERE workspace=r.workspace AND task=r.task)
         AND json_extract(data,'$.decision') IS NULL
         AND (json_extract(data,'$.owner')=?3 OR EXISTS (SELECT 1 FROM json_each(r.data,'$.seats') WHERE value=?3))
         ORDER BY seq DESC LIMIT 26")?;

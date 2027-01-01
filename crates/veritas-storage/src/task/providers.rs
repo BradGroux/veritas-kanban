@@ -22,66 +22,11 @@ pub(super) use models::selected as approved_snapshot;
 pub(super) use models::valid_names as valid_managed_models;
 pub use rex::{RexLaunchOutcome, RexOperation, RexReservation, RexView};
 
-const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS native_provider_attempts (
-    request TEXT PRIMARY KEY, queue TEXT NOT NULL UNIQUE, attempt TEXT NOT NULL UNIQUE,
-    workspace TEXT NOT NULL REFERENCES preview_workspace(id),
-    actor TEXT NOT NULL, session TEXT NOT NULL, signature TEXT NOT NULL,
-    thread TEXT NOT NULL, task INTEGER, engine TEXT NOT NULL, mode TEXT NOT NULL,
-    created INTEGER NOT NULL, deadline INTEGER NOT NULL, revision INTEGER NOT NULL,
-    status TEXT NOT NULL CHECK(status IN ('queued','running','completed','cancelled','interrupted','failed','timeout','unavailable')),
-    reply TEXT, synthetic INTEGER NOT NULL DEFAULT 1 CHECK(synthetic IN (0,1)), notice TEXT, executor_attempt TEXT, executor_session TEXT
-) STRICT;
-CREATE UNIQUE INDEX IF NOT EXISTS native_provider_active_thread ON native_provider_attempts(workspace,actor,thread) WHERE status IN ('queued','running');
-CREATE UNIQUE INDEX IF NOT EXISTS native_provider_active_task ON native_provider_attempts(workspace,task) WHERE status IN ('queued','running') AND task IS NOT NULL;
-CREATE TABLE IF NOT EXISTS native_provider_usage (
-    workspace TEXT NOT NULL REFERENCES preview_workspace(id), actor TEXT NOT NULL,
-    month TEXT NOT NULL, billing TEXT NOT NULL CHECK(billing IN ('actor','workspace')),
-    used INTEGER NOT NULL CHECK(used > 0 AND used <= 9007199254740991),
-    PRIMARY KEY(workspace,actor,month,billing)
-) STRICT;
-CREATE TABLE IF NOT EXISTS native_provider_monitors (
-    attempt TEXT PRIMARY KEY, terminal_session TEXT NOT NULL, window TEXT NOT NULL, block TEXT NOT NULL
-) STRICT;
-";
-
-pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError> {
-    tx.execute_batch(SCHEMA)?;
-    controls::initialize(tx)?;
-    tx.execute_batch(models::SCHEMA)?;
-    tx.execute_batch(rex::SCHEMA)?;
-    if !tx.prepare("SELECT 1 FROM pragma_table_info('native_provider_attempts') WHERE name='executor_attempt'")?.exists([])?{
-        tx.execute_batch("ALTER TABLE native_provider_attempts ADD COLUMN executor_attempt TEXT;ALTER TABLE native_provider_attempts ADD COLUMN executor_session TEXT;")?;
-    }
-    if !tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('native_provider_attempts') WHERE name='synthetic')",
-        [],
-        |row| row.get::<_, bool>(0),
-    )? {
-        tx.execute_batch(
-            "ALTER TABLE native_provider_attempts ADD COLUMN synthetic INTEGER NOT NULL DEFAULT 1 CHECK(synthetic IN (0,1));
-             ALTER TABLE native_provider_attempts ADD COLUMN notice TEXT;",
-        )?;
-    }
-    queue::initialize(tx)?;
-    if !tx
-        .prepare(
-            "SELECT 1 FROM pragma_table_info('native_provider_attempts') WHERE name='endpoint_id'",
-        )?
-        .exists([])?
-    {
-        tx.execute_batch("ALTER TABLE native_provider_attempts ADD COLUMN endpoint_id TEXT;")?;
-    }
-    tx.execute_batch(oversight::SCHEMA)?;
-    tx.execute_batch(pi_journal::SCHEMA)?;
-    Ok(())
-}
-
 /// Restored data cannot authorize dispatch with a prior installation's profile.
 pub(super) fn pause_restored(db: &Connection) -> Result<(), TaskError> {
     db.execute(
-        "INSERT INTO native_provider_controls(workspace,revision,paused,hard,monthly_limit,profiles)
-         SELECT id,1,1,0,0,'{}' FROM preview_workspace WHERE singleton=1
+        "INSERT INTO provider_controls(workspace,revision,paused,hard,monthly_limit,profiles)
+         SELECT id,1,1,0,0,'{}' FROM workspace WHERE singleton=1
          ON CONFLICT(workspace) DO UPDATE SET paused=1,revision=revision+1",
         [],
     )?;
@@ -109,9 +54,9 @@ pub(super) fn assignment_routes(
     }
     let attempts = tx
         .prepare(
-            "SELECT p.engine,p.status='queued' FROM native_provider_attempts p
+            "SELECT p.engine,p.status='queued' FROM provider_attempts p
              WHERE p.status IN ('queued','running') AND p.deadline>?1 AND EXISTS(
-                 SELECT 1 FROM preview_sessions s JOIN preview_accounts a
+                 SELECT 1 FROM sessions s JOIN accounts a
                  ON a.id=s.actor AND a.credential=s.credential
                  WHERE s.id=p.session AND s.actor=p.actor AND s.expires>?1 AND s.idle>?1
                    AND (a.role='owner' OR (p.status='running' AND a.role IN ('admin','member')))
@@ -273,15 +218,12 @@ fn access(db: &Connection, claim: &Access<'_>) -> Result<Bound> {
         .filter(|actor| actor.id == claim.actor)
         .ok_or(TaskError::Unauthenticated)?;
     let session: String = db.query_row(
-        "SELECT id FROM preview_sessions WHERE digest=?1",
+        "SELECT id FROM sessions WHERE digest=?1",
         [claim.hash],
         |row| row.get(0),
     )?;
-    let workspace: String =
-        db.query_row("SELECT id FROM preview_workspace", [], |row| row.get(0))?;
-    let team: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM preview_team)", [], |row| {
-        row.get(0)
-    })?;
+    let workspace: String = db.query_row("SELECT id FROM workspace", [], |row| row.get(0))?;
+    let team: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM team)", [], |row| row.get(0))?;
     if workspace != claim.workspace.to_string()
         || (!team && actor.role != "owner")
         || (team && !matches!(actor.role.as_str(), "owner" | "admin" | "member"))
@@ -293,7 +235,7 @@ fn access(db: &Connection, claim: &Access<'_>) -> Result<Bound> {
 
 fn linked_task(db: &Connection, actor: Uuid, thread: Uuid) -> Result<Option<i64>> {
     let prefs: String = db.query_row(
-        "SELECT prefs FROM preview_accounts WHERE id=?1",
+        "SELECT prefs FROM accounts WHERE id=?1",
         [actor.to_string()],
         |row| row.get(0),
     )?;
@@ -397,7 +339,7 @@ fn lookup(db: &Connection, workspace: Uuid, key: Uuid) -> Result<Option<Row>> {
     Ok(db.query_row(
         "SELECT queue,attempt,thread,engine,mode,strftime('%Y-%m-%dT%H:%M:%fZ',created/1000.0,'unixepoch'),
          status,revision,reply,actor,session,signature,task,synthetic,notice
-         FROM native_provider_attempts WHERE workspace=?1 AND request=?2",
+         FROM provider_attempts WHERE workspace=?1 AND request=?2",
         params![workspace.to_string(), key.to_string()],
         |r| Ok(Row {
             queue: r.get(0)?, attempt: r.get(1)?, thread: r.get(2)?, engine: r.get(3)?,
@@ -424,17 +366,19 @@ fn matching(row: Row, user: &Bound, key: Lookup) -> Result<Row> {
 
 fn refresh(db: &Connection, now: i64) -> Result<()> {
     db.execute(
-        "UPDATE native_provider_attempts SET status='cancelled',revision=revision+1
+        "UPDATE provider_attempts SET status='cancelled',revision=revision+1
          WHERE status='queued' AND NOT EXISTS (
-           SELECT 1 FROM preview_sessions s JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
-           WHERE s.id=native_provider_attempts.session AND s.actor=native_provider_attempts.actor
+           SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.actor AND a.credential=s.credential
+           WHERE s.id=provider_attempts.session AND s.actor=provider_attempts.actor
            AND s.expires>?1 AND s.idle>?1 AND a.role='owner'
-         )",[now])?;
+         )",
+        [now],
+    )?;
     db.execute(
-        "UPDATE native_provider_attempts SET status='interrupted',reply=NULL,revision=revision+1
+        "UPDATE provider_attempts SET status='interrupted',reply=NULL,revision=revision+1
          WHERE status='running' AND (deadline<=?1 OR NOT EXISTS (
-           SELECT 1 FROM preview_sessions s JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
-           WHERE s.id=native_provider_attempts.session AND s.actor=native_provider_attempts.actor
+           SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.actor AND a.credential=s.credential
+           WHERE s.id=provider_attempts.session AND s.actor=provider_attempts.actor
            AND s.expires>?1 AND s.idle>?1 AND a.role IN ('owner','admin','member')
          ))",
         [now],
@@ -455,7 +399,7 @@ impl Store {
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let user = access(&tx, claim)?;
         if user.actor.role != "owner"
-            || tx.prepare("SELECT 1 FROM preview_team")?.exists([])?
+            || tx.prepare("SELECT 1 FROM team")?.exists([])?
             || !(1..=MAX_NUMBER).contains(&task)
             || terminal_session.is_nil()
         {
@@ -464,7 +408,7 @@ impl Store {
         refresh(&tx, claim.now)?;
         let row = tx
             .query_row(
-                "SELECT attempt,thread,session,status FROM native_provider_attempts
+                "SELECT attempt,thread,session,status FROM provider_attempts
              WHERE workspace=?1 AND actor=?2 AND task=?3 ORDER BY rowid DESC LIMIT 1",
                 params![claim.workspace.to_string(), claim.actor.to_string(), task],
                 |row| {
@@ -486,11 +430,19 @@ impl Store {
             return Err(unavailable());
         }
         check_task(&tx, claim.actor, read_uuid(thread)?, task)?;
-        let saved = tx.query_row(
-            "SELECT terminal_session,window,block FROM native_provider_monitors WHERE attempt=?1",
-            [&attempt],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?)),
-        ).optional()?;
+        let saved = tx
+            .query_row(
+                "SELECT terminal_session,window,block FROM provider_monitors WHERE attempt=?1",
+                [&attempt],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
         let (window, block) = match saved {
             Some((terminal, window, block)) => {
                 let pane = (read_uuid(window)?, read_uuid(block)?);
@@ -507,7 +459,7 @@ impl Store {
                 }
                 let pane = (Uuid::new_v4(), Uuid::new_v4());
                 tx.execute(
-                    "INSERT INTO native_provider_monitors VALUES (?1, ?2, ?3, ?4)",
+                    "INSERT INTO provider_monitors VALUES (?1, ?2, ?3, ?4)",
                     params![
                         attempt,
                         terminal_session.to_string(),
@@ -536,7 +488,7 @@ impl Store {
     ) -> std::result::Result<(), TaskError> {
         let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         db.execute(
-            "UPDATE native_provider_attempts SET status='interrupted',reply=NULL,revision=revision+1
+            "UPDATE provider_attempts SET status='interrupted',reply=NULL,revision=revision+1
              WHERE workspace=?1 AND status='running'",
             [workspace.to_string()],
         )?;
@@ -570,7 +522,7 @@ impl Store {
             return Ok(());
         };
         tx.execute(
-            "UPDATE native_provider_attempts SET status='cancelled',reply=NULL,revision=revision+1
+            "UPDATE provider_attempts SET status='cancelled',reply=NULL,revision=revision+1
              WHERE workspace=?1 AND actor=?2 AND session=?3 AND engine=?4 AND status='running'",
             params![
                 claim.workspace.to_string(),
@@ -630,7 +582,7 @@ impl Store {
     pub fn provider_profile(&self, claim: &Access<'_>, engine: &str) -> Result<(u64, String)> {
         let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let user = access(&db, claim)?;
-        if user.actor.role != "owner" || db.prepare("SELECT 1 FROM preview_team")?.exists([])? {
+        if user.actor.role != "owner" || db.prepare("SELECT 1 FROM team")?.exists([])? {
             return Err(TaskError::Denied(AGENT_ACCESS).into());
         }
         let config = controls::settings(&db, claim.workspace)?;
@@ -695,10 +647,8 @@ impl Store {
         }
         let mut hold = false;
         let waiting: u32 =
-            tx.query_row("SELECT count(*) FROM native_provider_pending", [], |r| {
-                r.get(0)
-            })?;
-        let local = !tx.prepare("SELECT 1 FROM preview_team")?.exists([])?;
+            tx.query_row("SELECT count(*) FROM provider_pending", [], |r| r.get(0))?;
+        let local = !tx.prepare("SELECT 1 FROM team")?.exists([])?;
         if local {
             let config = controls::settings(&tx, claim.workspace)?;
             if config["revision"] != revision {
@@ -725,8 +675,8 @@ impl Store {
         if let Some(task) = launch.task {
             check_task(&tx, claim.actor, launch.thread, task)?;
             let busy: bool = tx.query_row(
-                "SELECT EXISTS(SELECT 1 FROM native_jobs WHERE workspace=?1 AND task=?2 AND status IN ('leased','running','uncertain'))
-                 OR EXISTS(SELECT 1 FROM native_provider_attempts WHERE workspace=?1 AND task=?2 AND status IN ('running','queued'))",
+                "SELECT EXISTS(SELECT 1 FROM worker_jobs WHERE workspace=?1 AND task=?2 AND status IN ('leased','running','uncertain'))
+                 OR EXISTS(SELECT 1 FROM provider_attempts WHERE workspace=?1 AND task=?2 AND status IN ('running','queued'))",
                 params![claim.workspace.to_string(), task], |row| row.get(0),
             )?;
             if busy {
@@ -734,14 +684,14 @@ impl Store {
             }
         }
         let busy: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM native_provider_attempts WHERE workspace=?1 AND actor=?2 AND thread=?3 AND status IN ('running','queued'))",
+            "SELECT EXISTS(SELECT 1 FROM provider_attempts WHERE workspace=?1 AND actor=?2 AND thread=?3 AND status IN ('running','queued'))",
             params![claim.workspace.to_string(), claim.actor.to_string(), launch.thread.to_string()], |row| row.get(0),
         )?;
         if busy {
             return Err(Error::Conflict(THREAD_BUSY));
         }
         let active: u32 = tx.query_row(
-            "SELECT count(*) FROM native_provider_attempts WHERE status='running'",
+            "SELECT count(*) FROM provider_attempts WHERE status='running'",
             [],
             |row| row.get(0),
         )?;
@@ -773,7 +723,7 @@ impl Store {
             spend(&tx, claim, launch.billing, launch.monthly_limit)?;
         }
         tx.execute(
-            "INSERT INTO native_provider_attempts
+            "INSERT INTO provider_attempts
              (request,queue,attempt,workspace,actor,session,signature,thread,task,engine,mode,created,deadline,revision,status,synthetic,endpoint_id)
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,CASE WHEN ?15='queued' THEN 0 ELSE 1 END,?15,?14,?16)",
             params![launch.request.to_string(), Uuid::new_v4().to_string(), launch.attempt.to_string(),
@@ -783,7 +733,7 @@ impl Store {
         )?;
         if queue && let Some(data) = pending {
             tx.execute(
-                "INSERT INTO native_provider_pending(request,payload,endpoint) VALUES(?1,?2,?3)",
+                "INSERT INTO provider_pending(request,payload,endpoint) VALUES(?1,?2,?3)",
                 params![launch.request.to_string(), data.payload, data.endpoint],
             )?;
         }
@@ -932,7 +882,7 @@ fn finish(
     };
     let notice = (outcome == Outcome::Quota).then_some("quota");
     db.execute(
-        "UPDATE native_provider_attempts SET status=?1,reply=?2,revision=revision+1,notice=?3
+        "UPDATE provider_attempts SET status=?1,reply=?2,revision=revision+1,notice=?3
          WHERE workspace=?4 AND request=?5 AND attempt=?6 AND (status='running' OR (status='queued' AND ?1='cancelled'))",
         params![
             outcome.name(),
@@ -957,7 +907,7 @@ fn spend(db: &Connection, claim: &Access<'_>, billing: Billing, limit: u32) -> R
         |row| row.get(0),
     )?;
     let used: u32 = db.query_row(
-        "SELECT coalesce(sum(used),0) FROM native_provider_usage WHERE workspace=?1 AND month=?2 AND billing=?3
+        "SELECT coalesce(sum(used),0) FROM provider_usage WHERE workspace=?1 AND month=?2 AND billing=?3
          AND (billing='workspace' OR actor=?4)",
         params![claim.workspace.to_string(), month, billing.name(), claim.actor.to_string()],
         |row| row.get(0),
@@ -966,9 +916,14 @@ fn spend(db: &Connection, claim: &Access<'_>, billing: Billing, limit: u32) -> R
         return Err(Error::Quota(LIMIT));
     }
     db.execute(
-        "INSERT INTO native_provider_usage (workspace,actor,month,billing,used) VALUES (?1,?2,?3,?4,1)
+        "INSERT INTO provider_usage (workspace,actor,month,billing,used) VALUES (?1,?2,?3,?4,1)
          ON CONFLICT(workspace,actor,month,billing) DO UPDATE SET used=used+1",
-        params![claim.workspace.to_string(), claim.actor.to_string(), month, billing.name()],
+        params![
+            claim.workspace.to_string(),
+            claim.actor.to_string(),
+            month,
+            billing.name()
+        ],
     )?;
     Ok(())
 }

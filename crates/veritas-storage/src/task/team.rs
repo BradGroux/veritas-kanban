@@ -4,17 +4,6 @@ pub mod tokens;
 use super::*;
 use veritas_core::access::valid_host;
 
-pub(super) fn initialize(tx: &Connection) -> Result<(), TaskError> {
-    tx.execute_batch(
-        "CREATE TABLE IF NOT EXISTS preview_team (
-        singleton INTEGER PRIMARY KEY CHECK(singleton=1),host TEXT NOT NULL,
-        name TEXT NOT NULL,username TEXT NOT NULL,owner TEXT NOT NULL UNIQUE
-    ) STRICT;",
-    )?;
-    admission::initialize(tx)?;
-    tokens::initialize(tx)
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Team {
     pub workspace: Uuid,
@@ -29,9 +18,9 @@ fn read(db: &Connection) -> Result<Option<Team>, TaskError> {
     let row = db
         .query_row(
             "SELECT w.id,t.host,t.name,t.username,t.owner,
-        EXISTS(SELECT 1 FROM preview_accounts a WHERE a.slot=0 AND a.role='owner'
+        EXISTS(SELECT 1 FROM accounts a WHERE a.slot=0 AND a.role='owner'
           AND a.id=t.owner AND a.username=t.username)
-        FROM preview_workspace w CROSS JOIN preview_team t",
+        FROM workspace w CROSS JOIN team t",
             [],
             |r| {
                 Ok((
@@ -86,14 +75,14 @@ impl Store {
             };
         }
         let rows = tx.execute(
-            "INSERT INTO preview_team SELECT 1,?1,?2,?3,?4 FROM preview_workspace
-             WHERE revision=0 AND board IS NULL AND NOT EXISTS(SELECT 1 FROM preview_accounts)
-             AND NOT EXISTS(SELECT 1 FROM preview_journal)
-             AND NOT EXISTS(SELECT 1 FROM preview_mutations)
-             AND NOT EXISTS(SELECT 1 FROM preview_identity_audit)
-             AND NOT EXISTS(SELECT 1 FROM preview_invitations)
-             AND NOT EXISTS(SELECT 1 FROM preview_sessions)
-             AND NOT EXISTS(SELECT 1 FROM preview_record_snapshots WHERE has_board=1)",
+            "INSERT INTO team SELECT 1,?1,?2,?3,?4 FROM workspace
+             WHERE revision=0 AND board IS NULL AND NOT EXISTS(SELECT 1 FROM accounts)
+             AND NOT EXISTS(SELECT 1 FROM journal)
+             AND NOT EXISTS(SELECT 1 FROM mutations)
+             AND NOT EXISTS(SELECT 1 FROM identity_audit)
+             AND NOT EXISTS(SELECT 1 FROM invitations)
+             AND NOT EXISTS(SELECT 1 FROM sessions)
+             AND NOT EXISTS(SELECT 1 FROM record_snapshots WHERE has_board=1)",
             params![host, name, username, Uuid::new_v4().to_string()],
         )?;
         if rows != 1 {

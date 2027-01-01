@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-test('session files bind both scoped cookie formats to the declared workspace', async (t) => {
+test('session files bind the scoped cookie to the declared workspace', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'vk-session-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const file = join(directory, 'session');
@@ -23,7 +23,7 @@ test('session files bind both scoped cookie formats to the declared workspace', 
     writeFile(file, JSON.stringify({
       workspace: target, actor, origin: 'http://127.0.0.1:7030', cookie: name + '=' + token,
     }), { mode: 0o600 });
-  for (const name of ['vk7', 'vk7_' + workspace, 'vk7_preview_' + compact]) {
+  for (const name of ['vk7', 'vk7_' + workspace]) {
     await save(name);
     assert.equal((await load()).workspace, workspace);
     if (name !== 'vk7') {
@@ -33,7 +33,7 @@ test('session files bind both scoped cookie formats to the declared workspace', 
     await save(name, workspace, 'x'.repeat(42));
     await assert.rejects(load);
   }
-  for (const name of ['vk7_' + compact, 'vk7_preview_' + workspace, 'vk7_preview_' + compact + '0']) {
+  for (const name of ['vk7_' + compact, 'vk7_preview_' + compact, 'vk7_' + workspace + '0']) {
     await save(name);
     await assert.rejects(load);
   }

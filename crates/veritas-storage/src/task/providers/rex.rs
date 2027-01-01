@@ -1,13 +1,5 @@
 use super::*;
 
-pub(super) const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS native_rex_views (
-    attempt TEXT PRIMARY KEY REFERENCES native_provider_attempts(attempt) ON DELETE CASCADE,
-    terminal_session TEXT NOT NULL, checkout TEXT NOT NULL, window TEXT, block TEXT,
-    CHECK((window IS NULL) = (block IS NULL))
-) STRICT;
-";
-
 const UNAVAILABLE: Error =
     Error::Conflict("Viewer unavailable. Check the Rex session and current attempt.");
 // Keep the existing private pane row and archive exclusion. Older readers
@@ -48,8 +40,8 @@ pub(super) fn monitor_status(db: &Connection, attempt: &str, status: String) -> 
     let needs_approval: bool = db
         .query_row(
             "SELECT COALESCE(c.approve,0)=1 AND q.approved=0
-        FROM native_provider_attempts p JOIN native_provider_pending q USING(request)
-        LEFT JOIN native_provider_controls c ON c.workspace=p.workspace WHERE p.attempt=?1",
+        FROM provider_attempts p JOIN provider_pending q USING(request)
+        LEFT JOIN provider_controls c ON c.workspace=p.workspace WHERE p.attempt=?1",
             [attempt],
             |row| row.get(0),
         )
@@ -68,13 +60,13 @@ fn read(tx: &rusqlite::Transaction<'_>, attempt: Uuid, now: i64) -> Result<RexVi
         .query_row(
             "SELECT p.workspace,p.actor,p.session,p.task,p.thread,v.terminal_session,v.checkout,
                 v.window,v.block,p.status
-         FROM native_rex_views v JOIN native_provider_attempts p ON p.attempt=v.attempt
-         JOIN preview_workspace w ON w.id=p.workspace
-         JOIN preview_sessions s ON s.id=p.session AND s.actor=p.actor
-         JOIN preview_accounts a ON a.id=p.actor AND a.credential=s.credential
+         FROM rex_views v JOIN provider_attempts p ON p.attempt=v.attempt
+         JOIN workspace w ON w.id=p.workspace
+         JOIN sessions s ON s.id=p.session AND s.actor=p.actor
+         JOIN accounts a ON a.id=p.actor AND a.credential=s.credential
          WHERE p.attempt=?1 AND a.role='owner' AND s.idle>?2 AND s.expires>?2
-         AND NOT EXISTS(SELECT 1 FROM preview_team)
-         AND p.rowid=(SELECT max(rowid) FROM native_provider_attempts
+         AND NOT EXISTS(SELECT 1 FROM team)
+         AND p.rowid=(SELECT max(rowid) FROM provider_attempts
              WHERE workspace=p.workspace AND task=p.task)",
             params![attempt.to_string(), now],
             |row| {
@@ -149,12 +141,12 @@ impl Store {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let user = access(&tx, claim)?;
-        if user.actor.role != "owner" || tx.prepare("SELECT 1 FROM preview_team")?.exists([])? {
+        if user.actor.role != "owner" || tx.prepare("SELECT 1 FROM team")?.exists([])? {
             return Err(TaskError::Denied("Local viewer unavailable.").into());
         }
         refresh(&tx, claim.now)?;
         let attempt = tx.query_row(
-            "SELECT attempt FROM native_provider_attempts
+            "SELECT attempt FROM provider_attempts
              WHERE workspace=?1 AND task=?2 AND actor=?3 AND session=?4 ORDER BY rowid DESC LIMIT 1",
              params![claim.workspace.to_string(),task,claim.actor.to_string(),user.session],
              |row| row.get::<_,String>(0),
@@ -167,7 +159,7 @@ impl Store {
             let identity = Uuid::new_v4();
             let pending = format!("{PENDING}{identity}");
             let inserted = tx.execute(
-                "INSERT OR IGNORE INTO native_rex_views(attempt,terminal_session,checkout,window,block)
+                "INSERT OR IGNORE INTO rex_views(attempt,terminal_session,checkout,window,block)
                  VALUES (?1,?2,?3,?4,?4)",
                 params![attempt, terminal.to_string(), checkout, pending],
             )?;
@@ -193,7 +185,7 @@ impl Store {
                     return Err(UNAVAILABLE);
                 }
                 tx.execute(
-                    "UPDATE native_rex_views SET window=?1,block=?2 WHERE attempt=?3",
+                    "UPDATE rex_views SET window=?1,block=?2 WHERE attempt=?3",
                     params![window.to_string(), block.to_string(), attempt],
                 )?;
                 view.opened = None;
@@ -218,7 +210,7 @@ impl Store {
         let pending = format!("{PENDING}{}", reservation.identity);
         let changed = match outcome {
             RexLaunchOutcome::Opened(window, block) => db.execute(
-                "UPDATE native_rex_views SET window=?3,block=?4
+                "UPDATE rex_views SET window=?3,block=?4
                  WHERE attempt=?1 AND window=?2 AND block=?2",
                 params![
                     attempt,
@@ -228,7 +220,7 @@ impl Store {
                 ],
             )?,
             RexLaunchOutcome::NotStarted => db.execute(
-                "DELETE FROM native_rex_views WHERE attempt=?1 AND window=?2 AND block=?2",
+                "DELETE FROM rex_views WHERE attempt=?1 AND window=?2 AND block=?2",
                 params![attempt, pending],
             )?,
         };

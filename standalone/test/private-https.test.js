@@ -63,7 +63,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   const path = join(dir, "board");
   const native = process.env.VERITAS_TEST_NATIVE;
   const { workspace, member } = await enrolledTeam(t, path, host, true);
-  const cookieName = native ? "vk7_preview_" + workspace.replaceAll("-", "") : "vk7_" + workspace;
+  const cookieName = "vk7_" + workspace;
   let modelRequest;
   const model = httpServer(async (req, res) => {
     let body = "";

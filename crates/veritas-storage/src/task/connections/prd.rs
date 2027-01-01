@@ -98,7 +98,7 @@ pub(super) fn preview(fields: &Value) -> Value {
 
 pub(super) fn initial(tx: &Connection, actor: Uuid, plan: &Value) -> Result<Value, TaskError> {
     let slot = tx.query_row(
-        "SELECT slot FROM preview_accounts WHERE id=?1",
+        "SELECT slot FROM accounts WHERE id=?1",
         [actor.to_string()],
         |row| row.get::<_, i64>(0),
     )?;

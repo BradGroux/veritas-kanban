@@ -94,7 +94,7 @@ export async function recoverInstalledNative({
   assert.equal(reconciliation.status, 'blocked');
   assert.equal(reconciliation.board.tasks.length, 1);
   assert.equal(reconciliation.board.tasks[0].after.id, reconciliation.board.tasks[0].before.id);
-  assert.ok(reconciliation.changes.some(({ table }) => table === 'preview_mutations'));
-  assert.ok(reconciliation.changes.some(({ table }) => table === 'preview_journal'));
+  assert.ok(reconciliation.changes.some(({ table }) => table === 'mutations'));
+  assert.ok(reconciliation.changes.some(({ table }) => table === 'journal'));
   return { checkedTasks: before.shared.tasks.length, changedRecords: reconciliation.differences };
 }

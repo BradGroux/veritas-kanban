@@ -96,7 +96,7 @@ fn pending(store: &Store, request: Uuid) -> Option<String> {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap();
     db.query_row(
-        "SELECT payload FROM native_provider_pending WHERE request=?1",
+        "SELECT payload FROM provider_pending WHERE request=?1",
         [request.to_string()],
         |row| row.get(0),
     )
@@ -296,104 +296,4 @@ fn restart_cancels_removed_and_changed_endpoints_without_replaying_or_resurrecti
             .is_none()
     );
     assert_eq!(usage(&reopened, &fixture.claim), 2);
-}
-
-// Emulate the immediately preceding schema, which had the same receipt fields
-// and foreign keys but disallowed queued status.
-fn use_previous_schema(store: &Store) {
-    let db = store
-        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
-        .unwrap();
-    db.execute_batch("BEGIN IMMEDIATE;
-        DROP TRIGGER native_provider_end_session;
-        DROP TRIGGER native_provider_release_payload;
-        DROP TABLE native_provider_pending;
-        DROP TABLE native_rex_views;
-        DROP TABLE native_provider_attempts;
-        CREATE TABLE native_provider_attempts (
-            request TEXT PRIMARY KEY, queue TEXT NOT NULL UNIQUE, attempt TEXT NOT NULL UNIQUE,
-            workspace TEXT NOT NULL REFERENCES preview_workspace(id),
-            actor TEXT NOT NULL, session TEXT NOT NULL, signature TEXT NOT NULL,
-            thread TEXT NOT NULL, task INTEGER, engine TEXT NOT NULL, mode TEXT NOT NULL,
-            created INTEGER NOT NULL, deadline INTEGER NOT NULL, revision INTEGER NOT NULL,
-            status TEXT NOT NULL CHECK(status IN ('running','completed','cancelled','interrupted','failed','timeout','unavailable')),
-            reply TEXT, synthetic INTEGER NOT NULL DEFAULT 1 CHECK(synthetic IN (0,1)), notice TEXT,
-            executor_attempt TEXT, executor_session TEXT
-        ) STRICT;
-        CREATE UNIQUE INDEX native_provider_active_thread ON native_provider_attempts(workspace,actor,thread) WHERE status='running';
-        CREATE UNIQUE INDEX native_provider_active_task ON native_provider_attempts(workspace,task) WHERE status='running' AND task IS NOT NULL;").unwrap();
-    db.execute_batch(oversight::SCHEMA).unwrap();
-    db.execute_batch(rex::SCHEMA).unwrap();
-    db.execute_batch("COMMIT;").unwrap();
-}
-
-fn prior_attempt(db: &Connection, claim: &Access<'_>, status: &str, reply: Option<&str>) -> Lookup {
-    let item = launch(HARNESS);
-    let queue = Uuid::new_v4();
-    db.execute("INSERT INTO native_provider_attempts
-        (request,queue,attempt,workspace,actor,session,signature,thread,engine,mode,created,deadline,revision,status,reply,synthetic)
-        VALUES (?1,?2,?3,?4,?5,(SELECT id FROM preview_sessions WHERE digest=?6),?7,?8,?9,?10,?11,?12,3,?13,?14,0)",
-        params![item.request.to_string(),queue.to_string(),item.attempt.to_string(),claim.workspace.to_string(),
-                claim.actor.to_string(),claim.hash,item.signature,item.thread.to_string(),item.engine,item.mode,
-                NOW,NOW+30_000,status,reply]).unwrap();
-    Lookup {
-        request_id: item.request,
-        thread_id: item.thread,
-        queue_id: Some(queue),
-        attempt_id: Some(item.attempt),
-    }
-}
-
-#[test]
-fn prior_receipts_and_rex_child_survive_check_constraint_migration() {
-    let fixture = Fixture::new();
-    use_previous_schema(&fixture.store);
-    let db = fixture
-        .store
-        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
-        .unwrap();
-    let completed = prior_attempt(&db, &fixture.claim, "completed", Some("Already completed"));
-    let active = prior_attempt(&db, &fixture.claim, "running", None);
-    let terminal = Uuid::new_v4().to_string();
-    let window = Uuid::new_v4().to_string();
-    let block = Uuid::new_v4().to_string();
-    let active_attempt = active.attempt_id.unwrap().to_string();
-    db.execute("INSERT INTO native_rex_views (attempt,terminal_session,checkout,window,block) VALUES(?1,?2,?3,?4,?5)",
-               params![active_attempt,terminal,"fixture checkout",window,block]).unwrap();
-    drop(db);
-    let reopened = fixture.reopen();
-    for (key, status, reply) in [
-        (completed, "completed", Some("Already completed")),
-        (active, "running", None),
-    ] {
-        let receipt = read(&reopened, &fixture.claim, key);
-        assert_eq!(receipt.status, status);
-        assert_eq!(receipt.reply.as_deref(), reply);
-        assert_eq!(receipt.queue_id, key.queue_id.unwrap());
-        assert_eq!(receipt.attempt_id, key.attempt_id.unwrap());
-        assert_eq!(receipt.revision, 3);
-    }
-    let db = reopened
-        .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .unwrap();
-    let view: (String, String, String, String) = db
-        .query_row(
-            "SELECT terminal_session,checkout,window,block FROM native_rex_views WHERE attempt=?1",
-            [&active_attempt],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-        )
-        .unwrap();
-    assert_eq!(view, (terminal, "fixture checkout".into(), window, block));
-    assert!(
-        !db.prepare("PRAGMA foreign_key_check")
-            .unwrap()
-            .exists([])
-            .unwrap()
-    );
-    assert!(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='native_attempt_task' AND tbl_name='native_provider_attempts'").unwrap().exists([]).unwrap());
-    drop(db);
-    assert_eq!(
-        read(&fixture.reopen(), &fixture.claim, completed).status,
-        "completed"
-    );
 }

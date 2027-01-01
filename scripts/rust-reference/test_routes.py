@@ -95,7 +95,7 @@ class RouteInventoryTests(unittest.TestCase):
                 self.assertEqual(reference["Location"], row["reference"]["locationForExample"], key)
         setup = probes["browserSession"]["setup"]
         for observation in setup.values():
-            self.assertIn(observation["cookie"]["nameClass"], ("vk7", "vk7_preview_<workspace>"))
+            self.assertIn(observation["cookie"]["nameClass"], ("vk7", "vk7_<workspace>"))
             self.assertNotIn("value", observation["cookie"])
             self.assertNotIn("token", observation["cookie"])
 

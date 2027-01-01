@@ -309,8 +309,8 @@ for (const personal of [true, false])
           const sql = new DatabaseSync(join(dir, native ? 'veritas-rust.sqlite' : 'veritas.sqlite'), { readOnly: true });
           try {
             if (native) {
-              const fields = sql.prepare('SELECT name,value,item_count FROM preview_record_fields ORDER BY position').all();
-              const items = sql.prepare('SELECT value FROM preview_record_items WHERE field=? ORDER BY position');
+              const fields = sql.prepare('SELECT name,value,item_count FROM record_fields ORDER BY position').all();
+              const items = sql.prepare('SELECT value FROM record_items WHERE field=? ORDER BY position');
               const board = Object.fromEntries(fields.map(({ name, value, item_count }) => {
                 if (value !== null) return [name, JSON.parse(value)];
                 const rows = items.all(name);
@@ -319,8 +319,8 @@ for (const personal of [true, false])
               }));
               return {
                 board,
-                roles: sql.prepare('SELECT id,role FROM preview_accounts ORDER BY slot').all(),
-                journal: sql.prepare('SELECT * FROM preview_journal ORDER BY seq').all(),
+                roles: sql.prepare('SELECT id,role FROM accounts ORDER BY slot').all(),
+                journal: sql.prepare('SELECT * FROM journal ORDER BY seq').all(),
               };
             }
             return {

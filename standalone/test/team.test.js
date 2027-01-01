@@ -304,7 +304,7 @@ test("Two browser sessions share assignments, discussions and individual prefere
     const records = sql
       .prepare(
         native
-          ? "SELECT actor,action,target FROM preview_identity_audit WHERE action IN ('role','remove') ORDER BY seq"
+          ? "SELECT actor,action,target FROM identity_audit WHERE action IN ('role','remove') ORDER BY seq"
           : "SELECT actor,action,target FROM audit WHERE action IN ('role','remove') ORDER BY rowid",
       )
       .all();

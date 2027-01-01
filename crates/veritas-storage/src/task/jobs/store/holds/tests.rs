@@ -220,7 +220,7 @@ fn task_hold_projection_and_resolution_bind_the_visible_attempt() {
     );
     let unchanged: String = lock
         .query_row(
-            "SELECT status FROM native_jobs WHERE id=?1",
+            "SELECT status FROM worker_jobs WHERE id=?1",
             [next.to_string()],
             |row| row.get(0),
         )

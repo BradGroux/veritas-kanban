@@ -63,22 +63,12 @@ fn valid_cookie(cookie: &str, workspace: Option<Uuid>) -> bool {
     if key == "vk7" {
         return true;
     }
-    let (id, preview) = if let Some(id) = key.strip_prefix("vk7_preview_") {
-        (id, true)
-    } else if let Some(id) = key.strip_prefix("vk7_") {
-        (id, false)
-    } else {
+    let Some(id) = key.strip_prefix("vk7_") else {
         return false;
     };
-    let Ok(parsed) = Uuid::parse_str(id) else {
-        return false;
-    };
-    let expected = if preview {
-        parsed.simple().to_string()
-    } else {
-        parsed.to_string()
-    };
-    id == expected && workspace.is_none_or(|w| w == parsed)
+    Uuid::parse_str(id).is_ok_and(|parsed| {
+        id == parsed.to_string() && workspace.is_none_or(|expected| expected == parsed)
+    })
 }
 fn sync_parent(path: &Path) -> Result<()> {
     let parent = path
@@ -428,18 +418,13 @@ mod tests {
         let workspace = Uuid::new_v4();
         let token = "x".repeat(43);
         assert!(valid_cookie(&format!("vk7={token}"), Some(workspace)));
+        let cookie = format!("vk7_{workspace}={token}");
+        assert!(valid_cookie(&cookie, None));
+        assert!(valid_cookie(&cookie, Some(workspace)));
+        assert!(!valid_cookie(&cookie, Some(Uuid::new_v4())));
+        assert!(!valid_cookie(&format!("{cookie}a"), Some(workspace)));
         for name in [
-            format!("vk7_{workspace}"),
             format!("vk7_preview_{}", workspace.simple()),
-        ] {
-            let cookie = format!("{name}={token}");
-            assert!(valid_cookie(&cookie, None));
-            assert!(valid_cookie(&cookie, Some(workspace)));
-            assert!(!valid_cookie(&cookie, Some(Uuid::new_v4())));
-            assert!(!valid_cookie(&format!("{cookie}a"), Some(workspace)));
-        }
-        for name in [
-            format!("vk7_preview_{workspace}"),
             format!("vk7_{}", workspace.simple()),
             format!("vk7_urn:uuid:{workspace}"),
         ] {

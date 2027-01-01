@@ -69,10 +69,10 @@ test('native fixture reconciles a lost effect and retries only the unstarted lea
     assert.equal(metrics.attempts, 4);
     assert.equal(metrics.events, 16);
     assert.equal(metrics.effects, 3);
-    db.exec('BEGIN; DELETE FROM native_job_events WHERE seq=(SELECT min(seq) FROM native_job_events)');
+    db.exec('BEGIN; DELETE FROM worker_job_events WHERE seq=(SELECT min(seq) FROM worker_job_events)');
     assert.throws(() => demand.verifyDatabase(db), { name: 'AssertionError' });
     db.exec('ROLLBACK');
-    db.exec("BEGIN; UPDATE native_job_attempts SET status='succeeded' WHERE status='released'");
+    db.exec("BEGIN; UPDATE worker_job_attempts SET status='succeeded' WHERE status='released'");
     assert.throws(() => demand.verifyDatabase(db), { name: 'AssertionError' });
     db.exec('ROLLBACK');
   });

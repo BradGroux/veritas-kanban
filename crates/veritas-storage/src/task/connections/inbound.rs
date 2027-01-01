@@ -64,12 +64,12 @@ pub(super) fn reflected(tx: &Connection, key: &str) -> Result<bool, TaskError> {
     if seq == 0 {
         return Ok(false);
     }
-    let epoch: String = tx.query_row("SELECT epoch FROM preview_stream", [], |row| row.get(0))?;
+    let epoch: String = tx.query_row("SELECT epoch FROM event_stream", [], |row| row.get(0))?;
     if identity.to_string() == epoch {
         return Ok(true);
     }
     Ok(tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM preview_connection_grants AS g,
+        "SELECT EXISTS(SELECT 1 FROM connection_grants AS g,
              json_each(g.policy,'$.subscription.history') AS h
            WHERE g.id=?1 AND json_extract(h.value,'$.seq')=?2)",
         params![identity.to_string(), seq],

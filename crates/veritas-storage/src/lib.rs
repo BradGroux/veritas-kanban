@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod maintenance;
+mod schema;
 pub mod task;
 
 use std::fmt;
@@ -12,10 +13,11 @@ use std::time::Duration;
 
 use rusqlite::{Connection, ErrorCode, OpenFlags};
 
+use schema::VERSION;
+
 const DATABASE: &str = "veritas-rust.sqlite";
 const LEGACY_MARKERS: [&str; 3] = ["veritas.sqlite", "team-plan.json", ".restoring"];
 const APPLICATION_ID: i64 = 0x5652_4b53;
-const VERSION: i64 = 7;
 const BUSY_TIMEOUT: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -25,12 +27,16 @@ pub enum Error {
     StoreUnavailable,
     InvalidIdentity,
     UnsupportedVersion,
+    NewerVersion,
+    AlteredHistory,
+    UpgradeRequired,
     Busy,
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
+impl Error {
+    /// A next step without paths, database text or workspace content.
+    pub const fn message(self) -> &'static str {
+        match self {
             Self::DirectoryUnavailable => "Choose an accessible, owner-controlled data directory.",
             Self::LegacyData => {
                 "Legacy data requires a separate migration. Choose a new data directory."
@@ -40,8 +46,23 @@ impl fmt::Display for Error {
             }
             Self::InvalidIdentity => "The selected file is not a VERITAS native data store.",
             Self::UnsupportedVersion => "The native data store version is unsupported.",
+            Self::NewerVersion => {
+                "A newer VERITAS saved this workspace. Update VERITAS, then open it again."
+            }
+            Self::AlteredHistory => {
+                "This workspace's upgrade history doesn't match this release. Nothing was changed. Open it with the VERITAS version that last used it, or restore a verified backup."
+            }
+            Self::UpgradeRequired => {
+                "An earlier VERITAS saved this workspace. Run vk serve once to upgrade it, then try again."
+            }
             Self::Busy => "The native data store is busy. Try again.",
-        })
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.message())
     }
 }
 
@@ -77,6 +98,7 @@ impl Store {
             initialize(&store.directory, &path)?;
         }
         store.health()?;
+        schema::check(&connect(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?)?;
         Ok(store)
     }
 
@@ -102,9 +124,7 @@ impl Store {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .map_err(sqlite_error)?;
-        if !(1..=VERSION).contains(&version) {
-            return Err(Error::UnsupportedVersion);
-        }
+        supported(version)?;
         let singleton: i64 = connection
             .query_row("SELECT singleton FROM veritas_storage", [], |row| {
                 row.get(0)
@@ -114,6 +134,14 @@ impl Store {
             return Err(Error::InvalidIdentity);
         }
         Ok(())
+    }
+}
+
+fn supported(version: i64) -> Result<(), Error> {
+    match version {
+        1..=VERSION => Ok(()),
+        n if n > VERSION => Err(Error::NewerVersion),
+        _ => Err(Error::UnsupportedVersion),
     }
 }
 
@@ -161,9 +189,6 @@ fn initialize(directory: &Path, path: &Path) -> Result<(), Error> {
             .pragma_update(None, "application_id", APPLICATION_ID)
             .map_err(sqlite_error)?;
         transaction
-            .pragma_update(None, "user_version", VERSION)
-            .map_err(sqlite_error)?;
-        transaction
             .execute_batch(
                 "CREATE TABLE veritas_storage (
                     singleton INTEGER PRIMARY KEY CHECK (singleton = 1)
@@ -171,6 +196,7 @@ fn initialize(directory: &Path, path: &Path) -> Result<(), Error> {
                 INSERT INTO veritas_storage VALUES (1);",
             )
             .map_err(sqlite_error)?;
+        schema::install(&transaction)?;
         transaction.commit().map_err(sqlite_error)?;
     }
 
@@ -293,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_version_is_rejected_without_rewriting_it() {
+    fn newer_version_is_rejected_without_rewriting_it() {
         let directory = tempfile::tempdir().unwrap();
         let store = Store::open(directory.path()).unwrap();
         let connection = connect(
@@ -304,10 +330,10 @@ mod tests {
         connection
             .pragma_update(None, "user_version", VERSION + 1)
             .unwrap();
-        assert_eq!(store.health(), Err(Error::UnsupportedVersion));
+        assert_eq!(store.health(), Err(Error::NewerVersion));
         assert_eq!(
             Store::open(directory.path()).err(),
-            Some(Error::UnsupportedVersion)
+            Some(Error::NewerVersion)
         );
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
