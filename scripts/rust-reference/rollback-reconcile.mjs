@@ -14,7 +14,7 @@ const sha = (value) => createHash('sha256').update(JSON.stringify(value)).digest
 const digest = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const gates = ['priorRestore', 'revocations', 'externalEffects'];
-const immutable = new Set(['preview_journal', 'preview_mutations', 'preview_identity_audit']);
+const immutable = new Set(['journal', 'mutations', 'identity_audit']);
 class VerificationError extends Error {}
 const outcomes = {
   work: ['verified-transfer', 'reviewed-archive'],
@@ -23,26 +23,26 @@ const outcomes = {
 };
 
 const accessRecords = new Set([
-  'preview_accounts',
-  'preview_identity_audit',
-  'preview_team',
-  'preview_reserved_names',
-  'native_workers',
-  'native_worker_control',
-  'native_provider_models',
-  'preview_connection_control',
-  'preview_connection_grants',
+  'accounts',
+  'identity_audit',
+  'team',
+  'reserved_names',
+  'workers',
+  'worker_control',
+  'provider_models',
+  'connection_control',
+  'connection_grants',
 ]);
 const effectRecords = new Set([
-  'native_job_events',
-  'native_job_attempts',
-  'native_job_handoffs',
-  'native_jobs',
-  'native_provider_usage',
-  'native_provider_transfers',
-  'preview_clip_jobs',
-  'preview_connection_jobs',
-  'preview_workflow_runs',
+  'worker_job_events',
+  'worker_job_attempts',
+  'worker_job_handoffs',
+  'worker_jobs',
+  'provider_usage',
+  'provider_transfers',
+  'clip_jobs',
+  'connection_jobs',
+  'workflow_runs',
 ]);
 
 function require(allowed, reason) {
@@ -73,7 +73,7 @@ function risk(table, metadata) {
   if (
     effectRecords.has(table) ||
     ['recurring', 'workflows'].includes(metadata?.field) ||
-    (table === 'preview_record_fields' && ['recurring', 'workflows'].includes(metadata?.name))
+    (table === 'record_fields' && ['recurring', 'workflows'].includes(metadata?.name))
   )
     return 'effect';
   return 'work';

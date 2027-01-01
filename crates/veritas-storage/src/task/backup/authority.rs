@@ -25,9 +25,22 @@ pub(super) fn carry(tx: &Transaction<'_>, directory: &Path) -> Result<Applied> {
     let version: i64 = current
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(|_| SOURCE)?;
-    if application != APPLICATION_ID || !(1..=VERSION).contains(&version) {
+    if application != APPLICATION_ID || crate::schema::check(&current).is_err() {
         return Err(SOURCE);
     }
+    // The stopped source stays untouched. Convert an earlier build's copy.
+    let scratch = private_workspace()?;
+    let current = if version < VERSION {
+        let path = scratch.path().join(DATABASE);
+        current
+            .backup("main", &path, None::<fn(rusqlite::backup::Progress)>)
+            .map_err(|_| SOURCE)?;
+        let mut copy = connect(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        crate::schema::upgrade(&mut copy)?;
+        copy
+    } else {
+        current
+    };
     let singleton: i64 = current
         .query_row("SELECT singleton FROM veritas_storage", [], |row| {
             row.get(0)
@@ -38,13 +51,13 @@ pub(super) fn carry(tx: &Transaction<'_>, directory: &Path) -> Result<Applied> {
     }
     let current_revision: i64 = current
         .query_row(
-            "SELECT revision FROM preview_workspace WHERE singleton=1",
+            "SELECT revision FROM workspace WHERE singleton=1",
             [],
             |row| row.get(0),
         )
         .map_err(|_| SOURCE)?;
     let archived_revision: i64 = tx.query_row(
-        "SELECT revision FROM preview_workspace WHERE singleton=1",
+        "SELECT revision FROM workspace WHERE singleton=1",
         [],
         |row| row.get(0),
     )?;
@@ -70,7 +83,7 @@ pub(super) fn carry(tx: &Transaction<'_>, directory: &Path) -> Result<Applied> {
         approved.retain(|name| allowed.contains(name));
         let revision = increment(older.revision.max(latest.revision))?;
         tx.execute(
-            "INSERT INTO native_provider_models(workspace,revision,approved) VALUES (?1,?2,?3)
+            "INSERT INTO provider_models(workspace,revision,approved) VALUES (?1,?2,?3)
              ON CONFLICT(workspace) DO UPDATE SET revision=excluded.revision,approved=excluded.approved",
             params![watermark.workspace.to_string(),revision,json!(approved).to_string()],
         )?;
@@ -89,13 +102,13 @@ pub(super) fn carry(tx: &Transaction<'_>, directory: &Path) -> Result<Applied> {
 
 fn restrict_grants(tx: &Transaction<'_>, current: &Connection) -> Result<usize> {
     let archived = tx
-        .prepare("SELECT id,generation FROM preview_connection_grants WHERE state<>'revoked'")?
+        .prepare("SELECT id,generation FROM connection_grants WHERE state<>'revoked'")?
         .query_map([], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let mut latest = current
-        .prepare("SELECT state,generation FROM preview_connection_grants WHERE id=?1")
+        .prepare("SELECT state,generation FROM connection_grants WHERE id=?1")
         .map_err(|_| SOURCE)?;
     let mut revoked = 0;
     for (id, generation) in archived {
@@ -113,10 +126,10 @@ fn restrict_grants(tx: &Transaction<'_>, current: &Connection) -> Result<usize> 
         let fence = generation.max(latest_generation);
         if state == "revoked" {
             tx.execute(
-                "UPDATE preview_connection_grants SET state='revoked',generation=?2 WHERE id=?1",
+                "UPDATE connection_grants SET state='revoked',generation=?2 WHERE id=?1",
                 params![id, fence],
             )?;
-            tx.execute("UPDATE preview_connection_jobs SET status='cancelled' WHERE grant_id=?1 AND status IN ('pending approval','queued')", [&id])?;
+            tx.execute("UPDATE connection_jobs SET status='cancelled' WHERE grant_id=?1 AND status IN ('pending approval','queued')", [&id])?;
             revoked += 1;
         } else {
             // Normal restore will rotate once more when it pauses this grant.
@@ -124,7 +137,7 @@ fn restrict_grants(tx: &Transaction<'_>, current: &Connection) -> Result<usize> 
                 return Err(SOURCE);
             }
             tx.execute(
-                "UPDATE preview_connection_grants SET generation=?2 WHERE id=?1",
+                "UPDATE connection_grants SET generation=?2 WHERE id=?1",
                 params![id, fence],
             )?;
         }
@@ -156,7 +169,11 @@ mod tests {
         let db = store
             .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
             .unwrap();
-        db.execute("INSERT INTO preview_team VALUES(1,'fixture.test-tailnet.ts.net','Fixture team','operator',?1)", [owner.to_string()]).unwrap();
+        db.execute(
+            "INSERT INTO team VALUES(1,'fixture.test-tailnet.ts.net','Fixture team','operator',?1)",
+            [owner.to_string()],
+        )
+        .unwrap();
         (store, workspace, owner)
     }
 
@@ -171,18 +188,18 @@ mod tests {
         let removed = Uuid::new_v4();
         let reserved = Uuid::new_v4();
         db.execute(
-            "INSERT INTO preview_accounts(slot,id,username,name,role,credential,prefs)
+            "INSERT INTO accounts(slot,id,username,name,role,credential,prefs)
             VALUES(1,?1,'member','Member','member',1,'{}')",
             [removed.to_string()],
         )
         .unwrap();
         db.execute(
-            "INSERT INTO preview_reserved_names VALUES('reserved',?1,1)",
+            "INSERT INTO reserved_names VALUES('reserved',?1,1)",
             [reserved.to_string()],
         )
         .unwrap();
         db.execute(
-            "INSERT INTO native_provider_models VALUES(?1,2,'[\"common\",\"old-only\"]')",
+            "INSERT INTO provider_models VALUES(?1,2,'[\"common\",\"old-only\"]')",
             [workspace.to_string()],
         )
         .unwrap();
@@ -193,14 +210,14 @@ mod tests {
             "maxMillis":100,"maxCents":0,"approval":false});
         for id in [&revoked, &active] {
             db.execute(
-                "INSERT INTO preview_connection_grants(id,workspace,policy,state,generation)
+                "INSERT INTO connection_grants(id,workspace,policy,state,generation)
                 VALUES(?1,?2,?3,'active',1)",
                 params![id, workspace.to_string(), grant.to_string()],
             )
             .unwrap();
         }
         for status in ["queued", "running"] {
-            db.execute("INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
+            db.execute("INSERT INTO connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
                 VALUES(?1,?2,?3,zeroblob(32),'1',?3,1,10_000,'{}')", params![Uuid::new_v4().to_string(),revoked,status]).unwrap();
         }
         drop(db);
@@ -231,30 +248,29 @@ mod tests {
             .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
             .unwrap();
         db.execute(
-            "INSERT INTO preview_accounts(slot,id,username,name,role,credential,prefs)
+            "INSERT INTO accounts(slot,id,username,name,role,credential,prefs)
             VALUES(2,?1,'later','Later','member',1,'{}')",
             [later.to_string()],
         )
         .unwrap();
         db.execute(
-            "UPDATE preview_reserved_names SET credential=3 WHERE username='reserved'",
+            "UPDATE reserved_names SET credential=3 WHERE username='reserved'",
             [],
         )
         .unwrap();
         db.execute(
-            "UPDATE native_provider_models SET revision=4,approved='[\"common\",\"new-only\"]'",
+            "UPDATE provider_models SET revision=4,approved='[\"common\",\"new-only\"]'",
             [],
         )
         .unwrap();
-        db.execute("UPDATE preview_workspace SET revision=8", [])
-            .unwrap();
+        db.execute("UPDATE workspace SET revision=8", []).unwrap();
         db.execute(
-            "UPDATE preview_connection_grants SET state='revoked',generation=3 WHERE id=?1",
+            "UPDATE connection_grants SET state='revoked',generation=3 WHERE id=?1",
             [&revoked],
         )
         .unwrap();
         db.execute(
-            "UPDATE preview_connection_grants SET generation=3 WHERE id=?1",
+            "UPDATE connection_grants SET generation=3 WHERE id=?1",
             [&active],
         )
         .unwrap();
@@ -342,7 +358,7 @@ mod tests {
         assert_eq!(policy.approved, Some(vec!["common".into()]));
         let grant = |id: &str| {
             db.query_row(
-                "SELECT state,generation FROM preview_connection_grants WHERE id=?1",
+                "SELECT state,generation FROM connection_grants WHERE id=?1",
                 [id],
                 |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
             )
@@ -352,7 +368,7 @@ mod tests {
         assert_eq!(grant(&active), ("paused".into(), 4));
         let receipt = |key: &str| {
             db.query_row(
-                "SELECT status FROM preview_connection_jobs WHERE grant_id=?1 AND request_key=?2",
+                "SELECT status FROM connection_jobs WHERE grant_id=?1 AND request_key=?2",
                 params![revoked, key],
                 |row| row.get::<_, String>(0),
             )
@@ -364,8 +380,7 @@ mod tests {
         let db = live
             .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
             .unwrap();
-        db.execute("DELETE FROM native_provider_models", [])
-            .unwrap();
+        db.execute("DELETE FROM provider_models", []).unwrap();
         drop(db);
         let destination = root.path().join("unapproved");
         let report = restore_with_options(&archive, &destination, 6, options).unwrap();
@@ -416,8 +431,8 @@ mod tests {
             .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
             .unwrap();
         db.execute_batch(
-            "DROP TRIGGER preview_identity_audit_update;
-            UPDATE preview_identity_audit SET at=at+1 WHERE action='setup';",
+            "DROP TRIGGER identity_audit_update;
+            UPDATE identity_audit SET at=at+1 WHERE action='setup';",
         )
         .unwrap();
         drop(db);

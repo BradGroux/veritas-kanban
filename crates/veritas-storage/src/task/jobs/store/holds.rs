@@ -17,7 +17,7 @@ struct Hold {
 
 fn local_workspace(tx: &Transaction<'_>, owner: Owner<'_>, now: i64) -> Result<Uuid, TaskError> {
     authorize_owner(tx, owner, now)?;
-    if tx.prepare("SELECT 1 FROM preview_team")?.exists([])? {
+    if tx.prepare("SELECT 1 FROM team")?.exists([])? {
         return Err(LOCAL_OWNER);
     }
     workspace_id(tx)
@@ -29,8 +29,8 @@ fn holds(
     task: Option<i64>,
 ) -> Result<BTreeMap<i64, Hold>, TaskError> {
     let mut stmt = tx.prepare(
-        "SELECT j.task,j.id,j.attempt,j.status,w.kind FROM native_jobs j
-         JOIN native_workers w ON w.workspace=j.workspace AND w.id=j.worker
+        "SELECT j.task,j.id,j.attempt,j.status,w.kind FROM worker_jobs j
+         JOIN workers w ON w.workspace=j.workspace AND w.id=j.worker
          WHERE j.workspace=?1 AND j.task IS NOT NULL AND (?2 IS NULL OR j.task=?2)
            AND j.status IN ('leased','running','uncertain')
          ORDER BY j.task,j.seq",
@@ -79,7 +79,7 @@ impl Store {
             // board read should never compete for the SQLite write lock.
             let active = tx
                 .prepare(
-                    "SELECT 1 FROM native_jobs WHERE workspace=?1 AND task IS NOT NULL
+                    "SELECT 1 FROM worker_jobs WHERE workspace=?1 AND task IS NOT NULL
                    AND status IN ('leased','running','uncertain') AND status<>'uncertain'",
                 )?
                 .exists([workspace.to_string()])?;

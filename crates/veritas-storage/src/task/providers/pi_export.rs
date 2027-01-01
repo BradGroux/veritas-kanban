@@ -10,12 +10,12 @@ fn reply(
     task: i64,
 ) -> Result<String> {
     let user = access(tx, claim)?;
-    if user.actor.role != "owner" || tx.prepare("SELECT 1 FROM preview_team")?.exists([])? {
+    if user.actor.role != "owner" || tx.prepare("SELECT 1 FROM team")?.exists([])? {
         return Err(TaskError::Denied(AGENT_ACCESS).into());
     }
     let reply: String = tx
         .query_row(
-            "SELECT reply FROM native_provider_attempts
+            "SELECT reply FROM provider_attempts
          WHERE attempt=?1 AND workspace=?2 AND actor=?3 AND session=?4
            AND thread=?5 AND task=?6 AND engine='Pi' AND synthetic=0
            AND status='completed' AND reply IS NOT NULL

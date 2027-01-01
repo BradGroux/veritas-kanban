@@ -58,7 +58,7 @@ function seedOrigins(host, agent, system, sameClock = false) {
   const sql = new DatabaseSync(join(host.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
   try {
     sql.exec("PRAGMA busy_timeout=4000; BEGIN IMMEDIATE");
-    const table = native ? "preview_journal" : "journal";
+    const table = "journal";
     // Restore the native journal's immutability before committing fixture rows.
     const trigger = native && sql.prepare("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='journal_update'").get().sql;
     if (trigger) sql.exec("DROP TRIGGER journal_update");

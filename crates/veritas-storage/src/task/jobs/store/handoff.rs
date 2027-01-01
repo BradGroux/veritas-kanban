@@ -2,19 +2,6 @@ use super::*;
 
 const HANDOFF: TaskError = TaskError::Denied("Worker handoff is no longer available.");
 const MAX_PENDING_HANDOFFS: i64 = 3;
-pub(super) const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS native_job_handoffs(
-    id TEXT PRIMARY KEY, run TEXT NOT NULL REFERENCES native_jobs(id),
-    from_worker TEXT NOT NULL REFERENCES native_workers(id),
-    to_worker TEXT NOT NULL REFERENCES native_workers(id),
-    attempt TEXT, generation INTEGER NOT NULL, expires INTEGER NOT NULL,
-    state TEXT NOT NULL, created INTEGER NOT NULL, decided INTEGER,
-    CHECK(from_worker<>to_worker)
-) STRICT;
-CREATE UNIQUE INDEX IF NOT EXISTS native_job_handoff_unique
-    ON native_job_handoffs(run,to_worker) WHERE state='pending';
-CREATE INDEX IF NOT EXISTS native_job_handoff_due ON native_job_handoffs(state,expires);
-";
 
 fn row(row: &rusqlite::Row<'_>) -> Result<Handoff, rusqlite::Error> {
     let uuid = |index| {
@@ -41,20 +28,20 @@ fn row(row: &rusqlite::Row<'_>) -> Result<Handoff, rusqlite::Error> {
 
 fn find(tx: &Transaction<'_>, id: Uuid) -> Result<Handoff, TaskError> {
     tx.query_row("SELECT id,run,from_worker,to_worker,attempt,expires,state,
-         (SELECT actor FROM native_jobs j WHERE j.id=native_job_handoffs.run) FROM native_job_handoffs WHERE id=?1",
+         (SELECT actor FROM worker_jobs j WHERE j.id=worker_job_handoffs.run) FROM worker_job_handoffs WHERE id=?1",
         [id.to_string()], row).optional()?.ok_or(HANDOFF)
 }
 
 pub(super) fn expire(tx: &Transaction<'_>, now: i64) -> Result<(), TaskError> {
     tx.execute(
-        "UPDATE native_job_handoffs SET state='expired',decided=?1 WHERE state='pending' AND expires<=?1",
+        "UPDATE worker_job_handoffs SET state='expired',decided=?1 WHERE state='pending' AND expires<=?1",
         [now],
     )?;
     tx.execute(
-        "UPDATE native_job_handoffs AS h SET state='superseded',decided=?1 WHERE h.state='pending' AND (
-            NOT EXISTS(SELECT 1 FROM native_jobs j WHERE j.id=h.run AND j.worker=h.from_worker
+        "UPDATE worker_job_handoffs AS h SET state='superseded',decided=?1 WHERE h.state='pending' AND (
+            NOT EXISTS(SELECT 1 FROM worker_jobs j WHERE j.id=h.run AND j.worker=h.from_worker
                 AND j.generation=h.generation AND j.status IN ('queued','leased'))
-            OR NOT EXISTS(SELECT 1 FROM native_workers w WHERE w.id=h.to_worker AND w.enabled=1))",
+            OR NOT EXISTS(SELECT 1 FROM workers w WHERE w.id=h.to_worker AND w.enabled=1))",
         [now],
     )?;
     Ok(())
@@ -67,7 +54,7 @@ fn decide(
     now: i64,
 ) -> Result<Handoff, TaskError> {
     if tx.execute(
-        "UPDATE native_job_handoffs SET state=?1,decided=?2 WHERE id=?3 AND state='pending'",
+        "UPDATE worker_job_handoffs SET state=?1,decided=?2 WHERE id=?3 AND state='pending'",
         params![state, now, proposal.id.to_string()],
     )? != 1
     {
@@ -97,7 +84,7 @@ impl Store {
                 return Err(HANDOFF);
             }
             let count: i64 = tx.query_row(
-                "SELECT count(*) FROM native_job_handoffs WHERE run=?1 AND state='pending'",
+                "SELECT count(*) FROM worker_job_handoffs WHERE run=?1 AND state='pending'",
                 [run.to_string()],
                 |row| row.get(0),
             )?;
@@ -112,7 +99,7 @@ impl Store {
             let mut expires = job.expires.min(now.saturating_add(CONSENT_EXPIRED));
             if let Some(attempt) = attempt {
                 let deadline: i64 = tx.query_row(
-                    "SELECT deadline FROM native_job_attempts WHERE id=?1",
+                    "SELECT deadline FROM worker_job_attempts WHERE id=?1",
                     [attempt.to_string()],
                     |row| row.get(0),
                 )?;
@@ -120,7 +107,7 @@ impl Store {
             }
             let id = Uuid::new_v4();
             if tx.execute(
-                "INSERT OR IGNORE INTO native_job_handoffs
+                "INSERT OR IGNORE INTO worker_job_handoffs
                 VALUES(?1,?2,?3,?4,?5,?6,?7,'pending',?8,NULL)",
                 params![
                     id.to_string(),
@@ -212,7 +199,7 @@ impl Store {
             }
             job.work.worker = worker;
             tx.execute(
-                "UPDATE native_jobs SET worker=?1,work=?2,status='queued',available=?3 WHERE id=?4",
+                "UPDATE worker_jobs SET worker=?1,work=?2,status='queued',available=?3 WHERE id=?4",
                 params![
                     worker.to_string(),
                     serde_json::to_string(&job.work).map_err(|_| INVALID)?,
@@ -256,8 +243,8 @@ impl Store {
             refresh(tx,now)?;
             expire(tx,now)?;
             Ok(tx.prepare("SELECT id,run,from_worker,to_worker,attempt,expires,state,
-                (SELECT actor FROM native_jobs j WHERE j.id=native_job_handoffs.run)
-                FROM native_job_handoffs WHERE to_worker=?1 AND state='pending' ORDER BY created,id LIMIT 100")?
+                (SELECT actor FROM worker_jobs j WHERE j.id=worker_job_handoffs.run)
+                FROM worker_job_handoffs WHERE to_worker=?1 AND state='pending' ORDER BY created,id LIMIT 100")?
                 .query_map([worker.to_string()],row)?.collect::<Result<Vec<_>,_>>()?)
         })
     }
@@ -276,7 +263,7 @@ impl Store {
             Ok(tx
                 .prepare(
                     "SELECT id,run,from_worker,to_worker,attempt,expires,state,
-                (SELECT actor FROM native_jobs j WHERE j.id=native_job_handoffs.run) FROM native_job_handoffs WHERE run=?1 ORDER BY created DESC,id LIMIT 100",
+                (SELECT actor FROM worker_jobs j WHERE j.id=worker_job_handoffs.run) FROM worker_job_handoffs WHERE run=?1 ORDER BY created DESC,id LIMIT 100",
                 )?
                 .query_map([run.to_string()], row)?
                 .collect::<Result<Vec<_>, _>>()?)

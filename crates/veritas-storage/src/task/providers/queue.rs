@@ -20,39 +20,6 @@ pub struct Dispatch {
     pub payload: String,
 }
 
-pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), TaskError> {
-    // SQLite cannot alter a CHECK constraint in place. Preserve row order,
-    // explicit executor bindings and the child viewer records in this transaction.
-    if !tx.prepare("SELECT 1 FROM sqlite_schema WHERE name='native_provider_attempts' AND instr(sql,'''queued''')>0")?.exists([])? {
-        tx.execute_batch("ALTER TABLE native_rex_views RENAME TO previous_rex_views;
-            ALTER TABLE native_provider_attempts RENAME TO previous_provider_attempts;
-            DROP INDEX native_provider_active_thread;
-            DROP INDEX native_provider_active_task;")?;
-        tx.execute_batch(SCHEMA)?;
-        tx.execute_batch(rex::SCHEMA)?;
-        tx.execute_batch("INSERT INTO native_provider_attempts
-            SELECT request,queue,attempt,workspace,actor,session,signature,thread,task,engine,mode,
-                   created,deadline,revision,status,reply,synthetic,notice,executor_attempt,executor_session
-            FROM previous_provider_attempts ORDER BY rowid;
-            INSERT INTO native_rex_views SELECT * FROM previous_rex_views;
-            DROP TABLE previous_rex_views;
-            DROP TABLE previous_provider_attempts;")?;
-    }
-    tx.execute_batch("CREATE TABLE IF NOT EXISTS native_provider_pending(
-        request TEXT PRIMARY KEY REFERENCES native_provider_attempts(request) ON DELETE CASCADE,
-        payload TEXT NOT NULL CHECK(length(CAST(payload AS BLOB))<=196608 AND json_valid(payload) AND json_type(payload)='array' AND json_array_length(payload)>0),
-        approved INTEGER NOT NULL DEFAULT 0 CHECK(approved IN (0,1)),
-        endpoint TEXT NOT NULL CHECK(length(endpoint)=64)
-    ) STRICT;
-    CREATE TRIGGER IF NOT EXISTS native_provider_release_payload AFTER UPDATE OF status ON native_provider_attempts
-    WHEN OLD.status='queued' AND NEW.status!='queued'
-    BEGIN DELETE FROM native_provider_pending WHERE request=OLD.request; END;
-    CREATE TRIGGER IF NOT EXISTS native_provider_end_session AFTER DELETE ON preview_sessions
-    BEGIN UPDATE native_provider_attempts SET status='cancelled',revision=revision+1
-    WHERE session=OLD.id AND status='queued'; END;")?;
-    Ok(())
-}
-
 impl Store {
     /// Pick only a still-authorized local owner request. This also runs at
     /// startup when a removed harness must invalidate any previously held turns.
@@ -63,21 +30,17 @@ impl Store {
         limit: u32,
     ) -> Result<Option<Dispatch>> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        if !db
-            .prepare("SELECT 1 FROM native_provider_pending")?
-            .exists([])?
-        {
+        if !db.prepare("SELECT 1 FROM provider_pending")?.exists([])? {
             return Ok(None);
         }
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         refresh(&tx, now)?;
-        let workspace =
-            read_uuid(tx.query_row("SELECT id FROM preview_workspace", [], |r| r.get(0))?)?;
+        let workspace = read_uuid(tx.query_row("SELECT id FROM workspace", [], |r| r.get(0))?)?;
         let config = controls::settings(&tx, workspace)?;
-        let team = tx.prepare("SELECT 1 FROM preview_team")?.exists([])?;
+        let team = tx.prepare("SELECT 1 FROM team")?.exists([])?;
         let mut invalid = Vec::new();
         {
-            let mut query=tx.prepare("SELECT p.request,p.engine,q.endpoint FROM native_provider_attempts p JOIN native_provider_pending q USING(request)")?;
+            let mut query=tx.prepare("SELECT p.request,p.engine,q.endpoint FROM provider_attempts p JOIN provider_pending q USING(request)")?;
             let mut rows = query.query([])?;
             while let Some(row) = rows.next()? {
                 let target = (row.get::<_, String>(1)?, row.get::<_, String>(2)?);
@@ -91,7 +54,7 @@ impl Store {
         }
         if config["paused"] == true
             || tx
-                .prepare("SELECT 1 FROM native_provider_attempts WHERE status='running'")?
+                .prepare("SELECT 1 FROM provider_attempts WHERE status='running'")?
                 .exists([])?
         {
             tx.commit()?;
@@ -122,7 +85,7 @@ impl Store {
                 break;
             }
             spend(&tx, &claim, Billing::Actor, limit)?;
-            if tx.execute("UPDATE native_provider_attempts SET status='running',revision=revision+1,deadline=?1 WHERE request=?2 AND session=?3 AND status='queued'",
+            if tx.execute("UPDATE provider_attempts SET status='running',revision=revision+1,deadline=?1 WHERE request=?2 AND session=?3 AND status='queued'",
                 params![now.saturating_add(31_000),id,user.session])?!=1 {return Err(Error::Conflict(REQUEST_UNAVAILABLE))}
             let key = Lookup {
                 request_id: request,
@@ -151,8 +114,8 @@ impl Store {
 fn next_ready(db: &Connection, approval: bool) -> Result<Option<(String, String, String)>> {
     Ok(db
         .query_row(
-            "SELECT p.request,s.digest,q.payload FROM native_provider_pending q
-         JOIN native_provider_attempts p USING(request) JOIN preview_sessions s ON s.id=p.session
+            "SELECT p.request,s.digest,q.payload FROM provider_pending q
+         JOIN provider_attempts p USING(request) JOIN sessions s ON s.id=p.session
          WHERE p.status='queued' AND (?1=0 OR q.approved=1) ORDER BY p.rowid LIMIT 1",
             [approval],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
@@ -161,6 +124,6 @@ fn next_ready(db: &Connection, approval: bool) -> Result<Option<(String, String,
 }
 
 fn cancel(db: &Connection, id: &str) -> Result<()> {
-    db.execute("UPDATE native_provider_attempts SET status='cancelled',revision=revision+1 WHERE request=?1 AND status='queued'",[id])?;
+    db.execute("UPDATE provider_attempts SET status='cancelled',revision=revision+1 WHERE request=?1 AND status='queued'",[id])?;
     Ok(())
 }

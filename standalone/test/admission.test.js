@@ -1779,7 +1779,7 @@ test("Home agent polling preserves the idle deadline while owner actions renew i
   const { server } = await fixture(t);
   const post = await connect(server, "setup");
   const native = process.env.VERITAS_TEST_NATIVE;
-  const table = native ? "preview_sessions" : "sessions";
+  const table = "sessions";
   const db = new DatabaseSync(join(server.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
   t.after(() => db.close());
   const deadline = Date.now() + 60_000;

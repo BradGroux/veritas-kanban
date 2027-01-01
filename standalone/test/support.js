@@ -280,21 +280,21 @@ export function nativeBackupRoundtrip(vk, data, file) {
     assert.deepEqual(readFileSync(file), original);
     const expected = tables(original, archive);
     const actual = tables(readFileSync(copy), verified);
-    const [workspace] = expected.get("preview_workspace");
-    const [snapshot] = expected.get("preview_record_snapshots");
+    const [workspace] = expected.get("workspace");
+    const [snapshot] = expected.get("record_snapshots");
     assert.equal(workspace[1], archive.workspace);
     assert.equal(workspace[2], archive.revision);
     const revision = archive.revision + snapshot[2];
-    const [[, , username]] = expected.get("preview_accounts");
+    const [[, , username]] = expected.get("accounts");
     assert.deepEqual(restored, { ...archive, owner: username, restoredRevision: revision, locked: 1 });
     assert.deepEqual(verified, { ...archive, revision, sha256: verified.sha256,
       counts: { ...archive.counts, audit: archive.counts.audit + 1 } });
     workspace[2] = revision;
     if (snapshot[2]) snapshot[1] = revision;
-    assert.deepEqual(expected.get("preview_connection_control"), [[1, 0]]);
-    expected.set("preview_connection_control", [[1, 1]]);
-    const audit = expected.get("preview_identity_audit");
-    const added = actual.get("preview_identity_audit").pop();
+    assert.deepEqual(expected.get("connection_control"), [[1, 0]]);
+    expected.set("connection_control", [[1, 1]]);
+    const audit = expected.get("identity_audit");
+    const added = actual.get("identity_audit").pop();
     assert.deepEqual(added.slice(0, 4), [(audit.at(-1)?.[0] ?? 0) + 1, "operator", "restore", null]);
     assert.ok(Number.isSafeInteger(added[4]) && started <= added[4] && added[4] <= finished);
     assert.deepEqual(actual, expected);

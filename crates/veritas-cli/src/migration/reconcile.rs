@@ -118,27 +118,22 @@ fn rows(table: &Value) -> Result<HashMap<String, Row<'_>>, String> {
 
 fn risk(table: &str, fields: Option<&Value>) -> &'static str {
     match table {
-        "preview_accounts"
-        | "preview_identity_audit"
-        | "preview_team"
-        | "preview_reserved_names"
-        | "native_workers"
-        | "native_worker_control"
-        | "native_provider_models"
-        | "preview_connection_control"
-        | "preview_connection_grants" => "access",
-        "native_job_events"
-        | "native_job_attempts"
-        | "native_job_handoffs"
-        | "native_jobs"
-        | "native_provider_usage"
-        | "native_provider_transfers"
-        | "preview_clip_jobs"
-        | "preview_connection_jobs"
-        | "preview_workflow_runs" => "effect",
+        "accounts" | "identity_audit" | "team" | "reserved_names" | "workers"
+        | "worker_control" | "provider_models" | "connection_control" | "connection_grants" => {
+            "access"
+        }
+        "worker_job_events"
+        | "worker_job_attempts"
+        | "worker_job_handoffs"
+        | "worker_jobs"
+        | "provider_usage"
+        | "provider_transfers"
+        | "clip_jobs"
+        | "connection_jobs"
+        | "workflow_runs" => "effect",
         _ if fields.is_some_and(|fields| {
             matches!(fields["field"].as_str(), Some("recurring" | "workflows"))
-                || (table == "preview_record_fields"
+                || (table == "record_fields"
                     && matches!(fields["name"].as_str(), Some("recurring" | "workflows")))
         }) =>
         {
@@ -171,12 +166,7 @@ fn list_changes(from: &Value, to: &Value) -> Result<Vec<Value>, String> {
             if before.map(|row| row.digest) == after.map(|row| row.digest) {
                 continue;
             }
-            if before.is_some()
-                && matches!(
-                    table,
-                    "preview_journal" | "preview_mutations" | "preview_identity_audit"
-                )
-            {
+            if before.is_some() && matches!(table, "journal" | "mutations" | "identity_audit") {
                 return Err(IMMUTABLE.into());
             }
             let fields = after
@@ -447,9 +437,9 @@ mod tests {
             3,
             "a",
             json!({
-                "preview_record_fields":table(json!(["id"]),vec![row(json!("recurring"),"5",Some(json!({"name":"recurring"})))]),
-                "preview_clip_history":table(json!([]),vec![row(Value::Null,"4",None)]),
-                "preview_team":table(json!(["id"]),vec![row(json!("team"),"2",Some(json!({"slot":0})))]),
+                "record_fields":table(json!(["id"]),vec![row(json!("recurring"),"5",Some(json!({"name":"recurring"})))]),
+                "clip_history":table(json!([]),vec![row(Value::Null,"4",None)]),
+                "team":table(json!(["id"]),vec![row(json!("team"),"2",Some(json!({"slot":0})))]),
                 "tasks":table(json!(["id"]),vec![row(json!("\u{e000}"),"1",None),row(json!("\u{10000}"),"3",Some(json!({"field":"workflows"})))]),
             }),
             json!([task(14, "1"), task(2, "2")]),
@@ -460,9 +450,9 @@ mod tests {
             "b",
             json!({
                 "tasks":table(json!(["id"]),vec![row(json!("\u{e000}"),"2",None),row(json!("\u{10000}"),"e",Some(Value::Null))]),
-                "preview_team":table(json!(["id"]),vec![row(json!("team"),"3",Some(json!({"slot":0})))]),
-                "preview_record_fields":table(json!(["id"]),vec![row(json!("recurring"),"6",Some(json!({"name":"recurring","10":"ten","2":"two","fraction":1e-7})))]),
-                "preview_clip_history":table(json!([]),vec![row(Value::Null,"4",None),row(Value::Null,"4",None)]),
+                "team":table(json!(["id"]),vec![row(json!("team"),"3",Some(json!({"slot":0})))]),
+                "record_fields":table(json!(["id"]),vec![row(json!("recurring"),"6",Some(json!({"name":"recurring","10":"ten","2":"two","fraction":1e-7})))]),
+                "clip_history":table(json!([]),vec![row(Value::Null,"4",None),row(Value::Null,"4",None)]),
             }),
             json!([task(2, "3"), task(30, "4")]),
             json!({"\u{e000}":{"sha256":hash("3")},"\u{10000}":{"sha256":hash("4")}}),
@@ -481,17 +471,17 @@ mod tests {
         // These are the JavaScript reconciliation result and plan digests for the same fixture.
         assert_eq!(
             report["plan"],
-            "23c73f6e6eea6a7cc14095bd989361b945580e21c99e85b2e00f6368e40d7cbe"
+            "5e647ddbe02aa404237926e100bc58f568ec7672920d1683d0bd4e21af19dccb"
         );
         assert_eq!(
             digest_json(&report),
-            "705f856af20ad854cf638e27a35e8a4a47beb04c8c245d4c2e57e506162d0445"
+            "ddba2ef286130f7c0bf1ceb1a03040a2dc717c498d00047940c515bb8d9bdcd5"
         );
         assert_eq!(report["board"]["tasks"][0]["id"], 14);
         assert_eq!(report["board"]["tasks"][2]["id"], 30);
         assert_eq!(report["changes"][0]["key"], "1");
-        assert_eq!(report["changes"][3]["key"], "\u{10000}");
-        assert!(report["changes"][4]["before"].get("fields").is_none());
+        assert_eq!(report["changes"][2]["key"], "\u{10000}");
+        assert!(report["changes"][3]["before"].get("fields").is_none());
     }
 
     #[test]
@@ -520,7 +510,7 @@ mod tests {
         let report = reconciliation(&previous, &post, &trees, Some(&decisions)).unwrap();
         assert_eq!(report["status"], "evidence-complete");
         assert_eq!(
-            report["changes"][2]["disposition"]["outcome"],
+            report["changes"][4]["disposition"]["outcome"],
             "verified-access"
         );
 
@@ -571,13 +561,13 @@ mod tests {
     fn rejects_rewritten_history_and_different_archive_coverage() {
         let (mut previous, mut post, trees) = fixtures();
         let history = table(json!(["id"]), vec![row(json!("receipt"), "1", None)]);
-        previous["inventory"]["records"]["preview_journal"] = history.clone();
+        previous["inventory"]["records"]["journal"] = history.clone();
         assert_eq!(
             reconciliation(&previous, &post, &trees, None),
             Err("Archive table sets differ.".into())
         );
-        post["inventory"]["records"]["preview_journal"] = history;
-        post["inventory"]["records"]["preview_journal"]["records"][0]["sha256"] = json!(hash("2"));
+        post["inventory"]["records"]["journal"] = history;
+        post["inventory"]["records"]["journal"]["records"][0]["sha256"] = json!(hash("2"));
         assert_eq!(
             reconciliation(&previous, &post, &trees, None),
             Err(IMMUTABLE.into())

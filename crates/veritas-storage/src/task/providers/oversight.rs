@@ -5,14 +5,6 @@ use rusqlite::Transaction;
 const CHANGED: Error = Error::Conflict("Session changed. Review the current holder.");
 const EXPIRED: Error = Error::Conflict("Request expired or resolved.");
 const BAD: TaskError = TaskError::InvalidInput("Check the transfer request.");
-pub(super) const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS native_provider_transfers(
- id TEXT PRIMARY KEY,actor TEXT NOT NULL REFERENCES preview_accounts(id),task INTEGER NOT NULL,
- attempt TEXT NOT NULL,holder TEXT NOT NULL,requester TEXT NOT NULL,binding TEXT,
- created INTEGER NOT NULL,status TEXT NOT NULL,resolved INTEGER,successor TEXT,
- UNIQUE(attempt,binding)) STRICT;
-CREATE INDEX IF NOT EXISTS native_transfer_task ON native_provider_transfers(actor,task);
-CREATE INDEX IF NOT EXISTS native_attempt_task ON native_provider_attempts(actor,task);";
 
 fn digest(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
@@ -26,13 +18,13 @@ fn label(session: &str) -> String {
 
 fn sweep(tx: &Transaction<'_>, now: i64) -> Result<()> {
     refresh(tx, now)?;
-    tx.execute("UPDATE native_provider_transfers SET binding=NULL,status='Ended',resolved=?1 WHERE binding IS NOT NULL AND NOT EXISTS(SELECT 1 FROM native_provider_attempts p WHERE p.attempt=native_provider_transfers.attempt AND p.status IN ('queued','running'))",[now])?;
-    tx.execute("UPDATE native_provider_transfers SET binding=NULL,status='Expired',resolved=?1 WHERE binding IS NOT NULL AND (created+60000<=?1 OR NOT EXISTS(SELECT 1 FROM preview_sessions s JOIN preview_accounts a ON a.id=s.actor AND s.credential=a.credential WHERE s.id=native_provider_transfers.binding AND s.actor=native_provider_transfers.actor AND a.role='owner' AND s.expires>?1 AND s.idle>?1))",[now])?;
+    tx.execute("UPDATE provider_transfers SET binding=NULL,status='Ended',resolved=?1 WHERE binding IS NOT NULL AND NOT EXISTS(SELECT 1 FROM provider_attempts p WHERE p.attempt=provider_transfers.attempt AND p.status IN ('queued','running'))",[now])?;
+    tx.execute("UPDATE provider_transfers SET binding=NULL,status='Expired',resolved=?1 WHERE binding IS NOT NULL AND (created+60000<=?1 OR NOT EXISTS(SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.actor AND s.credential=a.credential WHERE s.id=provider_transfers.binding AND s.actor=provider_transfers.actor AND a.role='owner' AND s.expires>?1 AND s.idle>?1))",[now])?;
     Ok(())
 }
 fn holders(tx: &Transaction<'_>, user: &Bound) -> Result<Value> {
     let mut result = json!({});
-    let mut stmt=tx.prepare("SELECT task,attempt,engine,status,session,notice FROM native_provider_attempts WHERE actor=?1 AND task IS NOT NULL AND rowid IN(SELECT max(rowid) FROM native_provider_attempts WHERE actor=?1 GROUP BY task)")?;
+    let mut stmt=tx.prepare("SELECT task,attempt,engine,status,session,notice FROM provider_attempts WHERE actor=?1 AND task IS NOT NULL AND rowid IN(SELECT max(rowid) FROM provider_attempts WHERE actor=?1 GROUP BY task)")?;
     let actor = user.actor.id.to_string();
     let mut rows = stmt.query([&actor])?;
     while let Some(row) = rows.next()? {
@@ -53,7 +45,7 @@ fn holders(tx: &Transaction<'_>, user: &Bound) -> Result<Value> {
         };
         result[task.to_string()] = json!({"agent":engine,"session":short(&attempt),"state":state,"browser":label(&session),"mine":session==user.session,"transfers":[]});
     }
-    let mut stmt=tx.prepare("SELECT task,id,holder,requester,binding,status,created,resolved,successor,attempt FROM (SELECT *,row_number() OVER (PARTITION BY task ORDER BY binding IS NOT NULL DESC,rowid DESC) AS n FROM native_provider_transfers WHERE actor=?1) WHERE n<=12 ORDER BY task,n")?;
+    let mut stmt=tx.prepare("SELECT task,id,holder,requester,binding,status,created,resolved,successor,attempt FROM (SELECT *,row_number() OVER (PARTITION BY task ORDER BY binding IS NOT NULL DESC,rowid DESC) AS n FROM provider_transfers WHERE actor=?1) WHERE n<=12 ORDER BY task,n")?;
     let mut rows = stmt.query([actor])?;
     while let Some(row) = rows.next()? {
         let key = row.get::<_, i64>(0)?.to_string();
@@ -88,7 +80,7 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
     let actor = user.actor.id.to_string();
     let (attempt, holder, thread, queued): (String, String, String, bool) = tx
         .query_row(
-            "SELECT attempt,session,thread,status='queued' FROM native_provider_attempts
+            "SELECT attempt,session,thread,status='queued' FROM provider_attempts
              WHERE actor=?1 AND task=?2 AND status IN ('queued','running') AND deadline>?3",
             params![actor, task, now],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
@@ -106,7 +98,7 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
                 TaskError::Denied("Use a different signed-in browser to request control.").into(),
             );
         }
-        let (count,exists):(i64,bool)=tx.query_row("SELECT count(*),coalesce(max(binding=?),0) FROM native_provider_transfers WHERE attempt=? AND binding IS NOT NULL",params![user.session,attempt],|r|Ok((r.get(0)?,r.get(1)?)))?;
+        let (count,exists):(i64,bool)=tx.query_row("SELECT count(*),coalesce(max(binding=?),0) FROM provider_transfers WHERE attempt=? AND binding IS NOT NULL",params![user.session,attempt],|r|Ok((r.get(0)?,r.get(1)?)))?;
         if exists {
             return Err(Error::Conflict("Request already pending."));
         }
@@ -114,7 +106,7 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
             return Err(Error::Quota("Too many pending requests."));
         }
         tx.execute(
-            "INSERT INTO native_provider_transfers VALUES(?,?,?,?,?,?,?,?,'Pending',NULL,NULL)",
+            "INSERT INTO provider_transfers VALUES(?,?,?,?,?,?,?,?,'Pending',NULL,NULL)",
             params![
                 Uuid::new_v4().to_string(),
                 actor,
@@ -131,9 +123,9 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
     let id = doc["id"].as_str().ok_or(EXPIRED)?;
     let (binding, created): (String, i64) = tx
         .query_row(
-            "SELECT t.binding,t.created FROM native_provider_transfers t
-             JOIN preview_sessions s ON s.id=t.binding AND s.actor=t.actor
-             JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
+            "SELECT t.binding,t.created FROM provider_transfers t
+             JOIN sessions s ON s.id=t.binding AND s.actor=t.actor
+             JOIN accounts a ON a.id=s.actor AND a.credential=s.credential
              WHERE t.id=?1 AND t.attempt=?2 AND t.created+60000>?3
                AND s.expires>?3 AND s.idle>?3 AND a.role='owner'",
             params![id, attempt, now],
@@ -158,7 +150,7 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
                     "Wait 30 seconds before releasing a disconnected session.",
                 ));
             }
-            tx.execute("UPDATE native_provider_attempts SET status='cancelled',reply=NULL,revision=revision+1 WHERE attempt=?",[&attempt])?;
+            tx.execute("UPDATE provider_attempts SET status='cancelled',reply=NULL,revision=revision+1 WHERE attempt=?",[&attempt])?;
             "Recovered"
         }
         "accept" => {
@@ -166,8 +158,8 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
             successor = Some(short(&next));
             if queued {
                 if tx.execute(
-                    "UPDATE native_provider_pending SET approved=0
-                     WHERE request=(SELECT request FROM native_provider_attempts
+                    "UPDATE provider_pending SET approved=0
+                     WHERE request=(SELECT request FROM provider_attempts
                                     WHERE attempt=?1 AND status='queued')",
                     [&attempt],
                 )? != 1
@@ -175,7 +167,7 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
                     return Err(CHANGED);
                 }
                 if tx.execute(
-                    "UPDATE native_provider_attempts SET attempt=?1,session=?2,revision=revision+1
+                    "UPDATE provider_attempts SET attempt=?1,session=?2,revision=revision+1
                      WHERE attempt=?3 AND status='queued' AND executor_attempt IS NULL
                        AND executor_session IS NULL",
                     params![next, binding, attempt],
@@ -184,15 +176,18 @@ fn transfer(tx: &Transaction<'_>, user: &Bound, doc: &Value, claim: &Access<'_>)
                     return Err(CHANGED);
                 }
             } else {
-                tx.execute("UPDATE native_provider_attempts SET executor_attempt=coalesce(executor_attempt,attempt),executor_session=coalesce(executor_session,?), attempt=?,session=?,revision=revision+1 WHERE attempt=? AND status='running'",params![digest(claim.hash),next,binding,attempt])?;
+                tx.execute("UPDATE provider_attempts SET executor_attempt=coalesce(executor_attempt,attempt),executor_session=coalesce(executor_session,?), attempt=?,session=?,revision=revision+1 WHERE attempt=? AND status='running'",params![digest(claim.hash),next,binding,attempt])?;
             }
             "Accepted"
         }
         _ => return Err(BAD.into()),
     };
-    tx.execute("UPDATE native_provider_transfers SET status=?,binding=NULL,resolved=?,successor=? WHERE id=?",params![status,now,successor,id])?;
+    tx.execute(
+        "UPDATE provider_transfers SET status=?,binding=NULL,resolved=?,successor=? WHERE id=?",
+        params![status, now, successor, id],
+    )?;
     if matches!(action, "recover" | "accept") {
-        tx.execute("UPDATE native_provider_transfers SET status='Superseded',binding=NULL,resolved=? WHERE attempt=? AND binding IS NOT NULL",params![now,attempt])?;
+        tx.execute("UPDATE provider_transfers SET status='Superseded',binding=NULL,resolved=? WHERE attempt=? AND binding IS NOT NULL",params![now,attempt])?;
     }
     Ok(())
 }
@@ -205,7 +200,7 @@ fn history(
     models: &[(String, String, String)],
 ) -> Result<Value> {
     let prefs: String = tx.query_row(
-        "SELECT prefs FROM preview_accounts WHERE id=?",
+        "SELECT prefs FROM accounts WHERE id=?",
         [user.actor.id.to_string()],
         |r| r.get(0),
     )?;
@@ -238,7 +233,7 @@ fn history(
             threads.push(&chat["id"]);
         }
     }
-    let mut stmt=tx.prepare("SELECT thread,attempt,engine,mode,created,status,reply,endpoint_id FROM native_provider_attempts WHERE actor=?1 AND session=?2 AND thread IN(SELECT value FROM json_each(?3)) AND (?4 OR task=?5) ORDER BY created DESC,rowid DESC LIMIT ?6")?;
+    let mut stmt=tx.prepare("SELECT thread,attempt,engine,mode,created,status,reply,endpoint_id FROM provider_attempts WHERE actor=?1 AND session=?2 AND thread IN(SELECT value FROM json_each(?3)) AND (?4 OR task=?5) ORDER BY created DESC,rowid DESC LIMIT ?6")?;
     let mut rows = stmt.query(params![
         user.actor.id.to_string(),
         user.session,
@@ -309,7 +304,7 @@ impl Store {
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let user = access(&tx, claim)?;
         if user.actor.role != "owner"
-            || tx.prepare("SELECT 1 FROM preview_team")?.exists([])?
+            || tx.prepare("SELECT 1 FROM team")?.exists([])?
             || engines.is_empty()
         {
             return Err(TaskError::Denied("Local agent access required.").into());
@@ -325,7 +320,7 @@ impl Store {
                 let version = doc["version"].as_i64().ok_or(BAD)?;
                 let revision = doc["revision"].as_i64().ok_or(BAD)?;
                 let next = increment(version)?;
-                if tx.execute("UPDATE preview_accounts SET prefs=CASE WHEN ?1='' THEN json_remove(prefs,'$.defaultAgent') ELSE json_set(prefs,'$.defaultAgent',?1) END,version=?2 WHERE id=?3 AND version=?4 AND (SELECT revision FROM preview_workspace)=?5",params![engine,next,claim.actor.to_string(),version,revision])?!=1{return Err(Error::Conflict("Preferences changed. Refresh Settings."))}
+                if tx.execute("UPDATE accounts SET prefs=CASE WHEN ?1='' THEN json_remove(prefs,'$.defaultAgent') ELSE json_set(prefs,'$.defaultAgent',?1) END,version=?2 WHERE id=?3 AND version=?4 AND (SELECT revision FROM workspace)=?5",params![engine,next,claim.actor.to_string(),version,revision])?!=1{return Err(Error::Conflict("Preferences changed. Refresh Settings."))}
                 json!({"version":next})
             }
             "holders" => holders(&tx, &user)?,
@@ -335,7 +330,7 @@ impl Store {
             }
             "capacity" => {
                 let busy = tx
-                    .prepare("SELECT engine,status='queued' FROM native_provider_attempts WHERE status IN ('queued','running')")?
+                    .prepare("SELECT engine,status='queued' FROM provider_attempts WHERE status IN ('queued','running')")?
                     .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?)))?
                     .collect::<Result<Vec<_>, _>>()?;
                 let pending = busy.iter().filter(|(_, queued)| *queued).count() as u32;
@@ -378,8 +373,8 @@ impl Store {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         refresh(&tx, claim.now)?;
-        let live=tx.query_row("SELECT attempt,task FROM native_provider_attempts WHERE request=?1 AND workspace=?2 AND actor=?3 AND thread=?4 AND queue=?5 AND coalesce(executor_attempt,attempt)=?6 AND status='running' AND (
-                 (executor_session IS NULL AND session=(SELECT id FROM preview_sessions WHERE digest=?7 AND actor=?3))
+        let live=tx.query_row("SELECT attempt,task FROM provider_attempts WHERE request=?1 AND workspace=?2 AND actor=?3 AND thread=?4 AND queue=?5 AND coalesce(executor_attempt,attempt)=?6 AND status='running' AND (
+                 (executor_session IS NULL AND session=(SELECT id FROM sessions WHERE digest=?7 AND actor=?3))
                  OR executor_session=?8)",
             params![key.request_id.to_string(),claim.workspace.to_string(),claim.actor.to_string(),key.thread_id.to_string(),key.queue_id.ok_or(BAD)?.to_string(),key.attempt_id.ok_or(BAD)?.to_string(),claim.hash,digest(claim.hash)],|r|Ok((r.get::<_,String>(0)?,r.get::<_,Option<i64>>(1)?))).optional()?;
         let Some((attempt, task)) = live else {
@@ -406,7 +401,7 @@ impl Store {
                 None,
             )?;
         } else if waiting && task.is_some() {
-            tx.execute("UPDATE native_provider_attempts SET notice='waiting' WHERE attempt=?1 AND status='running'",[&attempt])?;
+            tx.execute("UPDATE provider_attempts SET notice='waiting' WHERE attempt=?1 AND status='running'",[&attempt])?;
         } else if let Some((outcome, reply)) = completion {
             finish(
                 &tx,

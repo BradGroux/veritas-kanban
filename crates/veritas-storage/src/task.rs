@@ -1,4 +1,4 @@
-//! Isolated native task preview. These tables do not open or migrate a Node workspace.
+//! Workspace storage for the native service. It never opens or converts a Node workspace.
 
 pub mod backup;
 pub mod collaboration;
@@ -40,20 +40,11 @@ use veritas_core::task::changes;
 
 use crate::{
     APPLICATION_ID, DATABASE, Error, Store, VERSION, connect, private_file_exists, reject_legacy,
-    sqlite_error, validate_directory,
+    sqlite_error, supported, validate_directory,
 };
 
 const MAX_NUMBER: i64 = 9_007_199_254_740_991;
 const DEFAULT_PREFS: &str = r#"{"dark":false,"notify":true,"views":[],"alerts":[]}"#;
-const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS preview_workspace (
-    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-    id TEXT NOT NULL UNIQUE,
-    revision INTEGER NOT NULL,
-    board TEXT
-) STRICT;
-CREATE TABLE IF NOT EXISTS preview_stream (epoch TEXT PRIMARY KEY) STRICT;
-";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TaskError {
@@ -166,45 +157,38 @@ impl Store {
         Ok((actors, board))
     }
 
-    /// Prepare the preview schema and return its persistent workspace identity.
+    /// Upgrade an earlier workspace, then return its persistent identity. A
+    /// current workspace is only read. Callers hold the writer lock.
     pub fn preview_workspace(&self) -> Result<Uuid, TaskError> {
+        if self.snapshot_before_upgrade()?.is_some() {
+            let mut db = connect(
+                &self.directory.join(DATABASE),
+                OpenFlags::SQLITE_OPEN_READ_WRITE,
+            )?;
+            crate::schema::upgrade(&mut db)?;
+        }
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        tx.execute_batch(SCHEMA)?;
-        tx.execute(
-            "INSERT OR IGNORE INTO preview_workspace VALUES (1, ?1, 0, NULL)",
-            [Uuid::new_v4().to_string()],
-        )?;
-        tx.execute(
-            "INSERT INTO preview_stream SELECT ?1 WHERE NOT EXISTS(SELECT 1 FROM preview_stream)",
-            [Uuid::new_v4().to_string()],
-        )?;
-        records::initialize(&tx)?;
-        identity::initialize(&tx)?;
-        // Migrate after the original owner table and its journal have been rebuilt.
-        if !tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('preview_journal') WHERE name='origin')",
+        crate::schema::check(&db)?;
+        let ready: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM workspace w JOIN record_snapshots r ON r.workspace=w.id)
+                AND EXISTS(SELECT 1 FROM event_stream)",
             [],
-            |r| r.get::<_, bool>(0),
-        )? {
-            tx.execute_batch("ALTER TABLE preview_journal ADD COLUMN origin TEXT NOT NULL DEFAULT 'human' CHECK(origin IN ('human','system','agent'))")?;
+            |row| row.get(0),
+        )?;
+        if !ready {
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            tx.execute(
+                "INSERT OR IGNORE INTO workspace VALUES (1, ?1, 0, NULL)",
+                [Uuid::new_v4().to_string()],
+            )?;
+            tx.execute(
+                "INSERT INTO event_stream SELECT ?1 WHERE NOT EXISTS(SELECT 1 FROM event_stream)",
+                [Uuid::new_v4().to_string()],
+            )?;
+            records::initialize(&tx)?;
+            tx.commit()?;
         }
-        team::initialize(&tx)?;
-        collaboration::initialize(&tx)?;
-        jobs::initialize(&tx)?;
-        reviews::initialize(&tx)?;
-        media::initialize(&tx)?;
-        connections::initialize(&tx)?;
-        workflows::initialize(&tx)?;
-        providers::initialize(&tx)?;
-        backup::initialize(&tx)?;
-        if tx.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))? < VERSION {
-            tx.pragma_update(None, "user_version", VERSION)?;
-        }
-        let workspace =
-            read_uuid(tx.query_row("SELECT id FROM preview_workspace", [], |row| row.get(0))?)?;
-        tx.commit()?;
-        Ok(workspace)
+        read_uuid(db.query_row("SELECT id FROM workspace", [], |row| row.get(0))?)
     }
 
     pub fn preview_state(&self, actor: Uuid) -> Result<Snapshot, TaskError> {
@@ -235,7 +219,7 @@ impl Store {
         let (revision, version) = tx
             .query_row(
                 "SELECT w.revision, u.version
-                 FROM preview_workspace w CROSS JOIN preview_accounts u
+                 FROM workspace w CROSS JOIN accounts u
                  WHERE w.singleton = 1 AND u.id = ?1",
                 [actor.to_string()],
                 |r| Ok((r.get(0)?, r.get(1)?)),
@@ -282,8 +266,8 @@ impl Store {
         let (revision, version, prefs, cursor) = tx
             .query_row(
                 "SELECT w.revision, u.version, u.prefs,
-                (SELECT coalesce(max(seq), 0) FROM preview_journal)
-                FROM preview_workspace w CROSS JOIN preview_accounts u WHERE u.id = ?1",
+                (SELECT coalesce(max(seq), 0) FROM journal)
+                FROM workspace w CROSS JOIN accounts u WHERE u.id = ?1",
                 [actor.to_string()],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, String>(2)?, r.get(3)?)),
             )
@@ -368,7 +352,7 @@ impl Store {
             .filter(|current| current.id == actor)
             .ok_or(TaskError::Unauthenticated)?;
         let existing = tx.query_row(
-            "SELECT fingerprint, revision, version, role FROM preview_mutations WHERE actor = ?1 AND request = ?2",
+            "SELECT fingerprint, revision, version, role FROM mutations WHERE actor = ?1 AND request = ?2",
             params![actor_id, request_id],
             |row| Ok((row.get::<_, Vec<u8>>(0)?, Receipt { revision: row.get(1)?, version: row.get(2)? }, row.get::<_,String>(3)?)),
         ).optional()?;
@@ -386,7 +370,7 @@ impl Store {
 
         let (revision, version, name, prefs) = tx.query_row(
             "SELECT w.revision, u.version, u.name, u.prefs
-             FROM preview_workspace w CROSS JOIN preview_accounts u WHERE u.id = ?1",
+             FROM workspace w CROSS JOIN accounts u WHERE u.id = ?1",
             [&actor_id],
             |r| {
                 Ok((
@@ -539,10 +523,7 @@ impl Store {
                 now,
             )?;
             next_revision = increment(revision)?;
-            tx.execute(
-                "UPDATE preview_workspace SET revision = ?1",
-                [next_revision],
-            )?;
+            tx.execute("UPDATE workspace SET revision = ?1", [next_revision])?;
             records::commit(&tx, next_revision, &board)?;
             if old_board.as_ref() != Some(&board) {
                 jobs::board_saved(&tx, &board, now)?;
@@ -554,7 +535,7 @@ impl Store {
                 let created = change["created"].as_bool().ok_or(Error::StoreUnavailable)?;
                 let delta = change["delta"].as_object().ok_or(Error::StoreUnavailable)?;
                 tx.execute(
-                    "INSERT INTO preview_journal(task, revision, actor, at, created, delta)
+                    "INSERT INTO journal(task, revision, actor, at, created, delta)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![
                         task,
@@ -568,7 +549,7 @@ impl Store {
             }
         }
         tx.execute(
-            "UPDATE preview_accounts SET name = ?1, prefs = ?2, version = ?3 WHERE id = ?4",
+            "UPDATE accounts SET name = ?1, prefs = ?2, version = ?3 WHERE id = ?4",
             params![next_name, prefs.to_string(), next_version, actor_id],
         )?;
         if next_revision != revision && old_board.is_some() {
@@ -579,7 +560,7 @@ impl Store {
             version: next_version,
         };
         tx.execute(
-            "INSERT INTO preview_mutations VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO mutations VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 actor_id,
                 request_id,
@@ -590,7 +571,7 @@ impl Store {
             ],
         )?;
         tx.execute(
-            "INSERT INTO preview_pending(actor, request) VALUES (?1,?2)",
+            "INSERT INTO pending_mutations(actor, request) VALUES (?1,?2)",
             params![actor_id, request_id],
         )?;
         identity::touch(&tx, session_hash, now)?;
@@ -605,10 +586,10 @@ impl Store {
     pub fn publish_pending(&self, wake: impl FnOnce()) -> Result<(), TaskError> {
         let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let through: Option<i64> =
-            db.query_row("SELECT max(seq) FROM preview_pending", [], |r| r.get(0))?;
+            db.query_row("SELECT max(seq) FROM pending_mutations", [], |r| r.get(0))?;
         if let Some(seq) = through {
             wake();
-            db.execute("DELETE FROM preview_pending WHERE seq<=?1", [seq])?;
+            db.execute("DELETE FROM pending_mutations WHERE seq<=?1", [seq])?;
         }
         Ok(())
     }
@@ -655,12 +636,12 @@ impl Store {
                 .ok_or(TaskError::Unauthenticated)?;
         }
         let revision = tx.query_row(
-            "SELECT w.revision FROM preview_workspace w CROSS JOIN preview_accounts u WHERE u.id = ?1 AND u.role<>'removed'",
+            "SELECT w.revision FROM workspace w CROSS JOIN accounts u WHERE u.id = ?1 AND u.role<>'removed'",
             [actor.to_string()],
             |row| row.get(0),
         ).optional()?.ok_or(TaskError::Unauthenticated)?;
         let mut statement = tx.prepare(
-            "SELECT seq, revision, actor, at, created, delta, origin FROM preview_journal
+            "SELECT seq, revision, actor, at, created, delta, origin FROM journal
              WHERE task = ?1 AND seq < ?2 ORDER BY seq DESC LIMIT 51",
         )?;
         let mut results = statement.query(params![task, before])?;
@@ -699,8 +680,9 @@ impl Store {
             return Err(Error::InvalidIdentity.into());
         }
         let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if !(1..=VERSION).contains(&version) {
-            return Err(Error::UnsupportedVersion.into());
+        supported(version)?;
+        if version < VERSION {
+            return Err(Error::UpgradeRequired.into());
         }
         connection.pragma_update(None, "foreign_keys", "ON")?;
         Ok(connection)
@@ -891,7 +873,7 @@ mod tests {
             .unwrap();
         let jpeg = "data:image/jpeg;base64,/9j/YQ==";
         db.execute(
-            "UPDATE preview_accounts SET prefs=?1 WHERE slot=0",
+            "UPDATE accounts SET prefs=?1 WHERE slot=0",
             [json!({"avatar":jpeg}).to_string()],
         )
         .unwrap();
@@ -901,7 +883,7 @@ mod tests {
             (3, "viewer", "other"),
             (4, "reviewer", jpeg),
         ] {
-            db.execute("INSERT INTO preview_accounts(slot,id,username,name,role,prefs) VALUES(?1,?2,?3,'Profile',?4,?5)",
+            db.execute("INSERT INTO accounts(slot,id,username,name,role,prefs) VALUES(?1,?2,?3,'Profile',?4,?5)",
                 params![slot,Uuid::new_v4().to_string(),format!("member{slot}"),role,json!({"avatar":photo,"taskDraft":{"title":"Private"}}).to_string()]).unwrap();
         }
         let state = store

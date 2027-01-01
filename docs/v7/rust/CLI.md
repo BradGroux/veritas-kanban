@@ -48,7 +48,7 @@ Successful processes exit 0. A blocked rollback review exits 2. HTTP client conf
 
 ## Session compatibility and queued work
 
-Use a different private session file for each origin and account. Both clients accept the original personal cookie and the team and native workspace cookies. A scoped cookie must name the exact workspace in the file. If the file is rejected, sign in again with a new file. Never copy a session between hosts.
+Use a different private session file for each origin and account. Both clients accept the original personal cookie and the workspace cookie. Session files from pre-release 7.0 builds are rejected. A scoped cookie must name the exact workspace in the file. If the file is rejected, sign in again with a new file. Never copy a session between hosts.
 
 Keep the original request, thread, queue and attempt IDs while work waits. A queued launch returns HTTP 201. An exact retry returns the existing ticket. After a restart, inspect the same ticket. An interrupted request may have reached the provider. Check its outcome before deciding whether to send new work.
 

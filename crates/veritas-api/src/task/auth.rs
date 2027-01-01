@@ -199,7 +199,7 @@ pub(super) fn digest(value: &str) -> String {
 }
 
 fn cookie_name(workspace: Uuid) -> String {
-    format!("vk7_preview_{}", workspace.simple())
+    format!("vk7_{workspace}")
 }
 
 pub(super) fn cookie_hash(headers: &HeaderMap, workspace: Uuid) -> Option<String> {

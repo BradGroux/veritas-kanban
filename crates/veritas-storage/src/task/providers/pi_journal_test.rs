@@ -122,7 +122,7 @@ fn pi_export_keeps_exact_reply_and_original_browser_fence_through_publication() 
         .provider_pi_export(&claim, attempt, thread, 7, |reply| {
             // The callback holds the same writer reservation as the authority check.
             let error = competing
-                .execute("DELETE FROM preview_sessions WHERE digest=?1", [HASH])
+                .execute("DELETE FROM sessions WHERE digest=?1", [HASH])
                 .unwrap_err();
             assert_eq!(
                 error.sqlite_error_code(),
@@ -133,7 +133,7 @@ fn pi_export_keeps_exact_reply_and_original_browser_fence_through_publication() 
         .unwrap();
     assert_eq!(published.as_bytes(), text.as_bytes());
 
-    competing.execute("UPDATE preview_accounts SET prefs=json_set(prefs,'$.chats[0].archived',json('true')) WHERE id=?1", [claim.actor.to_string()]).unwrap();
+    competing.execute("UPDATE accounts SET prefs=json_set(prefs,'$.chats[0].archived',json('true')) WHERE id=?1", [claim.actor.to_string()]).unwrap();
     assert!(
         store
             .provider_pi_export::<()>(&claim, attempt, thread, 7, |_| panic!(
@@ -141,7 +141,12 @@ fn pi_export_keeps_exact_reply_and_original_browser_fence_through_publication() 
             ))
             .is_err()
     );
-    competing.execute("UPDATE preview_accounts SET prefs=json_remove(prefs,'$.chats[0].archived') WHERE id=?1", [claim.actor.to_string()]).unwrap();
+    competing
+        .execute(
+            "UPDATE accounts SET prefs=json_remove(prefs,'$.chats[0].archived') WHERE id=?1",
+            [claim.actor.to_string()],
+        )
+        .unwrap();
     assert_eq!(
         store
             .provider_pi_review(&claim, attempt, thread, 7)
@@ -205,7 +210,7 @@ fn pi_export_rejects_synthetic_other_engine_transferred_team_and_restored_attemp
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
         .unwrap();
     db.execute(
-        "UPDATE native_provider_attempts SET executor_attempt=?1 WHERE attempt=?2",
+        "UPDATE provider_attempts SET executor_attempt=?1 WHERE attempt=?2",
         params![Uuid::new_v4().to_string(), attempt.to_string()],
     )
     .unwrap();
@@ -215,16 +220,20 @@ fn pi_export_rejects_synthetic_other_engine_transferred_team_and_restored_attemp
             .is_err()
     );
     db.execute(
-        "UPDATE native_provider_attempts SET executor_attempt=NULL WHERE attempt=?1",
+        "UPDATE provider_attempts SET executor_attempt=NULL WHERE attempt=?1",
         [attempt.to_string()],
     )
     .unwrap();
-    db.execute("INSERT INTO preview_team VALUES(1,'fixture.test-tailnet.ts.net','Fixture team','operator',?1)", [claim.actor.to_string()]).unwrap();
+    db.execute(
+        "INSERT INTO team VALUES(1,'fixture.test-tailnet.ts.net','Fixture team','operator',?1)",
+        [claim.actor.to_string()],
+    )
+    .unwrap();
     assert!(matches!(
         store.provider_pi_review(&claim, attempt, thread, 7),
         Err(Error::Task(TaskError::Denied(_)))
     ));
-    db.execute("DELETE FROM preview_team", []).unwrap();
+    db.execute("DELETE FROM team", []).unwrap();
     drop(db);
 
     let archive = fixture.directory.path().join("pi-export.vknative");
@@ -364,9 +373,7 @@ fn pi_journal_survives_restart_without_new_authority_or_portable_history() {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap();
     let count: i64 = db
-        .query_row("SELECT count(*) FROM native_pi_journal", [], |row| {
-            row.get(0)
-        })
+        .query_row("SELECT count(*) FROM pi_journal", [], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 0);
 
@@ -408,9 +415,7 @@ fn pi_journal_prunes_completed_activity_without_removing_original_receipts() {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap();
     let count: i64 = db
-        .query_row("SELECT count(*) FROM native_pi_journal", [], |row| {
-            row.get(0)
-        })
+        .query_row("SELECT count(*) FROM pi_journal", [], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 128);
     let (old, old_activity) = store

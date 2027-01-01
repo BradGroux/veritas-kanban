@@ -128,7 +128,7 @@ def rollback_plan(root, candidate, baseline, after, frozen, copy):
             and plan["anchors"]["baseline"]["archiveSha256"] == content_digest(baseline)
             and plan["anchors"]["postCutover"]["archiveSha256"] == content_digest(after)
             and plan["outstanding"] == ["priorRestore", "revocations", "externalEffects"]
-            and any(change["table"] == "preview_mutations" and change["operation"] == "added"
+            and any(change["table"] == "mutations" and change["operation"] == "added"
                     for change in plan["changes"]), "Rollback missed an acknowledged update")
     return {"planSha256": plan["plan"], "unreviewed": plan["unreviewed"],
             "before": plan["anchors"]["baseline"]["revision"],
@@ -199,12 +199,19 @@ def exercise(root, previous, candidate):
         require(changed["revision"] == original["revision"] + 1
                 and vk("backup", after)["revision"] == changed["revision"],
                 "Missing post-update write or backup")
-        restored = root / "restored"
-        require(vk("restore", backup, restored)["locked"] == 1, "Restored account unlocked")
+        require(vk("restore", backup, root / "forward")["locked"] == 1, "Restored account unlocked")
         vk("logout", raw=True)
     recovery = rollback_plan(root, candidate, backup, after, frozen, copy)
     require((recovery["before"], recovery["after"]) == (original["revision"], changed["revision"]),
             "Rollback missed a revision")
+    # An upgraded workspace never goes back to the earlier version. Roll back
+    # with that version and the archive it saved.
+    restored = root / "restored"
+    result = subprocess.run([previous[0], "restore", backup, restored], cwd=root,
+                            env={"HOME": str(root), "TMPDIR": str(root), "PATH": ""},
+                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+    require(result.returncode == 0 and json.loads(result.stdout)["locked"] == 1,
+            "The earlier version could not restore its own backup")
     with server(previous, root, restored) as vk:
         vk("login", ACCOUNT["username"], payload=ACCOUNT["password"], failure=True)
         require(vk("diagnostics")["session"] == "invalid-file", "Rollback restored an active session")

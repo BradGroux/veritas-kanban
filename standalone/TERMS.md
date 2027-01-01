@@ -33,7 +33,7 @@ A source task may have zero or more links to other tasks in the same workspace. 
 
 The [migration dictionary](../docs/v7/ENTITIES.md#70-destination) lists the Node reference tables. Check which server wrote the data before investigating a task.
 
-- The Rust preview stores shared data in `veritas-rust.sqlite`. It uses `preview_record_snapshots`, `preview_record_fields` and `preview_record_items` for the revisioned board and `preview_accounts` for people. Use the [native backup and restore commands](../docs/v7/rust/NATIVE.md#rehearse-native-server-recovery) to move a workspace.
+- The Rust preview stores shared data in `veritas-rust.sqlite`. It uses `record_snapshots`, `record_fields` and `record_items` for the revisioned board and `accounts` for people. Use the [native backup and restore commands](../docs/v7/rust/NATIVE.md#rehearse-native-server-recovery) to move a workspace.
 - The Node reference server keeps one revisioned `board` document and the `users` directory in `veritas.sqlite`.
 
 The personal board uses its own local store. Interpret the following relationships within a single workspace.
@@ -45,9 +45,9 @@ The personal board uses its own local store. Interpret the following relationshi
 | Playbook and policy | Read the task’s pinned SOP for the applicable instructions. A review decision records the outcome for that submission. | Recheck policy applicability with its owner. An archived `governance_decision_traces` record grants no approval in 7.0. |
 | Test and artifact | A check result can cite an attachment or an external test, build, commit or pull request. The external system owns the referenced ID. | Reconcile attachments against task JSON. Retain original `run_output_artifacts` and `work_product_artifacts` for evidence. |
 | Release, incident and lesson | Use ordinary tasks and task links today. A future typed record would need its own workspace and ID, with many tasks per record and many records per task. | Preserve the original references. Reconcile pending lesson extraction manually. |
-| Cost | Optional task cost is recorded in US cents. Rust counts monthly starts in `native_provider_usage`. Node records attempt status and timing in `usage` in `admission.sqlite`. | Keep `telemetry_events` in the archive. Attempt counts alone cannot establish cost. |
+| Cost | Optional task cost is recorded in US cents. Rust counts monthly starts in `provider_usage`. Node records attempt status and timing in `usage` in `admission.sqlite`. | Keep `telemetry_events` in the archive. Attempt counts alone cannot establish cost. |
 
-For a local turn on Rust, look up the attempt in `native_provider_attempts`. The private `native_provider_pending` table holds waiting messages and their approval state until dispatch or cancellation. A portable backup preserves monthly usage and omits both tables. On Node, inspect `requests` and `usage` by attempt and check `approvals` for permission to run. The reviewer’s decision about the submitted work belongs to the task.
+For a local turn on Rust, look up the attempt in `provider_attempts`. The private `provider_pending` table holds waiting messages and their approval state until dispatch or cancellation. A portable backup preserves monthly usage and omits both tables. On Node, inspect `requests` and `usage` by attempt and check `approvals` for permission to run. The reviewer’s decision about the submitted work belongs to the task.
 
 ## Verified examples
 

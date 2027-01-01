@@ -118,7 +118,7 @@ async function readSession(path, origin, workspace, server) {
     assert.equal(doc.origin, origin);
     assert.equal(doc.workspace, workspace);
     assert.match(doc.actor, uuid);
-    const cookieName = server === 'native' ? 'vk7_preview_' + workspace.replaceAll('-', '') : 'vk7';
+    const cookieName = server === 'native' ? 'vk7_' + workspace : 'vk7';
     assert.ok(new RegExp(`^${cookieName}=[a-zA-Z0-9_-]{43}$`).test(doc.cookie), 'Session cookie is scoped to the server.');
     return raw;
   } finally {

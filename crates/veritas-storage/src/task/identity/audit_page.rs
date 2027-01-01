@@ -78,14 +78,14 @@ impl Store {
             "WITH events AS (
                 SELECT a.at,'a'||coalesce(imported.original_id,printf('%020d',a.seq)) AS key,a.actor,a.action,a.target,
                   CASE WHEN a.action IN (SELECT value FROM json_each(?5)) THEN 'workspace' ELSE 'access' END AS category,
-                  NULL AS revision,NULL AS origin,NULL AS delta,NULL AS project FROM preview_identity_audit a
-                  LEFT JOIN preview_import_audit imported ON imported.seq=a.seq
+                  NULL AS revision,NULL AS origin,NULL AS delta,NULL AS project FROM identity_audit a
+                  LEFT JOIN import_audit imported ON imported.seq=a.seq
                 UNION ALL
                 SELECT at,printf('t%020d',seq),actor,CASE WHEN created THEN 'created' ELSE 'edited' END,
-                  task,'tasks',revision,origin,delta,NULL FROM preview_journal
+                  task,'tasks',revision,origin,delta,NULL FROM journal
                 UNION ALL
                 SELECT at,printf('m%020d',seq),actor,'posted',task,'messages',NULL,NULL,NULL,project
-                  FROM preview_room_messages
+                  FROM room_messages
             )
             SELECT at,key,actor,action,target,category,revision,origin,delta,project FROM events
              WHERE (?1='' OR actor=?1) AND (?2='' OR category=?2)

@@ -132,7 +132,7 @@ pub(super) fn new_task_save(
         .ok_or(INVALID)?
         .insert(0, task);
     let (name, prefs) = tx.query_row(
-        "SELECT name,prefs FROM preview_accounts WHERE id=?1",
+        "SELECT name,prefs FROM accounts WHERE id=?1",
         [actor.to_string()],
         |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
     )?;

@@ -412,7 +412,7 @@ test("Shared drafts survive offline reconnect but expire without replaying a wri
   const sql = new DatabaseSync(join(server.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
   try {
     sql.exec("PRAGMA busy_timeout=4000");
-    const table = native ? "preview_sessions" : "sessions";
+    const table = "sessions";
     assert.equal(sql.prepare(`UPDATE ${table} SET expires=1`).run().changes, 1);
   } finally {
     sql.close();

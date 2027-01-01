@@ -594,7 +594,7 @@ def historical(plan, raw):
                     and cookie.get("Path") == "/" and cookie.get("SameSite") == "Lax"
                     and cookie.get("Max-Age") == str(expected_age)
                     and cookie.get("hasValue") is (expected_age != 0)
-                    and cookie.get("nameClass") == ("vk7" if engine == "node" else "vk7_preview_<workspace>")
+                    and cookie.get("nameClass") == ("vk7" if engine == "node" else "vk7_<workspace>")
                 )
         attach(slug, label, saved_status(raw["browserSession"].get(label, {})))
         if checks:

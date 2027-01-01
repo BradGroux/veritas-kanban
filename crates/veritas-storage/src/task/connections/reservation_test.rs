@@ -826,7 +826,7 @@ fn approve_and_start_never_records_a_decision_without_a_slot() {
             .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
             .unwrap();
         db.query_row(
-            "SELECT decision FROM preview_connection_jobs WHERE id=?1",
+            "SELECT decision FROM connection_jobs WHERE id=?1",
             [job.to_string()],
             |row| row.get::<_, Option<String>>(0),
         )

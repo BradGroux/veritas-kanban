@@ -48,61 +48,19 @@ fn reconnect() -> TaskError {
 const PAUSED: TaskError = TaskError::Denied("Caller paused or revoked.");
 const UNAVAILABLE: TaskError = TaskError::Missing("Receipt unavailable.");
 
-const TABLES: &str = "
-CREATE TABLE IF NOT EXISTS preview_connection_control(
-    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
-    paused INTEGER NOT NULL CHECK(paused IN(0,1))
-) STRICT;
-INSERT OR IGNORE INTO preview_connection_control VALUES(1,0);
-CREATE TABLE IF NOT EXISTS preview_connection_grants(
-    seq INTEGER PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE,
-    workspace TEXT NOT NULL REFERENCES preview_workspace(id),
-    policy TEXT NOT NULL CHECK(json_valid(policy)),
-    state TEXT NOT NULL CHECK(state IN('active','paused','revoked')),
-    generation INTEGER NOT NULL,
-    used INTEGER NOT NULL DEFAULT 0,
-    cents INTEGER NOT NULL DEFAULT 0
-) STRICT;
-CREATE TABLE IF NOT EXISTS preview_connection_jobs(
-    seq INTEGER PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE,
-    grant_id TEXT NOT NULL REFERENCES preview_connection_grants(id),
-    request_key TEXT NOT NULL,
-    fingerprint BLOB NOT NULL,
-    edition TEXT NOT NULL,
-    status TEXT NOT NULL CHECK(status IN('pending approval','queued','running','uncertain','cancelled','succeeded','failed')),
-    created INTEGER NOT NULL,
-    deadline INTEGER,
-    cents INTEGER NOT NULL DEFAULT 0,
-    result TEXT,
-    request TEXT NOT NULL CHECK(json_valid(request)),
-    decision TEXT CHECK(decision IS NULL OR json_valid(decision)),
-    worker_attempt TEXT,
-    UNIQUE(grant_id,request_key)
-) STRICT;
-CREATE INDEX IF NOT EXISTS preview_connection_job_status ON preview_connection_jobs(grant_id,status,seq);
-CREATE INDEX IF NOT EXISTS preview_connection_running_deadline ON preview_connection_jobs(deadline) WHERE status='running';
-";
-
-const ACTIVE_FOR_GRANT: &str = "SELECT count(*) FROM preview_connection_jobs
+const ACTIVE_FOR_GRANT: &str = "SELECT count(*) FROM connection_jobs
     WHERE grant_id=?1 AND status IN('running','uncertain')";
-const EXPIRE_RUNNING: &str = "UPDATE preview_connection_jobs SET status='uncertain'
+const EXPIRE_RUNNING: &str = "UPDATE connection_jobs SET status='uncertain'
     WHERE status='running' AND deadline<=?1";
 
-pub(super) fn initialize(tx: &Transaction<'_>) -> Result<(), TaskError> {
-    tx.execute_batch(TABLES)?;
-    Ok(())
-}
-
 pub(super) fn pause_restored(tx: &Transaction<'_>, now: i64) -> Result<(), TaskError> {
-    tx.execute("UPDATE preview_connection_control SET paused=1", [])?;
+    tx.execute("UPDATE connection_control SET paused=1", [])?;
     tx.execute(
-        "UPDATE preview_connection_grants SET state='paused',generation=generation+1 WHERE state<>'revoked'",
+        "UPDATE connection_grants SET state='paused',generation=generation+1 WHERE state<>'revoked'",
         [],
     )?;
     tx.execute(
-        "UPDATE preview_connection_jobs SET status='uncertain',deadline=min(coalesce(deadline,?1),?1) WHERE status='running'",
+        "UPDATE connection_jobs SET status='uncertain',deadline=min(coalesce(deadline,?1),?1) WHERE status='running'",
         [now],
     )?;
     Ok(())
@@ -124,7 +82,7 @@ fn owner(tx: &Connection, identity: &Owner, now: i64) -> Result<Actor, TaskError
 
 fn paused(tx: &Connection) -> Result<bool, TaskError> {
     Ok(
-        tx.query_row("SELECT paused FROM preview_connection_control", [], |row| {
+        tx.query_row("SELECT paused FROM connection_control", [], |row| {
             row.get(0)
         })?,
     )
@@ -136,7 +94,7 @@ fn active(tx: &Connection, grant: Option<Uuid>) -> Result<i64, TaskError> {
         return Ok(tx.query_row(ACTIVE_FOR_GRANT, [grant.to_string()], |row| row.get(0))?);
     }
     Ok(tx.query_row(
-        "SELECT count(*) FROM preview_connection_jobs WHERE status IN('running','uncertain')",
+        "SELECT count(*) FROM connection_jobs WHERE status IN('running','uncertain')",
         [],
         |row| row.get(0),
     )?)
@@ -148,15 +106,11 @@ fn expire(tx: &Connection, now: i64) -> Result<(), TaskError> {
 }
 
 fn workspace(tx: &Connection) -> Result<String, TaskError> {
-    Ok(tx.query_row("SELECT id FROM preview_workspace", [], |row| row.get(0))?)
+    Ok(tx.query_row("SELECT id FROM workspace", [], |row| row.get(0))?)
 }
 
 fn revision(tx: &Connection) -> Result<i64, TaskError> {
-    Ok(
-        tx.query_row("SELECT revision FROM preview_workspace", [], |row| {
-            row.get(0)
-        })?,
-    )
+    Ok(tx.query_row("SELECT revision FROM workspace", [], |row| row.get(0))?)
 }
 
 fn project(board: &Value, index: i64) -> Option<&str> {
@@ -172,7 +126,7 @@ fn project(board: &Value, index: i64) -> Option<&str> {
 fn grant(tx: &Connection, id: Uuid) -> Result<Grant, TaskError> {
     let (policy, state, generation, used, cents) = tx
         .query_row(
-            "SELECT policy,state,generation,used,cents FROM preview_connection_grants WHERE id=?1",
+            "SELECT policy,state,generation,used,cents FROM connection_grants WHERE id=?1",
             [id.to_string()],
             |row| {
                 Ok((
@@ -208,7 +162,7 @@ fn public_grant(tx: &Connection, id: Uuid) -> Result<Grant, TaskError> {
 fn create_grant(tx: &Connection, policy: &Policy) -> Result<Grant, TaskError> {
     let id = Uuid::new_v4();
     tx.execute(
-        "INSERT INTO preview_connection_grants(id,workspace,policy,state,generation) VALUES(?1,?2,?3,'paused',1)",
+        "INSERT INTO connection_grants(id,workspace,policy,state,generation) VALUES(?1,?2,?3,'paused',1)",
         params![id.to_string(), workspace(tx)?, json!(policy).to_string()],
     )?;
     grant(tx, id)
@@ -286,7 +240,7 @@ impl Store {
             }
             "pauseAll" | "resumeAll" => {
                 let paused = command == "pauseAll";
-                tx.execute("UPDATE preview_connection_control SET paused=?1", [paused])?;
+                tx.execute("UPDATE connection_control SET paused=?1", [paused])?;
                 if paused {
                     runs::stop_workers(&tx, None)?;
                     reservation::interrupt(&tx, None)?;
@@ -356,12 +310,12 @@ impl Store {
                         _ => "paused",
                     };
                     tx.execute(
-                        "UPDATE preview_connection_grants SET state=?2,generation=generation+?3 WHERE id=?1",
+                        "UPDATE connection_grants SET state=?2,generation=generation+?3 WHERE id=?1",
                         params![grant_id.to_string(), state, command == "rotate"],
                     )?;
                     if command == "revoke" {
                         tx.execute(
-                            "UPDATE preview_connection_jobs SET status='cancelled' WHERE grant_id=?1 AND status IN('pending approval','queued')",
+                            "UPDATE connection_jobs SET status='cancelled' WHERE grant_id=?1 AND status IN('pending approval','queued')",
                             [grant_id.to_string()],
                         )?;
                     }
@@ -589,7 +543,7 @@ impl Store {
 
 fn list(tx: &Transaction<'_>, before: i64) -> Result<Value, TaskError> {
     let mut query = tx.prepare(
-        "SELECT seq,id FROM preview_connection_grants WHERE seq<?1
+        "SELECT seq,id FROM connection_grants WHERE seq<?1
            AND json_extract(policy,'$.trustedReviewV1') IS NOT 1 ORDER BY seq DESC LIMIT 26",
     )?;
     let rows = query

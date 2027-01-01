@@ -33,22 +33,9 @@ pub struct AuditOutcome {
     pub at: i64,
 }
 
-/// A reservation covers names whose account was present in a later snapshot,
-/// including deleted users. Restoring an older board must not recycle them.
-pub(super) fn initialize(tx: &Transaction<'_>) -> Result<(), TaskError> {
-    tx.execute_batch(
-        "CREATE TABLE IF NOT EXISTS preview_reserved_names (
-            username TEXT PRIMARY KEY,
-            actor TEXT NOT NULL,
-            credential INTEGER NOT NULL CHECK(credential>0)
-         ) STRICT;",
-    )?;
-    Ok(())
-}
-
 pub(super) fn check_username(db: &Connection, username: &str) -> Result<(), TaskError> {
     if db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM preview_reserved_names WHERE username=?1)",
+        "SELECT EXISTS(SELECT 1 FROM reserved_names WHERE username=?1)",
         [username],
         |row| row.get::<_, bool>(0),
     )? {
@@ -60,18 +47,17 @@ pub(super) fn check_username(db: &Connection, username: &str) -> Result<(), Task
 }
 
 pub(in crate::task) fn authority(db: &Connection) -> Result<AuthorityWatermark, TaskError> {
-    let workspace =
-        read_uuid(db.query_row("SELECT id FROM preview_workspace", [], |row| row.get(0))?)?;
+    let workspace = read_uuid(db.query_row("SELECT id FROM workspace", [], |row| row.get(0))?)?;
     let owner = read_uuid(db.query_row(
-        "SELECT id FROM preview_accounts WHERE slot=0 AND role='owner'",
+        "SELECT id FROM accounts WHERE slot=0 AND role='owner'",
         [],
         |row| row.get(0),
     )?)?;
     let mut statement = db.prepare(
-        "SELECT id,username,role,credential FROM preview_accounts
+        "SELECT id,username,role,credential FROM accounts
          UNION ALL
-         SELECT actor,username,'removed',credential FROM preview_reserved_names
-         WHERE NOT EXISTS(SELECT 1 FROM preview_accounts WHERE preview_accounts.username=preview_reserved_names.username)
+         SELECT actor,username,'removed',credential FROM reserved_names
+         WHERE NOT EXISTS(SELECT 1 FROM accounts WHERE accounts.username=reserved_names.username)
          ORDER BY username",
     )?;
     let mut rows = statement.query([])?;
@@ -85,7 +71,7 @@ pub(in crate::task) fn authority(db: &Connection) -> Result<AuthorityWatermark, 
         });
     }
     let audit = db
-        .prepare("SELECT seq,actor,action,target,at FROM preview_identity_audit ORDER BY seq")?
+        .prepare("SELECT seq,actor,action,target,at FROM identity_audit ORDER BY seq")?
         .query_map([], |row| {
             Ok(AuditOutcome {
                 seq: row.get(0)?,
@@ -157,7 +143,7 @@ pub(in crate::task) fn apply_fences(
             &stored.role
         };
         let account = tx.execute(
-            "UPDATE preview_accounts SET role=?2,credential=?3,
+            "UPDATE accounts SET role=?2,credential=?3,
              password_hash=CASE WHEN ?4 THEN NULL ELSE password_hash END,
              recovery_hash=CASE WHEN ?4 THEN NULL ELSE recovery_hash END
              WHERE id=?1",
@@ -170,21 +156,23 @@ pub(in crate::task) fn apply_fences(
         )?;
         if account == 0 {
             tx.execute(
-                "UPDATE preview_reserved_names SET credential=?2 WHERE username=?1 AND actor=?3",
+                "UPDATE reserved_names SET credential=?2 WHERE username=?1 AND actor=?3",
                 params![stored.username, latest.credential, stored.actor.to_string()],
             )?;
         }
     }
     for fence in names.into_values() {
         tx.execute(
-            "INSERT INTO preview_reserved_names(username,actor,credential) VALUES (?1,?2,?3)
+            "INSERT INTO reserved_names(username,actor,credential) VALUES (?1,?2,?3)
              ON CONFLICT(username) DO UPDATE SET credential=max(credential,excluded.credential)",
             params![fence.username, fence.actor.to_string(), fence.credential],
         )?;
     }
     for event in &current.audit[audit_prefix..] {
-        tx.execute("INSERT INTO preview_identity_audit(seq,actor,action,target,at) VALUES (?1,?2,?3,?4,?5)",
-            params![event.seq,event.actor,event.action,event.target,event.at])?;
+        tx.execute(
+            "INSERT INTO identity_audit(seq,actor,action,target,at) VALUES (?1,?2,?3,?4,?5)",
+            params![event.seq, event.actor, event.action, event.target, event.at],
+        )?;
     }
     Ok(audit_prefix)
 }
@@ -200,7 +188,7 @@ impl Store {
         let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let result: Option<(String, String, i64)> =
             rusqlite::OptionalExtension::optional(db.query_row(
-                "SELECT username,role,credential FROM preview_accounts WHERE id=?1",
+                "SELECT username,role,credential FROM accounts WHERE id=?1",
                 [id.to_string()],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             ))?;
@@ -222,26 +210,29 @@ impl Store {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let audit_prefix = apply_fences(&tx, current)?;
-        tx.execute("DELETE FROM preview_sessions", [])?;
-        tx.execute("DELETE FROM preview_invitations WHERE accepted IS NULL", [])?;
-        tx.execute("DELETE FROM preview_agent_tokens", [])?;
+        tx.execute("DELETE FROM sessions", [])?;
+        tx.execute("DELETE FROM invitations WHERE accepted IS NULL", [])?;
+        tx.execute("DELETE FROM agent_tokens", [])?;
         tx.execute(
-            "UPDATE preview_admission SET state='revoked' WHERE state<>'revoked'",
+            "UPDATE admissions SET state='revoked' WHERE state<>'revoked'",
             [],
         )?;
         crate::task::workflows::hold(&tx)?;
         crate::task::jobs::pause_restored(&tx, now)?;
         crate::task::connections::pause_restored(&tx, now)?;
         crate::task::providers::pause_restored(&tx)?;
-        tx.execute("DELETE FROM native_provider_monitors", [])?;
-        tx.execute("UPDATE native_provider_transfers SET status='Expired',binding=NULL WHERE binding IS NOT NULL", [])?;
-        tx.execute("DELETE FROM native_provider_attempts", [])?;
+        tx.execute("DELETE FROM provider_monitors", [])?;
+        tx.execute(
+            "UPDATE provider_transfers SET status='Expired',binding=NULL WHERE binding IS NOT NULL",
+            [],
+        )?;
+        tx.execute("DELETE FROM provider_attempts", [])?;
         // A cursor from the previous database must not point into restored history.
         tx.execute(
-            "UPDATE preview_stream SET epoch=?1",
+            "UPDATE event_stream SET epoch=?1",
             [Uuid::new_v4().to_string()],
         )?;
-        tx.execute("DELETE FROM preview_pending", [])?;
+        tx.execute("DELETE FROM pending_mutations", [])?;
         audit(
             &tx,
             "operator",

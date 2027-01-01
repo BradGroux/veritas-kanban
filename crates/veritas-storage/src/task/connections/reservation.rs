@@ -82,9 +82,9 @@ pub(super) fn internal(policy: &model::Policy) -> bool {
 
 pub(super) fn interrupt(tx: &Connection, grant: Option<Uuid>) -> Result<(), TaskError> {
     tx.execute(
-        "UPDATE preview_connection_jobs SET status='uncertain'
+        "UPDATE connection_jobs SET status='uncertain'
          WHERE status='running' AND (?1 IS NULL OR grant_id=?1)
-           AND grant_id IN(SELECT id FROM preview_connection_grants
+           AND grant_id IN(SELECT id FROM connection_grants
              WHERE json_extract(policy,'$.trustedReviewV1')=1)",
         [grant.map(|id| id.to_string())],
     )?;
@@ -170,7 +170,7 @@ fn effect(outcome: Outcome<'_>) -> Result<(&'static str, Option<&str>), TaskErro
 
 fn browser(tx: &Connection, identity: &Owner) -> Result<String, TaskError> {
     Ok(tx.query_row(
-        "SELECT id FROM preview_sessions WHERE digest=?1 AND actor=?2",
+        "SELECT id FROM sessions WHERE digest=?1 AND actor=?2",
         params![identity.session, identity.id.to_string()],
         |row| row.get(0),
     )?)
@@ -193,7 +193,7 @@ fn start(
         .min(grant.policy.expires)
         .min(deadline);
     tx.execute(
-        "UPDATE preview_connection_jobs
+        "UPDATE connection_jobs
          SET status='running',deadline=?2,worker_attempt=?3,decision=coalesce(?4,decision),
              request=json_set(request,'$.leaseBrowser',?5)
          WHERE id=?1",
@@ -236,7 +236,7 @@ fn finish(
         ("uncertain", None)
     };
     tx.execute(
-        "UPDATE preview_connection_jobs SET status=?2,result=?3 WHERE id=?1",
+        "UPDATE connection_jobs SET status=?2,result=?3 WHERE id=?1",
         params![job.to_string(), status, result],
     )?;
     Ok(())
@@ -337,15 +337,19 @@ impl Store {
                 _ => "paused",
             };
             tx.execute(
-                "UPDATE preview_connection_grants SET state=?2,generation=generation+?3 WHERE id=?1",
-                params![grant.id.to_string(), state, matches!(command, Control::Rotate)],
+                "UPDATE connection_grants SET state=?2,generation=generation+?3 WHERE id=?1",
+                params![
+                    grant.id.to_string(),
+                    state,
+                    matches!(command, Control::Rotate)
+                ],
             )?;
             if !matches!(command, Control::Resume) {
                 interrupt(&tx, Some(grant.id))?;
             }
             if matches!(command, Control::Revoke) {
                 tx.execute(
-                    "UPDATE preview_connection_jobs SET status='cancelled' WHERE grant_id=?1 AND status IN ('pending approval','queued')",
+                    "UPDATE connection_jobs SET status='cancelled' WHERE grant_id=?1 AND status IN ('pending approval','queued')",
                     [grant.id.to_string()],
                 )?;
             }
@@ -491,7 +495,7 @@ impl Store {
                     )?);
                 } else {
                     tx.execute(
-                        "UPDATE preview_connection_jobs SET status='queued',decision=?2 WHERE id=?1",
+                        "UPDATE connection_jobs SET status='queued',decision=?2 WHERE id=?1",
                         params![job, decision.to_string()],
                     )?;
                 }
@@ -501,7 +505,7 @@ impl Store {
                     return Err(conflict("Only waiting work can be cancelled."));
                 }
                 tx.execute(
-                    "UPDATE preview_connection_jobs SET status='cancelled' WHERE id=?1",
+                    "UPDATE connection_jobs SET status='cancelled' WHERE id=?1",
                     [&job],
                 )?;
             }
@@ -524,7 +528,7 @@ impl Store {
                     return Err(RECONCILE);
                 }
                 tx.execute(
-                    "UPDATE preview_connection_jobs SET status=?2,result=?3 WHERE id=?1",
+                    "UPDATE connection_jobs SET status=?2,result=?3 WHERE id=?1",
                     params![job, status, result],
                 )?;
             }
@@ -541,7 +545,7 @@ impl Store {
                     Some(project),
                 )?;
                 tx.execute(
-                    "UPDATE preview_connection_jobs SET status='succeeded',result=?2 WHERE id=?1",
+                    "UPDATE connection_jobs SET status='succeeded',result=?2 WHERE id=?1",
                     params![job, reference],
                 )?;
             }

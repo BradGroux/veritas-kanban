@@ -3,13 +3,6 @@
 use super::*;
 use rusqlite::Transaction;
 
-pub(super) const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS native_pi_journal (
-    request TEXT PRIMARY KEY REFERENCES native_provider_attempts(request) ON DELETE CASCADE,
-    events TEXT NOT NULL CHECK(length(events)<=163840),
-    terminal TEXT
-) STRICT;";
-
 pub const MAX_PI_EVENTS: usize = 1_024;
 const RETAINED_ATTEMPTS: i64 = 128;
 
@@ -67,7 +60,7 @@ pub enum PiUpdate {
 fn scope(tx: &Transaction<'_>, claim: &Access<'_>, key: Lookup) -> Result<Option<Row>> {
     let user = access(tx, claim)?;
     if user.actor.role != "owner"
-        || tx.prepare("SELECT 1 FROM preview_team")?.exists([])?
+        || tx.prepare("SELECT 1 FROM team")?.exists([])?
         || key.queue_id.is_none()
         || key.attempt_id.is_none()
     {
@@ -91,13 +84,13 @@ fn scope(tx: &Transaction<'_>, claim: &Access<'_>, key: Lookup) -> Result<Option
 
 fn retain(tx: &Transaction<'_>, request: &str) -> Result<()> {
     if tx.execute(
-        "INSERT OR IGNORE INTO native_pi_journal(request,events) VALUES(?1,'[]')",
+        "INSERT OR IGNORE INTO pi_journal(request,events) VALUES(?1,'[]')",
         [request],
     )? > 0
     {
         tx.execute(
-            "DELETE FROM native_pi_journal WHERE request IN(
-                SELECT j.request FROM native_pi_journal j JOIN native_provider_attempts a
+            "DELETE FROM pi_journal WHERE request IN(
+                SELECT j.request FROM pi_journal j JOIN provider_attempts a
                 ON a.request=j.request WHERE a.status NOT IN ('queued','running')
                 ORDER BY a.created DESC,a.rowid DESC LIMIT -1 OFFSET ?1
             )",
@@ -132,7 +125,7 @@ impl Store {
                 let event = serde_json::to_string(&step)
                     .map_err(|_| TaskError::from(crate::Error::StoreUnavailable))?;
                 tx.execute(
-                    "UPDATE native_pi_journal SET events=json_insert(events,'$[#]',json(?2))
+                    "UPDATE pi_journal SET events=json_insert(events,'$[#]',json(?2))
                      WHERE request=?1 AND terminal IS NULL AND json_array_length(events)=?3",
                     params![request, event, (step.sequence - 1) as i64],
                 )?
@@ -142,7 +135,7 @@ impl Store {
                 let phase = serde_json::to_string(&phase)
                     .map_err(|_| TaskError::from(crate::Error::StoreUnavailable))?;
                 tx.execute(
-                    "UPDATE native_pi_journal SET terminal=?2 WHERE request=?1 AND terminal IS NULL",
+                    "UPDATE pi_journal SET terminal=?2 WHERE request=?1 AND terminal IS NULL",
                     params![request, phase],
                 )?
             }
@@ -159,7 +152,7 @@ pub(super) fn read(tx: &Transaction<'_>, claim: &Access<'_>, key: Lookup) -> Res
     };
     let data: Option<(String, Option<String>)> = tx
         .query_row(
-            "SELECT events,terminal FROM native_pi_journal WHERE request=?1",
+            "SELECT events,terminal FROM pi_journal WHERE request=?1",
             [key.request_id.to_string()],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )

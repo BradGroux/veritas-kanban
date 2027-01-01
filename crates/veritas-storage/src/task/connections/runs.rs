@@ -34,7 +34,7 @@ fn read_receipt(row: &rusqlite::Row<'_>) -> Result<Value, rusqlite::Error> {
 
 pub(super) fn job(tx: &Connection, grant: Uuid, id: Uuid) -> Result<Job, TaskError> {
     let sql = format!(
-        "SELECT {RECEIPT},request,decision,worker_attempt FROM preview_connection_jobs WHERE grant_id=?1 AND id=?2"
+        "SELECT {RECEIPT},request,decision,worker_attempt FROM connection_jobs WHERE grant_id=?1 AND id=?2"
     );
     let row = tx
         .query_row(&sql, [grant.to_string(), id.to_string()], |row| {
@@ -72,7 +72,7 @@ pub(super) fn history(
         RECEIPT
     };
     let sql = format!(
-        "SELECT {projection} FROM preview_connection_jobs WHERE grant_id=?1 AND seq<?2 ORDER BY seq DESC LIMIT ?3"
+        "SELECT {projection} FROM connection_jobs WHERE grant_id=?1 AND seq<?2 ORDER BY seq DESC LIMIT ?3"
     );
     let mut stmt = tx.prepare(&sql)?;
     Ok(stmt
@@ -122,7 +122,7 @@ pub(super) fn approvals(
                 json_extract(g.policy,'$.caller'),json_extract(g.policy,'$.expires'),
                 json_extract(g.policy,'$.project'),json_extract(g.policy,'$.action'),
                 json_extract(j.request,'$.fields.revision')
-         FROM preview_connection_jobs j JOIN preview_connection_grants g ON g.id=j.grant_id
+         FROM connection_jobs j JOIN connection_grants g ON g.id=j.grant_id
          WHERE j.status='pending approval' AND j.seq<?1 AND g.state='active'
            AND json_extract(g.policy,'$.trustedReviewV1') IS NOT 1
            AND json_extract(j.request,'$.approver')=?2
@@ -155,11 +155,13 @@ pub(super) fn reservation_receipt(
     key: &str,
     fingerprint: &[u8; 32],
 ) -> Result<Option<Value>, TaskError> {
-    let existing = tx.query_row(
-        "SELECT id,fingerprint FROM preview_connection_jobs WHERE grant_id=?1 AND request_key=?2",
-        params![grant.to_string(), key],
-        |row| Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?)),
-    ).optional()?;
+    let existing = tx
+        .query_row(
+            "SELECT id,fingerprint FROM connection_jobs WHERE grant_id=?1 AND request_key=?2",
+            params![grant.to_string(), key],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?)),
+        )
+        .optional()?;
     let Some((id, old)) = existing else {
         return Ok(None);
     };
@@ -204,11 +206,11 @@ pub(super) fn record_reservation(
 ) -> Result<Value, TaskError> {
     let id = Uuid::new_v4();
     tx.execute(
-        "INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,result,request,cents) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+        "INSERT INTO connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,result,request,cents) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
         params![id.to_string(), grant.id.to_string(),row.key,row.fingerprint.as_slice(),grant.policy.edition,row.status,row.now,row.deadline,row.result,request.to_string(),row.cents],
     )?;
     tx.execute(
-        "UPDATE preview_connection_grants SET used=used+1,cents=cents+?2 WHERE id=?1",
+        "UPDATE connection_grants SET used=used+1,cents=cents+?2 WHERE id=?1",
         params![grant.id.to_string(), row.cents],
     )?;
     Ok(job(tx, grant.id, id)?.receipt)
@@ -391,17 +393,17 @@ pub(super) fn caller_action(
 
 pub(super) fn stop_workers(tx: &Connection, grant: Option<Uuid>) -> Result<(), TaskError> {
     tx.execute(
-        "UPDATE preview_connection_jobs SET status='failed',result='Worker access ended'
+        "UPDATE connection_jobs SET status='failed',result='Worker access ended'
         WHERE (?1 IS NULL OR grant_id=?1) AND status='running'
-          AND grant_id IN(SELECT id FROM preview_connection_grants WHERE json_extract(policy,'$.action') IN ('brief.review','demo.record'))",
+          AND grant_id IN(SELECT id FROM connection_grants WHERE json_extract(policy,'$.action') IN ('brief.review','demo.record'))",
         [grant.map(|id| id.to_string())],
     )?;
     // Pausing must end a running checklist's authority even if the owner
     // resumes the grant before the adapter notices the pause.
     tx.execute(
-        "UPDATE preview_connection_jobs SET status='uncertain',result=NULL
+        "UPDATE connection_jobs SET status='uncertain',result=NULL
          WHERE (?1 IS NULL OR grant_id=?1) AND status='running'
-           AND grant_id IN(SELECT id FROM preview_connection_grants WHERE json_extract(policy,'$.action')='work.run')",
+           AND grant_id IN(SELECT id FROM connection_grants WHERE json_extract(policy,'$.action')='work.run')",
         [grant.map(|id| id.to_string())],
     )?;
     Ok(())
@@ -416,7 +418,7 @@ fn cancel(tx: &Connection, grant: Uuid, id: Uuid, allow_retry: bool) -> Result<V
         return Err(conflict("Only waiting work can be cancelled."));
     }
     tx.execute(
-        "UPDATE preview_connection_jobs SET status='cancelled' WHERE id=?1",
+        "UPDATE connection_jobs SET status='cancelled' WHERE id=?1",
         [id.to_string()],
     )?;
     Ok(job(tx, grant, id)?.receipt)
@@ -520,7 +522,7 @@ fn preview(
     ) {
         item["project"] = json!(project_id);
         item["version"] = json!(tx.query_row(
-            "SELECT version FROM preview_accounts WHERE id=?1",
+            "SELECT version FROM accounts WHERE id=?1",
             [id],
             |row| row.get::<_, i64>(0)
         )?);
@@ -604,7 +606,7 @@ pub(super) fn owner_action(
             if current.status() != "uncertain" {
                 return Err(conflict("Wait for the deadline."));
             }
-            tx.execute("UPDATE preview_connection_jobs SET status='failed',result='No verified worker reply' WHERE id=?1",[job_id.to_string()])?;
+            tx.execute("UPDATE connection_jobs SET status='failed',result='No verified worker reply' WHERE id=?1",[job_id.to_string()])?;
             return Ok(job(tx, grant_id, job_id)?.receipt);
         }
         if !matches!(current.status(), "running" | "uncertain") {
@@ -614,7 +616,7 @@ pub(super) fn owner_action(
             let board = records::read(tx)?.unwrap_or(Value::Null);
             let result = quorum::reconcile(tx, &board, actor, job_id, &current.request, now)?;
             tx.execute(
-                "UPDATE preview_connection_jobs SET status='succeeded',result=?2 WHERE id=?1",
+                "UPDATE connection_jobs SET status='succeeded',result=?2 WHERE id=?1",
                 params![job_id.to_string(), result],
             )?;
             return Ok(job(tx, grant_id, job_id)?.receipt);
@@ -680,7 +682,7 @@ pub(super) fn owner_action(
         if !routes.iter().any(|r| r == "demo.record") {
             return Err(conflict("The local demo runner is unavailable."));
         }
-        if tx.query_row("SELECT EXISTS(SELECT 1 FROM preview_connection_jobs WHERE status='running' AND json_extract(request,'$.action')='demo.record')",[],|row|row.get::<_,bool>(0))?{
+        if tx.query_row("SELECT EXISTS(SELECT 1 FROM connection_jobs WHERE status='running' AND json_extract(request,'$.action')='demo.record')",[],|row|row.get::<_,bool>(0))?{
             return Err(conflict("Wait for the current recording to finish."));
         }
     }
@@ -690,18 +692,20 @@ pub(super) fn owner_action(
             return Err(conflict("Concurrent run limit reached."));
         }
         let deadline = (now + grant.policy.max_millis).min(grant.policy.expires);
-        tx.execute("UPDATE preview_connection_jobs SET status='running',deadline=?2,decision=?3 WHERE id=?1",
-            params![job_id.to_string(),deadline,decision.to_string()])?;
+        tx.execute(
+            "UPDATE connection_jobs SET status='running',deadline=?2,decision=?3 WHERE id=?1",
+            params![job_id.to_string(), deadline, decision.to_string()],
+        )?;
     } else {
         tx.execute(
-            "UPDATE preview_connection_jobs SET status='cancelled',decision=?2 WHERE id=?1",
+            "UPDATE connection_jobs SET status='cancelled',decision=?2 WHERE id=?1",
             params![job_id.to_string(), decision.to_string()],
         )?;
     }
     if command == "accept" && grant.policy.action == "quorum.request" {
         let receipt = quorum::open(tx, &board, actor, job_id, &item, &input["quorum"], now)?;
         tx.execute(
-            "UPDATE preview_connection_jobs SET status='succeeded',result=?2 WHERE id=?1",
+            "UPDATE connection_jobs SET status='succeeded',result=?2 WHERE id=?1",
             params![job_id.to_string(), receipt],
         )?;
     }
@@ -775,7 +779,10 @@ pub(super) fn finish_task(
     result: Result<Value, TaskError>,
 ) -> Result<Value, TaskError> {
     if let Err(error) = result {
-        tx.execute("UPDATE preview_connection_jobs SET status='uncertain' WHERE id=?1 AND status='running'",[id.to_string()])?;
+        tx.execute(
+            "UPDATE connection_jobs SET status='uncertain' WHERE id=?1 AND status='running'",
+            [id.to_string()],
+        )?;
         return Err(error);
     }
     settle_task(tx, grant, id, actor)
@@ -788,7 +795,7 @@ fn settle_task(tx: &Connection, grant: Uuid, id: Uuid, actor: Uuid) -> Result<Va
     }
     let reference =
         workspace_task_evidence(tx, id, actor, field_number(&current.request, "task"), None)?;
-    tx.execute("UPDATE preview_connection_jobs SET status='succeeded',result=?2 WHERE id=?1 AND status IN('running','uncertain')",
+    tx.execute("UPDATE connection_jobs SET status='succeeded',result=?2 WHERE id=?1 AND status IN('running','uncertain')",
         params![id.to_string(),reference])?;
     Ok(job(tx, grant, id)?.receipt)
 }
@@ -802,7 +809,7 @@ pub(super) fn workspace_task_evidence(
 ) -> Result<String, TaskError> {
     let revision = tx
         .query_row(
-            "SELECT revision FROM preview_mutations WHERE actor=?1 AND request=?2",
+            "SELECT revision FROM mutations WHERE actor=?1 AND request=?2",
             [actor.to_string(), id.to_string()],
             |row| row.get::<_, i64>(0),
         )
@@ -815,7 +822,7 @@ pub(super) fn workspace_task_evidence(
         let mut rows = tx.prepare(
             "SELECT task, CASE WHEN json_type(delta,'$.p[1]')='integer'
                 THEN json_extract(delta,'$.p[1]') END
-             FROM preview_journal WHERE actor=?1 AND revision=?2 AND created=1 LIMIT 2",
+             FROM journal WHERE actor=?1 AND revision=?2 AND created=1 LIMIT 2",
         )?;
         let created = rows
             .query_map(params![actor.to_string(), revision], |row| {
@@ -882,7 +889,10 @@ pub(super) fn worker_exchange(
                 return Err(conflict("This review ended."));
             }
             let Some(brief) = selected else {
-                tx.execute("UPDATE preview_connection_jobs SET status='failed',result='Brief changed' WHERE id=?1",[job_id.to_string()])?;
+                tx.execute(
+                    "UPDATE connection_jobs SET status='failed',result='Brief changed' WHERE id=?1",
+                    [job_id.to_string()],
+                )?;
                 return Ok((
                     Value::Null,
                     Some(conflict("The brief changed. Request a new review.")),
@@ -890,7 +900,7 @@ pub(super) fn worker_exchange(
             };
             let attempt = Uuid::new_v4().to_string();
             tx.execute(
-                "UPDATE preview_connection_jobs SET worker_attempt=?2 WHERE id=?1",
+                "UPDATE connection_jobs SET worker_attempt=?2 WHERE id=?1",
                 params![job_id.to_string(), attempt],
             )?;
             Ok((
@@ -932,14 +942,17 @@ pub(super) fn worker_exchange(
             } else if current.status() != "running" {
                 return Err(conflict("This review ended."));
             } else if selected.is_none() {
-                tx.execute("UPDATE preview_connection_jobs SET status='failed',result='Brief changed' WHERE id=?1",[job_id.to_string()])?;
+                tx.execute(
+                    "UPDATE connection_jobs SET status='failed',result='Brief changed' WHERE id=?1",
+                    [job_id.to_string()],
+                )?;
                 return Ok((
                     Value::Null,
                     Some(conflict("The brief changed or the review expired.")),
                 ));
             } else {
                 tx.execute(
-                    "UPDATE preview_connection_jobs SET status='succeeded',result=?2 WHERE id=?1",
+                    "UPDATE connection_jobs SET status='succeeded',result=?2 WHERE id=?1",
                     params![job_id.to_string(), result],
                 )?;
             }
@@ -1006,7 +1019,7 @@ pub(crate) fn workflow_watch(
 ) -> Result<Value, TaskError> {
     let actor = watch.actor.to_string();
     let owner = tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM preview_accounts WHERE id=?1 AND role='owner')",
+        "SELECT EXISTS(SELECT 1 FROM accounts WHERE id=?1 AND role='owner')",
         [&actor],
         |row| row.get::<_, bool>(0),
     )?;
@@ -1043,7 +1056,7 @@ pub(crate) fn workflow_watch(
     }
     let board = records::read(tx)?.unwrap_or(Value::Null);
     let mut query = tx.prepare(
-        "SELECT id,result FROM preview_connection_jobs
+        "SELECT id,result FROM connection_jobs
          WHERE grant_id=?1 AND status='succeeded'
            AND json_extract(request,'$.approver')=?2
            AND json_extract(decision,'$.actor')=?2 AND json_extract(decision,'$.choice')='approve'

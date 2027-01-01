@@ -41,7 +41,7 @@ fn request(input: &Value) -> Result<Value> {
 }
 
 fn list(tx: &Transaction<'_>, who: &Actor, workflow: Uuid) -> Result<Value> {
-    let mut stmt=tx.prepare("SELECT record,held FROM preview_workflow_runs WHERE json_extract(record,'$.workflow')=?1 AND (?2 OR json_extract(record,'$.actor')=?3) ORDER BY rowid DESC LIMIT 100")?;
+    let mut stmt=tx.prepare("SELECT record,held FROM workflow_runs WHERE json_extract(record,'$.workflow')=?1 AND (?2 OR json_extract(record,'$.actor')=?3) ORDER BY rowid DESC LIMIT 100")?;
     let mut records = Vec::new();
     let mut rows = stmt.query(params![
         workflow.to_string(),
@@ -183,7 +183,7 @@ pub(super) fn schedule(
     if !has_source(board, &req) {
         return Err(conflict("The task or project is unavailable."));
     }
-    if tx.query_row("SELECT count(*) FROM preview_workflow_runs WHERE held=0 AND json_extract(record,'$.status') IN ('scheduled','armed','wait','approval','agent','dispatching')",[],|r|r.get::<_,i64>(0))?>=200{return Err(TaskError::Board(429,"The workspace has too many active runs.".into()))}
+    if tx.query_row("SELECT count(*) FROM workflow_runs WHERE held=0 AND json_extract(record,'$.status') IN ('scheduled','armed','wait','approval','agent','dispatching')",[],|r|r.get::<_,i64>(0))?>=200{return Err(TaskError::Board(429,"The workspace has too many active runs.".into()))}
     if action != "webhook"
         && let Some(task) = task(board, &req)
     {
@@ -210,7 +210,7 @@ pub(super) fn schedule(
         record["checkAfter"] = json!(now);
     }
     tx.execute(
-        "INSERT INTO preview_workflow_runs(id,record,due,held) VALUES(?,?,?,0)",
+        "INSERT INTO workflow_runs(id,record,due,held) VALUES(?,?,?,0)",
         params![
             text(&record["id"])?,
             record.to_string(),

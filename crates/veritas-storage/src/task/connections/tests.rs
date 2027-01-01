@@ -110,20 +110,17 @@ fn deadline_and_grant_checks_skip_settled_connection_history() {
         .store
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
         .unwrap();
-    // Start with the schema of an existing workspace, before the index upgrade.
-    db.execute_batch("DROP INDEX preview_connection_running_deadline")
-        .unwrap();
     db.execute(
         "WITH RECURSIVE rows(n) AS (
              VALUES(1) UNION ALL SELECT n+1 FROM rows WHERE n<4096
          )
-         INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
+         INSERT INTO connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
          SELECT 'settled-'||n,CASE WHEN n%2=0 THEN ?1 ELSE ?2 END,n,x'01','1','succeeded',0,1,'{}' FROM rows",
         params![grant.to_string(), other.to_string()],
     )
     .unwrap();
     db.execute(
-        "INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
+        "INSERT INTO connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
          VALUES('due',?1,'due',x'01','1','running',0,8,'{}'),
                ('future',?1,'future',x'01','1','running',0,9,'{}'),
                ('unknown',?1,'unknown',x'01','1','uncertain',0,1,'{}'),
@@ -165,7 +162,7 @@ fn deadline_and_grant_checks_skip_settled_connection_history() {
     ] {
         let status: String = db
             .query_row(
-                "SELECT status FROM preview_connection_jobs WHERE id=?1",
+                "SELECT status FROM connection_jobs WHERE id=?1",
                 [job],
                 |row| row.get(0),
             )
@@ -545,7 +542,7 @@ fn executor_needs_an_enrolled_route_and_one_receipt_bound_owner_approval() {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap();
     assert_eq!(
-        db.query_row("SELECT count(*) FROM native_provider_attempts", [], |row| {
+        db.query_row("SELECT count(*) FROM provider_attempts", [], |row| {
             row.get::<_, i64>(0)
         })
         .unwrap(),
@@ -647,7 +644,7 @@ fn recording_requires_current_approval_and_one_private_atomic_link() {
         .store
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap();
-    for table in ["preview_clip_jobs", "preview_clip_history", "preview_clips"] {
+    for table in ["clip_jobs", "clip_history", "clips"] {
         assert_eq!(
             db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r
                 .get::<_, i64>(0))

@@ -13,40 +13,6 @@ use uuid::Uuid;
 use super::{MAX_NUMBER, TaskError, decode_json};
 use crate::{Error, connect};
 
-const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS preview_record_snapshots (
-    workspace TEXT PRIMARY KEY REFERENCES preview_workspace(id),
-    revision INTEGER NOT NULL CHECK (revision >= 0),
-    has_board INTEGER NOT NULL CHECK (has_board IN (0, 1))
-) STRICT;
-CREATE TABLE IF NOT EXISTS preview_record_fields (
-    workspace TEXT NOT NULL REFERENCES preview_record_snapshots(workspace) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    position INTEGER NOT NULL CHECK (position >= 0),
-    revision INTEGER NOT NULL CHECK (revision >= 0),
-    value TEXT,
-    item_count INTEGER CHECK (item_count >= 0),
-    CHECK ((value IS NULL) != (item_count IS NULL)),
-    PRIMARY KEY (workspace, name)
-) STRICT;
-CREATE INDEX IF NOT EXISTS preview_record_fields_order
-    ON preview_record_fields(workspace, position);
-CREATE INDEX IF NOT EXISTS preview_record_fields_revision
-    ON preview_record_fields(workspace, revision);
-CREATE TABLE IF NOT EXISTS preview_record_items (
-    record INTEGER PRIMARY KEY AUTOINCREMENT,
-    workspace TEXT NOT NULL,
-    field TEXT NOT NULL,
-    position INTEGER NOT NULL CHECK (position >= 0),
-    revision INTEGER NOT NULL CHECK (revision >= 0),
-    value TEXT NOT NULL,
-    FOREIGN KEY (workspace, field) REFERENCES preview_record_fields(workspace, name) ON DELETE CASCADE
-) STRICT;
-CREATE INDEX IF NOT EXISTS preview_record_items_order
-    ON preview_record_items(workspace, field, position);
-CREATE INDEX IF NOT EXISTS preview_record_items_revision
-    ON preview_record_items(workspace, revision);";
-
 struct Workspace {
     id: String,
     revision: i64,
@@ -69,7 +35,7 @@ type ItemRows = HashMap<String, Vec<Item>>;
 
 fn workspace(tx: &Transaction<'_>) -> Result<Workspace, TaskError> {
     Ok(tx.query_row(
-        "SELECT id, revision FROM preview_workspace WHERE singleton = 1",
+        "SELECT id, revision FROM workspace WHERE singleton = 1",
         [],
         |row| {
             Ok(Workspace {
@@ -83,31 +49,30 @@ fn workspace(tx: &Transaction<'_>) -> Result<Workspace, TaskError> {
 fn marker(tx: &Transaction<'_>, id: &str) -> Result<Option<(i64, bool)>, TaskError> {
     Ok(tx
         .query_row(
-            "SELECT revision, has_board FROM preview_record_snapshots WHERE workspace = ?1",
+            "SELECT revision, has_board FROM record_snapshots WHERE workspace = ?1",
             [id],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?)
 }
 
-/// Ingest the previous preview as it stood at its last committed revision.
+/// Split a whole-board document into records at its last committed revision.
 /// The original snapshot stays intact for inspection. Presence of the marker,
 /// including for an empty board, makes the conversion once-only.
 pub(super) fn initialize(tx: &Transaction<'_>) -> Result<(), TaskError> {
-    tx.execute_batch(SCHEMA)?;
     let workspace = workspace(tx)?;
     if marker(tx, &workspace.id)?.is_some() {
         return Ok(());
     }
 
     let raw: Option<String> = tx.query_row(
-        "SELECT board FROM preview_workspace WHERE singleton = 1",
+        "SELECT board FROM workspace WHERE singleton = 1",
         [],
         |row| row.get(0),
     )?;
     let legacy = raw.as_deref().map(decode_json).transpose()?;
     tx.execute(
-        "INSERT INTO preview_record_snapshots VALUES (?1, ?2, ?3)",
+        "INSERT INTO record_snapshots VALUES (?1, ?2, ?3)",
         params![workspace.id, workspace.revision, legacy.is_some()],
     )?;
     if let Some(board) = legacy {
@@ -124,7 +89,7 @@ pub(super) fn commit(tx: &Transaction<'_>, revision: i64, board: &Value) -> Resu
     }
     write_board(tx, &workspace.id, revision, board)?;
     tx.execute(
-        "UPDATE preview_record_snapshots SET revision = ?2, has_board = 1 WHERE workspace = ?1",
+        "UPDATE record_snapshots SET revision = ?2, has_board = 1 WHERE workspace = ?1",
         params![workspace.id, revision],
     )?;
     Ok(())
@@ -181,7 +146,7 @@ fn sql_ordinal(value: usize) -> Result<i64, TaskError> {
 
 fn load(tx: &Transaction<'_>, workspace: &str) -> Result<(FieldRows, ItemRows), TaskError> {
     let mut fields = tx.prepare(
-        "SELECT name, position, value, item_count FROM preview_record_fields
+        "SELECT name, position, value, item_count FROM record_fields
          WHERE workspace = ?1 ORDER BY position",
     )?;
     let fields = fields
@@ -204,7 +169,7 @@ fn load(tx: &Transaction<'_>, workspace: &str) -> Result<(FieldRows, ItemRows), 
         return Err(Error::InvalidIdentity.into());
     }
     let mut statement = tx.prepare(
-        "SELECT field, record, position, value FROM preview_record_items
+        "SELECT field, record, position, value FROM record_items
          WHERE workspace = ?1 ORDER BY field, position",
     )?;
     let mut rows = statement.query([workspace])?;
@@ -245,7 +210,7 @@ fn write_board(
         match previous {
             None => {
                 tx.execute(
-                    "INSERT INTO preview_record_fields
+                    "INSERT INTO record_fields
                      (workspace, name, position, revision, value, item_count)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![workspace, name, location, revision, scalar, item_count],
@@ -253,7 +218,7 @@ fn write_board(
             }
             Some(old) if old.value != scalar || old.item_count != count => {
                 tx.execute(
-                    "UPDATE preview_record_fields
+                    "UPDATE record_fields
                      SET position = ?3, revision = ?4, value = ?5, item_count = ?6
                      WHERE workspace = ?1 AND name = ?2",
                     params![workspace, name, location, revision, scalar, item_count],
@@ -261,7 +226,7 @@ fn write_board(
             }
             Some(old) if old.position != position => {
                 tx.execute(
-                    "UPDATE preview_record_fields SET position = ?3
+                    "UPDATE record_fields SET position = ?3
                      WHERE workspace = ?1 AND name = ?2",
                     params![workspace, name, location],
                 )?;
@@ -272,18 +237,18 @@ fn write_board(
             write_items(tx, workspace, name, revision, prior_items, values)?;
         } else if !prior_items.is_empty() {
             tx.execute(
-                "DELETE FROM preview_record_items WHERE workspace = ?1 AND field = ?2",
+                "DELETE FROM record_items WHERE workspace = ?1 AND field = ?2",
                 params![workspace, name],
             )?;
         }
     }
     for name in fields.keys() {
         tx.execute(
-            "DELETE FROM preview_record_items WHERE workspace = ?1 AND field = ?2",
+            "DELETE FROM record_items WHERE workspace = ?1 AND field = ?2",
             params![workspace, name],
         )?;
         tx.execute(
-            "DELETE FROM preview_record_fields WHERE workspace = ?1 AND name = ?2",
+            "DELETE FROM record_fields WHERE workspace = ?1 AND name = ?2",
             params![workspace, name],
         )?;
     }
@@ -351,21 +316,21 @@ fn write_items(
         match prior {
             Some(prior) if prior.value != *value => {
                 tx.execute(
-                    "UPDATE preview_record_items SET position = ?2, revision = ?3, value = ?4
+                    "UPDATE record_items SET position = ?2, revision = ?3, value = ?4
                      WHERE record = ?1",
                     params![prior.id, location, revision, value],
                 )?;
             }
             Some(prior) if prior.position != position => {
                 tx.execute(
-                    "UPDATE preview_record_items SET position = ?2 WHERE record = ?1",
+                    "UPDATE record_items SET position = ?2 WHERE record = ?1",
                     params![prior.id, location],
                 )?;
             }
             Some(_) => {}
             None => {
                 tx.execute(
-                    "INSERT INTO preview_record_items
+                    "INSERT INTO record_items
                      (workspace, field, position, revision, value) VALUES (?1, ?2, ?3, ?4, ?5)",
                     params![workspace, field, location, revision, value],
                 )?;
@@ -373,10 +338,7 @@ fn write_items(
         }
     }
     for item in old.into_iter().flatten() {
-        tx.execute(
-            "DELETE FROM preview_record_items WHERE record = ?1",
-            [item.id],
-        )?;
+        tx.execute("DELETE FROM record_items WHERE record = ?1", [item.id])?;
     }
     Ok(())
 }
@@ -479,20 +441,13 @@ mod tests {
 
     fn preview(board: Option<&Value>) -> Connection {
         let database = Connection::open_in_memory().unwrap();
+        database.execute_batch("PRAGMA foreign_keys=ON").unwrap();
         database
-            .execute_batch(
-                "PRAGMA foreign_keys=ON;
-                 CREATE TABLE preview_workspace (
-                     singleton INTEGER PRIMARY KEY,
-                     id TEXT NOT NULL UNIQUE,
-                     revision INTEGER NOT NULL,
-                     board TEXT
-                 ) STRICT;",
-            )
+            .execute_batch(crate::schema::MIGRATIONS[0].sql)
             .unwrap();
         database
             .execute(
-                "INSERT INTO preview_workspace VALUES (1, ?1, 7, ?2)",
+                "INSERT INTO workspace VALUES (1, ?1, 7, ?2)",
                 params![WORKSPACE, board.map(Value::to_string)],
             )
             .unwrap();
@@ -500,19 +455,17 @@ mod tests {
     }
 
     fn set_revision(tx: &Transaction<'_>, revision: i64) {
-        tx.execute("UPDATE preview_workspace SET revision=?1", [revision])
+        tx.execute("UPDATE workspace SET revision=?1", [revision])
             .unwrap();
     }
 
     fn identities(tx: &Transaction<'_>, field: &str) -> Vec<(i64, i64)> {
-        tx.prepare(
-            "SELECT record, revision FROM preview_record_items WHERE field=?1 ORDER BY position",
-        )
-        .unwrap()
-        .query_map([field], |row| Ok((row.get(0)?, row.get(1)?)))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap()
+        tx.prepare("SELECT record, revision FROM record_items WHERE field=?1 ORDER BY position")
+            .unwrap()
+            .query_map([field], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
     }
 
     #[test]
@@ -561,7 +514,7 @@ mod tests {
         initialize(&tx).unwrap();
         assert_eq!(read(&tx).unwrap(), Some(updated));
         let frozen: String = tx
-            .query_row("SELECT board FROM preview_workspace", [], |r| r.get(0))
+            .query_row("SELECT board FROM workspace", [], |r| r.get(0))
             .unwrap();
         assert_eq!(decode_json(&frozen).unwrap(), legacy);
     }

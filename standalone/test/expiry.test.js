@@ -52,7 +52,7 @@ for (const deadline of ["idle", "expires"]) {
     try {
       // Move only this disposable session's deadline past the live server clock.
       sql.exec("PRAGMA busy_timeout=4000");
-      const table = native ? "preview_sessions" : "sessions";
+      const table = "sessions";
       assert.equal(sql.prepare(`UPDATE ${table} SET ${deadline}=0`).run().changes, 1);
     } finally {
       sql.close();

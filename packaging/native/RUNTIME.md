@@ -41,6 +41,8 @@ Use `vk operator backup FILE`, `vk operator verify FILE` and
 host. The Compose service sets this path for you. Copy verified backups to
 separate storage and rehearse restore into a new empty location. Keep the
 original workspace and matching executable until the new install is verified.
+The server saves the original database before an upgrade. An earlier version
+can't open an upgraded workspace or a newer archive.
 
 ## Build a local package
 

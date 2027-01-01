@@ -120,7 +120,7 @@ pub(super) fn owner(
         let validated: Policy = parse(policy.clone())?;
         name_for_policy(&board, &validated)?;
         let grant_id = Uuid::new_v4();
-        tx.execute("INSERT INTO preview_connection_grants(id,workspace,policy,state,generation) VALUES(?1,?2,?3,'paused',1)",
+        tx.execute("INSERT INTO connection_grants(id,workspace,policy,state,generation) VALUES(?1,?2,?3,'paused',1)",
             params![grant_id.to_string(),workspace(tx)?,policy.to_string()])?;
         return grant_status(tx, &grant(tx, grant_id)?);
     }
@@ -165,7 +165,7 @@ pub(super) fn owner(
     let browser = hash(&json!([owner.session, key]));
     let prior: Option<String> = tx
         .query_row(
-            "SELECT id FROM preview_connection_jobs WHERE grant_id=?1 AND request_key=?2",
+            "SELECT id FROM connection_jobs WHERE grant_id=?1 AND request_key=?2",
             params![grant_id, key.to_string()],
             |row| row.get(0),
         )
@@ -215,11 +215,11 @@ pub(super) fn owner(
         "fields":fields,"owner":owner.id,"browser":browser,"until":until});
     let job = Uuid::new_v4();
     let deadline = (now + grant.policy.max_millis).min(grant.policy.expires);
-    tx.execute("INSERT INTO preview_connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
+    tx.execute("INSERT INTO connection_jobs(id,grant_id,request_key,fingerprint,edition,status,created,deadline,request)
          VALUES(?1,?2,?3,?4,?5,'running',?6,?7,?8)",
         params![job.to_string(),grant_id,key.to_string(),fingerprint.as_slice(),grant.policy.edition,now,deadline,request.to_string()])?;
     tx.execute(
-        "UPDATE preview_connection_grants SET used=used+1 WHERE id=?1",
+        "UPDATE connection_grants SET used=used+1 WHERE id=?1",
         [grant_id],
     )?;
     Ok(
@@ -246,12 +246,12 @@ pub(in crate::task) fn active_worker_slots(
     // uncertain result still holds its own grant/task, but needs no executor.
     Ok(db.query_row(
         "SELECT
-            (SELECT count(*) FROM native_jobs j
-             JOIN native_job_attempts a ON a.id=j.attempt AND a.job=j.id
+            (SELECT count(*) FROM worker_jobs j
+             JOIN worker_job_attempts a ON a.id=j.attempt AND a.job=j.id
              WHERE j.workspace=?1 AND j.status IN ('leased','running')
                AND a.deadline>?2 AND j.expires>?2)
-          + (SELECT count(*) FROM preview_connection_jobs j
-             JOIN preview_connection_grants g ON g.id=j.grant_id
+          + (SELECT count(*) FROM connection_jobs j
+             JOIN connection_grants g ON g.id=j.grant_id
              WHERE g.workspace=?1 AND g.state='active' AND json_extract(g.policy,'$.action')='work.run'
                AND j.status='running' AND j.deadline>?2)",
         params![workspace, now],
@@ -291,7 +291,7 @@ pub(super) fn finish(
         None => ("uncertain", None),
     };
     tx.execute(
-        "UPDATE preview_connection_jobs SET status=?2,result=?3 WHERE id=?1 AND status='running'",
+        "UPDATE connection_jobs SET status=?2,result=?3 WHERE id=?1 AND status='running'",
         params![job_id.to_string(), status, digest],
     )?;
     let mut result = json!({"job":runs::job(tx,grant_id,job_id)?.receipt});

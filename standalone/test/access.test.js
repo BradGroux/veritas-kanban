@@ -355,7 +355,7 @@ test("Open browsers receive assignments and lose access after removal or passwor
   assert.equal(await b.locator("main").count(), 0);
   await a.evaluate(() => go("settings", 7));
   const cookieName = process.env.VERITAS_TEST_NATIVE
-    ? "vk7_preview_" + (await a.evaluate(() => session.workspace)).replaceAll("-", "")
+    ? "vk7_" + (await a.evaluate(() => session.workspace))
     : "vk7";
   const sessionCookie = async () =>
     (await a.context().cookies(server.url)).find(c => c.name === cookieName);

@@ -174,18 +174,15 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
     let address = listener
         .local_addr()
         .map_err(|_| "Cannot read the listening port.")?;
-    let store = veritas_storage::Store::open(&config.data).map_err(
-        |_| "Cannot open native storage. Use a private directory without earlier workspace files.",
-    )?;
+    let store =
+        veritas_storage::Store::open(&config.data).map_err(veritas_storage::Error::message)?;
     let _lock = store
         .writer_lock()
         .map_err(|_| "Stop the existing workspace writer before starting another one.")?;
-    store
-        .snapshot_before_upgrade()
-        .map_err(|_| "Cannot save the original database before upgrade.")?;
-    let workspace = store
-        .preview_workspace()
-        .map_err(|_| "Cannot initialize the native workspace.")?;
+    let workspace = store.preview_workspace().map_err(|error| match error {
+        veritas_storage::task::TaskError::Storage(error) => error.message(),
+        _ => "Cannot initialize the native workspace.",
+    })?;
     store
         .provider_interrupt_pending(workspace, 0)
         .map_err(|_| "Cannot reconcile interrupted private provider attempts.")?;

@@ -128,7 +128,7 @@ pub(in crate::task) fn prune_member_inbox(
     };
     let id = member.to_string();
     let (raw, version, slot, role) = db.query_row(
-        "SELECT prefs,version,slot,role FROM preview_accounts WHERE id=?1",
+        "SELECT prefs,version,slot,role FROM accounts WHERE id=?1",
         [&id],
         |row| {
             Ok((
@@ -144,7 +144,7 @@ pub(in crate::task) fn prune_member_inbox(
     prune(&mut profile, &board, slot, &role);
     if profile != before {
         db.execute(
-            "UPDATE preview_accounts SET prefs=?2,version=?3 WHERE id=?1",
+            "UPDATE accounts SET prefs=?2,version=?3 WHERE id=?1",
             params![id, profile.to_string(), increment(version)?],
         )?;
     }
@@ -208,7 +208,7 @@ impl Store {
         workspace_matches(&tx, input.workspace)?;
         let id = actor.to_string();
         let (previous, version) = tx.query_row(
-            "SELECT prefs,version FROM preview_accounts WHERE id=?1",
+            "SELECT prefs,version FROM accounts WHERE id=?1",
             [&id],
             |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
         )?;
@@ -230,7 +230,7 @@ impl Store {
         }
         let version = increment(version)?;
         tx.execute(
-            "UPDATE preview_accounts SET prefs=?2,version=?3 WHERE id=?1",
+            "UPDATE accounts SET prefs=?2,version=?3 WHERE id=?1",
             params![id, profile.to_string(), version],
         )?;
         identity::touch(&tx, hash, now)?;
@@ -351,7 +351,9 @@ fn reason(person: &Person, change: &Change<'_>) -> Option<(&'static str, &'stati
 }
 
 fn recipients(db: &Connection, actor: &Actor) -> Result<Vec<Person>, TaskError> {
-    let mut selected = db.prepare("SELECT id,username,slot,role,prefs,version FROM preview_accounts WHERE role<>'removed' AND id<>?1")?;
+    let mut selected = db.prepare(
+        "SELECT id,username,slot,role,prefs,version FROM accounts WHERE role<>'removed' AND id<>?1",
+    )?;
     let rows = selected.query_map([actor.id.to_string()], |row| {
         Ok(Person {
             id: row.get(0)?,
@@ -411,7 +413,7 @@ fn route(
         }
         if profile != original {
             db.execute(
-                "UPDATE preview_accounts SET prefs=?2,version=?3 WHERE id=?1",
+                "UPDATE accounts SET prefs=?2,version=?3 WHERE id=?1",
                 params![person.id, profile.to_string(), increment(person.version)?],
             )?;
         }

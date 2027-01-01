@@ -1,11 +1,14 @@
 //! Data only. Table names, column lists and SQL always come from this binary.
 //! Compare the entire normalized stream a second time after loading a new store.
 use super::*;
+use crate::schema::former;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use rusqlite::types::{Value as Sql, ValueRef};
 use std::io::{BufRead, BufReader, Write};
 
-const FORMAT: &str = "veritas-native-7.1";
+pub(super) const FORMAT: &str = "veritas-native-7.2";
+// Archives through this format use the table names of pre-release builds.
+const SEVEN_ONE: &str = "veritas-native-7.1";
 const SIX: &str = "veritas-native-6.1";
 const SIX_TABLES: usize = 30;
 const PRIOR: &str = "veritas-native-5.1";
@@ -13,70 +16,79 @@ const PRIOR_TABLES: usize = 18;
 const MAX_ROW: u64 = 256 * 1024 * 1024;
 // Order parents before children. Ignore only the explicitly ephemeral tables.
 const TABLES: &[&str] = &[
-    "preview_workspace",
-    "preview_team",
-    "preview_accounts",
-    "preview_reserved_names",
-    "preview_record_snapshots",
-    "preview_record_fields",
-    "preview_record_items",
-    "preview_identity_audit",
-    "preview_journal",
-    "preview_mutations",
-    "preview_room_messages",
-    "preview_room_reads",
-    "preview_rounds",
-    "native_workers",
-    "native_jobs",
-    "native_job_attempts",
-    "native_job_events",
-    "native_job_handoffs",
-    "preview_import_audit",
-    "preview_import_manifest",
-    "preview_workflow_runs",
-    "preview_clips",
-    "preview_clip_links",
-    "preview_clip_history",
-    "preview_clip_jobs",
-    "native_provider_usage",
-    "native_provider_models",
-    "preview_connection_control",
-    "preview_connection_grants",
-    "preview_connection_jobs",
-    "native_provider_transfers",
+    "workspace",
+    "team",
+    "accounts",
+    "reserved_names",
+    "record_snapshots",
+    "record_fields",
+    "record_items",
+    "identity_audit",
+    "journal",
+    "mutations",
+    "room_messages",
+    "room_reads",
+    "review_rounds",
+    "workers",
+    "worker_jobs",
+    "worker_job_attempts",
+    "worker_job_events",
+    "worker_job_handoffs",
+    "import_audit",
+    "import_manifest",
+    "workflow_runs",
+    "clips",
+    "clip_links",
+    "clip_history",
+    "clip_jobs",
+    "provider_usage",
+    "provider_models",
+    "connection_control",
+    "connection_grants",
+    "connection_jobs",
+    "provider_transfers",
 ];
 const OMIT: &[&str] = &[
     "veritas_storage",
-    "preview_stream",
-    "preview_sessions",
-    "preview_invitations",
-    "preview_admission",
-    "preview_agent_tokens",
-    "preview_pending",
-    "native_worker_control",
-    "native_worker_consent",
-    "native_provider_attempts",
-    "native_provider_monitors",
-    "native_provider_controls",
-    "native_provider_pending",
-    "native_pi_journal",
-    "native_rex_views",
+    "schema_migrations",
+    "event_stream",
+    "sessions",
+    "invitations",
+    "admissions",
+    "agent_tokens",
+    "pending_mutations",
+    "worker_control",
+    "worker_consent",
+    "provider_attempts",
+    "provider_monitors",
+    "provider_controls",
+    "provider_pending",
+    "pi_journal",
+    "rex_views",
 ];
 
 fn projections(table: &str) -> &'static str {
     match table {
-        "native_provider_transfers" => {
+        "provider_transfers" => {
             "id,actor,task,attempt,holder,requester,NULL,created,CASE WHEN status='Pending' THEN 'Expired' ELSE status END,resolved,successor"
         }
-        "preview_workspace" => "singleton,id,revision,NULL",
-        "preview_accounts" => "slot,id,username,name,role,NULL,NULL,credential,prefs,version",
-        "native_workers" => {
+        "workspace" => "singleton,id,revision,NULL",
+        "accounts" => "slot,id,username,name,role,NULL,NULL,credential,prefs,version",
+        "workers" => {
             "id,workspace,kind,CASE WHEN kind='remote' THEN 'retired-'||id END,CASE WHEN kind='remote' THEN 0 ELSE enabled END"
         }
-        "native_jobs" => {
+        "worker_jobs" => {
             "seq,id,workspace,worker,actor,'retired',request,fingerprint,consent,work,destination,task,expires,available,status,attempt,generation,result,cents"
         }
         _ => "*",
+    }
+}
+
+fn label<'a>(format: &str, table: &'a str) -> &'a str {
+    if format == FORMAT {
+        table
+    } else {
+        former(table)
     }
 }
 
@@ -141,7 +153,7 @@ fn write_format(
     for &table in tables {
         let count: i64 =
             db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))?;
-        line(&mut out, &mut hash, &json!([table, count]))?;
+        line(&mut out, &mut hash, &json!([label(format, table), count]))?;
         let mut stmt = db.prepare(&format!(
             "SELECT {} FROM {table} ORDER BY rowid",
             projections(table)
@@ -182,17 +194,19 @@ pub(super) fn load(db: &Connection, file: File) -> Result<(String, &'static str)
         (SIX, &TABLES[..SIX_TABLES])
     } else if head == json!([FORMAT, TABLES.len()]) {
         (FORMAT, TABLES)
+    } else if head == json!([SEVEN_ONE, TABLES.len()]) {
+        (SEVEN_ONE, TABLES)
     } else {
         return Err(INVALID);
     };
-    db.execute_batch("DELETE FROM preview_record_snapshots; DELETE FROM preview_workspace;")?;
+    db.execute_batch("DELETE FROM record_snapshots; DELETE FROM workspace;")?;
     if format != PRIOR {
-        db.execute("DELETE FROM preview_connection_control", [])?;
+        db.execute("DELETE FROM connection_control", [])?;
     }
     for &table in tables {
         let header = next(&mut input, &mut hash)?;
         let count = header[1].as_u64().ok_or(INVALID)?;
-        if header != json!([table, count]) {
+        if header != json!([label(format, table), count]) {
             return Err(INVALID);
         }
         let width = db
@@ -261,7 +275,11 @@ fn prior_archive_preserves_identity_and_reports_original_format() {
     let db = store
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap();
-    for (format, count) in [(PRIOR, PRIOR_TABLES), (SIX, SIX_TABLES)] {
+    for (format, count) in [
+        (PRIOR, PRIOR_TABLES),
+        (SIX, SIX_TABLES),
+        (SEVEN_ONE, TABLES.len()),
+    ] {
         let file = tempfile::NamedTempFile::new().unwrap();
         let expected = write_format(&db, file.as_file(), format, &TABLES[..count]).unwrap();
         let target = tempfile::tempdir().unwrap();
@@ -324,7 +342,7 @@ pub(super) fn inventory(db: &Connection) -> Result<Value> {
                         | "version"
                         | "field"
                         | "item_id"
-                ) || (table == "preview_record_fields" && name == "name")
+                ) || (table == "record_fields" && name == "name")
                     || matches!(name.as_str(), "status" | "held" | "state")
                 {
                     keys[name] = value.clone();

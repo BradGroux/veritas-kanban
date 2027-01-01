@@ -3,19 +3,8 @@
 use super::*;
 use rusqlite::Transaction;
 type Result<T> = std::result::Result<T, TaskError>;
-pub(super) fn initialize(tx: &Connection) -> Result<()> {
-    tx.execute_batch("CREATE TABLE IF NOT EXISTS preview_workflow_runs(
-      id TEXT PRIMARY KEY, record TEXT NOT NULL CHECK(json_valid(record) AND json_extract(record,'$.id') IS id),
-      due INTEGER NOT NULL CHECK(due>=0), held INTEGER NOT NULL CHECK(held IN(0,1))) STRICT;
-      CREATE INDEX IF NOT EXISTS preview_workflow_due ON preview_workflow_runs(due)
-         WHERE held=0 AND json_extract(record,'$.status') IN ('scheduled','armed','wait','approval','dispatching');
-      CREATE INDEX IF NOT EXISTS preview_workflow_history ON preview_workflow_runs(json_extract(record,'$.workflow'));
-      CREATE UNIQUE INDEX IF NOT EXISTS preview_workflow_receipt ON preview_workflow_runs(
-         json_extract(record,'$.workflow'),json_extract(record,'$.webhook.grantId'),json_extract(record,'$.webhook.job'));")?;
-    Ok(())
-}
 pub(super) fn hold(tx: &Transaction<'_>) -> Result<()> {
-    tx.execute("UPDATE preview_workflow_runs SET held=1", [])?;
+    tx.execute("UPDATE workflow_runs SET held=1", [])?;
     Ok(())
 }
 
@@ -47,7 +36,7 @@ fn number(v: &Value) -> Result<i64> {
         .ok_or(INVALID)
 }
 fn workspace(tx: &Connection) -> Result<String> {
-    Ok(tx.query_row("SELECT id FROM preview_workspace", [], |r| r.get(0))?)
+    Ok(tx.query_row("SELECT id FROM workspace", [], |r| r.get(0))?)
 }
 fn role(tx: &Connection, id: &Value) -> Result<String> {
     Ok(identity::account_by_id(tx, uuid(id)?)?
@@ -111,7 +100,7 @@ fn observe(board: &Value, r: &Value) -> Result<(Option<Value>, Value)> {
     Ok((event, fingerprint))
 }
 fn used(tx: &Transaction<'_>, r: &Value, grant: Uuid, job: Uuid) -> Result<bool> {
-    Ok(tx.prepare("SELECT 1 FROM preview_workflow_runs WHERE json_extract(record,'$.workflow')=? AND json_extract(record,'$.webhook.grantId')=? AND json_extract(record,'$.webhook.job')=?")?.exists(params![text(&r["workflow"])?,grant.to_string(),job.to_string()])?)
+    Ok(tx.prepare("SELECT 1 FROM workflow_runs WHERE json_extract(record,'$.workflow')=? AND json_extract(record,'$.webhook.grantId')=? AND json_extract(record,'$.webhook.job')=?")?.exists(params![text(&r["workflow"])?,grant.to_string(),job.to_string()])?)
 }
 fn watch(tx: &Transaction<'_>, r: &Value, actor: Uuid, now: i64) -> Result<Value> {
     let grant = uuid(&r["watchGrant"])?;
@@ -127,7 +116,7 @@ fn watch(tx: &Transaction<'_>, r: &Value, actor: Uuid, now: i64) -> Result<Value
 }
 fn load(tx: &Transaction<'_>, key: &str) -> Result<Option<(Value, bool)>> {
     tx.query_row(
-        "SELECT record,held FROM preview_workflow_runs WHERE id=?",
+        "SELECT record,held FROM workflow_runs WHERE id=?",
         [key],
         |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?)),
     )
@@ -146,7 +135,7 @@ fn save(tx: &Transaction<'_>, r: &mut Value, change: bool) -> Result<()> {
         _ => number(&r["due"])?,
     };
     if tx.execute(
-        "UPDATE preview_workflow_runs SET record=?,due=? WHERE id=? AND held=0",
+        "UPDATE workflow_runs SET record=?,due=? WHERE id=? AND held=0",
         params![r.to_string(), due, text(&r["id"])?],
     )? != 1
     {

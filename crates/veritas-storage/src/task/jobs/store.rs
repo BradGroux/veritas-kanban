@@ -22,55 +22,6 @@ const RECONCILE: TaskError =
     TaskError::InvalidInput("Reconcile the uncertain attempt with evidence.");
 const JOB_MAX_AGE: i64 = 900_000;
 const CONSENT_EXPIRED: i64 = 60_000;
-const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS native_workers (
-    id TEXT PRIMARY KEY, workspace TEXT NOT NULL REFERENCES preview_workspace(id),
-    kind TEXT NOT NULL CHECK(kind IN ('builtin','python','remote')),
-    digest TEXT UNIQUE, enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
-    CHECK ((kind = 'remote') = (digest IS NOT NULL))
-) STRICT;
-CREATE TABLE IF NOT EXISTS native_worker_control (
-    singleton INTEGER PRIMARY KEY CHECK(singleton = 1), paused INTEGER NOT NULL CHECK(paused IN (0,1))
-) STRICT;
-INSERT OR IGNORE INTO native_worker_control VALUES (1,1);
-CREATE TABLE IF NOT EXISTS native_worker_consent (
-    id TEXT PRIMARY KEY, worker TEXT NOT NULL REFERENCES native_workers(id),
-    actor TEXT NOT NULL, session TEXT NOT NULL, fingerprint BLOB NOT NULL,
-    destination TEXT NOT NULL, expires INTEGER NOT NULL
-) STRICT;
-CREATE TABLE IF NOT EXISTS native_jobs (
-    seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,
-    workspace TEXT NOT NULL REFERENCES preview_workspace(id),
-    worker TEXT NOT NULL REFERENCES native_workers(id),
-    actor TEXT NOT NULL, session TEXT NOT NULL, request TEXT NOT NULL,
-    fingerprint BLOB NOT NULL, consent TEXT NOT NULL,
-    work TEXT NOT NULL, destination TEXT NOT NULL, task INTEGER,
-    expires INTEGER NOT NULL, available INTEGER NOT NULL, status TEXT NOT NULL,
-    attempt TEXT, generation INTEGER NOT NULL DEFAULT 0,
-    result TEXT, cents INTEGER NOT NULL DEFAULT 0,
-    UNIQUE(workspace,actor,request)
-) STRICT;
-CREATE INDEX IF NOT EXISTS native_jobs_dispatch ON native_jobs(worker,status,available,seq);
-CREATE INDEX IF NOT EXISTS native_jobs_active ON native_jobs(seq)
-    WHERE status IN ('queued','leased','running');
-CREATE INDEX IF NOT EXISTS native_jobs_task_hold ON native_jobs(workspace,task,seq)
-    WHERE task IS NOT NULL AND status IN ('leased','running','uncertain');
-CREATE TABLE IF NOT EXISTS native_job_attempts (
-    id TEXT PRIMARY KEY, job TEXT NOT NULL REFERENCES native_jobs(id),
-    generation INTEGER NOT NULL, deadline INTEGER NOT NULL,
-    started INTEGER, status TEXT NOT NULL, finished INTEGER, fingerprint BLOB,
-    UNIQUE(job,generation)
-) STRICT;
-CREATE TABLE IF NOT EXISTS native_job_events (
-    seq INTEGER PRIMARY KEY, job TEXT NOT NULL REFERENCES native_jobs(id),
-    attempt TEXT, status TEXT NOT NULL, at INTEGER NOT NULL, evidence TEXT
-) STRICT;";
-
-pub(in crate::task) fn initialize(tx: &Transaction<'_>) -> Result<(), TaskError> {
-    tx.execute_batch(SCHEMA)?;
-    tx.execute_batch(handoff::SCHEMA)?;
-    Ok(())
-}
 
 #[derive(Debug)]
 struct Job {
@@ -124,7 +75,7 @@ fn fingerprint<T: serde::Serialize>(value: &T) -> Result<Vec<u8>, TaskError> {
 }
 
 fn workspace_id(tx: &Transaction<'_>) -> Result<Uuid, TaskError> {
-    let id: String = tx.query_row("SELECT id FROM preview_workspace", [], |row| row.get(0))?;
+    let id: String = tx.query_row("SELECT id FROM workspace", [], |row| row.get(0))?;
     Uuid::parse_str(&id).map_err(|_| INVALID)
 }
 
@@ -140,7 +91,7 @@ fn authorize_owner(tx: &Transaction<'_>, owner: Owner<'_>, now: i64) -> Result<(
 
 fn worker_exists(tx: &Transaction<'_>, id: Uuid, workspace: Uuid) -> Result<bool, TaskError> {
     Ok(tx.query_row(
-        "SELECT EXISTS (SELECT 1 FROM native_workers WHERE id=?1 AND workspace=?2 AND enabled=1)",
+        "SELECT EXISTS (SELECT 1 FROM workers WHERE id=?1 AND workspace=?2 AND enabled=1)",
         params![id.to_string(), workspace.to_string()],
         |row| row.get(0),
     )?)
@@ -161,7 +112,7 @@ fn verify_worker(tx: &Transaction<'_>, auth: WorkerAuth<'_>) -> Result<(Uuid, Uu
         _ => return Err(INVALID_WORKER),
     };
     let current: bool = tx.query_row(
-        "SELECT EXISTS (SELECT 1 FROM native_workers WHERE workspace=?1 AND id=?2 AND kind=?3 AND digest IS ?4 AND enabled=1)",
+        "SELECT EXISTS (SELECT 1 FROM workers WHERE workspace=?1 AND id=?2 AND kind=?3 AND digest IS ?4 AND enabled=1)",
         params![workspace.to_string(),worker.to_string(),kind.as_str(),digest], |row| row.get(0),
     )?;
     if current {
@@ -214,7 +165,7 @@ fn destination(board: Option<&serde_json::Value>, work: &Work) -> Option<String>
 
 fn fetch(tx: &Transaction<'_>, run: Uuid) -> Result<Job, TaskError> {
     tx.query_row(
-        &format!("SELECT {JOB_FIELDS} FROM native_jobs WHERE id=?1"),
+        &format!("SELECT {JOB_FIELDS} FROM worker_jobs WHERE id=?1"),
         [run.to_string()],
         job_row,
     )
@@ -223,11 +174,7 @@ fn fetch(tx: &Transaction<'_>, run: Uuid) -> Result<Job, TaskError> {
 }
 
 fn paused(tx: &Transaction<'_>) -> Result<bool, TaskError> {
-    Ok(
-        tx.query_row("SELECT paused FROM native_worker_control", [], |row| {
-            row.get(0)
-        })?,
-    )
+    Ok(tx.query_row("SELECT paused FROM worker_control", [], |row| row.get(0))?)
 }
 
 fn record(
@@ -238,7 +185,7 @@ fn record(
     evidence: Option<&str>,
 ) -> Result<(), TaskError> {
     tx.execute(
-        "INSERT INTO native_job_events(job,attempt,status,at,evidence) VALUES(?1,?2,?3,?4,?5)",
+        "INSERT INTO worker_job_events(job,attempt,status,at,evidence) VALUES(?1,?2,?3,?4,?5)",
         params![
             job.receipt.id.to_string(),
             job.receipt.attempt.map(|id| id.to_string()),
@@ -258,7 +205,7 @@ fn transition(
     result: Option<&str>,
 ) -> Result<Receipt, TaskError> {
     tx.execute(
-        "UPDATE native_jobs SET status=?1,result=?2 WHERE id=?3",
+        "UPDATE worker_jobs SET status=?1,result=?2 WHERE id=?3",
         params![status, result, job.receipt.id.to_string()],
     )?;
     record(tx, job, status, now, None)?;
@@ -268,7 +215,7 @@ fn transition(
 fn stop_attempt(tx: &Transaction<'_>, job: &Job, status: &str, now: i64) -> Result<(), TaskError> {
     if let Some(attempt) = job.receipt.attempt {
         tx.execute(
-            "UPDATE native_job_attempts SET status=?1,finished=?2 WHERE id=?3",
+            "UPDATE worker_job_attempts SET status=?1,finished=?2 WHERE id=?3",
             params![status, now, attempt.to_string()],
         )?;
     }
@@ -282,7 +229,7 @@ fn backoff(tx: &Transaction<'_>, job: &Job, now: i64) -> Result<Receipt, TaskErr
     }
     let delay = 100_i64 << (job.generation.max(1) - 1);
     tx.execute(
-        "UPDATE native_jobs SET available=?1 WHERE id=?2",
+        "UPDATE worker_jobs SET available=?1 WHERE id=?2",
         params![now.saturating_add(delay), job.receipt.id.to_string()],
     )?;
     transition(tx, job, "queued", now, None)
@@ -297,7 +244,7 @@ fn principal_active(tx: &Transaction<'_>, job: &Job, now: i64) -> Result<bool, T
 fn active_jobs(tx: &Transaction<'_>) -> Result<Vec<Job>, TaskError> {
     Ok(tx
         .prepare(&format!(
-            "SELECT {JOB_FIELDS} FROM native_jobs WHERE status IN ('queued','leased','running') ORDER BY seq",
+            "SELECT {JOB_FIELDS} FROM worker_jobs WHERE status IN ('queued','leased','running') ORDER BY seq",
         ))?
         .query_map([], job_row)?
         .collect::<Result<Vec<_>, _>>()?)
@@ -354,7 +301,7 @@ fn refresh(tx: &Transaction<'_>, now: i64) -> Result<(), TaskError> {
             && matches!(job.receipt.status, Status::Leased | Status::Running)
         {
             let deadline: i64 = tx.query_row(
-                "SELECT deadline FROM native_job_attempts WHERE id=?1",
+                "SELECT deadline FROM worker_job_attempts WHERE id=?1",
                 [attempt.to_string()],
                 |row| row.get(0),
             )?;
@@ -389,7 +336,7 @@ fn checked_lease(
         return Err(STALE_LEASE);
     }
     let stored_deadline: i64 = tx.query_row(
-        "SELECT deadline FROM native_job_attempts WHERE id=?1",
+        "SELECT deadline FROM worker_job_attempts WHERE id=?1",
         [lease.attempt.to_string()],
         |row| row.get(0),
     )?;
@@ -426,29 +373,29 @@ impl Store {
         self.jobs_transaction(|tx| {
             authorize_owner(tx, owner, now)?;
             let workspace = workspace_id(tx)?;
-            let existing =
-                if kind != WorkerKind::Remote {
-                    tx.query_row(
-                    "SELECT id FROM native_workers WHERE workspace=?1 AND kind=?2 AND enabled=1",
-                    params![workspace.to_string(), kind.as_str()], |row| row.get::<_, String>(0),
-                ).optional()?
-                } else {
-                    None
-                };
+            let existing = if kind != WorkerKind::Remote {
+                tx.query_row(
+                    "SELECT id FROM workers WHERE workspace=?1 AND kind=?2 AND enabled=1",
+                    params![workspace.to_string(), kind.as_str()],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()?
+            } else {
+                None
+            };
             if let Some(id) = existing {
                 return Uuid::parse_str(&id).map_err(|_| INVALID_WORKER);
             }
-            let count: i64 = tx.query_row(
-                "SELECT count(*) FROM native_workers WHERE enabled=1",
-                [],
-                |row| row.get(0),
-            )?;
+            let count: i64 =
+                tx.query_row("SELECT count(*) FROM workers WHERE enabled=1", [], |row| {
+                    row.get(0)
+                })?;
             if count >= MAX_PENDING {
                 return Err(CAPACITY);
             }
             let worker = Uuid::new_v4();
             if tx.execute(
-                "INSERT OR IGNORE INTO native_workers VALUES(?1,?2,?3,?4,1)",
+                "INSERT OR IGNORE INTO workers VALUES(?1,?2,?3,?4,1)",
                 params![
                     worker.to_string(),
                     workspace.to_string(),
@@ -467,14 +414,14 @@ impl Store {
         self.jobs_transaction(|tx| {
             authorize_owner(tx, owner, now)?;
             if tx.execute(
-                "UPDATE native_workers SET enabled=0 WHERE id=?1 AND enabled=1",
+                "UPDATE workers SET enabled=0 WHERE id=?1 AND enabled=1",
                 [worker.to_string()],
             )? != 1
             {
                 return Err(INVALID_WORKER);
             }
             tx.execute(
-                "DELETE FROM native_worker_consent WHERE worker=?1",
+                "DELETE FROM worker_consent WHERE worker=?1",
                 [worker.to_string()],
             )?;
             refresh(tx, now)
@@ -487,7 +434,7 @@ impl Store {
             if pause {
                 pause_all(tx, now, false)
             } else {
-                tx.execute("UPDATE native_worker_control SET paused=0", [])?;
+                tx.execute("UPDATE worker_control SET paused=0", [])?;
                 Ok(())
             }
         })
@@ -518,17 +465,15 @@ impl Store {
             }
             let name = destination(records::read(tx)?.as_ref(), &request).ok_or(CONFIRM)?;
             let expires = now.saturating_add(CONSENT_EXPIRED);
-            tx.execute("DELETE FROM native_worker_consent WHERE expires<=?1", [now])?;
+            tx.execute("DELETE FROM worker_consent WHERE expires<=?1", [now])?;
             let pending: i64 =
-                tx.query_row("SELECT count(*) FROM native_worker_consent", [], |row| {
-                    row.get(0)
-                })?;
+                tx.query_row("SELECT count(*) FROM worker_consent", [], |row| row.get(0))?;
             if pending >= MAX_PENDING {
                 return Err(CAPACITY);
             }
             let consent = Uuid::new_v4();
             tx.execute(
-                "INSERT INTO native_worker_consent VALUES(?1,?2,?3,?4,?5,?6,?7)",
+                "INSERT INTO worker_consent VALUES(?1,?2,?3,?4,?5,?6,?7)",
                 params![
                     consent.to_string(),
                     request.worker.to_string(),
@@ -567,7 +512,7 @@ impl Store {
             let expected = fingerprint(&(consent, &request))?;
             let workspace = workspace_id(tx)?;
             let prior = tx.query_row(
-                "SELECT id,fingerprint FROM native_jobs WHERE workspace=?1 AND actor=?2 AND request=?3",
+                "SELECT id,fingerprint FROM worker_jobs WHERE workspace=?1 AND actor=?2 AND request=?3",
                 params![workspace.to_string(),owner.actor.to_string(),key.to_string()],
                 |row| Ok((row.get::<_, String>(0)?,row.get::<_, Vec<u8>>(1)?)),
             ).optional()?;
@@ -579,20 +524,20 @@ impl Store {
             if !worker_exists(tx, request.worker, workspace)? { return Err(INVALID_WORKER); }
             let dest = destination(records::read(tx)?.as_ref(), &request).ok_or(CONFIRM)?;
             let removed = tx.execute(
-                "DELETE FROM native_worker_consent WHERE id=?1 AND worker=?2 AND actor=?3
+                "DELETE FROM worker_consent WHERE id=?1 AND worker=?2 AND actor=?3
                 AND session=?4 AND fingerprint=?5 AND destination=?6 AND expires>?7",
                 params![consent.to_string(),request.worker.to_string(),owner.actor.to_string(),owner.session,
                     fingerprint(&request)?,dest,now],
             )?;
             if removed != 1 { return Err(CONFIRM); }
             let pending: i64 = tx.query_row(
-                "SELECT count(*) FROM native_jobs WHERE status IN ('queued','leased','running','uncertain')",
+                "SELECT count(*) FROM worker_jobs WHERE status IN ('queued','leased','running','uncertain')",
                 [], |row| row.get(0),
             )?;
             if pending >= MAX_PENDING { return Err(CAPACITY); }
             let run = Uuid::new_v4();
             tx.execute(
-                "INSERT INTO native_jobs(id,workspace,worker,actor,session,request,fingerprint,consent,work,destination,
+                "INSERT INTO worker_jobs(id,workspace,worker,actor,session,request,fingerprint,consent,work,destination,
                     task,expires,available,status) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,'queued')",
                 params![run.to_string(),workspace.to_string(),request.worker.to_string(),owner.actor.to_string(),
                     owner.session,key.to_string(),expected,consent.to_string(),serde_json::to_string(&request).map_err(|_|INVALID)?,
@@ -627,7 +572,7 @@ impl Store {
             refresh(tx, now)?;
             Ok(tx
                 .prepare(&format!(
-                    "SELECT {JOB_FIELDS} FROM native_jobs WHERE seq<?1 ORDER BY seq DESC LIMIT ?2"
+                    "SELECT {JOB_FIELDS} FROM worker_jobs WHERE seq<?1 ORDER BY seq DESC LIMIT ?2"
                 ))?
                 .query_map(params![before.unwrap_or(i64::MAX), limit], job_row)?
                 .map(|row| row.map(|job| job.receipt))
@@ -647,7 +592,7 @@ impl Store {
             fetch(tx, run)?;
             Ok(tx
                 .prepare(
-                    "SELECT id,generation,deadline,started,finished,status FROM native_job_attempts
+                    "SELECT id,generation,deadline,started,finished,status FROM worker_job_attempts
                 WHERE job=?1 ORDER BY generation DESC",
                 )?
                 .query_map([run.to_string()], |row| {
@@ -673,21 +618,21 @@ impl Store {
             let active =
                 crate::task::connections::active_worker_slots(tx, &workspace.to_string(), now)?;
             let occupied: bool = tx.query_row(
-                "SELECT EXISTS (SELECT 1 FROM native_jobs WHERE worker=?1 AND status IN ('leased','running'))",
+                "SELECT EXISTS (SELECT 1 FROM worker_jobs WHERE worker=?1 AND status IN ('leased','running'))",
                 [worker.to_string()], |row| row.get(0),
             )?;
             if active >= MAX_PARALLEL || occupied { return Ok(None); }
             let next = tx.query_row(
-                &format!("SELECT {JOB_FIELDS} FROM native_jobs j WHERE j.worker=?1 AND j.status='queued' AND j.available<=?2
-                AND NOT EXISTS(SELECT 1 FROM native_provider_attempts p
+                &format!("SELECT {JOB_FIELDS} FROM worker_jobs j WHERE j.worker=?1 AND j.status='queued' AND j.available<=?2
+                AND NOT EXISTS(SELECT 1 FROM provider_attempts p
                     WHERE p.workspace=j.workspace AND p.task=j.task AND p.deadline>?2 AND (
                         p.status='running' OR (p.status='queued' AND EXISTS(
-                            SELECT 1 FROM preview_sessions s JOIN preview_accounts a ON a.id=s.actor AND a.credential=s.credential
+                            SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.actor AND a.credential=s.credential
                             WHERE s.id=p.session AND s.actor=p.actor AND s.expires>?2 AND s.idle>?2
                               AND a.role IN ('owner','admin','member')
                         ))
                     ))
-                AND NOT EXISTS(SELECT 1 FROM native_jobs b WHERE b.id<>j.id AND b.task=j.task
+                AND NOT EXISTS(SELECT 1 FROM worker_jobs b WHERE b.id<>j.id AND b.task=j.task
                 AND b.status IN ('leased','running','uncertain')) ORDER BY j.seq LIMIT 1"),
                 params![worker.to_string(),now], job_row,
             ).optional()?;
@@ -695,9 +640,9 @@ impl Store {
             let attempt = Uuid::new_v4();
             let generation = job.generation+1;
             let deadline = job.expires.min(now.saturating_add(i64::from(job.work.limits.max_millis)));
-            tx.execute("INSERT INTO native_job_attempts(id,job,generation,deadline,status) VALUES(?1,?2,?3,?4,'leased')",
+            tx.execute("INSERT INTO worker_job_attempts(id,job,generation,deadline,status) VALUES(?1,?2,?3,?4,'leased')",
                 params![attempt.to_string(),job.receipt.id.to_string(),generation,deadline])?;
-            tx.execute("UPDATE native_jobs SET attempt=?1,generation=?2,status='leased' WHERE id=?3",
+            tx.execute("UPDATE worker_jobs SET attempt=?1,generation=?2,status='leased' WHERE id=?3",
                 params![attempt.to_string(),generation,job.receipt.id.to_string()])?;
             job.receipt.attempt = Some(attempt);
             record(tx, &job, "leased", now, None)?;
@@ -720,7 +665,7 @@ impl Store {
                 return Err(STALE_LEASE);
             }
             tx.execute(
-                "UPDATE native_job_attempts SET started=?1,status='running' WHERE id=?2",
+                "UPDATE worker_job_attempts SET started=?1,status='running' WHERE id=?2",
                 params![now, lease.attempt.to_string()],
             )?;
             transition(tx, &job, "running", now, None)?;
@@ -790,7 +735,7 @@ impl Store {
             }
             if matches!(job.receipt.status, Status::Succeeded | Status::Uncertain) {
                 let prior = tx.query_row(
-                    "SELECT fingerprint FROM native_job_attempts WHERE id=?1",
+                    "SELECT fingerprint FROM worker_job_attempts WHERE id=?1",
                     [lease.attempt.to_string()],
                     |row| row.get::<_, Option<Vec<u8>>>(0),
                 )?;
@@ -806,7 +751,7 @@ impl Store {
                 return Err(STALE_LEASE);
             }
             tx.execute(
-                "UPDATE native_job_attempts SET status=?1,finished=?2,fingerprint=?3 WHERE id=?4",
+                "UPDATE worker_job_attempts SET status=?1,finished=?2,fingerprint=?3 WHERE id=?4",
                 params![status, now, signature, lease.attempt.to_string()],
             )?;
             transition(tx, &job, status, now, output)
@@ -877,7 +822,7 @@ fn reconcile(
             }
             let delay = 100_i64 << (job.generation.max(1) - 1);
             tx.execute(
-                "UPDATE native_jobs SET available=?1 WHERE id=?2",
+                "UPDATE worker_jobs SET available=?1 WHERE id=?2",
                 params![now.saturating_add(delay), job.receipt.id.to_string()],
             )?;
             transition(tx, job, "queued", now, None)
@@ -886,26 +831,22 @@ fn reconcile(
 }
 
 pub(in crate::task) fn pause_restored(tx: &Transaction<'_>, now: i64) -> Result<(), TaskError> {
-    initialize(tx)?;
     pause_all(tx, now, true)
 }
 
 fn pause_all(tx: &Transaction<'_>, now: i64, restored: bool) -> Result<(), TaskError> {
-    tx.execute("UPDATE native_worker_control SET paused=1", [])?;
-    tx.execute("DELETE FROM native_worker_consent", [])?;
+    tx.execute("UPDATE worker_control SET paused=1", [])?;
+    tx.execute("DELETE FROM worker_consent", [])?;
     tx.execute(
-        "UPDATE native_job_handoffs SET state='cancelled',decided=?1 WHERE state='pending'",
+        "UPDATE worker_job_handoffs SET state='cancelled',decided=?1 WHERE state='pending'",
         [now],
     )?;
     if restored {
-        tx.execute(
-            "UPDATE native_workers SET enabled=0 WHERE kind='remote'",
-            [],
-        )?;
+        tx.execute("UPDATE workers SET enabled=0 WHERE kind='remote'", [])?;
     }
     let jobs = tx
         .prepare(&format!(
-            "SELECT {JOB_FIELDS} FROM native_jobs WHERE status IN ('leased','running')"
+            "SELECT {JOB_FIELDS} FROM worker_jobs WHERE status IN ('leased','running')"
         ))?
         .query_map([], job_row)?
         .collect::<Result<Vec<_>, _>>()?;

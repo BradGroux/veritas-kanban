@@ -60,7 +60,7 @@ fn failures_on_both_sides_of_commit_survive_reopen() {
             assert_eq!(observed["prefs"]["dark"], true);
             assert_eq!(observed["shared"]["tasks"][0]["title"], "Accepted");
             assert_eq!(
-                observed["tables"]["preview_pending"]
+                observed["tables"]["pending_mutations"]
                     .as_array()
                     .unwrap()
                     .len(),
@@ -81,7 +81,7 @@ fn failures_on_both_sides_of_commit_survive_reopen() {
             // A successful interactive retry refreshes the session idle limit.
             // Every other column must remain unchanged, including hard expiry.
             let mut expected = observed;
-            let idle = &mut expected["tables"]["preview_sessions"][0][4];
+            let idle = &mut expected["tables"]["sessions"][0][4];
             assert_eq!(*idle, json!(format!("Integer({})", identity::DAY + 2)));
             *idle = json!(format!("Integer({})", identity::DAY + 3));
             assert!(
@@ -148,11 +148,8 @@ fn restore_rechecks_the_base_and_keeps_later_changes() {
     let db = store
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
         .unwrap();
-    assert!(db.execute("DELETE FROM preview_journal", []).is_err());
-    assert!(
-        db.execute("UPDATE preview_journal SET delta='{}'", [])
-            .is_err()
-    );
+    assert!(db.execute("DELETE FROM journal", []).is_err());
+    assert!(db.execute("UPDATE journal SET delta='{}'", []).is_err());
 }
 
 #[test]
@@ -172,32 +169,6 @@ fn exhausted_writer_wait_leaves_no_partial_effect() {
     );
     db.execute_batch("ROLLBACK").unwrap();
     assert_eq!(evidence(&store, actor), before);
-}
-
-#[test]
-fn schema_upgrade_and_marker_commit_together() {
-    let (_dir, store, _, _) = setup();
-    let db = store
-        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
-        .unwrap();
-    db.pragma_update(None, "user_version", 1).unwrap();
-    db.execute_batch(
-        "DELETE FROM preview_record_snapshots; UPDATE preview_workspace SET board='broken'",
-    )
-    .unwrap();
-    assert!(store.preview_workspace().is_err());
-    let version = || {
-        db.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))
-            .unwrap()
-    };
-    assert_eq!(version(), 1);
-    db.execute(
-        "UPDATE preview_workspace SET board=?1",
-        [board("First").to_string()],
-    )
-    .unwrap();
-    store.preview_workspace().unwrap();
-    assert_eq!(version(), VERSION);
 }
 
 #[test]
@@ -410,17 +381,12 @@ fn private_backup_roundtrip_rejects_damage_and_preserves_newer_writes() {
     for key in ["shared", "prefs", "version", "cursor"] {
         assert_eq!(after[key], before[key], "{key}")
     }
-    for table in [
-        "preview_journal",
-        "preview_mutations",
-        "preview_room_messages",
-        "preview_rounds",
-    ] {
+    for table in ["journal", "mutations", "room_messages", "review_rounds"] {
         assert_eq!(after["tables"][table], before["tables"][table], "{table}");
     }
     assert_ne!(
-        after["tables"]["preview_stream"],
-        before["tables"]["preview_stream"]
+        after["tables"]["event_stream"],
+        before["tables"]["event_stream"]
     );
     assert!(backup::restore(&copy, &target, 6).is_err());
     assert_eq!(evidence(&store, owner), recent);

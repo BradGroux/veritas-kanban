@@ -49,7 +49,7 @@ class AuthorizedAccountsTest(unittest.TestCase):
 
     def test_cookie_attributes_and_workspace_namespace(self):
         local = "vk7=" + TOKEN
-        native = "vk7_preview_" + WORKSPACE.replace("-", "") + "=" + TOKEN
+        native = "vk7_" + WORKSPACE + "=" + TOKEN
         validate = ACCOUNTS["check_cookie"]
         self.assertEqual(validate(local + FLAGS, "node", WORKSPACE), local)
         self.assertEqual(validate(native + FLAGS, "native", WORKSPACE), native)

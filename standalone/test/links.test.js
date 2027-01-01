@@ -135,7 +135,7 @@ test("Task relationships survive old clients, retries, rollback, archive and res
   const native = process.env.VERITAS_TEST_NATIVE;
   const sql = new DatabaseSync(join(server.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
   sql.exec("PRAGMA busy_timeout=4000");
-  const table = native ? "preview_workspace" : "board";
+  const table = native ? "workspace" : "board";
   sql.exec(`CREATE TRIGGER rollback_link BEFORE UPDATE ON ${table} BEGIN SELECT RAISE(ABORT,'rollback'); END;`);
   try {
     const failure = await call(await change(1, 2, "remove"), native ? 503 : 500);

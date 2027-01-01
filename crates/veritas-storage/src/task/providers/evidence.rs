@@ -22,13 +22,13 @@ fn verifies(
     let Some(reference) = reference.as_str().filter(|v| v.len() == 64) else {
         return Ok(false);
     };
-    if tx.prepare("SELECT 1 FROM preview_team")?.exists([])? {
+    if tx.prepare("SELECT 1 FROM team")?.exists([])? {
         return Ok(false);
     }
     let mut statement = tx.prepare(
-        "SELECT p.attempt FROM native_provider_attempts p
-         JOIN preview_sessions s ON s.id=p.session AND s.actor=p.actor
-         JOIN preview_accounts a ON a.id=p.actor AND a.credential=s.credential
+        "SELECT p.attempt FROM provider_attempts p
+         JOIN sessions s ON s.id=p.session AND s.actor=p.actor
+         JOIN accounts a ON a.id=p.actor AND a.credential=s.credential
          WHERE s.digest=?1 AND a.role='owner' AND p.task=?2 AND p.status=?3
          AND EXISTS(SELECT 1 FROM json_each(a.prefs,'$.chats') c
                     WHERE c.value->>'id'=p.thread AND c.value->>'task'=p.task
@@ -77,9 +77,9 @@ pub(in crate::task) fn protect(
     let prior = tasks(old);
     let current = tasks(next);
     let mut active = tx.prepare(
-        "SELECT DISTINCT p.task FROM native_provider_attempts p
-         JOIN preview_sessions s ON s.id=p.session AND s.actor=p.actor
-         JOIN preview_accounts a ON a.id=p.actor AND a.credential=s.credential
+        "SELECT DISTINCT p.task FROM provider_attempts p
+         JOIN sessions s ON s.id=p.session AND s.actor=p.actor
+         JOIN accounts a ON a.id=p.actor AND a.credential=s.credential
          WHERE p.status IN ('queued','running') AND p.task IS NOT NULL AND p.deadline>?1
          AND s.expires>?1 AND s.idle>?1 AND a.role IN ('owner','admin','member')",
     )?;

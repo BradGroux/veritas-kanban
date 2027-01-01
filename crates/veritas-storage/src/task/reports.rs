@@ -51,7 +51,7 @@ impl Store {
                 }
             };
             let mut statement = tx.prepare(
-                "SELECT seq,actor,at,task,created,delta,origin FROM preview_journal
+                "SELECT seq,actor,at,task,created,delta,origin FROM journal
                 WHERE (at,seq)<(?1,?2) AND task IN (SELECT value FROM json_each(?3))
                 AND (?4='' OR (CASE WHEN origin IN ('agent','system') THEN origin ELSE actor END)=?4) ORDER BY at DESC,seq DESC LIMIT 26",
             )?;
@@ -72,10 +72,9 @@ impl Store {
             items.truncate(25);
             Ok(json!({"rows":items,"more":more}))
         } else {
-            let revision: i64 =
-                tx.query_row("SELECT revision FROM preview_workspace", [], |r| r.get(0))?;
+            let revision: i64 = tx.query_row("SELECT revision FROM workspace", [], |r| r.get(0))?;
             let mut stmt = tx.prepare(
-                "SELECT task,at,created,delta FROM preview_journal
+                "SELECT task,at,created,delta FROM journal
                 WHERE task IN (SELECT value FROM json_each(?1))
                 AND (json_type(delta,'$.s') IS NOT NULL OR json_type(delta,'$.started') IS NOT NULL)
                 ORDER BY seq",

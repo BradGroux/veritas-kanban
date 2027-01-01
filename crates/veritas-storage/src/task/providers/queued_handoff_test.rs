@@ -42,7 +42,7 @@ fn pending(store: &Store, request: Uuid) -> Option<(String, bool, bool)> {
         .unwrap();
     db.query_row(
         "SELECT p.payload,p.approved,a.executor_attempt IS NULL AND a.executor_session IS NULL
-         FROM native_provider_pending p JOIN native_provider_attempts a USING(request)
+         FROM provider_pending p JOIN provider_attempts a USING(request)
          WHERE p.request=?1",
         [request.to_string()],
         |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),

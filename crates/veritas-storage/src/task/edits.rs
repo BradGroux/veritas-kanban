@@ -82,7 +82,7 @@ impl Restore {
         let denied = TaskError::InvalidInput("Field cannot be restored.");
         let delta: String = db
             .query_row(
-                "SELECT delta FROM preview_journal WHERE seq=?1 AND task=?2 AND created=0",
+                "SELECT delta FROM journal WHERE seq=?1 AND task=?2 AND created=0",
                 params![self.seq, self.task],
                 |r| r.get(0),
             )
@@ -122,7 +122,7 @@ impl Store {
         }
         Ok(tx
             .query_row(
-                "SELECT revision FROM preview_mutations WHERE actor=? AND request=?",
+                "SELECT revision FROM mutations WHERE actor=? AND request=?",
                 params![actor.to_string(), request.to_string()],
                 |r| r.get(0),
             )

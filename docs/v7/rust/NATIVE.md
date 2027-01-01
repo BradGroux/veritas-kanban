@@ -47,6 +47,22 @@ The platform maintainer owns the compiler pin, dependency versions, lockfile and
 
 The workspace uses the [MIT license](../../../LICENSE). Inspect all resolved packages with `cargo metadata --locked --format-version 1`. The lock includes packages offering MIT or Apache-2.0, plus additional or alternative terms including BSD, Unicode, Zlib, Boost and the LLVM exception. In particular, preserve both licenses for matchit and the Unicode terms for unicode-ident. Include bundled SQLite and each selected dependency's actual notices in the distribution review. Do not infer shipped components from the cross-platform lockfile alone.
 
+## Upgrade a workspace
+
+Starting a newer `vk serve` upgrades the workspace. Stop the earlier server first. VERITAS saves the original file as `before-schema-VERSION-ID.sqlite` in the data directory, then applies the missing steps in order. An interrupted upgrade keeps the last completed step. Start the server again to continue. Opening a current workspace changes nothing.
+
+| Message | Next step |
+| --- | --- |
+| An earlier VERITAS saved this workspace | Run `vk serve` once, then repeat the operator command. |
+| A newer VERITAS saved this workspace | Update VERITAS. This version leaves the file unchanged. |
+| The upgrade history doesn't match this release | Open the workspace with the version that last used it, or restore a verified backup. |
+
+Workspaces and archives from pre-release 7.0 builds upgrade the same way. Everyone signs in once more because the session cookie has a new name. The first two builds also recorded no idle expiry, so their saved sessions are removed.
+
+To go back, stop the server and use the earlier `vk` with the saved original or an archive that version made. Work saved after the upgrade isn't in either copy. An earlier version refuses an upgraded workspace and newer archives.
+
+To change the schema, add a numbered file to `crates/veritas-storage/schema` and list it in [schema.rs](../../../crates/veritas-storage/src/schema.rs). Record its checksum in the test. Never edit a released file. The tests upgrade workspaces saved by real builds of every earlier version and stop the upgrade at each point.
+
 ## Compare a task edit in Chrome
 
 [RS02](https://github.com/BradGroux/veritas-kanban/issues/2609) adds the browser app and task API on loopback. Use disposable data only. Pass `--data` to choose the directory. Earlier builds needed a preview flag for the app. That flag is gone, so remove it from saved commands. The [build script](../../../crates/veritas-api/build.rs) embeds the shared browser files with native changes for offline retries, Chat, Pi, Library and accessibility. The [Personal module](PERSONAL-CORE.md) is optional for source builds. The comparison needs local Chrome and the [reference dependencies](../../../standalone/README.md) because it also starts the reference service.
@@ -82,7 +98,7 @@ A native restore advances the revision of an existing board by one, even when it
 
 The audit log separates workspace changes from access decisions. Shared saves record workspace creation, changed settings and Library item IDs in the save transaction. The log omits resource contents, private drafts and preferences. Owners and administrators can filter the history by actor and category. Task history shows the source of a change and the names of the fields it affected.
 
-[RS03](https://github.com/BradGroux/veritas-kanban/issues/2610) reads an existing native board in a single transaction on first preview startup. It stores ordered fields and collection items with workspace and revision indexes. Unchanged records retain their content revision when moved. Schema 2 introduced the record layout. Schema 3 adds account and session history. The newer layout blocks a schema 1 executable from writing an outdated snapshot. Stop the old process and keep an independent copy before testing this upgrade. Restore that copy with the matching old binary to reverse the upgrade. Do not use a frozen snapshot to recover later writes.
+[RS03](https://github.com/BradGroux/veritas-kanban/issues/2610) stores ordered fields and collection items with workspace and revision indexes. Unchanged records retain their content revision when moved. See [workspace upgrades](#upgrade-a-workspace) for schema changes.
 
 The standalone reader accepts only a closed, checkpointed schema 9 copy named `veritas.sqlite` at an absolute path. It refuses journal sidecars. It reads workspace identity, revision and shared board without enrolling accounts or converting data. [Migration](PLAN.md#cutover-and-reversal) remains a separate release requirement.
 
@@ -96,7 +112,7 @@ The Chrome comparison also races a title against an independent date edit, requi
 
 ## Exercise team access on loopback
 
-[RS04](https://github.com/BradGroux/veritas-kanban/issues/2611) supports a separate team in an isolated native directory. Keep the service stopped during enrollment or operator reset. The service and operator commands take an exclusive directory lock. A schema upgrade saves a private SQLite copy before changing existing data. A schema 2 owner keeps their identity and board. They must sign in again because the earlier session has no record of idle expiry.
+[RS04](https://github.com/BradGroux/veritas-kanban/issues/2611) supports a separate team in an isolated native directory. Keep the service stopped during enrollment or operator reset. The service and operator commands take an exclusive directory lock.
 
 ```sh
 export VERITAS_DATA="$(mktemp -d)/studio"
@@ -129,7 +145,7 @@ The older-copy rehearsal uses the current identity and audit record to invalidat
 
 ## Compare board work and collaboration
 
-[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences. Use disposable data. The first preview start upgrades older native copies to schema 7 after saving the original database. Keep the original file with its matching binary. Never downgrade an upgraded file in place.
+[RS05](https://github.com/BradGroux/veritas-kanban/issues/2612) adds task edits, assignments, dependency links, workspace resources, reports, activity, rooms, task threads and inbox preferences. Use disposable data.
 
 The existing browser and typed commands share the same revision, private version and mutation receipts. Board saves preserve omitted fields for older clients. A valid date must exist on the calendar. The task owner and reviewer are workspace members. Neither assignment enrolls a worker. Room messages have their own sequence. Live frames include the latest chat sequence once the first message exists. Session settings store coarse browser and platform labels.
 

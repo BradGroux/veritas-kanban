@@ -282,10 +282,10 @@ export async function nativeWorkerDemand(host, workspace, owner, count, metrics,
     },
     verifyDatabase(db) {
       const rows = [...expected.values()];
-      const receipts = db.prepare('SELECT id,seq,request,attempt,status,result,cents FROM native_jobs ORDER BY seq').all();
+      const receipts = db.prepare('SELECT id,seq,request,attempt,status,result,cents FROM worker_jobs ORDER BY seq').all();
       assert.deepEqual(receipts.map((row) => ({ ...row })), rows.map(({ receipt, submit }) => ({ ...receipt, request: submit.key })));
-      const events = db.prepare('SELECT job,attempt,status,evidence FROM native_job_events ORDER BY seq').all();
-      const attempts = db.prepare('SELECT id,job,generation,deadline,started,finished,status FROM native_job_attempts ORDER BY generation').all();
+      const events = db.prepare('SELECT job,attempt,status,evidence FROM worker_job_events ORDER BY seq').all();
+      const attempts = db.prepare('SELECT id,job,generation,deadline,started,finished,status FROM worker_job_attempts ORDER BY generation').all();
       assert.equal(events.length, rows.reduce((sum, row) => sum + row.events.length, 0));
       assert.equal(attempts.length, rows.reduce((sum, row) => sum + row.attempts.length, 0));
       for (const job of rows) {

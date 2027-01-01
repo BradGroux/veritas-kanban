@@ -47,7 +47,7 @@ impl<'a> ReviewScope<'a> {
         task: i64,
         id: Option<Uuid>,
     ) -> Result<Option<Value>, TaskError> {
-        let encoded=tx.query_row("SELECT data FROM preview_rounds WHERE workspace=?1 AND task=?2 AND (?3 IS NULL OR id=?3) ORDER BY seq DESC LIMIT 1",
+        let encoded=tx.query_row("SELECT data FROM review_rounds WHERE workspace=?1 AND task=?2 AND (?3 IS NULL OR id=?3) ORDER BY seq DESC LIMIT 1",
             params![self.workspace,task,id.map(|id|id.to_string())],|row|row.get::<_,String>(0)).optional()?;
         encoded
             .map(|value| {
@@ -168,7 +168,7 @@ pub(super) fn open(
         return Err(crate::Error::InvalidIdentity.into());
     }
     tx.execute(
-        "INSERT INTO preview_rounds(workspace,task,id,data) VALUES(?1,?2,?3,?4)",
+        "INSERT INTO review_rounds(workspace,task,id,data) VALUES(?1,?2,?3,?4)",
         params![scope.workspace, task, job.to_string(), round.to_string()],
     )?;
     Ok(format!("Review opened for VK-{task}"))

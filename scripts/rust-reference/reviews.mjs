@@ -145,7 +145,7 @@ async function exercise(native) {
     const db = new DatabaseSync(path, { readOnly: true });
     try {
       const rows = db
-        .prepare(native ? 'SELECT * FROM preview_rounds' : 'SELECT * FROM rounds')
+        .prepare(native ? 'SELECT * FROM review_rounds' : 'SELECT * FROM rounds')
         .all();
       assert.equal(rows.length, 2);
       for (const row of rows) assert.ok(validRound(row, new Set(ids)), JSON.parse(row.data).mode);

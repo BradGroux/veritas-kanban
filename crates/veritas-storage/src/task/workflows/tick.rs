@@ -91,7 +91,7 @@ impl Store {
     pub fn workflow_tick(&self, now: i64) -> Result<usize> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let jobs=tx.prepare("SELECT record FROM preview_workflow_runs WHERE held=0 AND json_extract(record,'$.status') IN ('scheduled','armed','wait','approval','dispatching') AND due<=? ORDER BY due,rowid LIMIT 50")?.query_map([now],|row|row.get::<_,String>(0))?.collect::<std::result::Result<Vec<_>,_>>()?;
+        let jobs=tx.prepare("SELECT record FROM workflow_runs WHERE held=0 AND json_extract(record,'$.status') IN ('scheduled','armed','wait','approval','dispatching') AND due<=? ORDER BY due,rowid LIMIT 50")?.query_map([now],|row|row.get::<_,String>(0))?.collect::<std::result::Result<Vec<_>,_>>()?;
         if jobs.is_empty() {
             return Ok(0);
         }
@@ -131,10 +131,10 @@ impl Store {
     ) -> Result<Option<Dispatch>> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let Some(raw)=tx.query_row("SELECT record FROM preview_workflow_runs WHERE held=0 AND json_extract(record,'$.status')='agent' AND NOT EXISTS(SELECT 1 FROM preview_workflow_runs WHERE held=0 AND json_extract(record,'$.status')='dispatching') ORDER BY rowid LIMIT 1",[],|row|row.get::<_,String>(0)).optional()? else{return Ok(None)};
+        let Some(raw)=tx.query_row("SELECT record FROM workflow_runs WHERE held=0 AND json_extract(record,'$.status')='agent' AND NOT EXISTS(SELECT 1 FROM workflow_runs WHERE held=0 AND json_extract(record,'$.status')='dispatching') ORDER BY rowid LIMIT 1",[],|row|row.get::<_,String>(0)).optional()? else{return Ok(None)};
         let mut r = decode_json(&raw)?;
         let board = records::read(&tx)?.unwrap_or(Value::Null);
-        let calls:i64=tx.query_row("SELECT count(*) FROM preview_workflow_runs r,json_each(r.record,'$.events') e WHERE json_extract(e.value,'$.action')='Workspace model request started' AND json_extract(e.value,'$.at')>=?",[now-now.rem_euclid(DAY)],|row|row.get(0))?;
+        let calls:i64=tx.query_row("SELECT count(*) FROM workflow_runs r,json_each(r.record,'$.events') e WHERE json_extract(e.value,'$.action')='Workspace model request started' AND json_extract(e.value,'$.at')>=?",[now-now.rem_euclid(DAY)],|row|row.get(0))?;
         if provider.is_none()
             || provider != r["providerId"].as_str()
             || !permitted(&tx, &r)?
@@ -193,9 +193,7 @@ impl Store {
         {
             return Ok(None);
         }
-        let revision = tx.query_row("SELECT revision FROM preview_workspace", [], |row| {
-            row.get(0)
-        })?;
+        let revision = tx.query_row("SELECT revision FROM workspace", [], |row| row.get(0))?;
         if checked_board != Some(revision)
             && !has_source(&records::read(&tx)?.unwrap_or(Value::Null), &r)
         {

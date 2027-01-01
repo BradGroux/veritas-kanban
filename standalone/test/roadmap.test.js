@@ -205,7 +205,7 @@ for (const personal of [true, false])
         const recovered = new DatabaseSync(join(destination, "veritas-rust.sqlite"), { readOnly: true });
         try {
           assert.ok(recovered.prepare(
-            "SELECT max(at) AS stamp FROM preview_identity_audit WHERE actor='operator' AND action='restore'",
+            "SELECT max(at) AS stamp FROM identity_audit WHERE actor='operator' AND action='restore'",
           ).get().stamp > 0);
         } finally {
           recovered.close();

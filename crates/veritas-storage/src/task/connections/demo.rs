@@ -45,7 +45,7 @@ fn settle(
             "Recording stopped. Check the task and local runner.".to_owned(),
         )
     };
-    tx.execute("UPDATE preview_connection_jobs SET status=?2,result=?3 WHERE id=?1 AND status IN ('running','uncertain')",params![job.to_string(),status,result])?;
+    tx.execute("UPDATE connection_jobs SET status=?2,result=?3 WHERE id=?1 AND status IN ('running','uncertain')",params![job.to_string(),status,result])?;
     Ok(runs::job(tx, grant, job)?.receipt)
 }
 
@@ -65,7 +65,7 @@ pub(super) fn reconcile(
         ));
     }
     let saved = tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM preview_clip_jobs WHERE job=?1 AND task=?2)",
+        "SELECT EXISTS(SELECT 1 FROM clip_jobs WHERE job=?1 AND task=?2)",
         params![
             job.to_string(),
             current.request["fields"]["task"].as_str().ok_or(INVALID)?
@@ -161,12 +161,12 @@ impl Store {
                 {
                     if changed {
                         write.execute(
-                            "INSERT INTO preview_clip_history VALUES(?1,'save',?2,?3,?4)",
+                            "INSERT INTO clip_history VALUES(?1,'save',?2,?3,?4)",
                             params![identity.id.to_string(), task, id, now],
                         )?;
                     }
                     write.execute(
-                        "INSERT INTO preview_clip_jobs VALUES(?1,?2,?3)",
+                        "INSERT INTO clip_jobs VALUES(?1,?2,?3)",
                         params![job.to_string(), task, id],
                     )?;
                     write.commit()?;

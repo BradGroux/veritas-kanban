@@ -277,10 +277,11 @@ fn cancellation_is_fenced_to_the_same_session_queue_and_attempt() {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
         .unwrap();
     db.execute(
-        "INSERT INTO preview_sessions SELECT 'fictional-other-hash',?1,actor,credential,idle,expires,client
-         FROM preview_sessions WHERE digest=?2",
+        "INSERT INTO sessions SELECT 'fictional-other-hash',?1,actor,credential,idle,expires,client
+         FROM sessions WHERE digest=?2",
         params![Uuid::new_v4().to_string(), HASH],
-    ).unwrap();
+    )
+    .unwrap();
     let other = Access {
         hash: "fictional-other-hash",
         ..fixture.access()
@@ -377,7 +378,7 @@ fn concurrent_linked_attempts_hold_the_task_once_and_recheck_its_identity() {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
         .unwrap();
     db.execute(
-        "UPDATE preview_accounts SET prefs=json_remove(prefs,'$.chats') WHERE id=?1",
+        "UPDATE accounts SET prefs=json_remove(prefs,'$.chats') WHERE id=?1",
         [fixture.actor.to_string()],
     )
     .unwrap();
@@ -445,9 +446,10 @@ fn rex_launch_outcome_survives_temporary_task_inaccessibility() {
     // Move the bound chat out of view while the launcher is outside SQLite.
     let set_chat_archived = |archived: bool| {
         db.execute(
-            "UPDATE preview_accounts SET prefs=json_set(prefs,'$.chats[0].archived',json(?1)) WHERE id=?2",
+            "UPDATE accounts SET prefs=json_set(prefs,'$.chats[0].archived',json(?1)) WHERE id=?2",
             params![archived.to_string(), fixture.actor.to_string()],
-        ).unwrap();
+        )
+        .unwrap();
     };
 
     let first = browser(RexOperation::Reserve).unwrap().reservation.unwrap();
@@ -506,16 +508,16 @@ fn managed_budget_is_shared_by_members_and_demotion_fences_completion() {
         .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
         .unwrap();
     db.execute(
-        "INSERT INTO preview_team(singleton,host,name,username,owner) VALUES (1,'fixture.test.ts.net','Team','operator',?1)",
+        "INSERT INTO team(singleton,host,name,username,owner) VALUES (1,'fixture.test.ts.net','Team','operator',?1)",
         [owner.actor.to_string()],
     ).unwrap();
     db.execute(
-        "INSERT INTO preview_accounts(slot,id,username,name,role,prefs) VALUES (1,?1,'member','Fixture Member','member',?2)",
+        "INSERT INTO accounts(slot,id,username,name,role,prefs) VALUES (1,?1,'member','Fixture Member','member',?2)",
         params![member.to_string(), DEFAULT_PREFS],
     ).unwrap();
     db.execute(
-        "INSERT INTO preview_sessions SELECT 'fictional-member-hash',?1,?2,1,idle,expires,client
-         FROM preview_sessions WHERE digest=?3",
+        "INSERT INTO sessions SELECT 'fictional-member-hash',?1,?2,1,idle,expires,client
+         FROM sessions WHERE digest=?3",
         params![Uuid::new_v4().to_string(), member.to_string(), HASH],
     )
     .unwrap();
@@ -547,7 +549,7 @@ fn managed_budget_is_shared_by_members_and_demotion_fences_completion() {
             .1
     );
     db.execute(
-        "UPDATE preview_accounts SET role='viewer' WHERE id=?1",
+        "UPDATE accounts SET role='viewer' WHERE id=?1",
         [member.actor.to_string()],
     )
     .unwrap();

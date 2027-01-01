@@ -12,10 +12,10 @@ pub(super) struct Scope {
 
 impl Scope {
     pub fn read(db: &Connection, users: &[Actor]) -> Result<Self, TaskError> {
-        let workspace = db.query_row("SELECT id FROM preview_workspace", [], |r| r.get(0))?;
+        let workspace = db.query_row("SELECT id FROM workspace", [], |r| r.get(0))?;
         let directory = users.iter().map(|a| json!(a)).collect();
         let discussed = db
-            .prepare("SELECT DISTINCT task FROM preview_room_messages WHERE task IS NOT NULL")?
+            .prepare("SELECT DISTINCT task FROM room_messages WHERE task IS NOT NULL")?
             .query_map([], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
         Ok(Self {
@@ -141,7 +141,11 @@ impl Store {
             .filter(|a| a.id == actor)
             .ok_or(TaskError::Unauthenticated)?;
         let scope = Scope::read(&tx, &identity::accounts(&tx)?)?;
-        let (revision,version)=tx.query_row("SELECT revision,version FROM preview_workspace CROSS JOIN preview_accounts WHERE preview_accounts.id=?1",[actor.to_string()],|r|Ok((r.get(0)?,r.get(1)?)))?;
+        let (revision, version) = tx.query_row(
+            "SELECT revision,version FROM workspace CROSS JOIN accounts WHERE accounts.id=?1",
+            [actor.to_string()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
         let board = records::read(&tx)?.ok_or(TaskError::Missing("Task unavailable."))?;
         Ok(planning::preview(
             &board,

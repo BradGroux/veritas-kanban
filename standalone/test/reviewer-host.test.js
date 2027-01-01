@@ -27,7 +27,7 @@ test('two independent local clients pull only their invitation and resume after 
   const local = new DatabaseSync(join(s.dir, process.env.VERITAS_TEST_NATIVE ? 'veritas-rust.sqlite' : 'veritas.sqlite'), { readOnly: true });
   let workspace;
   try {
-    workspace = local.prepare(process.env.VERITAS_TEST_NATIVE ? 'SELECT id FROM preview_workspace' : 'SELECT id FROM installation').get().id;
+    workspace = local.prepare(process.env.VERITAS_TEST_NATIVE ? 'SELECT id FROM workspace' : 'SELECT id FROM installation').get().id;
   } finally {
     local.close();
   }
@@ -360,7 +360,7 @@ test('two independent local clients pull only their invitation and resume after 
       'Estimate unknown', 'Estimate 7 cents','Reported cost 0 cents','Reported cost unknown', first.attempt,second.attempt,first.revision])assert.ok(evidence.includes(value),value);
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
   const db = new DatabaseSync(join(s.dir, process.env.VERITAS_TEST_NATIVE ? 'veritas-rust.sqlite' : 'private-reviews.sqlite'), { readOnly: true });
-  const row = db.prepare(process.env.VERITAS_TEST_NATIVE ? 'SELECT * FROM preview_rounds WHERE id=?' : 'SELECT * FROM rounds WHERE id=?').get(round);
+  const row = db.prepare(process.env.VERITAS_TEST_NATIVE ? 'SELECT * FROM review_rounds WHERE id=?' : 'SELECT * FROM rounds WHERE id=?').get(round);
   db.close();
   const people = new Set((await human('state')).accounts.map((p) => p.id));
   assert.ok(validRound(row, people));
