@@ -494,7 +494,7 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
         .to_owned();
     let digest = auth::digest(&key);
     let monitor = matches!(doc["command"].as_str(), Some("submit" | "event"));
-    let value = tokio::task::spawn_blocking(move || {
+    let mut response = tokio::task::spawn_blocking(move || {
         let mut codes = preview.connections.0.lock().map_err(|_| UNAVAILABLE)?;
         let at = now();
         let code = codes
@@ -505,19 +505,34 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
         if let Some(command @ ("attachment" | "attachment.link" | "attachment.download")) =
             doc["command"].as_str()
         {
-            return files::caller(&preview, code, &doc, command, at);
+            return files::caller(&preview, code, &doc, command, at)
+                .map(|value| Json(value).into_response());
         }
         let identity = code.identity.clone();
         drop(codes);
-        preview
+        let event = doc["command"] == "event";
+        match preview
             .store
             .preview_connection_call(&identity, doc, &key, at)
-            .map_err(ApiError::from)
+        {
+            Ok(value) => Ok(Json(value).into_response()),
+            // Registered event senders need the field names to correct a rejected
+            // mapping. Never relay submitted values or unrelated board errors.
+            Err(TaskError::Board(400, message))
+                if event && message.ends_with(" Correct the fields and resend.") =>
+            {
+                Ok((StatusCode::BAD_REQUEST, Json(json!({"error":message}))).into_response())
+            }
+            Err(TaskError::Board(413, _)) if event => Err(ApiError(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "Reduce the event to 64 KiB.",
+            )),
+            Err(other) => Err(other.into()),
+        }
     })
     .await
     .map_err(|_| UNAVAILABLE)??;
-    let mut response = Json(value).into_response();
-    if monitor {
+    if monitor && response.status().is_success() {
         response.headers_mut().insert(
             header::LINK,
             axum::http::HeaderValue::from_static(
