@@ -179,6 +179,7 @@
         }
         history.replaceState(
           {
+            ...history.state,
             vkActivity: session.workspace,
             user: session.accounts[me].id,
             actor: selection.actor,

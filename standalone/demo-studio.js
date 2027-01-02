@@ -115,7 +115,7 @@ export async function studio(browser, player, parent = homedir(), manifest, reco
   });
   page.on('close', () => controller?.abort());
   await page.exposeBinding('demoStudio', async ({ frame }, action, data) => {
-    if (frame !== page.mainFrame() || page.url() !== origin + '/?personal')
+    if (frame !== page.mainFrame() || page.url().split('#')[0] !== origin + '/?personal')
       throw Error('Open the local planner.');
     if (action === 'drafts')
       return ((await shelf?.list()) ?? []).filter((item) => item.id !== recoveryId);

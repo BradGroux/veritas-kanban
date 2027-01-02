@@ -325,6 +325,7 @@ impl Browser {
                 )
                 .await?;
         }
+        // The app writes its current screen after the #. Everything before it must match.
         let location = browser.target_url.clone();
         let nav = browser
             .command("Page.navigate", json!({"url":location}), true)
@@ -338,7 +339,7 @@ impl Browser {
                 .command(
                     "Runtime.evaluate",
                     json!({
-                        "expression":"[location.href, document.readyState]","returnByValue":true
+                        "expression":"[location.href.split('#')[0], document.readyState]","returnByValue":true
                     }),
                     true,
                 )

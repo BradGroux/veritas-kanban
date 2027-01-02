@@ -85,9 +85,9 @@ function drawerSummary(t) {
     return taskResponsibilities(t, "drawer");
   return `<div class="wrap task-summary"><span class="grow ${blocked ? "danger" : "muted"}">${esc(taskStep(t))}</span>${workflow.stop(t) ? (taskSection === "Workflow" ? "" : btn("section:Workflow", "Workflow", "", "border")) : blocked ? btn("unblock", "Resolve", "Check", "border") : ""}${dueLabel(t)}</div>${taskResponsibilities(t, "drawer")}`;
 }
-function switchSection(name, fromLink = false) {
+function switchSection(name) {
   if (db.boardOnly && (name === "Run" || name === "Git")) {
-    switchSection("Overview", fromLink);
+    switchSection("Overview");
     return toast(name + " is hidden in Board only. Change your mode in Settings to open it.");
   }
   if (name === "Chat") {
@@ -98,7 +98,6 @@ function switchSection(name, fromLink = false) {
     if (trigger?.closest(".task-tools")) chatTrigger = trigger;
     return;
   }
-  if (!fromLink) clearTaskLink();
   taskSection = name;
   render();
   app.querySelector(".task-tools [aria-current]")?.focus();
@@ -230,7 +229,7 @@ function openTaskLink() {
       (String(t.id) === target.replace(/^VK-/i, "") || t.legacyId === target) &&
       activeProject(t.p),
   );
-  if (!item) return toast("This task is unavailable in this workspace.");
+  if (!item) return unavailableAddress("This task is unavailable in this workspace. It may have been removed, or the link may belong to another workspace.");
   const targetParams = key ? new URLSearchParams(params) : query;
   const tab = (
     targetParams.get("tab") ||
@@ -241,12 +240,12 @@ function openTaskLink() {
   ).toLowerCase();
   p = item.p;
   loadProjectView(p);
-  go("project", view, filter, true);
+  go("project", view, filter);
   openTask(item.id);
   // 6.4 timeline identifiers belong to the archived source. Never match them
   // against a new attempt with the same ID.
   if (targetParams.has("event") || (tab === "timeline" && targetParams.has("attempt"))) {
-    switchSection("History", true);
+    switchSection("History");
     return toast("Showing current history. Check your 6.4 backup for the original entry.");
   }
   if (Object.hasOwn(taskSections, tab)) {
@@ -260,7 +259,6 @@ function openTaskLink() {
     }
     switchSection(
       tab === "workflow" && item.procedure ? "Workflow" : taskSections[tab],
-      true,
     );
     if (tab === "history" && targetParams.has("note")) {
       const entry = [...app.querySelectorAll("vk-notes [data-note-id]")].find(
@@ -534,16 +532,6 @@ function downloadSource(file) {
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
-}
-
-function clearTaskLink() {
-  const url = new URL(location.href);
-  if (/^#\/?tasks?[\/=]/i.test(url.hash)) url.hash = "";
-  if (url.searchParams.has("task") || url.searchParams.has("taskId")) {
-    for (const key of ["task", "taskId", "tab", "mode", "check", "decision", "proof", "attempt", "event"]) url.searchParams.delete(key);
-    if (url.search === "?personal=") url.search = "?personal";
-  }
-  if (location.href !== url.href) history.replaceState(history.state, "", url);
 }
 
 // Build the same review text for the current view and the last saved revision.

@@ -619,7 +619,7 @@ async function refresh(savedControl) {
     (wasVisible && task().bin === "archive"))) {
     page = "project";
     loadProjectView(p);
-    clearTaskLink();
+    replaceAddress();
   }
   if (page === "project" && p < 0) page = "archive";
   const policySelection = document.querySelector("vk-policy")?.selection();

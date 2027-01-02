@@ -2,7 +2,7 @@ function (origin, control, expected, position, approved) {
   const normalized = (text) => (text ?? '').trim().replace(/\s+/g, ' ');
   const visible = (element) => element.checkVisibility({visibilityProperty: true, opacityProperty: true})
     && element.getClientRects().length > 0 && !element.closest('[inert],[aria-hidden=true]');
-  if (location.href !== origin) return {blocked: true};
+  if (location.href.split('#')[0] !== origin) return {blocked: true};
   const all = (selector, target = document) => [...target.querySelectorAll(selector)].filter(visible);
   const label = (element) => {
     const labelled = element.getAttribute('aria-labelledby')?.split(/\s+/)

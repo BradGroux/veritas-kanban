@@ -172,6 +172,14 @@ flowchart TD
   F --> G[Check links and reassign work]
 ```
 
+## Go back, reload or share a screen
+
+Every page, project view and task has its own address. Use your browser's Back and Forward buttons to move between them. VERITAS returns to where you were on the page. Sections of one task share its place in the history, so Back leaves the task.
+
+Back also closes an open form first. Your text stays in **My work → Drafts**.
+
+Reload or bookmark any screen, or send its address to someone in the same workspace. They sign in first if they need to. If the item was removed, archived or belongs to another workspace, the page says it isn't available.
+
 ## Open a task from an earlier link
 
 Open the correct workspace first. In a browser, use `/task/task_issue_1?tab=attachments` or `/tasks/task_issue_1?tab=attachments` on that server. On [Mac](../../mac/README.md#open-a-task-link-from-64), paste the original `veritas://task/…` link into **File → Open Task Link**. Check the board name before opening a numeric ID. Separate boards can use the same number.
