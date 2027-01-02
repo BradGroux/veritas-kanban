@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { start, signup, synced, launch, credentials } from './support.js';
+import { saveKey, start, signup, synced, launch, credentials } from './support.js';
 import * as current from '../store.js';
 const version = 'b451d3025031ecdeec40b4167a4617c3797cf61a';
 const native = process.env.VERITAS_TEST_NATIVE;
@@ -76,7 +76,7 @@ try {
         }))
           await reader.fill('[name=' + key + ']', val);
         await reader.click('.gate .primary');
-        await reader.click('text=I saved my key');
+        await saveKey(reader);
         await reader.waitForSelector('header');
         const id = await reader.evaluate(() => db.accounts[me].id);
         await p.evaluate((id) => api('role', { id, role: 'viewer' }), id);

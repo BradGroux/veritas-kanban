@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { WebSocket } from "ws";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
-import { readPrivateFixture, credentials, signup, start, synced } from "./support.js";
+import { saveKey, readPrivateFixture, credentials, signup, start, synced } from "./support.js";
 
 function temporary(t) {
   const path = mkdtempSync(join(tmpdir(), "vk7-access-"));
@@ -315,7 +315,7 @@ test("Open browsers receive assignments and lose access after removal or passwor
     for (const [k, v] of Object.entries(fields))
       await page.fill("[name=" + k + "]", v);
     await page.click(".gate .primary");
-    if (fields.code) await page.click("text=I saved my key");
+    if (fields.code) await saveKey(page);
     await page.waitForSelector("header");
     await page.waitForFunction(() => live?.readyState === 1);
     await synced(page);

@@ -1,7 +1,7 @@
 import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { start, signup, synced } from "./support.js";
+import { saveKey, start, signup, synced } from "./support.js";
 for (const width of [390, 1710])
   test("Workspace and project journeys at " + width, async (t) => {
     const server = await start();
@@ -245,7 +245,7 @@ test("Inline type editing, ordering, highlight, switches and offline recovery", 
   await page.click(".gate .primary");
   await page.waitForSelector(".gate code");
   assert.notEqual(await page.innerText(".gate code"), key);
-  await page.click(".gate .primary");
+  await saveKey(page);
   await page.waitForSelector("header");
   assert.deepEqual(
     await page.evaluate(() => [

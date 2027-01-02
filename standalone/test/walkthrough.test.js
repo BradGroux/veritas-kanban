@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { webkit } from "playwright";
 import assert from "node:assert/strict";
-import { start, launch, signup, synced, credentials } from "./support.js";
+import { saveKey, start, launch, signup, synced, credentials } from "./support.js";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
@@ -378,7 +378,7 @@ async function walkthrough(t, engine) {
   }))
     await reviewer.fill("[name=" + k + "]", v);
   await reviewer.click(".primary");
-  await reviewer.click("text=I saved my key");
+  await saveKey(reviewer);
   await reviewer.waitForSelector("header");
   await reload(user);
   await click(user, "pr:0");
@@ -590,7 +590,7 @@ async function walkthrough(t, engine) {
     }))
       await owner.fill("[name=" + field + "]", value);
     await owner.click(".gate .primary");
-    await owner.click("text=I saved my key");
+    await saveKey(owner);
     await owner.waitForSelector("header");
     await click(owner, "open:3");
     const history = owner.locator("article details");

@@ -6,7 +6,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { WebSocket } from "ws";
 import { attachLive } from "../live.js";
-import { submitLogin, credentials, launch, signup, start, synced } from "./support.js";
+import { saveKey, submitLogin, credentials, launch, signup, start, synced } from "./support.js";
 
 test(
   "Only current members receive presence and expired heartbeats leave no editing state",
@@ -144,7 +144,7 @@ test(
     }))
       await b.fill("[name=" + key + "]", value);
     await b.click(".gate .primary");
-    await b.click("text=I saved my key");
+    await saveKey(b);
     await b.waitForSelector("header");
     await synced(b);
     await a.waitForFunction(() => db.accounts.length === 2);

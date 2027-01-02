@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { planTasks } from "../public/reconcile.js";
-import { signup, start, synced } from "./support.js";
+import { saveKey, signup, start, synced } from "./support.js";
 
 function scenario() {
   const base = {
@@ -353,7 +353,7 @@ test("Revoking membership during offline conflict review clears protected work o
     confirm: credentials.password, code,
   })) await editor.fill("[name=" + key + "]", value);
   await editor.click(".gate .primary");
-  await editor.click("text=I saved my key");
+  await saveKey(editor);
   await editor.click('[data-a="open:1"]');
   await synced(editor);
   const actor = await editor.evaluate(() => db.accounts[me].id);

@@ -39,6 +39,8 @@ Browser sessions authorize live updates. An expired or revoked session stops rec
 
 ## Recover or disable access
 
+Your recovery key appears once, after you create a workspace, join one or reset your password. Choose **Copy key** or **Download key**. The downloaded file names the workspace address and your username. Then choose **I saved my key** and type the last 4 characters from your copy. **Show my key again** takes you back until you finish. VERITAS doesn’t keep the key in the browser.
+
 Use **Forgot password** with the recovery key and store its replacement. The owner can remove a member in **People**. Previous authorship remains. A removed identity cannot rejoin with the old credentials. For a lost owner key, see [native operator reset](v7/rust/CLI.md#move-an-existing-script).
 
 ## Remove old sign-in settings

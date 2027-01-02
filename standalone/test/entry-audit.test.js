@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { start, launch, credentials, synced } from './support.js';
+import { saveKey, start, launch, credentials, synced } from './support.js';
 for (const dark of [false, true])
   test('Disposable onboarding and SOP errors dark=' + dark, async (t) => {
     const s = await start();
@@ -24,7 +24,7 @@ for (const dark of [false, true])
     await fill({ confirm: credentials.password });
     await p.click('.gate .primary');
     assert.ok((await p.innerText('.gate code')).length > 10);
-    await p.click('.gate .primary');
+    await saveKey(p);
     await p.waitForSelector('header');
     await synced(p);
     await p.context().clearCookies();
