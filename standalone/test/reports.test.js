@@ -70,6 +70,15 @@ for (const { personal, midnight } of [
         go("mine");
       });
       await synced(page);
+      if (!personal)
+        assert.equal(
+          await page.locator('aside [data-a="go:reports"]').innerText(),
+          "Reports",
+        );
+      assert.equal(
+        await page.locator("[data-a=myReports]").innerText(),
+        "My trends",
+      );
       await page.locator("[data-a=myReports]").press("Enter");
       const panel = page.locator("vk-trends");
       await panel.locator("table").waitFor();

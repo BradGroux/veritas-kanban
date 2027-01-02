@@ -140,13 +140,16 @@ test("An agent token works in one project under its own name", { skip: !native }
   await chmod(atlas, 0o600);
 
   await page.goto(host.url + "/#task/" + task);
+  await page.waitForFunction(() => page === "task");
   await page.reload();
   await page.waitForSelector("header");
   await synced(page);
   assert.equal(await page.evaluate((id) => db.notices?.find((n) => n.task === id)?.agent, task), "Atlas");
-  await page.click("[data-a=bell]");
+  await page.waitForFunction(() => page === "task");
+  await page.click('aside [data-a="go:inbox"]');
   await page.getByText(/Mentioned you · Atlas/).waitFor();
-  await page.keyboard.press("Escape");
+  await page.goBack();
+  await page.waitForFunction(() => page === "task");
   const activity = await page.evaluate(() => api("activity", {}));
   assert.equal(activity.rows[0].agent, "Atlas");
   const room = await page.evaluate(async (task) =>
@@ -188,6 +191,8 @@ test("An agent token works in one project under its own name", { skip: !native }
   assert.equal(stale.structuredContent.error.code, "newer_comments");
   assert.match(stale.content[0].text, /Use the new price/);
   assert(Number.isInteger(sent.structuredContent.comment));
+  // Chat folds Properties away at this width. They are one click back.
+  await page.getByRole("button", { name: "Properties", exact: true }).click();
   await page.getByRole("button", { name: "Stop asking Atlas" }).click();
   await page.getByText("Working on this").waitFor({ state: "detached" });
 

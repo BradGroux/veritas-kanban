@@ -2642,8 +2642,10 @@ dialog.alert-panel { background:var(--paper); color:var(--ink); border:1px solid
 .alert-row { display:flex; align-items:center; gap:var(--space-8); border-bottom:1px solid var(--line) }
 .alert-row .task-alert { flex:1; min-width:0; border:0; overflow-wrap:anywhere; text-align:left; white-space:normal }
 .alert-row > .icon { color:var(--sub); flex:none }
-header:has(.bell) .back { min-width:0; max-width:40% }
-header:has(.bell) .back .wide { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+@media(max-width:1000px) {
+  header:has(.bell) .back { min-width:0; max-width:40% }
+  header:has(.bell) .back .wide { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+}
 @media(max-width:430px) {
   header:has(.bell) { gap:2px; padding-inline:var(--space-8) }
   header:has(.bell) .icon { width:32px }
