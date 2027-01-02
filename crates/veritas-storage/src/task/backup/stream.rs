@@ -6,7 +6,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use rusqlite::types::{Value as Sql, ValueRef};
 use std::io::{BufRead, BufReader, Write};
 
-pub(super) const FORMAT: &str = "veritas-native-7.2";
+pub(super) const FORMAT: &str = "veritas-native-7.3";
+// Archives before 7.3 have no retention choice or used requests.
+const SEVEN_TWO: &str = "veritas-native-7.2";
+const SEVEN_TABLES: usize = 31;
 // Archives through this format use the table names of pre-release builds.
 const SEVEN_ONE: &str = "veritas-native-7.1";
 const SIX: &str = "veritas-native-6.1";
@@ -47,6 +50,8 @@ const TABLES: &[&str] = &[
     "connection_grants",
     "connection_jobs",
     "provider_transfers",
+    "used_requests",
+    "retention",
 ];
 const OMIT: &[&str] = &[
     "veritas_storage",
@@ -57,6 +62,7 @@ const OMIT: &[&str] = &[
     "admissions",
     "agent_tokens",
     "pending_mutations",
+    "receipt_marks",
     "worker_control",
     "worker_consent",
     "worker_coding",
@@ -86,7 +92,7 @@ fn projections(table: &str) -> &'static str {
 }
 
 fn label<'a>(format: &str, table: &'a str) -> &'a str {
-    if format == FORMAT {
+    if format == FORMAT || format == SEVEN_TWO {
         table
     } else {
         former(table)
@@ -195,8 +201,10 @@ pub(super) fn load(db: &Connection, file: File) -> Result<(String, &'static str)
         (SIX, &TABLES[..SIX_TABLES])
     } else if head == json!([FORMAT, TABLES.len()]) {
         (FORMAT, TABLES)
-    } else if head == json!([SEVEN_ONE, TABLES.len()]) {
-        (SEVEN_ONE, TABLES)
+    } else if head == json!([SEVEN_TWO, SEVEN_TABLES]) {
+        (SEVEN_TWO, &TABLES[..SEVEN_TABLES])
+    } else if head == json!([SEVEN_ONE, SEVEN_TABLES]) {
+        (SEVEN_ONE, &TABLES[..SEVEN_TABLES])
     } else {
         return Err(INVALID);
     };
@@ -279,7 +287,8 @@ fn prior_archive_preserves_identity_and_reports_original_format() {
     for (format, count) in [
         (PRIOR, PRIOR_TABLES),
         (SIX, SIX_TABLES),
-        (SEVEN_ONE, TABLES.len()),
+        (SEVEN_ONE, SEVEN_TABLES),
+        (SEVEN_TWO, SEVEN_TABLES),
     ] {
         let file = tempfile::NamedTempFile::new().unwrap();
         let expected = write_format(&db, file.as_file(), format, &TABLES[..count]).unwrap();

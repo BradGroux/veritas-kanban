@@ -163,6 +163,7 @@ pub(super) fn reservation_receipt(
         )
         .optional()?;
     let Some((id, old)) = existing else {
+        crate::task::retention::reject_used(tx, &grant.to_string(), key)?;
         return Ok(None);
     };
     if old != fingerprint.as_slice() {

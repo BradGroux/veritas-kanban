@@ -229,6 +229,14 @@ impl Store {
                 row.get(0)
             })?;
             position = cursor_position(cursor, &prefix, tail)?;
+            let expired: i64 = tx.query_row(
+                "SELECT coalesce(max(journal),0) FROM retention",
+                [],
+                |row| row.get(0),
+            )?;
+            if position < expired {
+                return Err(FeedError::ExpiredCursor);
+            }
         }
         if let Some(since) = query.since.as_ref() {
             // A timestamp locates the first qualifying sequence. All later

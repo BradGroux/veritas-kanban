@@ -188,6 +188,7 @@ pub(super) fn owner(
         }
         return Ok(json!({"job":current.receipt}));
     }
+    crate::task::retention::reject_used(tx, &grant_id, &key.to_string())?;
 
     let confirmation = &input["_workerConfirmation"];
     let until = confirmation["expires"]

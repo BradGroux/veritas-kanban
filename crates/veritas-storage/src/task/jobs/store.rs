@@ -537,6 +537,7 @@ impl Store {
                 if previous != expected { return Err(TaskError::MutationUsed); }
                 return Ok(fetch(tx, Uuid::parse_str(&id).map_err(|_| UNAVAILABLE)?)?.receipt);
             }
+            crate::task::retention::reject_used(tx, &owner.actor.to_string(), &key.to_string())?;
             if paused(tx)? { return Err(PAUSED); }
             if !worker_exists(tx, request.worker, workspace)? { return Err(INVALID_WORKER); }
             let dest = destination(records::read(tx)?.as_ref(), &request).ok_or(CONFIRM)?;
