@@ -28,7 +28,7 @@ sha2.workspace = true
 libc.workspace = true
 tempfile.workspace = true
 rusqlite.workspace = true
-tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 rustix = { version = "1", features = ["process", "fs"] }
