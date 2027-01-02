@@ -158,6 +158,47 @@ function boardCard(t) {
       : "";
   return `<button type="button" draggable="${!cannotEditBoard()}" data-a="open:${t.id}" class="card" ${cannotEditBoard() ? "" : 'aria-keyshortcuts="F2 [ ] D Alt+ArrowLeft Alt+ArrowRight"'}><span class="bar">${type}<small>VK-${t.id}</small></span><strong>${esc(t.title)}</strong>${priorityLabel(t)}${next}${taskResponsibilities(t, "card")}${holderLine(t)}${meta(t, db.boardDefaults)}</button>`;
 }
+// Each project keeps its sideways position while the board is drawn again.
+const boardLeft = new Map();
+const boardSize = new ResizeObserver(() => boardColumns());
+function boardColumns(restore) {
+  const board = app.querySelector(".board");
+  if (!board) return;
+  if (restore) {
+    boardSize.disconnect();
+    boardSize.observe(board);
+    board.scrollLeft = boardLeft.get(p) ?? 0;
+  }
+  const more = app.querySelector(".board-more");
+  const box = board.getBoundingClientRect();
+  const out = [[], []];
+  if (board.scrollWidth > board.clientWidth + 1)
+    for (const column of board.querySelectorAll(".column")) {
+      const at = column.getBoundingClientRect();
+      const name = stages[column.dataset.stage];
+      if (at.left < box.left - 8) out[0].push(name);
+      else if (at.right > box.right + 8) out[1].push(name);
+    }
+  more.hidden = !out.flat().length;
+  more.querySelectorAll("button").forEach((button, i) => {
+    button.hidden = !out[i].length;
+    const names = out[i].join(", ");
+    button.setAttribute("aria-label", "Show " + names);
+    button.innerHTML = i ? esc(names) + I("ChevronRight") : I("ChevronLeft") + esc(names);
+  });
+}
+document.addEventListener("scroll", ({ target }) => {
+  if (!target.matches?.(".board")) return;
+  boardLeft.set(p, target.scrollLeft);
+  boardColumns();
+}, { capture: true, passive: true });
+function scrollBoard(direction) {
+  const board = app.querySelector(".board");
+  board?.scrollBy({
+    left: direction * board.clientWidth * 0.75,
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  });
+}
 function stageColumns(ts) {
   const pref = projectPrefs(),
     chosen = pref.stage ?? -1;
@@ -179,7 +220,7 @@ function stageColumns(ts) {
     : filter > 0 || projectPrefs().tasks
       ? `<div class="wrap">No tasks match these filters.${btn("clearOwner", "Clear filter", "", "blue")}</div>`
       : empty("No tasks on this board yet.");
-  return `${message}<nav class="stage-picker" aria-label="Show stage">${controls}</nav><div class="board${compactCards() ? " compact" : ""}">${columns}</div>`;
+  return `${message}<nav class="stage-picker" aria-label="Show stage">${controls}</nav><nav class="board-more" aria-label="More columns" hidden><button type="button" data-a="boardScroll:-1"></button><button type="button" data-a="boardScroll:1"></button></nav><div class="board${compactCards() ? " compact" : ""}">${columns}</div>`;
 }
 // One line at the top of a column. The text stays in this tab until it is added
 // or cancelled, including across a redraw, another page or a reload.

@@ -331,6 +331,7 @@ function render() {
         el.disabled = true;
   }
   if (chatOpen && chatScope >= 0 && !activeProject(chatScope)) closeChat();
+  boardColumns(true);
   noteAddress();
   syncTaskPanels();
   boardSafety.update();
@@ -2466,6 +2467,8 @@ function action(str) {
       save();
       return go("project", 0);
     case "browseTemplates":
+    case "boardScroll":
+      return scrollBoard(n);
     case "quickAdd":
       return openQuickAdd(n);
     case "quickAddForm":
@@ -3458,6 +3461,13 @@ document.addEventListener("dragstart", (e) => {
 });
 document.addEventListener("dragover", (e) => {
   let c = e.target.closest(".column");
+  const board = drag && e.target.closest(".board");
+  if (board) {
+    // Near an edge, bring the next column into view. The event repeats while the pointer rests.
+    const { left, right } = board.getBoundingClientRect();
+    if (e.clientX > right - 56) board.scrollLeft += 24;
+    else if (e.clientX < left + 56) board.scrollLeft -= 24;
+  }
   if (c && drag) {
     e.preventDefault();
     c.classList.add("over");

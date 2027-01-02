@@ -411,11 +411,34 @@ header button.back {
   background-color: transparent;
   padding-left: 0;
 }
+/* Columns keep a readable width in one row. The board scrolls when they don't fit.
+   The padding leaves room for focus outlines inside the scrolling area. */
 .board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(14rem, 1fr));
   gap: var(--space-16);
   align-items: start;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  margin: -4px;
+  padding: 4px;
+}
+.board-more {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-bottom: var(--space-8);
+}
+.board-more[hidden],
+.board-more [hidden] {
+  display: none;
+}
+.board-more button {
+  color: var(--sub);
+  min-height: 32px;
+}
+.board-more button:last-child {
+  margin-left: auto;
 }
 .board.is-dragging {
   align-items: stretch;
@@ -1014,14 +1037,12 @@ button.lesson {
   line-height: 1.5;
 }
 
-@container (width < 60rem) {
-  .board {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @container (width < 29rem) {
   .board {
     grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+    margin: 0;
+    padding: 0;
   }
 }
 .preferences .stack > button {
