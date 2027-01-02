@@ -21,7 +21,7 @@ tempfile = "3"
 serde_json = { version = "1", features = ["preserve_order"] }
 serde = {version = "1", features = ["derive"]}
 uuid = {version = "1", features = ["v4", "serde"]}
-argon2 = "0.5"
+argon2 = "0.6"
 sha2 = "0.10"
 hmac = "0.12"
 regex = "1"
