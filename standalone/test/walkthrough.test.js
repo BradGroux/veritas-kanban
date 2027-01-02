@@ -362,7 +362,7 @@ async function walkthrough(t, engine) {
   await capture(user, "title-only");
   const reviewer = await profile();
   await click(user, "go:settings");
-  await click(user, "tab:2");
+  await click(user, "directory:multi-user");
   await click(user, "invite");
   await user.fill(".screen [name=title]", "Eli Park");
   await submit(user);

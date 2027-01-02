@@ -15,9 +15,8 @@ async function capture(page, file) {
 }
 async function inspect(page) {
   await page.evaluate(() => go("settings"));
-  await page.click("[data-a=directory]");
   await page.fill("#settings-search", "connection diagnostics");
-  await page.click('[data-a="directory:security"]');
+  await page.click('[data-a="directory:diagnostics"]');
   await page.press(".diagnostic-panel summary", "Enter");
   await page.waitForSelector("[data-seq]");
 }

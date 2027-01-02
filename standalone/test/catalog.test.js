@@ -253,7 +253,7 @@ async function reviewStarters(t, include) {
     } else {
       await signup(page, host.url);
       await click(page, 'go:settings');
-      await click(page, 'tab:2');
+      await click(page, 'directory:multi-user');
       await click(page, 'invite');
       await page.fill('.screen [name=title]', 'Eli Park');
       await submit(page);

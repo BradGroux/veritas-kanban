@@ -217,7 +217,7 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
       if key.isEmpty && canRestore { key = CloudAccount.load() ?? "" }
       guard !key.isEmpty else {
         approval = ChatApproval()
-        replyHandler(nil, "Set up OpenAI in Settings → Personal before sending.")
+        replyHandler(nil, "Set up OpenAI in Settings → AI providers before sending.")
         return
       }
     } else {

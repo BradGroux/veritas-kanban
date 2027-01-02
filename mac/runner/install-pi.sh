@@ -34,4 +34,4 @@ try{
 JS
 mv "$dir/action" "$dest/veritas-pi"
 trap - EXIT
-echo "Open Settings → Personal → Check Pi to use task reviews."
+echo "Open Settings → AI providers → Check Pi to use task reviews."

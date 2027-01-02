@@ -121,7 +121,7 @@ npm ci --ignore-scripts
 
 [Mac build and verification](mac/README.md) · [Mac help](docs/mac/README.md) · [Privacy](docs/mac/PRIVACY.md)
 
-On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose [ChatGPT via Codex](docs/v7/PROVIDERS.md#chatgpt-via-codex) to use your ChatGPT subscription. Choose **On this Mac** when Apple Intelligence is available, or add your own API key in **Settings → Personal → OpenAI**. Expand the preview in chat to check what you’ll share before sending. All three work without a VERITAS server. [Using AI on Mac](mac/README.md#ask-ai-on-personal-board)
+On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose [ChatGPT via Codex](docs/v7/PROVIDERS.md#chatgpt-via-codex) to use your ChatGPT subscription. Choose **On this Mac** when Apple Intelligence is available, or add your own API key in **Settings → AI providers**. Expand the preview in chat to check what you’ll share before sending. All three work without a VERITAS server. [Using AI on Mac](mac/README.md#ask-ai-on-personal-board)
 
 ### Choose where your work lives
 
@@ -201,7 +201,7 @@ Open **My work → Review requests** and choose the checkout fix. If a test is m
 4. Select **Choose repository…** and pick a clean Git checkout. Review the task, commit and test command, then choose **Assign and run**.
 5. Open **Results** to check the patch and test log. The agent works on a temporary copy. You decide whether to apply the patch to your repository.
 
-If Run is missing, open **Settings → Find settings → General** and choose **Agent ready** under Product mode.
+If Run is missing, open **Settings → General** and choose **Agent ready** under Product mode.
 
 You can run the assignment without a VERITAS server. [Check provider requirements and earlier results](docs/v7/PROVIDERS.md).
 

@@ -449,7 +449,6 @@ const reloadViews = {
   inbox: 2,
   library: 5,
   reports: 3,
-  settings: 7,
   archive: 0,
 };
 window.addEventListener("pagehide", () => {
@@ -507,8 +506,7 @@ function restoreReload() {
     !Number.isInteger(route.view) ||
     route.view < 0 ||
     route.view > reloadViews[route.page] ||
-    (route.page === "archive" && !db.archived?.length) ||
-    (db.boardOnly && route.page === "settings" && route.view === 3)
+    (route.page === "archive" && !db.archived?.length)
   )
     return;
   if (Number.isInteger(route.p) && activeProject(route.p)) p = route.p;
@@ -643,7 +641,7 @@ customElements.define(
         this.innerHTML =
           paused || count || running.length || warning
             ? '<section><div class="bar"><h2>Agents</h2>' +
-              btn("settingsTab:3", "Manage agents", "", "border") +
+              btn("directory:automation", "Manage agents", "", "border") +
               "</div>" +
               warning +
               (paused ? "Agents paused. " : "") +

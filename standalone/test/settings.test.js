@@ -19,17 +19,18 @@ test("Settings search, history, board-only visibility and persisted preferences"
     .getByRole("switch", { name: "Use compact cards" })
     .waitFor({ timeout: 4000 });
   await click("go:settings");
-  await page.getByRole("button", { name: "People", exact: true }).click();
-  assert.equal(await page.locator("vk-policy").count(), 0);
-  await page.getByRole("button", { name: "Personal", exact: true }).click();
-  await click("directory");
   await click("directory:multi-user");
   await page.press(".policy-preview summary", "Enter");
   assert.ok(await page.locator("[data-operation]").isVisible());
   await page.goBack();
   const items = page.locator(".setting-grid button");
-  assert.equal(await items.count(), 20);
-  assert.equal(await page.locator(".setting-grid section").count(), 5);
+  // No team yet, so there is nothing to choose under Notifications.
+  assert.deepEqual(await items.allTextContents(), [
+    "Profile & appearance", "Access",
+    "General", "Board layout", "Task types", "People",
+    "AI providers", "Automation", "Recurring work",
+    "System", "Troubleshooting", "About",
+  ]);
   if (process.env.SETTINGS_DIR) {
     await mkdir(process.env.SETTINGS_DIR, { recursive: true });
     await page.screenshot({
@@ -40,7 +41,7 @@ test("Settings search, history, board-only visibility and persisted preferences"
   assert.deepEqual(
     await page.evaluate(() =>
       settingsMap
-        .filter((item) =>
+        .filter((item) => settingApplies(item) &&
           [item.title, item.old[1], ...item.fields].some(
             (q) => !matchingSettings(q).includes(item),
           ),
@@ -51,7 +52,7 @@ test("Settings search, history, board-only visibility and persisted preferences"
   );
   const query = page.locator("#settings-search");
   for (const [label, section] of [
-    ["Switch workspace", "workspace-capabilities"],
+    ["Switch workspace", "access"],
     ["Use compact cards", "board"],
     ["Checklist progress", "board"],
     ["Activity count", "board"],
@@ -59,8 +60,8 @@ test("Settings search, history, board-only visibility and persisted preferences"
     ["Due date", "board"],
     ["Reset defaults", "board"],
     ["Restore a saved mode", "general"],
-    ["Check Tailscale", "security"],
-    ["Copy position", "security"],
+    ["Check Tailscale", "access"],
+    ["Copy position", "diagnostics"],
     ["Add member", "multi-user"],
     ["Create token", "multi-user"],
     ["Check Pi", "agents"],
@@ -69,11 +70,11 @@ test("Settings search, history, board-only visibility and persisted preferences"
     ["Scheduled reports", "scheduler"],
     ["Queue monitors", "scheduler"],
     ["Scheduled work", "scheduler"],
-    ["Workspace administration", "manage"],
+    ["Workspace administration", "task-types"],
     ["Backups", "maintenance"],
     ["Restore", "maintenance"],
-    ["Troubleshooting", "security"],
-    ["Connection diagnostics", "security"],
+    ["Troubleshooting", "diagnostics"],
+    ["Connection diagnostics", "diagnostics"],
   ]) {
     await query.fill(label);
     assert.ok(
@@ -95,64 +96,74 @@ test("Settings search, history, board-only visibility and persisted preferences"
   await items.first().waitFor();
   assert.deepEqual(await items.allTextContents(), [
     "General",
-    "Backups & maintenance",
+    "System",
   ]);
   assert.equal(await query.inputValue(), "restore");
   await query.fill("health");
-  await click("directory:security");
+  await click("directory:diagnostics");
   await click("probe");
   await page.waitForFunction(() =>
     document.querySelector("#probe-status")?.textContent.includes("responded"),
   );
   await click("directory");
   await query.fill("");
-  const toggle = page.getByRole("switch", { name: "Board only" });
-  await toggle.click();
-  await synced(page);
+  const mode = async (name) => {
+    await click("directory:general");
+    await page.selectOption("[data-change=productMode]", name);
+    await synced(page);
+    await click("directory");
+  };
+  await mode("board-only");
   await page.reload();
-  await toggle.waitFor();
-  assert.equal(await toggle.isChecked(), true);
-  assert.equal(await items.count(), 13);
+  await items.first().waitFor();
+  assert.equal(await items.count(), 9);
   for (const hidden of ["Default agent", "Check Pi", "Add recurring work"]) {
     await query.fill(hidden);
     assert.equal(await items.count(), 0, hidden);
   }
   await query.fill("");
-  assert.deepEqual(
-    await page.evaluate(() =>
-      settingsMap
-        .filter((x) => !matchingSettings().some((result) => result.id === x.id))
-        .map((x) => x.id),
-    ),
-    [
-      "agents",
-      "delegation",
-      "scheduler",
-      "queue-monitors",
-      "reflections",
-      "tool-policies",
-      "enforcement",
-    ],
-  );
-  await toggle.click();
-  await synced(page);
-  for (const id of await page.evaluate(() => settingsMap.map((x) => x.id))) {
+  await mode("agent-ready");
+  const sections = await page.evaluate(() => matchingSettings().map((x) => x.id));
+  const seen = new Map();
+  for (const id of sections) {
     await click("directory:" + id);
     await page.waitForSelector("#setting-results h2");
+    for (const control of await page.evaluate(() => [...document.querySelectorAll("#setting-results :is([data-change],[data-a],[data-form])")]
+      .map((el) => el.dataset.change || el.dataset.form || el.dataset.a)
+      .filter((name) => !/^(go|directory|projects|pr|libraryWorkflows|type|position|highlight|boardTasks)\b/.test(name)))) {
+      assert.ok(!seen.has(control) || seen.get(control) === id, `${control} is in ${seen.get(control)} and ${id}`);
+      seen.set(control, id);
+    }
     await click("directory");
   }
-  await click("directory:manage");
-  await click("settingsTab:1");
-  await page.waitForSelector(".tabs .chosen");
-  assert.equal(await page.evaluate(() => view), 1);
+  // Earlier addresses open the section that holds the setting now.
+  for (const [old, title] of Object.entries({
+    "#preferences": "Settings",
+    "#preferences/people": "People",
+    "#preferences/automation": "Automation",
+    "#preferences/system": "System",
+    "#preferences/access": "Access",
+    "#settings/security": "Access",
+    "#settings/workspace-capabilities": "Access",
+    "#settings/tasks": "Board layout",
+    "#settings/manage": "Task types",
+    "#settings/queue-monitors": "Recurring work",
+    "#settings/data": "System",
+  })) {
+    await page.goto(host.url + "/" + old);
+    await page.reload();
+    await page.waitForSelector("header");
+    if (title === "Settings") await items.first().waitFor();
+    else assert.equal(await page.locator("#setting-results > h2").first().innerText(), title, old);
+  }
   const controls = {
-    "general/general-appearance": '[data-a="settingsTab:0"]',
+    "general/general-appearance": '[data-a="theme"]',
     "general/general-product-mode": '[data-change="productMode"]',
     "general/general-default-agent": '[name="engine"]',
     "maintenance/maintenance-backup": "vk-backups",
     "multi-user/multi-user-api-access": '[data-form="issueToken"] input',
-    "data/data-archive": '[data-a="settingsTab:4"]',
-    "tasks/task-markdown": '[data-a="directory:board"]',
+    "data/data-archive": '[data-a="export"]',
+    "tasks/task-markdown": '[name="expanded"]',
   };
   for (const [path, target] of Object.entries(controls)) {
     await page.goto(host.url + "/#settings/" + path);
@@ -162,4 +173,24 @@ test("Settings search, history, board-only visibility and persisted preferences"
     await page.waitForSelector(focused);
   }
   assert.deepEqual(errors, []);
+});
+
+test("A personal board lists only the sections it can use", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(host.url + "/?personal");
+  await page.click('[data-a="go:settings"]');
+  assert.deepEqual(await page.locator(".setting-grid button").allTextContents(), [
+    "Profile & appearance", "Access",
+    "General", "Board layout", "Task types",
+    "Automation", "Recurring work",
+    "System", "Troubleshooting", "About",
+  ]);
+  await page.goto(host.url + "/?personal#settings/multi-user");
+  await page.getByText("This section isn’t available here.", { exact: false }).waitFor();
+  await page.goto(host.url + "/?personal#preferences/help");
+  await page.waitForFunction(() => location.hash === "#help");
 });

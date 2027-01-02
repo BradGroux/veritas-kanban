@@ -553,7 +553,7 @@ for (const personal of [true, false])
       await page.locator(".check-line label").first().click();
       assert.equal(await check.isChecked(), false);
       await synced(page);
-      await page.evaluate(() => go("settings"));
+      await page.evaluate(() => visitSettings("profile", ""));
       assert.ok((await page.getByRole("switch").count()) > 0);
       assert.equal(await page.getByRole("checkbox").count(), 0);
     },

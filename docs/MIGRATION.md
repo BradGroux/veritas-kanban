@@ -325,7 +325,7 @@ For **every** task verify the original ID, target number, project, status, prior
 
 For a shared server, back up the new workspace and restore it into a separate directory. Use the [native recovery commands](v7/rust/NATIVE.md#rehearse-native-server-recovery) for Rust or the [reference recovery commands](../standalone/README.md#back-up-and-recover-a-used-workspace) for Node.
 
-For personal boards, reopen the same app or browser profile offline. In **Backups & maintenance**, check a saved backup. Restore it in a fresh profile and compare the tasks and files with the original. A server backup excludes personal boards. Rehearse rollback before allowing new writes. Retain the original installation and its verified archive for as long as any historical record depends on them.
+For personal boards, reopen the same app or browser profile offline. In **Settings → System**, check a saved backup. Restore it in a fresh profile and compare the tasks and files with the original. A server backup excludes personal boards. Rehearse rollback before allowing new writes. Retain the original installation and its verified archive for as long as any historical record depends on them.
 
 ## Roll back
 

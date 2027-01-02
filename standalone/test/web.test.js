@@ -209,6 +209,7 @@ test("Inline type editing, ordering, highlight, switches and offline recovery", 
   const page = await browser.newPage(),
     key = await signup(page, server.url);
   await page.click('[data-a="go:settings"]');
+  await page.click('[data-a="directory:profile"]');
   await page.click('[data-a="highlight:5"]');
   await synced(page);
   await page.click("[data-change=notify]");

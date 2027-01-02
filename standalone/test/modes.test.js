@@ -87,11 +87,9 @@ test("Recover the nine saved modes and temporarily simplify a shared board", asy
   assert.ok(!initial.shared.tasks[0].watchers?.length);
   await click("back");
   await click("go:settings");
-  await click("directory");
   await click("directory:general");
   const mode = page.locator("[data-change=productMode]");
   const file = page.locator("[data-change=restoreMode]");
-  const board = page.locator("[data-change=boardOnly]");
   const before = await page.evaluate(() => [
     db.accounts,
     db.templates,
@@ -135,7 +133,6 @@ test("Recover the nine saved modes and temporarily simplify a shared board", asy
     await page.reload();
     assert.equal(await mode.inputValue(), selectedMode);
     assert.deepEqual(await page.evaluate(() => db.productMode), productMode);
-    assert.equal(await board.isChecked(), selectedMode === "board-only");
     const sidebar = page.locator("aside");
     for (const action of ["go:mine", "go:inbox", "projects", "boardChat", "go:settings"]) {
       assert.ok(await sidebar.locator(`[data-a="${action}"]`).isVisible(), selectedMode + " " + action);
@@ -165,7 +162,7 @@ test("Recover the nine saved modes and temporarily simplify a shared board", asy
   );
   assert.equal(await mode.inputValue(), "custom");
   await mode.selectOption("research");
-  await board.press("Space");
+  await mode.selectOption("board-only");
   await synced(page);
   await page.reload();
   assert.equal(await mode.inputValue(), "board-only");
@@ -173,9 +170,8 @@ test("Recover the nine saved modes and temporarily simplify a shared board", asy
   assert.deepEqual(await sharedState(), initial);
   await click("moreTools");
   await click("directory:general");
-  await board.press("Space");
+  await mode.selectOption("research");
   await synced(page);
-  assert.equal(await mode.inputValue(), "research");
   assert.deepEqual(
     await page.evaluate(() => [
       db.accounts,
@@ -194,12 +190,11 @@ test("Personal Board only preserves hidden settings and recovers their links on 
   await mode.selectOption("operations");
   await synced(page);
   await click("directory:scheduler");
-  const board = page.locator("[data-change=boardOnly]");
-  await board.press("Space");
+  await page.evaluate(() => chooseProductMode("board-only"));
   await synced(page);
   await page.reload();
-  await page.getByText("Section unavailable.", { exact: false }).waitFor();
-  await board.press("Space");
+  await page.getByText("This section isn’t available here.", { exact: false }).waitFor();
+  await page.evaluate(() => chooseProductMode("operations"));
   await page
     .getByRole("heading", { name: "Recurring work", exact: true })
     .first()
@@ -253,7 +248,6 @@ async function checkProgressiveControls(page, click, simple) {
   assert.equal(await button("Automation").isVisible(), !simple);
   await button("People").click();
   assert.ok(await visible("invite"));
-  await button("Personal").click();
   await click("directory");
   await click("directory:general");
 }
@@ -297,7 +291,7 @@ for (const width of [320, 1440])
     await page.locator('[data-form="template"]').waitFor();
     await page.keyboard.press("Escape");
     await tab("Actions");
-    await enter('main [data-a="settingsTab:3"]');
+    await enter('main [data-a="directory:automation"]');
     await page.locator("[data-change=auto]").waitFor();
     await sidebar("go:inbox");
     await tab("Activity");
@@ -309,9 +303,8 @@ for (const width of [320, 1440])
     // Policy belongs to a team workspace. Follow the visible Settings controls.
     await signup(page, url);
     await sidebar("go:settings");
-    await enter("[data-a=directory]");
     await page.fill("#settings-search", "connection diagnostics");
-    await enter('[data-a="directory:security"]');
+    await enter('[data-a="directory:diagnostics"]');
     await enter(".diagnostic-panel summary");
     await page.locator("vk-diagnostics").waitFor();
     await enter("[data-a=directory]");

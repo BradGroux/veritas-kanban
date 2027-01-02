@@ -2453,6 +2453,10 @@ small[data-state]::before { margin:0 5px 0 4px }
 }
 .setting-grid h2 { margin-bottom: 8px; }
 .setting-grid .item { width: 100%; justify-content: flex-start; white-space: normal; text-align: left; }
+.setting-grid section > div { border-bottom: 1px solid var(--line); padding-block: var(--space-4) var(--space-12); }
+.setting-grid .item { border: 0; padding-block: var(--space-8); }
+.setting-grid small { display: block; padding-left: calc(var(--space-8) + 26px); color: var(--sub); }
+#setting-results > h2 { font-size: var(--type-heading); }
 .setting-index code { overflow-wrap: anywhere; }
 .setting-index > .bar { flex-wrap: wrap; }
 

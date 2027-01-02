@@ -342,7 +342,6 @@ test("Board defaults survive a browser restart, preserve overrides and stay priv
     .first()
     .waitFor();
   await press("go:settings");
-  await press("directory");
   await press("directory:board");
   const form = page.locator("form[data-form=boardDefaults]");
   assert.match(await form.innerText(), /Only you see these settings.*changes it for the team/);

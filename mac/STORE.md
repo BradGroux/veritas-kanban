@@ -28,7 +28,7 @@ Working with AI agents
 
 Coding work is an optional setup for developers. Boards, checklists, the Library, team servers and Ask AI work without it.
 
-On your personal board, open a task and choose More → Run → Assign coding work. If Run is hidden, choose Agent ready in Settings → Find settings → General. Choose a client and test command, then select a clean Git repository. Claude Code, Pi, Codex and GitHub Copilot work on a copy. Review the patch and test results on the task, then decide what to apply.
+On your personal board, open a task and choose More → Run → Assign coding work. If Run is hidden, choose Agent ready in Settings → General. Choose a client and test command, then select a clean Git repository. Claude Code, Pi, Codex and GitHub Copilot work on a copy. Review the patch and test results on the task, then decide what to apply.
 
 For coding work, install Git, Node.js 24 or later, the VERITAS user script and your coding client separately. The script runs with your Mac account permissions. Your client may send code to its provider and incur charges.
 

@@ -4,7 +4,7 @@ Give an agent its own token so it can find tasks, add them and comment. Each age
 
 ## Create a token
 
-1. As an owner or admin, open **Settings → Find settings → Members & API access** and go to **API tokens**.
+1. As an owner or admin, open **Settings → People** and go to **API tokens**.
 2. Name the agent. A person's name or another person's agent name won't be accepted.
 3. Choose the project, what the agent can do and how long the token lasts: 7, 30 or 90 days.
 4. Copy the token. You won't see it again.
@@ -93,7 +93,7 @@ The task keeps its own owner and reviewer. An agent's review is a comment. The a
 
 New work can start an agent on your own computer.
 
-1. In **Settings > Members & API access**, find your agent and choose how many starts a day to allow. Only the agent's owner can turn this on.
+1. In **Settings > People**, find your agent and choose how many starts a day to allow. Only the agent's owner can turn this on.
 2. In **Task chat**, under **Coding work**, allow workers.
 3. Run this on your computer with the agent's token file. Put your own command after `--`:
 
@@ -114,7 +114,7 @@ Your command runs with your account's access to this computer. VERITAS doesn't i
 
 ## Remove an agent
 
-**Settings > Members & API access** lists each agent, its owner and the projects it can work in. Revoke a token to end access through that token. Choose **Remove agent** to end all of them. Past work keeps the agent's name. An agent also stops when its owner leaves, loses admin access or changes their password. See [how agents fit into a team](AGENT-IDENTITY.md).
+**Settings > People** lists each agent, its owner and the projects it can work in. Revoke a token to end access through that token. Choose **Remove agent** to end all of them. Past work keeps the agent's name. An agent also stops when its owner leaves, loses admin access or changes their password. See [how agents fit into a team](AGENT-IDENTITY.md).
 
 ## See what an agent did
 

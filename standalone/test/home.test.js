@@ -366,7 +366,6 @@ for (const personal of [true, false])
       } else await signup(page, server.url);
       for (const [name, tab] of [
         ["library", 3],
-        ["settings", 7],
         ["mine", 3],
         ["inbox", personal ? 2 : 1], // A personal board has no Discussions.
         ["reports", 2],
@@ -377,6 +376,11 @@ for (const personal of [true, false])
         await page.waitForSelector("header");
         assert.deepEqual(await page.evaluate(() => [page, view]), [name, tab]);
       }
+      await page.click('[data-a="go:settings"]');
+      await page.click('[data-a="directory:access"]');
+      await page.reload();
+      await page.waitForSelector("header");
+      assert.equal(await page.locator("#setting-results > h2").innerText(), "Access");
       const other = await page.context().newPage();
       await other.goto(url);
       await other.waitForSelector("header");

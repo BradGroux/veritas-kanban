@@ -5,7 +5,6 @@ const pageAddresses = {
   inbox: ["inbox", ["notifications", "discussions", "activity"]],
   library: ["library", ["tasks", "sops", "actions", "skills", "references", "workflows"]],
   reports: ["reports", ["overview", "decisions", "time", "trends"]],
-  settings: ["preferences", ["personal", "task-types", "people", "automation", "system", "help", "about", "access"]],
 };
 const projectAddresses = ["board", "list", "backlog", "archive", "dashboard", , "calendar"];
 const taskLinkKeys = ["task", "taskId", "tab", "mode", "check", "decision", "proof", "attempt", "event"];
@@ -15,7 +14,7 @@ function screenAddress() {
     return "#task/VK-" + id + (taskSection === "Plan" ? "" : "?tab=" + taskSection.toLowerCase());
   if (page === "project")
     return "#project/" + (p + 1) + (view ? "/" + projectAddresses[view] : "");
-  if (page === "settings" && view === 8) return settingsRoute() ? location.hash : "#settings";
+  if (page === "settings") return settingsRoute() ? location.hash : "#settings";
   if (page === "help") return "#help" + (helpTargetCode ? "/" + helpTargetCode : "");
   const known = pageAddresses[page];
   if (!known) return "#" + page;
@@ -110,6 +109,14 @@ function openAddress() {
     openHelp(code[1]);
     return true;
   }
+  if (name === "preferences") {
+    // The address of the earlier Settings tabs.
+    const old = ["personal", "task-types", "people", "automation", "system", "help", "about", "access"].indexOf(tab);
+    history.replaceState(history.state, "", old === 5 ? "#help" : settingsURL(settingsTabs[old]));
+    if (old === 5) openHelp();
+    else restoreSettings();
+    return true;
+  }
   if (name === "archive" && !tab) {
     go("archive");
     return true;
@@ -117,7 +124,7 @@ function openAddress() {
   const found = Object.entries(pageAddresses).find(([, [address]]) => address === name);
   if (!found || more) return false;
   const wanted = tab ? found[1][1].indexOf(tab) : 0;
-  if (wanted < 0 || (found[0] === "settings" && wanted === 3 && db.boardOnly)) {
+  if (wanted < 0) {
     unavailableAddress("This page isn’t available. Check the link, or choose a page from the menu.");
     return true;
   }

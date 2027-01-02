@@ -336,7 +336,7 @@ When you import an SOP, select the actions it may use here. VERITAS leaves them 
 
 ### Try a workflow before you use it
 
-If **Board only** hides Automation, go to **Settings → Find settings → General → Product mode** and choose **Agent ready**. In Settings, open Automation and choose **Preview a workflow**. Switch between Map and List to edit the same steps. Follow both branches with fictional requests. At an approval, review the proposed result and continue or cancel. Changing the steps, example, edition or access invalidates the preview.
+If **Board only** hides Automation, go to **Settings → General → Product mode** and choose **Agent ready**. In Settings, open Automation and choose **Preview a workflow**. Switch between Map and List to edit the same steps. Follow both branches with fictional requests. At an approval, review the proposed result and continue or cancel. Changing the steps, example, edition or access invalidates the preview.
 
 ### Preview a workflow
 

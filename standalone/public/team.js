@@ -55,13 +55,7 @@ function roleGuide() {
     .map(([role, text]) => `<p><b>${roleLabels[role]}</b> · ${text}</p>`)
     .join("")}</details>`;
 }
-function peoplePage(includePolicy = false) {
-  if (session.personal)
-    return (
-      '<div class="stack"><h2>Personal board</h2><p>' + boardSafety.place() + ' Open a team workspace to collaborate.</p>' +
-      btn("workspaces", "Switch workspace", "", "border") +
-      "</div>"
-    );
+function peoplePage() {
   const owner = me === 0,
     manage = owner || db.accounts[me].role === "admin";
   return `<div class="stack"><div class="bar"><h2>Local members</h2>${manage ? btn("invite", "Add member", "UserPlus", "border") : ""}</div>
@@ -81,7 +75,7 @@ function peoplePage(includePolicy = false) {
    )
    .join("")}
  ${db.accounts.length > 1 ? roleGuide() : ""}
- ${includePolicy || db.accounts.length > 1 || session.agentTokens?.length ? "<vk-policy></vk-policy>" : ""}
+ <vk-policy></vk-policy>
  ${
    manage
      ? `<div class="bar sectionhead"><h2>Invitations</h2>${btn("invite", "New invitation", "UserPlus", "border")}</div>${
@@ -150,7 +144,6 @@ function accessSettings() {
       offlineStatus +
       '</p><div class="wrap">' +
       btn("workspaces", "Switch workspace", "", "border") +
-      btn("export", "Download my copy", "FileText", "border") +
       "</div></div>"
     );
   const user = db.accounts[me];

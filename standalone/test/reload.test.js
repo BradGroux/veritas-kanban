@@ -185,6 +185,7 @@ test("Changed shared defaults keep the new value and offer the draft for copying
 test("Profile restores only within the account and password forms stay out of storage", async (t) => {
   const { page, click, reload } = await setup(t, false);
   await click("go:settings");
+  await click("directory:profile");
   await page.fill("[data-form=name] input", "Display draft");
   await reload();
   assert.equal(

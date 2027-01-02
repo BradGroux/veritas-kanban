@@ -85,7 +85,7 @@ test("Board tools never answer a different question", async (t) => {
     assert.match(await (await ask("Which tasks are overdue?")).textContent(), /can’t answer that/);
     if (!personal) {
       await setup.click();
-      await page.getByRole("heading", { name: "Providers & routing" }).first().waitFor();
+      await page.getByRole("heading", { name: "AI providers" }).first().waitFor();
       await page.locator(".chat-launch").first().click();
     }
     await page.locator(".chat-log").getByRole("button", { name: "New task" }).click();

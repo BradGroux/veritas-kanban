@@ -262,11 +262,10 @@ for (const dark of [false, true])
         ["", "2027-06-05"],
       );
       await p.evaluate(() => go("settings"));
-      await p.click("[data-a=directory]");
       await p.fill("#settings-search", "unavailable-setting-xyz");
       await p.getByText("No matching settings").waitFor();
       await p.fill("#settings-search", "connection diagnostics");
-      await p.click('[data-a="directory:security"]');
+      await p.click('[data-a="directory:diagnostics"]');
       await p.press(".diagnostic-panel summary", "Enter");
       await p.waitForSelector("[data-seq]");
       await p.evaluate(() => {

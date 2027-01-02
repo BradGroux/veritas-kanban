@@ -9,7 +9,10 @@ test("system appearance keeps drafts, keyboard focus and independent board prefe
   const browser = await browserFor(t);
   const page = await browser.newPage({ colorScheme: "light" });
   await signup(page, server.url);
-  const settings = () => page.click('[data-a="go:settings"]');
+  const settings = async () => {
+    await page.click('[data-a="go:settings"]');
+    await page.click('[data-a="directory:profile"]');
+  };
   const follow = page.getByRole("switch", { name: "Use system appearance" });
   const dark = () =>
     page.evaluate(() => document.body.classList.contains("dark"));
@@ -70,6 +73,7 @@ test("navigation keeps keyboard labels and drafts across rail and drawer sizes",
   const page = await browser.newPage({ reducedMotion: "reduce" });
   await signup(page, server.url);
   await page.click('[data-a="go:settings"]');
+  await page.click('[data-a="directory:profile"]');
   const field = page.locator('[placeholder="Your name"]');
   await field.fill("Unfinished");
   const brand = page.locator(".brand-toggle");
@@ -140,6 +144,7 @@ test("First rendered workspace frames and stage labels follow the saved appearan
     for (const [mode, os] of [["dark", "light"], ["light", "dark"], ["system", "dark"], ["system", "light"]]) {
       await page.emulateMedia({ colorScheme: os });
       await page.click('aside [data-a="go:settings"]');
+      await page.click('[data-a="directory:profile"]');
       if ((await system.isChecked()) !== (mode === "system")) await system.click();
       if (mode !== "system" && (await page.locator("body.dark").count() > 0) !== (mode === "dark"))
         await page.click('main [data-a="theme"]');
