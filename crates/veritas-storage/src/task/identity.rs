@@ -298,6 +298,7 @@ fn new_account(
     recovery: Option<&str>,
 ) -> Result<(), TaskError> {
     watermark::check_username(tx, &actor.username)?;
+    super::team::roster::check_username(tx, &actor.username)?;
     tx.execute(
         "INSERT INTO accounts(slot,id,username,name,role,password_hash,recovery_hash,prefs)
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
@@ -340,7 +341,7 @@ fn replace_credentials(
         return Err(TaskError::Unauthenticated);
     }
     tx.execute("DELETE FROM sessions WHERE actor=?1", [actor.to_string()])?;
-    Ok(())
+    super::team::roster::stop(tx, actor)
 }
 
 impl Store {

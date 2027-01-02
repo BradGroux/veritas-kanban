@@ -72,20 +72,40 @@ try {
     ...Object.fromEntries(['GET', 'HEAD', 'OPTIONS'].map(method =>
       ['agent-token|method-' + method.toLowerCase(), [() => send('', { method }), at(403)]])),
   };
+  // A removed agent leaves the list and every token it has ends.
+  const remove = async (client, name) => {
+    const token = await issue(name);
+    const agent = (await call('state')).agents.find(row => row.name === name).id;
+    const reply = await client.call('agents', { action: 'remove', agent }, { remote: false });
+    assert.ok(!(await call('state')).agents.some(row => row.id === agent));
+    assert.equal((await send(access, { token })).status, 401);
+    return { status: reply.status, data: reply.body ?? {} };
+  };
+  const admin = async () => {
+    const peer = fixture.client();
+    const { code: invitation } = await call('invite', { label: 'Second' });
+    const joined = expect(await peer.call('join', { code: invitation, username: 'helper',
+      name: 'Fixture helper', password: 'Fictional member phrase 433' }, { remote: false }), 200, 'join');
+    await call('role', { id: joined.actor, previous: 'member', role: 'admin' });
+    return peer;
+  };
+  checks['POST /api/agents|owner|valid'] = [() => remove(owner, 'Beacon'), at(200)];
+  checks['POST /api/agents|admin|valid'] = [async () => remove(await admin(), 'Compass'), at(200)];
   const names = selected ? JSON.parse(selected).map(name => {
-    assert.ok(name.startsWith(route) && checks[name.slice(route.length)], 'Unknown agent token case');
-    return name.slice(route.length);
+    const short = name.startsWith(route) ? name.slice(route.length) : name;
+    assert.ok(checks[short], 'Unknown agent case');
+    return short;
   }) : Object.keys(checks);
   const rows = [];
   for (const name of names) {
     const [run, accepted] = checks[name];
     const reply = await run();
     assert.ok(accepted(reply), name + ' returned ' + reply.status + ' ' + (reply.data.code ?? ''));
-    rows.push({ case: route + name, engine: 'native',
+    rows.push({ case: name.startsWith('POST ') ? name : route + name, engine: 'native',
       method: name.includes('|method-') ? name.split('method-')[1].toUpperCase() : 'POST',
       httpStatus: reply.status, contract: true, fixture: 'agent-tasks.mjs' });
   }
-  console.log(selected ? JSON.stringify(rows) : 'Verified ' + rows.length + ' agent token cases.');
+  console.log(selected ? JSON.stringify(rows) : 'Verified ' + rows.length + ' agent cases.');
 } finally {
   await fixture?.stop();
   await rm(root, { recursive: true, force: true });

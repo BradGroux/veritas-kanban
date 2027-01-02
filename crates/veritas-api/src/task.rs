@@ -136,6 +136,7 @@ pub fn router(
         .route("/api/audit", post(admin::audit))
         .route("/api/issueToken", post(tokens::issue))
         .route("/api/revokeToken", post(tokens::revoke))
+        .route("/api/agents", post(tokens::agents))
         .route("/api/agent/summary", get(tokens::summary))
         .route(
             "/api/agent/tasks",
@@ -797,6 +798,11 @@ async fn state(State(preview): State<Preview>, headers: HeaderMap) -> Result<Res
                 && !preview.providers.engines(false).is_empty()
             {
                 state["holders"] = oversight::holders(&preview, workspace, actor.id, hash).await?;
+            }
+            let store = preview.store.clone();
+            let agents = database(move || store.agents(now())).await?;
+            if !agents.is_empty() {
+                state["agents"] = json!(agents);
             }
             if can_manage {
                 if let Some(endpoint) =

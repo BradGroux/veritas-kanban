@@ -68,6 +68,10 @@ The client only sees the tools its token allows.
 
 **Errors.** A refused call returns the same `code` as the web API and `vk`. See [Refused requests](rust/ERRORS.md).
 
+## Remove an agent
+
+**Settings > Members & API access** lists each agent, its owner and the projects it can work in. Revoke a token to end access through that token. Choose **Remove agent** to end all of them. Past work keeps the agent's name. An agent also stops when its owner leaves, loses admin access or changes their password. See [how agents fit into a team](AGENT-IDENTITY.md).
+
 ## See what an agent did
 
 Activity, task history, comments and the audit log show the agent's name and the person who authorized it. You get an unread mark when your own agent comments. The names stay after a token is revoked.
