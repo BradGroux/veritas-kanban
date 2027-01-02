@@ -331,6 +331,7 @@ function render() {
         el.disabled = true;
   }
   if (chatOpen && chatScope >= 0 && !activeProject(chatScope)) closeChat();
+  noteAddress();
   if (screens.length) mountScreen();
   syncSidebar();
   presence.draw();
@@ -1729,13 +1730,10 @@ function commit(msg) {
   render();
   if (msg) toast(msg);
 }
-function go(k, tab = 0, ownerFilter = 0, fromLink = false) {
+function go(k, tab = 0, ownerFilter = 0) {
   if (k !== "chat") notificationOrigin = null;
-  if (!fromLink && page === "task" && k !== "chat") clearTaskLink();
   if (k === "chat") return openChat();
   if (chatOpen) minimizeChat();
-  if (view === 8 && page === "settings" && !(k === "settings" && tab === 8))
-    leaveSettings();
   if (k === "project" && tab === 5) {
     go("project");
     return openChat();
@@ -1752,10 +1750,8 @@ function go(k, tab = 0, ownerFilter = 0, fromLink = false) {
 }
 function openTask(n) {
   rememberItem("open:"+n);
-  if (page === "task") clearTaskLink();
   const followChat =
     chatOpen && !squadOpen && chatTask != null && chatTask !== n;
-  if (page === "settings" && view === 8) leaveSettings();
   if (page !== "task") {
     saveProjectScroll();
     taskOrigin = {
@@ -2170,7 +2166,6 @@ function action(str) {
       if (page === "mine" && view === 3 && taskOrigin?.homeChange) {
         app.querySelector("vk-home-activity").returnTo = taskOrigin.homeChange;
         app.querySelector(".tabs .chosen")?.focus({ preventScroll: true });
-        clearTaskLink();
         return scrollTo(0, scrollY0);
       }
       const key = taskOrigin?.id ?? id;
@@ -2186,7 +2181,6 @@ function action(str) {
         app.querySelector(".project-title") ||
         app.querySelector(".tabs .chosen")
       )?.focus({ preventScroll: true });
-      clearTaskLink();
       return scrollTo(0, scrollY0);
     case "projectTab":
     case "showList":
@@ -3596,7 +3590,14 @@ function openLibraryWorkflow(source, workflowId, edition) {
   return import("./automation-editor.js").then(module => module.openAutomation(false, context));
 }
 
-function openWorkspaceLink() {
+function openWorkspaceLink(event) {
+  // Back and Forward restore their own screen.
+  if (event && history.state?.entry) return;
+  followWorkspaceLink();
+  // The link is already an entry in the browser history. Keep one address for it.
+  replaceAddress();
+}
+function followWorkspaceLink() {
   if (["#provider-connected", "#provider-error"].includes(location.hash)) {
     const connected = location.hash === "#provider-connected";
     history.replaceState(history.state, "", location.pathname + location.search);
@@ -3632,7 +3633,10 @@ function openWorkspaceLink() {
     "#legacy/policies": "Policies",
   };
   const destination = destinations[location.hash];
-  if (!destination) return openTaskLink();
+  if (!destination) {
+    if (settingsRoute()) return restoreSettings();
+    return /^#(?:$|\/?tasks?[\/=])/i.test(location.hash || "#") || !openAddress() ? openTaskLink() : undefined;
+  }
   if (screens.length || document.querySelector("dialog[open]"))
     return toast("Finish your edit before opening a workspace link.");
   history.replaceState(history.state, "", location.pathname + location.search);
@@ -3655,10 +3659,7 @@ function openWorkspaceLink() {
     toast("Review your procedures here. Legacy workflows will not run.");
 }
 window.addEventListener("hashchange", openWorkspaceLink);
-openWorkspaceLink();
-
-window.addEventListener("popstate", restoreSettings);
-restoreSettings();
+if (!reloadedAddress) openWorkspaceLink();
 draftShelf.place(app.querySelector("main"),reloadPosition);
 restoreDrafts();
 if (sessionStorage.getItem("vk-access-change")) {

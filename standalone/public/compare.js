@@ -294,7 +294,7 @@ async function prepareConflict(entry) {
         selected.some((c) => c.create)
       ) {
         id = plan.remap.to;
-        clearTaskLink();
+        replaceAddress();
       }
       pending.splice(0, pending.length, ...replacements);
       queued = board;

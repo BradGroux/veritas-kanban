@@ -346,24 +346,13 @@ function settingsURL(id, q) {
   );
 }
 function visitSettings(id, q) {
-  if (!settingsRoute())
-    history.replaceState({ settingsHome: true }, "", location.href);
   history.pushState(null, "", settingsURL(id, q));
   restoreSettings();
 }
-function leaveSettings() {
-  if (settingsRoute())
-    history.pushState(null, "", location.pathname + location.search);
-}
-function restoreSettings(event) {
+function restoreSettings() {
   const route = settingsRoute();
-  if (!route && !event?.state?.settingsHome) {
-    if (page === "settings" && view === 8 && !location.hash) go("settings");
-    return;
-  }
-  if (screens.length || document.querySelector("dialog[open]")) return;
-  go("settings", route ? 8 : 0);
-  if (!route) return;
+  if (!route || screens.length || document.querySelector("dialog[open]")) return;
+  go("settings", 8);
   const target = route.selector && $("#setting-results")?.querySelector(route.selector);
   if (!target) return $("#settings-search")?.focus();
   if (target.tabIndex < 0) target.tabIndex = -1;

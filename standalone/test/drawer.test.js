@@ -177,10 +177,10 @@ test("Old section and mode links land on authorized tasks, including empty check
   await page.waitForSelector('.detail h1:has-text("issue 3")');
   assert.doesNotMatch(await page.innerText(".detail"), /NaN|Infinity/);
   await page.click(".back");
-  assert.equal(new URL(page.url()).hash, "");
+  assert.equal(new URL(page.url()).hash, "#project/1");
   await page.goto(server.url + "/?task=1000&tab=history");
-  await page.waitForSelector("#toast:not(:empty)");
-  assert.match(await page.innerText("#toast"), /unavailable/);
+  await page.getByRole("heading", { name: "Page unavailable" }).waitFor();
+  assert.match(await page.innerText(".screen"), /This task is unavailable/);
 });
 test("Source bytes never satisfy deliverables, prior products and approval evidence survive reload", async (t) => {
   const { page, click } = await setup(t);
@@ -280,7 +280,7 @@ test("Published task path survives a cold sign-in and respects the selected work
   await other.goto(
     server.url + "/task/task_issue_3?personal&tab=work-products",
   );
-  await other.waitForSelector("#toast:not(:empty)");
+  await other.getByRole("heading", { name: "Page unavailable" }).waitFor();
   assert.equal(await other.locator(".detail").count(), 0);
 });
 

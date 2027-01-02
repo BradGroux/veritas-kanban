@@ -255,7 +255,7 @@ test("Legacy report paths and Home open the same scoped trends on personal and s
     for (const path of ["/reports", "/reports/"]) {
       await page.goto(host.url + path + (personal ? "?personal&" : "?") + "ignored=yes");
       assert.deepEqual(await filters(), initial);
-      assert.equal(page.url(), root);
+      assert.equal(page.url(), root + "#reports/trends");
       await page.reload();
       await page.locator("vk-trends table").waitFor();
     }
@@ -264,6 +264,10 @@ test("Legacy report paths and Home open the same scoped trends on personal and s
     const tabs = {
       activity: "Activity", backlog: "Backlog", archive: "Archive",
       templates: "Tasks", workflows: "SOPs", time: "Time", decisions: "Decisions",
+    };
+    const addresses = {
+      activity: "inbox/activity", backlog: "project/1/backlog", archive: "project/1/archive",
+      templates: "library", workflows: "library/sops", time: "reports/time", decisions: "reports/decisions",
     };
     const retired = {
       operations: "Operations", evidence: "Evidence", drift: "Drift Monitor",
@@ -279,7 +283,9 @@ test("Legacy report paths and Home open the same scoped trends on personal and s
           await page.getByText(/Keep the original workspace/).waitFor();
           await page.getByRole("button", { name: "Return to workspace" }).click();
         }
-        assert.equal(page.url(), root, path);
+        const [base, address] = page.url().split("#");
+        assert.equal(base, root, path);
+        if (tabs[path]) assert.equal(address, addresses[path], path);
       }
     }
     for (const action of ["", "/edit", "/duplicate"]) {
@@ -287,7 +293,7 @@ test("Legacy report paths and Home open the same scoped trends on personal and s
         const url = host.url + "/workflows/Launch_7-preview" + action + slash;
         await page.goto(url + (personal ? "?personal&" : "?") + "ignored=yes");
         await page.getByRole("heading", { name: "6.4 workflow" }).waitFor();
-        assert.equal(page.url(), root);
+        assert.equal(page.url().split("#")[0], root);
         await page.getByRole("button", { name: "View SOPs" }).click();
         await page.locator(".tabs .chosen").filter({ hasText: "SOPs" }).waitFor();
       }
@@ -307,5 +313,5 @@ test("Legacy report paths and Home open the same scoped trends on personal and s
   await signedOut.fill("[name=password]", credentials.password);
   await signedOut.click(".gate .primary");
   await signedOut.locator(".tabs .chosen").filter({ hasText: "Activity" }).waitFor();
-  assert.equal(signedOut.url(), host.url + "/");
+  assert.equal(signedOut.url(), host.url + "/#inbox/activity");
 });

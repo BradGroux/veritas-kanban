@@ -459,6 +459,7 @@ window.addEventListener("pagehide", () => {
     sessionStorage.setItem(
       key,
       JSON.stringify({
+        address: location.hash === screenAddress() ? location.hash : "",
         page: page === "task" ? origin : page,
         view,
         p,
@@ -478,7 +479,7 @@ window.addEventListener("pagehide", () => {
   }
 });
 
-let reloadPosition;
+let reloadPosition, reloadedAddress = false;
 function restoreReload() {
   let route;
   try {
@@ -489,12 +490,12 @@ function restoreReload() {
     if (
       !saved ||
       performance.getEntriesByType("navigation")[0]?.type !== "reload" ||
-      location.hash ||
       query.has("task") ||
       query.has("taskId")
     )
       return;
     route = JSON.parse(saved);
+    if (location.hash && route.address !== location.hash) return;
   } catch {
     return;
   }
@@ -512,6 +513,7 @@ function restoreReload() {
   if (Number.isInteger(route.p) && activeProject(route.p)) p = route.p;
   else if (route.page === "project") return;
   reloadPosition = route.position;
+  reloadedAddress = true;
   page = route.page;
   if (page === "project") loadProjectView(p);
   view = route.view;

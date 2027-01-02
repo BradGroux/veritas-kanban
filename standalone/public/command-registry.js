@@ -231,7 +231,7 @@ async function selectCommand(button) {
         if (page === "project" && p < 0) page = "archive";
       }
       if (page === "task" && !taskLinks.visibleTask(db, task())) {
-        clearTaskLink();
+        replaceAddress();
         page = p < 0 ? "archive" : "project";
         if (p >= 0) loadProjectView(p);
       }

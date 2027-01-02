@@ -662,7 +662,8 @@ test("An empty restored List resets without leaking filters or private fields to
   // Switch while the empty filter is active, before the owner clears it.
   await page.context().addCookies([{ name: member.cookieName, value: member.key, url: server.url }]);
   await page.reload();
-  await page.waitForSelector(".card");
+  // The address still names the List, without the other account's filter.
+  await page.locator('main [data-a="open:1"]').first().waitFor();
   assert.equal(await page.evaluate(() => Object.keys(projectPrefs()).length), 0);
   assert.deepEqual((await read(owner)).prefs.projectViews[0], saved);
   await page.context().addCookies([{ name: owner.cookieName, value: owner.key, url: server.url }]);
