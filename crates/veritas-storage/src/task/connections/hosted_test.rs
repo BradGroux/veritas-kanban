@@ -49,11 +49,6 @@ fn limits_for_days_need_a_hosted_connection_and_its_key() {
             off
         },
         {
-            let mut demo = policy(10 + DAY, 5);
-            demo["action"] = json!("demo.record");
-            demo
-        },
-        {
             let mut webhook = policy(10 + DAY, 5);
             webhook["source"] =
                 json!({"type":"order.changed","map":{"title":"subject","revision":"revision"}});
@@ -67,6 +62,19 @@ fn limits_for_days_need_a_hosted_connection_and_its_key() {
     let listed = fixture.manage(json!({"command":"list"}), 11).unwrap();
     assert_eq!(listed["entries"], json!([]));
     assert!(attempt(policy(10 + LONGEST, 1000), key()).is_ok());
+    // A demo needs the owner's recorder, as it does for a local app.
+    let mut demo = policy(10 + DAY, 5);
+    demo["action"] = json!("demo.record");
+    demo["fields"] = json!(["revision", "task", "scene", "theme"]);
+    assert!(attempt(demo.clone(), json!({"digest":"demo"})).is_err());
+    let create = json!({"command":"create","policy":demo,"_key":{"digest":"demo"}});
+    let recorder = ["demo.record".to_owned()];
+    assert!(
+        fixture
+            .store
+            .preview_connection_owner_with_routes(&fixture.owner, create, 11, &recorder)
+            .is_ok()
+    );
 }
 
 #[test]
