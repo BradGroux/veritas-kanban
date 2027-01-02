@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { credentials, signup, start, synced, openBoard } from "./support.js";
+import { saveKey, credentials, signup, start, synced, openBoard } from "./support.js";
 
 async function capture(page, file) {
   if (!process.env.DIAGNOSTICS_DIR) return;
@@ -183,7 +183,7 @@ test("A paused connection survives disconnect, catches up once and clears on rem
   }))
     await user.fill("[name=" + k + "]", v);
   await user.click(".gate .primary");
-  await user.click("text=I saved my key");
+  await saveKey(user);
   await user.waitForSelector("header");
   await synced(user);
   await inspect(user);

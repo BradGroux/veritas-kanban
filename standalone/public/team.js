@@ -227,10 +227,24 @@ async function teamAction(action, data) {
         screens.at(-1).refreshMembers = true;
         return;
       }
-      show(
-        "Recovery key",
-        `<p>Share this single-use code privately. The previous sessions and key have been revoked. Choose Forgot password at sign-in.</p><code class="note" style="user-select:all;overflow-wrap:anywhere">${esc(result.code)}</code>${btn("close", "Done", "", "primary")}`,
-      );
+      const account = db.accounts.find((x) => x.id === data.id);
+      show("Recovery key", '<div class="stack" data-save-key></div>');
+      const root = app.querySelector("[data-save-key]");
+      let removed;
+      const forget = saveKeyPage(root, {
+        key: result.code,
+        username: account.username,
+        intro: `<p>Give this key privately to @${esc(account.username)}. They choose Forgot password at sign-in and enter it. Their earlier key no longer works, and they were signed out. It is shown once.</p>`,
+        finish: "Done",
+        done: returnFromScreen,
+      });
+      // Leaving this page any other way ends it too.
+      removed = new MutationObserver(() => {
+        if (root.isConnected) return;
+        removed.disconnect();
+        forget();
+      });
+      removed.observe(app, { childList: true, subtree: true });
       screens.at(-1).refreshMembers = true;
       return;
     }

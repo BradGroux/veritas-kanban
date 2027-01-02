@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { credentials, joinAsEli, launch, signup, start, watchPage } from "./support.js";
+import { saveKey, credentials, joinAsEli, launch, signup, start, watchPage } from "./support.js";
 
 const invite = async (page) => {
   await page.evaluate(() => { screens.length = 0; go("settings", 2); });
@@ -57,7 +57,7 @@ test("One link takes a new person to a filled-in join page", async (t) => {
   for (const [key, value] of Object.entries({ name: "Eli Park", username: "elipark", password: credentials.password, confirm: credentials.password }))
     await guest.fill(`[name=${key}]`, value);
   await guest.click(".gate .primary");
-  await guest.click("text=I saved my key");
+  await saveKey(guest);
   await guest.waitForSelector("header");
   assert(sent.every((url) => !url.split("#")[0].includes(code)), "The code is never sent in an address.");
 

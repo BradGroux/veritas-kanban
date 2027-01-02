@@ -1,7 +1,7 @@
 import { browserFor } from "./browser-fixture.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardAccounts, credentials, start, signup, submitLogin, synced } from "./support.js";
+import { saveKey, boardAccounts, credentials, start, signup, submitLogin, synced } from "./support.js";
 
 test("Personal work stays in this browser through reload, offline edits and workspace changes", async (t) => {
   const server = await start();
@@ -283,7 +283,7 @@ test("Denied workspace switch keeps the authorized draft and subscription until 
     confirm: credentials.password, code,
   })) await observer.fill("[name=" + key + "]", value);
   await observer.click(".gate .primary");
-  await observer.click("text=I saved my key");
+  await saveKey(observer);
   await observer.waitForSelector("header");
   await observer.evaluate(() => go("settings", 2));
   const ownerStatus = observer.locator('small[data-presence="0"]');

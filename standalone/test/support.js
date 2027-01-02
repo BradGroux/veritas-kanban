@@ -124,6 +124,15 @@ export async function inviteEditor(t, server) {
   return { store, user, editor };
 }
 
+// Confirm the recovery key page, as someone who saved the key would.
+export async function saveKey(page) {
+  const key = await page.innerText("[data-save-key] code");
+  await page.getByRole("button", { name: "I saved my key" }).click();
+  await page.fill("[name=ending]", key.slice(-4));
+  await page.click("[data-save-key] .primary");
+  return key;
+}
+
 export async function joinAsEli(page, url, code) {
   await page.goto(url);
   await page.click("[data-mode=join]");
@@ -136,7 +145,7 @@ export async function joinAsEli(page, url, code) {
   }))
     await page.fill("[name=" + key + "]", value);
   await page.click(".gate .primary");
-  await page.click("text=I saved my key");
+  await saveKey(page);
   await page.waitForSelector("header");
   await synced(page);
 }
@@ -162,7 +171,7 @@ export async function signup(page, url) {
   const key = await page.waitForFunction(() => document.querySelector(".gate code")?.textContent);
   const recovery = await key.jsonValue();
   await key.dispose();
-  await page.click(".gate .primary");
+  await saveKey(page);
   await page.waitForSelector("header");
   await synced(page);
   return recovery;

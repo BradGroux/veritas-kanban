@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { chromium } from "playwright";
 import { prepareTeam, storage } from "../store.js";
-import { boardAccounts, credentials, start, synced, readPrivateFixture } from "./support.js";
+import { saveKey, boardAccounts, credentials, start, synced, readPrivateFixture } from "./support.js";
 
 function planTeam(path, host, name, username, workspace) {
   const native = process.env.VERITAS_TEST_NATIVE && (process.env.VERITAS_TEST_CLI || process.env.VERITAS_TEST_NATIVE);
@@ -637,7 +637,7 @@ test("Owner reserves a read-only identity, recipient accepts before signing in",
   await b.press(".gate .primary", "Enter");
   await b.waitForSelector(".gate code");
   assert.equal((await b.context().cookies()).length, 0);
-  await b.press(".gate .primary", "Enter");
+  await saveKey(b);
   await b.waitForSelector("[data-mode=join]");
   await login(b, "dana");
   assert.equal(await b.evaluate(() => session.accounts[me].role), "viewer");

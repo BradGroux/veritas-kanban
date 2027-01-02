@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, launch, signup, credentials, synced } from './support.js';
+import { saveKey, start, launch, signup, credentials, synced } from './support.js';
 for (const personal of [true, false])
   test('selected sources stay local, ' + (personal ? 'offline' : 'shared'), async (t) => {
     const server = await start();
@@ -967,7 +967,7 @@ test('assigned reviewer approves a dated documentation exception on the exact ed
   }))
     await peer.fill("[name=" + k + "]", v);
   await peer.click(".primary");
-  await peer.click("text=I saved my key");
+  await saveKey(peer);
   await peer.waitForSelector("header");
 
   await owner.reload();

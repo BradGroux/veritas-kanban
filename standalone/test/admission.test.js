@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { admission } from "../admission.js";
 import { digest, storage } from "../store.js";
-import { boardAccounts, submitLogin, credentials, start, signup, synced } from "./support.js";
+import { saveKey, boardAccounts, submitLogin, credentials, start, signup, synced } from "./support.js";
 
 const turn = (content, mode = "start") => ({
   requestId: randomUUID(),
@@ -1469,7 +1469,7 @@ test("Run with no configured provider remains read only for a viewer", async (t)
   }))
     await page.fill("[name=" + key + "]", value);
   await page.click(".primary");
-  await page.click("text=I saved my key");
+  await saveKey(page);
   await page.waitForSelector("header");
   const id = await page.evaluate(() => db.accounts[me].id);
   await owner.evaluate((id) => api("role", { id, role: "viewer" }), id);

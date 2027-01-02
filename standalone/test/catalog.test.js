@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
-import { credentials, start, signup, synced } from './support.js';
+import { saveKey, credentials, start, signup, synced } from './support.js';
 import {
   guidance,
   starters,
@@ -265,7 +265,7 @@ async function reviewStarters(t, include) {
         code, name: 'Eli Park', username: 'eli', password: credentials.password, confirm: credentials.password,
       })) await reviewer.fill('[name=' + key + ']', value);
       await reviewer.click('.primary');
-      await reviewer.click('text=I saved my key');
+      await saveKey(reviewer);
       await reviewer.waitForSelector('header');
       await page.reload();
       await page.waitForSelector('header');

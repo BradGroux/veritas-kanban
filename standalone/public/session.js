@@ -106,6 +106,55 @@ async function copyField(field, status, name) {
     status.textContent = `Couldn’t copy. The ${name.toLowerCase()} is selected. Press ${/Mac/.test(navigator.platform) ? "⌘C" : "Ctrl+C"}.`;
   }
 }
+// Show a recovery key once. The person proves they saved it before moving on.
+// The key stays in this page's memory: never in storage, the address or a log.
+function saveKeyPage(root, { key, username, intro, finish, done }) {
+  const leaving = (event) => event.preventDefault();
+  addEventListener("beforeunload", leaving);
+  function showKey() {
+    root.innerHTML = `${intro}<code class="note" tabindex="-1"></code>
+      <div class="wrap"><button type="button" class="border" data-key-copy>Copy key</button><button type="button" class="border" data-key-download>Download key</button></div>
+      <p role="status"></p><button type="button" class="primary">I saved my key</button>`;
+    const shown = root.querySelector("code"), status = root.querySelector("[role=status]");
+    shown.textContent = key;
+    root.querySelector("[data-key-copy]").onclick = () => copyField({
+      value: key, focus() {}, select: () => getSelection().selectAllChildren(shown),
+    }, status, "Key");
+    root.querySelector("[data-key-download]").onclick = () => {
+      const url = URL.createObjectURL(new Blob([
+        `VERITAS recovery key\n\nWorkspace: ${session.team?.name ? session.team.name + " · " : ""}${location.origin}\nUsername: ${username}\nSaved: ${new Date().toLocaleString()}\n\nRecovery key:\n${key}\n\nTo use it, open the workspace address and choose Forgot password. It works once and is then replaced. Keep this file private.\n`,
+      ], { type: "text/plain" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `veritas-recovery-key-${username}-${location.host}`.replace(/[^\w.-]+/g, "-") + ".txt";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      status.textContent = "Downloading the key. Check that the file opens, then move it somewhere private.";
+    };
+    root.querySelector(".primary").onclick = confirmKey;
+    shown.focus();
+  }
+  function confirmKey() {
+    root.innerHTML = `<form class="stack"><p>Open the copy you saved and type its last 4 characters.</p>
+      <label class="field">Last 4 characters<input name="ending" required maxlength="4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <p role="alert" class="danger"></p><button class="primary">${finish}</button><button type="button" data-key-again>Show my key again</button></form>`;
+    const field = root.querySelector("input");
+    root.querySelector("[data-key-again]").onclick = showKey;
+    root.querySelector("form").onsubmit = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (field.value !== key.slice(-4)) {
+        root.querySelector("[role=alert]").textContent = "That doesn’t match the end of the key. Capital letters matter. Check your copy, or show the key again.";
+        return field.select();
+      }
+      removeEventListener("beforeunload", leaving);
+      done();
+    };
+    field.focus();
+  }
+  showKey();
+  return () => removeEventListener("beforeunload", leaving);
+}
 function credentials(mode, invite) {
   const signup = ["join", "setup"].includes(mode),
     reset = mode === "recover";
@@ -162,16 +211,14 @@ function credentials(mode, invite) {
       }
       if (!result.recovery) return location.reload();
       gate.innerHTML =
-        '<div class="gate stack"><h1>Save your recovery key</h1><p>Keep this key somewhere private. It is shown once. Resetting your password replaces it and signs out all other sessions. There is no email recovery.</p><code class="note"></code><button class="primary">I saved my key</button></div>';
-      if (result.accepted)
-        gate
-          .querySelector("h1")
-          .insertAdjacentHTML(
-            "afterend",
-            "<p>Invitation accepted. Save your key, then sign in.</p>",
-          );
-      gate.querySelector("code").textContent = result.recovery;
-      gate.querySelector("button").onclick = () => location.reload();
+        '<div class="gate stack"><h1>Save your recovery key</h1><div class="stack" data-save-key></div></div>';
+      saveKeyPage(gate.querySelector("[data-save-key]"), {
+        key: result.recovery,
+        username: String(values.username).trim(),
+        intro: `${result.accepted ? "<p>Invitation accepted. Save your key, then sign in.</p>" : ""}<p>You need this key if you forget your password. It is shown once, and there is no email recovery.</p>${reset ? "<p>Your earlier key no longer works, and your other sessions were signed out.</p>" : ""}`,
+        finish: result.accepted ? "Go to sign in" : "Open workspace",
+        done: () => location.reload(),
+      });
     } catch (error) {
       // The server gives one answer for every code it refuses, so that a guess
       // learns nothing. Cover each cause here.

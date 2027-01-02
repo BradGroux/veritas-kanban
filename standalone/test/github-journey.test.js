@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { start, launch, signup, synced, credentials } from "./support.js";
+import { saveKey, start, launch, signup, synced, credentials } from "./support.js";
 
 test("Verify GitHub repository identity and review the import with a teammate", async (t) => {
   const dest = process.env.GITHUB_DEMO_DIR;
@@ -78,7 +78,7 @@ test("Verify GitHub repository identity and review the import with a teammate", 
   }))
     await peer.fill("[name=" + k + "]", v);
   await peer.click(".primary");
-  await peer.click("text=I saved my key");
+  await saveKey(peer);
   await peer.waitForSelector("header");
   async function session(account) {
     const viewport = { width: 1280, height: 900 };

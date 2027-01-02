@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { launch, start, signup, synced, credentials } from "./support.js";
+import { saveKey, launch, start, signup, synced, credentials } from "./support.js";
 
 async function workspace(t, dark) {
   const host = await start();
@@ -91,7 +91,7 @@ for (const dark of [false, true]) {
     await owner.click(".screen .primary");
     await owner.waitForSelector(".screen code");
     assert.ok(await owner.evaluate(() => document.querySelector(".screen code").textContent.length > 0));
-    await owner.click(".screen [data-a=close]");
+    await saveKey(owner);
     await owner.click(".refresh-notice button");
     await owner.waitForSelector(".refresh-notice", { state: "detached" });
     assert.equal(resets, 1);

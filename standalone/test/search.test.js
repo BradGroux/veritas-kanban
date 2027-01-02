@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { credentials, signup, start, synced, watchPage } from "./support.js";
+import { saveKey, credentials, signup, start, synced, watchPage } from "./support.js";
 
 async function setup(t, personal) {
   const host = await start();
@@ -242,7 +242,7 @@ test("A role change while selecting New task invalidates the pending command", a
   }))
     await user.fill("[name=" + key + "]", value);
   await user.click(".gate .primary");
-  await user.click("text=I saved my key");
+  await saveKey(user);
   await user.waitForSelector("header");
   await synced(user);
   const id = await user.evaluate(() => session.accounts[me].id);

@@ -5,7 +5,7 @@ import { join as pathJoin } from "node:path";
 import { mkdir } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { submitLogin, start, signup, synced, credentials } from "./support.js";
+import { saveKey, submitLogin, start, signup, synced, credentials } from "./support.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 function client(server) {
@@ -151,7 +151,7 @@ test("Two browser sessions share assignments, discussions and individual prefere
   }))
     await b.fill("[name=" + k + "]", v);
   await b.click(".primary");
-  await b.click("text=I saved my key");
+  await saveKey(b);
   await b.waitForSelector("header");
   await synced(b);
   await a.reload();
