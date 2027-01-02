@@ -145,7 +145,7 @@ export function allowNewTask(picker, project, after){
   const create=(draft)=>{
     if(!current() || saving || queued || failed || proposal()?.title!==draft.title)
       throw Error('Check the new task and wait for the board to finish saving.');
-    const task={...draft,id:Math.max(0,...db.tasks.map(t=>t.id))+1,priority:2,s:0,type:0,owner:-1,
+    const task={...draft,id:Math.max(0,...db.tasks.map(t=>t.id))+1,priority:2,s:0,type:0,owner:newTaskOwner(),
       bin:'',checks:[],events:[],reviewer:-1,minutes:0,desc:'',date:'',output:''};
     db.tasks.unshift(task);
     picker.add(new Option(name+' · VK-'+task.id+' · '+task.title,String(task.id)));

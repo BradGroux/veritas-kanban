@@ -178,6 +178,7 @@ The monthly budget counts dispatched runs from the first day of each UTC month. 
 
 To see what someone approved, open **Inbox → Activity → Decisions and evidence**. Choose the project, find the decision and select **View evidence**. This opens the revision the reviewer saw. If the task changed afterward, compare it with the current work in Results.
 
+- **My work → Assigned to me** lists your open tasks. On a personal board, new tasks are yours by default. On a team board, a new task is unassigned unless you choose **Assign to me** or add it from My work. If nothing is assigned to you, My work links to unassigned tasks.
 - **My work → Home** shows upcoming deadlines, blockers, reviews, recently opened items and recent completions. Configured agents appear when running, paused, waiting for approval or near budget.
 - To find a report, search for **billing** and choose **Reports · Time**, or search for **reasoning** and choose **Reports · Decisions**.
 - Search includes comments, checklist steps, attachment names, current work products and Library items. Save a project view to reuse the owner and task filters.

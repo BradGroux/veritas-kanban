@@ -146,7 +146,7 @@ customElements.define(
             const review = result[0].confidence >= 0.75 ? 'Review the title.' : 'Is this the right title?';
             const update = () => {
               const name = owner?.selectedOptions[0]?.textContent;
-              status.textContent = review + (name && owner.value !== '-1'
+              status.textContent = review + (session.personal ? '' : name && owner.value !== '-1'
                 ? ' Should ' + name + ' own this task?'
                 : ' Who should own this task? Choose an owner in Properties or leave it unassigned.');
             };

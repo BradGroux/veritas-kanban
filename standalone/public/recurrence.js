@@ -337,7 +337,7 @@ function pauseInactive(board, accounts, now) {
 }
 // One run per missed window, even if the host was asleep for a week.
 // A queue alert rearms only after a sample below its threshold.
-export function runDue(board, accounts, now, routes) {
+export function runDue(board, accounts, now, routes, owner = -1) {
   if (!board?.recurring?.length) return false;
   let changed = pauseInactive(board, accounts, now);
   const at = new Date(now).toISOString();
@@ -405,7 +405,7 @@ export function runDue(board, accounts, now, routes) {
         p: r.project,
         s: 0,
         type: 0,
-        owner: -1,
+        owner,
         ...(r.executor ? { executor: r.executor } : {}),
         reviewer: -1,
         minutes: 0,

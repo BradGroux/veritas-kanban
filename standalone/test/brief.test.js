@@ -666,6 +666,13 @@ test('undo keeps edited and shared tasks, and a new market leaves prior evidence
     true
   );
   const updated = tasks.at(-1);
+  // New work on a personal board belongs to its owner. Undo also knows earlier unassigned work.
+  assert.deepEqual(tasks.map((t) => t.owner), [0, 0, 0, 0]);
+  const earlier = tasks.map((t) => (t.id === 1 ? t : { ...t, owner: -1 }));
+  assert.deepEqual(
+    undoPreview({ tasks: earlier }, updated, receipt).map((r) => r.action),
+    ['Archive', 'Archive', 'Archive']
+  );
   tasks[0].desc = 'Edited';
   tasks[0].links = [{ kind: 'related', target: tasks[1].id, v: 1 }];
   assert.deepEqual(

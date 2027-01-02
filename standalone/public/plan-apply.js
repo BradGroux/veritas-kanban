@@ -102,7 +102,7 @@ export function applySelection(board, request, actor, workspace, personal) {
     if (created) {
       if (!Number.isSafeInteger(++next) || !change.title.trim())
         throw Error('Check the proposed task.');
-      target = proposedTask(next, change.title, task);
+      target = proposedTask(next, change.title, task, personal ? actor : -1);
       tasks.unshift(target);
     }
     const added = !!change.add && !target.checks.some(([label]) => label === change.add);
@@ -187,6 +187,10 @@ export function undoPreview(board, source, receipt) {
     }
     const initial = proposedTask(row.task, outcome.proposal, source);
     initial.checks.push([outcome.proof, false]);
+    // A personal board gives new tasks to its owner. Earlier ones had none.
+    if (t.owner === receipt.actor &&
+        source.briefs.some((r) => r.kind === 'self' && r.edition === receipt.edition))
+      initial.owner = receipt.actor;
     const unchanged =
       Object.keys(initial).length === Object.keys(t).length &&
       Object.keys(initial).every((k) => JSON.stringify(initial[k]) === JSON.stringify(t[k]));
@@ -216,14 +220,14 @@ export function undoSelection(board, sourceId, receiptId, actor, workspace) {
   return { tasks, undo };
 }
 
-function proposedTask(id, title, task) {
+function proposedTask(id, title, task, owner = -1) {
   return {
     id,
     title,
     p: task.p,
     type: task.type,
     priority: 2,
-    owner: -1,
+    owner,
     reviewer: -1,
     s: 0,
     minutes: 0,
