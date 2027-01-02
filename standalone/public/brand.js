@@ -1,5 +1,6 @@
 // Personal boards open at /personal/, so find the logo beside this script.
-const logoAddress = new URL("veritas.png", document.currentScript.src).href;
+// The Mac app puts the script and logo inside its page, where a script has no address.
+const logoAddress = new URL("veritas.png", document.currentScript.src || location.href).href;
 const justice = `<img src="${logoAddress}" alt="" width="36" height="36">`;
 const wordmark = `<span class="wordmark"><b>${[..."VERITAS"].map((letter) => `<span>${letter}</span>`).join("")}</b> <small><span>From </span><span>Digital Meld</span></small></span>`;
 const brand = `<span class="brand" role="img" aria-label="VERITAS from Digital Meld">${justice}${wordmark}</span>`;

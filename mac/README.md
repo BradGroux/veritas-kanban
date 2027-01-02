@@ -18,6 +18,8 @@ dist/VERITAS.app/Contents/MacOS/VeritasMac --verify --verify-navigation
 ./script/build_and_run.sh
 ```
 
+`node --test standalone/test/mac-page.test.js` checks the assembled page in Chrome without building the app. Run it after any change to the shared web client.
+
 For a signed build, run `node script/verify-projects.mjs direct /path/to/VERITAS.app "$(git rev-parse HEAD)" --all-project-links` from the matching checkout. Use `testflight` for the receipt-backed app. This resets only the isolated rehearsal profile. The fourth launch checks all 855 combinations of preset, mode and optional tab through the app’s URL resolver. Run the separate macOS delivery check above as well.
 
 Run `node script/verify-team.mjs direct /path/to/VERITAS.app "$(git rev-parse HEAD)"` for the signed team rehearsal. The script starts a temporary loopback server and two nonpersistent Mac sessions. It checks loading, 500 cards, keyboard feedback, a read-only account, empty projects and task chat. It interrupts the server, confirms a single delivery after retry, archives the task and revokes membership. It removes the test workspace on exit.
