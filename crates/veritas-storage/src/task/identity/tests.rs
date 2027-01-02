@@ -5,7 +5,7 @@ const OWNER_HASH: &str = "fictional owner hash";
 const OWNER_RECOVERY: &str = "fictional owner recovery digest";
 const OWNER_SESSION: &str = "fictional owner session digest";
 
-fn fixture() -> (tempfile::TempDir, Store, Actor) {
+pub(super) fn fixture() -> (tempfile::TempDir, Store, Actor) {
     let directory = tempfile::tempdir().unwrap();
     let store = Store::open(directory.path()).unwrap();
     store.preview_workspace().unwrap();
