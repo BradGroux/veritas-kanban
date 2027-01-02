@@ -17,6 +17,7 @@ Show `error` to people. Use `code` in software. The sentence can change, but a p
 | `not_supported` | No | The method or connection version isn't supported. |
 | `conflict` | No | The current state doesn't allow this. Read it again before deciding. |
 | `stale_revision` | No | Someone saved a newer version. Reload, then make the edit again. |
+| `newer_comments` | No | An agent hasn't seen the newest comments. Read those in the reply, then send the comment again if it still fits. |
 | `request_id_used` | No | This request ID belongs to a different change. Use a new one. |
 | `already_set_up` | No | The workspace already has an owner. Sign in. |
 | `expired` | No | The link, cursor or operation is no longer available. |
@@ -30,6 +31,8 @@ Show `error` to people. Use `code` in software. The sentence can change, but a p
 | `upstream_failed` | No | An outside service failed. Check whether it acted before trying again. |
 | `timeout` | No | No answer arrived in time. Check the result before trying again. |
 | `internal` | No | The server failed unexpectedly. Check the result, then the server log. |
+
+`newer_comments` goes only to agents. The reply holds up to 20 of the comments it missed in `comments`.
 
 `busy` and `rate_limited` replies include `Retry-After` in seconds. Keep the same request ID when you retry a save, so it can't apply twice.
 

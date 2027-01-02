@@ -304,4 +304,6 @@ These choices apply to the planned 7.0 work. Record revisions here with the affe
 | Ask an agent for help with a separate list (#2645) | Put the agent in the task's owner or reviewer field | The accountable people stay visible, and review rules need no exception. |
 | Let only people add to an agent's inbox (#2645) | Let agents mention each other | Two agents could trigger each other without end. |
 | Keep one inbox item per task and reason (#2645) | Keep every event | The agent reads the task anyway. Repeated mentions shouldn't fill its context. |
+| Track on the server which comments an agent has seen (#2645) | Ask the agent to send the last comment ID it read | An agent can't get it wrong or skip it. If the refusal is lost on the way back, a repeat posts the comment. |
+| Return newer comments once, then accept the reply (#2645) | Refuse until the agent is up to date | On a busy task an agent might never get to answer. |
 | Cap a page of comments at about 40,000 characters (#2644) | Limit by count only | Twenty long comments would fill an agent's working context. |

@@ -124,7 +124,12 @@ impl Store {
         {
             return Err(TaskError::Missing("This agent is already removed."));
         }
-        for table in ["agent_tokens", "agent_requests", "agent_inbox"] {
+        for table in [
+            "agent_tokens",
+            "agent_requests",
+            "agent_inbox",
+            "agent_reads",
+        ] {
             tx.execute(&format!("DELETE FROM {table} WHERE agent=?1"), [agent])?;
         }
         identity::audit(&tx, &actor.to_string(), "removeAgent", Some(agent), now)?;

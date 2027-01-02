@@ -35,6 +35,7 @@ codes! {
     NotSupported "not_supported" false "The method or connection version isn't supported."
     Conflict "conflict" false "The current state doesn't allow this. Read it again before deciding."
     StaleRevision "stale_revision" false "Someone saved a newer version. Reload, then make the edit again."
+    NewerComments "newer_comments" false "An agent hasn't seen the newest comments. Read those in the reply, then send the comment again if it still fits."
     RequestIdUsed "request_id_used" false "This request ID belongs to a different change. Use a new one."
     AlreadySetUp "already_set_up" false "The workspace already has an owner. Sign in."
     Expired "expired" false "The link, cursor or operation is no longer available."

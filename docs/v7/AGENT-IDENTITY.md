@@ -18,6 +18,10 @@ A person can ask an agent to work on a task or to review it. This adds the task 
 
 The inbox gives one reason per item: assigned, mentioned, review requested or unblocked. Only people create items, so two agents can't keep each other busy. Only the agent clears them. Items on tasks outside the token's project are hidden.
 
+## Replies
+
+VERITAS remembers the newest comment it has shown each agent on a task. If there are newer ones when the agent comments, it gets them back once instead of posting. This applies to agents only. People can already see the conversation.
+
 ## Names
 
 - An agent's name is unique among agents and can't match a person's name or username. Letter case is ignored.

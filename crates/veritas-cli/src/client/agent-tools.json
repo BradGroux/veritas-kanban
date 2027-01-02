@@ -231,7 +231,7 @@
   {
     "name": "add_comment",
     "permission": "comment",
-    "description": "Comment on one task as this agent. People following the task see it.",
+    "description": "Comment on one task as this agent. People following the task see it. If there are comments you haven't seen, this returns them once and saves nothing. Read them, then send the comment again if it still fits.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
