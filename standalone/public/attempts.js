@@ -200,6 +200,16 @@ customElements.define("vk-attempts", TaskAttempts);
 // Personal Board only. The native confirmation chooses the repository and authorizes one job.
 let codingJob;
 let codingSelection;
+const codingGuideBase =
+  'https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md';
+const codingInstallScriptUrl =
+  'https://github.com/BradGroux/veritas-kanban/blob/main/mac/runner/install.sh';
+const codingTestLabels = {
+  node: 'node --test',
+  npm: 'npm test',
+  python: 'python3 -m unittest discover',
+  swift: 'swift test',
+};
 async function checkCoding(t) {
   const bridge = window.webkit?.messageHandlers?.codingTask;
   if (!browserBoard || !bridge || codingJob || !t || !codingScope(t.id)) return;
@@ -212,7 +222,8 @@ async function checkCoding(t) {
   try {
     const r=await bridge.postMessage({action:'check',attempt:job.attempt,profile,test});
     if (r.protocol!=='setup-v1'||r.profile!==profile||r.test!==test) throw Error('Update veritas-run and check setup again.');
-    const commit=/^[a-f0-9]{40}([a-f0-9]{24})?$/.test(r.revision)?'Commit '+r.revision.slice(0,12):r.problem||'Check the repository.';
+    const validCommit = /^[a-f0-9]{40}([a-f0-9]{24})?$/.test(r.revision);
+    const commit=validCommit?'Commit '+r.revision.slice(0,12):r.problem||'Check the repository.';
     codingSelection.code=r.problem?'GIT-01':r.scratch==='full'?'SPACE-01':r.agent!=='available'||r.verification!=='available'?'SETUP-01':undefined;
     codingSelection.report=[
       commit, r.agent==='available'?'Agent tool found.':r.agent==='configuration'?'Check the provider settings for '+codingProfiles[profile]+'.':'Check the installation for '+codingProfiles[profile]+'.',
@@ -220,11 +231,90 @@ async function checkCoding(t) {
       r.scratch==='full'?'Temporary storage is full.':r.scratch==='available'?'Temporary storage has free space.':'Temporary storage unknown.',
       'Sign-in and service access are unverified. No task was sent.'
     ].join(' ');
+    codingSelection.checks=[
+      {
+        id:'action',
+        label:'VERITAS user action (veritas-run)',
+        status:'ready',
+        detail:'Installed and reachable.',
+        linkLabel:'Update instructions',
+        href:codingGuideBase+'#updating-and-checking-the-installed-action',
+      },
+      {
+        id:'repo',
+        label:'Git repository',
+        status:validCommit && !r.problem ? 'ready' : 'missing',
+        detail:validCommit && !r.problem ? 'Commit '+r.revision.slice(0,12) : (r.problem || 'Choose a clean Git checkout or registered worktree.'),
+        linkLabel:'Repository setup',
+        href:codingGuideBase+'#set-up-a-coding-agent',
+      },
+      {
+        id:'agent',
+        label:'Coding agent ('+codingProfiles[profile]+')',
+        status:r.agent==='available' ? 'ready' : 'missing',
+        detail:r.agent==='available' ? 'Tool found. Sign-in is verified when you run.' : r.agent==='configuration' ? 'Check provider settings for '+codingProfiles[profile]+'.' : 'Install '+codingProfiles[profile]+' and sign in.',
+        linkLabel:'Client instructions',
+        href:codingGuideBase+'#coding-clients',
+      },
+      {
+        id:'verification',
+        label:'Verification tool ('+(codingTestLabels[test]||test)+')',
+        status:r.verification==='available' ? 'ready' : 'missing',
+        detail:r.verification==='available' ? 'Tool found.' : 'Install the selected test tool.',
+        linkLabel:'Tool instructions',
+        href:codingGuideBase+'#set-up-a-coding-agent',
+      },
+      {
+        id:'scratch',
+        label:'Temporary storage',
+        status:r.scratch==='available' ? 'ready' : r.scratch==='full' ? 'missing' : 'unknown',
+        detail:r.scratch==='available' ? 'Free space available.' : r.scratch==='full' ? 'Temporary storage is full. Free space on this Mac.' : 'Free space could not be verified.',
+        linkLabel:'Setup instructions',
+        href:codingGuideBase+'#set-up-a-coding-agent',
+      },
+    ];
   } catch (error) {
     codingSelection.code='SETUP-01';
     codingSelection.report=error.message || 'Setup stopped. No task was sent.';
+    codingSelection.checks=[
+      {
+        id:'action',
+        label:'VERITAS user action (veritas-run)',
+        status:'missing',
+        detail:error.message || 'Install veritas-run before assigning coding work.',
+        linkLabel:'Install without source checkout',
+        href:codingGuideBase+'#install-without-a-source-checkout',
+      },
+      {
+        id:'script',
+        label:'Installer script (install.sh)',
+        status:'missing',
+        detail:'Read the script before running it in Terminal.',
+        linkLabel:'Read install.sh',
+        href:codingInstallScriptUrl,
+      },
+      {
+        id:'agent',
+        label:'Coding agent ('+codingProfiles[profile]+')',
+        status:'unknown',
+        detail:'Checked after veritas-run is installed.',
+        linkLabel:'Client instructions',
+        href:codingGuideBase+'#coding-clients',
+      },
+      {
+        id:'verification',
+        label:'Verification tool ('+(codingTestLabels[test]||test)+')',
+        status:'unknown',
+        detail:'Checked after veritas-run is installed.',
+        linkLabel:'Tool instructions',
+        href:codingGuideBase+'#set-up-a-coding-agent',
+      },
+    ];
   } finally {
-    if(job.cancelled) codingSelection.report=job.cancelConfirmed ? 'Setup cancelled. No task was sent.' : 'Setup cancellation unconfirmed. No task was sent.';
+    if(job.cancelled) {
+      codingSelection.report=job.cancelConfirmed ? 'Setup cancelled. No task was sent.' : 'Setup cancellation unconfirmed. No task was sent.';
+      codingSelection.checks=undefined;
+    }
     if(job.scope!==codingScope(job.id)) codingSelection=undefined;
     codingJob=null;
     if(page==='task'&&taskSection==='Run'&&!document.querySelector('.screen,.inline-editor,dialog[open]')) render();
@@ -316,6 +406,16 @@ function codingHistory(id){
    return '<li>'+esc(new Date(e.at).toLocaleString())+' · '+esc(codingProfiles[e.profile])+' · '+esc(last+state)+(uncertain?' · Check Results and the agent’s history before retrying.':'')+'</li>';
  }).join('')+'</ol></details>';
 }
+function codingSetupChecklist(selected) {
+  if (!selected?.checks?.length) return '';
+  const labels = { ready: 'Ready', missing: 'Missing', unknown: 'Not checked' };
+  return `<ul class="coding-setup-list" data-setup-checklist aria-label="Coding setup status">${selected.checks
+    .map(
+      (item) =>
+        `<li data-setup-part="${item.id}" data-setup-status="${item.status}"><span class="setup-badge setup-${item.status}">${labels[item.status] || 'Check'}</span><span class="grow"><b>${esc(item.label)}</b> <small class="muted">${esc(item.detail)}</small></span><a href="${item.href}" target="_blank" rel="noopener noreferrer">${esc(item.linkLabel)}</a></li>`
+    )
+    .join('')}</ul>`;
+}
 function codingControls(t, blocked) {
   if (!browserBoard || !window.webkit?.messageHandlers?.codingTask) return '';
   const running = !!codingJob;
@@ -326,6 +426,7 @@ function codingControls(t, blocked) {
   const code=selected?.code;
   const remaining=codingStorage();
   return `<div class="stack"><h3>Assign coding work</h3>
+    <p class="coding-optional" data-coding-optional><strong>Optional developer setup.</strong> Boards, checklists, Library, and AI Chat work without this. Coding assignments require Git, Node.js 24+, the separate <code>veritas-run</code> user action, and a signed-in coding client. <a href="${codingGuideBase}#install-without-a-source-checkout" target="_blank" rel="noopener noreferrer">Setup instructions</a> · <a href="${codingInstallScriptUrl}" target="_blank" rel="noopener noreferrer">Read install.sh</a></p>
     <small>Choose a clean Git repository. Review the changes and test output here before applying the patch.</small>
     <label class="field">Coding agent<select id="coding-provider" ${running ? 'disabled' : ''}>${Object.entries(
       codingProfiles
@@ -336,12 +437,7 @@ function codingControls(t, blocked) {
       )
       .join('')}</select></label>
     <label class="field">Verification<select id="coding-test" ${running ? 'disabled' : ''}>${Object.entries(
-      {
-        node: 'node --test',
-        npm: 'npm test',
-        python: 'python3 -m unittest discover',
-        swift: 'swift test',
-      }
+      codingTestLabels
     )
       .map(
         ([k, v]) => `<option value="${k}" ${selected?.test === k ? 'selected' : ''}>${v}</option>`
@@ -350,6 +446,7 @@ function codingControls(t, blocked) {
     <div class="wrap">${running && !local ? (other ? btn('homeTask:'+codingJob.id+':Run', 'Go to VK-'+codingJob.id) : '') : running ? codingJob.saving ? '' : btn('cancelCoding', codingJob.checking?'Cancel check':'Cancel run') : (blocked?'':btn('assignCoding', 'Choose repository…', 'Folder', 'border')) + btn('checkCoding','Check setup')}</div>
     <small id="coding-progress" role="status">${running && !local ? 'Another task is using the Mac action.' : running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small>
     ${code ? `<details data-fix-code><summary>${recoveryTopic(code)[0]} · ${code}</summary><p>${recoveryTopic(code)[2]}</p></details>`:''}
+    ${codingSetupChecklist(selected)}
     ${codingHistory(t.id)}
     <details><summary>Run limits</summary><p>${Math.floor(remaining/1024)} KiB left for task files across this board. Patches can be up to 200 KB. Each result file must fit within 256 KiB. Check setup for temporary space on your Mac. Check board storage separately in Settings. Free space at the backup destination is unknown.</p></details></div>`;
 }

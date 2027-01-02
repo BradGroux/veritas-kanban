@@ -20,13 +20,13 @@ Tasks for small teams
 
 **Description**
 
-VERITAS is a Kanban app for managing projects on your own, with your team, and with AI agents. You can write skills for your agents, keep the work they deliver with the original request, and see who approved each version. Your personal board works offline without an account.
+VERITAS is a Kanban app for managing projects on your own, with your team, and with AI agents. Personal boards, checklists, templates, Library skills, team sync, and AI Chat work out of the box without extra developer setup. Your personal board works offline without an account.
 
 Working with AI agents
 
-On your personal board, open a task and choose Run → Assign coding work. Pick a clean Git repository and the tests to run. Codex or GitHub Copilot works on a separate copy. Review the patch and test results on the task, then decide what to apply.
+Coding assignments are an optional developer setup. On a personal board task, choose Run → Assign coding work, pick a clean Git repository and tests, and let Codex or GitHub Copilot work on a separate copy. Review the patch and test log before applying.
 
-Install Git, Node.js 24 or later, the VERITAS user script and your coding client separately. The script runs with your Mac account permissions. Your client may send code to its provider and incur charges.
+For coding assignments, install Git, Node.js 24+, the VERITAS user script, and your coding client separately. The script runs with your Mac account permissions; your client may send code to its provider and incur charges.
 
 If you keep giving an agent the same instructions, save them as a skill in your Library. Describe when to use it, include an example of what you want back, and add a test case. Preview the skill on your Mac and download it as SKILL.md for your agent. Linked references stay in VERITAS unless you share them separately.
 

@@ -60,6 +60,9 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
     'Patch exceeds 200 KB. Split this task.',
     'Check the repository.', 'Update veritas-run.', 'Timed out.'
   ].map(codingFailureCode)),['SPACE-01','SPACE-02','SPACE-02','SPACE-02','GIT-01','SETUP-01','RUN-01']);
+  assert.match(await page.locator('[data-coding-optional]').innerText(), /Optional developer setup.*Boards, checklists, Library, and AI Chat work without this/);
+  assert.match(await page.locator('[data-coding-optional] a').first().getAttribute('href'), /docs\/v7\/PROVIDERS\.md#install-without-a-source-checkout/);
+  assert.match(await page.locator('[data-coding-optional] a').nth(1).getAttribute('href'), /mac\/runner\/install\.sh/);
   await page.selectOption('#coding-provider', 'copilot');
   await page.selectOption('#coding-test', 'swift');
   await button('Check setup');
@@ -75,6 +78,12 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
     await page.locator('#coding-progress').innerText(),
     /Install the selected test tool.*Temporary storage is full/
   );
+  assert.equal(await page.locator('[data-setup-part="action"]').getAttribute('data-setup-status'), 'ready');
+  assert.equal(await page.locator('[data-setup-part="repo"]').getAttribute('data-setup-status'), 'ready');
+  assert.equal(await page.locator('[data-setup-part="agent"]').getAttribute('data-setup-status'), 'ready');
+  assert.equal(await page.locator('[data-setup-part="verification"]').getAttribute('data-setup-status'), 'missing');
+  assert.equal(await page.locator('[data-setup-part="scratch"]').getAttribute('data-setup-status'), 'missing');
+  assert.match(await page.locator('[data-setup-part="verification"] a').getAttribute('href'), /docs\/v7\/PROVIDERS\.md#set-up-a-coding-agent/);
   assert.match(await page.innerText('[data-fix-code]'), /SPACE-01/);
   assert.match(await page.textContent('body'), /Free space at the backup destination is unknown/);
   await page.evaluate(()=>{
@@ -94,6 +103,7 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
     delete navigator.storage;
   });
   await page.selectOption('#coding-test', 'node');
+  assert.equal(await page.locator('[data-setup-checklist]').count(), 0);
   assert.doesNotMatch(await page.locator('#coding-progress').innerText(), /storage is full/);
   await button('Choose repository…');
   await page.waitForFunction(() => !codingJob);
