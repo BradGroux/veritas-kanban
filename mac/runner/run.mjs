@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import {
+  mkdir,
   mkdtemp,
   realpath,
   rm,
@@ -18,6 +19,7 @@ import { dirname, join, isAbsolute } from 'node:path';
 import { tmpdir, homedir, userInfo } from 'node:os';
 import { actionPath, dispatch, profiles, providerCommand, openClawOptions } from './providers.mjs';
 import { verifyFixture } from './fixture.mjs';
+import { confined } from './confine.mjs';
 
 const tests = {
   node: ['node', '--test'],
@@ -77,6 +79,15 @@ function git(dir, ...args) {
       stdio: ['ignore', 'pipe', 'pipe'],
     }
   );
+}
+// /usr/bin/git looks for the real Git through Xcode and saves the answer outside
+// the checkout. The limits hide that file, so each call would repeat a slow search.
+function installedGit() {
+  try {
+    const found = execFileSync('/usr/bin/xcrun', ['-f', 'git'], { env, timeout: 30000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (found.startsWith('/')) return found;
+  } catch {}
+  return '/usr/bin/git';
 }
 async function cleanRevision(root) {
   const metadata = await lstat(join(root, '.git')).catch((error) => {
@@ -265,8 +276,17 @@ export async function execute(input, progress, signal, provider = dispatch) {
       throw Error('The original checkout changed. Run against its new revision.');
     signal.throwIfAborted();
   }
-  const base = await mkdtemp(join(tmpdir(), 'veritas-job-'));
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'veritas-job-')));
   const cwd = join(base, 'work');
+  const limits = { base, home, searchPath: env.PATH, source: root };
+  // Tests get an empty home folder and no provider settings. Python's cache files
+  // would count as a change to the patch.
+  const testEnv = {
+    ...env,
+    HOME: join(base, 'home'),
+    TMPDIR: join(base, 'tmp'),
+    PYTHONDONTWRITEBYTECODE: '1',
+  };
   const active = new Set();
   function stop() {
     const roots = [...active].map((child) => child.pid);
@@ -283,7 +303,7 @@ export async function execute(input, progress, signal, provider = dispatch) {
     signal.throwIfAborted();
     const child = spawn(cmd, args, {
       cwd: directory,
-      env: isTest ? env : { ...agentEnv, ...extra },
+      env: isTest ? testEnv : { ...agentEnv, ...extra },
       detached: true,
       stdio: 'pipe',
     });
@@ -336,19 +356,34 @@ export async function execute(input, progress, signal, provider = dispatch) {
       '\n' +
       description;
     progress('Running ' + profile + '.');
+    const checkoutTool = installedGit();
     await recheck();
     await provider({ profile, cwd, prompt, launch, run, progress, signal, env: agentEnv, base });
     signal.throwIfAborted();
+    // An agent or a test can change this checkout's Git settings, and those can name
+    // a program to run. Keep Git inside the same limits as the tests.
+    function checkoutGit(directory, ...args) {
+      const [cmd, list] = confined(checkoutTool,
+        ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], limits);
+      return execFileSync(cmd, list, {
+        cwd: directory,
+        env: { ...testEnv, GIT_OPTIONAL_LOCKS: '0' },
+        timeout: 30000,
+        maxBuffer: 512 * 1024,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    }
     function patch(directory) {
-      git(directory, 'add', '-N', '--', '.');
-      return git(directory, 'diff', '--binary', '--no-ext-diff', '--no-textconv', revision, '--', '.');
+      checkoutGit(directory, 'add', '-N', '--', '.');
+      return checkoutGit(directory, 'diff', '--binary', '--no-ext-diff', '--no-textconv', revision, '--', '.');
     }
     const diff = patch(cwd);
     if (!diff.trim()) throw Error('The provider returned no file changes.');
     if (Buffer.byteLength(diff) > 200000) throw Error('Patch exceeds 200 KB. Split this task.');
     let verification = cwd;
     if (allowedPaths) {
-      const entries = git(cwd, 'diff', '--no-renames', '--raw', '-z', revision, '--', '.').split('\0');
+      const entries = checkoutGit(cwd, 'diff', '--no-renames', '--raw', '-z', revision, '--', '.').split('\0');
       entries.pop();
       if (!entries.length || entries.length % 2 || entries.some((value, index) =>
         index % 2 ? !allowedPaths.includes(value) : !/^:(?:000000|100644) (?:000000|100644) [a-f0-9]+ [a-f0-9]+ [AMD]$/.test(value)
@@ -363,7 +398,14 @@ export async function execute(input, progress, signal, provider = dispatch) {
       git(verification, 'apply', '--index', '--whitespace=error', '--', candidate);
     }
     progress('Checking the proposed changes.');
-    const [cmd, ...args] = tests[test];
+    await mkdir(testEnv.HOME);
+    await mkdir(testEnv.TMPDIR);
+    const [name, ...options] = tests[test];
+    // Swift starts its own sandbox, which macOS refuses inside this one.
+    if (test === 'swift')
+      options.push('--disable-sandbox', ...['cache', 'config', 'security'].flatMap((kind) =>
+        ['--' + kind + '-path', join(testEnv.HOME, kind)]));
+    const [cmd, args] = confined(name, options, limits);
     const result = await run(cmd, args, null, {}, true, verification);
     signal.throwIfAborted();
     if (patch(verification) !== diff)

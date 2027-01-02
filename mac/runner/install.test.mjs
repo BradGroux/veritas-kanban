@@ -68,7 +68,7 @@ test('installer keeps a stable Node path and preserves the last action on failur
   });
   assert.match(check().stdout, /sources match this checkout/);
   const runner = join(dir, files.find((name) => name.startsWith('runner.')));
-  for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
+  for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'confine.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
     const path = join(runner, file);
     const original = await readFile(path);
     await writeFile(path, 'stale');
@@ -115,7 +115,7 @@ test('signed rehearsal reports the selected SDK, external CLI and both manifests
   await writeFile(node, '#!/bin/sh\nexit 1\n', { mode: 0o700 });
   await writeFile(cli, '#!/bin/sh\n[ "$*" = "--version" ] || exit 1\necho codex-cli 1.2.3\n', { mode: 0o700 });
   await writeFile(join(dir, 'veritas-run-rehearsal'), launcher(node, folder, {}), { mode: 0o700 });
-  for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'fixture.mjs', 'package.json', 'package-lock.json'])
+  for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'confine.mjs', 'fixture.mjs', 'package.json', 'package-lock.json'])
     await copyFile(join(import.meta.dirname, file), join(runner, file));
   const name = '@openai/codex-sdk';
   const version = JSON.parse(await readFile(join(runner, 'package.json'))).dependencies[name];

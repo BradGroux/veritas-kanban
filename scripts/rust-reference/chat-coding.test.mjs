@@ -29,7 +29,7 @@ async function installAction(root) {
   const scripts = join(root, 'Library/Application Scripts/io.digitalmeld.veritas.mac');
   const install = join(scripts, 'runner.fixture');
   await mkdir(install, { mode: 0o700, recursive: true });
-  for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'fixture.mjs', 'package.json', 'package-lock.json'])
+  for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'confine.mjs', 'fixture.mjs', 'package.json', 'package-lock.json'])
     await copyFile(new URL(file, runner), join(install, file));
   await cp(new URL('node_modules', runner), join(install, 'node_modules'), { recursive: true, verbatimSymlinks: true });
   await writeFile(join(scripts, 'veritas-run'), launcher(node, 'runner.fixture', {}), { mode: 0o700 });

@@ -1,9 +1,10 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { execFile, execFileSync } from 'node:child_process';
-import { rm } from 'node:fs/promises';
+import { realpath, rm } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { confined } from './confine.mjs';
 export function fixture() {
   const repository = mkdtempSync(join(tmpdir(), 'veritas-acceptance-'));
   writeFileSync(
@@ -42,7 +43,7 @@ export function fixture() {
 
 // Only replay a patch in a fresh rehearsal repository, never a caller's checkout.
 export async function verifyFixture(profile, run, env, signal) {
-  const { repository } = fixture();
+  const repository = await realpath(fixture().repository);
   const options = { cwd: repository, env, timeout: 15000, stdio: 'pipe' };
   const git = (...args) => execFileSync('/usr/bin/git', args, options).toString().trimEnd();
   try {
@@ -61,8 +62,11 @@ export async function verifyFixture(profile, run, env, signal) {
     try {
       execFileSync('/usr/bin/git', ['apply', '--index', '-'], { ...options, input: result.diff });
       if (git('diff', '--cached', '--name-only') !== 'price.cjs') throw Error('Unexpected files');
-      await promisify(execFile)(process.execPath, ['--test', 'price.test.cjs'], {
+      const [cmd, args] = confined(process.execPath, ['--test', 'price.test.cjs'],
+        { base: repository, home: homedir(), searchPath: env.PATH });
+      await promisify(execFile)(cmd, args, {
         ...options,
+        env: { ...env, HOME: repository, TMPDIR: repository },
         signal,
         killSignal: 'SIGKILL',
       });

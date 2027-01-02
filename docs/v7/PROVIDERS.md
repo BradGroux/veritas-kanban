@@ -261,11 +261,41 @@ sequenceDiagram
     Board->>User: Review the patch and test results
 ```
 
-Only use repositories, scripts and clients you trust. The action runs outside the app sandbox with your account permissions. The temporary clone keeps edits separate from your original checkout. Code running there can still access files outside the clone with your account permissions. The client may send source, Git history and task text to its provider. Tests execute code from the modified checkout. Check for secrets before sharing task attachments or backups. Provider history may remain after you erase the board.
+Only use repositories, scripts and clients you trust. The action and the coding client run outside the app sandbox with your account permissions. The temporary clone keeps edits separate from your original checkout. It doesn't stop a client from reading your other files. [What a coding assignment can reach](#what-a-coding-assignment-can-reach) lists the limits for each client and for the tests. The client may send source, Git history and task text to its provider. Tests execute code from the modified checkout inside a macOS sandbox. Check for secrets before sharing task attachments or backups. Provider history may remain after you erase the board.
 
 Choose `node --test`, `npm test`, `swift test` or `python3 -m unittest discover`. The action does not install project dependencies. Tracked dependencies and files are available in the clone, ignored files such as node_modules are absent. If tests exit with a failure, VERITAS can still save the patch and log. If a test changes the proposed patch, the action stops without returning it. Exit zero alone cannot tell you whether the right tests ran. No assignment automatically approves, merges or pushes work.
 
 If the task or original checkout changes, retry against the latest revision. Split patches over 200 KB. The action keeps the last 6,000 UTF-16 units of test output and times out after ten minutes. Each result file must fit within 256 KiB. Check the available space under **Run limits** before retrying a storage failure. To disable it, remove `veritas-run` from `~/Library/Application Scripts/io.digitalmeld.veritas.mac/`. Remove only the associated runner directories you installed.
+
+### What a coding assignment can reach
+
+VERITAS runs the tests itself, so it can limit them. It uses the macOS sandbox for the tests and for the Git commands that read the changed checkout.
+
+| | Tests |
+| --- | --- |
+| Files | Can read and change the temporary clone. Can't read your home folder, other drives, other temporary files or your original checkout. Can read macOS, developer tools and the Node or Python installation they use |
+| Network | None, including other programs on this Mac |
+| Child processes | Allowed, with the same limits |
+| Home folder | An empty temporary one |
+| Keychain, AppleScript, opening apps | Blocked |
+
+A test that starts a local server or needs the internet fails under these limits. You still get the patch and the log, so you can run that test yourself. macOS gives VERITAS no way to hide the command lines and environment variables of your other running programs from a test. Don't keep secrets there.
+
+To get these limits, update the action with `bash mac/runner/install.sh`. An action installed earlier runs tests without them.
+
+Each client needs your sign-in and its provider's network, so VERITAS can't put it in the same sandbox. A client's own limits apply:
+
+| Client | Files | Network | Child processes |
+| --- | --- | --- | --- |
+| Codex CLI, SDK and app-server | VERITAS requests `workspace-write`. Commands can change the clone and temporary folders. They can still read your other files | The client reaches OpenAI. Commands it starts have no network | Allowed inside the Codex sandbox |
+| Claude Code | File tools only, with reads and edits allowed in the clone. Claude Code enforces this | Its provider | No command tool. Hooks are off |
+| Pi (ChatGPT) | File tools only. They aren't limited to the clone | Its provider | No command tool. Extensions are off |
+| OpenClaw | File tools only, limited to the clone. OpenClaw enforces this | Its provider | No command tool |
+| Antigravity | VERITAS gives it file tools for the clone and requests its sandbox. It refuses other permission requests | Its provider | Refused when the client asks |
+| Copilot, Grok Build, Buzz Desktop, Buzz Agent and custom ACP | VERITAS approves single edits in the clone and refuses other requests. An action the client doesn't ask about has no limit | Its provider, and anything else the client allows | Refused when the client asks |
+| Hermes | Your Hermes settings decide | Your Hermes settings decide | Your Hermes settings decide |
+
+We checked the Codex row with Codex CLI 0.180.0 on January 2, 2027: a command in its sandbox read a file outside the workspace and couldn't connect to the internet. The other rows describe what VERITAS requests. They aren't a test of each client.
 
 ## Chat, built-in tools and server connections
 

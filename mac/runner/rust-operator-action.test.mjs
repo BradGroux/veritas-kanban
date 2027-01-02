@@ -31,7 +31,7 @@ test('native Mac operator claims, runs, cancels and persists the reviewed instal
   const directory = join(root,'Library/Application Scripts/io.digitalmeld.veritas.mac');
   const install = join(directory,'runner.fixture');
   await mkdir(install,{mode:0o700,recursive:true});
-  for (const file of ['run.mjs','providers.mjs','checkout-tools.mjs','fixture.mjs','package.json','package-lock.json']) {
+  for (const file of ['run.mjs','providers.mjs','checkout-tools.mjs','confine.mjs','fixture.mjs','package.json','package-lock.json']) {
     await copyFile(new URL(file,import.meta.url),join(install,file));
   }
   await cp(new URL('node_modules',import.meta.url),join(install,'node_modules'),{recursive:true,verbatimSymlinks:true});
