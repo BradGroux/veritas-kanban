@@ -155,6 +155,11 @@ function saveKeyPage(root, { key, username, intro, finish, done }) {
   showKey();
   return () => removeEventListener("beforeunload", leaving);
 }
+function localAddress(hostname = location.hostname) {
+  return ["localhost", "127.0.0.1", "[::1]", "::1"].includes(
+    String(hostname || "").toLowerCase(),
+  );
+}
 function credentials(mode, invite) {
   const signup = ["join", "setup"].includes(mode),
     reset = mode === "recover";
@@ -166,7 +171,7 @@ function credentials(mode, invite) {
   }[mode];
   gate.innerHTML = `<div class="gate stack">${aboutButton}
  <h1>${title}</h1>
- ${mode === "login" && session.remoteLogin === false ? "<p>Remote sign-in is disabled. Sign in on the computer running VERITAS using its local address.</p>" : ""}
+ ${mode === "login" && session.remoteLogin === false && !localAddress() ? "<p>Remote sign-in is disabled. Sign in on the computer running VERITAS using its local address.</p>" : ""}
  ${mode === "join" && session.teamInvite ? "<p>Use the username and code your operator gave you. Choose a password for a new account or enter your existing password. Accept first, then sign in separately. Existing names and roles stay the same.</p>" : ""}
  ${["setup", "login"].includes(mode) ? macBoardLink() : ""}
  ${session.personalAvailable && ["setup", "login"].includes(mode) ? '<a class="personal-choice" href="/?personal">' + (window.veritasServerWindow ? "Open this port’s separate browser board" : "Open personal board") + '</a><small>No account required. Saved only in this browser profile. Anyone using this profile can open it.</small><h2 class="sectionhead">Password-protected workspace</h2>' : ""}
