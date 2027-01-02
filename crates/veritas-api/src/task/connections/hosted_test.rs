@@ -101,6 +101,12 @@ async fn hosted_keys_work_only_on_their_own_address() {
     assert_eq!(checked.0, 200, "{}", checked.2);
     assert_eq!(checked.2["testReceipt"], lasting["testReceipt"]);
     assert_eq!(ask(hosted, discover, &proxy, key, &body).await.0, 403);
+    // An assistant can list its tools and run the same check before then.
+    let early =
+        json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_access"}});
+    let early = ask(hosted, "/mcp", &proxy, key, &early.to_string()).await.2;
+    let early = early["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(early.contains(lasting["testReceipt"].as_str().unwrap()));
     for grant in [&lasting, &temporary] {
         let resumed = manage(json!({"command":"resume","grantId":grant["grantId"]})).await;
         assert_eq!(resumed.0, 200);
@@ -167,6 +173,122 @@ async fn hosted_keys_work_only_on_their_own_address() {
     .unwrap();
     assert_eq!(&reply, b"HTTP/1.1 401");
     drop(stranger);
+
+    // An assistant uses the same key at its own path.
+    let bearer = format!("Bearer {key}");
+    let chat = async |headers: &[(&str, &str)], method: &str, params: Value| {
+        let mut all = proxy.to_vec();
+        all.extend(headers);
+        let body = json!({"jsonrpc":"2.0","id":1,"method":method,"params":params}).to_string();
+        send(hosted, "POST", "/mcp", &all, &body).await
+    };
+    let signed_in = ("authorization", bearer.as_str());
+    for (headers, status) in [
+        (vec![signed_in], 200),
+        (vec![("x-veritas-caller", key)], 200),
+        (vec![signed_in, ("x-veritas-caller", key)], 403),
+        (vec![signed_in, ("cookie", cookie.as_str())], 403),
+        (vec![signed_in, ("origin", "https://x.example")], 403),
+        (vec![("authorization", "Basic x")], 401),
+        (vec![("authorization", "Bearer unknown")], 401),
+        (vec![], 401),
+    ] {
+        let reply = chat(&headers, "tools/list", json!({})).await;
+        assert_eq!(reply.0, status, "{headers:?}");
+    }
+    let started = chat(
+        &[signed_in],
+        "initialize",
+        json!({"protocolVersion":"2025-06-18"}),
+    )
+    .await
+    .2;
+    assert_eq!(started["result"]["protocolVersion"], "2025-06-18");
+    let used = async |name: &str, arguments: Value| {
+        let reply = chat(
+            &[signed_in],
+            "tools/call",
+            json!({"name":name,"arguments":arguments}),
+        )
+        .await;
+        assert_eq!(reply.0, 200);
+        reply.2
+    };
+    let access = used("get_access", json!({})).await;
+    assert_eq!(access["result"]["isError"], false, "{access}");
+    let text = access["result"]["content"][0]["text"].as_str().unwrap();
+    let access: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(access["caller"], json!(["project.summary"]));
+    let counted = used(
+        "count_tasks",
+        json!({"key":"one","fields":{"revision":access["revision"].to_string()}}),
+    )
+    .await;
+    assert_eq!(counted["result"]["isError"], false, "{counted}");
+    // The key's project can't be changed, and other actions don't exist here.
+    let moved = used(
+        "count_tasks",
+        json!({"project":"1","key":"two","fields":{}}),
+    )
+    .await;
+    assert_eq!(moved["result"]["isError"], true);
+    assert_eq!(
+        used("propose_task", json!({})).await["error"]["code"],
+        -32602
+    );
+    assert_eq!(used("get_access", json!([])).await["error"]["code"], -32602);
+    let meta = json!({"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities":{}}});
+    for (method, status) in [
+        ("server/discover", 200),
+        ("tools/list", 200),
+        ("initialize", 404),
+    ] {
+        let reply = chat(
+            &[
+                signed_in,
+                ("mcp-protocol-version", "2026-07-28"),
+                ("mcp-method", method),
+            ],
+            method,
+            meta.clone(),
+        )
+        .await;
+        assert_eq!(reply.0, status, "{}", reply.2);
+        if status == 200 {
+            assert_eq!(reply.2["result"]["resultType"], "complete");
+            assert_eq!(reply.2["result"]["cacheScope"], "private");
+        } else {
+            assert_eq!(reply.2["error"]["code"], -32601);
+        }
+    }
+    let told = [proxy[0], proxy[1], signed_in];
+    for (method, body, status) in [
+        (
+            "POST",
+            r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+            202,
+        ),
+        ("POST", "[]", 400),
+        ("POST", "{", 400),
+        ("GET", "", 405),
+        ("DELETE", "", 405),
+    ] {
+        let reply = send(hosted, method, "/mcp", &told, body).await;
+        assert_eq!(reply.0, status, "{method} {body}");
+    }
+    let local_path = send(
+        local,
+        "POST",
+        "/mcp",
+        &[("origin", &origin), signed_in],
+        "{}",
+    )
+    .await;
+    assert!(
+        local_path.0 >= 400,
+        "the app's own address has no such path"
+    );
 
     // Signing out ends the local code. The lasting key carries on.
     assert_eq!(

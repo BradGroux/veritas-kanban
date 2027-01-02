@@ -5,6 +5,7 @@ mod demo;
 mod files;
 pub(super) mod hosted;
 mod local_worker;
+mod tools;
 mod wire;
 
 use crate::task::stopped;
@@ -532,21 +533,24 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
             "Caller grants require the local caller endpoint.",
         ));
     }
-    let doc = read(path, body, workspace).await?;
+    let doc = read(path, &bytes(body).await?, workspace)?;
     let key = credential(headers, CALLER_CODE)
         .ok_or(RECONNECT)?
         .to_owned();
     respond(preview, None, doc, key).await
 }
 
-async fn read(path: &str, body: Body, workspace: Uuid) -> Result<Value, ApiError> {
-    let bytes = to_bytes(body, CALLER_LIMIT).await.map_err(|_| {
+async fn bytes(body: Body) -> Result<axum::body::Bytes, ApiError> {
+    to_bytes(body, CALLER_LIMIT).await.map_err(|_| {
         ApiError(
             StatusCode::PAYLOAD_TOO_LARGE,
             "Workspace exceeds 0.125 MiB.",
         )
-    })?;
-    let doc: Value = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
+    })
+}
+
+fn read(path: &str, bytes: &[u8], workspace: Uuid) -> Result<Value, ApiError> {
+    let doc: Value = serde_json::from_slice(bytes).map_err(|_| INVALID)?;
     if !doc.is_object() {
         return Err(INVALID);
     }

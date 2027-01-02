@@ -30,6 +30,10 @@ fn named(path: &str) -> Option<(&str, Option<Uuid>)> {
     }
 }
 
+pub(super) fn path(name: &str) -> String {
+    format!("{PREFIX}{name}")
+}
+
 pub(in crate::task) fn caller_path(path: &str) -> bool {
     path == BASE || named(path).is_some()
 }
