@@ -16,6 +16,7 @@ function screenAddress() {
   if (page === "project")
     return "#project/" + (p + 1) + (view ? "/" + projectAddresses[view] : "");
   if (page === "settings" && view === 8) return settingsRoute() ? location.hash : "#settings";
+  if (page === "help") return "#help" + (helpTargetCode ? "/" + helpTargetCode : "");
   const known = pageAddresses[page];
   if (!known) return "#" + page;
   // "#reports" alone is an earlier link to a person's own reports.
@@ -102,6 +103,11 @@ function openAddress() {
     p = target;
     loadProjectView(p);
     go("project", wanted, filter);
+    return true;
+  }
+  const code = /^#help(?:\/([A-Z]+-\d+))?$/.exec(location.hash);
+  if (code) {
+    openHelp(code[1]);
     return true;
   }
   if (name === "archive" && !tab) {

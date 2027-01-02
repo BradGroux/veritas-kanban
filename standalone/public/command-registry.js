@@ -115,6 +115,7 @@ function commandResults(query) {
     settings: ["go to open settings preferences configuration"],
     library: ["go to templates apply template repeatable task templates"],
     reports: ["go to reports overview completed pending checks"],
+    help: ["go to help troubleshooting support codes search guide"],
   };
   for (const [key, name] of Object.entries(names))
     add(
@@ -128,7 +129,6 @@ function commandResults(query) {
   add("Commands", "theme", "Switch appearance", [
     "toggle change theme dark light mode switch to",
   ]);
-  add("Commands", "support", "Help");
   add("Commands", "guide", "Getting started", ["go to"]);
   add("Commands", "about", "About VERITAS");
   add("Commands", "help", "Keyboard shortcuts", ["go to"]);

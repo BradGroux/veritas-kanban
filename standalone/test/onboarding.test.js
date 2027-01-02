@@ -125,8 +125,7 @@ test("Getting started opens with the steps and About remains accessible from set
     }
   }
   await page.click("header [data-a=menu]");
-  await page.click('aside [data-a="go:settings"]');
-  await page.click('[data-a="tab:5"]');
+  await page.click('aside [data-a="support"]');
   const guide = page.locator(".help-page section").first();
   await guide.locator("h2 + ol.steps").waitFor();
   assert.equal(await guide.getByText("Created by Brad Groux").count(), 0);

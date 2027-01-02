@@ -247,7 +247,7 @@ test("offline reports contain only reviewed fields and expire on access changes"
   for (const [channel,name] of [["direct","Developer ID"],["store","Mac App Store"]]) {
     const guide=await page.evaluate(channel=>{
       window.veritasBuild={number:12,channel};
-      return offlineHelp();
+      return setupHelp();
     },channel);
     assert.ok(guide.includes(name+" · Build 12 · Guide 7.0.0"));
     assert.ok(guide.includes("You can stop here."));
@@ -259,14 +259,14 @@ test("offline reports contain only reviewed fields and expire on access changes"
     const [label,,instructions]=await page.evaluate(code=>recoveryTopic(code),code);
     assert.ok(handbook.includes("| "+code+" | "+label+" |"));
     assert.equal(await page.textContent("[data-fix]"),instructions);
-    assert.ok((await page.evaluate(()=>offlineHelp())).includes(label+" · "+code+"</summary><p>"+instructions));
+    assert.ok((await page.evaluate(()=>troubleshootingHelp())).includes(label+" · "+code+"</summary><p>"+instructions));
     await page.evaluate(code=>{
       window.removedTopic=offlineFixes[code];
       delete offlineFixes[code];
       document.querySelector("[data-symptom]").dispatchEvent(new Event("change"));
     },code);
     assert.match(await page.textContent("[data-fix]"),/Keep your current work/);
-    assert.ok(!(await page.evaluate(()=>offlineHelp())).includes(code));
+    assert.ok(!(await page.evaluate(()=>troubleshootingHelp())).includes(code));
     await page.evaluate(code=>{offlineFixes[code]=window.removedTopic},code);
     await page.selectOption("[data-symptom]",code);
     await page.click("[data-preview]");
