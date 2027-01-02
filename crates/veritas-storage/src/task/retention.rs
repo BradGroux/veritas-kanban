@@ -188,7 +188,8 @@ fn export(db: &rusqlite::Connection, kind: &str, after: i64) -> Result<Value, Ta
     let sql = match kind {
         "tasks" => {
             "SELECT seq,json_object('seq',seq,'task',task,'revision',revision,'actor',actor,'at',at,
-                'created',created,'origin',origin,'changes',json(delta))
+                'created',created,'origin',origin,
+                'agent',(SELECT g.name FROM agent_entries e JOIN agents g ON g.id=e.agent WHERE e.kind='task' AND e.entry=journal.seq),'changes',json(delta))
              FROM journal WHERE seq>?1 ORDER BY seq LIMIT ?2"
         }
         "access" => {

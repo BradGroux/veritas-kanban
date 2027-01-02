@@ -64,7 +64,9 @@
                   tasks.get(r.task),
                   describe(r) +
                     " · " +
-                    (r.origin === "agent"
+                    (r.agent
+                      ? r.agent + " for " + actorName(r.actor)
+                      : r.origin === "agent"
                       ? "Agent"
                       : r.origin === "system"
                         ? "System"
@@ -232,7 +234,7 @@
                 : row.origin === "agent"
                   ? I("Bot")
                   : av(slot);
-            return `<li class="entry">${badge}<div><div class="wrap"><b>${esc(actorName(row.actor))}</b>${role ? `<small>${role}</small>` : ""}<time datetime="${when.toISOString()}">${esc(when.toLocaleString())}</time></div><p>${esc(describe(row))} · <a data-task="${row.task}" data-seq="${row.seq}" href="#task/${row.task}">VK-${row.task} · ${esc(task.title)}</a></p></div></li>`;
+            return `<li class="entry">${badge}<div><div class="wrap"><b>${esc(row.agent || actorName(row.actor))}</b>${row.agent ? `<small>Agent · authorized by ${esc(actorName(row.actor))}</small>` : role ? `<small>${role}</small>` : ""}<time datetime="${when.toISOString()}">${esc(when.toLocaleString())}</time></div><p>${esc(describe(row))} · <a data-task="${row.task}" data-seq="${row.seq}" href="#task/${row.task}">VK-${row.task} · ${esc(task.title)}</a></p></div></li>`;
           })
           .join("");
         const last = result.rows.at(-1);

@@ -1,5 +1,7 @@
 # Migrating MCP clients from 6.4
 
+To let an agent find, create and comment on tasks, [give it its own token](AGENT-TOOLS.md). The rest of this page covers tools that act as a signed-in person.
+
 Remove old tool registrations from the client before connecting a test workspace. Use the [CLI login procedure](../CLI-GUIDE.md) with a dedicated authorized member and private session file. Start the native adapter with the same `VERITAS_LINK_SESSION` and host settings you used to sign in. For a local workspace, leave `VERITAS_TEAM_HOST` unset and match `PORT` (default 7030). For a team workspace, set `VERITAS_TEAM_HOST` to the same private hostname. Never put the password or cookie in client configuration.
 
 ```sh
@@ -18,9 +20,9 @@ Read with the new numeric task ID after reconciling it against the migration rep
 
 ## Disposition of every 6.4 tool
 
-No old tool name is an alias. Alternatives outside MCP require a separate client and authorization. See the [HTTP directory](../API-REFERENCE.md), [migration runbook](../MIGRATION.md) and [original inventory](surface-audit.csv). For retired operations preserve source IDs, evidence and unresolved requirements in the private reconciliation log. Keep 6.4 available if any required behavior is missing.
+`list_tasks`, `get_task`, `create_task` and `add_comment` exist again in `vk mcp --agent`, with new arguments. No other old tool name works. Alternatives outside MCP require a separate client and authorization. See the [HTTP directory](../API-REFERENCE.md), [migration runbook](../MIGRATION.md) and [original inventory](surface-audit.csv). For retired operations preserve source IDs, evidence and unresolved requirements in the private reconciliation log. Keep 6.4 available if any required behavior is missing.
 
-For HTTP agent calls on a personal server, use a local owner session and a configured agent. On an enrolled Rust team, owners, admins and members can launch a turn through an [available team provider](../../crates/veritas-api/src/task/providers/README.md#personal-api-keys-on-a-team). Check status or cancel from the same session using that turn’s ticket. Handoff and task attempt history remain local owner operations. These HTTP permissions do not add MCP tools. The read-only board summary uses a separate scoped token.
+For HTTP agent calls on a personal server, use a local owner session and a configured agent. On an enrolled Rust team, owners, admins and members can launch a turn through an [available team provider](../../crates/veritas-api/src/task/providers/README.md#personal-api-keys-on-a-team). Check status or cancel from the same session using that turn’s ticket. Handoff and task attempt history remain local owner operations. These HTTP permissions do not add MCP tools. The board summary and the agent task tools each use a scoped token.
 
 | Former tool | 7.0 disposition |
 | --- | --- |
@@ -32,8 +34,8 @@ For HTTP agent calls on a personal server, use a local owner session and a confi
 | `list_running_automation` | Partial. Inspect current attempts by task with `/api/agent/attempts`. |
 | `start_automation` | Retired. Review automation rules before starting new work. |
 | `complete_automation` | Retired. Verify outputs and record acceptance separately. |
-| `add_comment` | Use room send for a new task discussion after verifying visibility. |
-| `list_comments` | Use room list for current discussions. Check imported task comments separately and keep the source archive. |
+| `add_comment` | `add_comment` with an [agent token](AGENT-TOOLS.md). People can use room send. |
+| `list_comments` | `get_task` returns comments in pages. People can use room list. Check imported task comments separately and keep the source archive. |
 | `delete_comment` | Retired. Keep the original discussion intact. |
 | `create_notification` | Retired. New inbox events come from supported workspace activity. |
 | `get_pending_notifications` | Inspect current personal inbox state with authenticated state. |
@@ -56,9 +58,9 @@ For HTTP agent calls on a personal server, use a local owner session and a confi
 | `close_sprint` | Retired. Record outstanding work and the decision in a reference. |
 | `get_summary` | Use `/api/agent/summary` for board totals with a scoped token. |
 | `get_memory_summary` | Retired. Review permitted context manually before reuse. |
-| `list_tasks` | Use vk list for shared state and select tasks. |
-| `get_task` | Partial MCP replacement through get_task_fields, get_task_assignments and list_task_links. Use `vk show` for selected task fields. |
-| `create_task` | Use vk create with a verified project index. |
+| `list_tasks` | `list_tasks` or `search_tasks` with an [agent token](AGENT-TOOLS.md). People can use vk list. |
+| `get_task` | `get_task` with an [agent token](AGENT-TOOLS.md). As a signed-in person, use get_task_fields, get_task_assignments and list_task_links. Use `vk show` for selected task fields. |
+| `create_task` | `create_task` with an [agent token](AGENT-TOOLS.md). People can use vk create with a verified project index. |
 | `update_task` | Partial MCP replacement through change_task_fields, change_task_assignments and change_task_link. Review other fields separately. |
 | `archive_task` | Use vk archive and verify with vk list. Use vk restore to reverse. |
 | `delete_task` | Retired. Use reversible archive when appropriate. |

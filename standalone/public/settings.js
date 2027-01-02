@@ -573,10 +573,17 @@ function agentPreference() {
 }
 function tokenSettings() {
   if (!tokenManager()) return "";
-  return `<section class="stack sectionhead"><h2>API tokens</h2><p>Agents can read board totals for 30 days. Each token identifies one agent. Revoking a token ends access immediately.</p>
- <form data-form="issueToken" class="wrap"><input class="grow" required aria-label="Agent name" placeholder="Agent name" name="label" maxlength="60" autocomplete="off"><button class="border">Create token</button></form>
- ${session.agentTokens.map((t) => `<div class="wrap"><span class="grow">${esc(t.label)} · expires ${esc(new Date(t.expires).toLocaleDateString())}</span>${btn("revokeToken:" + t.id, "Revoke token", "", "border")}</div>`).join("")}</section>`;
+  return `<section class="stack sectionhead"><h2>API tokens</h2><p>A token lets one agent work under its own name. You stay responsible for what it does. Revoking a token ends access immediately.</p>
+ <form data-form="issueToken" class="wrap"><input class="grow" required aria-label="Agent name" placeholder="Agent name" name="label" maxlength="60" autocomplete="off">
+ <select name="project" aria-label="Agent access"><option value="">Board totals only</option>${db.projects.map((name, i) => activeProject(i) ? `<option value="${i}">Work in ${esc(name)}</option>` : "").join("")}</select>
+ <fieldset data-agent-scope class="wrap" style="border:0;padding:0;margin:0" hidden disabled><legend class="sr">What this agent can do</legend>${[["read", "Find and read tasks"], ["create", "Create tasks"], ["comment", "Comment"]].map(([value, label]) => `<label class="check"><input type="checkbox" name="permissions" value="${value}" checked>${label}</label>`).join("")}<select name="days" aria-label="Token lasts"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></fieldset><button class="border">Create token</button></form>
+ ${session.agentTokens.map((t) => `<div class="wrap"><span class="grow">${esc(t.label)} · ${t.permissions ? esc((db.projects[t.project] || "Project " + (t.project + 1)) + ": " + t.permissions.join(", ")) : "board totals"} · expires ${esc(new Date(t.expires).toLocaleDateString())}</span>${btn("revokeToken:" + t.id, "Revoke token", "", "border")}</div>`).join("")}</section>`;
 }
+document.addEventListener("change", ({ target }) => {
+  if (!target.matches?.('[data-form="issueToken"] [name=project]')) return;
+  const scope = target.form.querySelector("[data-agent-scope]");
+  scope.hidden = scope.disabled = target.value === "";
+});
 async function changeSetting(action, control, values) {
   if (saving || queued) return toast("Wait for changes to save.");
   if (action === "defaultAgent" ? !canChooseAgent() : !tokenManager())
@@ -596,7 +603,7 @@ async function changeSetting(action, control, values) {
       const dialog = document.createElement("dialog");
       dialog.className = "sync-warning stack compare";
       dialog.setAttribute("aria-labelledby", "token-heading");
-      dialog.innerHTML = `<h2 id="token-heading">Save your agent token</h2><p>Copy it now. You won’t see it again.</p><code style="overflow-wrap:anywhere"></code><button class="primary">Done</button>`;
+      dialog.innerHTML = `<h2 id="token-heading">Save your agent token</h2><p>Copy it now. You won’t see it again. To connect an agent, save it in a private file and follow the agent guide.</p><code style="overflow-wrap:anywhere"></code><button class="primary">Done</button>`;
       dialog.querySelector("code").textContent = result.code;
       dialog.querySelector("button").onclick = () => dialog.close();
       dialog.onclose = () => {

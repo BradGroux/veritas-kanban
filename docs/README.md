@@ -19,7 +19,7 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 | Collect separate opinions or recover a review | [Review rounds and decisions](v7/planning/rounds.md) · [Recover after an exception expires](v7/planning/rounds.md#recover-a-decision-after-an-exception-expires) |
 | Preview a workflow or connect a local app | [Test both branches](v7/JOURNEYS.md#preview-a-workflow) · [Request a change and follow the receipt](v7/CONNECTION-CALLER.md) |
 | Draft a guide or record a demo in the local preview | [Project guides](v7/PROJECT-GUIDES.md) · [Local Demo Studio](v7/LOCAL-DEMO-STUDIO.md) |
-| Use an agent for coding, chat or review | [Coding and chat setup](v7/PROVIDERS.md) · [Invite an agent to review a result](v7/PROVIDERS.md#invite-an-agent-to-review-a-result) |
+| Use an agent for coding, chat or review | [Coding and chat setup](v7/PROVIDERS.md) · [Invite an agent to review a result](v7/PROVIDERS.md#invite-an-agent-to-review-a-result) · [Let an agent find, add and comment on tasks](v7/AGENT-TOOLS.md) |
 | Find a procedure | [Browse all 19 procedures by task](#procedures-by-task) |
 | Reuse procedures and teach an agent | [Worked examples](v7/examples/README.md) · [Skill standards](../standalone/docs/agent-skills.md) · [SOP versions](../standalone/README.md#versioned-procedures) |
 | Resolve a collision or trace a decision | [Shared edits](../standalone/GUIDE.md#review-shared-changes) · [Audit log](../standalone/README.md#workspace-audit-log) · [Task history](../standalone/README.md#task-history) |

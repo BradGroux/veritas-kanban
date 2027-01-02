@@ -4,7 +4,7 @@ mod inbox;
 mod tests;
 
 pub use inbox::InboxSave;
-pub(super) use inbox::{notify_board, prune_member_inbox, save_preferences};
+pub(super) use inbox::{notify_board, notify_chat, prune_member_inbox, save_preferences};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
@@ -82,7 +82,7 @@ where
     })
 }
 
-fn valid_body(body: &str) -> bool {
+pub(super) fn valid_body(body: &str) -> bool {
     !body.is_empty() && body.encode_utf16().take(MAX_MESSAGE_UNITS + 1).count() <= MAX_MESSAGE_UNITS
 }
 
@@ -117,7 +117,7 @@ fn workspace_matches(db: &Connection, workspace: Uuid) -> Result<(), TaskError> 
     Ok(())
 }
 
-fn active_project(board: Option<&Value>, project: i64) -> bool {
+pub(super) fn active_project(board: Option<&Value>, project: i64) -> bool {
     project == -1
         || board.is_some_and(|board| {
             usize::try_from(project)
@@ -138,7 +138,7 @@ fn all_tasks(board: Option<&Value>) -> impl Iterator<Item = &Value> {
         .flatten()
 }
 
-fn visible_tasks(board: Option<&Value>) -> impl Iterator<Item = &Value> {
+pub(super) fn visible_tasks(board: Option<&Value>) -> impl Iterator<Item = &Value> {
     all_tasks(board).filter(move |task| {
         task["bin"].as_str() != Some("archive")
             && task["p"]
@@ -160,7 +160,8 @@ pub(super) fn summary(
         "SELECT m.project,m.task,count(*) FROM room_messages m
          LEFT JOIN room_reads r ON m.project=r.project AND r.actor=?1 AND r.task=-1
          LEFT JOIN room_reads t ON m.project=t.project AND t.actor=?1 AND t.task=m.task
-         WHERE m.actor<>?1 AND m.seq>max(coalesce(r.seq,0),coalesce(t.seq,0)) GROUP BY m.project,m.task",
+         WHERE (m.actor<>?1 OR EXISTS(SELECT 1 FROM agent_entries WHERE kind='comment' AND entry=m.seq))
+         AND m.seq>max(coalesce(r.seq,0),coalesce(t.seq,0)) GROUP BY m.project,m.task",
     )?;
     let mut rows = statement.query([room])?;
     let mut unread = BTreeMap::<i64, i64>::new();
@@ -194,8 +195,10 @@ fn list(
 ) -> Result<Value, TaskError> {
     let id = actor.to_string();
     let mut statement = db.prepare(
-        "SELECT m.seq,m.actor,u.name,m.task,m.body,m.at,m.request
+        "SELECT m.seq,m.actor,u.name,m.task,m.body,m.at,m.request,g.name
          FROM room_messages m JOIN accounts u ON u.id=m.actor
+         LEFT JOIN agent_entries e ON e.kind='comment' AND e.entry=m.seq
+         LEFT JOIN agents g ON g.id=e.agent
          WHERE m.project=?1 AND m.seq<?2 AND (?3 IS NULL OR m.task=?3)
          ORDER BY m.seq DESC LIMIT 51",
     )?;
@@ -216,7 +219,9 @@ fn list(
             "seq": row.get::<_, i64>(0)?, "actor":author, "name":row.get::<_, String>(2)?,
             "task": linked, "body":row.get::<_,String>(4)?, "at":row.get::<_,i64>(5)?
         });
-        if author == id {
+        if let Some(agent) = row.get::<_, Option<String>>(7)? {
+            message["agent"] = json!(agent);
+        } else if author == id {
             message["request"] = json!(row.get::<_, String>(6)?);
         }
         messages.push(message);
@@ -229,7 +234,8 @@ fn list(
             "SELECT min(m.seq) FROM room_messages m
              LEFT JOIN room_reads r ON m.project=r.project AND r.actor=?1 AND r.task=-1
              LEFT JOIN room_reads t ON m.project=t.project AND t.actor=?1 AND t.task=m.task
-             WHERE m.project=?2 AND m.task=?3 AND m.actor<>?1
+             WHERE m.project=?2 AND m.task=?3
+             AND (m.actor<>?1 OR EXISTS(SELECT 1 FROM agent_entries WHERE kind='comment' AND entry=m.seq))
              AND m.seq>max(coalesce(r.seq,0),coalesce(t.seq,0))",
             params![id, project, task],
             |row| row.get::<_, Option<i64>>(0),
@@ -349,7 +355,7 @@ impl Store {
                         )?;
                         let seq = tx.last_insert_rowid();
                         if let Some(linked) = linked {
-                            inbox::notify_chat(&tx, &user, linked, body)?;
+                            inbox::notify_chat(&tx, &user, None, linked, body)?;
                         }
                         (json!({"seq":seq}), true)
                     }

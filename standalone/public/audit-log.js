@@ -52,6 +52,8 @@
     const actor =
       row.origin === "system"
         ? "Automation"
+        : row.agent
+          ? row.agent + " · authorized by " + who(row.actor)
         : row.origin === "agent"
           ? "Agent"
           : who(row.actor);

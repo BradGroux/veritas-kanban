@@ -350,11 +350,16 @@ fn reason(person: &Person, change: &Change<'_>) -> Option<(&'static str, &'stati
     ))
 }
 
-fn recipients(db: &Connection, actor: &Actor) -> Result<Vec<Person>, TaskError> {
+/// People don't hear about their own work. They do hear about their agent's.
+fn recipients(
+    db: &Connection,
+    actor: &Actor,
+    agent: Option<&str>,
+) -> Result<Vec<Person>, TaskError> {
     let mut selected = db.prepare(
-        "SELECT id,username,slot,role,prefs,version FROM accounts WHERE role<>'removed' AND id<>?1",
+        "SELECT id,username,slot,role,prefs,version FROM accounts WHERE role<>'removed' AND (?2 OR id<>?1)",
     )?;
-    let rows = selected.query_map([actor.id.to_string()], |row| {
+    let rows = selected.query_map(params![actor.id.to_string(), agent.is_some()], |row| {
         Ok(Person {
             id: row.get(0)?,
             username: row.get(1)?,
@@ -370,6 +375,7 @@ fn recipients(db: &Connection, actor: &Actor) -> Result<Vec<Person>, TaskError> 
 fn route(
     db: &Connection,
     actor: &Actor,
+    agent: Option<&str>,
     people: Vec<Person>,
     changes: &[Change<'_>],
     board: Option<&Value>,
@@ -405,10 +411,12 @@ fn route(
             profile["alerts"] = json!(alerts);
             let mut notices = profile["notices"].as_array().cloned().unwrap_or_default();
             notices.retain(|notice| &notice["task"] != id);
-            notices.insert(
-                0,
-                json!({"task":id,"project":change.task["p"],"actor":sender,"reason":reason}),
-            );
+            let mut notice =
+                json!({"task":id,"project":change.task["p"],"actor":sender,"reason":reason});
+            if let Some(agent) = agent {
+                notice["agent"] = json!(agent);
+            }
+            notices.insert(0, notice);
             profile["notices"] = json!(notices);
         }
         if profile != original {
@@ -421,13 +429,14 @@ fn route(
     Ok(())
 }
 
-pub(super) fn notify_chat(
+pub(in crate::task) fn notify_chat(
     db: &Connection,
     actor: &Actor,
+    agent: Option<&str>,
     task: &Value,
     text: &str,
 ) -> Result<(), TaskError> {
-    let people = recipients(db, actor)?;
+    let people = recipients(db, actor, agent)?;
     let names = people
         .iter()
         .map(|person| person.username.clone())
@@ -440,17 +449,18 @@ pub(super) fn notify_chat(
         unblocked: false,
         handles: mention_handles(text, &names),
     };
-    route(db, actor, people, &[change], None)
+    route(db, actor, agent, people, &[change], None)
 }
 
 pub(in crate::task) fn notify_board(
     db: &Connection,
     actor: &Actor,
+    agent: Option<&str>,
     board: &Value,
     old: Option<&Value>,
 ) -> Result<(), TaskError> {
     let Some(old) = old else { return Ok(()) };
-    let people = recipients(db, actor)?;
+    let people = recipients(db, actor, agent)?;
     let names = people
         .iter()
         .map(|person| person.username.clone())
@@ -492,5 +502,5 @@ pub(in crate::task) fn notify_board(
             handles: mention_handles(&comments.join("\n"), &names),
         });
     }
-    route(db, actor, people, &changes, Some(board))
+    route(db, actor, agent, people, &changes, Some(board))
 }

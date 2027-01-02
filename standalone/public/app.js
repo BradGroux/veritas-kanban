@@ -3054,7 +3054,12 @@ document.addEventListener("submit", (e) => {
       },
       f,
     );
-  if (a === "defaultAgent" || a === "issueToken")
+  if (a === "issueToken")
+    return changeSetting(a, f, data.project ? {
+      label: data.label, project: +data.project, days: +data.days,
+      permissions: new FormData(f).getAll("permissions"),
+    } : { label: data.label });
+  if (a === "defaultAgent")
     return changeSetting(a, f, data);
   if (a === "room") return sendRoom();
   if (a === "chat") return y && sendChat(y);

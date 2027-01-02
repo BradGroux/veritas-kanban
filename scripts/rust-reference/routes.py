@@ -77,7 +77,7 @@ ROLE_CONDITIONS = {
     "migration-receipt": "Owner and original workspace.",
     "backups": "Owner only.",
     "defaultAgent": "Local endpoint. Store checks the current actor and configured agent.",
-    "issueToken": "Owner or admin. Latest board revision; read-only bearer grant.",
+    "issueToken": "Owner or admin. Latest board revision; board totals, or one project with read, create and comment.",
     "revokeToken": "Owner or admin. Latest board revision.",
     "invite": "Owner or admin. Team invitations are verified and scoped to username and role.",
     "revoke": "Owner or admin.",

@@ -861,7 +861,7 @@
         }
       }
     },
-    "nativeBinarySha256": "701433cd739d5c8238c49665f337a1f7710f5de35359dd7e7bdb9608c89d77de",
+    "nativeBinarySha256": "b079b61c7270a03256e999c59f3a044dfe8f79517e06d21a1f51b85972959741",
     "perRoute": {
       "GET /": {
         "both": {
@@ -895,7 +895,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "b556762a14cc3f08535bf06e731cc5ea981e140bf47a86431d81a988a1b4a021",
+            "sha256": "efa8131daaed7a1bd552956b094c50e6b010e0c3e56fee9ad14929e45572ac32",
             "status": 200
           },
           "HEAD": {
@@ -975,7 +975,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "37aa51b6166f46e7050b0d137c7d8adb4d9a8b97ebadb44dc55379538eff0bb3",
+            "sha256": "fd0439b59de647fd29a97f2983e3caa9a8b4383590a3174931a462bfaef30bdb",
             "status": 200
           },
           "HEAD": {
@@ -1189,7 +1189,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "a4e6255fba81eb55c315ee8581be88eb65f3ef11a4ee4d9d64debe4cfdff8e67",
+            "sha256": "076264e26164eba03e54923630d7dbe069829c205bba2522de59b1c0e6a6cd4b",
             "status": 200
           },
           "HEAD": {
@@ -1214,7 +1214,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "0abb74b6d1f908591f241dd9c813e916e0c894df1b4465a44ab1aae405f91c45",
+            "sha256": "a521869f213c4e4c8eb901a2b84e380c41a776164ad19a136a08efb59d25c8d6",
             "status": 200
           },
           "HEAD": {
@@ -1400,7 +1400,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "d667b1797329f3f15617939813162840e6ec4038ffeea7d3f9b070f58752e15b",
+            "sha256": "f65372f447bdcb63db803373682906603343f6cc70ebde53ac2c1d7f149cb5fd",
             "status": 200
           },
           "HEAD": {
@@ -1907,7 +1907,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "950fceea493e4be07b0f6c530398141113d4a2e2fb988031749860c6d9c4ac96",
+            "sha256": "a71db9d2ec43a6ef82c33667d6f6f4306a6b5c90f5f66cb1376e97dba86da9fa",
             "status": 200
           },
           "HEAD": {
@@ -3244,7 +3244,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "24fb74703fd241525130d0b222cf726a79cfeb00b07631d540b91f7fcf13307a",
+            "sha256": "d33367b31907b9d2c41b167d1512ed3a560b27e9eea3611c0aed6cdd5c2c8e7a",
             "status": 200
           },
           "HEAD": {
@@ -3269,7 +3269,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "c2dad3cbca6805834649728f9eb6032a4ba824469172243c108e1b33a2b173e9",
+            "sha256": "409db3cb3d92f659ce9d6410c81282432f3dbd77c0c0c59896b5505487d1dedc",
             "status": 200
           },
           "HEAD": {
@@ -3375,7 +3375,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "700a04dbb506891c5cc9cca79d76a636e55f8ad87412eef9c5072fc61dfdda3b",
+            "sha256": "f009a909792e8dd46e1e38176b09d513fe416decaa6f1cf0f82983c368b0a921",
             "status": 200
           },
           "HEAD": {
@@ -4046,7 +4046,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "bc7bf2d1c7fd55f3fc69ee824e527006ea9cc3eeed87e132c69564ba5e969b1f",
+            "sha256": "cbad14b33934a97f98e253607eeeb9dfe07472b0fd46dafca72a67dc029b15bb",
             "status": 200
           },
           "HEAD": {
@@ -4178,7 +4178,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "ddf3cb5747b6148ab0b9a4ee45f11c46ac2c3068de8c146191931e396bd30851",
+            "sha256": "a110fe3b6994d5ab60785913a2044251b54616d1aabd027fdf44c082bfaaed34",
             "status": 200
           },
           "HEAD": {
@@ -4203,7 +4203,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "b18dbf320a052685654b6ba1b4bb20c77615cf423bf1db442afdfb4eeaf18917",
+            "sha256": "41067ef5cc05f2cd701a744d2ff852dd2fce2d0ed5c0bd5123e4ad8bedcc98c0",
             "status": 200
           },
           "HEAD": {
@@ -4521,7 +4521,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "e5a14348162649f69ea6a47d7fa154867b69c253563a615ed882a7c2754be516",
+            "sha256": "4e7abda4ebe2ea358217fbe95512c4dd27d9598803cd418779c4c4edf78898c8",
             "status": 200
           },
           "HEAD": {
@@ -4546,7 +4546,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "252b6e4be2b938268a265fc422e5cda6c85623394c90c91cc1a4f71d4a41c9d9",
+            "sha256": "720da7cc1e7c0179ba1679c4c5b6d58878aacb82a1a891a160d15b9c09caafc9",
             "status": 200
           },
           "HEAD": {
@@ -5239,6 +5239,58 @@
       },
       "POST /api/agent/status": {
         "both": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Local request required.",
+            "status": 403
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 403
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Local request required.",
+            "status": 403
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Sign in again.",
+            "status": 401
+          }
+        }
+      },
+      "POST /api/agent/tasks": {
+        "native": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Local request required.",
+            "status": 403
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 403
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Local request required.",
+            "status": 403
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Agent token required.",
+            "status": 401
+          }
+        },
+        "reference": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "application/json",
@@ -7282,7 +7334,13 @@
         }
       },
       "get-bearer-wrong-route": {
-        "both": {
+        "native": {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          "error": "Agent tokens only open board totals and agent tasks.",
+          "status": 403
+        },
+        "reference": {
           "Cache-Control": "no-store",
           "Content-Type": "application/json",
           "error": "Agent access is limited to board totals.",
@@ -7621,7 +7679,7 @@
       "reference": {
         "asset": "standalone/public/access.js",
         "contentType": "text/javascript",
-        "sha256": "b556762a14cc3f08535bf06e731cc5ea981e140bf47a86431d81a988a1b4a021",
+        "sha256": "efa8131daaed7a1bd552956b094c50e6b010e0c3e56fee9ad14929e45572ac32",
         "source": "standalone/server.js:104"
       }
     },
@@ -7679,7 +7737,7 @@
       "reference": {
         "asset": "standalone/public/activity.js",
         "contentType": "text/javascript",
-        "sha256": "37aa51b6166f46e7050b0d137c7d8adb4d9a8b97ebadb44dc55379538eff0bb3",
+        "sha256": "fd0439b59de647fd29a97f2983e3caa9a8b4383590a3174931a462bfaef30bdb",
         "source": "standalone/server.js:104"
       }
     },
@@ -7949,6 +8007,20 @@
     },
     {
       "gaps": [
+        "additional-native"
+      ],
+      "kind": "native-only",
+      "method": "POST",
+      "native": {
+        "handler": "tokens::tasks",
+        "source": "crates/veritas-api/src/task.rs:140",
+        "state": "additional"
+      },
+      "path": "/api/agent/tasks",
+      "reference": null
+    },
+    {
+      "gaps": [
         "authorization-matrix",
         "body-limit",
         "registered-compare"
@@ -8002,7 +8074,7 @@
       "method": "POST",
       "native": {
         "handler": "authorize",
-        "source": "crates/veritas-api/src/task.rs:462",
+        "source": "crates/veritas-api/src/task.rs:469",
         "state": "mapped"
       },
       "path": "/api/automation/{task}/complete",
@@ -8068,7 +8140,7 @@
       "method": "GET",
       "native": {
         "handler": "feed::changes",
-        "source": "crates/veritas-api/src/task.rs:144",
+        "source": "crates/veritas-api/src/task.rs:148",
         "state": "mapped"
       },
       "path": "/api/changes",
@@ -9237,7 +9309,7 @@
       "method": "POST",
       "native": {
         "handler": "history",
-        "source": "crates/veritas-api/src/task.rs:143",
+        "source": "crates/veritas-api/src/task.rs:147",
         "state": "mapped"
       },
       "path": "/api/history",
@@ -9293,7 +9365,7 @@
         "delegates": [
           "standalone/store.js"
         ],
-        "role": "Owner or admin. Latest board revision; read-only bearer grant.",
+        "role": "Owner or admin. Latest board revision; board totals, or one project with read, create and comment.",
         "source": "standalone/public/access.js:5"
       }
     },
@@ -9348,7 +9420,7 @@
       "method": "POST",
       "native": {
         "handler": "auth::login",
-        "source": "crates/veritas-api/src/task.rs:140",
+        "source": "crates/veritas-api/src/task.rs:144",
         "state": "mapped"
       },
       "path": "/api/login",
@@ -9368,7 +9440,7 @@
       "method": "POST",
       "native": {
         "handler": "auth::logout",
-        "source": "crates/veritas-api/src/task.rs:141",
+        "source": "crates/veritas-api/src/task.rs:145",
         "state": "mapped"
       },
       "path": "/api/logout",
@@ -9514,7 +9586,7 @@
       "method": "GET",
       "native": {
         "handler": "personal",
-        "source": "crates/veritas-api/src/task.rs:146",
+        "source": "crates/veritas-api/src/task.rs:150",
         "state": "mapped"
       },
       "path": "/api/personal",
@@ -9680,7 +9752,7 @@
       "method": "POST",
       "native": {
         "handler": "restore::restore",
-        "source": "crates/veritas-api/src/task.rs:145",
+        "source": "crates/veritas-api/src/task.rs:149",
         "state": "mapped"
       },
       "path": "/api/restore-field",
@@ -9864,7 +9936,7 @@
       "method": "POST",
       "native": {
         "handler": "save",
-        "source": "crates/veritas-api/src/task.rs:142",
+        "source": "crates/veritas-api/src/task.rs:146",
         "state": "mapped"
       },
       "path": "/api/save",
@@ -10085,7 +10157,7 @@
       "reference": {
         "asset": "standalone/public/app.js",
         "contentType": "text/javascript",
-        "sha256": "0abb74b6d1f908591f241dd9c813e916e0c894df1b4465a44ab1aae405f91c45",
+        "sha256": "a521869f213c4e4c8eb901a2b84e380c41a776164ad19a136a08efb59d25c8d6",
         "source": "standalone/server.js:104"
       }
     },
@@ -10203,7 +10275,7 @@
       "reference": {
         "asset": "standalone/public/audit-log.js",
         "contentType": "text/javascript",
-        "sha256": "d667b1797329f3f15617939813162840e6ec4038ffeea7d3f9b070f58752e15b",
+        "sha256": "f65372f447bdcb63db803373682906603343f6cc70ebde53ac2c1d7f149cb5fd",
         "source": "standalone/server.js:104"
       }
     },
@@ -10540,7 +10612,7 @@
       "reference": {
         "asset": "standalone/public/compare.js",
         "contentType": "text/javascript",
-        "sha256": "950fceea493e4be07b0f6c530398141113d4a2e2fb988031749860c6d9c4ac96",
+        "sha256": "a71db9d2ec43a6ef82c33667d6f6f4306a6b5c90f5f66cb1376e97dba86da9fa",
         "source": "standalone/server.js:104"
       }
     },
@@ -11281,7 +11353,7 @@
       "method": "WS",
       "native": {
         "handler": "live::connect",
-        "source": "crates/veritas-api/src/task.rs:147",
+        "source": "crates/veritas-api/src/task.rs:151",
         "state": "mapped"
       },
       "path": "/live/{workspace}",
@@ -12044,7 +12116,7 @@
       "reference": {
         "asset": "standalone/public/room.js",
         "contentType": "text/javascript",
-        "sha256": "bc7bf2d1c7fd55f3fc69ee824e527006ea9cc3eeed87e132c69564ba5e969b1f",
+        "sha256": "cbad14b33934a97f98e253607eeeb9dfe07472b0fd46dafca72a67dc029b15bb",
         "source": "standalone/server.js:104"
       }
     },
@@ -12122,7 +12194,7 @@
       "reference": {
         "asset": "standalone/public/settings.js",
         "contentType": "text/javascript",
-        "sha256": "b18dbf320a052685654b6ba1b4bb20c77615cf423bf1db442afdfb4eeaf18917",
+        "sha256": "41067ef5cc05f2cd701a744d2ff852dd2fce2d0ed5c0bd5123e4ad8bedcc98c0",
         "source": "standalone/server.js:104"
       }
     },
@@ -12318,7 +12390,7 @@
       "reference": {
         "asset": "standalone/public/team.js",
         "contentType": "text/javascript",
-        "sha256": "252b6e4be2b938268a265fc422e5cda6c85623394c90c91cc1a4f71d4a41c9d9",
+        "sha256": "720da7cc1e7c0179ba1679c4c5b6d58878aacb82a1a891a160d15b9c09caafc9",
         "source": "standalone/server.js:104"
       }
     },

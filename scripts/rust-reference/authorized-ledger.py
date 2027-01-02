@@ -71,6 +71,7 @@ SESSION_AUTH = {"browser-session", "origin-only", "session-or-local-reader"}
 GRANTS = {
     "local-caller": "caller-grant", "local-worker": "worker-grant",
     "local-reviewer": "reviewer-grant", "bearer-totals": "totals-token",
+    "bearer-agent": "agent-token",
 }
 
 
@@ -147,6 +148,8 @@ def javascript_fixture(case):
         ("POST /api/native/jobs", "owner"), ("POST /api/native/worker", "worker-grant"),
     }:
         return "jobs.mjs"
+    if route == "POST /api/agent/tasks" and (actor == "agent-token" or scene == "wrong-credential-class"):
+        return "agent-tasks.mjs"
     if route == "WS /live/{workspace}":
         if scene in {"restart-reconnect", "old-cursor-after-restore"}:
             return "live-recovery.mjs"
@@ -287,6 +290,8 @@ def route_cases(row, policy):
         auth = "browser-session"
     if path == "/api/native/worker":
         auth = "local-worker"
+    if path == "/api/agent/tasks":
+        auth = "bearer-agent"
 
     result = []
 
@@ -333,7 +338,7 @@ def route_cases(row, policy):
         add(grant, "valid", "positive")
         add(grant, "revoked-or-expired", "denial")
         add(grant, "foreign-workspace", "denial")
-        if grant == "totals-token":
+        if grant in {"totals-token", "agent-token"}:
             add(grant, "mixed-browser-credential", "positive", 200)
         else:
             add(grant, "mixed-browser-credential", "denial")
@@ -760,7 +765,7 @@ def load_traces(path, plan):
             raise ValueError("Observation method does not match the case")
         allowed = {binding.split("#", 1)[0] for binding in case["fixtures"]}
         if plan["collectorCases"].get(slug, False) and javascript_fixture(case) not in {
-            "live-wire.mjs", "live-recovery.mjs", "live-attempts.mjs", "jobs.mjs",
+            "live-wire.mjs", "live-recovery.mjs", "live-attempts.mjs", "jobs.mjs", "agent-tasks.mjs",
         }:
             allowed.add("authorized-collect.py")
         if "historical" in case:

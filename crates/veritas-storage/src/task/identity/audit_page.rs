@@ -78,16 +78,18 @@ impl Store {
             "WITH events AS (
                 SELECT a.at,'a'||coalesce(imported.original_id,printf('%020d',a.seq)) AS key,a.actor,a.action,a.target,
                   CASE WHEN a.action IN (SELECT value FROM json_each(?5)) THEN 'workspace' ELSE 'access' END AS category,
-                  NULL AS revision,NULL AS origin,NULL AS delta,NULL AS project FROM identity_audit a
+                  NULL AS revision,NULL AS origin,NULL AS delta,NULL AS project,NULL AS agent FROM identity_audit a
                   LEFT JOIN import_audit imported ON imported.seq=a.seq
                 UNION ALL
                 SELECT at,printf('t%020d',seq),actor,CASE WHEN created THEN 'created' ELSE 'edited' END,
-                  task,'tasks',revision,origin,delta,NULL FROM journal
+                  task,'tasks',revision,origin,delta,NULL,
+                  (SELECT g.name FROM agent_entries e JOIN agents g ON g.id=e.agent WHERE e.kind='task' AND e.entry=journal.seq) FROM journal
                 UNION ALL
-                SELECT at,printf('m%020d',seq),actor,'posted',task,'messages',NULL,NULL,NULL,project
+                SELECT at,printf('m%020d',seq),actor,'posted',task,'messages',NULL,NULL,NULL,project,
+                  (SELECT g.name FROM agent_entries e JOIN agents g ON g.id=e.agent WHERE e.kind='comment' AND e.entry=room_messages.seq)
                   FROM room_messages
             )
-            SELECT at,key,actor,action,target,category,revision,origin,delta,project FROM events
+            SELECT at,key,actor,action,target,category,revision,origin,delta,project,agent FROM events
              WHERE (?1='' OR actor=?1) AND (?2='' OR category=?2)
                AND (?3 IS NULL OR (at,key)<(?3,?4))
              ORDER BY at DESC,key DESC LIMIT 26"
@@ -120,6 +122,9 @@ impl Store {
                 "target":target,"category":row.get::<_,String>(5)?,"revision":row.get::<_,Option<i64>>(6)?,
                 "origin":row.get::<_,Option<String>>(7)?,"project":row.get::<_,Option<i64>>(9)?
             });
+            if let Some(agent) = row.get::<_, Option<String>>(10)? {
+                item["agent"] = json!(agent);
+            }
             if let Some(delta) = delta {
                 let fields = decode_json(&delta)?;
                 item["fields"] = json!(

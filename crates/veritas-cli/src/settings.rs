@@ -10,6 +10,10 @@ pub const SETTINGS: &[(&str, &str)] = &[
         "Enrolled private host name for a team workspace.",
     ),
     (
+        "VERITAS_AGENT_TOKEN_FILE",
+        "Private file that holds the token for `vk mcp --agent`.",
+    ),
+    (
         "VERITAS_LINK_SESSION",
         "Private file that holds the `vk` client session.",
     ),

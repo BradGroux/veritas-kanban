@@ -1,0 +1,331 @@
+use super::super::tokens::TokenChange;
+use super::*;
+use crate::task::{Save, collaboration::RoomRequest};
+
+struct Board {
+    store: Store,
+    owner: Uuid,
+    workspace: Uuid,
+    _directory: tempfile::TempDir,
+}
+
+const ALL: Scope = Scope {
+    project: 0,
+    read: true,
+    create: true,
+    comment: true,
+    days: 7,
+};
+
+impl Board {
+    fn new() -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::open(directory.path()).unwrap();
+        let workspace = store.preview_workspace().unwrap();
+        let owner = store
+            .preview_setup("owner", "Owner", "phc", "session", 1_000_000)
+            .unwrap()
+            .id;
+        store
+            .preview_save(
+                owner,
+                "session",
+                1,
+                Save {
+                    revision: 1,
+                    version: 0,
+                    mutation: Uuid::new_v4(),
+                    name: "Owner".into(),
+                    data: json!({
+                        "tasks":[],"projects":["Launch","Private"],"archived":[],"types":["Work"],
+                        "templates":[],"messages":[],"dark":false,"notify":true,"views":[],"alerts":[]
+                    }),
+                },
+            )
+            .unwrap();
+        Self {
+            store,
+            owner,
+            workspace,
+            _directory: directory,
+        }
+    }
+    fn state(&self) -> crate::task::Snapshot {
+        self.store
+            .preview_state_authorized(self.owner, "session", 2)
+            .unwrap()
+    }
+    fn issue(&self, label: &str, digest: &str, scope: Scope) -> Result<(), TaskError> {
+        self.store.change_agent_token(
+            self.owner,
+            "session",
+            2,
+            self.state().revision,
+            TokenChange::Issue {
+                label,
+                digest,
+                scope: Some(scope),
+            },
+        )
+    }
+    fn ask(&self, digest: &str, input: Value) -> Result<Value, TaskError> {
+        self.store
+            .agent_request(digest, 3, &input)
+            .map(|(reply, _)| reply)
+    }
+    fn create(&self, digest: &str, title: &str) -> i64 {
+        self.ask(
+            digest,
+            json!({"action":"create","request":Uuid::new_v4(),"title":title}),
+        )
+        .unwrap()["task"]
+            .as_i64()
+            .unwrap()
+    }
+}
+
+#[test]
+fn an_agent_finds_creates_and_comments_under_its_own_name() {
+    let board = Board::new();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    let access = board.ask("atlas", json!({"action":"access"})).unwrap();
+    assert_eq!(access["agent"]["name"], "Atlas");
+    assert_eq!(access["authorizedBy"], "Owner");
+    assert_eq!(access["project"]["name"], "Launch");
+    assert_eq!(access["permissions"], json!(["read", "create", "comment"]));
+
+    let version = board.state().version;
+    let request = Uuid::new_v4();
+    let create = json!({"action":"create","request":request,"title":"Write the brief",
+        "description":"Cover pricing","priority":"high","checks":["Draft"]});
+    let task = board.ask("atlas", create.clone()).unwrap()["task"].clone();
+    // A retry returns the same task. Different content under that ID is refused.
+    assert_eq!(board.ask("atlas", create).unwrap()["task"], task);
+    assert_eq!(
+        board.ask(
+            "atlas",
+            json!({"action":"create","request":request,"title":"Other"})
+        ),
+        Err(TaskError::MutationUsed)
+    );
+    assert_eq!(
+        board.ask(
+            "atlas",
+            json!({"action":"comment","request":request,"task":task,"body":"Other"})
+        ),
+        Err(TaskError::MutationUsed)
+    );
+    // The owner's open edits still save against the same account version.
+    assert_eq!(board.state().version, version);
+
+    let comment =
+        json!({"action":"comment","request":Uuid::new_v4(),"task":task,"body":"Draft is ready"});
+    let first = board.ask("atlas", comment.clone()).unwrap();
+    assert_eq!(board.ask("atlas", comment).unwrap(), first);
+    let found = board
+        .ask("atlas", json!({"action":"get","task":task}))
+        .unwrap();
+    assert_eq!(found["description"], "Cover pricing");
+    assert_eq!(found["priority"], "high");
+    assert_eq!(found["checks"], json!([{"title":"Draft","done":false}]));
+    assert_eq!(found["comments"].as_array().unwrap().len(), 1);
+    assert_eq!(found["comments"][0]["author"], "Atlas");
+    assert_eq!(found["comments"][0]["authorizedBy"], "Owner");
+
+    let history = board
+        .store
+        .preview_history(board.owner, task.as_i64().unwrap(), None)
+        .unwrap();
+    assert_eq!(history.rows[0]["origin"], "agent");
+    assert_eq!(history.rows[0]["agent"], "Atlas");
+    assert_eq!(history.rows[0]["actor"], board.owner.to_string());
+    // The responsible person sees the agent's comment as unread.
+    let summary = board
+        .store
+        .preview_room(
+            board.owner,
+            "session",
+            4,
+            RoomRequest::Summary {
+                workspace: board.workspace,
+            },
+        )
+        .unwrap();
+    assert_eq!(summary.payload["threads"][task.to_string()], 1);
+}
+
+#[test]
+fn each_permission_and_the_project_limit_what_a_token_does() {
+    let board = Board::new();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    let task = board.create("atlas", "Shared");
+    let none = Scope {
+        read: false,
+        create: false,
+        comment: false,
+        ..ALL
+    };
+    assert!(board.issue("Nothing", "nothing", none).is_err());
+    assert!(
+        board
+            .issue("Long", "long", Scope { days: 365, ..ALL })
+            .is_err()
+    );
+    for (name, scope) in [
+        ("reader", Scope { read: true, ..none }),
+        (
+            "creator",
+            Scope {
+                create: true,
+                ..none
+            },
+        ),
+        (
+            "commenter",
+            Scope {
+                comment: true,
+                ..none
+            },
+        ),
+    ] {
+        board.issue(name, name, scope).unwrap();
+        for (action, allowed, input) in [
+            ("list", scope.read, json!({})),
+            ("search", scope.read, json!({"query":"shared"})),
+            ("get", scope.read, json!({"task":task})),
+            (
+                "create",
+                scope.create,
+                json!({"request":Uuid::new_v4(),"title":"New"}),
+            ),
+            (
+                "comment",
+                scope.comment,
+                json!({"request":Uuid::new_v4(),"task":task,"body":"Hi"}),
+            ),
+        ] {
+            let mut input = input;
+            input["action"] = json!(action);
+            let result = board.ask(name, input);
+            assert_eq!(result.is_ok(), allowed, "{name} {action}");
+            if !allowed {
+                assert!(matches!(result, Err(TaskError::Denied(_))));
+            }
+        }
+    }
+    // Another project's work looks the same as work that doesn't exist.
+    board
+        .issue("Private", "private", Scope { project: 1, ..ALL })
+        .unwrap();
+    let hidden = board.ask("private", json!({"action":"get","task":task}));
+    assert_eq!(
+        hidden,
+        board.ask("private", json!({"action":"get","task":9999}))
+    );
+    assert_eq!(
+        board.ask(
+            "private",
+            json!({"action":"comment","request":Uuid::new_v4(),"task":task,"body":"Hi"})
+        ),
+        Err(TASK)
+    );
+    assert_eq!(
+        board.ask("private", json!({"action":"list"})).unwrap()["total"],
+        0
+    );
+    assert_eq!(
+        board.store.agent_summary("private", 3).unwrap()["counts"],
+        json!([0, 0, 0, 0])
+    );
+    assert!(
+        board
+            .issue("Missing", "missing", Scope { project: 7, ..ALL })
+            .is_err()
+    );
+}
+
+#[test]
+fn lists_and_comments_come_in_pages() {
+    let board = Board::new();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    let tasks: Vec<_> = (0..25)
+        .map(|n| board.create("atlas", &format!("Step {n}")))
+        .collect();
+    let first = board.ask("atlas", json!({"action":"list"})).unwrap();
+    assert_eq!(first["total"], 25);
+    assert_eq!(first["tasks"].as_array().unwrap().len(), 20);
+    let rest = board
+        .ask("atlas", json!({"action":"list","before":first["before"]}))
+        .unwrap();
+    assert_eq!(rest["tasks"].as_array().unwrap().len(), 5);
+    assert_eq!(rest["before"], Value::Null);
+    assert!(
+        board
+            .ask("atlas", json!({"action":"list","limit":51}))
+            .is_err()
+    );
+    let found = board
+        .ask(
+            "atlas",
+            json!({"action":"search","query":format!("VK-{}",tasks[3])}),
+        )
+        .unwrap();
+    assert_eq!(found["tasks"][0]["id"], tasks[3]);
+
+    for _ in 0..6 {
+        board
+            .ask(
+                "atlas",
+                json!({"action":"comment","request":Uuid::new_v4(),"task":tasks[0],"body":"x".repeat(10_000)}),
+            )
+            .unwrap();
+    }
+    assert!(
+        board
+            .ask(
+                "atlas",
+                json!({"action":"comment","request":Uuid::new_v4(),"task":tasks[0],"body":"x".repeat(10_001)})
+            )
+            .is_err()
+    );
+    let latest = board
+        .ask("atlas", json!({"action":"get","task":tasks[0]}))
+        .unwrap();
+    assert_eq!(latest["comments"].as_array().unwrap().len(), 4);
+    let earlier = board
+        .ask(
+            "atlas",
+            json!({"action":"get","task":tasks[0],"before":latest["commentsBefore"]}),
+        )
+        .unwrap();
+    assert_eq!(earlier["comments"].as_array().unwrap().len(), 2);
+    assert_eq!(earlier["commentsBefore"], Value::Null);
+}
+
+#[test]
+fn a_name_belongs_to_one_agent_and_a_token_ends_with_its_access() {
+    let board = Board::new();
+    assert!(board.issue("owner", "person", ALL).is_err());
+    board.issue("Atlas", "first", ALL).unwrap();
+    board.issue("atlas", "second", ALL).unwrap();
+    let agent = |digest| board.ask(digest, json!({"action":"access"})).unwrap()["agent"].clone();
+    assert_eq!(agent("first"), agent("second"));
+    assert_eq!(
+        board
+            .store
+            .agent_request("first", 2 + 7 * identity::DAY, &json!({"action":"list"})),
+        Err(TaskError::Unauthenticated)
+    );
+    // A new password, role or removal changes the credential and drops tokens.
+    let db = board
+        .store
+        .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .unwrap();
+    db.execute("UPDATE accounts SET credential=credential+1", [])
+        .unwrap();
+    drop(db);
+    assert_eq!(
+        board.ask("second", json!({"action":"list"})),
+        Err(TaskError::Unauthenticated)
+    );
+}

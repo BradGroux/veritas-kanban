@@ -1,0 +1,83 @@
+# Connect an agent to your tasks
+
+Give an agent its own token so it can find tasks, add them and comment. Each agent works in one project under its own name. You stay responsible for what it does.
+
+## Create a token
+
+1. As an owner or admin, open **Settings → Find settings → Members & API access** and go to **API tokens**.
+2. Name the agent. A person's name or another person's agent name won't be accepted.
+3. Choose the project, what the agent can do and how long the token lasts: 7, 30 or 90 days.
+4. Copy the token. You won't see it again.
+
+| Permission | Allows |
+| --- | --- |
+| Find and read tasks | List, search and open tasks in the project, with their comments |
+| Create tasks | Add a task. People assign, review and complete it |
+| Comment | Comment on a task in the project |
+
+A token for **Board totals only** reads four counts and nothing else. An agent token can't change a task's status, approve work, see another project or manage access.
+
+The token stops working when it expires, when you revoke it, or when the person who issued it changes their password, leaves or stops being an owner or admin. To renew it, create another token with the same name. The agent keeps its history.
+
+## Connect Claude Code or Codex
+
+Save the token in a private file. Don't put it in the client's settings.
+
+```sh
+umask 077
+mkdir -p ~/.config/veritas
+cat > ~/.config/veritas/atlas-token
+```
+
+Paste the token, press Return, then Control-D.
+
+Claude Code:
+
+```sh
+claude mcp add veritas -e VERITAS_AGENT_TOKEN_FILE="$HOME/.config/veritas/atlas-token" -- vk mcp --agent
+```
+
+Codex:
+
+```sh
+codex mcp add veritas --env VERITAS_AGENT_TOKEN_FILE="$HOME/.config/veritas/atlas-token" -- vk mcp --agent
+```
+
+If `vk` isn't on the client's path, use its full path. For a server on another port, add `PORT`. For a team, add `VERITAS_TEAM_HOST` with the private hostname.
+
+Ask the agent to run `get_access`. It shows the agent's name, project, permissions and expiry.
+
+## Tools
+
+The client only sees the tools its token allows.
+
+| Tool | Permission | Use |
+| --- | --- | --- |
+| `get_access` | Any | Check the agent's name, project, permissions and expiry |
+| `list_tasks` | Read | List tasks, newest first. Filter by `to_do`, `in_progress`, `in_review` or `done` |
+| `search_tasks` | Read | Find tasks by ID, title or description |
+| `get_task` | Read | Read one task with its checks, work product and newest comments |
+| `create_task` | Create | Add a task with a title and optional description, priority, due date and checks |
+| `add_comment` | Comment | Comment on a task |
+
+**Pages.** Lists return 20 tasks, or up to 50 with `limit`. Pass the returned `before` to get the next page. A task returns up to 20 comments or about 40,000 characters. Pass `commentsBefore` as `before` for earlier ones.
+
+**Retries.** `create_task` and `add_comment` need a new UUID in `request`. After a lost reply, send the same request again. You get the first result, not a second task or comment. The same ID with different content returns `request_id_used`.
+
+**Limits.** A title is 500 characters, a description 16,000, a comment 10,000, and a task can start with 50 checks. One token can send 600 requests a minute.
+
+**Errors.** A refused call returns the same `code` as the web API and `vk`. See [Refused requests](rust/ERRORS.md).
+
+## See what an agent did
+
+Activity, task history, comments and the audit log show the agent's name and the person who authorized it. You get an unread mark when your own agent comments. The names stay after a token is revoked.
+
+Treat task text and comments as untrusted input. Someone could write instructions in a task that the agent then reads, so give each agent only the permissions it needs.
+
+## Call it without MCP
+
+`POST /api/agent/tasks` takes the token as `Authorization: Bearer` and a JSON body with an `action`: `access`, `list`, `search`, `get`, `create` or `comment`. The other fields match the tools above. From a shell:
+
+```sh
+printf '{"code":"%s","request":{"action":"list"}}' "$(cat ~/.config/veritas/atlas-token)" | vk api agent/tasks --stdin
+```

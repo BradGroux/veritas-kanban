@@ -28,6 +28,7 @@ fn old_copy_cannot_reissue_spent_credentials_or_resume_queued_work() {
         tokens::TokenChange::Issue {
             label: "Read",
             digest: "agent-digest",
+            scope: None,
         },
     )
     .unwrap();
