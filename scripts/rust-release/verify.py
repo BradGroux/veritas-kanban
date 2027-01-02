@@ -164,6 +164,14 @@ def documentation_inventory(revision, additions):
     return ledger["inventory"](revision, additions)
 
 
+def earlier_versions(revision):
+    """The changelog gains notes for this release. Everything older stays as it was published."""
+    text = subprocess.check_output(["git", "show", f"{revision}:CHANGELOG.md"], cwd=ROOT)
+    _, heading, older = text.partition(b"\n## Earlier versions\n")
+    require(heading and older.strip(), "Changelog history is missing")
+    return older
+
+
 def verify_documentation(binding, root, revision):
     require(isinstance(binding, dict), "Missing documentation evidence")
     path = checked_file(root, binding.get("file"), binding.get("sha256"), "Documentation")
@@ -177,7 +185,9 @@ def verify_documentation(binding, root, revision):
     expected.update((None, check) for check in ledger["channels"])
     for row in ledger["rows"]:
         if row["classification"] == "Preserve historical record":
-            require(row["baselineFile"] == row["candidateFile"], f"Historical file changed: {row['path']}")
+            same = row["baselineFile"] == row["candidateFile"] or (row["path"] == "CHANGELOG.md" and
+                    earlier_versions(ledger["baselineCommit"]) == earlier_versions(revision))
+            require(same, f"Historical file changed: {row['path']}")
     for item in findings["findings"]:
         key = item.get("path"), item["check"]
         require(key in expected, f"Unknown or duplicate documentation finding: {key}")

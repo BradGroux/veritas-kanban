@@ -157,6 +157,31 @@ fn a_password_change_or_a_restored_backup_ends_hosted_keys() {
 }
 
 #[test]
+fn a_person_who_stops_being_the_owner_loses_their_hosted_keys() {
+    let fixture = Fixture::new();
+    create(&fixture, "first", 10);
+    let find = || fixture.store.app_key(AppKey::Digest("first"), 20).unwrap();
+    let caller = find().unwrap().identity;
+    // VERITAS keeps its first person as the owner, so this needs a direct edit.
+    for role in ["admin", "removed"] {
+        fixture
+            .store
+            .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .unwrap()
+            .execute("UPDATE accounts SET slot=9,role=?1", [role])
+            .unwrap();
+        assert!(find().is_none(), "{role}");
+        // A request already on its way is checked again.
+        assert_eq!(
+            fixture
+                .call(&caller, json!({"command":"discover"}), 21)
+                .unwrap_err(),
+            reconnect()
+        );
+    }
+}
+
+#[test]
 fn spent_keys_make_room_and_live_keys_are_limited() {
     let fixture = Fixture::new();
     for index in 0..32 {

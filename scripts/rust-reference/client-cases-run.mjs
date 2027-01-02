@@ -82,8 +82,17 @@ function stopGroup(signal) {
   try {
     process.kill(-group, signal);
   } catch (error) {
-    if (error.code !== 'ESRCH') throw error;
+    // macOS answers EPERM when every member has exited but one isn't reaped yet.
+    if (error.code !== 'ESRCH' && !(error.code === 'EPERM' && finished(group))) throw error;
   }
+}
+
+function finished(id) {
+  const list = spawnSync('/bin/ps', ['-axo', 'pgid=,stat='], { encoding: 'utf8', timeout: 5000 });
+  return list.status === 0 && !list.stdout.split('\n').some(line => {
+    const [member, state] = line.trim().split(/\s+/);
+    return Number(member) === id && !state.startsWith('Z');
+  });
 }
 
 async function invoke(argv, env, timeLimit) {
@@ -256,10 +265,10 @@ async function main() {
   const sourceDigests = JSON.stringify(testSourceDigests());
   const report = inventory();
   if (JSON.stringify(report.sourceDigests) !== sourceDigests) throw Error('Test sources changed during discovery.');
-  const referenceRunnable = row => !['todo', 'skipped', 'installed-provider', 'installed-archive'].includes(row.kind);
+  const referenceRunnable = row => !['todo', 'skipped', 'native-only', 'installed-provider', 'installed-archive'].includes(row.kind);
   const eligible = row => referenceOnly ? referenceRunnable(row)
     : values.scope === 'reference' ? row.kind !== 'paired' && referenceRunnable(row)
-      : row.kind === 'paired';
+      : ['paired', 'native-only'].includes(row.kind);
   const selected = values.case ? values.case.map(id => {
     const row = report.cases.find(item => item.id === id);
     if (!row || !eligible(row)) throw Error(`Case is absent or requires a different fixture: ${id}`);
@@ -294,7 +303,7 @@ async function main() {
         runs.push({ result: 'blocked', reason: 'Supply a local --webkit executable.' });
       } else {
         const engine = row.profile === 'webkit' ? webkit : null;
-        if (!nativeOnly) runs.push(await one(row, 'reference', runRoot, native, engine, timeout, values.slides));
+        if (!nativeOnly && row.kind !== 'native-only') runs.push(await one(row, 'reference', runRoot, native, engine, timeout, values.slides));
         if (native && process.exitCode !== 130) runs.push(await one(row, 'native', runRoot, native, engine, timeout, values.slides));
       }
       const result = runs.every(run => run.result === 'pass') ? 'pass' : 'unverified';
