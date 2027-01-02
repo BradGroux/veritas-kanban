@@ -22,9 +22,13 @@ use tokio::{
 use worktree::{Binding, Worktree};
 
 const SANDBOX: &str = "/usr/bin/sandbox-exec";
-const MAX_BINARY: u64 = 64 * 1024 * 1024;
+// Pi 1.12.0 for Apple silicon is 104 MB. Leave room for later releases.
+const MAX_BINARY: u64 = 256 * 1024 * 1024;
+const MANIFEST: &str = "package.json";
+const MAX_MANIFEST: u64 = 64 * 1024;
 const MAX_LINE: u64 = 131_072;
-const SETUP_TIMEOUT: Duration = Duration::from_secs(5);
+// The published Pi build can take several seconds to start on a busy Mac.
+const SETUP_TIMEOUT: Duration = Duration::from_secs(15);
 const TURN_TIMEOUT: Duration = Duration::from_secs(25);
 const CLOSE_GRACE: Duration = Duration::from_millis(220);
 const ABORT_WRITE: Duration = Duration::from_millis(80);
@@ -581,6 +585,15 @@ impl Scratch {
             .open(&runtime)
             .and_then(|mut output| output.write_all(&bytes))
             .map_err(|_| Failure::Unavailable)?;
+        if let Some(manifest) = manifest(executable)? {
+            OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o400)
+                .open(path.join(MANIFEST))
+                .and_then(|mut output| output.write_all(manifest.to_string().as_bytes()))
+                .map_err(|_| Failure::Unavailable)?;
+        }
         fs::create_dir(&home).map_err(|_| Failure::Unavailable)?;
         fs::create_dir(&profile).map_err(|_| Failure::Unavailable)?;
         if let Some(port) = port {
@@ -802,12 +815,13 @@ fn sandbox_policy(
     worktree: Option<&Path>,
 ) -> Result<String, Failure> {
     let executable = quoted(runtime)?;
+    let manifest = quoted(&runtime.with_file_name(MANIFEST))?;
     let home = quoted(home)?;
     // An unqualified file-read denial also stops Darwin loader activity.
     // Restrict regular-file data and executable mappings while leaving
     // the directory metadata that the runtime needs.
     let mut readable = format!(
-        r#"(literal {executable}) (subpath {home}) (subpath "/System/Library") (subpath "/usr/lib") (subpath "/usr/share") (literal "/dev/null") (literal "/dev/urandom") (literal "/dev/random")"#
+        r#"(literal {executable}) (literal {manifest}) (subpath {home}) (subpath "/System/Library") (subpath "/usr/lib") (subpath "/usr/share") (literal "/dev/null") (literal "/dev/urandom") (literal "/dev/random")"#
     );
     let git_pointer = if let Some(root) = worktree {
         readable.push_str(&format!(" (subpath {})", quoted(root)?));
@@ -836,6 +850,36 @@ fn sandbox_policy(
         base
     };
     Ok(policy)
+}
+
+/// The published Pi build reads its version from a file beside the executable.
+/// Copy the name and version only. Nothing else in that file reaches Pi.
+fn manifest(executable: &Path) -> Result<Option<Value>, Failure> {
+    use rustix::fs::{Mode, OFlags, open};
+    let file = match open(
+        executable.with_file_name(MANIFEST),
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+    ) {
+        Ok(file) => File::from(file),
+        Err(rustix::io::Errno::NOENT) => return Ok(None),
+        Err(_) => return Err(Failure::Invalid),
+    };
+    if !file.metadata().is_ok_and(|info| info.is_file()) {
+        return Err(Failure::Invalid);
+    }
+    let mut text = Vec::new();
+    file.take(MAX_MANIFEST + 1)
+        .read_to_end(&mut text)
+        .map_err(|_| Failure::Invalid)?;
+    if text.len() as u64 > MAX_MANIFEST {
+        return Err(Failure::Invalid);
+    }
+    let source: Value = serde_json::from_slice(&text).map_err(|_| Failure::Invalid)?;
+    let (Some(name), Some(version)) = (source["name"].as_str(), source["version"].as_str()) else {
+        return Err(Failure::Invalid);
+    };
+    Ok(Some(json!({"name":name,"version":version})))
 }
 
 fn mach_o(bytes: &[u8]) -> bool {

@@ -73,7 +73,7 @@ async function fixture(binary, rustc, version, run, options = {}) {
         ]);
         async function call(route, body, session) {
           const response = await fetch(origin + '/api/' + route, {
-            method: body === undefined ? 'GET' : 'POST', signal: AbortSignal.timeout(9000),
+            method: body === undefined ? 'GET' : 'POST', signal: AbortSignal.timeout(20000),
             headers: {
               origin, ...(body !== undefined && { 'content-type': 'application/json' }),
               ...(session && { cookie: session.cookie, 'x-veritas-user': session.actor }),

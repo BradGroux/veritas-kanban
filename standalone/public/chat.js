@@ -330,17 +330,19 @@ function workspaceModelLabel(name) {
   const model = session.workspaceChatModels?.find(model => model.engine === name);
   return model && "Workspace model · " + model.model;
 }
+// No live account check was run for these connections in 7.0. Keep in step with docs/v7/PROVIDERS.md.
+const UNCHECKED_CONNECTION = "Not checked with a live account in 7.0.";
 function chatAllowance(name) {
   if (workspaceModelLabel(name))
     return "Uses the workspace account. Up to " + session.workspaceChatLimit + " requests a month across approved models.";
   if (name === "My Gemini")
-    return "Uses your Google sign-in. " + session.googleChatProject + " provides the quota and pays for requests.";
+    return "Uses your Google sign-in. " + session.googleChatProject + " provides the quota and pays for requests. " + UNCHECKED_CONNECTION;
   if (name === "My Gemini API")
     return session.geminiKeyConnection?.cloud
-      ? "Uses your Gemini API key with the Google Cloud project configured on this host. Google Cloud billing and limits apply."
-      : "Uses your Gemini API key. Your key’s project sets the quota and pays for requests.";
+      ? "Uses your Gemini API key with the Google Cloud project configured on this host. Google Cloud billing and limits apply. " + UNCHECKED_CONNECTION
+      : "Uses your Gemini API key. Your key’s project sets the quota and pays for requests. " + UNCHECKED_CONNECTION;
   if (name === "My OpenAI")
-    return "Uses your OpenAI API key. Your API account’s limits and charges apply.";
+    return "Uses your OpenAI API key. Your API account’s limits and charges apply. " + UNCHECKED_CONNECTION;
   return "";
 }
 function chatTaskCount(count, label = "task") {
@@ -688,6 +690,7 @@ function openChatConnection() {
     const connected = session.engines.includes(agent);
     return `<form class="section stack" data-personal-provider="${provider}"><h2>${label}</h2>
       <p>${description}</p>
+      <p class="muted">${UNCHECKED_CONNECTION}</p>
       <label class="field">${label} API key<input type="password" name="providerKey" autocomplete="off" required></label>
       <div class="wrap"><button class="primary">${connected ? "Replace key" : "Connect"}</button>
       ${connected ? '<button type="button" class="border" data-disconnect>Disconnect</button>' : ""}</div><p role="status"></p>
@@ -699,7 +702,7 @@ function openChatConnection() {
     ${session.googleChatConnection ? `<section class="section stack">
       <h2>Google Gemini</h2>
       <p>Sign in to Google for this VERITAS session. Usage is charged to the configured Google Cloud quota project ${esc(session.googleChatProject)}.</p>
-      <p class="muted">Google asks for Cloud Platform and Gemini permissions. VERITAS uses them to request model replies.</p>
+      <p class="muted">Google asks for Cloud Platform and Gemini permissions. VERITAS uses them to request model replies. ${UNCHECKED_CONNECTION}</p>
       <div class="wrap"><button type="button" class="border" data-google>${googleConnected ? "Disconnect Google" : "Connect Google"}</button></div>
       <p role="status" data-google-status></p>
     </section>` : ""}

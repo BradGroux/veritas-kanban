@@ -213,6 +213,22 @@ export async function setup(job, searchPath = env.PATH, storage = statfs) {
   return result;
 }
 
+// A client can start its agent in another process group. Find every process below it, so a
+// cancelled run cannot keep working or spending.
+function descendants(roots) {
+  let rows = [];
+  try {
+    rows = execFileSync('/bin/ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8', timeout: 5000 })
+      .trim().split('\n').map((row) => row.trim().split(/\s+/).map(Number));
+  } catch {}
+  const found = new Set(roots);
+  for (let size = 0; size !== found.size;) {
+    size = found.size;
+    for (const [pid, parent] of rows) if (found.has(parent)) found.add(pid);
+  }
+  return [...found].filter((pid) => !roots.includes(pid));
+}
+
 function reviewedPaths(paths) {
   return Array.isArray(paths) && paths.length > 0 && paths.length <= 32 &&
     new Set(paths).size === paths.length && paths.every((file) =>
@@ -253,9 +269,12 @@ export async function execute(input, progress, signal, provider = dispatch) {
   const cwd = join(base, 'work');
   const active = new Set();
   function stop() {
-    for (const child of active) {
+    const roots = [...active].map((child) => child.pid);
+    if (!roots.length) return;
+    const others = descendants(roots);
+    for (const pid of [...roots.map((root) => -root), ...others]) {
       try {
-        process.kill(-child.pid, 'SIGKILL');
+        process.kill(pid, 'SIGKILL');
       } catch {}
     }
   }
