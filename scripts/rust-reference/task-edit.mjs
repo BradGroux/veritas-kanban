@@ -536,6 +536,12 @@ async function main() {
       native = await capture(browser, nativePath, binary);
     }
     await writeFile(output, JSON.stringify({ reference, ...(native ? { native } : {}) }, null, 2) + '\n', { flag: 'wx' });
+    if (native) {
+      // Rust refusals also carry a stable code and say whether a retry can help.
+      const { code, retryable, ...body } = native.contracts.race.rejected.body;
+      assert.deepEqual({ code, retryable }, { code: 'stale_revision', retryable: false });
+      native.contracts.race.rejected.body = body;
+    }
     if (native) assert.deepEqual(native.contracts, reference.contracts, 'Native task contract differs from the Node reference');
     console.log(binary ? 'RS02–03 Chrome task contracts matched' : 'RS02–03 Chrome reference captured');
   } finally {

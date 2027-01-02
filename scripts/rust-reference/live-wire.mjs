@@ -52,6 +52,12 @@ function rawUpgrade(fixture, workspace, headers, method = 'GET') {
   );
 }
 
+// Rust refusals also carry a stable code and say whether a retry can help.
+const missing = (native) => ({
+  error: 'Page not found.',
+  ...(native ? { code: 'not_found', retryable: false } : {}),
+});
+
 async function check(temp, tag, binary) {
   const fixture = await workspaceFixture(temp, tag, binary);
   const foreign = await workspaceFixture(temp, tag + '-foreign', binary);
@@ -78,7 +84,7 @@ async function check(temp, tag, binary) {
 
     const plain = await fetch(fixture.origin + '/live/' + state.workspace, { headers });
     assert.equal(plain.status, 404);
-    assert.deepEqual(await plain.json(), { error: 'Page not found.' });
+    assert.deepEqual(await plain.json(), missing(binary));
 
     const accepted = start(state.workspace, {}, { perMessageDeflate: true });
     assert.equal(await accepted.result, 101);
