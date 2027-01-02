@@ -332,6 +332,7 @@ function render() {
   }
   if (chatOpen && chatScope >= 0 && !activeProject(chatScope)) closeChat();
   noteAddress();
+  boardSafety.update();
   if (screens.length) mountScreen();
   syncSidebar();
   presence.draw();
@@ -1124,7 +1125,7 @@ function settings() {
       typeList(),
       peoplePage(),
       `<div class="stack"><div class="bar"><h2>Workflows</h2>${btn("libraryWorkflows:automation","Library workflows","BookOpen","border")}${btn("automationEditor","Preview a workflow","ListChecks","border")}</div>${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "You can use board tools in Chat. On a server, ask the administrator about agent access."}</p></div>`,
-      `<div class="stack">${session.personal && view === 4 ? "<vk-backup></vk-backup>" : ""}<h2>Workspace data</h2>${!session.personal&&db.accounts[me].role==="owner"&&view===4?"<vk-backups></vk-backups>":""}<p>${session.personal ? "Download my copy saves a partial export. Use Download personal backup above to restore your board later." : "Download shared work and your private conversations as JSON."} Store the file privately.</p>${btn("export", "Download my copy", "FileText", "border")}${session.personal ? btn("workspaces", "Switch workspace", "", "border") : btn("logout", "Sign out", "", "border")}</div>`,
+      `<div class="stack">${session.personal && view === 4 ? "<vk-storage-status></vk-storage-status><vk-backup></vk-backup>" : ""}<h2>Workspace data</h2>${!session.personal&&db.accounts[me].role==="owner"&&view===4?"<vk-backups></vk-backups>":""}<p>${session.personal ? "Download my copy saves a partial export. Use Download personal backup above to restore your board later." : "Download shared work and your private conversations as JSON."} Store the file privately.</p>${btn("export", "Download my copy", "FileText", "border")}${session.personal ? btn("workspaces", "Switch workspace", "", "border") : btn("logout", "Sign out", "", "border")}</div>`,
       view === 5 ? helpPage() : "",
       view === 6 ? about(true) : "",
       view === 7 ? accessSettings() : "",

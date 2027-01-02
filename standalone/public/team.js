@@ -58,7 +58,7 @@ function roleGuide() {
 function peoplePage(includePolicy = false) {
   if (session.personal)
     return (
-      '<div class="stack"><h2>Personal board</h2><p>Only this browser profile has this board. Open a team workspace to collaborate.</p>' +
+      '<div class="stack"><h2>Personal board</h2><p>' + boardSafety.place() + ' Open a team workspace to collaborate.</p>' +
       btn("workspaces", "Switch workspace", "", "border") +
       "</div>"
     );
@@ -144,7 +144,9 @@ customElements.define("vk-workspace-chat-models", WorkspaceChatModels);
 function accessSettings() {
   if (session.personal)
     return (
-      '<div class="stack"><h2>Personal board</h2><p>This board is stored in this browser profile without a password. Clearing site data will erase it. Switching workspaces keeps your board here.</p><p role="status" id="offline-status">' +
+      '<div class="stack"><h2>Personal board</h2><p>' +
+      boardSafety.place() +
+      ' It has no password. Switching workspaces keeps it here.</p><p role="status" id="offline-status">' +
       offlineStatus +
       '</p><div class="wrap">' +
       btn("workspaces", "Switch workspace", "", "border") +
