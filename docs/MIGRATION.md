@@ -2,7 +2,7 @@
 
 For a 6.4 export, use the [native migration reports](v7/rust/MIGRATION.md) alongside the source and restore checks below. The Node comparison tools check the original database and exports. Keep those checks even when the destination runs Rust.
 
-For an existing pre-release 7.0 server, [compare its archive in a fresh Rust workspace](v7/rust/NATIVE.md#compare-an-existing-server-archive). Keep an independently restorable copy and reconcile all records before switching. Never open the reference server’s data directory with the Rust preview.
+For an existing pre-release 7.0 server, [compare its archive in a fresh Rust workspace](v7/rust/NATIVE.md#compare-an-existing-server-archive). Keep an independently restorable copy and reconcile all records before switching. Never open the reference server’s data directory with `vk`.
 
 **Keep 6.4, its complete workspace and a tested backup.** Version 7 creates a separate installation. It can import task data from a 6.4 SQLite export. An import does **not** move your entire installation. If you need editable historical results, original approvals, automation or an integration that has no equivalent, keep 6.4 as the working system until the gap is resolved.
 
@@ -361,7 +361,7 @@ There is no automatic downgrade or migration batch undo. Keep the new copy for i
 
 ## Rehearse with the installed Mac exporter
 
-On a Mac with the 6.4.0 app installed, Chrome and the 7.0 dependencies, run the following from the repository root. The test uses the Node reference server when `VERITAS_TEST_NATIVE` is unset. For the Rust rehearsal, [build the preview](v7/rust/NATIVE.md#build-and-start) and run `export VERITAS_TEST_NATIVE="$PWD/target/debug/vk"` before changing directories. Use the same selection for WebKit.
+On a Mac with the 6.4.0 app installed, Chrome and the 7.0 dependencies, run the following from the repository root. The test uses the Node reference server when `VERITAS_TEST_NATIVE` is unset. To test the 7.0 server, [build it](v7/rust/NATIVE.md#build-and-start) and run `export VERITAS_TEST_NATIVE="$PWD/target/debug/vk"` before changing directories. Use the same selection for WebKit.
 
 ```sh
 cd standalone
@@ -398,7 +398,7 @@ failed attempt into the retry. Compare counts and IDs before switching
 writers. A successful retry cannot establish that a production backup is
 complete without comparison to its source.
 
-For the Rust preview, follow [native recovery](v7/rust/NATIVE.md#rehearse-native-server-recovery) and [transaction checks](v7/rust/NATIVE.md#transactions-and-recovery). Keep the original until every interrupted operation is accounted for.
+Follow [server recovery](v7/rust/NATIVE.md#rehearse-native-server-recovery) and [transaction checks](v7/rust/NATIVE.md#transactions-and-recovery). Keep the original until every interrupted operation is accounted for.
 
 For the Node reference, unset `VERITAS_TEST_NATIVE`. Run `node --test test/migrate.test.js test/recovery.test.js test/enrollment.test.js`
 from `standalone/` to rehearse interrupted saves, process termination before and

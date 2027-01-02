@@ -107,7 +107,7 @@ To practice recovery, change the example title to **Launch dates**. Rehearsal sh
 On the shared host, sign in locally as the owner. Open **Settings → Access → View connections → Add checklist worker**.
 Choose **Open items** for the built-in reader. To also offer **Checklist reader**,
 install Python 3 and set `VERITAS_CHECKLIST_PY` to the absolute path of this
-edition of [open_items.py](open_items.py) before starting the host. Use a regular file. The Rust server checks it against its embedded copy at startup. This adapter requires a host with `/usr/bin/python3`. The Node reference checks the script when it initializes local connections. A missing or modified file leaves that reader unavailable. Restart after replacing the script.
+edition of [open_items.py](open_items.py) before starting the host. Use a regular file. The server checks it against its embedded copy at startup. This adapter requires a host with `/usr/bin/python3`. A missing or modified file leaves that reader unavailable. Restart after replacing the script.
 
 1. Choose a project and select **Add paused worker**. Resume the connection.
 2. Choose **Check a list**. Paste one line per item. Use `- [ ]` for open work and `- [x]` for finished work.
@@ -120,7 +120,7 @@ has five seconds. Neither reader can change a task through this connection.
 There is no automatic fallback. If the result is uncertain, check the receipt
 and revoke the connection before starting a new one.
 
-For the [native worker](../../../crates/veritas-worker/README.md), build the Rust preview and run `node scripts/rust-reference/connections.mjs "$PWD/target/debug/vk"` from the repository root with the reference dependencies installed. This uses disposable local connections on both hosts.
+For the [native worker](../../../crates/veritas-worker/README.md), build `vk` and run `node scripts/rust-reference/connections.mjs "$PWD/target/debug/vk"` from the repository root with the reference dependencies installed. This uses disposable local connections on both hosts.
 
 For the Node reference alone, from standalone run `node --test test/worker-adapter.test.js test/worker-owner.test.js` with Python 3, Chrome and the development dependencies installed.
 The test gives the same fictional checklist to the built-in open-item

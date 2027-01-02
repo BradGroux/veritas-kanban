@@ -1,6 +1,6 @@
 # Workspace Chat and Library workflows
 
-The Rust preview supports [workspace models on loopback](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint) and [personal API keys](../../crates/veritas-api/src/task/providers/README.md#personal-api-keys-on-a-team). Enable `VERITAS_NATIVE_LOOPBACK_CHAT=1` for managed endpoints. The Rust preview also supports [Google sign-in on a private team](../../crates/veritas-api/src/task/providers/README.md#google-sign-in-on-a-team). Rust stores model approvals in the workspace database. The reference server uses a separate `team-chat.sqlite` file. Live provider and signed Mac checks remain open.
+The server supports [workspace models on loopback](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint) and [personal API keys](../../crates/veritas-api/src/task/providers/README.md#personal-api-keys-on-a-team). Enable `VERITAS_NATIVE_LOOPBACK_CHAT=1` for managed endpoints. It also supports [Google sign-in on a private team](../../crates/veritas-api/src/task/providers/README.md#google-sign-in-on-a-team). Model approvals are stored in the workspace database. See [which providers were checked live](PROVIDERS.md#live-checks-for-70).
 
 ## Offer a workspace model
 
@@ -13,7 +13,7 @@ A team server can offer a model to signed-in owners, admins and members. Configu
 
 Restart the server to load the provider and available model IDs. The primary model is approved initially. As an owner or admin, open **Settings → Access → Workspace models**, choose the models members can use and select **Save model access**. Clear all selections to suspend managed Chat. The host keeps the endpoint and token private. Keep the endpoint configuration and any token in the host's secret store.
 
-On Rust, a [native workspace backup](rust/NATIVE.md#rehearse-native-server-recovery) includes the approved model IDs and monthly usage. It excludes queued prompts and provider credentials. After restoring, configure the endpoint again and check the approvals and request limit before anyone sends a message. On the Node reference server, preserve the separate `team-chat.sqlite` policy file with the operator's configuration.
+A [workspace backup](rust/NATIVE.md#rehearse-native-server-recovery) includes the approved model IDs and monthly usage. It excludes queued prompts and provider credentials. After restoring, configure the endpoint again and check the approvals and request limit before anyone sends a message.
 
 In Chat, choose a **Workspace model** by name, review the message, workspace request limit and context, then send. Usage goes through the workspace connection. After a host restart, review any pending managed request before sending again. VERITAS keeps the request limit and requires a fresh preview. Each private chat and its pending replies belong to the signed-in account. The model returns a text reply. Choose **Agent skill** to add a saved Library skill’s instructions to the preview. Examples, test cases and linked references stay in Library.
 
@@ -67,9 +67,9 @@ On a web workspace served by a VERITAS host, open a saved manual workflow from a
 
 Scheduled steps run while the host is available. The existing Open items action handles agent steps locally. Choose a workspace owner or admin for workflows that contain an approval. That person records any required decision. Open **Scheduled runs** in the workflow to refresh the result, inspect step output and see who made decisions. The Personal Board can still use the local rehearsal when the host is unavailable.
 
-Operator backups include scheduled runs. The Rust server holds restored runs and preserves their original status and history. The Node server marks pending runs cancelled on restore. Neither server resumes restored work automatically. Review the receipts before scheduling again.
+Operator backups include scheduled runs. Restored runs stay on hold with their original status and history. VERITAS doesn’t resume them automatically. Review the receipts before scheduling again.
 
-If a model request has an uncertain outcome, check the provider’s records before sending more work. Leave the run unresolved if those records are inconclusive. On the Rust server an owner or administrator can [record the provider’s outcome](../API-REFERENCE.md#record-an-uncertain-workflow-outcome). This records the decision in the run history. It cannot recover a missing reply or resume later steps.
+If a model request has an uncertain outcome, check the provider’s records before sending more work. Leave the run unresolved if those records are inconclusive. An owner or administrator can [record the provider’s outcome](../API-REFERENCE.md#record-an-uncertain-workflow-outcome). This records the decision in the run history. It cannot recover a missing reply or resume later steps.
 
 
 ### Watch a task or use the workspace model

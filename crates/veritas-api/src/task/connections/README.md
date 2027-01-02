@@ -1,6 +1,6 @@
 # Version 1 local connections
 
-The preview exposes the existing local reader, Owner, Caller, subscriber and brief worker routes. The HTTP fixture uses the same requests against isolated Node and Rust workspaces.
+The server exposes the local reader, Owner, Caller, subscriber and brief worker routes. The HTTP fixture uses the same requests against isolated Node and Rust workspaces.
 
 ## Authority and receipts
 

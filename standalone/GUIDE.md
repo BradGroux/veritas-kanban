@@ -17,7 +17,7 @@ Keep your recovery key offline. For a lost password, choose **Forgot password?**
 ### Who can connect and run work?
 
 - **Team members** sign in from each browser. A device connected to the private network still needs a VERITAS login. A paired integration cannot sign you in. To sign out one browser, choose **Settings → Access → Browser sessions**. To end membership, the owner can remove the person in **People**.
-- **The local owner** can start a configured agent on the password-protected local installation. On Rust, **Request control** lets another browser signed in as the same owner [take over the running request](../docs/v7/PROVIDERS.md#transfer-a-running-request) after confirmation. The provider receives the message once. On the Node reference, **Accept and restart** sends it again and may incur another charge. Team members can review task results without gaining control of a terminal.
+- **The local owner** can start a configured agent on the password-protected local installation. **Request control** lets another browser signed in as the same owner [take over the running request](../docs/v7/PROVIDERS.md#transfer-a-running-request) after confirmation. The provider receives the message once. Team members can review task results without gaining control of a terminal.
 - **Agent tokens** under **Settings → People** let a client read task counts by stage for 30 days. A token cannot sign in, edit work, or approve a run. Owners and admins can revoke a token there. Ending a browser session leaves separately issued tokens in place.
 
 See [permissions and revocation](README.md#access-in-settings).
@@ -151,7 +151,7 @@ Open **Settings** and choose a section, or type what you want to change in the s
 
 ## Provider and release limits
 
-The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. On a Mac, the local owner can also [enable read-only Pi task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews). On a configured Mac, the local owner can open a read-only viewer in an existing Rex session under **More → Run → Private sessions → Follow in Rex**. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Use [local verification](README.md#verification). A local result does not authorize a release.
+The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. On a Mac, the local owner can also [enable read-only Pi task reviews](../docs/v7/PROVIDERS.md#pi-installation-check). On a configured Mac, the local owner can open a read-only viewer in an existing Rex session under **More → Run → Private sessions → Follow in Rex**. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Use [local verification](README.md#verification). A local result does not authorize a release.
 
 The [Pi probe](../docs/v7/PROVIDERS.md#pi-installation-check) recognizes 1.8.0, 1.10.0 and 1.12.0. The check uses a temporary profile. A successful check cannot confirm that your account can complete a task. The [Rex monitor test](README.md#rex-monitor-qualification) starts two disposable viewers and restarts their Rex server. It does not verify recovery of a live coding session after a Mac restart.
 

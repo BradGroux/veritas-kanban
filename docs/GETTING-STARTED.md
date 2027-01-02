@@ -1,6 +1,6 @@
 # Your first task in VERITAS 7
 
-Use the native preview with disposable data while [7.0 remains on hold](v7/rust/README.md). Keep your existing installation.
+Use disposable data while [7.0 remains on hold](v7/rust/README.md). Keep your existing installation.
 
 [VERITAS from Digital Meld](https://digitalmeld.io) was created by Brad Groux. VERITAS stands for Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy. *Veritas in actis.* Truth in action.
 
@@ -19,7 +19,7 @@ flowchart TD
 
 For Mac, open VERITAS and choose **Personal Board**. No server is required. Use [Mac support](mac/README.md) for keyboard shortcuts and data removal.
 
-For the browser, [build and start the native preview](../README.md#start-the-web-app) from the repository root.
+For the browser, [build and start the server](../README.md#start-the-web-app) from the repository root.
 
 Leave the terminal running. Open [Personal board](http://127.0.0.1:7030/?personal). On the first visit, open **Settings → Access** and wait for **Ready to reopen offline** before disconnecting. Bookmark the exact address. Switching profiles, changing the port or replacing 127.0.0.1 with localhost can open a different board. Clearing site data can erase the original.
 

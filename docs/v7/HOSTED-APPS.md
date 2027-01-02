@@ -2,7 +2,7 @@
 
 A hosted app runs on someone else's computer. Give it a lasting key so it can ask for one kind of change in one project. You still review each change. The app never gets your board, your sign-in or your settings.
 
-This is off until you turn it on. Use the Rust server. An app on the same computer as VERITAS needs only a [local connection](CONNECTION-CALLER.md).
+This is off until you turn it on. An app on the same computer as VERITAS needs only a [local connection](CONNECTION-CALLER.md).
 
 | | This computer | Hosted app |
 | --- | --- | --- |

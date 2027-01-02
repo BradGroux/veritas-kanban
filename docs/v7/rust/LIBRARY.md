@@ -1,6 +1,6 @@
 # Library editors and reuse
 
-This inventory covers all six Library tabs in the native web preview. It follows [#2570](https://github.com/BradGroux/veritas-kanban/issues/2570) and uses the [Library journeys](../JOURNEYS.md#6-build-a-reusable-library), [workflow guide](../WORKSPACE-CHAT-AND-WORKFLOWS.md#save-and-reuse-a-workflow) and [Skill guide](../../../standalone/docs/agent-skills.md) as the reference. The signed Developer ID and App Store checks are open.
+This inventory covers all six Library tabs in the web app. It follows [#2570](https://github.com/BradGroux/veritas-kanban/issues/2570) and uses the [Library journeys](../JOURNEYS.md#6-build-a-reusable-library), [workflow guide](../WORKSPACE-CHAT-AND-WORKFLOWS.md#save-and-reuse-a-workflow) and [Skill guide](../../../standalone/docs/agent-skills.md) as the reference. The signed Developer ID and App Store checks are open.
 
 ## Open, edit and use an item
 
@@ -35,7 +35,7 @@ All six tabs use the same list row. The create and edit screens use the existing
 
 ## Evidence and remaining checks
 
-Run from `standalone` with Chrome installed and an absolute path to the native preview. The local fixtures create disposable workspaces. The native tests exercise saved records, role changes and the Chat action. The retained layout test covers all 12 create and edit views at 390 and 1280 px in both themes, including Tab and Escape.
+Run from `standalone` with Chrome installed and an absolute path to `vk`. The local fixtures create disposable workspaces. The native tests exercise saved records, role changes and the Chat action. The retained layout test covers all 12 create and edit views at 390 and 1280 px in both themes, including Tab and Escape.
 
 ```sh
 VERITAS_TEST_NATIVE=/absolute/path/to/vk node --test ../scripts/rust-reference/library-editors.test.mjs test/library-editor-layout.test.js

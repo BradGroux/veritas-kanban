@@ -358,7 +358,7 @@ Check that `discover` lists `demo.record`. Send a request to `POST /api/connecti
 }
 ```
 
-Choose `review` to send a sample task to review or `skills` to open Skills in the Library. Use `light` or `dark`. The owner checks the destination, enters a reason and selects **Record demo**. VERITAS rehearses in a sample workspace, records the scene and attaches the MP4 and its chapter to the selected task. The native preview shows two captioned views of the example before and after the action. It never records the owner’s desktop. This connection cannot download the video.
+Choose `review` to send a sample task to review or `skills` to open Skills in the Library. Use `light` or `dark`. The owner checks the destination, enters a reason and selects **Record demo**. VERITAS rehearses in a sample workspace, records the scene and attaches the MP4 and its chapter to the selected task. The video shows two captioned views of the example, before and after the action. It never records the owner’s desktop. This connection cannot download the video.
 
 Check the receipt with `status`. If the connection drops, reuse the same key and fields. For an uncertain result, check the saved recording from the owner’s review before requesting another run. If the task changed, check the new revision and send a new request for approval.
 

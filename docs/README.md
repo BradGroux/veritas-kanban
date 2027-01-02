@@ -1,6 +1,6 @@
 # VERITAS 7 handbook
 
-For contributors and operators, the [7.0 release plan](v7/rust/README.md) explains the required Rust transition. Start the native preview from source with disposable data. The release remains on hold.
+For contributors and operators, the [7.0 release plan](v7/rust/README.md) covers the Rust server and what it must pass. Start it from source with disposable data. The release remains on hold.
 
 [VERITAS from Digital Meld](https://digitalmeld.io) was created by Brad Groux. VERITAS stands for Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy. *Veritas in actis.* Truth in action.
 
@@ -19,14 +19,14 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 | Collect separate opinions or recover a review | [Review rounds and decisions](v7/planning/rounds.md) · [Recover after an exception expires](v7/planning/rounds.md#recover-a-decision-after-an-exception-expires) |
 | Preview a workflow or connect a local app | [Test both branches](v7/JOURNEYS.md#preview-a-workflow) · [Request a change and follow the receipt](v7/CONNECTION-CALLER.md) |
 | Connect an app that runs elsewhere | [Turn on the address and give it a key](v7/HOSTED-APPS.md) |
-| Draft a guide or record a demo in the local preview | [Project guides](v7/PROJECT-GUIDES.md) · [Local Demo Studio](v7/LOCAL-DEMO-STUDIO.md) |
+| Draft a guide or record a demo | [Project guides](v7/PROJECT-GUIDES.md) · [Local Demo Studio](v7/LOCAL-DEMO-STUDIO.md) |
 | Use an agent for coding, chat or review | [Coding and chat setup](v7/PROVIDERS.md) · [Invite an agent to review a result](v7/PROVIDERS.md#invite-an-agent-to-review-a-result) · [Let an agent find, add and comment on tasks](v7/AGENT-TOOLS.md) |
 | Find a procedure | [Browse all 19 procedures by task](#procedures-by-task) |
 | Reuse procedures and teach an agent | [Worked examples](v7/examples/README.md) · [Skill standards](../standalone/docs/agent-skills.md) · [SOP versions](../standalone/README.md#versioned-procedures) |
 | Resolve a collision or trace a decision | [Shared edits](../standalone/GUIDE.md#review-shared-changes) · [Audit log](../standalone/README.md#workspace-audit-log) · [Task history](../standalone/README.md#task-history) |
 | Find a setting or change my avatar | [Settings](../standalone/GUIDE.md#find-settings) · [Profile](../standalone/GUIDE.md#update-your-profile) |
 | Automate a shared workspace | [HTTP API](API-REFERENCE.md) · [Read workspace changes](v7/CONNECTION-READER.md) · [vk CLI](CLI-GUIDE.md) · [Port 6.4 scripts](API-WORKFLOWS.md) |
-| Operate a server | [Rust configuration](v7/rust/NATIVE.md#build-and-start) · [Native recovery](v7/rust/NATIVE.md#rehearse-native-server-recovery) · [Node reference](../standalone/README.md) · [Node recovery](../standalone/README.md#scheduled-workspace-recovery) · [Capacity](../standalone/CAPACITY.md) |
+| Operate a server | [Configuration](v7/rust/NATIVE.md#build-and-start) · [Recovery](v7/rust/NATIVE.md#rehearse-native-server-recovery) · [Containers](v7/CONTAINERS.md) · [Capacity](../standalone/CAPACITY.md) |
 | Fix a problem | [Troubleshooting](TROUBLESHOOTING.md) · [Private security reporting](../SECURITY.md) |
 | Contribute to VERITAS | [Contribution guide](../CONTRIBUTING.md) · [Code of conduct](../CODE_OF_CONDUCT.md) · [Claude Code instructions](../CLAUDE.md) |
 | Build, test or release | [AGENTS.md](../AGENTS.md) · [Engineering standards](v7/STANDARDS.md) · [Mac builds](../mac/README.md) · [Store](../mac/STORE.md) |

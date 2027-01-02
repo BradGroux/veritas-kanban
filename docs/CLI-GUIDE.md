@@ -6,7 +6,7 @@ Use `vk` with a running 7.0 server for workspace commands. You can also [compare
 
 ## Start in a private session
 
-Build and start the [native preview](../README.md#start-the-web-app) and create a disposable account in the browser. Open a second terminal at the repository root. Add the directory containing the executable to your search path. In automation use the full executable path. The login example uses zsh.
+Build and start [the server](../README.md#start-the-web-app) and create a disposable account in the browser. Open a second terminal at the repository root. Add the directory containing the executable to your search path. In automation use the full executable path. The login example uses zsh.
 
 ```zsh
 export PATH="$PWD/target/debug:$PATH"

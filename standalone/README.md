@@ -1,6 +1,6 @@
 # VERITAS from Digital Meld
 
-The [release plan](../docs/v7/rust/README.md) requires a Rust server and workers before 7.0 ships. This folder currently contains the Node reference implementation.
+This folder holds the shared browser app and the earlier Node server. VERITAS 7.0 runs on the [Rust server](../docs/v7/rust/NATIVE.md), which needs no Node. Use the Node server only to compare behavior during development. Commands below that start with `node server.js` or `npm start` run the Node server.
 
 Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy · [Digital Meld](https://digitalmeld.io)
 

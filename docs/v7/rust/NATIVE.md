@@ -1,8 +1,18 @@
-# Run the native 7.0 development service
+# Run a VERITAS 7.0 server
 
-See the [command migration guide](CLI.md) for native scripts, environment settings and remaining limits. See [refused requests](ERRORS.md) for error codes and the server log, and [settings](SETTINGS.md) for every environment setting.
+For a first task, use the [quick start](../../../README.md#quick-start). To run without building from source, use a [container](../CONTAINERS.md). While [7.0 is on hold](README.md), use disposable data.
 
-[RS01](https://github.com/BradGroux/veritas-kanban/issues/2608) provides the native service. `vk serve` starts the app, first-owner setup and the API. For a guided first task, use the [quick start](../../../README.md#quick-start). Keep the [reference application](../../../standalone/README.md) available for comparison. Never point the development service at a real workspace.
+| I want to… | Section |
+| --- | --- |
+| Start a server and choose its port and data | [Build and start](#build-and-start) |
+| Update to a newer version, or go back | [Upgrade a workspace](#upgrade-a-workspace) |
+| Back up, check and restore | [Recovery](#rehearse-native-server-recovery) |
+| Move from a pre-release Node server | [Compare an archive](#compare-an-existing-server-archive) |
+| See what happened and how long records stay | [Audit history](#check-the-audit-history) · [Retention](#how-long-records-stay) |
+| Check how much load it supports | [Supported load](#supported-load-and-save-settings) |
+| Find a command, setting or error | [Commands](CLI.md) · [Settings](SETTINGS.md) · [Errors](ERRORS.md) |
+
+The remaining sections are for contributors who verify a change. Those checks compare with the [earlier Node server](../../../standalone/README.md) and create their own disposable data.
 
 ## Build and start
 
@@ -381,13 +391,13 @@ Run `node scripts/rust-reference/recovery.mjs "$PWD/target/debug/vk" --standalon
 
 See [document extraction](EXTRACT.md) for local source excerpts and [connection controls](../../../crates/veritas-api/src/task/connections/README.md) for Caller approvals and delivery receipts.
 
-## Schedule a workflow in the preview
+## Schedule a workflow
 
 Save a Library workflow and select an edition. Owners, administrators and members can schedule runs. Members see their own runs. Approval steps require an assigned owner or administrator. A schedule can be up to 30 days ahead. A task watch expires after 30 days and a started run has one hour to finish. The scheduler checks up to 50 due records every 15 seconds. The workspace permits 200 active runs. A restart checks overdue records. Runs recovered from an archive stay on hold.
 
 Model calls are disabled by default. For isolated model tests, configure the [loopback adapter](../../../crates/veritas-api/src/task/providers/README.md) and set a positive `VERITAS_WORKFLOW_AGENT_DAILY_REQUESTS` allowance. The workflow must explicitly request a model step. Only an owner or administrator can start one. The model receives the step instruction and selected input. Cancelling after dispatch stops the host waiting for a response. The run keeps its slot until the connection closes or the recovery deadline passes. Check the outcome before repeating work, even if the host discarded a late reply. A changed model policy prevents an old run from sending a request or saving a late reply. A model step cannot extend the one-hour run limit. If its reply window closes before a confirmed result, the run becomes uncertain. The scheduler keeps the budget reservation and never repeats the call automatically. Check the provider’s receipt and [record the outcome](../../API-REFERENCE.md#record-an-uncertain-workflow-outcome) before starting new work. Leave the run unresolved when the evidence is inconclusive.
 
-Run `node scripts/rust-reference/workflows.mjs "$PWD/target/debug/vk"` to compare the original server and the native preview in Chrome. The storage checks use a controlled clock for competing schedulers, approval expiry, an exhausted model allowance, lost replies and held copies. Run `node scripts/rust-reference/workflow-reconcile.mjs "$PWD/target/debug/vk"` to exercise a dropped reply, a member’s denied decision, a restart and replay of the original request, then cancellation of a separate local request while the provider holds the response open.
+Run `node scripts/rust-reference/workflows.mjs "$PWD/target/debug/vk"` to compare both servers in Chrome. The storage checks use a controlled clock for competing schedulers, approval expiry, an exhausted model allowance, lost replies and held copies. Run `node scripts/rust-reference/workflow-reconcile.mjs "$PWD/target/debug/vk"` to exercise a dropped reply, a member’s denied decision, a restart and replay of the original request, then cancellation of a separate local request while the provider holds the response open.
 
 ## Reproduce compatibility and load checks
 
@@ -439,7 +449,7 @@ Run `node scripts/rust-reference/body-limits.mjs "$PWD/target/debug/vk"` after t
 
 The [Studio guide](../LOCAL-DEMO-STUDIO.md) covers the editable launch plan and a separate fictional form. Run `vk studio` with Chrome, FFmpeg and ffprobe available locally. The planner and player use separate temporary browser profiles. The planner runs only the embedded app. The player can load a declared local fixture. Neither needs a listening VERITAS server. The team capture command remains limited to its two fixed scenes.
 
-The native preview accepts up to 100 steps. It stops at 30,000 images, one hour of encoded playback or a 512 MiB video. Keep free disk space for the JPEG frames as well as the movie. Each encoder or duration check has a three-minute timeout. Verified frames live in `~/.veritas-demo-recovery` until saved, recovered or discarded. A forced process termination can leave hidden staging files. Keep the original plan and check recovery before removing any files.
+A walkthrough can have up to 100 steps. It stops at 30,000 images, one hour of encoded playback or a 512 MiB video. Keep free disk space for the JPEG frames as well as the movie. Each encoder or duration check has a three-minute timeout. Verified frames live in `~/.veritas-demo-recovery` until saved, recovered or discarded. A forced process termination can leave hidden staging files. Keep the original plan and check recovery before removing any files.
 
 For the desktop fixture run `cargo test --locked --offline -j 2 -p veritas-cli --bin vk studio:: -- --include-ignored --test-threads=1`. The launch-plan test checks three caption cues in the player, the exported video and repeat save. The dark form test stops after one verified step and checks the recovered video and caption. These use disposable destinations. They do not certify a signed Mac app or a recording of the desktop.
 
