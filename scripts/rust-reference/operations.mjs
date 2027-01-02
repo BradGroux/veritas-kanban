@@ -50,9 +50,12 @@ if (process.argv[2] === '--write') {
       });
       const response = await fetch(host.url + '/personal-worker.js');
       assert.equal(response.status, 200);
-      const worker = await response.text();
+      // Each server fingerprints its own files. The shell and the code must match.
+      const served = await response.text();
+      assert.match(served, /^const revision="[a-f0-9]{64}", /);
+      const worker = served.replace(/^const revision="[a-f0-9]+"/, 'const revision=""');
       if (!native) referenceWorker = worker;
-      else assert.ok(worker === referenceWorker, 'The offline shell or cache revision differs');
+      else assert.ok(worker === referenceWorker, 'The offline shell or worker differs');
     } finally {
       await host.close();
     }

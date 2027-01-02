@@ -9,7 +9,7 @@ import { credentials, start } from '../../standalone/test/support.js';
 const binary = process.argv[2];
 assert.ok(binary && isAbsolute(binary));
 process.env.VERITAS_TEST_NATIVE = binary;
-const host = await start({ PATH: '', PORT: 'invalid', VERITAS_DATA: '/dev/null' });
+const host = await start({ PATH: '', PORT: 'invalid' });
 try {
   const path = (file) => join(host.dir, file);
   const session = path('session');

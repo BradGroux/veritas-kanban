@@ -72,7 +72,8 @@ class RateFixtureTest(unittest.TestCase):
             with self.subTest(route=route):
                 slug = f"POST {route}|owner|rate-over"
                 self.assertIn(slug, PLAN["cases"])
-                self.assertNotIn(slug, PLAN["collectorCases"])
+                # authorized-hosts.py collects these with its own host fixtures.
+                self.assertFalse(RATE["supported"](PLAN["cases"][slug]))
 
 
 if __name__ == "__main__":
