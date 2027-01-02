@@ -6,11 +6,18 @@ use std::{
     process::Stdio,
 };
 
-use rustix::fs::{Mode, OFlags};
+use rustix::{
+    fs::{Mode, OFlags},
+    process::{Pid, Signal, kill_process_group, test_kill_process_group},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use tokio::{io::AsyncReadExt, process::Command, time::Instant};
+use tokio::{
+    io::AsyncReadExt,
+    process::{Child, Command},
+    time::{Duration, Instant},
+};
 
 use super::{
     Cancellation, Error, GitCommit, MAX_CHECKOUT, MAX_PATCH, TIMEOUT, Tooling, valid_relative,
@@ -150,12 +157,48 @@ async fn git(
             ("GIT_NO_REPLACE_OBJECTS", "1"),
             ("GIT_NO_LAZY_FETCH", "1"),
         ])
-        .current_dir(work)
+        .current_dir(work);
+    collect(command, deadline).await
+}
+
+/// Git starts helpers, such as index-pack during a clone. Keep them in one
+/// process group so that stopping Git stops every writer.
+struct ProcessGroup(Option<Pid>);
+impl ProcessGroup {
+    async fn stop(mut self, child: &mut Child) {
+        let Some(group) = self.0.take() else { return };
+        let _ = kill_process_group(group, Signal::KILL);
+        let _ = child.kill().await;
+        // A helper can outlive the parent for a moment. Wait until none is left,
+        // so the caller can delete the checkout.
+        let end = Instant::now() + Duration::from_secs(1);
+        while test_kill_process_group(group).is_ok() && Instant::now() < end {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+}
+impl Drop for ProcessGroup {
+    fn drop(&mut self) {
+        if let Some(group) = self.0 {
+            let _ = kill_process_group(group, Signal::KILL);
+        }
+    }
+}
+
+async fn collect(mut command: Command, deadline: &Deadline<'_>) -> Result<GitOutput, Error> {
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
+        .process_group(0)
         .kill_on_drop(true);
     let mut child = command.spawn().map_err(|_| Error::MissingGit)?;
+    let mut group = ProcessGroup(
+        child
+            .id()
+            .and_then(|id| i32::try_from(id).ok())
+            .and_then(Pid::from_raw),
+    );
     let mut stdout = child
         .stdout
         .take()
@@ -182,7 +225,9 @@ async fn git(
         _=deadline.cancel.wait()=>Err(Error::Cancelled),
     };
     if result.is_err() {
-        let _ = child.kill().await;
+        group.stop(&mut child).await;
+    } else {
+        group.0 = None;
     }
     result
 }
@@ -789,6 +834,32 @@ impl NulFields for [u8] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn cancelling_stops_helpers_before_the_checkout_is_removed() {
+        let root = tempfile::tempdir().unwrap();
+        let checkout = root.path().join("checkout");
+        let mut command = Command::new("/bin/sh");
+        // The parent waits while a helper keeps creating files, like a clone.
+        command.current_dir(root.path()).args([
+            "-c",
+            "mkdir checkout; (i=0; while mkdir -p checkout/$i; do i=$((i+1)); done) & wait",
+        ]);
+        let cancel = Cancellation::default();
+        let deadline = Deadline::new(&cancel);
+        let stop = async {
+            while !checkout.join("5").exists() {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            cancel.cancel();
+        };
+        let (result, ()) = tokio::join!(collect(command, &deadline), stop);
+        assert!(matches!(result, Err(Error::Cancelled)));
+        fs::remove_dir_all(&checkout).unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!checkout.exists());
+    }
+
     #[test]
     fn git_utc_spelling_preserves_the_stored_offset_format() {
         for zone in ["Z", "+00:00", "-06:00", "+05:30"] {
