@@ -240,7 +240,7 @@ function shortcut(action, label, icon, hide) {
   return `<div class="shortcut">${btn(action, label, icon)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
 }
 const sharedActions = new Set(
-  "releaseAgent newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft cloneSop retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
+  "quickAdd quickAddForm releaseAgent newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft cloneSop retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
     " ",
   ),
 );
@@ -2480,6 +2480,12 @@ function action(str) {
       save();
       return go("project", 0);
     case "browseTemplates":
+    case "quickAdd":
+      return openQuickAdd(n);
+    case "quickAddForm":
+      return quickAddDetails();
+    case "quickAddClose":
+      return closeQuickAdd();
     case "new":
     case "use": {
       if (p < 0) return action("project");

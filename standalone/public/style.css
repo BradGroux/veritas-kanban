@@ -1450,8 +1450,11 @@ button[aria-controls="actions"] {
     grid-column: 1/-1;
   }
   .task-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
     background: var(--paper);
-    padding-block: var(--space-8);
+    padding-block: var(--space-8) max(var(--space-8), env(safe-area-inset-bottom));
   }
 }
 .tabs button.border {
@@ -2920,3 +2923,5 @@ vk-notes select { max-width: 100%; min-width: 0; }
 .invite-warning { padding:var(--space-8) var(--space-16); border:1px solid var(--line); border-radius:8px; background:var(--soft) }
 .board-safety { padding:var(--space-8) var(--space-16); background:var(--soft); color:var(--ink) }
 .board-safety p { margin:0; flex-basis:280px }
+.quick-add { display:grid; gap:var(--space-8); margin-bottom:var(--space-10) }
+.quick-add input { width:100%; min-width:0 }

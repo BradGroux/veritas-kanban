@@ -171,7 +171,7 @@ function stageColumns(ts) {
   const columns = groups
     .map(
       (tasks, i) =>
-        `<div class="column" data-stage="${i}" ${chosen >= 0 && chosen !== i ? "data-skipped" : ""}><div class="row colhead">${stage(i)}<b>${stages[i]}</b><span class="count">${tasks.length}</span><span class="grow"></span>${ib("new:" + i, "Add to " + stages[i], "Plus")}</div>${tasks.map(boardCard).join("")}</div>`,
+        `<div class="column" data-stage="${i}" ${chosen >= 0 && chosen !== i ? "data-skipped" : ""}><div class="row colhead">${stage(i)}<b>${stages[i]}</b><span class="count">${tasks.length}</span><span class="grow"></span>${ib("quickAdd:" + i, "Add to " + stages[i], "Plus")}</div>${quickAddField(i)}${tasks.map(boardCard).join("")}</div>`,
     )
     .join("");
   const message = ts.length
@@ -181,6 +181,98 @@ function stageColumns(ts) {
       : empty("No tasks on this board yet.");
   return `${message}<nav class="stage-picker" aria-label="Show stage">${controls}</nav><div class="board${compactCards() ? " compact" : ""}">${columns}</div>`;
 }
+// One line at the top of a column. The text stays in this tab until it is added
+// or cancelled, including across a redraw, another page or a reload.
+let quickAdd;
+function quickAddKey() {
+  return homeKey("quickAdd");
+}
+function keepQuickAdd(next) {
+  quickAdd = next;
+  try {
+    if (next?.text) sessionStorage.setItem(quickAddKey(), JSON.stringify(next));
+    else sessionStorage.removeItem(quickAddKey());
+  } catch {
+    // The open field still works without tab storage.
+  }
+}
+function quickAddField(stage) {
+  if (quickAdd === undefined) {
+    try {
+      quickAdd = JSON.parse(sessionStorage.getItem(quickAddKey()));
+    } catch {
+      quickAdd = null;
+    }
+  }
+  if (cannotEditBoard() || quickAdd?.p !== p || quickAdd.stage !== stage) return "";
+  return `<form class="quick-add" data-quick-add><input name="title" aria-label="New task in ${stages[stage]}" placeholder="Task title" autocomplete="off" enterkeyhint="done" value="${esc(quickAdd.text)}"><div class="wrap"><button class="primary">Add</button>${btn("quickAddForm", "More details", "", "blue")}<span class="grow"></span>${ib("quickAddClose", "Cancel", "X")}</div></form>`;
+}
+function openQuickAdd(stage) {
+  keepQuickAdd({ p, stage, text: quickAdd?.p === p ? quickAdd.text : "" });
+  render();
+  focusQuickAdd();
+}
+function focusQuickAdd() {
+  const input = app.querySelector(".quick-add input");
+  input?.focus();
+  input?.setSelectionRange(input.value.length, input.value.length);
+}
+function closeQuickAdd() {
+  const stage = quickAdd?.stage;
+  keepQuickAdd(null);
+  render();
+  app.querySelector(`[data-a="quickAdd:${stage}"]`)?.focus({ preventScroll: true });
+}
+// Open the full form with the typed title. An earlier unfinished task keeps its own draft.
+function quickAddDetails() {
+  const { stage, text } = quickAdd;
+  const title = app.querySelector(".quick-add input")?.value ?? text;
+  const unfinished = db.draft?.trim() || db.draftSteps?.trim() || db.taskDraft?.description?.trim();
+  keepQuickAdd(null);
+  if (unfinished) {
+    show("New task", taskFields([title, "", {}], false, stage), "create:" + stage);
+    const form = screens.at(-1).content.querySelector("form");
+    form.dataset.template = "";
+    bindChecklist(form);
+  } else {
+    db.draft = title;
+    if (title) save(true);
+    action("new:" + stage);
+  }
+  const input = screens.at(-1).content.querySelector("[name=title]");
+  input.focus();
+  input.setSelectionRange(title.length, title.length);
+}
+function addQuickTask(form) {
+  const title = form.elements.title.value.trim();
+  if (!title || cannotEditBoard()) return form.elements.title.focus();
+  const taskId = Math.max(0, ...db.tasks.map((t) => t.id)) + 1;
+  db.tasks.unshift({
+    title, priority: 2, id: taskId, s: quickAdd.stage, type: 0, owner: newTaskOwner(), p, bin: "",
+    checks: [], events: [], reviewer: -1, minutes: 0, desc: "", date: "", output: "",
+  });
+  keepQuickAdd({ ...quickAdd, text: "" });
+  save();
+  render();
+  focusQuickAdd();
+  const shown = app.querySelector(`.card[data-a="open:${taskId}"]`);
+  toast(`Added VK-${taskId}.${shown ? "" : " Your filter hides it."} Type another, or press Escape to finish.`);
+}
+document.addEventListener("input", (e) => {
+  if (e.target.closest("[data-quick-add]")) keepQuickAdd({ ...quickAdd, text: e.target.value });
+});
+document.addEventListener("submit", (e) => {
+  if (!e.target.matches("[data-quick-add]")) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  addQuickTask(e.target);
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.isComposing || !e.target.closest?.("[data-quick-add]")) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  closeQuickAdd();
+}, true);
 function changeBoardPreference(key, value) {
   (db.projectViews ??= {})[p] = { ...projectPrefs(), [key]: value };
   commit();
