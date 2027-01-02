@@ -8,7 +8,7 @@ Press Command-1 to open Personal Board. The Mac app, each browser profile and ea
 
 ## How do I use AI agents on my Mac?
 
-Press Command-1 for Personal Board. Open a task and choose **More → Run → Ask AI in Chat**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
+Press Command-1 for Personal Board. Open a task and choose **More → Run → Ask AI**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
 
 If Run is missing, open **Settings → Find settings → General**. Under Product mode, choose **Agent ready**.
 

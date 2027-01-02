@@ -368,7 +368,7 @@ for (const personal of [true, false])
         ["library", 3],
         ["settings", 7],
         ["mine", 3],
-        ["inbox", 1],
+        ["inbox", personal ? 2 : 1], // A personal board has no Discussions.
         ["reports", 2],
       ]) {
         await page.click('[data-a="go:' + name + '"]');

@@ -62,7 +62,7 @@ function drawerNav() {
   extra.push("Goals");
   if (task().procedure) extra.unshift("Workflow");
   const secondary = !groups.includes(taskSection);
-  return `<div class="task-tools"><nav class="wrap" aria-label="Task sections">${groups.map((name) => `<button type="button" data-a="section:${name}" ${name === taskSection ? 'aria-current="page"' : ""}>${name}</button>`).join("")}
+  return `<div class="task-tools"><nav class="wrap" aria-label="Task sections">${groups.map((name) => `<button type="button" data-a="section:${name}" ${name === taskSection ? 'aria-current="page"' : ""}>${name === "Chat" ? (browserBoard ? "Ask AI" : "Task chat") : name}</button>`).join("")}
  <button type="button" data-a="taskSections" aria-expanded="false" ${secondary ? 'aria-current="page"' : ""}>More ${I("ChevronDown")}</button></nav>
  ${origin === "project" ? ib("expandTask", drawerExpanded ? "Show task list" : "Expand task", drawerExpanded ? "PanelLeft" : "PanelLeftClose") : ""}</div>
  <div class="wrap task-extra" hidden>${extra.map((name) => btn("section:" + name, name)).join("")}</div>`;

@@ -109,7 +109,7 @@ function commandResults(query) {
     if (activeProject(i)) add("Projects", "pr:" + i, name);
   });
   const pageAliases = {
-    chat: ["go to Board Chat"],
+    chat: ["go to Board Chat", "go to Chat private helper assistant message"],
     mine: ["go to Home attention upcoming deadlines recent pinned"],
     project: ["go to projects switch pins project guide"],
     settings: ["go to open settings preferences configuration"],
@@ -120,7 +120,7 @@ function commandResults(query) {
     add(
       "Pages",
       "go:" + key,
-      key === "chat" && !browserBoard && query.trim() ? "Board Chat" : name,
+      key === "chat" && browserBoard ? "Ask AI" : key === "chat" && query.trim() ? "Team chat" : name,
       pageAliases[key] || [],
     );
   if (activeProject(p) && !restrictedAction("new"))
@@ -140,7 +140,8 @@ function commandResults(query) {
     add("Commands", "workspaces", "Switch workspace", ["go to Team workspaces members invitations devices server"]);
     for (const item of libraryEntries())
       add("Library", item.action, item.name, item.terms, item.kind);
-    add("Pages", "go:squad", "Squad Chat", ["go to agent system events"]);
+    add("Pages", "go:squad", "Activity · Agents and system", ["go to Squad Chat agent system events"]);
+    if (!browserBoard) add("Pages", "askAI", "Ask AI", ["go to Private chat helper assistant"]);
     const menu = (group, key, groups, detail) => {
       for (const [heading, items] of groups)
         for (const [name, label] of items.filter(Boolean))

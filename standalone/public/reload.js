@@ -123,7 +123,7 @@ window.addEventListener("pagehide", () => {
         messages,
         title,
         chat:
-          chatOpen && !squadOpen && messages.length
+          chatOpen && messages.length
             ? { roomOpen, chatScope, chatTask, threadId }
             : null,
       }),

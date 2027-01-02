@@ -151,26 +151,26 @@ function runPreview(t) {
     .find((x) => x.agent && x.key === agent);
   const reason =
     next ||
-    (macAgent() && "Choose " + chatProviders().join(" or ") + " in Chat.") ||
+    (macAgent() && "Choose " + chatProviders().join(" or ") + " in Ask AI.") ||
     (agent
       ? provider
         ? provider.limits.join(" · ")
         : "Provider unavailable"
       : session.engines.length || piModel()
-        ? "Choose a provider in Chat."
+        ? "Choose a provider in Ask AI."
         : "No agent connected.");
   return `<div class="note">
   <strong>${esc(agent || (macAgent() ? "AI agents" : "No provider selected"))}</strong> · ${esc(reason || "Ready for preview")}
   <p>${esc(session.personal ? "Personal board" : session.team?.name || "Local workspace")} / ${esc(db.projects[t.p])}${repository ? " · " + esc(repository) : ""}</p>
   <small>${piModel() ? "Text review only" : "Text only · No worktree access"}</small>
   ${piModel() && !next ? `<p>Choose Pi · ${esc(piModel())} in task chat for a local review. Pi can read the host’s checkout. Tools and checkout writes are disabled.</p>` : ""}
-  ${next ? "" : macAgent() ? btn("askTask", "Ask AI in Chat", "MessageSquare", "border") : `<p>Review the draft in Chat. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask in chat", "MessageSquare", "border")}`}
+  ${next ? "" : macAgent() ? btn("askTask", "Ask AI", "MessageSquare", "border") : `<p>Review the draft in Ask AI. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask AI", "MessageSquare", "border")}`}
   </div>${codingControls(t, next)}`;
 }
 function attemptAdvice(r) {
   return {
     queued: "Waiting for a slot. Check the queue before submitting more work.",
-    running: "Work started. Wait for the result or cancel this attempt in Chat.",
+    running: "Work started. Wait for the result or cancel this attempt in Ask AI.",
     cancelled: "Cancellation recorded. Check the agent for any changes before starting again.",
     interrupted: "The server restarted during this run. Check the agent’s history before assigning again.",
     expired: "The request timed out. Check for a result before starting another run.",

@@ -1,6 +1,11 @@
 // Actor selection and older-page boundaries live in the current tab.
 {
   const selection = { actor: "", pages: [] };
+  window.showAgentEvents = () => {
+    selection.actor = "events";
+    selection.pages = [];
+    go("inbox", 2);
+  };
   let focusEntry;
   function actorName(id) {
     const account = db.accounts.find((a) => a.id === id);
@@ -109,15 +114,16 @@
       const options = db.accounts.filter((a) => a.role !== "removed");
       if (
         selection.actor &&
-        !["agent", "system"].includes(selection.actor) &&
+        !["agent", "system", "events"].includes(selection.actor) &&
         !options.some((a) => a.id === selection.actor)
       ) {
         selection.actor = "";
         selection.pages = [];
       }
-      this.innerHTML = `<div class="wrap"><label class="wrap">Actor<select aria-label="Actor"><option value="">Everyone</option>${options.map((a) => `<option value="${esc(a.id)}">${esc(actorName(a.id))}</option>`).join("")}<option value="system">System</option><option value="agent">Agent</option></select></label>
+      this.innerHTML = `<div class="wrap"><label class="wrap">Actor<select aria-label="Actor"><option value="">Everyone</option>${options.map((a) => `<option value="${esc(a.id)}">${esc(actorName(a.id))}</option>`).join("")}<option value="system">System</option><option value="agent">Agent</option><option value="events">Agents and system</option></select></label>
      <button type="button" class="border" data-reset>Reset</button>
      ${btn("reviewDecisions", "Decisions and evidence", "ArrowUpRight", "border")}</div>
+     <div data-events hidden></div>
      <p role="status"></p><ol aria-label="Recent changes"></ol>
      <div class="wrap"><button class="border" data-newer hidden>Newer changes</button><button class="border" data-older hidden>Older changes</button><button class="border" data-retry hidden>Retry</button></div>`;
       const actor = this.querySelector("select");
@@ -203,6 +209,15 @@
         "[data-retry],[data-older],[data-newer]",
       ))
         button.hidden = true;
+      const events = this.querySelector("[data-events]");
+      events.hidden = selection.actor !== "events";
+      list.hidden = !events.hidden;
+      if (!events.hidden) {
+        status.textContent = "";
+        if (!events.firstChild) events.innerHTML = "<vk-squad></vk-squad>";
+        return;
+      }
+      events.replaceChildren();
       status.textContent = "Loading activity…";
       try {
         const result = await api("activity", {

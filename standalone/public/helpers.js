@@ -180,7 +180,7 @@ class HelperPicker extends HTMLElement {
             (c.agent ? "Set task agent" : "Assign owner") +
             "</button>"
           : "") +
-      (c.agent ? "<small>Nothing runs until you send in Chat.</small>" : "") +
+      (c.agent ? "<small>Nothing runs until you send in Ask AI.</small>" : "") +
       "</div>" +
       (edit ? this.editor(c) : "");
   }

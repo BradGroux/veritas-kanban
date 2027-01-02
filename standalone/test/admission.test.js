@@ -392,7 +392,7 @@ test("Removing the configured agent discards waiting work before a later reconfi
   assert.equal(q.inspect(key, b).status, "cancelled");
 });
 
-test("Squad Chat refresh and retries observe private runs without dispatching", async (t) => {
+test("Agent events refresh and retries observe private runs without dispatching", async (t) => {
   const { server, calls, release } = await fixture(t);
   const browser = await browserFor(t);
   const page = await browser.newPage();
@@ -408,14 +408,13 @@ test("Squad Chat refresh and retries observe private runs without dispatching", 
   await page.click("[data-a=newChat]");
   await page.fill("[name=text]", "private draft");
   await page.route("**/api/squad", (route) => route.abort(), { times: 1 });
-  await page.locator("[data-a=squad]").press("Enter");
+  await page.evaluate(() => action("go:squad"));
   const pane = page.locator("vk-squad");
   await pane.getByRole("button", { name: "Retry" }).press("Enter");
   await pane.getByText("My harness · local · Working").waitFor();
   assert.ok(!(await pane.innerText()).includes("hold squad"));
-  await page.click("[data-a=room]");
+  await page.click("[data-a=boardChat]");
   await page.fill(".chat-panel textarea", "board draft");
-  await page.click("[data-a=squad]");
   release("hold squad");
   await pane.getByText("reply hold squad").waitFor({ timeout: 12000 });
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
@@ -423,7 +422,9 @@ test("Squad Chat refresh and retries observe private runs without dispatching", 
   assert.equal(await pane.locator("article").count(), 1);
   await page.click("[data-a=room]");
   assert.equal(await page.inputValue(".chat-panel textarea"), "board draft");
-  await page.click("[data-a=privateChat]");
+  // The Ask AI draft belongs to the project it was written in.
+  await page.evaluate(() => go("project"));
+  await page.evaluate(() => action("askAI"));
   assert.equal(await page.inputValue("[name=text]"), "private draft");
   assert.deepEqual(calls, ["hold squad"]);
 });

@@ -71,21 +71,22 @@ Remote access requires separate approval and a private HTTPS proxy to this team 
 
 ## Chat
 
-Open **Chat** at the top right. Chat appears beside the board in a wide window. In a smaller window it can fill the work area. Escape minimizes it. Enter sends and Shift+Enter inserts a line break. Opening Chat from a task links that task by ID. Draft text stays in this tab when you close or minimize the panel. Switching between private and shared conversations keeps separate drafts. Refreshing restores unsent text in the same tab. Check the conversation and selected agent before sending.
+Open **Chat** at the top right. On a personal board the button is **Ask AI**. Chat appears beside the board in a wide window. In a smaller window it can fill the work area. Escape minimizes it. Enter sends and Shift+Enter inserts a line break. Opening Chat from a task links that task by ID. Draft text stays in this tab when you close or minimize the panel. Switching between private and shared conversations keeps separate drafts. Refreshing restores unsent text in the same tab. Check the conversation and selected agent before sending.
 
-- **Private** stores conversations for this account or browser profile. Board tools summarize work, identify blockers and build editable SOP drafts. History lists conversations for the selected project or workspace. A linked task narrows the context to that task and the project description.
-- **Board Chat** shares messages with all signed-in workspace members, including viewers. Viewers have read access only. Each project has its own conversation and unread count. Outside a project, Board Chat opens the workspace conversation. You can also search for “Board Chat” with Command+K or Control+K. Follow a task link from a message to open that task. The personal browser board has no shared conversation.
+- **Ask AI** stores conversations for this account or browser profile. Board tools summarize work, identify blockers and build editable SOP drafts. History lists conversations for the selected project or workspace. A linked task narrows the context to that task and the project description.
+- **Team chat** shares messages with all signed-in workspace members, including viewers. Viewers have read access only. Each project has its own conversation and unread count. Outside a project, Team chat opens the workspace conversation. You can also search for “Team chat” with Command+K or Control+K. Follow a task link from a message to open that task. A personal board has no shared conversation.
+- **Task chat** is the same shared conversation narrowed to one task. Open it from the task.
 - Existing Inbox discussions remain available separately. Private agent prompts do not include shared messages. Workspace operators with database or backup access can read saved content.
 
-In **Private**, select a provider and expand the preview above the message. A local server shows the ordered messages, including saved instructions. Mac Personal Board shows the prompt with the selected skill. If the server settings change after preview, review the updated instructions before trying again. Opening the preview sends nothing to the provider.
+In **Ask AI**, select a provider and expand the preview above the message. A local server shows the ordered messages, including saved instructions. Mac Personal Board shows the prompt with the selected skill. If the server settings change after preview, review the updated instructions before trying again. Opening the preview sends nothing to the provider.
 
 Linked context includes only the selected task and its project summary. VERITAS omits repository and runbook fields and withholds automatic fields that look like local file paths or credentials. Review the content before sending. The filter cannot identify every secret, and your messages, earlier replies, saved instructions and skills pass through as written.
 
 Open Chat on a task or use `#task/1?tab=chat` with its numeric ID. Next and Previous switch the linked conversation. Drafts and scroll positions stay in the open browser session. Each task has its own unread count. Reading a task leaves siblings unread. The project conversation still includes all linked messages, and reaching its bottom marks the full feed read. Task threads share the project audience. Detach the task to write to the whole board.
 
-Each shared send has a request ID. Retry uses the same ID if the acknowledgement is lost. A matching live message also confirms delivery. A reopened conversation fetches the latest 50 messages. Use Earlier messages to page back. Read positions advance per member and conversation at the bottom of the log. These writes leave the task revision unchanged. The personal JSON download excludes shared Board Chat. The operator backup contains all board messages and read positions.
+Each shared send has a request ID. Retry uses the same ID if the acknowledgement is lost. A matching live message also confirms delivery. A reopened conversation fetches the latest 50 messages. Use Earlier messages to page back. Read positions advance per member and conversation at the bottom of the log. These writes leave the task revision unchanged. The personal JSON download excludes team chat. The operator backup contains all board messages and read positions.
 
-For optional agent replies, configure a loopback OpenAI-compatible endpoint, then select the provider in Chat. The selected provider receives board context and recent conversation text. The app requests plain text replies and does not run commands returned by an agent.
+For optional agent replies, configure a loopback OpenAI-compatible endpoint, then select the provider in Ask AI. The selected provider receives board context and recent conversation text. The app requests plain text replies and does not run commands returned by an agent.
 
 ```sh
 VERITAS_MODEL_URL=http://127.0.0.1:8080/v1/chat/completions VERITAS_MODEL_NAME=local npm start
@@ -417,7 +418,7 @@ Find settings → Members & API access lets owners and admins issue and revoke n
 
 Demoting the issuer below admin, removing them or rotating their account credentials invalidates their tokens. Raising the role again does not reactivate tokens. The version 5 migration takes a before-v5 snapshot of populated version 4 workspaces and adds an agent token table. Backups exclude that table. Reissue access after a restore.
 
-Find settings → General lets the local owner choose a configured default agent for new private chats. Board tools remains the initial choice. Opening existing conversations keeps manual provider selection. Selecting a provider shares context on Send. Shared team hosts do not run these providers. Role changes in Settings clear the current page and refresh permissions.
+Find settings → General lets the local owner choose a configured default agent for new Ask AI chats. Board tools remains the initial choice. Opening existing conversations keeps manual provider selection. Selecting a provider shares context on Send. Shared team hosts do not run these providers. Role changes in Settings clear the current page and refresh permissions.
 
 ### Recurring work
 
@@ -505,7 +506,7 @@ Export one edition as JSON. Import opens a new draft for review. Choose a local 
 
 In a signed-in workspace, choose My work → Overview → Team handoff. The preview groups current blockers and reviews, other active Overview items, and tasks still complete whose latest status change falls within the chosen shift. The local time range starts eight hours before the end by default. It includes the start and excludes the end. A later comment leaves the completion time unchanged.
 
-Expand a task to see its brief and link. Copy handoff checks the latest saved work again. If anything in the summary has changed, review the refreshed preview before copying. Open Board Chat opens the workspace conversation without sending or pasting the summary.
+Expand a task to see its brief and link. Copy handoff checks the latest saved work again. If anything in the summary has changed, review the refreshed preview before copying. **Open team chat** opens the workspace conversation without sending or pasting the summary.
 
 Select **My work → Overview → Reports** for your trends. Existing server links to `/reports` and `/reports/` open that same view after sign-in. Use `/reports?personal` for the local browser board.
 

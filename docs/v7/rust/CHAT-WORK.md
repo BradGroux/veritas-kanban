@@ -9,13 +9,13 @@
 - When you choose a provider on a native server, review the context and message before sending. If the preview is closed, the first **Send** opens it. Wait for your message to appear, check the destination and select **Send** again. Until then the text stays in the draft. **Board tools** needs no provider.
 - With an approved managed model, a member can open **Review as work product** on a linked task reply. Review and save the draft in Results, then send the task through ordinary review. The assigned reviewer decides separately.
 - In Mac Personal Board, **Assign coding work** opens the existing task run controls when the local bridge supports them. Review the selected repository, revision and command before sending work. The action returns a patch and test log for task review. Applying a patch requires a separate repository decision.
-- On a native workspace, open **Coding work** in Board Chat for a linked task. A member with edit access runs approved work on their own computer. See [Run coding work from Board Chat](#run-coding-work-from-board-chat).
+- On a native workspace, open **Coding work** in Task chat. A member with edit access runs approved work on their own computer. See [Run coding work from Task chat](#run-coding-work-from-task-chat).
 
-## Run coding work from Board Chat
+## Run coding work from Task chat
 
 You need the [VERITAS Mac action](../PROVIDERS.md), its Codex sign-in and a clean Git repository on your own Mac. Teammates can follow the work and read its result. They can't use your worker, and VERITAS never shows them where the repository is stored.
 
-1. Link a task in Chat, choose **Board Chat** and open **Coding work**. Name your computer and choose **Connect computer**. Save the connection to a private file on that Mac. It is shown once.
+1. Open a task, choose **Task chat** and open **Coding work**. Name your computer and choose **Connect computer**. Save the connection to a private file on that Mac. It is shown once.
 2. Start the worker there and leave it running. Use a dedicated private folder for its records.
 
    ```sh
@@ -38,7 +38,7 @@ Run `node --test scripts/rust-reference/chat-coding.test.mjs` on a Mac after ins
 
 Reuse the existing Connections checklist panel instead of giving the Chat model a tool that can run it. The task fixes the project scope. The worker receives only text the owner pastes and confirms. The server enforces the role, active grant, current action, input, limits and one-use consent. If the action retires or the task changes projects, reopen the task and review the current action. Worker output stays in the review panel and receipt history. It does not automatically change the task. The checklist panel can cancel a preview before dispatch. Use the connection controls to pause a running grant. If delivery of a result is uncertain, check its receipt before starting a new run. An identical retry from the same owner session during the original confirmation window returns the existing receipt without repeating the work or the output. Changing the text cannot use the confirmation. Pausing or revoking access blocks replay.
 
-Keep the Mac coding bridge scoped to the offline Personal Board. The native operator verifies coding assignments through its own local workflow. Regular browser sessions have no Mac coding bridge. Board Chat uses a member’s own worker instead. A managed model reply uses the existing work-product editor and review rules. It cannot approve the task or select a new billing source.
+Keep the Mac coding bridge scoped to the offline Personal Board. The native operator verifies coding assignments through its own local workflow. Regular browser sessions have no Mac coding bridge. Task chat uses a member’s own worker instead. A managed model reply uses the existing work-product editor and review rules. It cannot approve the task or select a new billing source.
 
 ## Local checks
 

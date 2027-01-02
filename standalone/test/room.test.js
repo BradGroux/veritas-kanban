@@ -199,7 +199,7 @@ async function shot(page, label) {
     animations: "disabled",
   });
 }
-test("Board Chat stays in the right dock, preserves private drafts and recovers a dropped acknowledgement on mobile", async (t) => {
+test("Team chat stays in the right dock, preserves private drafts and recovers a dropped acknowledgement on mobile", async (t) => {
   const { server, member, admin } = await fixture(t);
   const browser = await browserFor(t);
   async function signIn(username, width, dark) {
@@ -549,7 +549,7 @@ test("Task Chat follows next and previous without moving drafts, scroll or a del
   assert.equal(await page.locator(".chat-panel").count(), 0);
 });
 
-test("Board Chat retries the same linked message after a network outage", async (t) => {
+test("Team chat retries the same linked message after a network outage", async (t) => {
   const { server, call, member } = await fixture(t);
   const browser = await browserFor(t);
   const page = await browser.newPage({ viewport: { width: 320, height: 820 } });

@@ -57,7 +57,7 @@ The worker claims at most one job. It validates the assignment, begins the lease
 
 ## Run approved coding work
 
-`vk worker serve REPOSITORY PRIVATE_FOLDER` runs work a member approved in [Board Chat](../../docs/v7/rust/CHAT-WORK.md#run-coding-work-from-board-chat). It reads the one-time connection from standard input and uses the same loopback connection rules as the checklist command. Press Control-C to stop it. Running work is cancelled and reported.
+`vk worker serve REPOSITORY PRIVATE_FOLDER` runs work a member approved in [Task chat](../../docs/v7/rust/CHAT-WORK.md#run-coding-work-from-task-chat). It reads the one-time connection from standard input and uses the same loopback connection rules as the checklist command. Press Control-C to stop it. Running work is cancelled and reported.
 
 Every 15 seconds the worker reports the repository's folder name, current commit, test command and limits. It never reports the full path. An assignment supplies only text, file names and the approved commit. The worker compares them with its own repository and the installed Mac action, then uses the same review, private copy and launch steps as `vk worker coding`. It replaces the repository, private folder and home paths in test output before sending it.
 

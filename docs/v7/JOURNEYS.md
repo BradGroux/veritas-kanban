@@ -77,7 +77,7 @@ To practice requesting changes instead, submit the [incorrect annual savings](ex
 
 ## 4. Coordinate work and leave a handoff
 
-On a team server, select **Board Chat** in the sidebar or search for it with **⌘K** or **Ctrl+K**. Opening it from a task keeps that task linked. Close the panel and reopen it to resume the draft. Choose the audience before entering a message. Use Private for a personal draft, Board Chat for project discussion and a task conversation for linked context. Mention a teammate by username. Have the recipient open the alert from Inbox and return with Back. Check Snoozed and notification preferences if the alert is missing. A shared server operator with access to backups can read stored conversations.
+On a team server, select **Team chat** in the sidebar or search for it with **⌘K** or **Ctrl+K**. Opening it from a task keeps that task linked. Close the panel and reopen it to resume the draft. Choose the audience before entering a message. Use **Ask AI** for a personal draft, **Team chat** for project discussion and **Task chat** for linked context. Mention a teammate by username. Have the recipient open the alert from Inbox and return with Back. Check Snoozed and notification preferences if the alert is missing. A shared server operator with access to backups can read stored conversations.
 
 On a shared board, open a task link ending in `?tab=chat`. A new visit starts at the first unread reply, even when it falls on an earlier page. Returning to a thread you scrolled up in restores your place. Scroll to the bottom to mark that thread read. Other tasks keep their unread counts.
 
@@ -120,9 +120,9 @@ Pause agents if the provider appears stuck. Check the last confirmed attempt and
 
 ### Ask a question about a Mac task
 
-Open **More → Run → Ask AI in Chat**. Check the task above the draft. Expand **Context** to see what you’re sharing. Remove unrelated tasks before you send.
+Open **More → Run → Ask AI**. Check the task above the draft. Expand **Context** to see what you’re sharing. Remove unrelated tasks before you send.
 
-![Private chat with the pagination task attached and the provider menu below the unsent draft](demos/mac-task-chat.png)
+![Ask AI with the pagination task attached and the provider menu below the unsent draft](demos/mac-task-chat.png)
 
 The screenshot shows Board tools. To use your ChatGPT plan, [connect Codex](PROVIDERS.md#chatgpt-via-codex), switch to **ChatGPT via Codex** and ask “Which page should I check?” Review the outgoing text and choose **Send via Codex**. Close the chat and reopen it to require another review. For a patch, use the coding workflow below.
 

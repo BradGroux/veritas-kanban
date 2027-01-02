@@ -1,4 +1,4 @@
-// Coding work for a task linked to Board Chat. The server checks the member,
+// Coding work for a task linked in Task chat. The server checks the member,
 // their own worker, the owner setting and the task again when work starts.
 const codingFiles = new Map();
 const codingRequests = new Map();

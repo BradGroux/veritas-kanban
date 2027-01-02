@@ -1,14 +1,5 @@
-// A read-only projection. Only the private composer can launch or cancel work.
-let squadOpen = false;
-function drawSquad() {
-  dock.innerHTML = `<section class="chat-panel" aria-label="Squad Chat">
-    <div class="row chat-head">${I("MessageSquare")}<b class="grow">Chat</b>${ib("chatMini", "Minimize chat", "Minus")}${ib("chatClose", "Close chat", "X")}</div>
-    ${roomChoice()}
-    <vk-squad class="chat-log"></vk-squad>
-    <small>External delivery disabled</small>
-  </section>`;
-  dock.querySelector('[data-a="squad"]').focus();
-}
+// Agent and system events, shown in Activity. Read-only: only Ask AI can start or cancel work.
+let eventProject = -1;
 const squadStatus = {
   running: "Working",
   queued: "Queued",
@@ -16,7 +7,7 @@ const squadStatus = {
   cancelled: "Cancelled",
   expired: "Expired",
   interrupted: "Interrupted · Check the local agent.",
-  failed: "Failed · Check the connection before retrying in Private.",
+  failed: "Failed · Check the connection before retrying in Ask AI.",
 };
 function squadRows(board, journal, attempts, project) {
   const tasks = new Map(
@@ -71,14 +62,24 @@ customElements.define(
   "vk-squad",
   class extends HTMLElement {
     connectedCallback() {
-      this.innerHTML = `<div class="chat-meta"><div class="wrap"><b class="grow">${esc(db.projects[chatScope] || "Workspace")}</b>
-      <select aria-label="Filter Squad Chat"><option value="">All events</option><option value="agent">Agents</option><option value="system">System</option></select></div></div>
-      <small>Agent and system activity, newest first.</small>
+      this.innerHTML = `<div class="wrap">
+      <select aria-label="Project"><option value="-1">All projects</option>${db.projects.map((name, i) => activeProject(i) ? `<option value="${i}" ${i === eventProject ? "selected" : ""}>${esc(name)}</option>` : "").join("")}</select>
+      <select aria-label="Filter events"><option value="">All events</option><option value="agent">Agents</option><option value="system">System</option></select></div>
+      <small>Agent replies and system changes, newest first.</small>
       <p role="status">Loading events…</p><button class="border" hidden>Retry</button>
       <div data-feed></div>`;
       this.status = this.querySelector('[role="status"]');
       this.feed = this.querySelector("[data-feed]");
-      this.filter = this.querySelector("select");
+      const [projects, filter] = this.querySelectorAll("select");
+      projects.onchange = () => {
+        eventProject = Number(projects.value);
+        this.rows = this.markup = null;
+        this.feed.replaceChildren();
+        this.status.textContent = "Loading events…";
+        this.refresh();
+      };
+      eventProject = Number(projects.value);
+      this.filter = filter;
       this.filter.onchange = () => this.renderRows();
       this.retry = this.querySelector("button");
       this.retry.onclick = this.refresh;
@@ -110,18 +111,15 @@ customElements.define(
           failed
         ) {
           this.refresh();
-          return toast("The board changed. Close chat to refresh the board.");
+          return toast("The board changed. Check the latest events.");
         }
-        if (screens.length || document.querySelector("#actions form"))
-          return toast("Finish editing before opening the task.");
-        minimizeChat();
         openTask(id);
       } catch {
         if (this.isConnected) toast("Couldn’t verify task access. Try again.");
       }
     }
     refresh = async () => {
-      const project = chatScope;
+      const project = eventProject;
       const request = (this.busy = {});
       this.retry.disabled = true;
       try {
@@ -138,7 +136,7 @@ customElements.define(
           project !== -1 &&
           (board.archived?.includes(project) || !board.projects?.[project])
         )
-          return closeChat();
+          return render();
         this.rows = squadRows(
           board,
           [...system.rows, ...agents.rows],
@@ -154,7 +152,7 @@ customElements.define(
         this.feed.replaceChildren();
         this.markup = null;
         this.status.textContent =
-          "Couldn’t refresh Squad Chat. Check your connection.";
+          "Couldn’t refresh events. Check your connection.";
         this.retry.hidden = false;
       } finally {
         if (request === this.busy) {
