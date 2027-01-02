@@ -861,7 +861,7 @@
         }
       }
     },
-    "nativeBinarySha256": "d7e334ade9fa162c29ce4852aab71ea1599175ab73e65ab380b1f509d73a5b02",
+    "nativeBinarySha256": "794e26fa4514efd615ac8be02d2266b0b4b8fd1298bb6da1b6386fb3386e4074",
     "perRoute": {
       "GET /": {
         "both": {
@@ -1216,7 +1216,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "4f9863db7474588158c4d19ce77c50bf3fd6bd7cd9fc54bb81809f98d632257b",
+            "sha256": "b22ef1e330714b1789245881527559e08f9f7998d99fc9d5d3b036f7539e20e2",
             "status": 200
           },
           "HEAD": {
@@ -1241,7 +1241,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "b39ab034ab0c23517e696e7b2d0dae5efddedb89a03c5c3c2940d1f1f2be04a0",
+            "sha256": "ad7fadf0909c9ef5eb7303b809d2980911e40b032cbe182bdc615807a98d131b",
             "status": 200
           },
           "HEAD": {
@@ -1934,7 +1934,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "706ff2c414937eac2d6187c0741be2de169d6fc1c0d8a218af1625166b6cd900",
+            "sha256": "026286f50b3d14143c92adbaea9e3ce4a39ae2214b8c9bc50902cb8762f8cf66",
             "status": 200
           },
           "HEAD": {
@@ -3298,7 +3298,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "1ab6b033dc1958abe9c70d1a1b48605e5284527661bbde5722dc6ccb87f5ddf2",
+            "sha256": "1abc7969dee1f907eb351342336a17c0d096b0a2013e17e943fe3dec6ca5009a",
             "status": 200
           },
           "HEAD": {
@@ -3323,7 +3323,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "df5937011a6e6d0a5cab41499587af8ca7f7e6e2d3f9f08dba1eaf0cb73144bf",
+            "sha256": "64d60f6cabc81015b8f1919929d382177fc2469b2065b924806a11d2f6494b7e",
             "status": 200
           },
           "HEAD": {
@@ -3429,7 +3429,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "47ea0d17a3d6f9892d1eea1cf974f5e398d901a99fb6260645a75333b85611d7",
+            "sha256": "66b600d0093717d4ee0eab65a3b7bbc35143e2651b591fa1a3abaa389f3b2705",
             "status": 200
           },
           "HEAD": {
@@ -4390,7 +4390,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/css",
-            "sha256": "a5b39283b863fd4491be70a526a4a51be39b650a64225d150275aeee6f4f415b",
+            "sha256": "01b69219115f2aab89c22e85550a0d5580dcee8d2a25e0a2332f1cd53734daf9",
             "status": 200
           },
           "HEAD": {
@@ -4415,7 +4415,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/css",
-            "sha256": "07b2bbe6babd845538fd92dc96b968ad73828874883ada294ab4066fe1c90bf5",
+            "sha256": "3389862c018553e2dbdfd70b2ff32a827e639866c0c5ba0fbf9e4aca8a5c2b84",
             "status": 200
           },
           "HEAD": {
@@ -10272,7 +10272,7 @@
       "reference": {
         "asset": "standalone/public/app.js",
         "contentType": "text/javascript",
-        "sha256": "b39ab034ab0c23517e696e7b2d0dae5efddedb89a03c5c3c2940d1f1f2be04a0",
+        "sha256": "ad7fadf0909c9ef5eb7303b809d2980911e40b032cbe182bdc615807a98d131b",
         "source": "standalone/server.js:104"
       }
     },
@@ -10727,7 +10727,7 @@
       "reference": {
         "asset": "standalone/public/command-registry.js",
         "contentType": "text/javascript",
-        "sha256": "706ff2c414937eac2d6187c0741be2de169d6fc1c0d8a218af1625166b6cd900",
+        "sha256": "026286f50b3d14143c92adbaea9e3ce4a39ae2214b8c9bc50902cb8762f8cf66",
         "source": "standalone/server.js:104"
       }
     },
@@ -12409,7 +12409,7 @@
       "reference": {
         "asset": "standalone/public/style.css",
         "contentType": "text/css",
-        "sha256": "07b2bbe6babd845538fd92dc96b968ad73828874883ada294ab4066fe1c90bf5",
+        "sha256": "3389862c018553e2dbdfd70b2ff32a827e639866c0c5ba0fbf9e4aca8a5c2b84",
         "source": "standalone/server.js:104"
       }
     },

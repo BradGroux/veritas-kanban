@@ -2301,42 +2301,7 @@ function action(str) {
     case "inventory":
       return projectInventory.open();
     case "options":
-      return actionRow(
-        a,
-        (view === 0
-          ? btn(
-              "density",
-              compactCards() ? "Use Cards" : "Use Compact",
-              "ListChecks",
-            )
-          : "") +
-          select(
-            "taskFilter",
-            taskFilters,
-            projectPrefs().tasks || 0,
-            "Filter tasks",
-          ) +
-          btn("libraryWorkflows:project", "Workflows", "GitBranch") +
-          btn("inventory", "Document this project", "FileText") +
-          btn("checkDocs", "Check documentation", "Check") +
-          btn("demoPlan", "Record demo", "Play") +
-          btn("gallery", "Project gallery", "BookOpen") +
-          btn("resetProjectView", "Reset my project view", "RotateCcw") +
-          btn("saveview", "Save current view", "Pin") +
-          db.views
-            .map((v, i) =>
-              v.p === p
-                ? btn("forget:" + i, "Remove " + esc(v.title), "X")
-                : "",
-            )
-            .join("") +
-          btn("rename", "Edit project", "Pencil") +
-          ([3, 5].includes(view)
-            ? ""
-            : btn("bulk", "Select tasks", "ListChecks")) +
-          btn("go:library", "Use a template", "BookOpen") +
-          btn("archiveProject", "Archive project", "Archive"),
-      );
+      return actionRow(a, menuHTML(projectMenu()));
     case "bulkEdit": return editSelected();
     case "subtask": return childForm(t);
     case "month": calendarOffset=n===0?0:calendarOffset+n;return render();
@@ -2641,38 +2606,7 @@ function action(str) {
         );
       return recordWorkflow(t, b, "");
     case "more":
-      return actionRow(
-        a,
-        (workflow.stop(t)
-          ? btn("section:Workflow", "Workflow")
-          : t.block
-            ? btn("editBlock", "Edit blocker", "Pencil") +
-              btn("unblock", "Resolve blocker", "Check")
-            : btn("block", "Mark as blocked", "CircleAlert")) +
-          btn("edit:both", "Edit task", "Pencil") +
-          (taskLinks.visibleTask(db,t) ? `<vk-task-voice data-task="${t.id}"></vk-task-voice>` : "") +
-          (taskLinks.visibleTask(db, t)
-            ? btn("pinTask", pinnedTask(t) ? "Unpin task" : "Pin task", "Pin")
-            : "") +
-          (!cannotEditBoard() &&
-          taskLinks.visibleTask(db, t) &&
-          db.tasks.some((x) => x.id !== t.id && taskLinks.visibleTask(db, x))
-            ? btn("linkTask", "Link task", "GitBranch")
-            : "") +
-          btn("libraryWorkflows:task", "Workflows", "GitBranch") +
-          btn("inventory", "Document this project", "FileText") +
-          btn("demoPlan", "Record demo", "Play") +
-          btn("gallery", "Project gallery", "BookOpen") +
-          btn("duplicate", "Duplicate", "Copy") +
-          (t.bin
-            ? btn(
-                "restore",
-                t.bin === "backlog" ? "Plan task" : "Restore to board",
-                "RotateCcw",
-              )
-            : btn("defer", "Move to backlog", "List") +
-              btn("archive", "Archive", "Archive")),
-      );
+      return actionRow(a, menuHTML(taskMenu(t)));
     case "duplicate": {
       let copy = structuredClone(t);
       if (workflow.stop(t)) copy.block = "";
