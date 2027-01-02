@@ -37,7 +37,8 @@ const gettingStarted = (() => {
       id: "add",
       title: "Add a task.",
       text: "Give it a title. Set an owner and due date now, or later in Properties.",
-      label: "New task",
+      // Not "New task": demo plans find the header's button by that name.
+      label: "Add a task",
       done: () => ownTasks().length > 0,
       act: () => "new",
     },

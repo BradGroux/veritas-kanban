@@ -35,12 +35,20 @@ test("One person's steps check themselves off, and a demo doesn't count", async 
   const { page, strip, steps, board } = await open(t, true);
   assert.equal(await page.locator(".first .steps > li").count(), 3);
   assert.deepEqual(await steps(), ["Add a task.", "Finish a task.", "Back up your board."]);
+  // Demo plans name the control they use, so the header's button stays the only one.
+  assert.equal(await page.getByRole("button", { name: "New task", exact: true }).count(), 1);
 
   // Finishing a demo task is practice. It completes nothing.
   await page.evaluate(() => loadDemo(0));
   await page.evaluate(() => { db.tasks[0].s = 3; commit(); });
   await synced(page);
   await strip.getByText("0 of 3 done", { exact: false }).waitFor();
+  // A form has the whole screen. The steps return with the board.
+  await page.locator("header [data-a=new]").click();
+  await page.locator(".screen [name=title]").waitFor();
+  assert.equal(await strip.count(), 0);
+  await page.locator("header [data-a=close]").click();
+  await strip.waitFor();
   assert.deepEqual(await steps(), ["Add a task.", "Finish a task.", "Back up your board."]);
 
   await board();

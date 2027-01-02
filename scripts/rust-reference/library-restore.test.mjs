@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
 import { browserFor } from '../../standalone/test/browser-fixture.js';
-import { credentials, signup, synced, watchPage } from '../../standalone/test/support.js';
+import { credentials, saveKey, signup, synced, watchPage } from '../../standalone/test/support.js';
 import { expect, privateKey, workspaceFixture } from './identity-support.mjs';
 
 const title = 'Fictional release handoff';
@@ -148,7 +148,8 @@ test('Native shared backup and restore preserves Library Reference provenance', 
   await copy.getByLabel('New password').fill(password);
   await copy.getByLabel('Confirm password').fill(password);
   await button(copy, 'Reset password').press('Enter');
-  await button(copy, 'I saved my key').press('Enter');
+  await copy.waitForSelector('[data-save-key] code');
+  await saveKey(copy);
   await copy.waitForSelector('header');
   await synced(copy);
   const after = await state(copy);

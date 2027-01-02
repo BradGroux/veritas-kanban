@@ -22,7 +22,7 @@ async function ready(page) {
 async function settings(page) {
   const navigation = page.locator('main header [data-a="menu"]').first();
   if (await navigation.isVisible()) await navigation.press('Enter');
-  for (const name of ['Settings', 'Backups']) await button(page, name).press('Enter');
+  for (const name of ['Settings', 'System']) await button(page, name).press('Enter');
   await page.locator('vk-backup input').waitFor();
 }
 async function download(control) {

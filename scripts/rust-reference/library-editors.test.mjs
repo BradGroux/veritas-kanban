@@ -239,7 +239,7 @@ test('Library roles and the owner-only Chat action use the saved board authority
       await screen.waitFor({ state: 'hidden' });
     }
     await participant.evaluate(() => { openTask(1); openChat(); });
-    await participant.getByRole('region', { name: 'Chat', exact: true }).waitFor();
+    await participant.getByRole('region', { name: 'Ask AI', exact: true }).waitFor();
     assert.equal(await actionControl(participant).count(), 0, role);
     const denied = await participant.evaluate(async ({ edit, grantId }) => {
       const attempt = async (path, body) => {

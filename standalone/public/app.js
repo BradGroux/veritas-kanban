@@ -1800,6 +1800,7 @@ function show(title, html, a, label = "Save", reviewBeforeSave = false) {
     content.firstElementChild.prepend(hint);
   }
   mountScreen();
+  gettingStarted.update();
   presence.draw();
   scrollTo(0, 0);
   (
