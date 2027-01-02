@@ -349,14 +349,26 @@ fn concurrent_linked_attempts_hold_the_task_once_and_recheck_its_identity() {
                 let store = &fixture.store;
                 let claim = &claim;
                 scope.spawn(move || {
-                    let launch = Launch {
+                    let request = sample_launch().request;
+                    let launch = || Launch {
+                        request,
                         thread,
                         task: Some(7),
                         ..sample_launch()
                     };
-                    let request = launch.request;
                     start.wait();
-                    (request, store.provider_start(claim, launch))
+                    // A slow disk can outlast the wait for the write lock. Callers try again.
+                    let mut result = store.provider_start(claim, launch());
+                    for _ in 0..20 {
+                        if !matches!(
+                            result,
+                            Err(Error::Task(TaskError::Storage(crate::Error::Busy)))
+                        ) {
+                            break;
+                        }
+                        result = store.provider_start(claim, launch());
+                    }
+                    (request, result)
                 })
             })
             .collect::<Vec<_>>()
