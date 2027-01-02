@@ -66,6 +66,8 @@ The client only sees the tools its token allows.
 
 **Retries.** `create_task` and `add_comment` need a new UUID in `request`. After a lost reply, send the same request again. You get the first result, not a second task or comment. The same ID with different content returns `request_id_used`.
 
+**Newer comments.** If someone commented since the agent last read the task, `add_comment` saves nothing and returns those comments with the code `newer_comments`. The agent reads them, then sends its comment again if it still fits. This happens once for each set of new comments, so a busy task can't block a reply. A token without read permission skips this check, and so do people.
+
 **Limits.** A title is 500 characters, a description 16,000, a comment 10,000, and a task can start with 50 checks. One token can send 600 requests a minute.
 
 **Errors.** A refused call returns the same `code` as the web API and `vk`. See [Refused requests](rust/ERRORS.md).

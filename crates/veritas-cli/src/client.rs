@@ -25,6 +25,8 @@ struct Refusal {
     code: Code,
     retry_after: Option<u16>,
     request: Option<Uuid>,
+    /// What an agent missed, so it can decide whether its reply still fits.
+    comments: Option<Box<Value>>,
 }
 impl Refusal {
     fn json(&self, message: &str) -> Value {
@@ -35,6 +37,9 @@ impl Refusal {
         }
         if let Some(request) = self.request {
             error["request"] = json!(request);
+        }
+        if let Some(comments) = &self.comments {
+            error["comments"] = Value::clone(comments);
         }
         json!({"error":error})
     }

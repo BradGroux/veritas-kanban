@@ -734,3 +734,70 @@ fn an_inbox_stays_within_the_projects_and_permissions_of_the_token() {
     board.issue("Atlas", "renewed", ALL).unwrap();
     assert!(board.waiting("renewed").is_empty());
 }
+
+#[test]
+fn a_reply_waits_once_when_the_agent_missed_a_comment() {
+    let board = Board::new();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    board.issue("Beacon", "beacon", ALL).unwrap();
+    let task = board.create("atlas", "Draft");
+    let reply = |digest: &str, body: &str| {
+        board
+            .ask(
+                digest,
+                json!({"action":"comment","request":Uuid::new_v4(),"task":task,"body":body}),
+            )
+            .unwrap()
+    };
+    assert!(reply("atlas", "Started")["comment"].is_i64());
+    board.say(task, "Wait, the price changed");
+    let missed = reply("atlas", "Done");
+    assert_eq!(missed["moved"], true);
+    assert_eq!(missed["comments"].as_array().unwrap().len(), 1);
+    assert_eq!(missed["comments"][0]["body"], "Wait, the price changed");
+    // Nothing was saved. The same reply goes through the second time.
+    let read = |digest: &str| {
+        board
+            .ask(digest, json!({"action":"get","task":task}))
+            .unwrap()["comments"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(read("beacon"), 2);
+    assert!(reply("atlas", "Done")["comment"].is_i64());
+
+    // Another agent's comment counts. An agent's own comments don't.
+    assert_eq!(reply("beacon", "Me too")["moved"], true);
+    assert!(reply("beacon", "Me too")["comment"].is_i64());
+    assert!(reply("beacon", "And this")["comment"].is_i64());
+    assert_eq!(reply("atlas", "Thanks")["moved"], true);
+
+    // Reading the task first is enough. Reading an earlier page isn't.
+    board.say(task, "Newest");
+    board
+        .ask("atlas", json!({"action":"get","task":task,"before":3}))
+        .unwrap();
+    assert_eq!(reply("atlas", "Thanks")["moved"], true);
+    board.say(task, "Newer still");
+    read("atlas");
+    assert!(reply("atlas", "Thanks")["comment"].is_i64());
+}
+
+#[test]
+fn a_token_that_cannot_read_is_not_shown_what_it_missed() {
+    let board = Board::new();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    let task = board.create("atlas", "Draft");
+    board
+        .issue("Quiet", "quiet", Scope { read: false, ..ALL })
+        .unwrap();
+    board.say(task, "Private note");
+    let sent = board
+        .ask(
+            "quiet",
+            json!({"action":"comment","request":Uuid::new_v4(),"task":task,"body":"Build passed"}),
+        )
+        .unwrap();
+    assert!(sent["comment"].is_i64());
+}

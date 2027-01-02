@@ -53,6 +53,11 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "agent-inbox",
         sql: include_str!("../schema/0005-agent-inbox.sql"),
     },
+    Migration {
+        number: 6,
+        name: "agent-reads",
+        sql: include_str!("../schema/0006-agent-reads.sql"),
+    },
 ];
 
 /// Pre-release builds used versions 1 through 7 without recording each change.

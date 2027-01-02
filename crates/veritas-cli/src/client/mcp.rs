@@ -139,7 +139,12 @@ fn message(call: Call<'_>, tools: &[Value], phase: &mut Phase, line: &[u8]) -> O
                 Err(e) => {
                     let mut failed = json!({"isError":true,"content":[{"type":"text","text":if e.status==0{"Workspace unavailable."}else{&e.message}}]});
                     if let Some(refusal) = &e.refusal {
-                        failed["structuredContent"] = refusal.json(&e.message);
+                        let detail = refusal.json(&e.message);
+                        // Some clients only show the model the text.
+                        if refusal.comments.is_some() {
+                            failed["content"][0]["text"] = json!(detail.to_string());
+                        }
+                        failed["structuredContent"] = detail;
                     }
                     failed
                 }

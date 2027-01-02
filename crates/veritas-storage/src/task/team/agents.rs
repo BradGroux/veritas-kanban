@@ -309,14 +309,45 @@ fn tasks(
     }))
 }
 
-fn comments(db: &Connection, project: i64, task: i64, before: i64) -> Result<Value, TaskError> {
+/// The newest comment this agent has been shown on a task.
+fn seen(db: &Connection, agent: &str, task: i64) -> Result<i64, TaskError> {
+    Ok(db
+        .query_row(
+            "SELECT seq FROM agent_reads WHERE agent=?1 AND task=?2",
+            params![agent, task],
+            |r| r.get(0),
+        )
+        .optional()?
+        .unwrap_or(0))
+}
+
+fn mark_seen(db: &Connection, agent: &str, task: i64, seq: i64) -> Result<(), TaskError> {
+    db.execute(
+        "INSERT INTO agent_reads(agent,task,seq) VALUES(?1,?2,?3)
+         ON CONFLICT(agent,task) DO UPDATE SET seq=max(seq,excluded.seq)",
+        params![agent, task, seq],
+    )?;
+    Ok(())
+}
+
+fn newest(page: &Value) -> Option<i64> {
+    page["comments"].as_array()?.last()?["id"].as_i64()
+}
+
+fn comments(
+    db: &Connection,
+    project: i64,
+    task: i64,
+    after: i64,
+    before: i64,
+) -> Result<Value, TaskError> {
     let mut statement = db.prepare(
         "SELECT m.seq,a.name,g.name,m.body,m.at FROM room_messages m JOIN accounts a ON a.id=m.actor
          LEFT JOIN agent_entries e ON e.kind='comment' AND e.entry=m.seq
          LEFT JOIN agents g ON g.id=e.agent
-         WHERE m.project=?1 AND m.task=?2 AND m.seq<?3 ORDER BY m.seq DESC LIMIT ?4",
+         WHERE m.project=?1 AND m.task=?2 AND m.seq<?3 AND m.seq>?5 ORDER BY m.seq DESC LIMIT ?4",
     )?;
-    let mut rows = statement.query(params![project, task, before, PAGE as i64 + 1])?;
+    let mut rows = statement.query(params![project, task, before, PAGE as i64 + 1, after])?;
     let (mut items, mut units, mut next) = (Vec::new(), 0, None);
     while let Some(row) = rows.next()? {
         let body: String = row.get(3)?;
@@ -522,9 +553,17 @@ impl Store {
                         .collect::<Vec<_>>()
                 );
                 reply["requested"] = json!(attention::requests(&tx, &agent.id, id)?);
-                let page = comments(&tx, agent.project, id, before)?;
+                let page = comments(&tx, agent.project, id, 0, before)?;
                 reply["comments"] = page["comments"].clone();
                 reply["commentsBefore"] = page["commentsBefore"].clone();
+                let newest = newest(&page).filter(|_| agent.comment && before == MAX_NUMBER);
+                if let Some(seq) = newest
+                    && seq > seen(&tx, &agent.id, id)?
+                {
+                    drop(tx);
+                    let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+                    mark_seen(&db, &agent.id, id, seq)?;
+                }
                 reply
             }
             _ => return Err(INVALID),
@@ -581,6 +620,24 @@ impl Store {
         let task = collaboration::visible_tasks(board.as_ref())
             .find(|task| task["id"] == id && task["p"] == agent.project)
             .ok_or(TASK)?;
+        // An agent that can read sees what it missed before it replies. It gets
+        // this once, so a busy task can't keep it from answering.
+        if agent.read {
+            let seen = seen(&tx, &agent.id, id)?;
+            let missed: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM room_messages m WHERE m.project=?1 AND m.task=?2 AND m.seq>?3
+                 AND NOT EXISTS(SELECT 1 FROM agent_entries e WHERE e.kind='comment' AND e.entry=m.seq AND e.agent=?4))",
+                params![agent.project, id, seen, agent.id],
+                |r| r.get(0),
+            )?;
+            if missed {
+                let mut page = comments(&tx, agent.project, id, seen, MAX_NUMBER)?;
+                mark_seen(&tx, &agent.id, id, newest(&page).unwrap_or(seen))?;
+                tx.commit()?;
+                page["moved"] = json!(true);
+                return Ok((page, false));
+            }
+        }
         // The person's own request IDs share one list, so use a fresh one there.
         tx.execute(
             "INSERT INTO room_messages(actor,request,project,task,body,at) VALUES(?1,?2,?3,?4,?5,?6)",
@@ -595,6 +652,7 @@ impl Store {
         )?;
         let entry = tx.last_insert_rowid();
         record(&tx, &agent.id, "comment", entry, id, request, &fingerprint)?;
+        mark_seen(&tx, &agent.id, id, entry)?;
         collaboration::notify_chat(
             &tx,
             &agent.owner,

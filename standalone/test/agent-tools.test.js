@@ -179,6 +179,15 @@ test("An agent token works in one project under its own name", { skip: !native }
   ])).results;
   assert.equal(cleared[0].structuredContent.acknowledged, 2);
   assert.deepEqual(cleared[1].structuredContent.items, []);
+  // The agent gets a comment it missed once, in the text its model reads.
+  await page.evaluate(async (task) => api("room", { action: "send", workspace: session.workspace,
+    project: 0, task, request: crypto.randomUUID(), body: "Use the new price" }), task);
+  const late = { request: crypto.randomUUID(), task, body: "Finished" };
+  const [stale, sent] = (await converse(host, atlas, [["add_comment", late], ["add_comment", late]])).results;
+  assert.equal(stale.isError, true);
+  assert.equal(stale.structuredContent.error.code, "newer_comments");
+  assert.match(stale.content[0].text, /Use the new price/);
+  assert(Number.isInteger(sent.structuredContent.comment));
   await page.getByRole("button", { name: "Stop asking Atlas" }).click();
   await page.getByText("Working on this").waitFor({ state: "detached" });
 

@@ -290,6 +290,7 @@ impl Client {
                         request: data["request"]
                             .as_str()
                             .and_then(|id| Uuid::parse_str(id).ok()),
+                        comments: data.get("comments").cloned().map(Box::new),
                     }),
             });
         }

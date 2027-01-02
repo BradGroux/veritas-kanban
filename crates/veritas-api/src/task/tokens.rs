@@ -183,7 +183,7 @@ pub(super) async fn tasks(
     State(preview): State<Preview>,
     headers: HeaderMap,
     body: Input,
-) -> Reply {
+) -> Result<Response, ApiError> {
     let workspace = validate_request(&preview, &headers).await?;
     let digest = bearer(&headers).ok_or(AGENT_TOKEN)?;
     preview
@@ -205,5 +205,20 @@ pub(super) async fn tasks(
     if saved {
         preview.commits.send_replace(());
     }
-    Ok(Json(reply))
+    if reply["moved"] == true {
+        let refusal = ApiError(
+            StatusCode::CONFLICT,
+            "There are newer comments. Read them, then send your comment again if it still fits.",
+        )
+        .code(Code::NewerComments);
+        let mut response = (
+            refusal.status,
+            Json(json!({"error":refusal.message,"comments":reply["comments"],
+                "commentsBefore":reply["commentsBefore"]})),
+        )
+            .into_response();
+        response.extensions_mut().insert(refusal.detail);
+        return Ok(response);
+    }
+    Ok(Json(reply).into_response())
 }
