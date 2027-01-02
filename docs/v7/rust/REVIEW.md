@@ -42,3 +42,13 @@ Keep the [existing scope decisions](../DELIVERY.md), [unaided reader follow-up](
 [The Node base update](https://github.com/BradGroux/veritas-kanban/pull/2367) at `dd6f99bf` changes the standalone image. The native image under [RS19](https://github.com/BradGroux/veritas-kanban/issues/2626) starts from an empty filesystem. It needs separate volume, health and rollback tests. Keep the old image with its matching data while the release is held.
 
 [The SDK update](https://github.com/BradGroux/veritas-kanban/pull/2368) at `fc1d56e4` affects the optional Mac coding action. The existing 0.163.0 lock and the proposed 0.180.0 lock each passed `node --test mac/runner/sdk-contract.test.mjs` on Node 26.15.1. The comparison used separate installations and a disposable executable instead of contacting a provider. Both streamed work, captured the proposed change and test evidence, preserved the original checkout, rejected failed and incomplete turns, and handled cancellation. The host reported codex-cli 0.180.0. The fixture never ran that executable. Verify the real pairing and both installed channels under [RS12](https://github.com/BradGroux/veritas-kanban/issues/2619) and [RS18](https://github.com/BradGroux/veritas-kanban/issues/2625). Neither PR needs promotion on this evidence.
+
+On January 2, 2027 we reviewed the open dependency updates again. None fixes a known vulnerability.
+
+| Update | Decision | Why |
+| --- | --- | --- |
+| jiff 1.1.1, base64 0.23.1 | Taken | Stable releases. The schedule, migration and backup tests pass |
+| Codex SDK 0.180.0 | Taken | It matches the current Codex CLI. Repeat the real account run with the installed action before release |
+| tungstenite and tokio-tungstenite 0.30 | Wait for axum | axum still uses 0.29, so the update would ship both versions |
+| argon2 0.6 | Wait until after 7.0 | It changes how passwords are hashed and brings no fix |
+| Node 26 image | Not taken | The project tests and supports Node 24. The Rust image has no Node |

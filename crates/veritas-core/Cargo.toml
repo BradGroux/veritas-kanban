@@ -15,7 +15,7 @@ regex.workspace = true
 uuid.workspace = true
 sha2.workspace = true
 serde.workspace = true
-jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
+jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
 base64.workspace = true
 ryu-js = "1"
 lopdf = { version = "0.48", default-features = false, optional = true }
