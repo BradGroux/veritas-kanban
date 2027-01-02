@@ -1,4 +1,5 @@
-//! File authority lives only in the session that issued the Caller code.
+//! File authority lives with the session that issued a local code, or with the
+//! owner who holds a lasting key. Shares never outlive the server process.
 
 use super::*;
 
@@ -29,19 +30,24 @@ pub(super) fn owner(
 ) -> Result<Value, ApiError> {
     let grant = connection_id(input, "grantId")?;
     let job = connection_id(input, "job")?;
-    let code = codes
-        .callers
-        .values_mut()
-        .find(|code| {
+    // A lasting key belongs to the owner's account, whichever browser they use.
+    let lasting = preview
+        .store
+        .app_key(AppKey::Grant(grant), now)?
+        .filter(|found| found.identity.owner.id == issuer.id);
+    let code = match lasting {
+        Some(found) => Some(hosted::code(&mut codes.hosted, found)),
+        None => codes.callers.values_mut().find(|code| {
             code.identity.grant == grant
                 && code.identity.owner.id == issuer.id
                 && code.identity.owner.session == issuer.session
                 && code.expires > now
-        })
-        .ok_or(ApiError(
-            StatusCode::FORBIDDEN,
-            "Use the session that issued the current connection code.",
-        ))?;
+        }),
+    };
+    let code = code.ok_or(ApiError(
+        StatusCode::FORBIDDEN,
+        "Use the session that issued the current connection code.",
+    ))?;
     let command = input["command"].as_str().ok_or(SCHEMA)?;
     if command == "withdrawFile" {
         code.shares.remove(&job);

@@ -25,6 +25,7 @@ async fn a_locked_workspace_is_busy_and_the_same_request_succeeds_later() {
         store,
         veritas_core::SaveLimit::DEFAULT,
         None,
+        None,
         std::future::pending(),
     ));
     let setup = json!({"username":"fixture","name":"Fixture","password":"Fictional locked phrase"})
@@ -68,6 +69,7 @@ async fn a_flood_during_a_lock_is_refused_quickly_and_service_recovers() {
         listener,
         store,
         veritas_core::SaveLimit::DEFAULT,
+        None,
         None,
         std::future::pending(),
     ));

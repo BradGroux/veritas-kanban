@@ -856,7 +856,7 @@ customElements.define("vk-callers", class extends HTMLElement {
     this.sameScope=()=>localProviderOwner() && initial===scope();
     this.innerHTML = `<section class="stack">
       <h2 class="sectionhead">Local task requests</h2>
-      <p>Review task requests from local apps before they change your project.</p>
+      <p>Review requests from connected apps before they change your project.</p>
       <div class="wrap"><button type="button" class="border">View connections</button></div>
       <p role="status"></p><div class="stack" data-results></div></section>`;
     const workspace = session.workspace;
@@ -1300,39 +1300,43 @@ customElements.define("vk-callers", class extends HTMLElement {
       if (before) button(controls(parent),"Latest requests",()=>requests(parent,grantId,undefined,app));
       parent.querySelector("button")?.focus();
     }
-    function showCode(grant) {
+    async function showCode(grant) {
+      const {keyNote}=await import("./hosted-apps.js");
       if (!ready()) return;
+      const secretName=grant.hosted?"key":"code";
       list.replaceChildren();
       message.textContent = grant.testReceipt
         ? "Connection paused. Check that the app returns the test receipt before you resume."
-        : "Connection paused. Save the code now, then resume the connection.";
+        : "Connection paused. Save the "+secretName+" now, then resume the connection.";
       const box = document.createElement("section");
       box.className = "stack";
-      box.innerHTML = `<p>Give the code only to ${esc(grant.caller)}. It expires at ${esc(new Date(grant.expires).toLocaleTimeString())} or when you sign out or restart the server.</p>
+      box.innerHTML = `<p>${grant.hosted?esc(keyNote(grant)):`Give the code only to ${esc(grant.caller)}. It expires at ${esc(new Date(grant.expires).toLocaleTimeString())} or when you sign out or restart the server.`}</p>
+        ${grant.hosted?`<label class="field">Address<input readonly data-address value="https://${esc(grant.appsHost)}"></label>`:""}
         <label class="field">Workspace ID<input readonly></label>
-        <label class="field">Connection code<input type="password" autocomplete="off" readonly></label>`;
+        <label class="field">Connection ${secretName}<input type="password" autocomplete="off" readonly></label>`;
       if (grant.testReceipt) {
         const receipt = document.createElement("p");
         receipt.textContent = "Test receipt · " + grant.testReceipt;
         box.append(receipt);
       }
-      const [id,secret]=box.querySelectorAll("input");
+      const [id,secret]=box.querySelectorAll("input:not([data-address])");
       id.value=workspace;
       secret.value=grant.code;
       list.append(box);
       const actions=controls(box);
-      button(actions,"Show code",async()=>{
+      button(actions,"Show "+secretName,async()=>{
         secret.type=secret.type==="password"?"text":"password";
-        actions.firstElementChild.textContent=secret.type==="password"?"Show code":"Hide code";
-        message.textContent="The code is available here only once.";
+        actions.firstElementChild.textContent=(secret.type==="password"?"Show ":"Hide ")+secretName;
+        message.textContent="The "+secretName+" is available here only once.";
         secret.select();
       },"");
       button(actions,"Done",()=>load());
       secret.focus();
     }
-    let demoRunner=false;
+    let demoRunner=false,appsHost;
     async function configure(subscriber=false, requested) {
       const {sourceEditor}=await import("./event-source.js");
+      const {hostedChoice,accessLength}=await import("./hosted-apps.js");
       if(!ready())return;
       const form=document.createElement("form");
       form.className="stack";
@@ -1345,6 +1349,15 @@ customElements.define("vk-callers", class extends HTMLElement {
         <label class="field">Request limit<input name="limit" type="number" required min="1" max="100" value="5"></label>
         <p data-access>Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.</p>
         <div class="wrap"><button class="primary" type="submit">Create connection</button></div>`;
+      const describeAccess=()=>{
+        const text=form.querySelector("[data-access]"),time=accessLength(form);
+        if(!text)return;
+        text.textContent=subscriber
+          ? "Once enabled, the app can read these events without asking again for up to "+time+" or until it reaches the notification limit. It cannot change tasks. Share the "+(form.elements.place?.value==="hosted"?"key":"code")+" only with this app."
+          : form.elements.action.value==="project.summary"
+          ? "The "+time+" start when you create the connection. Once you resume, the app can read counts without asking again."
+          : "Access lasts "+time+". You review each request. Only one change can run at a time. No paid calls.";
+      };
       const revision=session.revision;
       const choices=(db.sops||[]).map((s,i)=>({s,i})).filter(({s})=>s.version&&!s.agent&&!procedureProblem(s,db.actions,db.removedActions)&&!s.tools?.length&&!s.allowed?.length&&s.steps?.length&&!s.steps.some(recipeStep));
       if(choices.length&&!subscriber){
@@ -1389,9 +1402,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           const demo=action.value==="demo.record";
           const quorum=action.value==="quorum.request";
           const counts=action.value==="project.summary";
-          form.querySelector("[data-access]").textContent=counts
-            ? "The 15 minutes start when you create the connection. Once you resume, the app can read counts without asking again."
-            : "Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.";
+          describeAccess();
           const brief = action.value === "brief.review";
           const draft=brief || counts || quorum || demo || action.value==="guide.generate" || action.value==="prd.generate";
           hint.textContent=brief ? "You review each edition before sharing it with Brief checker. You start the worker separately. The app gets the names of missing fields." : counts?"Share open and completed task counts for this project. Backlog, deleted tasks, names and files stay private.":quorum?"The app proposes a question for an existing task. You must be its assigned reviewer to invite two people. The app cannot vote.":demo ? "The app chooses a sample scene, theme and task. You review each recording request. The video stays on the task." : action.value==="prd.generate"
@@ -1399,8 +1410,9 @@ customElements.define("vk-callers", class extends HTMLElement {
             : tutorialHint;
           hint.hidden=!draft;
           scope.disabled=scope.closest("label").hidden=draft;
-          mode.disabled=mode.closest("label").hidden=draft;
-          if(draft)mode.value="request";
+          const direct=draft || form.elements.place?.value==="hosted";
+          mode.disabled=mode.closest("label").hidden=direct;
+          if(direct)mode.value="request";
         });
       }
       const source=sourceEditor(form,session.revision);
@@ -1422,7 +1434,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(action==="task.update") fields.push("task");
         const selected=action==="workflow.start"?choices.find(c=>String(c.i)===form.elements.workflow.value):null;
         const pin=selected?{workflow:selected.i,workflowName:selected.s.name,workflowVersion:selected.s.version,revision}:{};
-        run(async()=>showCode(await call("create",{...pin,policy:{caller,project,action,fields,executor:executor||undefined,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:brief?300000:demo?120000:15000,maxCents:0,expires:Date.now()+900000,approval:action!=="project.summary"}})));
+        run(async()=>showCode(await call("create",{...pin,policy:placed({caller,project,action,fields,executor:executor||undefined,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:brief?300000:demo?120000:15000,maxCents:0,expires:Date.now()+900000,approval:action!=="project.summary"})})));
       };
       if(subscriber){
         const {subscribe}=await import("./subscriptions.js");
@@ -1431,8 +1443,10 @@ customElements.define("vk-callers", class extends HTMLElement {
         form.querySelector("[data-mapping]").remove();
         form.querySelector("p").remove();
         form.elements.limit.parentElement.firstChild.textContent="Notification limit";
-        subscribe(form,data=>run(async()=>showCode(await call("create",data))));
+        subscribe(form,data=>run(async()=>showCode(await call("create",{...data,policy:placed(data.policy)}))));
       }
+      const placed=hostedChoice(form,appsHost,describeAccess);
+      describeAccess();
       if(requested){
         form.elements.caller.value=requested.name;
         if(!subscriber){
@@ -1443,7 +1457,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           action.dispatchEvent(new Event("change"));
         }
       }
-      message.textContent=subscriber?"Receive notifications":"Connect a local app";
+      message.textContent=subscriber?"Receive notifications":appsHost===undefined?"Connect a local app":"Connect an app";
       list.replaceChildren(form);
       form.elements.caller.focus();
     }
@@ -1474,7 +1488,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           const heading=document.createElement("h3");
           const description=document.createElement("p");
           heading.textContent=entry.caller+" · "+(db.projects[Number(entry.project)]||"Project unavailable");
-          description.textContent=({"brief.review":"Check a brief","task.update":"Update task","task.create":"Create task","guide.generate":"Generate a tutorial","prd.generate":"Draft product requirements","demo.record":"Record a demo","quorum.request":"Request a quorum review","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+new Date(entry.expires).toLocaleTimeString();
+          description.textContent=({"brief.review":"Check a brief","task.update":"Update task","task.create":"Create task","guide.generate":"Generate a tutorial","prd.generate":"Draft product requirements","demo.record":"Record a demo","quorum.request":"Request a quorum review","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+(entry.expires-Date.now()>86400000?new Date(entry.expires).toLocaleString():new Date(entry.expires).toLocaleTimeString());
           row.append(heading,description);
           button(controls(row),"Review request",()=>review(row,entry.grantId,entry.id));
           list.append(row);
@@ -1483,12 +1497,13 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(before)button(controls(list),"Latest requests",()=>load());
         return;
       }
-      const {entries, paused, next, demoRunner:enabled} = await call("list",{before});
+      const {entries, paused, next, demoRunner:enabled, appsHost:address} = await call("list",{before});
       if (!ready()) return;
       demoRunner=enabled===true;
+      appsHost=address;
       refresh.textContent = "Refresh connections";
       list.replaceChildren();
-      message.textContent = paused ? "All task requests are paused." : entries.length ? "Local connections" : "No apps connected.";
+      message.textContent = paused ? "All task requests are paused." : entries.length ? entries.some(app=>app.hosted) ? "Connected apps" : "Local connections" : "No apps connected.";
       const change = async (command, grantId) => {
         await call(command,{grantId});
         await load(before);
@@ -1535,6 +1550,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":blocked?"blocked":state)}</h3>
           ${blocked && unavailable ? "<p>Demo recording is unavailable on this host.</p>" : blocked && removedAction ? "<p>The Library action changed or was removed. Connect its current edition. Earlier requests are still available.</p>" : blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${esc(usage)} · ${app.active} in progress or uncertain</p>
+          ${app.hosted ? `<p>${app.keyEnded && !expired && state!=="revoked" ? "The key no longer works. Your password changed or this workspace was restored. Replace the key to reconnect the app." : appsHost ? "Hosted app · https://"+esc(appsHost) : "Hosted app · Its address is off, so the app can't connect."}</p>` : ""}
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
           <small>${app.action==="review.read"?"Read-only review":worker?(libraryAction?esc(libraryAction.name):"Find open items"):app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="brief.review"?"Check a brief":app.action==="project.summary"?"Read task counts without further approval":app.action==="demo.record"?"Record a demo":app.action==="quorum.request"?"Request a quorum review":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
           ${worker || app.subscription ? "" : "<small>App access only · No verified individual sender</small>"}`;
@@ -1546,7 +1562,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         const actions=controls(item);
         const detail=document.createElement("div");
         detail.className="stack";
-        if (app.subscription && state === "active" && !expired && !paused) {
+        if (app.subscription && !app.hosted && state === "active" && !expired && !paused) {
           if (app.confirmed) {
             const status = document.createElement("small");
             status.textContent = "Receiving app verified";
@@ -1575,8 +1591,8 @@ customElements.define("vk-callers", class extends HTMLElement {
           button(actions,"Check a list",()=>checklist(detail,app));
         if(state!=="revoked" && !expired) {
           if(!paused && !blocked) button(actions,state==="paused"?"Resume connection":"Pause connection",()=>change(state==="paused"?"resume":"pause",grantId));
-          if(!worker && app.action!=="review.read" && !blocked)button(actions,"Replace code",async()=>{
-            message.textContent="Replacing the code pauses requests and invalidates the previous code.";
+          if(!worker && app.action!=="review.read" && !blocked)button(actions,app.hosted?"Replace key":"Replace code",async()=>{
+            message.textContent=app.hosted?"Replacing the key pauses requests and invalidates the previous key.":"Replacing the code pauses requests and invalidates the previous code.";
             detail.replaceChildren();
             const row=controls(detail);
             button(row,"Pause and replace",async()=>showCode(await call("rotate",{grantId})));

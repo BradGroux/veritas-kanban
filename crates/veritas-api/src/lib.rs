@@ -74,6 +74,13 @@ async fn health(State(store): State<Store>) -> Response {
     }
 }
 
+/// The separate address for hosted apps. An owner's HTTPS proxy connects to
+/// the listener and passes on `host`, the name those apps use.
+pub struct Apps {
+    pub listener: TcpListener,
+    pub host: String,
+}
+
 /// Serve the application and its API on a loopback listener.
 ///
 /// When shutdown resolves, the listener stops accepting and gives active
@@ -83,9 +90,15 @@ pub async fn serve(
     store: Store,
     save_limit: SaveLimit,
     team_origin: Option<String>,
+    apps: Option<Apps>,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> io::Result<()> {
-    if !listener.local_addr()?.ip().is_loopback() {
+    let listeners = [Some(&listener), apps.as_ref().map(|apps| &apps.listener)];
+    let mut private = true;
+    for listener in listeners.into_iter().flatten() {
+        private &= listener.local_addr()?.ip().is_loopback();
+    }
+    if !private {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "The service listener must use a loopback address.",
@@ -93,10 +106,45 @@ pub async fn serve(
     }
 
     let origin = format!("http://{}", listener.local_addr()?);
-    let app = product_router(store, save_limit, origin, team_origin)
-        .layer(axum::middleware::from_fn(assets::headers))
-        .layer(axum::middleware::from_fn(refusal::finish));
-    serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await
+    let host = apps.as_ref().map(|apps| apps.host.clone());
+    let (app, hosted) = product_router(store, save_limit, origin, team_origin, host);
+    serve_both(listener, finish(app), apps.zip(hosted), shutdown).await
+}
+
+fn finish(app: Router) -> Router {
+    app.layer(axum::middleware::from_fn(assets::headers))
+        .layer(axum::middleware::from_fn(refusal::finish))
+}
+
+/// One shutdown drains both addresses. If either stops, the service stops.
+async fn serve_both(
+    listener: TcpListener,
+    app: Router,
+    hosted: Option<(Apps, Router)>,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+) -> io::Result<()> {
+    let Some((apps, router)) = hosted else {
+        return serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await;
+    };
+    let (stop, mut stopping) = tokio::sync::watch::channel(false);
+    let main = serve_router(
+        listener,
+        app,
+        async move {
+            shutdown.await;
+            stop.send_replace(true);
+        },
+        GRACEFUL_SHUTDOWN,
+    );
+    let hosted = serve_router(
+        apps.listener,
+        finish(router),
+        async move {
+            let _ = stopping.wait_for(|stop| *stop).await;
+        },
+        GRACEFUL_SHUTDOWN,
+    );
+    tokio::try_join!(main, hosted).map(|_| ())
 }
 
 /// Serve inside a Linux container. Publish the container port only on host
@@ -106,6 +154,7 @@ pub async fn serve_container(
     store: Store,
     save_limit: SaveLimit,
     team_origin: Option<String>,
+    apps: Option<Apps>,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> io::Result<()> {
     let address = listener.local_addr()?;
@@ -115,8 +164,9 @@ pub async fn serve_container(
             "Container mode requires a Linux IPv4 container listener.",
         ));
     }
-    let app = container_router(store, save_limit, address.port(), team_origin);
-    serve_router(listener, app, shutdown, GRACEFUL_SHUTDOWN).await
+    let host = apps.as_ref().map(|apps| apps.host.clone());
+    let (app, hosted) = container_router(store, save_limit, address.port(), team_origin, host);
+    serve_both(listener, app, apps.zip(hosted), shutdown).await
 }
 
 fn container_router(
@@ -124,19 +174,19 @@ fn container_router(
     save_limit: SaveLimit,
     port: u16,
     team_origin: Option<String>,
-) -> Router {
+    apps_host: Option<String>,
+) -> (Router, Option<Router>) {
     let origin = format!("http://127.0.0.1:{port}");
     let authorities = Authorities {
         local: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
         team: team_origin.clone(),
     };
-    product_router(store, save_limit, origin, team_origin)
-        .layer(axum::middleware::from_fn_with_state(
-            authorities,
-            container_authority,
-        ))
-        .layer(axum::middleware::from_fn(assets::headers))
-        .layer(axum::middleware::from_fn(refusal::finish))
+    let (app, hosted) = product_router(store, save_limit, origin, team_origin, apps_host);
+    let app = app.layer(axum::middleware::from_fn_with_state(
+        authorities,
+        container_authority,
+    ));
+    (finish(app), hosted)
 }
 
 #[derive(Clone)]
@@ -202,15 +252,18 @@ fn product_router(
     save_limit: SaveLimit,
     origin: String,
     team_origin: Option<String>,
-) -> Router {
-    let product = router(store.clone(), save_limit).merge(task::router(
-        store,
+    apps_host: Option<String>,
+) -> (Router, Option<Router>) {
+    let (app, hosted) = task::router(
+        store.clone(),
         origin,
         save_limit.bytes(),
         team_origin,
-    ));
+        apps_host,
+    );
+    let product = router(store, save_limit).merge(app);
     // Run the layer after the inner router sets method-specific headers.
-    Router::new().fallback_service(product)
+    (Router::new().fallback_service(product), hosted)
 }
 
 async fn serve_router(
@@ -261,7 +314,9 @@ mod tests {
                 SaveLimit::DEFAULT,
                 address.port(),
                 team.map(|host| format!("https://{host}")),
+                None,
             )
+            .0
         };
         let other = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let without_team = other.local_addr().unwrap();

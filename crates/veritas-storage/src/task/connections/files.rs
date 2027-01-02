@@ -23,7 +23,7 @@ pub(super) fn inspect(
     selected: Option<&str>,
     now: i64,
 ) -> Result<ConnectionFiles, TaskError> {
-    owner(tx, &identity.owner, now).map_err(|error| match error {
+    hosted::issuer(tx, identity, now).map_err(|error| match error {
         TaskError::Denied(_) | TaskError::Unauthenticated => reconnect(),
         other => other,
     })?;

@@ -40,6 +40,7 @@ pub(in crate::task) fn stop(db: &Connection, owner: Uuid) -> Result<(), TaskErro
         "DELETE FROM agent_tokens WHERE issuer=?1",
         [owner.to_string()],
     )?;
+    db.execute("DELETE FROM app_keys WHERE issuer=?1", [owner.to_string()])?;
     db.execute(
         "DELETE FROM agent_wakes WHERE agent IN (SELECT id FROM agents WHERE owner=?1)",
         [owner.to_string()],

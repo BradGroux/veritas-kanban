@@ -190,6 +190,15 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
     let address = listener
         .local_addr()
         .map_err(|_| "Cannot read the listening port.")?;
+    let apps = match config.apps {
+        None => None,
+        Some(apps) => Some(veritas_api::Apps {
+            listener: TcpListener::bind((ip, apps.port)).await.map_err(
+                |_| "Cannot bind the hosted app port. Set VERITAS_APPS_PORT to another port.",
+            )?,
+            host: apps.host,
+        }),
+    };
     let store =
         veritas_storage::Store::open(&config.data).map_err(veritas_storage::Error::message)?;
     let _lock = store
@@ -221,6 +230,19 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
         "VERITAS listening at http://{local_url}"
     )
     .map_err(|_| "Cannot report the listening address.")?;
+    if let Some(apps) = &apps {
+        let port = apps
+            .listener
+            .local_addr()
+            .map_err(|_| "Cannot read the listening port.")?
+            .port();
+        writeln!(
+            io::stdout().lock(),
+            "Hosted apps can connect to https://{} through a proxy to http://127.0.0.1:{port}",
+            apps.host
+        )
+        .map_err(|_| "Cannot report the listening address.")?;
+    }
     let shutdown = async move {
         tokio::select! {
             _ = terminate.recv() => {},
@@ -229,9 +251,9 @@ async fn run(config: config::Config) -> Result<(), &'static str> {
     };
     let team = config.team_host.map(|host| format!("https://{host}"));
     let outcome = if config.container {
-        veritas_api::serve_container(listener, store, config.save_limit, team, shutdown).await
+        veritas_api::serve_container(listener, store, config.save_limit, team, apps, shutdown).await
     } else {
-        veritas_api::serve(listener, store, config.save_limit, team, shutdown).await
+        veritas_api::serve(listener, store, config.save_limit, team, apps, shutdown).await
     };
     outcome
         .map_err(|_| "The service stopped unexpectedly or could not drain within the time limit.")

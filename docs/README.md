@@ -18,6 +18,7 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 | Check which work a plan covers | [Prepare a brief](v7/planning/apply.md) · [Practice a product launch](v7/planning/apply.md#practice-a-product-launch) |
 | Collect separate opinions or recover a review | [Review rounds and decisions](v7/planning/rounds.md) · [Recover after an exception expires](v7/planning/rounds.md#recover-a-decision-after-an-exception-expires) |
 | Preview a workflow or connect a local app | [Test both branches](v7/JOURNEYS.md#preview-a-workflow) · [Request a change and follow the receipt](v7/CONNECTION-CALLER.md) |
+| Connect an app that runs elsewhere | [Turn on the address and give it a key](v7/HOSTED-APPS.md) |
 | Draft a guide or record a demo in the local preview | [Project guides](v7/PROJECT-GUIDES.md) · [Local Demo Studio](v7/LOCAL-DEMO-STUDIO.md) |
 | Use an agent for coding, chat or review | [Coding and chat setup](v7/PROVIDERS.md) · [Invite an agent to review a result](v7/PROVIDERS.md#invite-an-agent-to-review-a-result) · [Let an agent find, add and comment on tasks](v7/AGENT-TOOLS.md) |
 | Find a procedure | [Browse all 19 procedures by task](#procedures-by-task) |

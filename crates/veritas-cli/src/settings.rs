@@ -10,6 +10,14 @@ pub const SETTINGS: &[(&str, &str)] = &[
         "Enrolled private host name for a team workspace.",
     ),
     (
+        "VERITAS_APPS_HOST",
+        "Public host name for hosted apps. Turns on their separate address.",
+    ),
+    (
+        "VERITAS_APPS_PORT",
+        "Local port for the hosted app address. Default 7031.",
+    ),
+    (
         "VERITAS_AGENT_TOKEN_FILE",
         "Private file that holds the token for `vk mcp --agent` and `vk agent wake`.",
     ),

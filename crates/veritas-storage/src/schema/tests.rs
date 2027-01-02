@@ -385,6 +385,11 @@ fn released_migrations_keep_their_order_and_text() {
             "agent-wake",
             "70a89824b6c9d5b79ddb0207d69f3b25e775c283b8b98e9ba8c9e6be29ceb2b5",
         ),
+        (
+            8,
+            "app-keys",
+            "c750266e955283e8d21e5ee0bd6e8fdce3fd7e6e5aa5a09db216923ca2654100",
+        ),
     ];
     assert_eq!(MIGRATIONS.len(), recorded.len());
     for (migration, (number, name, checksum)) in MIGRATIONS.iter().zip(recorded) {

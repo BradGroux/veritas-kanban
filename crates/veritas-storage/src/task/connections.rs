@@ -5,6 +5,7 @@ mod events;
 mod executor;
 mod files;
 mod guide;
+mod hosted;
 mod inbound;
 mod legacy;
 mod local_worker;
@@ -25,6 +26,7 @@ use super::{Actor, MAX_NUMBER, TaskError, records, session};
 use crate::Store;
 pub(super) use executor::ensure_approved;
 pub use files::ConnectionFiles;
+pub use hosted::{AppKey, HostedCaller};
 pub(crate) use legacy::import;
 pub(super) use local_worker::active_worker_slots;
 pub use local_worker::{CHECKLIST_READER, approved_checklist_adapter};
@@ -59,6 +61,7 @@ pub(super) fn pause_restored(tx: &Transaction<'_>, now: i64) -> Result<(), TaskE
         "UPDATE connection_grants SET state='paused',generation=generation+1 WHERE state<>'revoked'",
         [],
     )?;
+    tx.execute("DELETE FROM app_keys", [])?;
     tx.execute(
         "UPDATE connection_jobs SET status='uncertain',deadline=min(coalesce(deadline,?1),?1) WHERE status='running'",
         [now],
@@ -280,6 +283,9 @@ impl Store {
                     return Err(TaskError::InvalidInput("Select an active project."));
                 }
                 let created = create_grant(&tx, &policy)?;
+                if hosted::is(&policy) {
+                    hosted::save(&tx, actor.id, &created, &input["_key"], now)?;
+                }
                 grant_status(&tx, &created)?
             }
             "inspect" | "pause" | "resume" | "revoke" | "rotate" => {
@@ -321,6 +327,13 @@ impl Store {
                     }
                     if matches!(command, "pause" | "revoke" | "rotate") {
                         runs::stop_workers(&tx, Some(grant_id))?;
+                    }
+                    if hosted::is(&existing.policy) {
+                        if command == "rotate" {
+                            let replaced = grant(&tx, grant_id)?;
+                            hosted::save(&tx, actor.id, &replaced, &input["_key"], now)?;
+                        }
+                        hosted::settle(&tx, grant_id, command)?;
                     }
                 }
                 grant_status(&tx, &grant(&tx, grant_id)?)?
@@ -475,7 +488,7 @@ impl Store {
     ) -> Result<Value, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let actor = owner(&tx, &identity.owner, now).map_err(|error| match error {
+        let actor = hosted::issuer(&tx, identity, now).map_err(|error| match error {
             TaskError::Denied(_) | TaskError::Unauthenticated => reconnect(),
             other => other,
         })?;

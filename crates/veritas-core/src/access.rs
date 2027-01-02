@@ -10,17 +10,38 @@ pub fn allowed(role: &str, action: &str) -> bool {
     }
 }
 
+fn label(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 63
+        && !name.starts_with('-')
+        && !name.ends_with('-')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// A public name for hosted apps, with a port only when it isn't 443.
+pub fn valid_apps_host(host: &str) -> bool {
+    let (name, port) = match host.split_once(':') {
+        Some((name, port)) => (name, Some(port)),
+        None => (host, None),
+    };
+    name.len() <= 253
+        && name.contains('.')
+        && name.split('.').all(label)
+        // An address ends in a number. A name never does.
+        && name
+            .rsplit('.')
+            .next()
+            .is_some_and(|last| last.bytes().any(|b| b.is_ascii_lowercase()))
+        && port.is_none_or(|port| {
+            port.parse::<u16>()
+                .is_ok_and(|n| n > 0 && n != 443 && n.to_string() == port)
+        })
+}
+
 pub fn valid_host(host: &str) -> bool {
     let mut parts = host.split('.');
-    let label = |name: &str| {
-        !name.is_empty()
-            && name.len() <= 63
-            && !name.starts_with('-')
-            && !name.ends_with('-')
-            && name
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-    };
     parts.next().is_some_and(label)
         && parts.next().is_some_and(label)
         && parts.next() == Some("ts")
@@ -31,6 +52,35 @@ pub fn valid_host(host: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hosted_apps_need_a_public_name() {
+        for name in [
+            "apps.example.org",
+            "example.org",
+            "host.tail.ts.net:8443",
+            "a-b.example.org",
+        ] {
+            assert!(valid_apps_host(name), "{name}");
+        }
+        for name in [
+            "",
+            "localhost",
+            "192.168.1.5",
+            "https://apps.example.org",
+            "apps.example.org/path",
+            "apps.example.org:443",
+            "apps.example.org:",
+            "apps.example.org:08443",
+            "apps.example.org:70000",
+            "Apps.example.org",
+            "apps..org",
+            "[::1]",
+        ] {
+            assert!(!valid_apps_host(name), "{name}");
+        }
+    }
+
     #[test]
     fn workspace_actions_fail_closed() {
         for (role, level) in [

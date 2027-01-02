@@ -30,6 +30,8 @@ pub struct Caller {
     pub test_receipt: Option<String>,
     pub pairing: Option<String>,
     pub confirmed: bool,
+    /// Set for a lasting key. The session in `owner` is then empty.
+    pub key: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -64,10 +66,21 @@ impl Policy {
                     || !matches!(value.as_str(), Some("Veritas" | "My harness"))
                     || !self.fields.iter().any(|field| field == "executor")
             }
+            "hosted" => value != &Value::Bool(true),
             _ => true,
         }) {
             return Err(TaskError::InvalidInput(
                 "Choose an available task agent for direct creation requests.",
+            ));
+        }
+        if super::hosted::is(self) && self.action == "demo.record" {
+            return Err(TaskError::InvalidInput(
+                "Recording is only for apps on this computer.",
+            ));
+        }
+        if super::hosted::is(self) && self.extra.contains_key("source") {
+            return Err(TaskError::InvalidInput(
+                "Webhooks are only for apps on this computer.",
             ));
         }
         let fields = &self.fields;
@@ -80,10 +93,16 @@ impl Policy {
                 "Choose an available task agent for direct creation requests.",
             ));
         }
+        // An app on another computer keeps its key for days, not minutes.
+        let (longest, most) = if super::hosted::is(self) {
+            (super::hosted::LONGEST, 1000)
+        } else {
+            (900_000, 100)
+        };
         let common = self.edition == "1"
             && self.max_cents == 0
-            && self.expires <= now + 900_000
-            && (1..=100).contains(&self.max_requests)
+            && self.expires <= now + longest
+            && (1..=most).contains(&self.max_requests)
             && (1..=MAX_NUMBER).contains(&self.max_concurrent)
             && (1..=MAX_NUMBER).contains(&self.max_millis)
             && !self.caller.trim().is_empty()

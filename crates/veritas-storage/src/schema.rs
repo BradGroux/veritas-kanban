@@ -63,6 +63,11 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "agent-wake",
         sql: include_str!("../schema/0007-agent-wake.sql"),
     },
+    Migration {
+        number: 8,
+        name: "app-keys",
+        sql: include_str!("../schema/0008-app-keys.sql"),
+    },
 ];
 
 /// Pre-release builds used versions 1 through 7 without recording each change.
