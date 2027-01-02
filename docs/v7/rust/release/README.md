@@ -9,7 +9,7 @@ The register contains the original 75 Rust checks. It pins the reference revisio
 The maintainer approved the 7.0 scope in [#2641](https://github.com/BradGroux/veritas-kanban/issues/2641). The register records it without changing the frozen reference.
 
 - `scopeDecision` names the owner comment. Its text is fingerprinted under `scope.comments`.
-- `additions` holds the issues added to the milestone after the reference was frozen, with their title, body and criteria. Each needs evidence except the two trackers, #2641 and #2646.
+- `additions` holds the issues added to the milestone after the reference was frozen, with their title, body and criteria. Each needs evidence except the three trackers, #2641, #2646 and #2695.
 - `nonblocking` lists criteria that are useful but don't block. Their evidence and checkboxes are optional. If you include a result, it must pass. Record a failure in its issue, and check whether it also breaks a must-pass check.
 - `mustPass` links each required criterion to the numbered checks in #2641.
 

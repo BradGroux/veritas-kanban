@@ -701,6 +701,115 @@
       1,
       2,
       3
+    ],
+    "2680": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "2681": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "2682": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "2683": [
+      1,
+      2,
+      3
+    ],
+    "2684": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "2685": [
+      1,
+      2,
+      3
+    ],
+    "2686": [
+      1,
+      2,
+      3
+    ],
+    "2687": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "2688": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "2689": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "2690": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "2691": [
+      1,
+      2,
+      3
+    ],
+    "2692": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "2693": [
+      1,
+      2,
+      3
+    ],
+    "2694": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "2695": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
     ]
   },
   "mustPass": {
@@ -1102,6 +1211,103 @@
     ],
     "issue:2645/added:4": [
       4
+    ],
+    "issue:2673/added:1": [
+      5
+    ],
+    "issue:2673/added:2": [
+      5
+    ],
+    "issue:2673/added:3": [
+      5
+    ],
+    "issue:2673/added:4": [
+      5
+    ],
+    "issue:2674/added:1": [
+      5
+    ],
+    "issue:2674/added:2": [
+      5
+    ],
+    "issue:2674/added:3": [
+      5
+    ],
+    "issue:2674/added:4": [
+      5
+    ],
+    "issue:2675/added:1": [
+      3,
+      5
+    ],
+    "issue:2675/added:2": [
+      3,
+      5
+    ],
+    "issue:2675/added:3": [
+      3,
+      5
+    ],
+    "issue:2675/added:4": [
+      3,
+      5
+    ],
+    "issue:2675/added:5": [
+      10
+    ],
+    "issue:2676/added:1": [
+      3,
+      5
+    ],
+    "issue:2676/added:2": [
+      3,
+      5
+    ],
+    "issue:2676/added:3": [
+      3,
+      5
+    ],
+    "issue:2676/added:4": [
+      3,
+      5
+    ],
+    "issue:2677/added:1": [
+      1,
+      5
+    ],
+    "issue:2677/added:2": [
+      1,
+      5
+    ],
+    "issue:2677/added:3": [
+      1,
+      5
+    ],
+    "issue:2677/added:4": [
+      1,
+      5
+    ],
+    "issue:2678/added:1": [
+      5
+    ],
+    "issue:2678/added:2": [
+      5
+    ],
+    "issue:2679/added:1": [
+      4,
+      5
+    ],
+    "issue:2679/added:2": [
+      4,
+      5
+    ],
+    "issue:2679/added:3": [
+      4,
+      5
+    ],
+    "issue:2679/added:4": [
+      4,
+      5
     ]
   },
   "additions": {
@@ -1318,6 +1524,271 @@
         "The security guide says what the audit history proves and what it doesn't.",
         "`vk` can export a digest of the audit history to keep somewhere else, and later compare the live history with it.",
         "A test changes an old row directly in the file and shows that the comparison reports it."
+      ]
+    },
+    "2673": {
+      "title": "168c28d54e097bda207af30d762a77b29c31902d47700cc22d67fc5c81ec42a2",
+      "body": "a346d8e8aaf72e4c4b553ae13cd71d3cbc1945aaae32f172b3e0352672259c59",
+      "evidence": true,
+      "criteria": [
+        "Main pages, project views and tasks each get an address when opened from the app.",
+        "Back and Forward move between those screens and restore scroll position. An unsaved draft is kept.",
+        "Reload and a pasted address open the same screen, after sign-in if needed. A missing or restricted item explains itself.",
+        "Existing task, settings, report and workflow links keep working in the browser and both Mac channels."
+      ]
+    },
+    "2674": {
+      "title": "9a4aa6d0797650e1f9f86fad32349769d4d93cd30b40a41594c943475f956fff",
+      "body": "362b6cc5acc106d648222860152289995496825b3b4c13adcc6ced987cd8c239",
+      "evidence": true,
+      "criteria": [
+        "On a personal board, a new task belongs to the board owner by default.",
+        "In a team, the new task form offers Assign to me. The default stays Unassigned unless the person is adding from My work.",
+        "An empty My work page says why it is empty and links to unassigned tasks or New task.",
+        "Existing unassigned tasks are not changed."
+      ]
+    },
+    "2675": {
+      "title": "1668bb167c0b20e4af441550375e7c89d0b527cdb418e5d5d417f90cc02229ba",
+      "body": "84b6dc35ea597d21802173d221995b4d4cf5178d97f778a967ed3313a8f51435",
+      "evidence": true,
+      "criteria": [
+        "The invitation page has Copy link and Copy code, with a clear message if copying fails.",
+        "The link opens the join page with the code filled in. The code stays in the part of the address that browsers do not send to servers, and it is removed from the address after it is read.",
+        "The page shows the address the link uses and warns when it only works on this computer.",
+        "Expired, used and replaced invitations explain what to do next. Codes stay single-use and expire after 24 hours.",
+        "The team setup guide uses the link."
+      ]
+    },
+    "2676": {
+      "title": "33a3b3898e2fe73222eecce84159016622dc1bd2cc86224ff957d010fd7f931f",
+      "body": "0ae94b9cd7d31bc7f47199ca302131f1d2c48be59b2148396b12fc4f02b809ff",
+      "evidence": true,
+      "criteria": [
+        "The page offers Copy and Download, and the downloaded file names the workspace and account.",
+        "Before continuing, the person types the last few characters of the key. They can go back and view it again until they confirm.",
+        "The same page is used after joining, resetting a password and replacing a key.",
+        "The key is never written to logs, browser storage or the page address."
+      ]
+    },
+    "2677": {
+      "title": "15240bd00a555aa7d613329a523b1e584ad9260b62b5f08fcf4480dec6015848",
+      "body": "3efe9eef1c2efbac63a497953641bd6ed21eba1068beaea674a21f7306c7005c",
+      "evidence": true,
+      "criteria": [
+        "VERITAS requests persistent storage at a sensible moment and handles a refusal without blocking work.",
+        "After the first few tasks, an in-page reminder explains where the board is stored and offers a backup. It can be dismissed and returns only when the last backup is old.",
+        "Settings shows the date of the last backup and whether storage is protected.",
+        "The Mac app shows wording that matches how it stores the board."
+      ]
+    },
+    "2678": {
+      "title": "b27087c14d944ffcb9d4ae940a7f853ac6a9100d5bad2f9c88838b3f6fe44894",
+      "body": "e2624130bac4fd937d62a4d3c4586997ad3bd11f8def90f567767bc80aa1a431",
+      "evidence": true,
+      "criteria": [
+        "The logo and tab icon load on personal and team boards, including when offline.",
+        "A browser check fails if any image on the main screens does not load."
+      ]
+    },
+    "2679": {
+      "title": "b53aee522fb3a56982dcd2fb7658ca9c067c7f38ef652fd7036f3bd470a26939",
+      "body": "09fd23240101bfae762faece7e6d169214fd3bdc7ac9096b93a975db8530151e",
+      "evidence": true,
+      "criteria": [
+        "Requests to add, change or assign work are recognized and never answered with a summary.",
+        "When board tools cannot do something, the reply says so and offers New task or provider setup as buttons.",
+        "Summaries, blocked work and SOP drafts still work without a provider.",
+        "Tests cover at least ten common requests, including ones that mention tasks but ask for a change."
+      ]
+    },
+    "2680": {
+      "title": "50ad90da838747bc152f152f07777969bfc87e36e32b4e15e317f62e9844b5fe",
+      "body": "42c8734f1cfda5f2ef06e465b60dd1adeaf90115059aa39927762c62906920ef",
+      "evidence": true,
+      "criteria": [
+        "The + on a column opens a one-line title field in that column. Enter saves and keeps the field ready for the next task. Escape closes it.",
+        "A link opens the full form with the typed title kept.",
+        "On phones, Create task stays visible while the form scrolls.",
+        "It works with a keyboard and a screen reader, and never loses a typed title."
+      ]
+    },
+    "2681": {
+      "title": "d03f83415d1bdc2cff5d7ea89d7933a834bdcded839e87de49a473d828470c46",
+      "body": "f47acdc717d045c3962879202ad122f3e38dba1978e7909c11d967ecea0bca01",
+      "evidence": true,
+      "criteria": [
+        "The action for the current person and status appears beside or directly under the title.",
+        "A reviewer sees Approve and Request changes at the top, with the work product one step away.",
+        "There is one main action per state, and it is reachable on phones without scrolling.",
+        "Unfinished checks and permission limits are still explained before the action runs."
+      ]
+    },
+    "2682": {
+      "title": "a6bceb65f1f45b94a0c856dc7eca9c48aa49a86c6e68dc2258ffc5e0686c9498",
+      "body": "8d2d34a65c726d4dd380f656609fab135016253a4adc5f7baf038214c28f3bf1",
+      "evidence": true,
+      "criteria": [
+        "The first view groups needs your review, due or overdue, in progress and up next.",
+        "Tabs that remain show counts where a count helps.",
+        "Home is merged into this view or given a clear separate purpose.",
+        "The saved choice for which page opens first still works."
+      ]
+    },
+    "2683": {
+      "title": "2de1896bafbaa20ebbabf90bdafb3ec981dd73dd32fbddfce83c8898949a486c",
+      "body": "afdbc95aa4d7a470775bc1134c1a86bfa1448daf1d7cf59fb0b24603ef9ce826",
+      "evidence": true,
+      "criteria": [
+        "The checklist and work product come before planning tools on a task without a brief.",
+        "A task that already has a brief still shows it near the top.",
+        "The planning guides and demo steps match the new order."
+      ]
+    },
+    "2684": {
+      "title": "cb62f7d0fb4fd169d1ed01c7bc7e5da0018fb48aeb5c28b10f8ee6bd5e44be59",
+      "body": "bb1b10d2a16a91d962166de7ca71704e5dc298b1545a873cb43c5cca834f8ce9",
+      "evidence": true,
+      "criteria": [
+        "Each menu shows four or five common actions first and groups the rest under short headings.",
+        "Archive and similar actions are separated from everyday ones and keep Undo.",
+        "Project-wide actions such as Document this project appear only in the project menu.",
+        "Every action stays reachable by keyboard and from Search."
+      ]
+    },
+    "2685": {
+      "title": "38d06f58e7f31b4340e8b14f8de44d6066effe86d4d525da78998445292d4d2d",
+      "body": "8360897c2316af2c405a27abd8000b19526b9c9db6c052358fd1e56d330e17d9",
+      "evidence": true,
+      "criteria": [
+        "When Chat opens, the task list or properties fold away so the task keeps a comfortable reading width at 1280 and 1440 pixels.",
+        "Folded panels are one click away and come back when Chat closes.",
+        "Drafts, scroll position and focus are kept when the layout changes."
+      ]
+    },
+    "2686": {
+      "title": "dd4622374a02c792d2f1b053f06a39cb0f0a07cfa2532c8882b1d4d2e7643215",
+      "body": "049b74b290ea37e249af4b605e17fb3941f79bba44abf7a442a82a7cd954d4e1",
+      "evidence": true,
+      "criteria": [
+        "Columns stay in one row and scroll sideways when they do not fit, with a visible cue that more columns exist.",
+        "Dragging near an edge scrolls the board, and the keyboard shortcuts for moving a card still work.",
+        "The phone layout with column tabs is unchanged."
+      ]
+    },
+    "2687": {
+      "title": "33509bef638d67dbe08bbc9b4e4933c816b0def17841633292a1cae57a1e842a",
+      "body": "0b867d97e30c10a9ad3fb86265b75618c2983182221cb6cda77d43d9dc65927d",
+      "evidence": true,
+      "criteria": [
+        "One short name each for asking AI, talking with the team and a task conversation, used everywhere.",
+        "Squad Chat moves to Activity, and old links and commands still lead there.",
+        "A personal board does not offer team conversations.",
+        "Guides, in-app help, Search and Mac menus use the same names."
+      ]
+    },
+    "2688": {
+      "title": "119ffb67a9265b89ffb4b01822e0ccd20777beccece7dd05203bb2549b7a257a",
+      "body": "9ab46eb077e4c42b371105930b8ee0485c62fcc8d9dcf2f37a8762ea9bb0c096",
+      "evidence": true,
+      "criteria": [
+        "One list of settings with search at the top replaces both layouts.",
+        "Each setting appears once. Sections that do not apply to the board or the person are hidden.",
+        "Existing settings links open the matching section.",
+        "The guides and in-app directions match. Do this together with the chat names so guides change once."
+      ]
+    },
+    "2689": {
+      "title": "0b41f49a9b39f03d1ddf98a2ef0d65580499560a3ff64b41ab660872cd3565e3",
+      "body": "d18deec6fc3a135148028ee6cba02ccd670bbfbe2a8742bd422a62af94b415b0",
+      "evidence": true,
+      "criteria": [
+        "Common words such as invite, add person, sign out, export, dark mode and restore lead to the right place.",
+        "Matching handles simple word forms.",
+        "No matches offers Help and New task instead of a blank page.",
+        "Results never reveal something the person cannot access."
+      ]
+    },
+    "2690": {
+      "title": "fad7b3c3d929a9c55d1044cd2318a24ad15094cfe2bd8a5113b3d922afec5e2d",
+      "body": "94ca185a11116e54830a714e580abaccd133396411ad4075ce94bc9391f24609",
+      "evidence": true,
+      "criteria": [
+        "Help opens as its own page and is highlighted in the sidebar.",
+        "It starts with common tasks and has a search field.",
+        "Support codes sit under Troubleshooting, and each error links straight to its entry.",
+        "Help works offline on a personal board."
+      ]
+    },
+    "2691": {
+      "title": "e7b7ef38b01014bf28dec18aebb71a0c3950073afeb3e849a42dcce8f6dfef79",
+      "body": "6523c1e579dd6f014957a575e6878510e821e565280165f197683ee806dcaa48",
+      "evidence": true,
+      "criteria": [
+        "Desktop keeps one entry for Inbox. Phones keep a visible count while the sidebar is closed.",
+        "Reports has one entry, and a personal summary in My work is named for what it shows.",
+        "Keyboard shortcuts and links still work."
+      ]
+    },
+    "2692": {
+      "title": "8f61fa1ef235e453bd51f8963eaed4c70a0d50f528afb9322f25466f92c04f3a",
+      "body": "f9c9b2e9696021c2cb2a06c3e9c91f4a91f579be03427e839bb099e54582333a",
+      "evidence": true,
+      "criteria": [
+        "Solo users see adding a task, finishing it and backing up.",
+        "Team owners also see inviting a teammate. Invited members see their assigned work and reviews.",
+        "Steps check themselves off, and the list can be dismissed and reopened from Help.",
+        "Opening a demo project does not complete the steps."
+      ]
+    },
+    "2693": {
+      "title": "94919b99086f56cb0ac2120dfc943816ae9876e46de626ea7b05a3dd45c5ba54",
+      "body": "763978da3f96e6519d8294786e96efc34fb756d163ffaa6c6f95768b9be37d1f",
+      "evidence": true,
+      "criteria": [
+        "At the local address, the notice is hidden.",
+        "A remote visitor still gets a clear explanation and next step.",
+        "The check changes only the message. Access rules on the server stay the same."
+      ]
+    },
+    "2694": {
+      "title": "1482bcc3b6fed6c7d902a8960be8a9d01f328bf089c39a2a134203ef136051d4",
+      "body": "c9199cd429444eeb0c7fe2fa9c3dec723926c36b75dd9266d4caa5a551bb1fa1",
+      "evidence": true,
+      "criteria": [
+        "The app says that coding work is an optional setup for developers before asking for an assignment.",
+        "The setup screen shows which parts are ready and which are missing, and links to the matching instructions.",
+        "The setup instructions work for someone who installed the app without the source, and the script can be read before running it.",
+        "The App Store description says what works without this setup. Related: #2372."
+      ]
+    },
+    "2695": {
+      "title": "5475033bc5092527fc6fda4c114a67201c9f18fcaa25029dfe60befd446921a9",
+      "body": "83ab9ddf1c0763bdb52eac643308f6e223fdbbc092bc4680984d45b3723b7b30",
+      "evidence": false,
+      "criteria": [
+        "#2673 Make the browser Back button and addresses follow the screen",
+        "#2674 Show a person their own new tasks in My work",
+        "#2675 Invite a teammate with one link",
+        "#2676 Make the recovery key easy to save",
+        "#2677 Protect personal boards from accidental loss",
+        "#2678 Fix the missing logo on personal boards in the browser",
+        "#2679 Make Chat say when it cannot do what was asked",
+        "#2680 Add tasks quickly from the board (useful, doesn't block)",
+        "#2681 Put the next action at the top of a task (useful, doesn't block)",
+        "#2682 Show everything that needs a person in one My work list (useful, doesn't block)",
+        "#2683 Move planning tools below the basics on a task (useful, doesn't block)",
+        "#2684 Group the actions in the task and project menus (useful, doesn't block)",
+        "#2685 Keep a task readable while Chat is open (useful, doesn't block)",
+        "#2686 Keep board columns in one row on smaller windows (useful, doesn't block)",
+        "#2687 Give each kind of chat a clear name (useful, doesn't block)",
+        "#2688 Combine the two settings layouts into one (useful, doesn't block)",
+        "#2689 Find invitations and help with everyday words in Search (useful, doesn't block)",
+        "#2690 Make Help easier to search and scan (useful, doesn't block)",
+        "#2691 Remove duplicate entries for Inbox and Reports (useful, doesn't block)",
+        "#2692 Match Getting started to solo, owner and invited users (useful, doesn't block)",
+        "#2693 Show the remote sign-in notice only to remote visitors (useful, doesn't block)",
+        "#2694 Explain Mac coding setup before someone needs it (useful, doesn't block)"
       ]
     }
   },
