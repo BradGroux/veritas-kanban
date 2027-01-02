@@ -1,6 +1,6 @@
 # Product launch practice kit
 
-The Node examples use the current source CLI. Verify them against the native CLI before switching tools. See the [7.0 Rust requirements](../rust/README.md).
+Commands beginning with `vk` use the [Rust CLI](../rust/CLI.md). For a local build, substitute the absolute path to `target/debug/vk`. Commands beginning with `node` use the reference implementation or comparison tools. See the [7.0 Rust requirements](../rust/README.md).
 
 Use an isolated project. Choose the file for the tool you want to try. Only the Jira, Linear and GitHub samples below belong in **Import issues**.
 
@@ -52,13 +52,12 @@ Give **Product launch** a purple Flag and **Engineering** a teal Branch. Open th
 In Library, choose References, then New reference. Open **Add source excerpts**.
 For a UTF-8 text or Markdown file, choose the file directly. For a PDF,
 XLSX workbook, PPTX slide deck or CSV, make a preview on your Mac or Linux computer.
-Run this from the standalone directory with Python 3 available. PDF files
-also need Poppler's `pdftotext`.
+Run this from the repository root with the native `vk` on your path.
 
 ```sh
 umask 077
 preview=$(mktemp -d) &&
-  node vk.js extract ../docs/v7/examples/jira.csv > "$preview/issues.json" &&
+  vk extract docs/v7/examples/jira.csv > "$preview/issues.json" &&
   printf '%s\n' "$preview/issues.json"
 ```
 
@@ -69,8 +68,7 @@ Select the records you need, choose **Add selected excerpts** and review the
 draft. Give it a name and summary. Save only text everyone on this board can
 read. Delete the temporary preview when finished.
 
-The command stops after 10 seconds. It reads up to 8 MiB, 200 pages, slides
-or sheets, 1,000 excerpts and 160,000 characters of text. The picker accepts
+See the [native reader limits](../rust/EXTRACT.md) before preparing larger extracts. The picker accepts
 up to 2 MiB and each saved reference holds up to 32,000 characters. To retry,
 select a smaller source. Clear preview discards unselected material. It
 leaves text already added to the draft intact.
@@ -109,8 +107,7 @@ To practice recovery, change the example title to **Launch dates**. Rehearsal sh
 On the shared host, sign in locally as the owner. Open **Settings → Access → View connections → Add checklist worker**.
 Choose **Open items** for the built-in reader. To also offer **Checklist reader**,
 install Python 3 and set `VERITAS_CHECKLIST_PY` to the absolute path of this
-edition of [open_items.py](open_items.py) before starting the host. Restart after
-a change. VERITAS checks the script when the owner first opens connections. A missing or modified file leaves that reader unavailable. Once loaded, the server uses its copy until restart.
+edition of [open_items.py](open_items.py) before starting the host. Use a regular file. The Rust server checks it against its embedded copy at startup. This adapter requires a host with `/usr/bin/python3`. The Node reference checks the script when it initializes local connections. A missing or modified file leaves that reader unavailable. Restart after replacing the script.
 
 1. Choose a project and select **Add paused worker**. Resume the connection.
 2. Choose **Check a list**. Paste one line per item. Use `- [ ]` for open work and `- [x]` for finished work.
@@ -123,13 +120,15 @@ has five seconds. Neither reader can change a task through this connection.
 There is no automatic fallback. If the result is uncertain, check the receipt
 and revoke the connection before starting a new one.
 
-From standalone run `node --test test/worker-adapter.test.js test/worker-owner.test.js` with Python 3, Chrome and the development dependencies installed.
+For the [native worker](../../../crates/veritas-worker/README.md), build the Rust preview and run `node scripts/rust-reference/connections.mjs "$PWD/target/debug/vk"` from the repository root with the reference dependencies installed. This uses disposable local connections on both hosts.
+
+For the Node reference alone, from standalone run `node --test test/worker-adapter.test.js test/worker-owner.test.js` with Python 3, Chrome and the development dependencies installed.
 The test gives the same fictional checklist to the built-in open-item
 reader and [a Python worker](open_items.py). Each returns the unchecked
 lines. Neither sends data over a network. Only a local owner can start a run.
 These readers run on the host. You cannot call them from another computer.
 
-Local checks covered version 1 of both readers with Node.js 26.15.1. The
+Earlier reference checks covered version 1 of both readers with Node.js 26.15.1. The
 separate Python process used Python 3.9.6. The adapter starts `python3`
 with a minimal environment, so your terminal may show a different version.
 These checks cover checklist text only. Neither reader accepts code assignments,
@@ -170,13 +169,15 @@ whether the plan is ready.
 
 Open **Compare agent results** in Run options, an agent procedure or a recipe with inputs. Choose [the example file](agent-comparison.json) and expand **Writing · Failed**. Compare the requested wording with the returned answer. Review the cost, estimate, duration and interventions for each case. The file stays on this device. Choose a helper separately. A comparison never changes the task, the procedure or your access.
 
-From `standalone`, run `node vk.js compare-agents ../docs/v7/examples/agent-comparison.json`. The two fictional configurations use the same three prompts. The writing example checks an exact answer. Other reasonable wording may fail that check. Read the output before deciding which agent to use.
+From the repository root, run `vk compare-agents docs/v7/examples/agent-comparison.json`. The two fictional configurations use the same three prompts. The writing example checks an exact answer. Other reasonable wording may fail that check. Read the output before deciding which agent to use.
 
 Keep a separate file for observed runs. Use one unique attempt ID per answer. Record the exact configuration on every answer. Leave an unknown charge as `null`. A zero estimate does not establish that the run was free. Changing settings requires fresh results for that configuration. The command reads the file locally. It cannot verify the source of a report, qualify a provider, change permissions or assign work.
 
 ### Connect a local reviewer
 
 Set `qualified` to `false` while a reviewer is untested. The assigned decision owner can see its provider, version and ID under **Unverified reviewers** in Review rounds and when choosing agents. It cannot receive work or reply. Set the flag to `true` only after verifying the route and recording the evidence. Use a separate key for each reviewer.
+
+For an assistant on another computer, set `path` to `hosted` and [give it the separate address](../HOSTED-APPS.md#invite-a-hosted-reviewer).
 
 Use a disposable shared host. Personal boards stay offline. Only the host operator can register a client. Each client needs its own identity and a private random key. Keep the key in the client's secret store. Put only its SHA-256 digest in the operator file. Set `VERITAS_REVIEWERS` to the path of that file outside the workspace and web root before starting the host. Omit the setting to disable this route.
 
@@ -226,10 +227,10 @@ Run the same command with `--reply answer.json`. Save the receipt. If the connec
 
 ### Rehearse two local browser steps
 
-From the standalone folder with Chrome and the development dependencies installed, run the example below. Use only trusted test pages and fictional data. The example runs the supplied HTML locally. The two addresses identify test pages. You do not need servers listening on them.
+From the repository root with local Chrome or Chromium installed, run the example below. Use only trusted test pages and fictional data. The example runs the supplied HTML locally. The two addresses identify test pages. You do not need servers listening on them.
 
 ```sh
-node vk.js rehearse ../docs/v7/examples/browser-rehearsal.json
+vk rehearse docs/v7/examples/browser-rehearsal.json
 ```
 
 Check the site, button and expected result. Repeat the command with `--confirm KEY`, replacing KEY with the value from the preview. This runs one step. Run the original command again for the next preview. Use the new key for the second step. The final receipt should show two completed steps.

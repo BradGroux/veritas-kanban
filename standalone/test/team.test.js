@@ -5,7 +5,7 @@ import { join as pathJoin } from "node:path";
 import { mkdir } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { submitLogin, start, signup, synced, credentials } from "./support.js";
+import { saveKey, submitLogin, start, signup, synced, credentials } from "./support.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 function client(server) {
@@ -151,7 +151,7 @@ test("Two browser sessions share assignments, discussions and individual prefere
   }))
     await b.fill("[name=" + k + "]", v);
   await b.click(".primary");
-  await b.click("text=I saved my key");
+  await saveKey(b);
   await b.waitForSelector("header");
   await synced(b);
   await a.reload();
@@ -296,13 +296,16 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await a.click('[data-a="removeMember:1"]');
   await a.click("dialog .danger");
   await b.waitForSelector(".gate");
-  const sql = new DatabaseSync(pathJoin(server.dir, "veritas.sqlite"), {
+  const native = process.env.VERITAS_TEST_NATIVE;
+  const sql = new DatabaseSync(pathJoin(server.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"), {
     readOnly: true,
   });
   try {
     const records = sql
       .prepare(
-        "SELECT actor,action,target FROM audit WHERE action IN ('role','remove') ORDER BY rowid",
+        native
+          ? "SELECT actor,action,target FROM identity_audit WHERE action IN ('role','remove') ORDER BY seq"
+          : "SELECT actor,action,target FROM audit WHERE action IN ('role','remove') ORDER BY rowid",
       )
       .all();
     assert.deepEqual(
@@ -348,6 +351,11 @@ test("Harness uses configured endpoint, preserves context and renders plain text
   await page.selectOption(".agent-choice", "My harness");
   await page.fill("[name=text]", "Review this project");
   await page.press("[name=text]", "Enter");
+  if (process.env.VERITAS_TEST_NATIVE) {
+    await page.locator(".cloud-preview[open] pre").filter({hasText: "Review this project"}).waitFor();
+    assert.equal(request, undefined);
+    await page.press("[name=text]", "Enter");
+  }
   await page.waitForSelector(".turn:nth-child(2)");
   assert.match(request.messages[0].content, /CSV export/);
   assert.match(await page.innerText(".chat-log"), /<b>Review complete/);
@@ -969,7 +977,9 @@ test("Task preview matches the provider request and rejects changes to reviewed 
   const preview = page.locator(".cloud-preview pre");
   await preview.filter({hasText:"Check dates 0"}).waitFor();
   const before = await preview.innerText();
-  assert.match(before, /Provider instructions\nCheck dates 0/);
+  assert.match(before, process.env.VERITAS_TEST_NATIVE
+    ? /Provider instructions\nThis request sends the reviewed context to a model on this host\.\n\nCheck dates 0/
+    : /Provider instructions\nCheck dates 0/);
   assert.match(before, /Check pricing/);
   assert.match(before, /withheld/);
   assert.doesNotMatch(before, /Unrelated|Users|fixture|Private notes|"role"/);

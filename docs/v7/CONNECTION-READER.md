@@ -1,6 +1,6 @@
 # Read change records from a shared workspace
 
-Version 1 lets a client read changes without editing tasks. Offline personal boards do not offer this interface. Choose how to connect.
+Version 1 lets a client read changes without editing tasks. Offline personal boards do not offer this interface. Choose how to connect. The JavaScript client examples use Node. The [native connection guide](../../crates/veritas-api/src/task/connections/README.md) describes the Rust host and paired checks. The standalone tests below exercise the reference implementation unless you explicitly select a native fixture.
 
 - **Inside a trusted process**, use `openReader` from `standalone/connection-reader.js`. Keep the signed-in member’s session in the host. Give client code only `reader.read`.
 - **In a separate local process**, ask the owner for a temporary reader code. The client sends the code with each read. Keep the owner’s session on the host.
@@ -21,7 +21,7 @@ Send GET /api/connections/capabilities with the existing authenticated transport
 {"version":1,"workspace":"example","direction":"read","caller":["changes.read"],"subscriber":[],"worker":[],"reviewer":[],"changes":{"path":"/api/changes","maxPage":200}}
 ```
 
-Only callers can read changes. Empty lists grant no capabilities. Check version and operation before every page. For discovery and temporary reader codes, version 0, an unknown version or a missing version returns HTTP 406 with `{"error":"Use connection version 1."}`. An existing signed-in client can still use `/api/changes` without the version header. Keep that client on its existing interface until it can discover version 1. Never infer additional rights from a new version.
+The `caller` list names the read operation. A separate reader uses its own reader code. It needs no task Caller grant. Empty lists grant no capabilities. Check version and operation before every page. For discovery and temporary reader codes, version 0, an unknown version or a missing version returns HTTP 406 with `{"error":"Use connection version 1."}`. An existing signed-in client can still use `/api/changes` without the version header. Keep that client on its existing interface until it can discover version 1. Never infer additional rights from a new version.
 
 ## Read a page and resume
 
@@ -39,7 +39,7 @@ Stop on 401 or 403. Reconnect only after the owner restores access. A 410 means 
 
 Call `reader.disconnect()` to stop current and future reads through that reader. If you issued a temporary code, revoke it separately. Signing out revokes the session. The legacy tracker adapter reads audit history. The GitHub adapter reads sync status. Both use an existing service instance. Neither starts a second synchronization loop. Use `legacyReader(service, "tracker")` for the existing `listAudits()` method or `legacyReader(service, "github")` for `getSyncState()`. Each reader shares an in-flight call and gives each caller its own copy. Disconnecting drops pending replies and stops future reads through that reader. It leaves the service running. These local adapters do not establish live compatibility.
 
-From standalone run `node --test test/connection.test.js test/history.test.js` to exercise the local server and independent client.
+For the Node reference, run `node --test test/connection.test.js test/history.test.js` in `standalone` to exercise the local server and independent client.
 
 ## Keep a local checkpoint
 
@@ -83,6 +83,8 @@ If the rotation reply is lost, disconnect the grant by ID. Obtain fresh permissi
 
 Run `node --test test/connection.test.js` in `standalone`. The example starts a disposable local workspace. It reads one page, closes the client database and resumes with a new connection. It also checks permission loss, expired cursors and retry limits.
 
+To run the example above on both hosts, follow [Verify a change reader](../../crates/veritas-api/src/task/connections/README.md#verify-a-change-reader). The check interrupts the database write, reopens the database and resumes from the last saved page.
+
 The `importPage` example applies an identical event once. If two copies of a sequence number disagree within a page, the sequence skips a number or a task revision goes backwards, the reader stops. The previous checkpoint stays in place. Check the source before retrying. Never edit the cursor to skip the failed page.
 
 ## Review a local task request
@@ -95,4 +97,4 @@ A [task connection](CONNECTION-CALLER.md) can propose a new task, an edit or a s
 
 From standalone, run `node --test test/connection-host.test.js` for a complete local HTTP example with fictional data. The owner posts to `/api/connections/owner`. Create starts paused and returns a temporary code once. Resume the grant explicitly. The caller posts to `/api/connections/caller` with the local Origin, JSON content type and X-Veritas-Caller. Send the workspace ID, version 1 and a command. Discover reports the current revision and permitted fields. Submit returns a receipt. For `status`, send the receipt ID in `job`. For `history`, omit `before` on the first page. On later pages, set `before` to the previous page’s last sequence number. Reuse the same request key and unchanged fields after a lost reply.
 
-Codes expire within 15 minutes. Restart or sign-out ends access. Rotation requires the owner to resume the connection. Local requests and receipts live in connection-runs.sqlite beside the board database. Operator backups include request data and receipts. Restores pause active grants and flag running requests as uncertain. Check the workspace receipt before you resume. A board export alone leaves out this history.
+Codes expire within 15 minutes. Restart or sign-out ends access. Rotation requires the owner to resume the connection. The Rust preview stores local jobs and grants in `veritas-rust.sqlite` with the board. The Node reference uses `connection-runs.sqlite` beside the board database. Use the [backup procedure for your server](../MIGRATION.md#5-acceptance-and-handoff). Operator backups include request data and receipts. Restores pause active grants and flag running requests as uncertain. Check the workspace receipt before you resume. A board export alone leaves out this history.

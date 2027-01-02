@@ -32,6 +32,8 @@ export async function evidence() {
   ];
   const hashes = {};
   for (const file of files) hashes[file] = digest(await readFile(file));
+  if (process.env.VERITAS_TEST_NATIVE)
+    hashes.nativeExecutable = digest(await readFile(process.env.VERITAS_TEST_NATIVE));
   return hashes;
 }
 

@@ -12,7 +12,7 @@ const responsibilities = {
     "Manage access, member recovery and invitations, and edit all projects.",
   admin: "Manage invitations and edit all projects.",
   member: "Edit shared work, discuss tasks and review work.",
-  reviewer: "Comment, use board chat and decide reviews assigned to you.",
+  reviewer: "Comment, use team chat and decide reviews assigned to you.",
   viewer: "Read shared work and manage your own preferences.",
 };
 function confirmAccess(i, next) {
@@ -30,7 +30,7 @@ function confirmAccess(i, next) {
   panel.onclose = () => {
     panel.remove();
     if (document.activeElement === document.body)
-      $(".bell")?.focus({ preventScroll: true });
+      inboxTrigger()?.focus({ preventScroll: true });
   };
   const [confirm, cancel] = panel.querySelectorAll("button");
   cancel.onclick = () => panel.close();
@@ -55,13 +55,7 @@ function roleGuide() {
     .map(([role, text]) => `<p><b>${roleLabels[role]}</b> · ${text}</p>`)
     .join("")}</details>`;
 }
-function peoplePage(includePolicy = false) {
-  if (session.personal)
-    return (
-      '<div class="stack"><h2>Personal board</h2><p>Only this browser profile has this board. Open a team workspace to collaborate.</p>' +
-      btn("workspaces", "Switch workspace", "", "border") +
-      "</div>"
-    );
+function peoplePage() {
   const owner = me === 0,
     manage = owner || db.accounts[me].role === "admin";
   return `<div class="stack"><div class="bar"><h2>Local members</h2>${manage ? btn("invite", "Add member", "UserPlus", "border") : ""}</div>
@@ -81,7 +75,7 @@ function peoplePage(includePolicy = false) {
    )
    .join("")}
  ${db.accounts.length > 1 ? roleGuide() : ""}
- ${includePolicy || db.accounts.length > 1 || session.agentTokens?.length ? "<vk-policy></vk-policy>" : ""}
+ <vk-policy></vk-policy>
  ${
    manage
      ? `<div class="bar sectionhead"><h2>Invitations</h2>${btn("invite", "New invitation", "UserPlus", "border")}</div>${
@@ -96,7 +90,7 @@ function peoplePage(includePolicy = false) {
                  ? "Revoke and issue a verified invitation"
                  : "Pending · expires " +
                    esc(new Date(x.expires).toLocaleString());
-             return `<div class="wrap"><span class="grow">${esc(x.label)}${recipient}<br><small>${state}</small></span>${x.accepted ? "" : (x.username ? btn("resendInvite:" + x.id, "Replace code", "", "border") : "") + btn("revoke:" + x.id, "Revoke", "", "danger")}</div>`;
+             return `<div class="wrap"><span class="grow">${esc(x.label)}${recipient}<br><small>${state}</small></span>${x.accepted ? "" : (x.username ? btn("resendInvite:" + x.id, "Replace link", "", "border") : "") + btn("revoke:" + x.id, "Revoke", "", "danger")}</div>`;
            })
            .join("") || '<p class="muted">No pending invitations.</p>'
        }`
@@ -109,7 +103,7 @@ class WorkspaceChatModels extends HTMLElement {
     if (!settings) return;
     this.innerHTML = `<form class="section stack" aria-label="Workspace models">
       <h2>Workspace models</h2>
-      <p>Choose which models members can use in Chat. Approved models share a limit of ${settings.monthlyLimit} requests per month.</p>
+      <p>Choose which models members can use in Ask AI. Approved models share a limit of ${settings.monthlyLimit} requests per month.</p>
       <div class="stack" role="group" aria-label="Approved models">${settings.models.map(({ model, approved }) =>
         `<label class="check"><input type="checkbox" name="model" value="${esc(model)}" ${approved ? "checked" : ""}>${esc(model)}</label>`).join("")}</div>
       <div class="wrap"><button type="submit" class="border">Save model access</button><span role="status"></span></div>
@@ -144,11 +138,12 @@ customElements.define("vk-workspace-chat-models", WorkspaceChatModels);
 function accessSettings() {
   if (session.personal)
     return (
-      '<div class="stack"><h2>Personal board</h2><p>This board is stored in this browser profile without a password. Clearing site data will erase it. Switching workspaces keeps your board here.</p><p role="status" id="offline-status">' +
+      '<div class="stack"><h2>Personal board</h2><p>' +
+      boardSafety.place() +
+      ' It has no password. Switching workspaces keeps it here.</p><p role="status" id="offline-status">' +
       offlineStatus +
       '</p><div class="wrap">' +
       btn("workspaces", "Switch workspace", "", "border") +
-      btn("export", "Download my copy", "FileText", "border") +
       "</div></div>"
     );
   const user = db.accounts[me];
@@ -160,6 +155,34 @@ function accessSettings() {
  <h2 class="sectionhead">Sign-in and recovery</h2><p>Each team member signs in with a username and password.</p>
  ${btn("password", "Change password", "", "border")}<details><summary>Forgot your password?</summary><p>Sign out, select Forgot password and use your single-use recovery key. Resetting signs you out on every device and replaces your old key. Save the new key offline.</p><p>Lost your key? Ask the owner for a reset. The server operator can reset the owner’s access locally. Recovery does not use email.</p></details>
  <h2 class="sectionhead">Tailscale</h2>${session.local && me === 0 ? `<div class="row">${btn("network", "Check Tailscale", "Laptop", "border")}</div><p role="status" id="network-status">Check the host and its private Serve route.</p>` : "<p>Connect to your team's tailnet and open the HTTPS address supplied by the owner.</p>"}</div>`;
+}
+function showInvitation(code, username) {
+  const address = location.origin;
+  const link = address + "/#" + new URLSearchParams({ join: code, ...(username ? { user: username } : {}) });
+  const here = /^(localhost|127(\.\d+){3}|\[::1\]|.*\.localhost)$/.test(location.hostname);
+  show(
+    "Invitation link",
+    `<p>Send this link privately to one person. It opens the join page with the code filled in. It works once and expires in 24 hours. A replacement stops earlier links.</p>
+    <p>${username ? `For @${esc(username)} · ` : ""}Opens ${esc(address)}</p>
+    ${here ? '<p role="note" class="invite-warning">This address only works on this computer. To invite someone on another device, open VERITAS at your team’s private address and create the invitation there.</p>' : "<p>They must be on your team’s private network first.</p>"}
+    <label class="field">Invitation link<input name="link" readonly></label>
+    <p>Joining in the Mac app? Connect to the team, choose <b>Join workspace</b> and enter this code.</p><code class="note" style="user-select:all;overflow-wrap:anywhere">${esc(code)}</code>
+    <div class="wrap"><button type="button" class="primary" data-copy="link">Copy link</button><button type="button" class="border" data-copy="code">Copy code</button>${btn("close", "Done")}</div><p role="status" data-copied></p>`,
+  );
+  const root = app.querySelector(".screen");
+  const field = root.querySelector("[name=link]");
+  field.value = link;
+  field.onfocus = () => field.select();
+  const status = root.querySelector("[data-copied]");
+  root.querySelector("[data-copy=link]").onclick = () => copyField(field, status, "Link");
+  root.querySelector("[data-copy=code]").onclick = () => {
+    const shown = root.querySelector("code");
+    return copyField({
+      value: code,
+      focus() {},
+      select: () => getSelection().selectAllChildren(shown),
+    }, status, "Code");
+  };
 }
 async function teamAction(action, data) {
   try {
@@ -194,10 +217,30 @@ async function teamAction(action, data) {
     // must never hide it or prompt a second invitation or password reset.
     if (result.code) {
       screens.length = 0;
-      show(
-        action === "invite" ? "Invitation code" : "Recovery key",
-        `<p>Share this single-use code privately. ${action === "invite" ? "It expires in 24 hours. Choose Join workspace at sign-in. Replacing a code invalidates the previous one." : "The previous sessions and key have been revoked. Choose Forgot password at sign-in."}</p><code class="note" style="user-select:all;overflow-wrap:anywhere">${esc(result.code)}</code>${btn("close", "Done", "", "primary")}`,
-      );
+      if (action === "invite") {
+        gettingStarted.finished("invite");
+        showInvitation(result.code, data.username ?? db.invites.find((x) => x.id === data.resend)?.username);
+        screens.at(-1).refreshMembers = true;
+        return;
+      }
+      const account = db.accounts.find((x) => x.id === data.id);
+      show("Recovery key", '<div class="stack" data-save-key></div>');
+      const root = app.querySelector("[data-save-key]");
+      let removed;
+      const forget = saveKeyPage(root, {
+        key: result.code,
+        username: account.username,
+        intro: `<p>Give this key privately to @${esc(account.username)}. They choose Forgot password at sign-in and enter it. Their earlier key no longer works, and they were signed out. It is shown once.</p>`,
+        finish: "Done",
+        done: returnFromScreen,
+      });
+      // Leaving this page any other way ends it too.
+      removed = new MutationObserver(() => {
+        if (root.isConnected) return;
+        removed.disconnect();
+        forget();
+      });
+      removed.observe(app, { childList: true, subtree: true });
       screens.at(-1).refreshMembers = true;
       return;
     }
@@ -277,23 +320,61 @@ function workspaceChoices(picker) {
 }
 
 function mentionControl() {
-  if (!teamBoard() || viewer()) return "";
+  const agents = viewer() ? [] : taskAgents(task()).filter((a) => a.handle);
+  if ((!teamBoard() && !agents.length) || viewer()) return "";
   const people = db.accounts.filter(
     (a, i) => i !== me && a.username && assignments.eligible(a, "watchers"),
   );
-  if (!people.length) return "";
-  return `<select class="mention" aria-label="Mention a teammate" data-change="mention"><option value="">@ Mention</option>${people.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} · @${esc(a.username)}</option>`).join("")}</select>`;
+  if (!people.length && !agents.length) return "";
+  return `<select class="mention" aria-label="Mention a teammate" data-change="mention"><option value="">@ Mention</option>${people.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} · @${esc(a.username)}</option>`).join("")}${agents.map((a) => `<option value="${a.id}">${esc(a.name)} · @${esc(a.handle)}</option>`).join("")}</select>`;
+}
+/** Agents that can work in this task's project now. */
+function taskAgents(t) {
+  return t ? (session.agents ?? []).filter((a) => a.projects.includes(t.p)) : [];
+}
+/** Asking an agent for help never makes it the owner or reviewer. */
+function agentControl(t) {
+  if (session.personal || !session.agents) return "";
+  const kinds = { work: "Work on this", review: "Review this" };
+  const asked = session.agents.flatMap((a) =>
+    a.tasks.filter((x) => x.task === t.id).map((x) => ({ ...x, agent: a })));
+  const options = (kind) => taskAgents(t)
+    .filter((a) => !a.tasks.some((x) => x.task === t.id && x.kind === kind))
+    .map((a) => `<option value="${kind}:${a.id}">${esc(a.name)}</option>`).join("");
+  const choices = t.s === 3 ? "" : Object.entries(kinds)
+    .map(([kind, label]) => [label, options(kind)])
+    .filter(([, list]) => list)
+    .map(([label, list]) => `<optgroup label="${label}">${list}</optgroup>`).join("");
+  if (!asked.length && !choices) return "";
+  return `<div class="prop">Agents${choices ? `<select data-change="askAgent" aria-label="Ask an agent"><option value="">Ask an agent</option>${choices}</select>` : ""}</div>${asked.map(({ agent, kind }) => `<div class="wrap" data-asked="${agent.id}"><span class="grow">${esc(agent.name)} <small>${kind === "work" ? "Working on this" : "Asked to review"}</small></span>${ib(`releaseAgent:${kind}:${agent.id}`, `Stop asking ${esc(agent.name)}`, "X")}</div>`).join("")}`;
+}
+async function askAgent(action, kind, agent, control) {
+  if (saving || queued) return toast("Wait for changes to save.");
+  const t = task();
+  control.disabled = true;
+  try {
+    await api("agents", { action, agent, kind, task: t.id });
+    control.blur();
+    // An open Chat keeps its draft while this panel updates.
+    await syncWorkspace({ savedControl: control });
+    toast(action === "assign" ? "Agent notified" : "Request removed");
+  } catch (e) {
+    control.disabled = false;
+    if (control.matches("select")) control.value = "";
+    if (!ending) toast(e.message);
+  }
 }
 function insertMention(select) {
+  const agent = taskAgents(task()).find((a) => a.id === select.value);
   const person = db.accounts.find((a) => a.id === select.value);
   select.value = "";
-  if (!person || viewer() || !assignments.eligible(person, "watchers")) return;
+  if (viewer() || (!agent && (!person || !assignments.eligible(person, "watchers")))) return;
   const input = select
     .closest("section")
     .querySelector("[data-form=comment] input");
   const prefix = input.value.slice(0, input.selectionStart);
   input.setRangeText(
-    (prefix && !/\s$/.test(prefix) ? " " : "") + "@" + person.username + " ",
+    (prefix && !/\s$/.test(prefix) ? " " : "") + "@" + (agent?.handle ?? person.username) + " ",
     input.selectionStart,
     input.selectionEnd,
     "end",
@@ -339,7 +420,7 @@ function notificationRows(tasks, read = false, snoozed=false) {
         '<div class="alert-row">' +
         btn(
           "notice:" + t.id,
-          `<span class="grow"><b>${esc(t.title)}</b><small>${esc(reason)}${actor ? " · " + esc(actor.name) : ""}</small><small>VK-${t.id} · ${esc(db.projects[t.p])}</small></span>`,
+          `<span class="grow"><b>${esc(t.title)}</b><small>${esc(reason)}${notice?.agent ? " · " + esc(notice.agent) : actor ? " · " + esc(actor.name) : ""}</small><small>VK-${t.id} · ${esc(db.projects[t.p])}</small></span>`,
           "",
           "item task-alert",
         ) +
@@ -355,11 +436,14 @@ function notificationRows(tasks, read = false, snoozed=false) {
     .join("");
 }
 let notificationOrigin;
+function inboxTrigger() {
+  return compactScreen.matches ? $(".bell") : $('aside [data-a="go:inbox"]');
+}
 function inboxButton() {
   if (!teamBoard()) return "";
   const count = unread().length;
   return (
-    '<button class="icon bell" data-a="bell" aria-haspopup="dialog" aria-label="Inbox, ' +
+    '<button class="icon bell mobile" data-a="bell" aria-haspopup="dialog" aria-label="Inbox, ' +
     count +
     ' unread" title="Inbox">' +
     I("Bell") +
@@ -402,7 +486,7 @@ function showInbox() {
   panel.onclose = () => {
     panel.remove();
     if (document.activeElement === document.body)
-      $(".bell")?.focus({ preventScroll: true });
+      inboxTrigger()?.focus({ preventScroll: true });
   };
   document.body.append(panel);
   openReview(panel);
@@ -491,7 +575,7 @@ function returnFromNotice() {
     return action("back");
   ({ id, taskSection, drawerExpanded, props } = prior);
   render();
-  $(".bell")?.focus({ preventScroll: true });
+  inboxTrigger()?.focus({ preventScroll: true });
   scrollTo(0, prior.scroll);
 }
 
@@ -772,7 +856,7 @@ customElements.define("vk-callers", class extends HTMLElement {
     this.sameScope=()=>localProviderOwner() && initial===scope();
     this.innerHTML = `<section class="stack">
       <h2 class="sectionhead">Local task requests</h2>
-      <p>Review task requests from local apps before they change your project.</p>
+      <p>Review requests from connected apps before they change your project.</p>
       <div class="wrap"><button type="button" class="border">View connections</button></div>
       <p role="status"></p><div class="stack" data-results></div></section>`;
     const workspace = session.workspace;
@@ -1216,39 +1300,43 @@ customElements.define("vk-callers", class extends HTMLElement {
       if (before) button(controls(parent),"Latest requests",()=>requests(parent,grantId,undefined,app));
       parent.querySelector("button")?.focus();
     }
-    function showCode(grant) {
+    async function showCode(grant) {
+      const {keyNote}=await import("./hosted-apps.js");
       if (!ready()) return;
+      const secretName=grant.hosted?"key":"code";
       list.replaceChildren();
       message.textContent = grant.testReceipt
         ? "Connection paused. Check that the app returns the test receipt before you resume."
-        : "Connection paused. Save the code now, then resume the connection.";
+        : "Connection paused. Save the "+secretName+" now, then resume the connection.";
       const box = document.createElement("section");
       box.className = "stack";
-      box.innerHTML = `<p>Give the code only to ${esc(grant.caller)}. It expires at ${esc(new Date(grant.expires).toLocaleTimeString())} or when you sign out or restart the server.</p>
+      box.innerHTML = `<p>${grant.hosted?esc(keyNote(grant)):`Give the code only to ${esc(grant.caller)}. It expires at ${esc(new Date(grant.expires).toLocaleTimeString())} or when you sign out or restart the server.`}</p>
+        ${grant.hosted?`<label class="field">Address<input readonly data-address value="https://${esc(grant.appsHost)}"></label><label class="field">Address for AI assistants (MCP)<input readonly data-address value="https://${esc(grant.appsHost)}/mcp"></label>`:""}
         <label class="field">Workspace ID<input readonly></label>
-        <label class="field">Connection code<input type="password" autocomplete="off" readonly></label>`;
+        <label class="field">Connection ${secretName}<input type="password" autocomplete="off" readonly></label>`;
       if (grant.testReceipt) {
         const receipt = document.createElement("p");
         receipt.textContent = "Test receipt · " + grant.testReceipt;
         box.append(receipt);
       }
-      const [id,secret]=box.querySelectorAll("input");
+      const [id,secret]=box.querySelectorAll("input:not([data-address])");
       id.value=workspace;
       secret.value=grant.code;
       list.append(box);
       const actions=controls(box);
-      button(actions,"Show code",async()=>{
+      button(actions,"Show "+secretName,async()=>{
         secret.type=secret.type==="password"?"text":"password";
-        actions.firstElementChild.textContent=secret.type==="password"?"Show code":"Hide code";
-        message.textContent="The code is available here only once.";
+        actions.firstElementChild.textContent=(secret.type==="password"?"Show ":"Hide ")+secretName;
+        message.textContent="The "+secretName+" is available here only once.";
         secret.select();
       },"");
       button(actions,"Done",()=>load());
       secret.focus();
     }
-    let demoRunner=false;
+    let demoRunner=false,appsHost;
     async function configure(subscriber=false, requested) {
       const {sourceEditor}=await import("./event-source.js");
+      const {hostedChoice,accessLength}=await import("./hosted-apps.js");
       if(!ready())return;
       const form=document.createElement("form");
       form.className="stack";
@@ -1261,6 +1349,15 @@ customElements.define("vk-callers", class extends HTMLElement {
         <label class="field">Request limit<input name="limit" type="number" required min="1" max="100" value="5"></label>
         <p data-access>Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.</p>
         <div class="wrap"><button class="primary" type="submit">Create connection</button></div>`;
+      const describeAccess=()=>{
+        const text=form.querySelector("[data-access]"),time=accessLength(form);
+        if(!text)return;
+        text.textContent=subscriber
+          ? "Once enabled, the app can read these events without asking again for up to "+time+" or until it reaches the notification limit. It cannot change tasks. Share the "+(form.elements.place?.value==="hosted"?"key":"code")+" only with this app."
+          : form.elements.action.value==="project.summary"
+          ? "The "+time+" start when you create the connection. Once you resume, the app can read counts without asking again."
+          : "Access lasts "+time+". You review each request. Only one change can run at a time. No paid calls.";
+      };
       const revision=session.revision;
       const choices=(db.sops||[]).map((s,i)=>({s,i})).filter(({s})=>s.version&&!s.agent&&!procedureProblem(s,db.actions,db.removedActions)&&!s.tools?.length&&!s.allowed?.length&&s.steps?.length&&!s.steps.some(recipeStep));
       if(choices.length&&!subscriber){
@@ -1305,9 +1402,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           const demo=action.value==="demo.record";
           const quorum=action.value==="quorum.request";
           const counts=action.value==="project.summary";
-          form.querySelector("[data-access]").textContent=counts
-            ? "The 15 minutes start when you create the connection. Once you resume, the app can read counts without asking again."
-            : "Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.";
+          describeAccess();
           const brief = action.value === "brief.review";
           const draft=brief || counts || quorum || demo || action.value==="guide.generate" || action.value==="prd.generate";
           hint.textContent=brief ? "You review each edition before sharing it with Brief checker. You start the worker separately. The app gets the names of missing fields." : counts?"Share open and completed task counts for this project. Backlog, deleted tasks, names and files stay private.":quorum?"The app proposes a question for an existing task. You must be its assigned reviewer to invite two people. The app cannot vote.":demo ? "The app chooses a sample scene, theme and task. You review each recording request. The video stays on the task." : action.value==="prd.generate"
@@ -1315,8 +1410,9 @@ customElements.define("vk-callers", class extends HTMLElement {
             : tutorialHint;
           hint.hidden=!draft;
           scope.disabled=scope.closest("label").hidden=draft;
-          mode.disabled=mode.closest("label").hidden=draft;
-          if(draft)mode.value="request";
+          const direct=draft || form.elements.place?.value==="hosted";
+          mode.disabled=mode.closest("label").hidden=direct;
+          if(direct)mode.value="request";
         });
       }
       const source=sourceEditor(form,session.revision);
@@ -1338,7 +1434,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(action==="task.update") fields.push("task");
         const selected=action==="workflow.start"?choices.find(c=>String(c.i)===form.elements.workflow.value):null;
         const pin=selected?{workflow:selected.i,workflowName:selected.s.name,workflowVersion:selected.s.version,revision}:{};
-        run(async()=>showCode(await call("create",{...pin,policy:{caller,project,action,fields,executor:executor||undefined,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:brief?300000:demo?120000:15000,maxCents:0,expires:Date.now()+900000,approval:action!=="project.summary"}})));
+        run(async()=>showCode(await call("create",{...pin,policy:placed({caller,project,action,fields,executor:executor||undefined,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:brief?300000:demo?120000:15000,maxCents:0,expires:Date.now()+900000,approval:action!=="project.summary"})})));
       };
       if(subscriber){
         const {subscribe}=await import("./subscriptions.js");
@@ -1347,8 +1443,10 @@ customElements.define("vk-callers", class extends HTMLElement {
         form.querySelector("[data-mapping]").remove();
         form.querySelector("p").remove();
         form.elements.limit.parentElement.firstChild.textContent="Notification limit";
-        subscribe(form,data=>run(async()=>showCode(await call("create",data))));
+        subscribe(form,data=>run(async()=>showCode(await call("create",{...data,policy:placed(data.policy)}))));
       }
+      const placed=hostedChoice(form,appsHost,describeAccess);
+      describeAccess();
       if(requested){
         form.elements.caller.value=requested.name;
         if(!subscriber){
@@ -1359,7 +1457,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           action.dispatchEvent(new Event("change"));
         }
       }
-      message.textContent=subscriber?"Receive notifications":"Connect a local app";
+      message.textContent=subscriber?"Receive notifications":appsHost===undefined?"Connect a local app":"Connect an app";
       list.replaceChildren(form);
       form.elements.caller.focus();
     }
@@ -1390,7 +1488,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           const heading=document.createElement("h3");
           const description=document.createElement("p");
           heading.textContent=entry.caller+" · "+(db.projects[Number(entry.project)]||"Project unavailable");
-          description.textContent=({"brief.review":"Check a brief","task.update":"Update task","task.create":"Create task","guide.generate":"Generate a tutorial","prd.generate":"Draft product requirements","demo.record":"Record a demo","quorum.request":"Request a quorum review","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+new Date(entry.expires).toLocaleTimeString();
+          description.textContent=({"brief.review":"Check a brief","task.update":"Update task","task.create":"Create task","guide.generate":"Generate a tutorial","prd.generate":"Draft product requirements","demo.record":"Record a demo","quorum.request":"Request a quorum review","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+(entry.expires-Date.now()>86400000?new Date(entry.expires).toLocaleString():new Date(entry.expires).toLocaleTimeString());
           row.append(heading,description);
           button(controls(row),"Review request",()=>review(row,entry.grantId,entry.id));
           list.append(row);
@@ -1399,12 +1497,13 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(before)button(controls(list),"Latest requests",()=>load());
         return;
       }
-      const {entries, paused, next, demoRunner:enabled} = await call("list",{before});
+      const {entries, paused, next, demoRunner:enabled, appsHost:address} = await call("list",{before});
       if (!ready()) return;
       demoRunner=enabled===true;
+      appsHost=address;
       refresh.textContent = "Refresh connections";
       list.replaceChildren();
-      message.textContent = paused ? "All task requests are paused." : entries.length ? "Local connections" : "No apps connected.";
+      message.textContent = paused ? "All task requests are paused." : entries.length ? entries.some(app=>app.hosted) ? "Connected apps" : "Local connections" : "No apps connected.";
       const change = async (command, grantId) => {
         await call(command,{grantId});
         await load(before);
@@ -1451,6 +1550,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":blocked?"blocked":state)}</h3>
           ${blocked && unavailable ? "<p>Demo recording is unavailable on this host.</p>" : blocked && removedAction ? "<p>The Library action changed or was removed. Connect its current edition. Earlier requests are still available.</p>" : blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${esc(usage)} · ${app.active} in progress or uncertain</p>
+          ${app.hosted ? `<p>${app.keyEnded && !expired && state!=="revoked" ? "The key no longer works. Your password changed or this workspace was restored. Replace the key to reconnect the app." : appsHost ? "Hosted app · https://"+esc(appsHost) : "Hosted app · Its address is off, so the app can't connect."}</p>` : ""}
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
           <small>${app.action==="review.read"?"Read-only review":worker?(libraryAction?esc(libraryAction.name):"Find open items"):app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="brief.review"?"Check a brief":app.action==="project.summary"?"Read task counts without further approval":app.action==="demo.record"?"Record a demo":app.action==="quorum.request"?"Request a quorum review":app.action==="prd.generate"?"Draft product requirements":app.action==="guide.generate"?"Generate a tutorial":app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
           ${worker || app.subscription ? "" : "<small>App access only · No verified individual sender</small>"}`;
@@ -1462,7 +1562,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         const actions=controls(item);
         const detail=document.createElement("div");
         detail.className="stack";
-        if (app.subscription && state === "active" && !expired && !paused) {
+        if (app.subscription && !app.hosted && state === "active" && !expired && !paused) {
           if (app.confirmed) {
             const status = document.createElement("small");
             status.textContent = "Receiving app verified";
@@ -1491,12 +1591,17 @@ customElements.define("vk-callers", class extends HTMLElement {
           button(actions,"Check a list",()=>checklist(detail,app));
         if(state!=="revoked" && !expired) {
           if(!paused && !blocked) button(actions,state==="paused"?"Resume connection":"Pause connection",()=>change(state==="paused"?"resume":"pause",grantId));
-          if(!worker && app.action!=="review.read" && !blocked)button(actions,"Replace code",async()=>{
-            message.textContent="Replacing the code pauses requests and invalidates the previous code.";
+          if(!worker && app.action!=="review.read" && !blocked)button(actions,app.hosted?"Replace key":"Replace code",async()=>{
+            message.textContent=app.hosted?"Replacing the key pauses requests and invalidates the previous key.":"Replacing the code pauses requests and invalidates the previous code.";
             detail.replaceChildren();
             const row=controls(detail);
             button(row,"Pause and replace",async()=>showCode(await call("rotate",{grantId})));
             button(row,"Cancel",()=>load(before),"");
+          },"");
+          if(app.hosted && appsHost)button(actions,"Download connector",async()=>{
+            const {saveConnector}=await import("./hosted-apps.js");
+            saveConnector(await call("connector",{grantId}),app.caller);
+            message.textContent="Import this file into the service, then enter the connection key there. The file doesn't contain the key.";
           },"");
           button(actions,"Revoke access",()=>change("revoke",grantId),"");
         }

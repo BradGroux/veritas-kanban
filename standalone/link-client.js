@@ -69,7 +69,10 @@ const session = z.strictObject({
   cookie: z.string().regex(/^vk7(?:_[a-f0-9-]{36})?=[a-zA-Z0-9_-]{43}$/),
   actor: z.uuid(),
   workspace: z.uuid(),
-});
+}).refine(({ cookie, workspace }) => {
+  const name = cookie.split("=", 1)[0];
+  return name === "vk7" || name === "vk7_" + workspace;
+}, "Invalid workspace session.");
 export async function request(path, body, auth, token) {
   const headers = { origin, "content-type": "application/json" };
   if (path === "connections/capabilities") headers["x-veritas-connection-version"] = "1";

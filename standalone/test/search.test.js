@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { credentials, signup, start, synced, watchPage } from "./support.js";
+import { saveKey, credentials, signup, start, synced, watchPage } from "./support.js";
 
 async function setup(t, personal) {
   const host = await start();
@@ -99,7 +99,7 @@ for (const personal of [true, false])
       await page.keyboard.press("ArrowUp");
       assert(await query.evaluate((el) => el === document.activeElement));
       await query.fill("core appearance");
-      await page.waitForSelector('#hits [data-a="directory:general"]');
+      await page.waitForSelector('#hits [data-a="directory:profile"]');
       await query.press("Escape");
       if (!personal) {
         await page.click('[data-a="search"]');
@@ -146,7 +146,8 @@ for (const personal of [true, false])
       await page.keyboard.press("Escape");
       await find("ranking");
       for (const [command, aliases] of [
-        ["go:chat", ["Board Chat", "Go to Board Chat"]],
+        ["go:chat", [personal ? "Ask AI" : "Team chat", "Board Chat", "Go to Board Chat"]],
+        ...(personal ? [] : [["askAI", ["Ask AI", "private chat"]]]),
         ["go:squad", ["Squad Chat", "Go to Squad Chat"]],
         ["go:mine", ["Go to Home"]],
         ["go:project", ["Go to Projects"]],
@@ -166,7 +167,7 @@ for (const personal of [true, false])
         ["go:library", ["repeatable", "task", "apply template", "task template", "templates", "Go to Templates"]],
         ["go:reports", ["reports overview", "Go to Reports overview"]],
         ["go:settings", ["open settings", "preferences", "config", "Go to Settings"]],
-        ["directory:security", ["logs", "diagnostics", "health check", "Open Logs and Diagnostics"]],
+        ["directory:diagnostics", ["logs", "diagnostics", "health check", "Open Logs and Diagnostics"]],
       ]) {
         for (const alias of aliases) {
           await query.fill(alias);
@@ -242,7 +243,7 @@ test("A role change while selecting New task invalidates the pending command", a
   }))
     await user.fill("[name=" + key + "]", value);
   await user.click(".gate .primary");
-  await user.click("text=I saved my key");
+  await saveKey(user);
   await user.waitForSelector("header");
   await synced(user);
   const id = await user.evaluate(() => session.accounts[me].id);

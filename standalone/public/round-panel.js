@@ -168,7 +168,7 @@ function advisory(r) {
   if(!r.adviceEdition)return saved;
   return saved+details('Get advice manually',`
     <p>Only share material you have permission to send. A separate assistant may charge for use. Pasted advice stays private and never counts as a vote.</p>
-    <p>Meta Muse and Grok Bot have no verified way to collect invitations and return signed-in replies here. Check the source and version before using their advice.</p>
+    <p>Only reviewers you invite can send their own reply. Check the source and version before using pasted advice.</p>
     <label class="check"><input type="checkbox" data-include-result><span>Include the work product</span></label>
     <label class="field">Copy for review<textarea data-manual-copy readonly rows="6">${esc(manualCopy(r))}</textarea></label>
     <form class="stack">${field('source','Assistant and version','','text')}${field('body','Returned advice')}

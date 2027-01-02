@@ -26,7 +26,7 @@ export function subscribe(form, save) {
     checks(types, 'events') +
     '<h3>Optional fields</h3>' +
     checks(labels, 'fields') +
-    '<p>Once enabled, the app can read these events without asking again for up to 15 minutes or until it reaches the notification limit. It cannot change tasks. Share the code only with this app.</p><p role="alert"></p>';
+    '<p data-access></p><p role="alert"></p>';
   form.querySelector('[name=project]').closest('label').after(area);
   form.onsubmit = (e) => {
     e.preventDefault();

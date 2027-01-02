@@ -32,9 +32,9 @@ extension Workspace {
             let query = "mode=\(mode)" + (tab.isEmpty ? "" : "&tab=\(tab)")
             let hidden = preset == "board-only" && ["Run", "Git"].contains(section)
             let expected = hidden ? "Overview" : section
-            // Keep the last fragment until dispatch. Repeated history.replaceState
-            // calls in a tight loop hit WebKit’s history mutation limit.
-            _ = try await web.evaluateJavaScript("go('project', 0, 0, true)")
+            // Keep the last fragment until dispatch. Writing an address for every
+            // screen in a tight loop hits WebKit’s history mutation limit.
+            _ = try await web.evaluateJavaScript("addressQueued = true; go('project')")
             guard let url = URL(string: "veritas://task/VK-\(id)?\(query)"),
               await dispatch(url)
             else { print("Dispatch failed", preset, query); exit(11) }

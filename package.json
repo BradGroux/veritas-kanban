@@ -19,7 +19,7 @@
     "check:gitleaks": "node scripts/check-gitleaks.mjs",
     "check:pnpm-settings": "node scripts/check-pnpm-settings.mjs",
     "check:public-docs": "node --test scripts/check-operator-doc-contracts.test.mjs && node scripts/check-public-docs.mjs",
-    "check:security-artifacts": "node scripts/check-security-artifacts.mjs",
+    "check:security-artifacts": "node --test scripts/check-security-artifacts.test.mjs && node scripts/check-security-artifacts.mjs",
     "check:tracked-ignore": "node --test scripts/check-tracked-ignore.test.mjs && node scripts/check-tracked-ignore.mjs",
     "test:release-format": "node --test scripts/validate-release-format.test.mjs",
     "test:release-native": "node --test scripts/validate-release-native.test.mjs scripts/native-ui/contract.test.mjs scripts/docs-media/verify.test.mjs scripts/docs-media/record.test.mjs scripts/docs-media/finalize.test.mjs scripts/docs-media/publication.test.mjs scripts/docs-media/restore-candidate.test.mjs",

@@ -1,0 +1,3406 @@
+[
+  {
+    "source": "issue:1902",
+    "surface": "http",
+    "scenario": "workspace-invitation",
+    "events": [
+      {
+        "step": "anonymous-save",
+        "status": 401,
+        "error": "Sign in again."
+      },
+      {
+        "step": "foreign-origin-setup",
+        "status": 403,
+        "error": "Unrecognized origin."
+      },
+      {
+        "step": "setup-owner",
+        "status": 200,
+        "issuedSession": true,
+        "issuedRecovery": true
+      },
+      {
+        "step": "repeat-setup",
+        "status": 409,
+        "error": "This workspace already has an owner."
+      },
+      {
+        "step": "invite-member",
+        "status": 200
+      },
+      {
+        "step": "join-member",
+        "status": 200,
+        "issuedSession": true,
+        "distinctActor": true
+      },
+      {
+        "step": "reuse-invitation",
+        "status": 403,
+        "error": "Invalid or expired invitation."
+      }
+    ]
+  },
+  {
+    "source": "issue:1908",
+    "surface": "http",
+    "scenario": "independent-clients-revision-conflict",
+    "events": [
+      {
+        "step": "create-task",
+        "status": 200,
+        "revision": 3,
+        "version": 1
+      },
+      {
+        "step": "owner-edits-title",
+        "status": 200,
+        "revision": 4,
+        "version": 2
+      },
+      {
+        "step": "reject-stale-save",
+        "status": 409,
+        "error": "A newer version is available. Reload before editing again."
+      },
+      {
+        "step": "read-latest-values",
+        "status": 200,
+        "revision": 4,
+        "title": "Owner title",
+        "desc": "Initial description"
+      },
+      {
+        "step": "retry-current-revision",
+        "status": 200,
+        "revision": 5,
+        "version": 1
+      },
+      {
+        "step": "read-competing-edits",
+        "status": 200,
+        "revision": 5,
+        "title": "Owner title",
+        "desc": "Member draft"
+      }
+    ]
+  },
+  {
+    "source": "issue:1891",
+    "surface": "storage",
+    "scenario": "durable-board-receipt-and-history",
+    "events": [
+      {
+        "step": "identical-write-retry",
+        "status": 200,
+        "revision": 4,
+        "version": 2,
+        "sameReceipt": true
+      },
+      {
+        "step": "different-write-same-key",
+        "status": 409,
+        "error": "This request ID has been used."
+      },
+      {
+        "step": "interrupt-host",
+        "status": "SIGKILL"
+      },
+      {
+        "step": "retry-after-restart",
+        "status": 200,
+        "revision": 4,
+        "version": 2,
+        "sameReceipt": true
+      },
+      {
+        "step": "read-one-history-row-per-commit",
+        "status": 200,
+        "rows": [
+          {
+            "seq": 3,
+            "revision": 5,
+            "task": 1,
+            "created": false,
+            "delta": {
+              "desc": [
+                "Initial description",
+                "Member draft"
+              ]
+            },
+            "origin": "human",
+            "author": "reference-editor"
+          },
+          {
+            "seq": 2,
+            "revision": 4,
+            "task": 1,
+            "created": false,
+            "delta": {
+              "title": [
+                "Reference title",
+                "Owner title"
+              ]
+            },
+            "origin": "human",
+            "author": "reference-owner"
+          },
+          {
+            "seq": 1,
+            "revision": 3,
+            "task": 1,
+            "created": true,
+            "delta": {
+              "priority": [
+                null,
+                2
+              ],
+              "title": [
+                null,
+                "Reference title"
+              ],
+              "desc": [
+                null,
+                "Initial description"
+              ],
+              "date": [
+                null,
+                ""
+              ],
+              "owner": [
+                null,
+                -1
+              ],
+              "reviewer": [
+                null,
+                -1
+              ],
+              "type": [
+                null,
+                0
+              ],
+              "p": [
+                null,
+                0
+              ],
+              "s": [
+                null,
+                0
+              ],
+              "bin": [
+                null,
+                ""
+              ],
+              "minutes": [
+                null,
+                0
+              ],
+              "checks": [
+                null,
+                null
+              ],
+              "events": [
+                null,
+                null
+              ]
+            },
+            "origin": "human",
+            "author": "reference-owner"
+          }
+        ],
+        "revision": 7,
+        "more": false
+      }
+    ]
+  },
+  {
+    "source": "issue:1907",
+    "surface": "websocket",
+    "scenario": "presence-revision-and-role-change",
+    "events": [
+      {
+        "step": "anonymous-upgrade",
+        "status": 403
+      },
+      {
+        "step": "member-upgrade",
+        "status": 101
+      },
+      {
+        "step": "initial-revision",
+        "status": "message",
+        "frame": {
+          "revision": 3,
+          "version": 0
+        }
+      },
+      {
+        "step": "editing-pulse",
+        "status": "message",
+        "frame": {
+          "presence": [
+            {
+              "slot": 1,
+              "away": false,
+              "editing": [
+                1
+              ],
+              "fields": {
+                "1": "Title"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "step": "committed-revision",
+        "status": "message",
+        "frame": {
+          "revision": 4,
+          "version": 0
+        }
+      },
+      {
+        "step": "role-invalidates-socket",
+        "status": 4403,
+        "reason": "Access changed"
+      },
+      {
+        "step": "viewer-reconnects",
+        "status": 101
+      },
+      {
+        "step": "viewer-revision",
+        "status": "message",
+        "frame": {
+          "revision": 6,
+          "version": 1
+        }
+      },
+      {
+        "step": "removal-invalidates-socket",
+        "status": 4401,
+        "reason": "Sign in again"
+      }
+    ]
+  },
+  {
+    "source": "issue:1901",
+    "surface": "http",
+    "scenario": "role-write-denial-and-workspace-boundary",
+    "events": [
+      {
+        "step": "demote-to-viewer",
+        "status": 200
+      },
+      {
+        "step": "viewer-sees-board",
+        "status": 200,
+        "role": "viewer",
+        "tasks": 1
+      },
+      {
+        "step": "viewer-write",
+        "status": 403,
+        "error": "Viewer access is read-only."
+      },
+      {
+        "step": "viewer-invites",
+        "status": 403,
+        "error": "Owner access required."
+      },
+      {
+        "step": "unknown-workspace",
+        "status": 404,
+        "error": "Unknown workspace."
+      },
+      {
+        "step": "remove-viewer",
+        "status": 200
+      },
+      {
+        "step": "removed-browser-state",
+        "status": 200,
+        "state": {
+          "login": true,
+          "remoteLogin": false,
+          "personalAvailable": true,
+          "teamInvite": false,
+          "setup": false,
+          "expired": true
+        }
+      },
+      {
+        "step": "removed-browser-history",
+        "status": 401,
+        "error": "Sign in again."
+      }
+    ]
+  },
+  {
+    "source": "issue:1939",
+    "surface": "http",
+    "scenario": "change-feed-bounds-and-cursor-retry",
+    "events": [
+      {
+        "step": "minimum-page",
+        "status": 200,
+        "events": [
+          {
+            "seq": 1,
+            "revision": 3,
+            "task": 1,
+            "kind": "created",
+            "fields": [
+              "priority",
+              "title",
+              "desc",
+              "date",
+              "owner",
+              "reviewer",
+              "type",
+              "p",
+              "s",
+              "bin",
+              "minutes",
+              "checks",
+              "events"
+            ],
+            "author": "reference-owner"
+          }
+        ],
+        "more": true,
+        "workspaceMatches": true
+      },
+      {
+        "step": "resume",
+        "status": 200,
+        "events": [
+          {
+            "seq": 2,
+            "revision": 4,
+            "task": 1,
+            "kind": "updated",
+            "fields": [
+              "title"
+            ],
+            "author": "reference-owner"
+          },
+          {
+            "seq": 3,
+            "revision": 5,
+            "task": 1,
+            "kind": "updated",
+            "fields": [
+              "desc"
+            ],
+            "author": "reference-editor"
+          }
+        ],
+        "more": false,
+        "workspaceMatches": true
+      },
+      {
+        "step": "retry-cursor",
+        "status": 200,
+        "events": [
+          {
+            "seq": 2,
+            "revision": 4,
+            "task": 1,
+            "kind": "updated",
+            "fields": [
+              "title"
+            ],
+            "author": "reference-owner"
+          },
+          {
+            "seq": 3,
+            "revision": 5,
+            "task": 1,
+            "kind": "updated",
+            "fields": [
+              "desc"
+            ],
+            "author": "reference-editor"
+          }
+        ],
+        "more": false,
+        "workspaceMatches": true
+      },
+      {
+        "step": "maximum-page",
+        "status": 200,
+        "events": [
+          {
+            "seq": 1,
+            "revision": 3,
+            "task": 1,
+            "kind": "created",
+            "fields": [
+              "priority",
+              "title",
+              "desc",
+              "date",
+              "owner",
+              "reviewer",
+              "type",
+              "p",
+              "s",
+              "bin",
+              "minutes",
+              "checks",
+              "events"
+            ],
+            "author": "reference-owner"
+          },
+          {
+            "seq": 2,
+            "revision": 4,
+            "task": 1,
+            "kind": "updated",
+            "fields": [
+              "title"
+            ],
+            "author": "reference-owner"
+          },
+          {
+            "seq": 3,
+            "revision": 5,
+            "task": 1,
+            "kind": "updated",
+            "fields": [
+              "desc"
+            ],
+            "author": "reference-editor"
+          }
+        ],
+        "more": false,
+        "workspaceMatches": true
+      },
+      {
+        "step": "unchanged-etag",
+        "status": 304
+      },
+      {
+        "step": "below-minimum",
+        "status": 400,
+        "error": "Invalid request."
+      },
+      {
+        "step": "above-maximum",
+        "status": 400,
+        "error": "Invalid request."
+      },
+      {
+        "step": "unknown-cursor",
+        "status": 410,
+        "error": "Expired change cursor. Read the workspace again."
+      },
+      {
+        "step": "unsupported-version",
+        "status": 406,
+        "error": "Use connection version 1."
+      }
+    ]
+  },
+  {
+    "source": "issue:1867",
+    "surface": "storage",
+    "scenario": "backup-restore-without-old-access",
+    "events": [
+      {
+        "step": "export",
+        "status": 0,
+        "counts": {
+          "accounts": 2,
+          "audit": 7,
+          "pending": 0,
+          "tasks": 1
+        },
+        "format": "veritas-web-7",
+        "excluded": [
+          "sessions",
+          "invites",
+          "users.password",
+          "users.recovery",
+          "server environment and provider tokens",
+          "agent_tokens"
+        ]
+      },
+      {
+        "step": "verify-export",
+        "status": 0,
+        "counts": {
+          "accounts": 2,
+          "audit": 7,
+          "pending": 0,
+          "tasks": 1
+        },
+        "revision": 7,
+        "inventory": {
+          "projects": 1,
+          "attachments": {
+            "files": 0,
+            "bytes": 0,
+            "archivedFiles": 0
+          },
+          "procedures": 0,
+          "privateDrafts": 0,
+          "privateChats": 0,
+          "boardMessages": 0,
+          "historyEntries": 3,
+          "schedulesToPause": 0
+        }
+      },
+      {
+        "step": "restore-separate-directory",
+        "status": 0,
+        "owner": "reference-owner"
+      },
+      {
+        "step": "old-session-is-locked",
+        "status": 200,
+        "state": {
+          "login": true,
+          "remoteLogin": false,
+          "personalAvailable": true,
+          "teamInvite": false,
+          "setup": false,
+          "expired": true
+        }
+      },
+      {
+        "step": "old-password-rejected",
+        "status": 403,
+        "error": "Incorrect username or password."
+      },
+      {
+        "step": "operator-reset",
+        "status": 0,
+        "createdRecoveryKey": true
+      },
+      {
+        "step": "recover-owner",
+        "status": 200,
+        "issuedSession": true,
+        "issuedRecovery": true
+      },
+      {
+        "step": "read-restored-board",
+        "status": 200,
+        "workspacePreserved": true,
+        "revision": 7,
+        "roles": [
+          "owner",
+          "removed"
+        ],
+        "projects": [
+          "Reference project"
+        ],
+        "tasks": [
+          {
+            "id": 1,
+            "title": "Owner title",
+            "desc": "Member draft"
+          }
+        ]
+      },
+      {
+        "step": "old-feed-cursor-rejected",
+        "status": 410,
+        "error": "Expired change cursor. Read the workspace again."
+      },
+      {
+        "step": "original-still-accessible",
+        "status": 200,
+        "revision": 7,
+        "sameBoard": true
+      }
+    ]
+  },
+  {
+    "source": "issue:2439",
+    "surface": "http",
+    "scenario": "dispatcher-interruption-and-queue-retry",
+    "events": [
+      {
+        "step": "launch-held-request",
+        "status": 200,
+        "dispatcher": {
+          "agent": "My harness",
+          "mode": "start",
+          "status": "running",
+          "revision": 1
+        },
+        "sameThread": true
+      },
+      {
+        "step": "launch-queued-request",
+        "status": 201,
+        "dispatcher": {
+          "agent": "My harness",
+          "mode": "start",
+          "status": "queued",
+          "revision": 0,
+          "retryAfterMs": 1000,
+          "limitingScopes": [
+            {
+              "scope": "global",
+              "scopeId": "global"
+            }
+          ]
+        },
+        "sameThread": true
+      },
+      {
+        "step": "retry-queued-request",
+        "status": 201,
+        "dispatcher": {
+          "agent": "My harness",
+          "mode": "start",
+          "status": "queued",
+          "revision": 0,
+          "retryAfterMs": 1000,
+          "limitingScopes": [
+            {
+              "scope": "global",
+              "scopeId": "global"
+            }
+          ]
+        },
+        "sameThread": true,
+        "sameQueue": true,
+        "sameAttempt": true
+      },
+      {
+        "step": "changed-payload-same-key",
+        "status": 409,
+        "error": "Request ID already used for another message."
+      },
+      {
+        "step": "other-session-cannot-read-ticket",
+        "status": 404,
+        "error": "Request unavailable. Check your session before sending again."
+      },
+      {
+        "step": "interrupt-running-provider",
+        "status": "SIGKILL",
+        "calls": [
+          "Hold until interruption"
+        ]
+      },
+      {
+        "step": "report-interrupted-attempt",
+        "status": 200,
+        "dispatcher": {
+          "agent": "My harness",
+          "mode": "start",
+          "status": "interrupted",
+          "revision": 2
+        },
+        "sameThread": true,
+        "sameQueue": true,
+        "sameAttempt": true
+      },
+      {
+        "step": "read-resumed-queue-result",
+        "status": 200,
+        "dispatcher": {
+          "agent": "My harness",
+          "mode": "start",
+          "status": "completed",
+          "revision": 2,
+          "reply": "Reply for Resume queued work"
+        },
+        "sameThread": true,
+        "sameQueue": true,
+        "sameAttempt": true
+      },
+      {
+        "step": "retry-completed-request",
+        "status": 200,
+        "dispatcher": {
+          "agent": "My harness",
+          "mode": "start",
+          "status": "completed",
+          "revision": 2,
+          "reply": "Reply for Resume queued work"
+        },
+        "sameThread": true,
+        "sameQueue": true,
+        "sameAttempt": true
+      },
+      {
+        "step": "read-provider-dispatches",
+        "status": "completed",
+        "calls": [
+          "Hold until interruption",
+          "Resume queued work"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:2571",
+    "surface": "http",
+    "scenario": "saved-workflow-edition-and-durable-approval",
+    "events": [
+      {
+        "step": "save-first-edition",
+        "status": 200,
+        "revision": 3,
+        "version": 1
+      },
+      {
+        "step": "schedule-approved-edition",
+        "status": 200,
+        "runStatus": "scheduled",
+        "revision": 1,
+        "definition": {
+          "edition": 1,
+          "name": "Release review",
+          "trigger": "manual",
+          "steps": [
+            {
+              "kind": "approval",
+              "label": "Release owner",
+              "next": 1
+            },
+            {
+              "kind": "result",
+              "label": "Reviewed",
+              "field": "title"
+            }
+          ]
+        },
+        "events": [
+          {
+            "action": "Scheduled",
+            "actor": "reference-editor"
+          }
+        ],
+        "workflowMatches": true,
+        "runMatches": true,
+        "creatorMatches": true,
+        "approverMatches": true
+      },
+      {
+        "step": "publish-next-edition",
+        "status": 200,
+        "revision": 4,
+        "version": 2
+      },
+      {
+        "step": "retry-returns-same-run",
+        "status": 200,
+        "runStatus": "approval",
+        "revision": 2,
+        "definition": {
+          "edition": 1,
+          "name": "Release review",
+          "trigger": "manual",
+          "steps": [
+            {
+              "kind": "approval",
+              "label": "Release owner",
+              "next": 1
+            },
+            {
+              "kind": "result",
+              "label": "Reviewed",
+              "field": "title"
+            }
+          ]
+        },
+        "events": [
+          {
+            "action": "Scheduled",
+            "actor": "reference-editor"
+          },
+          {
+            "action": "Started"
+          }
+        ],
+        "workflowMatches": true,
+        "runMatches": true,
+        "creatorMatches": true,
+        "approverMatches": true
+      },
+      {
+        "step": "member-approval-denied",
+        "status": 403,
+        "error": "Only the assigned owner or admin can record this decision."
+      },
+      {
+        "step": "assigned-owner-approves",
+        "status": 200,
+        "runStatus": "complete",
+        "revision": 3,
+        "definition": {
+          "edition": 1,
+          "name": "Release review",
+          "trigger": "manual",
+          "steps": [
+            {
+              "kind": "approval",
+              "label": "Release owner",
+              "next": 1
+            },
+            {
+              "kind": "result",
+              "label": "Reviewed",
+              "field": "title"
+            }
+          ]
+        },
+        "events": [
+          {
+            "action": "Scheduled",
+            "actor": "reference-editor"
+          },
+          {
+            "action": "Started"
+          },
+          {
+            "action": "approve",
+            "actor": "reference-owner"
+          }
+        ],
+        "result": "Verify the launch",
+        "workflowMatches": true,
+        "runMatches": true,
+        "creatorMatches": true,
+        "approverMatches": true
+      },
+      {
+        "step": "repeat-approval-rejected",
+        "status": 409,
+        "error": "The run changed. Reload before deciding."
+      },
+      {
+        "step": "interrupt-host",
+        "status": "SIGKILL"
+      },
+      {
+        "step": "one-restored-run",
+        "status": 200,
+        "count": 1
+      },
+      {
+        "step": "read-original-edition-and-decision",
+        "status": 200,
+        "runStatus": "complete",
+        "revision": 3,
+        "definition": {
+          "edition": 1,
+          "name": "Release review",
+          "trigger": "manual",
+          "steps": [
+            {
+              "kind": "approval",
+              "label": "Release owner",
+              "next": 1
+            },
+            {
+              "kind": "result",
+              "label": "Reviewed",
+              "field": "title"
+            }
+          ]
+        },
+        "events": [
+          {
+            "action": "Scheduled",
+            "actor": "reference-editor"
+          },
+          {
+            "action": "Started"
+          },
+          {
+            "action": "approve",
+            "actor": "reference-owner"
+          }
+        ],
+        "result": "Verify the launch",
+        "workflowMatches": true,
+        "runMatches": true,
+        "creatorMatches": true,
+        "approverMatches": true
+      }
+    ]
+  },
+  {
+    "source": "issue:1864",
+    "surface": "http",
+    "scenario": "private-https-proxy-and-workspace-scope",
+    "events": [
+      {
+        "step": "reject-plaintext-proxy",
+        "status": 403,
+        "error": "Private HTTPS required."
+      },
+      {
+        "step": "reject-missing-proxy-scheme",
+        "status": 403,
+        "error": "Private HTTPS required."
+      },
+      {
+        "step": "reject-foreign-origin",
+        "status": 403,
+        "error": "Unrecognized origin."
+      },
+      {
+        "step": "reject-missing-origin",
+        "status": 403,
+        "error": "Local request required."
+      },
+      {
+        "step": "reject-wrong-host",
+        "status": 403,
+        "error": "Configure the team host before connecting through a proxy."
+      },
+      {
+        "step": "reject-forwarded-header",
+        "status": 403,
+        "error": "Private HTTPS required."
+      },
+      {
+        "step": "forwarded-identity-does-not-sign-in",
+        "status": 200,
+        "state": {
+          "login": true,
+          "remoteLogin": true,
+          "personalAvailable": false,
+          "teamInvite": true,
+          "setup": false
+        }
+      },
+      {
+        "step": "owner-login-through-tls",
+        "status": 200,
+        "tlsVerified": true,
+        "secure": true,
+        "httpOnly": true,
+        "sameSiteLax": true
+      },
+      {
+        "step": "scoped-owner-state",
+        "status": 200,
+        "workspaceMatches": true,
+        "local": false,
+        "remoteLogin": true,
+        "role": "owner"
+      },
+      {
+        "step": "write-through-private-proxy",
+        "status": 200,
+        "revision": 2,
+        "version": 1
+      },
+      {
+        "step": "deny-other-installation-read",
+        "status": 404,
+        "error": "Unknown workspace."
+      },
+      {
+        "step": "deny-other-installation-write",
+        "status": 404,
+        "error": "Unknown workspace."
+      },
+      {
+        "step": "deny-local-only-agent",
+        "status": 403,
+        "error": "Agent access is unavailable for this account."
+      },
+      {
+        "step": "deny-local-only-connection-owner",
+        "status": 403,
+        "error": "Local owner and version 1 required."
+      }
+    ]
+  },
+  {
+    "source": "issue:1866",
+    "surface": "websocket",
+    "scenario": "private-wss-role-and-session-revocation",
+    "events": [
+      {
+        "step": "member-login-through-tls",
+        "status": 200,
+        "issuedSession": true
+      },
+      {
+        "step": "reject-wrong-workspace-upgrade",
+        "status": 403
+      },
+      {
+        "step": "upgrade-private-wss",
+        "status": 101
+      },
+      {
+        "step": "read-revision-through-wss",
+        "status": "message",
+        "frame": {
+          "revision": 2,
+          "version": 0
+        }
+      },
+      {
+        "step": "demote-to-viewer",
+        "status": 200
+      },
+      {
+        "step": "role-change-closes-wss",
+        "status": 4403,
+        "reason": "Access changed"
+      },
+      {
+        "step": "viewer-still-reads-board",
+        "status": 200,
+        "role": "viewer"
+      },
+      {
+        "step": "viewer-reopens-wss",
+        "status": 101
+      },
+      {
+        "step": "owner-removes-viewer",
+        "status": 200
+      },
+      {
+        "step": "removal-closes-wss",
+        "status": 4401,
+        "reason": "Sign in again"
+      },
+      {
+        "step": "removed-account-loses-board",
+        "status": 200,
+        "state": {
+          "login": true,
+          "remoteLogin": true,
+          "personalAvailable": false,
+          "teamInvite": true,
+          "setup": false,
+          "expired": true
+        }
+      },
+      {
+        "step": "removed-account-cannot-read-history",
+        "status": 401,
+        "error": "Sign in again."
+      }
+    ]
+  },
+  {
+    "source": "issue:2469",
+    "surface": "http",
+    "scenario": "registered-webhook-validates-maps-and-deduplicates",
+    "events": [
+      {
+        "step": "create-paused-webhook-policy",
+        "status": 200
+      },
+      {
+        "step": "resume-webhook-policy",
+        "status": 200
+      },
+      {
+        "step": "reject-unsupported-event-type",
+        "status": 400,
+        "error": "Check the event ID and registered event type."
+      },
+      {
+        "step": "reject-stale-event",
+        "status": 409,
+        "error": "Check the source clock. Resend the same event ID with a fresh timestamp."
+      },
+      {
+        "step": "reject-unregistered-field",
+        "status": 400,
+        "error": "Unexpected field: arbitrary Correct the fields and resend."
+      },
+      {
+        "step": "reject-over-limit-event",
+        "status": 413,
+        "error": "Reduce the event to 64 KiB."
+      },
+      {
+        "step": "deny-unregistered-credential",
+        "status": 401,
+        "error": "Reconnect the caller."
+      },
+      {
+        "step": "propose-registered-event",
+        "status": 200,
+        "receiptStatus": "pending approval"
+      },
+      {
+        "step": "retry-original-event-through-relay",
+        "status": 200,
+        "receiptStatus": "pending approval",
+        "sameReceipt": true
+      },
+      {
+        "step": "wait-for-owner-before-creating-task",
+        "status": 200,
+        "tasks": 0
+      },
+      {
+        "step": "preview-explicit-field-mapping",
+        "status": 200,
+        "title": "Verify fictional order",
+        "revision": 2
+      },
+      {
+        "step": "approve-and-create-task",
+        "status": 200,
+        "receiptStatus": "succeeded"
+      },
+      {
+        "step": "retry-returns-completed-receipt",
+        "status": 200,
+        "receiptStatus": "succeeded",
+        "sameReceipt": true
+      },
+      {
+        "step": "read-created-task-once",
+        "status": 200,
+        "tasks": [
+          {
+            "id": 1,
+            "title": "Verify fictional order"
+          }
+        ]
+      },
+      {
+        "step": "deny-reflected-notification",
+        "status": 409,
+        "error": "This notification came from this workspace. Acknowledge it instead."
+      }
+    ]
+  },
+  {
+    "source": "issue:2470",
+    "surface": "http",
+    "scenario": "paired-loopback-notification-delivery-and-retry",
+    "events": [
+      {
+        "step": "create-paused-subscriber",
+        "status": 200
+      },
+      {
+        "step": "resume-subscriber",
+        "status": 200
+      },
+      {
+        "step": "discover-confirmation-required",
+        "status": 200,
+        "fields": [
+          "task"
+        ],
+        "subscriber": [
+          "task.created"
+        ],
+        "version": 1,
+        "asksForPairing": true
+      },
+      {
+        "step": "unconfirmed-poll-denied",
+        "status": 403,
+        "error": "Ask the owner to verify the receiving app first."
+      },
+      {
+        "step": "wrong-pairing-denied",
+        "status": 409,
+        "error": "Enter the current number shown by the receiving app."
+      },
+      {
+        "step": "owner-confirms-receiver",
+        "status": 200,
+        "confirmed": true
+      },
+      {
+        "step": "deny-extra-read-fields",
+        "status": 403,
+        "error": "Use the saved subscription. Ask the owner for a new one to change access."
+      },
+      {
+        "step": "read-signed-notification",
+        "status": 200,
+        "envelope": {
+          "version": 1,
+          "origin": "human",
+          "types": [
+            "task.created"
+          ],
+          "attempt": 1,
+          "fields": {
+            "task": 1
+          }
+        },
+        "signatureVerified": true,
+        "cursorRetained": true
+      },
+      {
+        "step": "reject-wrong-attempt",
+        "status": 409,
+        "error": "Check the current delivery attempt."
+      },
+      {
+        "step": "defer-receiver-attempt",
+        "status": 200,
+        "deliveryStatus": "pending"
+      },
+      {
+        "step": "enforce-backoff",
+        "status": 200,
+        "retryDelayWithinBound": true
+      },
+      {
+        "step": "redeliver-same-event",
+        "status": 200,
+        "envelope": {
+          "version": 1,
+          "origin": "human",
+          "types": [
+            "task.created"
+          ],
+          "attempt": 2,
+          "fields": {
+            "task": 1
+          }
+        },
+        "signatureVerified": true,
+        "cursorRetained": true,
+        "sameEvent": true,
+        "sameReceipt": true
+      },
+      {
+        "step": "acknowledge-and-advance",
+        "status": 200,
+        "deliveryStatus": "delivered",
+        "cursorAdvanced": true
+      },
+      {
+        "step": "repeat-ack-idempotent",
+        "status": 200,
+        "deliveryStatus": "delivered",
+        "cursorRetained": true
+      },
+      {
+        "step": "reject-stale-cursor",
+        "status": 409,
+        "error": "Read the current cursor before resuming."
+      },
+      {
+        "step": "no-duplicate-delivery",
+        "status": 200,
+        "more": false
+      },
+      {
+        "step": "owner-revokes-receiver",
+        "status": 200
+      },
+      {
+        "step": "revoked-receiver-denied",
+        "status": 401,
+        "error": "Reconnect the caller."
+      }
+    ]
+  },
+  {
+    "source": "issue:2444",
+    "surface": "cli",
+    "scenario": "vk-workspace-restart-and-replay",
+    "events": [
+      {
+        "operation": "bootstrap",
+        "status": 0,
+        "signal": null,
+        "stderr": ""
+      },
+      {
+        "operation": "initial state",
+        "status": 0,
+        "signal": null,
+        "stderr": "",
+        "revision": 1,
+        "resources": []
+      },
+      {
+        "operation": "create project",
+        "status": 0,
+        "signal": null,
+        "stderr": ""
+      },
+      {
+        "operation": "read projects",
+        "status": 0,
+        "signal": null,
+        "stderr": "",
+        "projects": [
+          "Reference"
+        ]
+      },
+      {
+        "operation": "create task",
+        "status": 0,
+        "signal": null,
+        "stderr": "",
+        "revision": 3
+      },
+      {
+        "operation": "interrupt local server",
+        "status": "SIGTERM"
+      },
+      {
+        "operation": "replay create after restart",
+        "status": 0,
+        "signal": null,
+        "stderr": "",
+        "revision": 3,
+        "sameResponse": true
+      },
+      {
+        "operation": "conflicting revision",
+        "status": 3,
+        "signal": null,
+        "stderr": "A newer version is available. Reload before editing again.\n"
+      },
+      {
+        "operation": "reject wrong workspace",
+        "status": 1,
+        "signal": null,
+        "stderr": "Invalid arguments. Run vk --help.\n"
+      },
+      {
+        "operation": "reject leading-zero task",
+        "status": 1,
+        "signal": null,
+        "stderr": "Invalid arguments. Run vk --help.\n"
+      },
+      {
+        "operation": "read one task after replay",
+        "status": 0,
+        "signal": null,
+        "stderr": "",
+        "revision": 3,
+        "titles": [
+          "Inventory"
+        ]
+      },
+      {
+        "operation": "logout",
+        "status": 0,
+        "signal": null,
+        "stderr": ""
+      },
+      {
+        "operation": "read when signed out",
+        "status": 1,
+        "signal": null,
+        "stderr": "ENOENT: no such file or directory, open 'session'\n"
+      }
+    ]
+  },
+  {
+    "source": "issue:2476",
+    "surface": "automation",
+    "scenario": "workflow-preview-pause-and-resume",
+    "events": [
+      {
+        "operation": "nonzero branch",
+        "status": "complete",
+        "simulatedSeconds": 0,
+        "result": 1,
+        "trace": [
+          {
+            "step": 0,
+            "seconds": 0,
+            "summary": "units · No"
+          },
+          {
+            "step": 5,
+            "seconds": 0,
+            "summary": "Available · 1"
+          }
+        ]
+      },
+      {
+        "operation": "zero branch",
+        "status": "agent",
+        "simulatedSeconds": 0,
+        "trace": [
+          {
+            "step": 0,
+            "seconds": 0,
+            "summary": "units · Yes"
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Stock checker would receive title · Desk. Requires agent access. Live cost unknown."
+          }
+        ]
+      },
+      {
+        "operation": "fail",
+        "status": "agent",
+        "simulatedSeconds": 2,
+        "trace": [
+          {
+            "step": 0,
+            "seconds": 0,
+            "summary": "units · Yes"
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Stock checker would receive title · Desk. Requires agent access. Live cost unknown."
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Agent unavailable",
+            "failure": true
+          }
+        ]
+      },
+      {
+        "operation": "answer",
+        "status": "wait",
+        "simulatedSeconds": 2,
+        "trace": [
+          {
+            "step": 0,
+            "seconds": 0,
+            "summary": "units · Yes"
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Stock checker would receive title · Desk. Requires agent access. Live cost unknown."
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Agent unavailable",
+            "failure": true
+          },
+          {
+            "step": 1,
+            "seconds": 2,
+            "summary": "Received an example reply"
+          },
+          {
+            "step": 2,
+            "seconds": 2,
+            "summary": "Wait 10 seconds"
+          }
+        ]
+      },
+      {
+        "operation": "advance",
+        "status": "approval",
+        "simulatedSeconds": 12,
+        "trace": [
+          {
+            "step": 0,
+            "seconds": 0,
+            "summary": "units · Yes"
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Stock checker would receive title · Desk. Requires agent access. Live cost unknown."
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Agent unavailable",
+            "failure": true
+          },
+          {
+            "step": 1,
+            "seconds": 2,
+            "summary": "Received an example reply"
+          },
+          {
+            "step": 2,
+            "seconds": 2,
+            "summary": "Wait 10 seconds"
+          },
+          {
+            "step": 3,
+            "seconds": 12,
+            "summary": "Decision required from Sales lead"
+          }
+        ]
+      },
+      {
+        "operation": "pause",
+        "status": "paused",
+        "simulatedSeconds": 12,
+        "trace": [
+          {
+            "step": 0,
+            "seconds": 0,
+            "summary": "units · Yes"
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Stock checker would receive title · Desk. Requires agent access. Live cost unknown."
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Agent unavailable",
+            "failure": true
+          },
+          {
+            "step": 1,
+            "seconds": 2,
+            "summary": "Received an example reply"
+          },
+          {
+            "step": 2,
+            "seconds": 2,
+            "summary": "Wait 10 seconds"
+          },
+          {
+            "step": 3,
+            "seconds": 12,
+            "summary": "Decision required from Sales lead"
+          }
+        ]
+      },
+      {
+        "operation": "resume",
+        "status": "approval",
+        "simulatedSeconds": 12,
+        "trace": [
+          {
+            "step": 0,
+            "seconds": 0,
+            "summary": "units · Yes"
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Stock checker would receive title · Desk. Requires agent access. Live cost unknown."
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Agent unavailable",
+            "failure": true
+          },
+          {
+            "step": 1,
+            "seconds": 2,
+            "summary": "Received an example reply"
+          },
+          {
+            "step": 2,
+            "seconds": 2,
+            "summary": "Wait 10 seconds"
+          },
+          {
+            "step": 3,
+            "seconds": 12,
+            "summary": "Decision required from Sales lead"
+          }
+        ]
+      },
+      {
+        "operation": "approve",
+        "status": "complete",
+        "simulatedSeconds": 12,
+        "result": "Example reply from Stock checker",
+        "trace": [
+          {
+            "step": 0,
+            "seconds": 0,
+            "summary": "units · Yes"
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Stock checker would receive title · Desk. Requires agent access. Live cost unknown."
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Agent unavailable",
+            "failure": true
+          },
+          {
+            "step": 1,
+            "seconds": 2,
+            "summary": "Received an example reply"
+          },
+          {
+            "step": 2,
+            "seconds": 2,
+            "summary": "Wait 10 seconds"
+          },
+          {
+            "step": 3,
+            "seconds": 12,
+            "summary": "Decision required from Sales lead"
+          },
+          {
+            "step": 3,
+            "seconds": 12,
+            "summary": "Approved"
+          },
+          {
+            "step": 4,
+            "seconds": 12,
+            "summary": "Plan · Example reply from Stock checker"
+          }
+        ]
+      },
+      {
+        "operation": "deny changed role",
+        "status": "Error",
+        "error": "Access, inputs or workflow changed. Preview again."
+      },
+      {
+        "operation": "deny second approval",
+        "status": "Error",
+        "error": "This preview has ended."
+      },
+      {
+        "operation": "exhaust retry",
+        "status": "failed",
+        "simulatedSeconds": 2,
+        "trace": [
+          {
+            "step": 0,
+            "seconds": 0,
+            "summary": "units · Yes"
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Stock checker would receive title · Desk. Requires agent access. Live cost unknown."
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Agent unavailable",
+            "failure": true
+          },
+          {
+            "step": 1,
+            "seconds": 2,
+            "summary": "Agent unavailable",
+            "failure": true
+          }
+        ]
+      },
+      {
+        "operation": "expire after one-hour boundary",
+        "status": "expired",
+        "simulatedSeconds": 3602,
+        "trace": [
+          {
+            "step": 0,
+            "seconds": 0,
+            "summary": "units · Yes"
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Stock checker would receive title · Desk. Requires agent access. Live cost unknown."
+          },
+          {
+            "step": 1,
+            "seconds": 0,
+            "summary": "Agent unavailable",
+            "failure": true
+          },
+          {
+            "step": 1,
+            "seconds": 2,
+            "summary": "Received an example reply"
+          },
+          {
+            "step": 2,
+            "seconds": 2,
+            "summary": "Wait 3600 seconds"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:2479",
+    "surface": "connection",
+    "scenario": "local-caller-approval-and-restart",
+    "events": [
+      {
+        "operation": "bootstrap",
+        "status": 200
+      },
+      {
+        "operation": "read workspace",
+        "status": 200
+      },
+      {
+        "operation": "create project",
+        "status": 200
+      },
+      {
+        "operation": "create",
+        "status": 200
+      },
+      {
+        "operation": "deny paused caller",
+        "status": 403,
+        "error": "Caller paused or revoked."
+      },
+      {
+        "operation": "resume",
+        "status": 200
+      },
+      {
+        "operation": "deny unsupported version",
+        "status": 403,
+        "error": "Use the local workspace and version 1."
+      },
+      {
+        "operation": "discover capabilities",
+        "status": 200,
+        "actions": [
+          "task.create"
+        ],
+        "project": "0",
+        "revision": 2
+      },
+      {
+        "operation": "submit for approval",
+        "status": 200,
+        "link": "</api/connections/caller/v1/status>; rel=\"monitor\"",
+        "receipt": "pending approval"
+      },
+      {
+        "operation": "verify no task before approval",
+        "status": 200,
+        "taskCount": 0
+      },
+      {
+        "operation": "interrupt before approval",
+        "status": "SIGTERM"
+      },
+      {
+        "operation": "deny old caller code after restart",
+        "status": 1,
+        "error": "401 Reconnect the caller.\n"
+      },
+      {
+        "operation": "rotate",
+        "status": 200
+      },
+      {
+        "operation": "resume",
+        "status": 200
+      },
+      {
+        "operation": "independent retry after reconnect",
+        "status": 0,
+        "error": "",
+        "sameReceipt": true,
+        "receipt": "pending approval"
+      },
+      {
+        "operation": "preview",
+        "status": 200
+      },
+      {
+        "operation": "accept",
+        "status": 200,
+        "receipt": "succeeded",
+        "sameReceipt": true
+      },
+      {
+        "operation": "replay approved receipt",
+        "status": 200,
+        "link": "</api/connections/caller/v1/status>; rel=\"monitor\"",
+        "receipt": "succeeded",
+        "sameReceipt": true
+      },
+      {
+        "operation": "deny a new request with the old revision",
+        "status": 409,
+        "error": "Check the new revision before sending this request."
+      },
+      {
+        "operation": "read current revision",
+        "status": 200,
+        "revision": 3
+      },
+      {
+        "operation": "deny a new request over the limit",
+        "status": 409,
+        "error": "Request limit reached."
+      },
+      {
+        "operation": "verify one task after retries",
+        "status": 200,
+        "titles": [
+          "Inventory"
+        ]
+      },
+      {
+        "operation": "revoke",
+        "status": 200
+      },
+      {
+        "operation": "deny revoked receipt access",
+        "status": 401,
+        "error": "Reconnect the caller."
+      }
+    ]
+  },
+  {
+    "source": "issue:2467",
+    "surface": "connection",
+    "scenario": "durable-request-reconciliation",
+    "events": [
+      {
+        "operation": "deny member resume",
+        "status": "Error",
+        "error": "Only an owner can manage connections."
+      },
+      {
+        "operation": "deny paused request",
+        "status": "Error",
+        "error": "Automation is paused."
+      },
+      {
+        "operation": "reserve first request",
+        "status": "queued",
+        "sequence": 1,
+        "result": null
+      },
+      {
+        "operation": "deny over budget",
+        "status": "Error",
+        "error": "Spending limit reached."
+      },
+      {
+        "operation": "reserve exact budget",
+        "status": "queued",
+        "sequence": 2,
+        "result": null,
+        "reservedCents": 5
+      },
+      {
+        "operation": "start first request",
+        "status": "running",
+        "sequence": 1,
+        "result": null
+      },
+      {
+        "operation": "deny concurrent start",
+        "status": "Error",
+        "error": "Concurrent run limit reached."
+      },
+      {
+        "operation": "retry after deadline and reopen",
+        "status": "uncertain",
+        "sequence": 1,
+        "result": null,
+        "sameReceipt": true
+      },
+      {
+        "operation": "deny repeat execution",
+        "status": "Error",
+        "error": "Work is not queued."
+      },
+      {
+        "operation": "deny reconciliation without evidence",
+        "status": "Error",
+        "error": "Reconcile the effect with evidence."
+      },
+      {
+        "operation": "reconcile existing effect",
+        "status": "succeeded",
+        "sequence": 1,
+        "result": "task-7"
+      },
+      {
+        "operation": "retry reconciled request",
+        "status": "succeeded",
+        "sequence": 1,
+        "result": "task-7",
+        "sameReceipt": true
+      },
+      {
+        "operation": "deny changed request under existing key",
+        "status": "Error",
+        "error": "Use a new request key for changed input."
+      },
+      {
+        "operation": "deny exhausted request limit",
+        "status": "Error",
+        "error": "Request limit reached."
+      }
+    ]
+  },
+  {
+    "source": "issue:2482",
+    "surface": "worker",
+    "scenario": "worker-builtin",
+    "events": [
+      {
+        "operation": "discover",
+        "status": 1,
+        "profile": {
+          "name": "Open items",
+          "version": 1,
+          "actions": [
+            "checklist.open"
+          ],
+          "cancel": true,
+          "maxBytes": 16000,
+          "cents": 0
+        }
+      },
+      {
+        "operation": "deny changed input after consent",
+        "status": "Error",
+        "error": "Confirm the current work and destination."
+      },
+      {
+        "operation": "progress",
+        "status": "running"
+      },
+      {
+        "operation": "progress",
+        "status": "succeeded"
+      },
+      {
+        "operation": "read terminal receipt",
+        "status": "succeeded",
+        "progressBoundToAttempt": true,
+        "output": "- [ ] Check the terms\n* [ ] Check stock",
+        "dispatches": 1
+      },
+      {
+        "operation": "retry terminal receipt",
+        "status": "succeeded",
+        "sameReceipt": true,
+        "output": null,
+        "dispatches": 1,
+        "used": 1
+      }
+    ]
+  },
+  {
+    "source": "issue:2482",
+    "surface": "worker",
+    "scenario": "worker-independent-stdio",
+    "events": [
+      {
+        "operation": "discover",
+        "status": 1,
+        "profile": {
+          "name": "Checklist reader",
+          "version": 1,
+          "actions": [
+            "checklist.open"
+          ],
+          "cancel": true,
+          "maxBytes": 16000,
+          "cents": 0
+        }
+      },
+      {
+        "operation": "deny changed input after consent",
+        "status": "Error",
+        "error": "Confirm the current work and destination."
+      },
+      {
+        "operation": "progress",
+        "status": "running"
+      },
+      {
+        "operation": "progress",
+        "status": "succeeded"
+      },
+      {
+        "operation": "read terminal receipt",
+        "status": "succeeded",
+        "progressBoundToAttempt": true,
+        "output": "- [ ] Check the terms\n* [ ] Check stock",
+        "dispatches": 1
+      },
+      {
+        "operation": "retry terminal receipt",
+        "status": "succeeded",
+        "sameReceipt": true,
+        "output": null,
+        "dispatches": 1,
+        "used": 1
+      }
+    ]
+  },
+  {
+    "source": "issue:2482",
+    "surface": "worker",
+    "scenario": "worker-cancel",
+    "events": [
+      {
+        "operation": "discover",
+        "status": 1,
+        "profile": {
+          "name": "Open items",
+          "version": 1,
+          "actions": [
+            "checklist.open"
+          ],
+          "cancel": true,
+          "maxBytes": 16000,
+          "cents": 0
+        }
+      },
+      {
+        "operation": "deny changed input after consent",
+        "status": "Error",
+        "error": "Confirm the current work and destination."
+      },
+      {
+        "operation": "progress",
+        "status": "running"
+      },
+      {
+        "operation": "progress",
+        "status": "uncertain"
+      },
+      {
+        "operation": "read terminal receipt",
+        "status": "uncertain",
+        "progressBoundToAttempt": true,
+        "output": null,
+        "dispatches": 1
+      },
+      {
+        "operation": "retry terminal receipt",
+        "status": "uncertain",
+        "sameReceipt": true,
+        "output": null,
+        "dispatches": 1,
+        "used": 1
+      }
+    ]
+  },
+  {
+    "source": "issue:2482",
+    "surface": "worker",
+    "scenario": "worker-oversize",
+    "events": [
+      {
+        "operation": "discover",
+        "status": 1,
+        "profile": {
+          "name": "Open items",
+          "version": 1,
+          "actions": [
+            "checklist.open"
+          ],
+          "cancel": true,
+          "maxBytes": 16000,
+          "cents": 0
+        }
+      },
+      {
+        "operation": "deny changed input after consent",
+        "status": "Error",
+        "error": "Confirm the current work and destination."
+      },
+      {
+        "operation": "progress",
+        "status": "running"
+      },
+      {
+        "operation": "progress",
+        "status": "uncertain"
+      },
+      {
+        "operation": "read terminal receipt",
+        "status": "uncertain",
+        "progressBoundToAttempt": true,
+        "output": null,
+        "dispatches": 1
+      },
+      {
+        "operation": "retry terminal receipt",
+        "status": "uncertain",
+        "sameReceipt": true,
+        "output": null,
+        "dispatches": 1,
+        "used": 1
+      }
+    ]
+  },
+  {
+    "source": "issue:2439",
+    "surface": "provider",
+    "scenario": "mac-action-isolated-assignment",
+    "events": [
+      {
+        "operation": "deny stale revision",
+        "status": "Error",
+        "error": "The repository changed after review. Check the selected commit again.",
+        "dispatches": 0
+      },
+      {
+        "operation": "deny oversized input",
+        "status": "Error",
+        "error": "Invalid assignment.",
+        "dispatches": 0
+      },
+      {
+        "operation": "cancel after edit",
+        "status": "progress",
+        "text": "Preparing an isolated checkout."
+      },
+      {
+        "operation": "cancel after edit",
+        "status": "progress",
+        "text": "Running codex-cli."
+      },
+      {
+        "operation": "cancel after edit",
+        "status": "Error",
+        "error": "Reference provider cancelled",
+        "dispatches": 1
+      },
+      {
+        "operation": "record failing verification",
+        "status": "progress",
+        "text": "Preparing an isolated checkout."
+      },
+      {
+        "operation": "record failing verification",
+        "status": "progress",
+        "text": "Running codex-cli."
+      },
+      {
+        "operation": "record failing verification",
+        "status": "progress",
+        "text": "Checking the proposed changes."
+      },
+      {
+        "operation": "record failing verification",
+        "status": 1,
+        "command": "node --test",
+        "dispatches": 2,
+        "sameRevision": true,
+        "patch": "diff --git a/price.cjs b/price.cjs\nindex c72860d..e6cda72 100644\n--- a/price.cjs\n+++ b/price.cjs\n@@ -1 +1 @@\n-module.exports = (price, quantity) => price + quantity;\n+module.exports = () => 0;\n",
+        "checks": [
+          {
+            "name": "multiple units",
+            "passed": false
+          },
+          {
+            "name": "empty order",
+            "passed": true
+          },
+          {
+            "name": "multiple units",
+            "passed": false
+          }
+        ]
+      },
+      {
+        "operation": "retry and verify patch",
+        "status": "progress",
+        "text": "Preparing an isolated checkout."
+      },
+      {
+        "operation": "retry and verify patch",
+        "status": "progress",
+        "text": "Running codex-cli."
+      },
+      {
+        "operation": "retry and verify patch",
+        "status": "progress",
+        "text": "Checking the proposed changes."
+      },
+      {
+        "operation": "retry and verify patch",
+        "status": 0,
+        "command": "node --test",
+        "dispatches": 3,
+        "sameRevision": true,
+        "patch": "diff --git a/price.cjs b/price.cjs\nindex c72860d..a45d5c0 100644\n--- a/price.cjs\n+++ b/price.cjs\n@@ -1 +1 @@\n-module.exports = (price, quantity) => price + quantity;\n+module.exports = (price, quantity) => price * quantity;\n",
+        "checks": [
+          {
+            "name": "multiple units",
+            "passed": true
+          },
+          {
+            "name": "empty order",
+            "passed": true
+          }
+        ]
+      },
+      {
+        "operation": "verify original checkout",
+        "status": "read",
+        "originalUnchanged": true,
+        "sameRevision": true,
+        "workingTree": ""
+      },
+      {
+        "operation": "reject custom provider destination",
+        "status": "Error",
+        "error": "Provider setup stopped. The Mac action does not support a custom ANTHROPIC_BASE_URL."
+      }
+    ]
+  },
+  {
+    "source": "issue:1913",
+    "surface": "provider",
+    "scenario": "pi-offline-discovery-and-retry",
+    "events": [
+      {
+        "operation": "available",
+        "status": "compatible",
+        "coalesced": true,
+        "enabled": false,
+        "executable": "found",
+        "version": "1.8.0",
+        "protocol": "compatible",
+        "model": "available",
+        "policy": "probe-only",
+        "selection": [
+          "fixture",
+          "offline-model"
+        ]
+      },
+      {
+        "operation": "retry with changed bundle",
+        "status": "changed",
+        "enabled": false,
+        "executable": "found",
+        "version": null,
+        "protocol": "unchecked",
+        "model": "unchecked",
+        "policy": "changed"
+      },
+      {
+        "operation": "missing",
+        "status": "compatible",
+        "coalesced": true,
+        "enabled": false,
+        "executable": "found",
+        "version": "1.8.0",
+        "protocol": "compatible",
+        "model": "missing",
+        "policy": "probe-only"
+      },
+      {
+        "operation": "bad-id",
+        "status": "incompatible",
+        "coalesced": true,
+        "enabled": false,
+        "executable": "found",
+        "version": "1.8.0",
+        "protocol": "incompatible",
+        "model": "unchecked",
+        "policy": "disabled"
+      },
+      {
+        "operation": "unsupported",
+        "status": "unsupported",
+        "coalesced": true,
+        "enabled": false,
+        "executable": "found",
+        "version": "2.0.0",
+        "protocol": "unsupported",
+        "model": "unchecked",
+        "policy": "disabled"
+      },
+      {
+        "operation": "hang",
+        "status": "timeout",
+        "coalesced": true,
+        "enabled": false,
+        "executable": "found",
+        "version": "1.8.0",
+        "protocol": "timeout",
+        "model": "unchecked",
+        "policy": "disabled"
+      }
+    ]
+  },
+  {
+    "source": "issue:1919",
+    "surface": "provider",
+    "scenario": "rex-sanitized-status",
+    "events": [
+      {
+        "operation": "working",
+        "status": "Working",
+        "programStatus": "\u001b]7501;state=working:app=veritas:msg=V29ya2luZw==\u001b\\"
+      },
+      {
+        "operation": "blocked",
+        "status": "Blocked",
+        "programStatus": "\u001b]7501;state=blocked:app=veritas:msg=QmxvY2tlZA==\u001b\\"
+      },
+      {
+        "operation": "permission",
+        "status": "Permission needed in VERITAS",
+        "programStatus": "\u001b]7501;state=blocked:kind=permission:app=veritas:msg=UGVybWlzc2lvbiBuZWVkZWQgaW4gVkVSSVRBUw==\u001b\\"
+      },
+      {
+        "operation": "finished",
+        "status": "Finished",
+        "programStatus": "\u001b]7501;state=done:app=veritas:msg=RmluaXNoZWQ=\u001b\\"
+      },
+      {
+        "operation": "failed",
+        "status": "Run failed",
+        "programStatus": "\u001b]7501;state=error:app=veritas:msg=UnVuIGZhaWxlZA==\u001b\\"
+      },
+      {
+        "operation": "unsupported state",
+        "status": "Monitor unavailable",
+        "programStatus": "\u001b]7501;state=clear:app=veritas:msg=TW9uaXRvciB1bmF2YWlsYWJsZQ==\u001b\\"
+      }
+    ]
+  },
+  {
+    "source": "issue:1916",
+    "surface": "provider",
+    "scenario": "pi-stream-cancel-and-reattach",
+    "events": [
+      {
+        "operation": "deny oversized prompt",
+        "status": "Error",
+        "message": "Missing attempt identity or prompt"
+      },
+      {
+        "operation": "lose provider transport",
+        "status": "interrupted",
+        "events": [
+          "agent_start",
+          "accepted",
+          "streaming"
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0
+        },
+        "reply": "",
+        "exit": 7,
+        "signal": null
+      },
+      {
+        "operation": "deny provider tool event",
+        "status": "denied",
+        "events": [
+          "agent_start",
+          "accepted",
+          "streaming",
+          "unexpected tool"
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0
+        },
+        "reply": "",
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "operation": "deny a different session",
+        "status": "Error",
+        "message": "Attempt unavailable. Refresh before starting another run."
+      },
+      {
+        "operation": "attach to running attempt",
+        "status": "accepted"
+      },
+      {
+        "operation": "cancel while streaming",
+        "status": "cancelled",
+        "events": [
+          "agent_start",
+          "accepted",
+          "streaming"
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0
+        },
+        "reply": "",
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "operation": "observe synthetic late frame",
+        "status": "received"
+      },
+      {
+        "operation": "deny stale attempt on replacement",
+        "status": "Error",
+        "message": "Attempt unavailable. Refresh before starting another run."
+      },
+      {
+        "operation": "resume monitoring replacement",
+        "status": "accepted"
+      },
+      {
+        "operation": "verify same in-flight completion",
+        "status": "shared"
+      },
+      {
+        "operation": "publish only settled reply after retry",
+        "status": "review",
+        "events": [
+          "agent_start",
+          "accepted",
+          "streaming",
+          "incomplete",
+          "agent_end",
+          "auto_retry_start",
+          "agent_start",
+          "streaming",
+          "assistant",
+          "agent_end",
+          "auto_retry_end",
+          "settled"
+        ],
+        "usage": {
+          "input": 16,
+          "output": 6
+        },
+        "reply": "Ready for review",
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "operation": "deny attachment after settlement",
+        "status": "Error",
+        "message": "Attempt unavailable. Refresh before starting another run."
+      }
+    ]
+  },
+  {
+    "source": "issue:1920",
+    "surface": "provider",
+    "scenario": "rex-terminal-disconnect-and-reattach",
+    "events": [
+      {
+        "operation": "launch terminal monitor",
+        "status": "opened",
+        "selectedPane": true
+      },
+      {
+        "operation": "deny a different terminal block",
+        "status": 0,
+        "output": [
+          "Monitor unavailable"
+        ]
+      },
+      {
+        "operation": "disconnect selected terminal",
+        "status": "SIGTERM",
+        "output": [
+          "http://127.0.0.1:7030/#task/VK-1",
+          "Working"
+        ]
+      },
+      {
+        "operation": "reconnect selected terminal",
+        "status": "attached",
+        "output": [
+          "http://127.0.0.1:7030/#task/VK-1",
+          "Permission needed in VERITAS"
+        ]
+      },
+      {
+        "operation": "revoke access during a poll",
+        "status": 0,
+        "output": [
+          "http://127.0.0.1:7030/#task/VK-1",
+          "Permission needed in VERITAS",
+          "Monitor unavailable"
+        ]
+      },
+      {
+        "operation": "deny retry after revocation",
+        "status": 0,
+        "output": [
+          "Monitor unavailable"
+        ]
+      },
+      {
+        "operation": "verify no new launch or command on reconnect",
+        "status": "read",
+        "assignments": 1,
+        "opens": [
+          {
+            "shell": "--shell=none",
+            "focus": "--focus=false",
+            "command": "--monitor"
+          }
+        ],
+        "checkout": "Fictional inventory note\n"
+      }
+    ]
+  },
+  {
+    "source": "issue:2168",
+    "surface": "migration",
+    "scenario": "legacy-preview-reconciliation",
+    "events": [
+      {
+        "action": "partial export",
+        "status": "Choose tasks.json from the 6.4 export."
+      },
+      {
+        "action": "missing dependency",
+        "status": "A prerequisite is missing or deleted. Reconcile the source before importing."
+      },
+      {
+        "action": "duplicate ID",
+        "status": "Invalid or duplicate source ID."
+      },
+      {
+        "status": "preview",
+        "original": 0,
+        "proposed": 2,
+        "atLimit": true,
+        "overLimit": false
+      },
+      {
+        "status": "preview",
+        "rows": [
+          {
+            "source": "task_1",
+            "target": "VK-1",
+            "project": "6.4 · Shop",
+            "title": "Pack 1",
+            "sourceType": "bug",
+            "type": "bug",
+            "sourcePriority": "high",
+            "priority": "High",
+            "sourceSeconds": 0,
+            "minutes": 0,
+            "discardedSeconds": 0,
+            "from": "todo",
+            "to": "To do",
+            "area": "board",
+            "comments": 0,
+            "checks": 0,
+            "backupFields": [
+              "assignee"
+            ],
+            "disposition": "preview",
+            "dependencies": [
+              "VK-2"
+            ],
+            "attachments": [],
+            "reviewStatus": null
+          },
+          {
+            "source": "task_2",
+            "target": "VK-2",
+            "project": "6.4 · Shop",
+            "title": "Pack 2",
+            "sourceType": "bug",
+            "type": "bug",
+            "sourcePriority": "high",
+            "priority": "High",
+            "sourceSeconds": 0,
+            "minutes": 0,
+            "discardedSeconds": 0,
+            "from": "todo",
+            "to": "To do",
+            "area": "board",
+            "comments": 0,
+            "checks": 0,
+            "backupFields": [],
+            "disposition": "preview",
+            "dependencies": [],
+            "attachments": [],
+            "reviewStatus": null
+          }
+        ]
+      },
+      {
+        "action": "retry imported IDs",
+        "status": "Already imported. No tasks changed."
+      }
+    ]
+  },
+  {
+    "source": "issue:2451",
+    "surface": "guide",
+    "scenario": "recovery-guide-source-lifecycle",
+    "events": [
+      {
+        "status": "draft",
+        "sections": [
+          {
+            "title": "Owner",
+            "text": "Lee",
+            "source": "Runbook · owner",
+            "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "gap": false
+          },
+          {
+            "title": "Check",
+            "text": "Expected result — Verify delivery",
+            "source": "Runbook · L2",
+            "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "gap": false
+          },
+          {
+            "title": "Failure",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Recovery",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Rollback",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          }
+        ]
+      },
+      {
+        "status": "conflict",
+        "sections": [
+          {
+            "title": "Check this source",
+            "text": "Resolve competing editions.",
+            "source": "Runbook",
+            "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "gap": true
+          },
+          {
+            "title": "Failure",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Recovery",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Rollback",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Check",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Owner",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          }
+        ]
+      },
+      {
+        "status": "retired",
+        "sections": [
+          {
+            "title": "Failure",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Recovery",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Rollback",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Check",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Owner",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          }
+        ]
+      },
+      {
+        "status": "draft",
+        "sections": [
+          {
+            "title": "Owner",
+            "text": "Lee",
+            "source": "Runbook · owner",
+            "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "gap": false
+          },
+          {
+            "title": "Check",
+            "text": "Expected result — Verify delivery",
+            "source": "Runbook · L2",
+            "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "gap": false
+          },
+          {
+            "title": "Failure",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Recovery",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          },
+          {
+            "title": "Rollback",
+            "text": "No supporting source selected.",
+            "gap": true,
+            "source": "",
+            "hash": ""
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:2455",
+    "surface": "recording",
+    "scenario": "local-clip-cancel-and-recover",
+    "events": [
+      {
+        "action": "empty clip",
+        "status": "Choose a video."
+      },
+      {
+        "action": "cancel before commit",
+        "status": "signal is aborted without reason"
+      },
+      {
+        "action": "read removed clip",
+        "status": "Recording unavailable."
+      },
+      {
+        "action": "interrupted restore",
+        "status": "signal is aborted without reason"
+      },
+      {
+        "status": "restored",
+        "bytes": 7,
+        "identical": true
+      },
+      {
+        "action": "read after revocation",
+        "status": "Task unavailable."
+      }
+    ]
+  },
+  {
+    "source": "issue:1885",
+    "surface": "browser",
+    "scenario": "browser-account-free-title-only",
+    "events": [
+      {
+        "status": "opened",
+        "personal": true,
+        "accounts": [
+          "owner"
+        ],
+        "tasks": 0,
+        "width": 1440,
+        "dark": false,
+        "workerControlsPage": true
+      },
+      {
+        "status": "blank-title",
+        "required": true,
+        "valueMissing": true
+      },
+      {
+        "status": "saved",
+        "tasks": [
+          {
+            "title": "Inspect the offline fixture",
+            "checks": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:1900",
+    "surface": "browser",
+    "scenario": "browser-offline-reopen-and-profile-isolation",
+    "events": [
+      {
+        "status": "Draft saved"
+      },
+      {
+        "status": "isolated",
+        "tasks": 0,
+        "width": 320,
+        "dark": true
+      },
+      {
+        "status": "server-stopped-and-browser-restarted",
+        "cachedShell": true,
+        "titles": [
+          "Inspect the offline fixture"
+        ]
+      },
+      {
+        "status": "draft-resumed",
+        "title": "Offline reference",
+        "body": "Keep the unsent fixture text",
+        "focus": "body",
+        "selection": [
+          28,
+          28
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:1889",
+    "surface": "browser",
+    "scenario": "browser-indexeddb-quota-failure-and-visible-retry",
+    "events": [
+      {
+        "status": "Changes not saved",
+        "drafts": 1,
+        "savedReferences": []
+      },
+      {
+        "status": "Saved",
+        "drafts": 0,
+        "savedReferences": [
+          "Offline reference"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:2566",
+    "surface": "browser",
+    "scenario": "browser-offline-backup-denial-and-recovery",
+    "events": [
+      {
+        "status": "downloaded",
+        "format": "veritas-personal-backup",
+        "version": 1,
+        "tasks": 1,
+        "historyEntries": 1
+      },
+      {
+        "status": "occupied-profile",
+        "message": "Backup checked · [backup creation time] · 1 project · 1 task · 1 history entry · 0 recordings. Use a new browser profile to restore the backup on a fresh personal board."
+      },
+      {
+        "status": "modified-copy-rejected",
+        "message": "Invalid personal backup. Use an intact VERITAS 7 personal backup file. RESTORE-01 · Keep the original board and backup. Choose Check a backup and compare the date and counts. Restore a trusted file on a fresh board, then check the tasks and play any recordings."
+      },
+      {
+        "status": "Restore on this fresh board"
+      },
+      {
+        "status": "restored",
+        "tasks": [
+          "Inspect the offline fixture"
+        ],
+        "references": [
+          "Offline reference"
+        ],
+        "history": [
+          {
+            "seq": 1,
+            "revision": 3,
+            "created": true,
+            "delta": {
+              "priority": [
+                null,
+                2
+              ],
+              "title": [
+                null,
+                "Inspect the offline fixture"
+              ],
+              "desc": [
+                null,
+                ""
+              ],
+              "date": [
+                null,
+                ""
+              ],
+              "owner": [
+                null,
+                -1
+              ],
+              "reviewer": [
+                null,
+                -1
+              ],
+              "type": [
+                null,
+                0
+              ],
+              "p": [
+                null,
+                0
+              ],
+              "s": [
+                null,
+                0
+              ],
+              "bin": [
+                null,
+                ""
+              ],
+              "minutes": [
+                null,
+                0
+              ],
+              "checks": [
+                null,
+                null
+              ],
+              "output": [
+                null,
+                null
+              ],
+              "events": [
+                null,
+                null
+              ]
+            }
+          }
+        ],
+        "newWorkspaceIdentity": true
+      }
+    ]
+  },
+  {
+    "source": "issue:2570",
+    "surface": "browser",
+    "scenario": "browser-offline-library-and-reference-recovery",
+    "events": [
+      {
+        "status": "library-opened",
+        "tabs": [
+          "Tasks",
+          "SOPs",
+          "Actions",
+          "Skills",
+          "References",
+          "Workflows"
+        ]
+      },
+      {
+        "status": "skill-editor-opened",
+        "keyboardFocus": true,
+        "editorFits": true
+      },
+      {
+        "status": "saved-skill-link",
+        "names": [
+          "Offline reference"
+        ]
+      },
+      {
+        "status": "archived-reference",
+        "names": []
+      },
+      {
+        "status": "restored-reference",
+        "names": [
+          "Offline reference"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:2571",
+    "surface": "browser",
+    "scenario": "browser-offline-workflow-editions",
+    "events": [
+      {
+        "status": "saved-offline-editions",
+        "editions": [
+          {
+            "name": "Offline workflow",
+            "edition": 1,
+            "trigger": "manual"
+          },
+          {
+            "name": "Offline workflow revised",
+            "edition": 2,
+            "trigger": "manual"
+          }
+        ]
+      },
+      {
+        "status": "reopened-original-edition",
+        "name": "Offline workflow",
+        "saveControls": 0
+      }
+    ]
+  },
+  {
+    "source": "issue:1885",
+    "surface": "webkit",
+    "scenario": "webkit-account-free-title-only",
+    "events": [
+      {
+        "status": "opened",
+        "personal": true,
+        "accounts": [
+          "owner"
+        ],
+        "tasks": 0,
+        "width": 1440,
+        "dark": false,
+        "workerControlsPage": true
+      },
+      {
+        "status": "blank-title",
+        "required": true,
+        "valueMissing": true
+      },
+      {
+        "status": "saved",
+        "tasks": [
+          {
+            "title": "Inspect the offline fixture",
+            "checks": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:1900",
+    "surface": "webkit",
+    "scenario": "webkit-offline-reopen-and-profile-isolation",
+    "events": [
+      {
+        "status": "Draft saved"
+      },
+      {
+        "status": "isolated",
+        "tasks": 0,
+        "width": 320,
+        "dark": true
+      },
+      {
+        "status": "server-stopped-and-browser-restarted",
+        "cachedShell": true,
+        "titles": [
+          "Inspect the offline fixture"
+        ]
+      },
+      {
+        "status": "draft-resumed",
+        "title": "Offline reference",
+        "body": "Keep the unsent fixture text",
+        "focus": "body",
+        "selection": [
+          28,
+          28
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:1889",
+    "surface": "webkit",
+    "scenario": "webkit-indexeddb-quota-failure-and-visible-retry",
+    "events": [
+      {
+        "status": "Changes not saved",
+        "drafts": 1,
+        "savedReferences": []
+      },
+      {
+        "status": "Saved",
+        "drafts": 0,
+        "savedReferences": [
+          "Offline reference"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:2566",
+    "surface": "webkit",
+    "scenario": "webkit-offline-backup-denial-and-recovery",
+    "events": [
+      {
+        "status": "downloaded",
+        "format": "veritas-personal-backup",
+        "version": 1,
+        "tasks": 1,
+        "historyEntries": 1
+      },
+      {
+        "status": "occupied-profile",
+        "message": "Backup checked · [backup creation time] · 1 project · 1 task · 1 history entry · 0 recordings. Use a new browser profile to restore the backup on a fresh personal board."
+      },
+      {
+        "status": "modified-copy-rejected",
+        "message": "Invalid personal backup. Use an intact VERITAS 7 personal backup file. RESTORE-01 · Keep the original board and backup. Choose Check a backup and compare the date and counts. Restore a trusted file on a fresh board, then check the tasks and play any recordings."
+      },
+      {
+        "status": "Restore on this fresh board"
+      },
+      {
+        "status": "restored",
+        "tasks": [
+          "Inspect the offline fixture"
+        ],
+        "references": [
+          "Offline reference"
+        ],
+        "history": [
+          {
+            "seq": 1,
+            "revision": 3,
+            "created": true,
+            "delta": {
+              "priority": [
+                null,
+                2
+              ],
+              "title": [
+                null,
+                "Inspect the offline fixture"
+              ],
+              "desc": [
+                null,
+                ""
+              ],
+              "date": [
+                null,
+                ""
+              ],
+              "owner": [
+                null,
+                -1
+              ],
+              "reviewer": [
+                null,
+                -1
+              ],
+              "type": [
+                null,
+                0
+              ],
+              "p": [
+                null,
+                0
+              ],
+              "s": [
+                null,
+                0
+              ],
+              "bin": [
+                null,
+                ""
+              ],
+              "minutes": [
+                null,
+                0
+              ],
+              "checks": [
+                null,
+                null
+              ],
+              "output": [
+                null,
+                null
+              ],
+              "events": [
+                null,
+                null
+              ]
+            }
+          }
+        ],
+        "newWorkspaceIdentity": true
+      }
+    ]
+  },
+  {
+    "source": "issue:2570",
+    "surface": "webkit",
+    "scenario": "webkit-offline-library-and-reference-recovery",
+    "events": [
+      {
+        "status": "library-opened",
+        "tabs": [
+          "Tasks",
+          "SOPs",
+          "Actions",
+          "Skills",
+          "References",
+          "Workflows"
+        ]
+      },
+      {
+        "status": "skill-editor-opened",
+        "keyboardFocus": true,
+        "editorFits": true
+      },
+      {
+        "status": "saved-skill-link",
+        "names": [
+          "Offline reference"
+        ]
+      },
+      {
+        "status": "archived-reference",
+        "names": []
+      },
+      {
+        "status": "restored-reference",
+        "names": [
+          "Offline reference"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "issue:2571",
+    "surface": "webkit",
+    "scenario": "webkit-offline-workflow-editions",
+    "events": [
+      {
+        "status": "saved-offline-editions",
+        "editions": [
+          {
+            "name": "Offline workflow",
+            "edition": 1,
+            "trigger": "manual"
+          },
+          {
+            "name": "Offline workflow revised",
+            "edition": 2,
+            "trigger": "manual"
+          }
+        ]
+      },
+      {
+        "status": "reopened-original-edition",
+        "name": "Offline workflow",
+        "saveControls": 0
+      }
+    ]
+  },
+  {
+    "source": "issue:1948",
+    "surface": "mac",
+    "scenario": "mac-offline-debug-save-link-backup-and-erase",
+    "events": [
+      {
+        "status": "Offline personal board, save and reload passed."
+      },
+      {
+        "status": "Legacy task link opened Results in the selected workspace."
+      },
+      {
+        "status": "Checked the offline personal backup and task history."
+      },
+      {
+        "status": "Personal erase and isolation of other website data passed."
+      }
+    ]
+  },
+  {
+    "source": "issue:1900",
+    "surface": "mac",
+    "scenario": "mac-debug-window-separation",
+    "events": [
+      {
+        "status": 200,
+        "action": "fixture-owner-setup"
+      },
+      {
+        "status": "Server sign-in, live socket, save and reload passed."
+      },
+      {
+        "status": "Legacy task link opened Results in the selected workspace."
+      },
+      {
+        "status": "Task-linked agent request and reply passed."
+      },
+      {
+        "status": "Personal workspace link opened the local server inspector."
+      },
+      {
+        "status": "Team hostname reached the originating window only."
+      },
+      {
+        "status": "Returned to the existing Mac personal draft with the server task and connection intact."
+      },
+      {
+        "status": "loopback-provider-called",
+        "count": 1
+      }
+    ]
+  }
+]

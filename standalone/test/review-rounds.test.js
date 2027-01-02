@@ -413,7 +413,7 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     assert.match(await panel.innerText(), /1 of 2 responses/);
     assert.doesNotMatch(await panel.innerText(), /0 open concerns/);
     await panel.getByText('Get advice manually').click();
-    await panel.getByText(/Meta Muse and Grok Bot have no verified way/).waitFor();
+    await panel.getByText(/Only reviewers you invite can send their own reply/).waitFor();
     const packet=JSON.parse(await panel.getByLabel('Copy for review').inputValue());
     assert.ok(!JSON.stringify(packet).includes('Currency shown'));
     assert.ok(!Object.hasOwn(packet, 'result'));
@@ -532,12 +532,12 @@ test('only qualified independent identities can join, and an agent never takes a
  const {send,ids,open}=setup(t,()=>registry);
  registry.push(reviewer('own',{operator:ids[0]}),reviewer('self',{identity:ids[1]}));
  assert.deepEqual(send(1,'read').profiles.map(p=>p.id),['one','two','alias','unknown']);
- const start=(changes)=>send(1,'open',{...open,mode:'result',seats:ids.slice(2,4),panel:invite,...changes});
+ const openRound=(changes)=>send(1,'open',{...open,mode:'result',seats:ids.slice(2,4),panel:invite,...changes});
  for(const changes of [{ids:['one','alias']},{minimum:3},{diversity:'model'},{diversity:'operator',ids:['one','unknown']},{required:['alias']},{ids:['one','caller']}]){
- assert.throws(()=>start({panel:{...invite,...changes}}));
+ assert.throws(()=>openRound({panel:{...invite,...changes}}));
  }
- assert.throws(()=>start({seats:[]}));
- const {id,panel}=start();
+ assert.throws(()=>openRound({seats:[]}));
+ const {id,panel}=openRound();
  assert.equal(panel.minimum,1);
  for(const person of [2,3])send(person,'submit',{id,body:[{...result,finding:'supported'}]});
  const read=send(1,'read');
@@ -545,7 +545,7 @@ test('only qualified independent identities can join, and an agent never takes a
  assert.throws(()=>send(1,'approve',{id,reason:'Waiting'}));
  registry[0].version='2';
  assert.equal(send(1,'read').stale,true);
- const next=start({mode:'advice',seats:[],previous:id});
+ const next=openRound({mode:'advice',seats:[],previous:id});
  assert.notEqual(id,next.id);
  assert.equal(next.closed,null);
  assert.throws(()=>send(1,'approve',{id:next.id,reason:'Advice'}));

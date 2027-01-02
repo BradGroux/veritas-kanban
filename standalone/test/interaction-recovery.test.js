@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { launch, start, signup, synced, credentials } from "./support.js";
+import { saveKey, launch, start, signup, synced, credentials } from "./support.js";
 
 async function workspace(t, dark) {
   const host = await start();
@@ -91,7 +91,7 @@ for (const dark of [false, true]) {
     await owner.click(".screen .primary");
     await owner.waitForSelector(".screen code");
     assert.ok(await owner.evaluate(() => document.querySelector(".screen code").textContent.length > 0));
-    await owner.click(".screen [data-a=close]");
+    await saveKey(owner);
     await owner.click(".refresh-notice button");
     await owner.waitForSelector(".refresh-notice", { state: "detached" });
     assert.equal(resets, 1);
@@ -245,6 +245,20 @@ for (const dark of [false, true]) {
       await user.waitForFunction(title => document.querySelector(".screen h2")?.textContent === title, title);
       assert.equal(await user.innerText(".screen h2"), title);
       assert.equal(await user.locator(".screen form").count(), 0);
+      for (const width of [390, 1280]) {
+        await user.setViewportSize({ width, height: 844 });
+        assert.equal(await user.innerText(".screen h2"), title);
+        assert.ok(await user.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        const back = user.locator("main button[data-a=close]").first();
+        await back.waitFor();
+        for (let step = 0; step < 40; step++) {
+          await user.keyboard.press("Tab");
+          if (await back.evaluate(el => el === document.activeElement)) break;
+        }
+        assert.ok(await back.evaluate(el => el === document.activeElement), "Back is reachable by keyboard");
+      }
+      await user.keyboard.press("Enter");
+      await user.waitForFunction(() => page === "library" && !document.querySelector(".screen"));
       await user.close();
     }
   });

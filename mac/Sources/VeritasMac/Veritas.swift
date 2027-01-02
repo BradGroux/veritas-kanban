@@ -48,6 +48,9 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   }
   let codingTask = CodingTask()
   let personalAgent = PersonalAgent()
+  #if VERITAS_RUST_CORE
+    private let rustCore = RustPersonalCore()
+  #endif
   let review = WorkspaceReview()
   let web: WKWebView
   let address: URL
@@ -158,6 +161,9 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     if self.address == Address.personal {
       configuration.userContentController.addScriptMessageHandler(codingTask, contentWorld: .page, name: "codingTask")
       personalAgent.install(configuration.userContentController)
+      #if VERITAS_RUST_CORE
+        rustCore.install(configuration.userContentController)
+      #endif
     } else {
       configuration.userContentController.addUserScript(WKUserScript(
         source: "window.veritasServerWindow = true",
@@ -200,6 +206,28 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     #endif
   }
   #if DEBUG
+    #if VERITAS_RUST_CORE
+      private func verifyRustRules() async -> Bool {
+        let result = try? await web.callAsyncJavaScript(
+          """
+          const handler = webkit.messageHandlers.veritasCore;
+          const call = async (request) => JSON.parse(await handler.postMessage(JSON.stringify(request)));
+          const supported = await call({version:1, action:'ping'});
+          const unsupported = await call({version:2, action:'ping'});
+          const invalid = await call({
+            version:1, action:'board.links', board:{tasks:[{id:1, parent:2}]}
+          });
+          const malformed = JSON.parse(await handler.postMessage('malformed'));
+          return supported.version === 1 && supported.ok && supported.result === null &&
+            !unsupported.ok && unsupported.error.status === 409 &&
+            !invalid.ok && invalid.error.status === 400 &&
+            !malformed.ok && malformed.error.status === 400;
+          """, arguments: [:], in: nil, contentWorld: .page
+        )
+        return result as? Bool == true
+      }
+    #endif
+
     private static weak var personalTestWindow: Workspace?
 
     private func verifyWindowSwitch() async throws {
@@ -337,7 +365,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
           "document.querySelector('[data-a=new]') !== null") as? Bool, ready
         {
           if address != Address.personal {
-            guard (try? await web.evaluateJavaScript("!window.webkit?.messageHandlers?.personalAgent && !window.webkit?.messageHandlers?.codingTask")) as? Bool == true
+            guard (try? await web.evaluateJavaScript("!window.webkit?.messageHandlers?.personalAgent && !window.webkit?.messageHandlers?.codingTask && !window.webkit?.messageHandlers?.veritasCore")) as? Bool == true
             else { exit(14) }
             guard submitted,
               (try? await web.evaluateJavaScript("live?.readyState === 1")) as? Bool == true
@@ -348,6 +376,9 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
           if let visible = try? await web.evaluateJavaScript(
             "document.body.innerText.includes('Create task')") as? Bool, visible
           {
+            #if VERITAS_RUST_CORE
+              let priorGraphChecks = rustCore.graphChecks
+            #endif
             let saved = try? await web.callAsyncJavaScript(
               """
               const title = document.querySelector('.screen [name=title]');
@@ -366,6 +397,15 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
             }
             let upgrading = address == Address.personal &&
               ProcessInfo.processInfo.arguments.contains("--previous-client")
+            #if VERITAS_RUST_CORE
+              if address == Address.personal, !upgrading {
+                guard rustCore.graphChecks > priorGraphChecks, await verifyRustRules() else {
+                  print("Personal task did not reach the embedded Rust rule engine.")
+                  exit(15)
+                }
+                print("Embedded Rust checked the Personal Board task save.")
+              }
+            #endif
             // Inspect local choices without opening a repository or contacting a provider.
             let routing = """
               const panel = document.createElement("div");
@@ -570,6 +610,11 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                     const form = picker.form;
                     form.elements.text.value = 'Mac agent check';
                     form.elements.text.dispatchEvent(new Event('input', {bubbles:true}));
+                    const review = form.querySelector('.cloud-preview');
+                    if (!review) return 'Missing provider preview';
+                    review.open = true;
+                    for (let i=0; i<80 && !review.querySelector('pre')?.textContent.includes('Mac agent check'); i++) await wait();
+                    if (!review.querySelector('pre')?.textContent.includes('Mac agent check')) return 'Preview unavailable';
                     form.requestSubmit();
                     for (let i=0; i<120; i++) {
                       if (document.querySelector('.chat-log')?.innerText.includes('Mac provider reply')) return true;
@@ -666,6 +711,9 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     signOutRetry = nil
     codingTask.cancel()
     personalAgent.reset(clearSessionKey: clearSessionKey)
+    #if VERITAS_RUST_CORE
+      rustCore.reset()
+    #endif
   }
 
   func load() {
@@ -986,6 +1034,21 @@ struct Veritas: App {
     }
   }
 
+  // SwiftUI can restore server windows from an earlier run. Only the
+  // loopback fixture requested for this check may connect during verification.
+  private func allowsServerWindow(_ port: String? = nil) -> Bool {
+    if Rehearsal.active { return false }
+    #if DEBUG
+      if ProcessInfo.processInfo.arguments.contains("--verify") {
+        guard let port, port == ProcessInfo.processInfo.environment["VK_VERIFY_PORT"] else {
+          print("Skipped unrelated server window during verification.")
+          return false
+        }
+      }
+    #endif
+    return true
+  }
+
   var body: some Scene {
     Window("VERITAS", id: "personal") {
       Board(workspace: Workspace(address: Address.personal))
@@ -998,14 +1061,14 @@ struct Veritas: App {
       HelpPage(name: "privacy").frame(minWidth: 360, minHeight: 320)
     }.defaultSize(width: 720, height: 660)
     WindowGroup("Local Server", id: "local", for: String.self) { $port in
-      if !Rehearsal.active, let port, let url = Address.local(port) {
+      if let port, allowsServerWindow(port), let url = Address.local(port) {
         Board(workspace: Workspace(address: url))
       } else {
         Text("Choose File → Connect to Local Server.")
       }
     }.defaultSize(width: 1240, height: 800)
     WindowGroup("Team", id: "team", for: String.self) { $host in
-      if !Rehearsal.active, let host, let url = Address.team(host) {
+      if let host, allowsServerWindow(), let url = Address.team(host) {
         Board(workspace: Workspace(address: url))
       } else {
         Text("Open a team from your personal board.")

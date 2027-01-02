@@ -2,8 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { storage } from "../store.js";
-import { submitLogin, start, launch, synced, credentials } from "./support.js";
+import { boardAccounts, submitLogin, start, launch, synced, credentials } from "./support.js";
 
 async function verify(page, name) {
   await page.evaluate(
@@ -33,30 +32,37 @@ async function verify(page, name) {
   }
 }
 test("Team cards, compact and list follow human review, live assignment and read-only access", async (t) => {
-  const server = await start({ VERITAS_MODEL_URL: "http://127.0.0.1:1" });
+  const server = await start({
+    ...(process.env.VERITAS_TEST_NATIVE ? { VERITAS_NATIVE_LOOPBACK_CHAT: "1" } : {}),
+    VERITAS_MODEL_URL: "http://127.0.0.1:1",
+  });
   t.after(() => server.close());
-  const db = storage(server.dir);
-  t.after(() => db.close());
+  const db = await boardAccounts(t, server);
   const owner = await db.auth("setup", credentials);
-  const user = () => db.session(owner.key);
-  const { code } = db.admin(user(), "invite", { label: "Eli Park" });
+  const invite = async label => (await db.admin(owner, "invite", { label })).code;
   const member = await db.auth("join", {
     ...credentials,
     username: "eli",
     name: "Eli Park",
-    code,
+    code: await invite("Eli Park"),
   });
   const sameName = await db.auth("join", {
     ...credentials,
     username: "human",
     name: "Veritas",
-    code: db.admin(user(), "invite", { label: "Veritas" }).code,
+    code: await invite("Veritas"),
   });
-  const state = db.read(user());
-  db.write(
-    user(),
-    {
-      ...state,
+  const state = await db.read(owner);
+  // Save through the route that supplies the host's configured agent list.
+  const seeded = await fetch(server.url + "/api/save", {
+    method: "POST",
+    headers: {
+      origin: server.url, cookie: owner.cookieName + "=" + owner.key,
+      "x-veritas-user": owner.actor, "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      workspace: state.workspace, revision: state.revision, version: state.version,
+      mutation: crypto.randomUUID(),
       name: credentials.name,
       data: {
         ...state.prefs,
@@ -85,11 +91,9 @@ test("Team cards, compact and list follow human review, live assignment and read
           ...(s === 2 ? { executor: "Veritas", watchers: [member.actor] } : {}),
         })),
       },
-    },
-    false,
-    false,
-    ["Veritas"],
-  );
+    }),
+  });
+  assert.equal(seeded.status, 200, JSON.stringify(await seeded.json()));
   const browser = await launch();
   t.after(() => browser.close());
   async function login(username, width) {
@@ -189,7 +193,7 @@ test("Team cards, compact and list follow human review, live assignment and read
   );
   await b.click("[data-a=back]");
   assert.equal(await b.inputValue("[name=filter]"), "1");
-  db.admin(user(), "role", { id: member.actor, role: "viewer" });
+  await db.admin(owner, "role", { id: member.actor, role: "viewer", previous: "member" });
   await b.evaluate(() => refresh());
   await b.waitForFunction(() => db.accounts[me].role === "viewer");
   assert.doesNotMatch(await b.innerText("main"), /Draft the outline/);

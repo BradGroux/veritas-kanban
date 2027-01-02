@@ -5,12 +5,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { start, launch } from './support.js';
-const read = (file) =>
-  JSON.parse(
-    execFileSync(process.execPath, ['vk.js', 'extract', file], {
+const read = (file) => {
+  const native = process.env.VERITAS_TEST_CLI;
+  const argv = ['extract', file];
+  return JSON.parse(
+    execFileSync(native || process.execPath, native ? argv : ['vk.js', ...argv], {
       stdio: ['ignore', 'pipe', 'pipe'],
     })
   );
+};
 test('extract preserves positions and skips hidden data and formulas', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'vk-files-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

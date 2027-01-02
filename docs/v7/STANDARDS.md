@@ -4,13 +4,15 @@ The [Rust release plan](rust/README.md) governs the replacement core, worker con
 
 ## Select the implementation first
 
+Use the [native development guide](rust/NATIVE.md) for the Rust host and the [Node reference](../../standalone/README.md) to compare behavior. Run the relevant fixture with fictional data.
+
 | Change | Source | Verify |
 | --- | --- | --- |
-| Personal browser storage and offline reopening | standalone/public and standalone/personal-worker.js | Reopen at the same origin offline. Check a second profile stays separate. |
-| Server data and collaboration | standalone/server.js, store.js, journal.js and live.js | Use two identities, stale revisions, disconnect and restart. Compare the saved revision with History. |
-| Library and assignments | standalone/public, standalone/TERMS.md | Exercise read-only access, edit, removal and restoration. Reopen a pinned task after changing the source. |
-| Agent requests | standalone/admission.js and provider modules | Verify owner scope, approval, cancellation and retry after a lost response. Use synthetic local responses. |
-| Mac menus, sandbox and bundled client | mac/ and standalone/public | Run the [Mac checks](../../mac/README.md). Test the actual signed packages separately. |
+| Personal browser storage and offline reopening | crates/veritas-browser, crates/veritas-core, standalone/public and standalone/personal-worker.js | Follow the [Personal module checks](rust/PERSONAL-CORE.md). Reopen at the same origin offline. Check a second profile stays separate. |
+| Server data and collaboration | crates/veritas-api and crates/veritas-storage. Compare standalone/server.js, store.js, journal.js and live.js | Check [live access and recovery](rust/NATIVE.md#check-live-access-and-recovery) with two identities, stale revisions, disconnect and restart. Compare the saved revision with History. |
+| Library and assignments | standalone/public, standalone/TERMS.md and [native Library](rust/LIBRARY.md) | Exercise read-only access, edit, removal and restoration. Reopen a pinned task after changing the source. |
+| Agent requests | [Rust adapters](../../crates/veritas-api/src/task/providers/README.md), [workers](../../crates/veritas-worker/README.md) and standalone/admission.js | Verify owner scope, approval, cancellation and retry after a lost response. Use synthetic local responses. |
+| Mac menus, sandbox and bundled client | mac/, crates/veritas-mac-bridge and standalone/public | Run the [Mac checks](../../mac/README.md). Test the actual signed packages separately. |
 
 ## Data and access
 
@@ -45,7 +47,7 @@ Start with [the example instruction file](examples/AGENTS.md). Specify the input
 
 Check workflow triggers before pushing, opening a PR or merging. Get maintainer approval before any remote test. Run checks locally. Verify CodeQL and Gitleaks in Security Gates for the current revision. Record the tested commit, commands, outcomes and exceptions on the pull request. A workflow file or a merged pull request alone does not establish a passing run. Compare the deployed Pages commit with the reviewed source before using the site as release evidence.
 
-From standalone, use Node 24 or newer and the package lock. Run the relevant test files with Node’s test runner. At integration, follow [the complete verification procedure](../../standalone/README.md#verification) including accessibility, zoom and the local walkthrough. Record browser, version, viewport, data source and actual result. Distinguish simulated providers, emulated phones and private HTTPS fixtures from live service checks.
+Use the relevant fixture above for each change. Follow [native build verification](rust/NATIVE.md#verify-a-build) and the [integrated verification plan](rust/PLAN.md#local-verification-and-capacity) before release. For the reference browser and server checks, use Node 24 or newer and the package lock in standalone/. Run the relevant test files with Node’s test runner. At integration, follow [the complete verification procedure](../../standalone/README.md#verification) including accessibility, zoom and the local walkthrough. Record browser, version, viewport, data source and actual result. Distinguish simulated providers, emulated phones and private HTTPS fixtures from live service checks.
 
 For UI changes, update the relevant journey, transcript and media together. Use fictional work in fresh profiles and leave authentication outside the capture. Verify playback and links. Preserve the [media contract](../design/DOCUMENTATION-MEDIA-CONTRACT.md#veritas-7), [Mac distribution checks](../../mac/README.md) and [Store review checklist](../../mac/STORE.md). Keep review credentials out of source control. Coordinate the web, direct download and Store release only after approval and validation.
 

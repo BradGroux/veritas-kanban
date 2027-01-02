@@ -3,11 +3,13 @@ import { promisify } from 'node:util';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import {
+  mkdir,
   mkdtemp,
   realpath,
   rm,
   lstat,
   readFile,
+  writeFile,
   stat,
   access,
   constants,
@@ -15,8 +17,9 @@ import {
 } from 'node:fs/promises';
 import { dirname, join, isAbsolute } from 'node:path';
 import { tmpdir, homedir, userInfo } from 'node:os';
-import { dispatch, profiles, providerCommand, openClawOptions } from './providers.mjs';
+import { actionPath, dispatch, profiles, providerCommand, openClawOptions } from './providers.mjs';
 import { verifyFixture } from './fixture.mjs';
+import { confined } from './confine.mjs';
 
 const tests = {
   node: ['node', '--test'],
@@ -25,23 +28,11 @@ const tests = {
   python: ['python3', '-m', 'unittest', 'discover'],
 };
 const home = homedir();
-// Follow the Node selected by the action shebang, even with a version manager.
-// A GUI launch must not pick up the rest of the installer’s interactive PATH.
-const nodeBin = dirname(process.execPath);
-if (nodeBin.includes(':'))
-  throw Error('Choose a Node installation outside paths containing a colon.');
 const env = {
   HOME: home,
   USER: userInfo().username,
   LANG: 'en_US.UTF-8',
-  PATH:
-    nodeBin +
-    ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
-    join(home, '.local/bin') +
-    ':' +
-    join(home, '.grok/bin') +
-    ':' +
-    join(home, '.npm-global/bin'),
+  PATH: actionPath(process.execPath, home),
   GIT_TERMINAL_PROMPT: '0',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_CONFIG_GLOBAL: '/dev/null',
@@ -88,6 +79,15 @@ function git(dir, ...args) {
       stdio: ['ignore', 'pipe', 'pipe'],
     }
   );
+}
+// /usr/bin/git looks for the real Git through Xcode and saves the answer outside
+// the checkout. The limits hide that file, so each call would repeat a slow search.
+function installedGit() {
+  try {
+    const found = execFileSync('/usr/bin/xcrun', ['-f', 'git'], { env, timeout: 30000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (found.startsWith('/')) return found;
+  } catch {}
+  return '/usr/bin/git';
 }
 async function cleanRevision(root) {
   const metadata = await lstat(join(root, '.git')).catch((error) => {
@@ -186,6 +186,8 @@ export async function setup(job, searchPath = env.PATH, storage = statfs) {
     throw Error('Invalid assignment.');
   const result = {
     protocol: 'setup-v1',
+    evidence: 'attempt-v1',
+    verificationScope: 'paths-v1',
     profile,
     test,
     agent: 'missing',
@@ -222,14 +224,42 @@ export async function setup(job, searchPath = env.PATH, storage = statfs) {
   return result;
 }
 
+// A client can start its agent in another process group. Find every process below it, so a
+// cancelled run cannot keep working or spending.
+function descendants(roots) {
+  let rows = [];
+  try {
+    rows = execFileSync('/bin/ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8', timeout: 5000 })
+      .trim().split('\n').map((row) => row.trim().split(/\s+/).map(Number));
+  } catch {}
+  const found = new Set(roots);
+  for (let size = 0; size !== found.size;) {
+    size = found.size;
+    for (const [pid, parent] of rows) if (found.has(parent)) found.add(pid);
+  }
+  return [...found].filter((pid) => !roots.includes(pid));
+}
+
+function reviewedPaths(paths) {
+  return Array.isArray(paths) && paths.length > 0 && paths.length <= 32 &&
+    new Set(paths).size === paths.length && paths.every((file) =>
+      typeof file === 'string' && file.length <= 1024 && !/[\x00-\x1f\x7f\\]/.test(file) &&
+      file.split('/').every((part) => part && !['.', '..', '.git', '.gitmodules', '.gitattributes'].includes(part.toLowerCase()))
+    );
+}
+
 export async function execute(input, progress, signal, provider = dispatch) {
-  const { profile, repository, title, description, test } = input;
+  const { profile, repository, title, description, test, allowedPaths } = input;
   if (
     !profiles.includes(profile) ||
     !Object.hasOwn(tests, test) ||
     !isAbsolute(repository) ||
     typeof title !== 'string' ||
     typeof description !== 'string' ||
+    (input.attempt !== undefined && (typeof input.attempt !== 'string' ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(input.attempt))) ||
+    (allowedPaths !== undefined && (profile !== 'codex-sdk' || test !== 'node' ||
+      !input.attempt || !input.expectedRevision || !reviewedPaths(allowedPaths))) ||
     !title.trim() ||
     title.length + description.length > 16000
   )
@@ -246,22 +276,34 @@ export async function execute(input, progress, signal, provider = dispatch) {
       throw Error('The original checkout changed. Run against its new revision.');
     signal.throwIfAborted();
   }
-  const base = await mkdtemp(join(tmpdir(), 'veritas-job-'));
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'veritas-job-')));
   const cwd = join(base, 'work');
+  const limits = { base, home, searchPath: env.PATH, source: root };
+  // Tests get an empty home folder and no provider settings. Python's cache files
+  // would count as a change to the patch.
+  const testEnv = {
+    ...env,
+    HOME: join(base, 'home'),
+    TMPDIR: join(base, 'tmp'),
+    PYTHONDONTWRITEBYTECODE: '1',
+  };
   const active = new Set();
   function stop() {
-    for (const child of active) {
+    const roots = [...active].map((child) => child.pid);
+    if (!roots.length) return;
+    const others = descendants(roots);
+    for (const pid of [...roots.map((root) => -root), ...others]) {
       try {
-        process.kill(-child.pid, 'SIGKILL');
+        process.kill(pid, 'SIGKILL');
       } catch {}
     }
   }
   signal.addEventListener('abort', stop, { once: true });
-  function launch(cmd, args, extra = {}, isTest = false) {
+  function launch(cmd, args, extra = {}, isTest = false, directory = cwd) {
     signal.throwIfAborted();
     const child = spawn(cmd, args, {
-      cwd,
-      env: isTest ? env : { ...agentEnv, ...extra },
+      cwd: directory,
+      env: isTest ? testEnv : { ...agentEnv, ...extra },
       detached: true,
       stdio: 'pipe',
     });
@@ -271,8 +313,8 @@ export async function execute(input, progress, signal, provider = dispatch) {
     child.stderr.resume();
     return child;
   }
-  function run(cmd, args, input, extra, isTest = false) {
-    const child = launch(cmd, args, extra, isTest);
+  function run(cmd, args, input, extra, isTest = false, directory = cwd) {
+    const child = launch(cmd, args, extra, isTest, directory);
     return new Promise((yes, no) => {
       let log = '';
       const collect = (chunk) => {
@@ -290,13 +332,16 @@ export async function execute(input, progress, signal, provider = dispatch) {
       child.stdin.end(input || undefined);
     });
   }
+  function checkout(directory) {
+    git(base, 'clone', '--no-local', '--no-checkout', '--template=', '--', root, directory);
+    if (git(directory, 'rev-parse', '--verify', 'HEAD').trim() !== revision)
+      throw Error('The original checkout changed. Run against its new revision.');
+    git(directory, 'remote', 'remove', 'origin');
+    git(directory, 'checkout', '--detach', revision);
+  }
   try {
     progress('Preparing an isolated checkout.');
-    git(base, 'clone', '--no-local', '--no-checkout', '--', root, cwd);
-    if (git(cwd, 'rev-parse', '--verify', 'HEAD').trim() !== revision)
-      throw Error('The original checkout changed. Run against its new revision.');
-    git(cwd, 'remote', 'remove', 'origin');
-    git(cwd, 'checkout', '--detach', revision);
+    checkout(cwd);
     const prompt =
       (profile === 'grok-build'
         ? 'Use only the file reader and SearchReplace tools. Never request Bash or other command execution, even for verification. After editing, finish the turn with a brief summary. VERITAS runs verification separately.\n'
@@ -311,25 +356,64 @@ export async function execute(input, progress, signal, provider = dispatch) {
       '\n' +
       description;
     progress('Running ' + profile + '.');
+    const checkoutTool = installedGit();
     await recheck();
     await provider({ profile, cwd, prompt, launch, run, progress, signal, env: agentEnv, base });
     signal.throwIfAborted();
-    function patch() {
-      git(cwd, 'add', '-N', '--', '.');
-      return git(cwd, 'diff', '--binary', '--no-ext-diff', '--no-textconv', revision, '--', '.');
+    // An agent or a test can change this checkout's Git settings, and those can name
+    // a program to run. Keep Git inside the same limits as the tests.
+    function checkoutGit(directory, ...args) {
+      const [cmd, list] = confined(checkoutTool,
+        ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], limits);
+      return execFileSync(cmd, list, {
+        cwd: directory,
+        env: { ...testEnv, GIT_OPTIONAL_LOCKS: '0' },
+        timeout: 30000,
+        maxBuffer: 512 * 1024,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
     }
-    const diff = patch();
+    function patch(directory) {
+      checkoutGit(directory, 'add', '-N', '--', '.');
+      return checkoutGit(directory, 'diff', '--binary', '--no-ext-diff', '--no-textconv', revision, '--', '.');
+    }
+    const diff = patch(cwd);
     if (!diff.trim()) throw Error('The provider returned no file changes.');
     if (Buffer.byteLength(diff) > 200000) throw Error('Patch exceeds 200 KB. Split this task.');
+    let verification = cwd;
+    if (allowedPaths) {
+      const entries = checkoutGit(cwd, 'diff', '--no-renames', '--raw', '-z', revision, '--', '.').split('\0');
+      entries.pop();
+      if (!entries.length || entries.length % 2 || entries.some((value, index) =>
+        index % 2 ? !allowedPaths.includes(value) : !/^:(?:000000|100644) (?:000000|100644) [a-f0-9]+ [a-f0-9]+ [AMD]$/.test(value)
+      ) || /^(?:GIT binary patch|Binary files )/m.test(diff))
+        throw Error('The provider changed files outside the reviewed scope.');
+      // Only the reviewed patch crosses from the provider checkout into the test checkout.
+      // Provider-created ignored files and local Git settings stay behind.
+      verification = join(base, 'verify');
+      checkout(verification);
+      const candidate = join(base, 'candidate.patch');
+      await writeFile(candidate, diff, { mode: 0o600, flag: 'wx' });
+      git(verification, 'apply', '--index', '--whitespace=error', '--', candidate);
+    }
     progress('Checking the proposed changes.');
-    const [cmd, ...args] = tests[test];
-    const result = await run(cmd, args, null, {}, true);
+    await mkdir(testEnv.HOME);
+    await mkdir(testEnv.TMPDIR);
+    const [name, ...options] = tests[test];
+    // Swift starts its own sandbox, which macOS refuses inside this one.
+    if (test === 'swift')
+      options.push('--disable-sandbox', ...['cache', 'config', 'security'].flatMap((kind) =>
+        ['--' + kind + '-path', join(testEnv.HOME, kind)]));
+    const [cmd, args] = confined(name, options, limits);
+    const result = await run(cmd, args, null, {}, true, verification);
     signal.throwIfAborted();
-    if (patch() !== diff)
+    if (patch(verification) !== diff)
       throw Error('The test changed the proposed patch. Review the test before retrying.');
     await recheck();
     return {
       profile,
+      ...(input.attempt === undefined ? {} : { attempt: input.attempt }),
       revision,
       diff,
       command: tests[test].join(' '),

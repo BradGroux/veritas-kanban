@@ -1,3 +1,128 @@
+// Checklist jobs use worker leases independent of browser Chat sessions.
+function checklistHold(id) {
+  return session?.local && !browserBoard && session.accounts?.[me]?.role === "owner"
+    ? session.checklistHolds?.[id]
+    : undefined;
+}
+
+function checklistLabel(hold) {
+  if (!hold) return "";
+  const label = { leased: "Waiting to start", running: "Running", uncertain: "Uncertain outcome" };
+  return "Checklist worker · " + label[hold.status];
+}
+
+function updateChecklistHolds(holds) {
+  if (JSON.stringify(session.checklistHolds) === JSON.stringify(holds)) return;
+  const panel = document.querySelector("vk-checklist-hold");
+  const before = panel && checklistHold(panel.dataset.task);
+  session.checklistHolds = holds;
+  if (panel && JSON.stringify(before) !== JSON.stringify(checklistHold(panel.dataset.task))) {
+    const preview = document.querySelector("[data-preview]");
+    if (preview && task()?.id === Number(panel.dataset.task)) preview.innerHTML = runPreview(task());
+    panel.draw();
+  }
+  refreshHolderLabels();
+}
+
+class ChecklistHold extends HTMLElement {
+  connectedCallback() {
+    this.taskId = Number(this.dataset.task);
+    this.onclick = event => {
+      const button = event.target.closest("[data-hold-cancel], [data-hold-save]");
+      if (button) void this.resolve(button);
+    };
+    this.draw();
+  }
+
+  disconnectedCallback() {
+    this.replaceChildren();
+  }
+
+  draw() {
+    const focused = this.contains(document.activeElement);
+    const hold = checklistHold(this.taskId);
+    this.binding = JSON.stringify(hold);
+    this.hidden = !hold;
+    if (!hold) {
+      this.replaceChildren();
+      if (focused) {
+        const preview = document.querySelector("[data-preview]");
+        if (preview) {
+          preview.tabIndex = -1;
+          (preview.querySelector("button") || preview).focus();
+        }
+      }
+      return;
+    }
+    const worker = { builtin: "Built-in", python: "Python", remote: "Enrolled" }[hold.kind];
+    this.innerHTML = `<div class="note">
+      <h3>${esc(checklistLabel(hold))}</h3>
+      <small>${esc(worker)} worker · Attempt ${esc(hold.attempt.slice(0, 8))}</small>
+      ${hold.status === "uncertain" ? `
+        <p>Check the worker’s records before deciding. Retry only if you verified that the work had no effect.</p>
+        <label class="field">Evidence
+          <textarea data-hold-evidence maxlength="512" required placeholder="What did you verify? Leave out private details."></textarea>
+        </label>
+        <label class="field">Outcome
+          <select data-hold-resolution required>
+            <option value="">Choose an outcome</option>
+            <option value="cancelled">Record cancellation</option>
+            <option value="confirmed">Confirm completion</option>
+            <option value="no-effect">No effect · Request retry</option>
+          </select>
+        </label>
+        <button type="button" class="primary" data-hold-save>Save outcome</button>` : `
+        <p>${hold.status === "running" ? "Stopping work leaves the outcome uncertain. Check the worker’s records before trying again." : "This worker has reserved the task. You can cancel before it starts."}</p>
+        <button type="button" class="border" data-hold-cancel>Cancel checklist work</button>`}
+      <small role="status"></small>
+    </div>`;
+    if (focused) this.querySelector("textarea, button")?.focus();
+  }
+
+  async resolve(button) {
+    const hold = checklistHold(this.taskId);
+    if (!hold || !button.isConnected || this.busy || this.binding !== JSON.stringify(hold) ||
+        task()?.id !== this.taskId || taskSection !== "Run") return;
+    const { run, attempt, status } = hold;
+    const command = { action: "resolve-task-hold", task: this.taskId, run, attempt, status };
+    if (status === "uncertain") {
+      const input = this.querySelector("[data-hold-evidence]");
+      const choice = this.querySelector("[data-hold-resolution]");
+      if (!input.value.trim()) {
+        this.querySelector('[role="status"]').textContent = "Describe what you verified.";
+        return input.focus();
+      }
+      if (!choice.reportValidity()) return;
+      command.resolution = { [choice.value]: { evidence: input.value.trim() } };
+    }
+    const message = this.querySelector('[role="status"]');
+    const workspace = session.workspace;
+    const actor = session.accounts[me].id;
+    this.busy = true;
+    button.setAttribute("aria-disabled", "true");
+    message.textContent = "Saving…";
+    try {
+      const { data } = await api("native/jobs", { workspace, version: 1, command }, AbortSignal.timeout(10000));
+      if (!this.isConnected || session?.workspace !== workspace || session.accounts[me]?.id !== actor) return;
+      const labels = { cancelled: "Checklist work cancelled.", succeeded: "Completion recorded.",
+        queued: "Checklist retry queued.", failed: "Retry limit or deadline reached.",
+        uncertain: "Check the worker’s records and record the outcome." };
+      message.textContent = labels[data.status];
+      toast(labels[data.status]);
+    } catch (error) {
+      if (message.isConnected) message.textContent = error.status
+        ? error.message
+        : "Could not confirm the change. Refresh before trying again.";
+    } finally {
+      this.busy = false;
+      button.removeAttribute("aria-disabled");
+      if (this.isConnected && session?.workspace === workspace && session.accounts[me]?.id === actor)
+        await syncWorkspace({ savedControl: button });
+    }
+  }
+}
+customElements.define("vk-checklist-hold", ChecklistHold);
+
 // A private reply is never itself a verification or a shared work product.
 let inspectedRun;
 function runPreview(t) {
@@ -11,9 +136,11 @@ function runPreview(t) {
         ? "Reopen the task before starting work."
         : workflow.stop(t)
           ? "Review the stopped workflow before starting work."
-          : sessionBusy(t)
-            ? "Wait for the current session to finish."
-            : "";
+          : checklistHold(t.id)
+            ? "Finish the checklist work before starting another run."
+            : sessionBusy(t)
+              ? "Wait for the current session to finish."
+              : "";
   const provider = assignments
     .helperChoices(
       db,
@@ -24,26 +151,26 @@ function runPreview(t) {
     .find((x) => x.agent && x.key === agent);
   const reason =
     next ||
-    (macAgent() && "Choose " + chatProviders().join(" or ") + " in Chat.") ||
+    (macAgent() && "Choose " + chatProviders().join(" or ") + " in Ask AI.") ||
     (agent
       ? provider
         ? provider.limits.join(" · ")
         : "Provider unavailable"
       : session.engines.length || piModel()
-        ? "Choose a provider in Chat."
+        ? "Choose a provider in Ask AI."
         : "No agent connected.");
   return `<div class="note">
   <strong>${esc(agent || (macAgent() ? "AI agents" : "No provider selected"))}</strong> · ${esc(reason || "Ready for preview")}
   <p>${esc(session.personal ? "Personal board" : session.team?.name || "Local workspace")} / ${esc(db.projects[t.p])}${repository ? " · " + esc(repository) : ""}</p>
   <small>${piModel() ? "Text review only" : "Text only · No worktree access"}</small>
   ${piModel() && !next ? `<p>Choose Pi · ${esc(piModel())} in task chat for a local review. Pi can read the host’s checkout. Tools and checkout writes are disabled.</p>` : ""}
-  ${next ? "" : macAgent() ? btn("askTask", "Ask AI in Chat", "MessageSquare", "border") : `<p>Review the draft in Chat. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask in chat", "MessageSquare", "border")}`}
+  ${next ? "" : macAgent() ? btn("askTask", "Ask AI", "MessageSquare", "border") : `<p>Review the draft in Ask AI. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask AI", "MessageSquare", "border")}`}
   </div>${codingControls(t, next)}`;
 }
 function attemptAdvice(r) {
   return {
     queued: "Waiting for a slot. Check the queue before submitting more work.",
-    running: "Work started. Wait for the result or cancel this attempt in Chat.",
+    running: "Work started. Wait for the result or cancel this attempt in Ask AI.",
     cancelled: "Cancellation recorded. Check the agent for any changes before starting again.",
     interrupted: "The server restarted during this run. Check the agent’s history before assigning again.",
     expired: "The request timed out. Check for a result before starting another run.",
@@ -57,7 +184,7 @@ class TaskAttempts extends HTMLElement {
     if (!session?.local || browserBoard || !row || row.id !== this.taskId ||
         !session.holders?.[this.taskId] || cannotEditBoard() || !taskLinks.visibleTask(db,row))
       return null;
-    return JSON.stringify([session.workspace,session.accounts[me]?.id,session.accounts[me]?.role,
+    return JSON.stringify([session.workspace,session.accounts[me]?.id,session.accounts?.[me]?.role,
       row.id,session.holders[this.taskId],inspectedRun?.ref,taskSection]);
   }
   disconnectedCallback() {
@@ -217,6 +344,16 @@ customElements.define("vk-attempts", TaskAttempts);
 // Personal Board only. The native confirmation chooses the repository and authorizes one job.
 let codingJob;
 let codingSelection;
+const codingGuideBase =
+  'https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md';
+const codingInstallScriptUrl =
+  'https://github.com/BradGroux/veritas-kanban/blob/main/mac/runner/install.sh';
+const codingTestLabels = {
+  node: 'node --test',
+  npm: 'npm test',
+  python: 'python3 -m unittest discover',
+  swift: 'swift test',
+};
 async function checkCoding(t) {
   const bridge = window.webkit?.messageHandlers?.codingTask;
   if (!browserBoard || !bridge || codingJob || !t || !codingScope(t.id)) return;
@@ -229,7 +366,8 @@ async function checkCoding(t) {
   try {
     const r=await bridge.postMessage({action:'check',attempt:job.attempt,profile,test});
     if (r.protocol!=='setup-v1'||r.profile!==profile||r.test!==test) throw Error('Update veritas-run and check setup again.');
-    const commit=/^[a-f0-9]{40}([a-f0-9]{24})?$/.test(r.revision)?'Commit '+r.revision.slice(0,12):r.problem||'Check the repository.';
+    const validCommit = /^[a-f0-9]{40}([a-f0-9]{24})?$/.test(r.revision);
+    const commit=validCommit?'Commit '+r.revision.slice(0,12):r.problem||'Check the repository.';
     codingSelection.code=r.problem?'GIT-01':r.scratch==='full'?'SPACE-01':r.agent!=='available'||r.verification!=='available'?'SETUP-01':undefined;
     codingSelection.report=[
       commit, r.agent==='available'?'Agent tool found.':r.agent==='configuration'?'Check the provider settings for '+codingProfiles[profile]+'.':'Check the installation for '+codingProfiles[profile]+'.',
@@ -237,15 +375,94 @@ async function checkCoding(t) {
       r.scratch==='full'?'Temporary storage is full.':r.scratch==='available'?'Temporary storage has free space.':'Temporary storage unknown.',
       'Sign-in and service access are unverified. No task was sent.'
     ].join(' ');
+    codingSelection.checks=[
+      {
+        id:'action',
+        label:'VERITAS user action (veritas-run)',
+        status:'ready',
+        detail:'Installed and reachable.',
+        linkLabel:'Update instructions',
+        href:codingGuideBase+'#updating-and-checking-the-installed-action',
+      },
+      {
+        id:'repo',
+        label:'Git repository',
+        status:validCommit && !r.problem ? 'ready' : 'missing',
+        detail:validCommit && !r.problem ? 'Commit '+r.revision.slice(0,12) : (r.problem || 'Choose a clean Git checkout or registered worktree.'),
+        linkLabel:'Repository setup',
+        href:codingGuideBase+'#set-up-a-coding-agent',
+      },
+      {
+        id:'agent',
+        label:'Coding agent ('+codingProfiles[profile]+')',
+        status:r.agent==='available' ? 'ready' : 'missing',
+        detail:r.agent==='available' ? 'Tool found. Sign-in is verified when you run.' : r.agent==='configuration' ? 'Check provider settings for '+codingProfiles[profile]+'.' : 'Install '+codingProfiles[profile]+' and sign in.',
+        linkLabel:'Client instructions',
+        href:codingGuideBase+'#coding-clients',
+      },
+      {
+        id:'verification',
+        label:'Verification tool ('+(codingTestLabels[test]||test)+')',
+        status:r.verification==='available' ? 'ready' : 'missing',
+        detail:r.verification==='available' ? 'Tool found.' : 'Install the selected test tool.',
+        linkLabel:'Tool instructions',
+        href:codingGuideBase+'#set-up-a-coding-agent',
+      },
+      {
+        id:'scratch',
+        label:'Temporary storage',
+        status:r.scratch==='available' ? 'ready' : r.scratch==='full' ? 'missing' : 'unknown',
+        detail:r.scratch==='available' ? 'Free space available.' : r.scratch==='full' ? 'Temporary storage is full. Free space on this Mac.' : 'Free space could not be verified.',
+        linkLabel:'Setup instructions',
+        href:codingGuideBase+'#set-up-a-coding-agent',
+      },
+    ];
   } catch (error) {
     if (cancelledBeforeDispatch(job, error.message)) {
       codingSelection.report='Setup cancelled. No task was sent.';
     } else {
       codingSelection.code='SETUP-01';
       codingSelection.report=error.message || 'Setup stopped. No task was sent.';
+      codingSelection.checks=[
+        {
+          id:'action',
+          label:'VERITAS user action (veritas-run)',
+          status:/install|update|unavailable|not found/i.test(error.message || '') ? 'missing' : 'unknown',
+          detail:error.message || 'Install veritas-run before assigning coding work.',
+          linkLabel:'Install without source checkout',
+          href:codingGuideBase+'#install-without-a-source-checkout',
+        },
+        {
+          id:'script',
+          label:'Installer script (install.sh)',
+          status:'missing',
+          detail:'Read the script before running it in Terminal.',
+          linkLabel:'Read install.sh',
+          href:codingInstallScriptUrl,
+        },
+        {
+          id:'agent',
+          label:'Coding agent ('+codingProfiles[profile]+')',
+          status:'unknown',
+          detail:'Checked after veritas-run is installed.',
+          linkLabel:'Client instructions',
+          href:codingGuideBase+'#coding-clients',
+        },
+        {
+          id:'verification',
+          label:'Verification tool ('+(codingTestLabels[test]||test)+')',
+          status:'unknown',
+          detail:'Checked after veritas-run is installed.',
+          linkLabel:'Tool instructions',
+          href:codingGuideBase+'#set-up-a-coding-agent',
+        },
+      ];
     }
   } finally {
-    if(job.cancelled) codingSelection.report=job.cancelConfirmed ? 'Setup cancelled. No task was sent.' : 'Setup cancellation unconfirmed. No task was sent.';
+    if(job.cancelled) {
+      codingSelection.report=job.cancelConfirmed ? 'Setup cancelled. No task was sent.' : 'Setup cancellation unconfirmed. No task was sent.';
+      codingSelection.checks=undefined;
+    }
     if(job.scope!==codingScope(job.id)) codingSelection=undefined;
     codingJob=null;
     if(page==='task'&&taskSection==='Run'&&!document.querySelector('.screen,.inline-editor,dialog[open]')) render();
@@ -267,6 +484,8 @@ const codingProfiles = {
   'hermes-cli': 'Hermes',
   openclaw: 'OpenClaw',
 };
+// These clients have no live check for 7.0. Keep this in step with docs/v7/PROVIDERS.md.
+const uncheckedProfiles = ['buzz-agent'];
 function codingStorage() {
   const encoded=db.tasks.flatMap(row=>row.sources||[]).reduce((sum,file)=>sum+file.bytes.length,0);
   return Math.max(0,Math.floor((2796204-encoded)/4)*3);
@@ -346,6 +565,16 @@ function codingHistory(id){
    return '<li>'+esc(new Date(e.at).toLocaleString())+' · '+esc(codingProfiles[e.profile])+' · '+esc(last+state)+(uncertain?' · Check Results and the agent’s history before retrying.':'')+'</li>';
  }).join('')+'</ol></details>';
 }
+function codingSetupChecklist(selected) {
+  if (!selected?.checks?.length) return '';
+  const labels = { ready: 'Ready', missing: 'Missing', unknown: 'Not checked' };
+  return `<ul class="coding-setup-list" data-setup-checklist aria-label="Coding setup status">${selected.checks
+    .map(
+      (item) =>
+        `<li data-setup-part="${item.id}" data-setup-status="${item.status}"><span class="setup-badge setup-${item.status}">${labels[item.status] || 'Check'}</span><span class="grow"><b>${esc(item.label)}</b> <small class="muted">${esc(item.detail)}</small></span><a href="${item.href}" target="_blank" rel="noopener noreferrer">${esc(item.linkLabel)}</a></li>`
+    )
+    .join('')}</ul>`;
+}
 function codingControls(t, blocked) {
   if (!browserBoard || !window.webkit?.messageHandlers?.codingTask) return '';
   const running = !!codingJob;
@@ -356,23 +585,19 @@ function codingControls(t, blocked) {
   const code=selected?.code;
   const remaining=codingStorage();
   return `<div class="stack"><h3>Assign coding work</h3>
+    <p class="coding-optional" data-coding-optional><strong>Optional setup for developers.</strong> Boards, checklists, the Library and Ask AI work without this. Coding assignments require Git, Node.js 24+, the separate <code>veritas-run</code> user action, and a signed-in coding client. <a href="${codingGuideBase}#install-without-a-source-checkout" target="_blank" rel="noopener noreferrer">Setup instructions</a> · <a href="${codingInstallScriptUrl}" target="_blank" rel="noopener noreferrer">Read install.sh</a></p>
     <small>Choose a clean Git repository. Review the changes and test output here before applying the patch.</small>
     <label class="field">Coding agent<select id="coding-provider" ${running ? 'disabled' : ''}>${Object.entries(
       codingProfiles
     )
       .map(
         ([key, label]) =>
-          `<option value="${key}" ${selected?.profile === key ? 'selected' : ''}>${label}</option>`
+          `<option value="${key}" ${selected?.profile === key ? 'selected' : ''}>${label}${uncheckedProfiles.includes(key) ? ' · not checked live in 7.0' : ''}</option>`
       )
       .join('')}</select></label>
     <vk-agent-comparison></vk-agent-comparison>
     <label class="field">Verification<select id="coding-test" ${running ? 'disabled' : ''}>${Object.entries(
-      {
-        node: 'node --test',
-        npm: 'npm test',
-        python: 'python3 -m unittest discover',
-        swift: 'swift test',
-      }
+      codingTestLabels
     )
       .map(
         ([k, v]) => `<option value="${k}" ${selected?.test === k ? 'selected' : ''}>${v}</option>`
@@ -380,7 +605,8 @@ function codingControls(t, blocked) {
       .join('')}</select></label>
     <div class="wrap">${running && !local ? (other ? btn('homeTask:'+codingJob.id+':Run', 'Go to VK-'+codingJob.id) : '') : running ? codingJob.saving ? '' : btn('cancelCoding', codingJob.checking?'Cancel check':'Cancel run') : (blocked?'':btn('assignCoding', 'Choose repository…', 'Folder', 'border')) + btn('checkCoding','Check setup')}</div>
     <small id="coding-progress" role="status">${running && !local ? 'Another task is using the Mac action.' : running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small>
-    ${code ? `<details data-fix-code><summary>${recoveryTopic(code)[0]} · ${code}</summary><p>${recoveryTopic(code)[2]}</p></details>`:''}
+    ${code ? `<details data-fix-code><summary>${recoveryTopic(code)[0]} · ${code}</summary><p>${recoveryTopic(code)[2]}</p>${helpCodeLink(code) ? `<p>${helpCodeLink(code)}</p>` : ""}</details>`:''}
+    ${codingSetupChecklist(selected)}
     ${codingHistory(t.id)}
     <details><summary>Run limits</summary><p>${Math.floor(remaining/1024)} KiB left for task files across this board. Patches can be up to 200 KB. Each result file must fit within 256 KiB. Check setup for temporary space on your Mac. Check board storage separately in Settings. Free space at the backup destination is unknown.</p></details></div>`;
 }

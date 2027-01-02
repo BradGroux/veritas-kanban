@@ -1,6 +1,6 @@
 # Request a task change from a local app
 
-Run the client on the same computer as the VERITAS server. Use the local owner account to approve task requests. Personal boards stay offline. A [change reader](CONNECTION-READER.md) needs a different grant.
+Run the client on the same computer as the VERITAS server. For an app that runs elsewhere, [connect a hosted app](HOSTED-APPS.md). Use the local owner account to approve task requests. Personal boards stay offline. A [change reader](CONNECTION-READER.md) needs a different grant.
 
 ## Set up the connection
 
@@ -74,7 +74,7 @@ See the [version 1 contract](task-caller.openapi.json) for request and response 
 
 ## Keep a creation request offline
 
-The [offline client](examples/offline_tasks.py) runs on Python 3 with SQLite. It stores task titles in a private file for the current system account at `~/.veritas-requests.sqlite`. It stores no code or media. Use a separate computer account for each person. Keep the host grant ID, project and revision from discovery. Replace the uppercase placeholders below.
+The [offline client](examples/offline_tasks.py) runs on Python 3 with SQLite. It stores task titles in a private file for the current system account at `~/.veritas-requests.sqlite`. It stores no code or media. Use a separate computer account for each person. Replace the uppercase placeholders below. Use the grant ID and project from discovery. Replace both occurrences of revision 5 with the same current revision. Use your host’s local port in place of 7030. Use the key returned by the draft command for every later step.
 
 ```sh
 cd examples
@@ -159,7 +159,7 @@ python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"key":"quote-4
 
 The owner sees the exact steps before choosing **Start workflow**. The new task keeps that edition and its checklist. A receipt marked `succeeded` confirms task creation. It does not certify that anyone finished the steps. No agent runs automatically.
 
-If the procedure changes while a request waits, the owner can still open the request. Check the original name and version, then choose **Return for changes** or **Reject**. While its code remains active, the app can read the decision and the cancelled receipt. To use a new version, create a new connection and submit a fresh request.
+If the procedure changes while a request waits, choose **Refresh connections**. Look for **blocked** beside the connection name. Open **View requests** and choose **Review request**. Check the original name and version, then choose **Return for changes** or **Reject**. While its code remains active, the app can read the decision and the cancelled receipt. To use a new version, create a new connection and submit a fresh request.
 
 ## Review a request
 
@@ -340,7 +340,7 @@ Use this local exercise for the Meta Muse and Grok Bot cases. Give each case its
 
 ### Record a demo
 
-Use a local shared server with Playwright, Google Chrome, FFmpeg and ffprobe installed. Set `VERITAS_DEMO_RUNNER=1` when starting the server. In **Connect an app**, choose **Record a demo**, select the project and resume the connection. Give the caller only this connection code.
+Use a local shared server. For native recording, install Google Chrome and FFmpeg with libx264 on the server host. The minimal container has neither dependency. For the standalone reference, also install Playwright and ffprobe. Set `VERITAS_DEMO_RUNNER=1` when starting the server. In **Connect an app**, choose **Record a demo**, select the project and resume the connection. Give the caller only this connection code.
 
 Check that `discover` lists `demo.record`. Send a request to `POST /api/connections/caller/v1/demo.record` with the [named action headers](#use-named-actions-locally). Replace the workspace, project, task number and current revision.
 
@@ -358,7 +358,7 @@ Check that `discover` lists `demo.record`. Send a request to `POST /api/connecti
 }
 ```
 
-Choose `review` to send a sample task to review or `skills` to open Skills in the Library. Use `light` or `dark`. The owner checks the destination, enters a reason and selects **Record demo**. VERITAS rehearses in a sample workspace, records the scene and attaches the MP4 and its chapter to the selected task. It never records the owner’s desktop. This connection cannot download the video.
+Choose `review` to send a sample task to review or `skills` to open Skills in the Library. Use `light` or `dark`. The owner checks the destination, enters a reason and selects **Record demo**. VERITAS rehearses in a sample workspace, records the scene and attaches the MP4 and its chapter to the selected task. The native preview shows two captioned views of the example before and after the action. It never records the owner’s desktop. This connection cannot download the video.
 
 Check the receipt with `status`. If the connection drops, reuse the same key and fields. For an uncertain result, check the saved recording from the owner’s review before requesting another run. If the task changed, check the new revision and send a new request for approval.
 
@@ -426,16 +426,16 @@ The draft names the fields returned by each action. Match the action ID in the d
 
 ### Before trying Power Automate
 
-The draft targets a loopback address. A hosted flow cannot use it to reach this computer. Leave the host private. No Power Automate import or live connection has been verified. Check the [Microsoft import requirements](https://learn.microsoft.com/en-us/connectors/custom-connectors/define-openapi-definition), your environment's connector policies and [licensing](https://learn.microsoft.com/en-us/power-platform/admin/power-automate-licensing/types) with your administrator before planning a trial. The local code expires too quickly for unattended approval flows.
+The example targets this computer, so a hosted flow can't use it. [Turn on the separate address and download a connector](HOSTED-APPS.md#power-automate) instead. Leave the main host private. No Power Automate import or live connection has been verified. Check the [Microsoft import requirements](https://learn.microsoft.com/en-us/connectors/custom-connectors/define-openapi-definition), your environment's connector policies and [licensing](https://learn.microsoft.com/en-us/power-platform/admin/power-automate-licensing/types) with your administrator before planning a trial.
 
 ### Can I use Meta Muse or Grok Bot?
 
-Both connections remain disabled. Keep the local host private. Do not paste a connection code into chat.
+Both can use the [assistant address](HOSTED-APPS.md#meta-muse-grok-bot-and-other-assistants), which is off until you turn it on. Neither product has been checked live. Keep the main host private. Do not paste a connection key into chat.
 
 | Service | What the service documents | What still needs verification |
 | --- | --- | --- |
-| Meta Muse | [Connector guidelines](https://platform.muse.ai/docs) describe Muse calling tools through OpenAPI or MCP. | A permitted sign-in and route to this workspace, a scoped request and a receipt that still works after a retry. |
-| Grok Bot | [MCP support](https://docs.grok.com/grok-bot/mcp) includes HTTP and commands on the bot’s cloud computer. | The local VERITAS command runs on your computer. The bot cannot reach your Mac through its own loopback address. No approved route has been verified. |
+| Meta Muse | [Connector guidelines](https://platform.muse.ai/docs) describe Muse calling tools through OpenAPI or MCP. | Access for your account, a scoped request and a receipt that still works after a retry. |
+| Grok Bot | [MCP support](https://docs.grok.com/grok-bot/mcp) includes HTTP and commands on the bot’s cloud computer. | A connection to the assistant address, a scoped request and a receipt that still works after a retry. |
 
 For a future trial, use a disposable shared project. An example request is “Review the launch brief and list the decisions that still need my input.” Check the project, selected material, agent and cost before confirming. Stop if the service cannot reach the approved destination. After a lost reply, look up the original receipt. After disconnecting, verify that the caller can no longer read it. The local procedure example only proposes a checklist.
 

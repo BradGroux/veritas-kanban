@@ -1,5 +1,6 @@
 import { browserFor } from "./browser-fixture.js";
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { backupWorkspace, restoreWorkspace } from '../store.js';
 import test from 'node:test';
@@ -292,11 +293,36 @@ for (const personal of [true, false])
       } else {
         const archive = join(host.dir, 'delivery.json'),
           dest = join(host.dir, 'restored');
-        backupWorkspace(host.dir, archive);
-        restoreWorkspace(archive, dest);
+        const native = process.env.VERITAS_TEST_NATIVE && (process.env.VERITAS_TEST_CLI || process.env.VERITAS_TEST_NATIVE);
+        if (native) {
+          const operator = (...args) => JSON.parse(execFileSync(native, ['operator', ...args], {
+            env: { PATH: '', HOME: host.dir, VERITAS_DATA: host.dir }, encoding: 'utf8', timeout: 10000,
+          }));
+          const original = operator('backup', archive);
+          assert.deepEqual(operator('verify', archive), original);
+          operator('restore', archive, dest);
+        } else {
+          backupWorkspace(host.dir, archive);
+          restoreWorkspace(archive, dest);
+        }
         const read = (dir) => {
-          const sql = new DatabaseSync(join(dir, 'veritas.sqlite'), { readOnly: true });
+          const sql = new DatabaseSync(join(dir, native ? 'veritas-rust.sqlite' : 'veritas.sqlite'), { readOnly: true });
           try {
+            if (native) {
+              const fields = sql.prepare('SELECT name,value,item_count FROM record_fields ORDER BY position').all();
+              const items = sql.prepare('SELECT value FROM record_items WHERE field=? ORDER BY position');
+              const board = Object.fromEntries(fields.map(({ name, value, item_count }) => {
+                if (value !== null) return [name, JSON.parse(value)];
+                const rows = items.all(name);
+                assert.equal(rows.length, item_count);
+                return [name, rows.map(row => JSON.parse(row.value))];
+              }));
+              return {
+                board,
+                roles: sql.prepare('SELECT id,role FROM accounts ORDER BY slot').all(),
+                journal: sql.prepare('SELECT * FROM journal ORDER BY seq').all(),
+              };
+            }
             return {
               board: JSON.parse(sql.prepare('SELECT data FROM board').get().data),
               roles: sql.prepare('SELECT id,role FROM users ORDER BY slot').all(),

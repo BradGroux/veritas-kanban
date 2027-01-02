@@ -1,0 +1,22 @@
+services:
+  veritas:
+    image: ${VERITAS_NATIVE_IMAGE:?Set VERITAS_NATIVE_IMAGE to the local candidate image}
+    pull_policy: never
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,mode=1777
+    stop_grace_period: 6s
+    ports:
+      - "127.0.0.1:${VERITAS_PORT:-7030}:${VERITAS_PORT:-7030}"
+    environment:
+      PORT: ${VERITAS_PORT:-7030}
+      # Set only after enrolling the team. Leave empty for local use.
+      VERITAS_TEAM_HOST: ${VERITAS_TEAM_HOST:-}
+    volumes:
+      - workspace:/data
+
+volumes:
+  workspace:

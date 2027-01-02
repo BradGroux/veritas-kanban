@@ -11,7 +11,7 @@ final class LocalChatAction {
 
     var setup: String {
       switch self {
-      case .pi: "Check the Pi installation, review checkout and local model in Settings → Personal."
+      case .pi: "Check the Pi installation, review checkout and local model in Settings → AI providers."
       case .codex: "Install or update the VERITAS coding action and sign in to Codex."
       case .antigravity: "Install or update the VERITAS coding action and sign in to Antigravity."
       }
@@ -54,7 +54,7 @@ final class LocalChatAction {
         let task = body["task"], let number = Int(task), number > 0,
         let prompt = body["prompt"], !prompt.isEmpty, prompt.utf16.count <= 16000
       else {
-        reply(nil, "Check Pi in Settings → Personal and keep your task review under 16,000 characters.")
+        reply(nil, "Check Pi in Settings → AI providers and keep your task review under 16,000 characters.")
         return
       }
       payload = ["action": "review", "route": route, "session": thread,

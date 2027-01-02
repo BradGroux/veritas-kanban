@@ -10,15 +10,17 @@ A team uses its own server and accounts. A local owner needs a separate invitati
 
 ## Invite a person
 
-An owner or admin verifies the recipient and chooses **Settings → People → New invitation** on the enrolled team server. For a new account, reserve a unique username and select Member, Reviewer or Read-only. For an existing account, use the current username and role. Owners and admins cannot receive these invitations. Select **I verified this recipient** and choose **Create invitation**. Send the private address, username and single-use code directly to the recipient. The invitation expires after 24 hours. Replace a lost code or revoke an unused invitation. Never include codes in a support ticket.
+An owner or admin verifies the recipient and chooses **Settings → People → New invitation** on the enrolled team server. For a new account, reserve a unique username and select Member, Reviewer or Read-only. For an existing account, use the current username and role. Owners and admins cannot receive these invitations. Select **I verified this recipient** and choose **Create invitation**. Choose **Copy link** and send it directly to the recipient. The link opens the join page with the username and code filled in. Someone using the Mac app needs the hostname, username and **Copy code** instead.
+
+The page shows the address in the link. If it says the address only works on this computer, open VERITAS at the team’s private address and create the invitation there. A link works once and expires after 24 hours. Replace a lost link or revoke an unused invitation. The code is the part after `#`, which browsers don’t send to the server. Anyone holding the link can use it, so never include one in a support ticket.
 
 Before confirming verification, contact the recipient through a channel you already trust and confirm the username and role. For a new member, the invitation reserves the username. They choose a password during acceptance, before their first sign-in. For an existing member, confirm their current username and have them enter their current password when accepting. This keeps their identity and role. If you remove a member, their outstanding invitation cannot restore access.
 
 ## Accept with the operator
 
 1. Connect to the approved Tailscale network. Confirm the exact private hostname with the operator.
-2. On Mac use **File → Connect to Team** (⇧⌘K) and enter the hostname alone. In a browser open the supplied HTTPS URL. Check the host before entering anything.
-3. Choose **Join workspace**. Enter your display name, username and invitation code. For a new account, enter a password of at least 12 characters twice and save the recovery key offline. For an existing account, enter your current password twice. Your existing name and role stay the same. Sign in and verify the workspace name and role.
+2. On Mac use **File → Connect to Team** (⇧⌘K) and enter the hostname alone. In a browser, open the invitation link. Check the host before entering anything.
+3. In a browser, the username and code are filled in, so enter your display name. On Mac, choose **Join workspace** and enter all three. If the page says the invitation can’t be used, ask for a new link. For a new account, enter a password of at least 12 characters twice and save the recovery key offline. For an existing account, enter your current password twice. Your existing name and role stay the same. Sign in and verify the workspace name and role.
 4. Ask a teammate to create a test task. Confirm both clients show the same task and appropriate controls. A personal board stays separate.
 
 ## End a browser session
@@ -32,12 +34,14 @@ Browser sessions authorize live updates. An expired or revoked session stops rec
 | Access | How to end it |
 | --- | --- |
 | Browser session | In **Access**, match the browser, last activity and expiry. Choose **End session** and confirm. Other sessions stay signed in. |
-| Agent API token | As an owner or admin, open **Settings → Personal → Find settings**, search for **API tokens** and choose **Members & API access**. Revoke the agent’s token there. Signing out of a browser leaves these tokens active. |
+| Agent API token | As an owner or admin, open **Settings → People** and go to **API tokens**. Revoke the agent’s token there. Signing out of a browser leaves these tokens active. |
 | Paired device from 6.4 | Revoke the pairing on the old host before retiring it. VERITAS 7 does not import pairings or issue device credentials. Sign in to the new workspace separately on each device. |
 
 ## Recover or disable access
 
-Use **Forgot password** with the recovery key and store its replacement. The owner can remove a member in **People**. Previous authorship remains. A removed identity cannot rejoin with the old credentials. For a lost owner key, see [operator recovery](../standalone/README.md#small-teams).
+Your recovery key appears once, after you create a workspace, join one or reset your password. Choose **Copy key** or **Download key**. The downloaded file names the workspace address and your username. Then choose **I saved my key** and type the last 4 characters from your copy. **Show my key again** takes you back until you finish. VERITAS doesn’t keep the key in the browser.
+
+Use **Forgot password** with the recovery key and store its replacement. The owner can remove a member in **People**. Previous authorship remains. A removed identity cannot rejoin with the old credentials. For a lost owner key, see [native operator reset](v7/rust/CLI.md#move-an-existing-script).
 
 ## Remove old sign-in settings
 
@@ -54,15 +58,15 @@ flowchart LR
   E --> F[(Team SQLite database)]
 ```
 
-Follow the [enrollment commands](../standalone/README.md#separate-team-installation) on the host. Reserve a separate empty data directory and loopback port. Compare the planned hostname, workspace ID, name and owner before enrollment. Finish owner recovery on loopback and verify the workspace before exposing the team endpoint.
+For a container, follow the [container team setup](v7/CONTAINERS.md#set-up-a-team). On a native host, follow the [native enrollment commands](v7/rust/NATIVE.md#exercise-team-access-on-loopback) with disposable data. Reserve a separate empty data directory and loopback port. Compare the planned hostname, workspace ID, name and owner before enrollment. Finish owner recovery on loopback and verify the workspace before exposing the team endpoint.
 
 ### Connect the proxy
 
-Use a private HTTPS proxy only for the dedicated team port. Preserve Host, Origin and WebSocket upgrades. Set X-Forwarded-Proto to https. With the planned host, data path and port configured, run `node server.js check-tailnet` in standalone. Stop on a mismatch. Keep the personal port private. Verify login, updates and sign-out from another authorized device. If updates stall, check the WebSocket upgrade before retrying any edit.
+Use a private HTTPS proxy only for the dedicated team port. Preserve Host, Origin and WebSocket upgrades. Set X-Forwarded-Proto to https. With the planned host, data path and port configured, run `vk operator check-tailnet`. Stop on a mismatch. Keep the personal port private. Verify login, updates and sign-out from another authorized device. If updates stall, check the WebSocket upgrade before retrying any edit.
 
 Setup, joining, sign-in and recovery share a limit of 50 attempts per server and 12 per username, ignoring case. Each counter resets 60 seconds after its first attempt. If you see HTTP 429, wait a minute before retrying. Changing the forwarded address does not change the limit.
 
-If the proxy fails, disable its route and return to the previous proxy configuration. Confirm local access before reopening the route. If you also need to restore data, follow [workspace recovery](../standalone/README.md#back-up-and-recover-a-used-workspace).
+If the proxy fails, disable its route and return to the previous proxy configuration. Confirm local access before reopening the route. If you also need to restore data, follow [native workspace recovery](v7/rust/NATIVE.md#compare-an-existing-server-archive).
 
 ## Plan for a small team
 

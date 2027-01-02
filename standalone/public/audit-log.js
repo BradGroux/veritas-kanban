@@ -6,6 +6,8 @@
     recover: "Recovered account",
     issueToken: "Issued agent token",
     revokeToken: "Revoked agent token",
+    removeAgent: "Removed agent",
+    wakeAgent: "Changed when new work starts an agent",
     invite: "Created invitation",
     resetMember: "Reset member access",
     operatorReset: "Reset owner access",
@@ -14,6 +16,7 @@
     "revoke-browser": "Ended browser session",
     revoke: "Revoked invitation",
     restore: "Restored backup",
+    retention: "Changed how long history stays",
     denied: "Access denied",
     remove: "Removed member",
     password: "Changed password",
@@ -51,6 +54,8 @@
     const actor =
       row.origin === "system"
         ? "Automation"
+        : row.agent
+          ? row.agent + " · authorized by " + who(row.actor)
         : row.origin === "agent"
           ? "Agent"
           : who(row.actor);
@@ -215,6 +220,111 @@ customElements.define(
       };
       button.onclick = () => check(true);
       check(false);
+    }
+  },
+);
+customElements.define(
+  "vk-history",
+  class extends HTMLElement {
+    connectedCallback() {
+      this.innerHTML = `<h2>History and storage</h2>
+<p data-size role="status">Checking…</p><ul data-kept></ul>
+<form class="stack" hidden><label class="field">Keep task and access history<select name="years"><option value="">Forever</option>
+${[1, 2, 3, 5, 7].map((n) => `<option value="${n}">${n} year${n === 1 ? "" : "s"}</option>`).join("")}</select></label>
+<p data-warning hidden></p>
+<div class="wrap"><button class="primary">Save</button><button class="border" type="button" data-export>Download history</button></div>
+<p data-result role="status"></p></form>`;
+      const find = (name) => this.querySelector(name),
+        form = find("form"),
+        choice = form.elements.years,
+        warning = find("[data-warning]"),
+        result = find("[data-result]"),
+        save = find(".primary");
+      const size = (bytes) =>
+        bytes < 1048576
+          ? Math.ceil(bytes / 1024) + " KB"
+          : (bytes / 1048576).toFixed(1) + " MB";
+      const years = (n) => (n ? n + " year" + (n === 1 ? "" : "s") : "forever");
+      let current;
+      const show = (state) => {
+        current = state;
+        const since = (at) =>
+          at ? " since " + new Date(at).toLocaleDateString() : "";
+        find("[data-size]").textContent =
+          "Database " + size(state.bytes) +
+          (state.reusable ? " · " + size(state.reusable) + " free for new records" : "");
+        const { tasks, access, jobs, receipts } = state.counts;
+        find("[data-kept]").replaceChildren(
+          ...[
+            `Task history: ${tasks.toLocaleString()} changes${since(state.oldest.tasks)}. Kept ${years(state.years)}.`,
+            `Access history: ${access.toLocaleString()} events${since(state.oldest.access)}. Kept ${years(state.years)}.`,
+            `Agent and connection jobs: ${jobs.toLocaleString()}. Finished jobs are kept ${state.jobDays} days.`,
+            `Edit receipts: ${receipts.toLocaleString()}. Kept ${state.receiptDays} days to prevent repeated edits.`,
+          ].map((text) => Object.assign(document.createElement("li"), { textContent: text })),
+        );
+        choice.value = state.years ?? "";
+        form.hidden = false;
+        preview();
+      };
+      const preview = () => {
+        const next = Number(choice.value) || null,
+          shorter = next && (!current.years || next < current.years);
+        warning.hidden = !shorter;
+        warning.textContent = shorter
+          ? `The server will permanently delete task and access history older than ${years(next)}. Tasks, comments and messages stay. Download the history first if you need it.`
+          : "";
+        save.textContent = shorter ? "Delete older history" : "Save";
+        save.disabled = next === (current.years ?? null);
+      };
+      choice.onchange = preview;
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        save.disabled = true;
+        try {
+          show(await api("retention", { years: Number(choice.value) || null }));
+          result.textContent = current.years
+            ? "Saved. Older history is removed after the next verified daily backup."
+            : "Saved. Task and access history stays forever.";
+        } catch (error) {
+          result.textContent = error.message;
+          save.disabled = false;
+        }
+      };
+      find("[data-export]").onclick = async ({ currentTarget: button }) => {
+        button.disabled = true;
+        try {
+          const parts = ['{"workspace":' + JSON.stringify(session.workspace)];
+          for (const kind of ["tasks", "access", "connections", "workers"]) {
+            let after = 0, rows = 0;
+            parts.push(`,"${kind}":[`);
+            for (;;) {
+              const page = await api("retention", { export: kind, after });
+              if (!page.rows.length) break;
+              parts.push((rows ? "," : "") + page.rows.map((row) => JSON.stringify(row)).join(",\n"));
+              rows += page.rows.length;
+              after = page.after;
+              result.textContent = `Reading history… ${rows.toLocaleString()} ${kind}`;
+              if (!this.isConnected) return;
+            }
+            parts.push("]");
+          }
+          parts.push("}\n");
+          downloadBlob(
+            new Blob(parts, { type: "application/json" }),
+            "veritas-history-" + new Date().toISOString().slice(0, 10) + ".json",
+          );
+          result.textContent = "History downloaded. Keep this file private.";
+        } catch (error) {
+          result.textContent = error.message + " The download was not saved.";
+        } finally {
+          button.disabled = false;
+        }
+      };
+      api("retention", {}).then(show, (error) => {
+        // Servers before this release have no history settings.
+        if (error.status === 404) this.hidden = true;
+        else find("[data-size]").textContent = error.message;
+      });
     }
   },
 );

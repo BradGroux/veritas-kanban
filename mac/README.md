@@ -1,12 +1,12 @@
 # VERITAS for Mac
 
-The [Rust release plan](../docs/v7/rust/README.md) keeps SwiftUI and WebKit and requires an embedded Rust core. Build the current reference app with the instructions below.
+The [Rust release plan](../docs/v7/rust/README.md) keeps SwiftUI and WebKit. The build embeds the shared Rust Personal Board rules in the Mac executable.
 
 This SwiftPM project builds a SwiftUI window and menu system around WebKit. The personal workspace is bundled from the redesigned web client and runs offline. Personal Board can use Apple’s on-device model or contact OpenAI directly. The app starts no Node server or Electron runtime. The app uses its own sandbox and identifier, io.digitalmeld.veritas.mac. It does not open a 6.4 workspace or import browser data.
 
 ## Build and check
 
-Use macOS 14 or newer, Swift 6, Node 24 or newer and the npm lockfiles. Run these commands from mac/ in the repository.
+Use macOS 14 or newer, Swift 6, the [pinned Rust compiler](../rust-toolchain.toml) with the matching macOS standard library target, Node 24 or newer and the npm lockfiles. Node assembles the web assets at build time. Both release architectures need their Rust standard library targets, `aarch64-apple-darwin` and `x86_64-apple-darwin`. Run these commands from `mac/` in the repository.
 
 ```sh
 (cd ../standalone && npm ci --ignore-scripts)
@@ -17,6 +17,8 @@ npm ci --ignore-scripts
 dist/VERITAS.app/Contents/MacOS/VeritasMac --verify --verify-navigation
 ./script/build_and_run.sh
 ```
+
+`node --test standalone/test/mac-page.test.js` checks the assembled page in Chrome without building the app. Run it after any change to the shared web client.
 
 For a signed build, run `node script/verify-projects.mjs direct /path/to/VERITAS.app "$(git rev-parse HEAD)" --all-project-links` from the matching checkout. Use `testflight` for the receipt-backed app. This resets only the isolated rehearsal profile. The fourth launch checks all 855 combinations of preset, mode and optional tab through the app’s URL resolver. Run the separate macOS delivery check above as well.
 
@@ -35,6 +37,20 @@ node script/verify-projects.mjs direct "$DIRECT_APP" "$REVISION"
 node script/verify-projects.mjs testflight "$STORE_APP" "$REVISION"
 ```
 
+## Embedded Personal Board rules
+
+The bundled Personal Board uses the same version 1 rule messages as the offline browser. The Mac build links Rust into `VeritasMac` for both architectures. Swift registers the bridge only for the top frame of the bundled Personal Board. Swift rejects requests larger than 8 MiB and cancels pending replies on navigation or erase. Rust borrows the input during the call and owns its response until Swift copies and releases it.
+
+The bridge checks task links and transfers settings before the existing IndexedDB transaction. The transaction owns revision checks, write receipts and board persistence. This keeps saved Personal Boards, drafts and preferences available across an upgrade and preserves the older board's rollback path. Team windows use their existing server path. The separate Swift consent handlers still control Keychain, model requests and user-installed coding actions.
+
+We chose a static library for the Mac after considering the browser WebAssembly binding and a local server process. Linking Rust into the app keeps the existing offline WebKit content policy. The versioned JSON boundary lets both clients use the same rules. Keeping IndexedDB as the data owner avoids moving the Personal Board across an upgrade.
+
+The debug `--verify` walkthrough checks that a Personal Board task save reaches Rust, checks the version and error replies, and reloads the saved task. The isolated team check verifies that the team WebView has no Personal Board bridge. Signed Developer ID and TestFlight launches, update continuity between installed channels, and live provider qualification require separate evidence.
+
+Run `./script/build_and_run.sh --build` and then `node script/verify-rust-personal.mjs` for the local channel fixture. It copies the development app, verifies the linked executable in both copies, and opens an isolated Personal Board under each channel flag.
+
+Run `node --test script/test-library-bundle.mjs` from `mac` with Playwright WebKit installed for the standalone tests. It opens all six Library editors in the assembled offline page, checks keyboard focus and reuses a saved template after reload. Check the same paths in both installed distributions during release review.
+
 ## Open a task link from 6.4
 
 Open the board that contains the imported task. Choose **File → Open Task Link** and paste the original link, such as `veritas://task/task_issue_1?tab=work-products`. Confirm the workspace and click **Open**. Use the menu if macOS sends clicked links to your earlier installation.
@@ -47,11 +63,11 @@ Follow the [provider guide](../docs/v7/PROVIDERS.md) for user action installatio
 
 ## Ask AI on Personal Board
 
-Open a task and choose **More → Run → Ask AI in Chat**, or use **Workspace → Ask AI** (Shift-Command-J). Edit the draft, select a provider and optionally choose a Library skill. Send the message. Find the saved reply in the task’s chat history. Replies are text and cannot execute shell commands, change tasks or grant approval.
+Open a task and choose **More → Run → Ask AI**, or use **Workspace → Ask AI** (Shift-Command-J). Edit the draft, select a provider and optionally choose a Library skill. Send the message. Find the saved reply in the task’s chat history. Replies are text and cannot execute shell commands, change tasks or grant approval.
 
 - **On this Mac** appears when Apple Intelligence makes its on-device model available. This requires a compatible Mac running macOS 26 or later with the model downloaded. No API key or server is needed. If a long conversation exceeds the model’s context, try a fresh task chat.
 - **[ChatGPT via Codex](../docs/v7/PROVIDERS.md#chatgpt-via-codex)** uses the installed coding action and your Codex login. Check the message before sending. It does not use the API key.
-- **OpenAI** connects directly to the Chat Completions API using GPT-4.1 mini. Add your API key under **Settings → Personal → OpenAI**. Leave **Save in Keychain on this Mac** off for a session key. Reloading the board keeps this key and clears follow-up approval. Erasing the board, disconnecting OpenAI or quitting clears the session key. Saving with it off also removes a previously stored key. A key saved in Keychain survives board erasure. API charges may apply.
+- **OpenAI** connects directly to the Chat Completions API using GPT-4.1 mini. Add your API key under **Settings → AI providers**. Leave **Save in Keychain on this Mac** off for a session key. Reloading the board keeps this key and clears follow-up approval. Erasing the board, disconnecting OpenAI or quitting clears the session key. Saving with it off also removes a previously stored key. A key saved in Keychain survives board erasure. API charges may apply.
 - Choose **Board tools** for built-in summaries and SOP drafts.
 
 If an on-device request fails, VERITAS never switches to a cloud provider on its own.
@@ -73,7 +89,7 @@ Check that the model returns the saved task title, the reply persists, cancellat
 
 Run `bash script/verify-keychain.sh` from `mac/` to check a remembered value across four separate debug launches. An initial reset check exercises session key and approval state. Each rehearsal uses one isolated Keychain service and a fictional marker across these launches. The app remembers it, reads and replaces it, disconnects through PersonalAgent and confirms it is gone after another launch. The script also attempts cleanup on exit. The absence check requires Keychain to report that the item is missing. A locked or inaccessible Keychain fails the check.
 
-The script then opens Settings → Personal on a disposable board. It checks that saving in Keychain starts unchecked, opts in, cancels a replacement and verifies the original value on relaunch. It switches to a session key, compares the composer preview with the native approval text and cancels the send. It saves a key again, disconnects through Settings and checks for removal in a fresh process. After the cancelled replacement and the session-only save, the test erases the disposable board and checks that only the remembered key survives. Each Settings launch checks the personal backup, browser storage and visible page text for the fictional marker. The rehearsal exits before any provider request can start.
+The script then opens Settings → AI providers on a disposable board. It checks that saving in Keychain starts unchecked, opts in, cancels a replacement and verifies the original value on relaunch. It switches to a session key, compares the composer preview with the native approval text and cancels the send. It saves a key again, disconnects through Settings and checks for removal in a fresh process. After the cancelled replacement and the session-only save, the test erases the disposable board and checks that only the remembered key survives. Each Settings launch checks the personal backup, browser storage and visible page text for the fictional marker. The rehearsal exits before any provider request can start.
 
 Run the same test on each signed app from `mac/` in its matching source checkout. Set `build` to the expected build number. The script checks the signature, revision and build before the first launch and after cleanup. TestFlight also requires a receipt.
 
@@ -86,7 +102,7 @@ The walkthrough cancels before sending. Verify a live request on both signed cha
 
 ### Check the setup protocol
 
-From the repository root, run `bash mac/script/test-setup.sh`. The check uses temporary local actions. It verifies the four request fields, rejects an outdated action and a mismatched provider, cancels a check and waits for the 20-second timeout. It never calls an agent.
+From the repository root, run `bash mac/script/test-setup.sh`. The check builds the Rust bridge and uses temporary local actions. It rejects results from a different attempt, test command or commit and keeps failed test output available for review. It verifies the four request fields, rejects an outdated action and a mismatched provider, cancels a check and waits for the 20-second timeout. It never calls an agent.
 
 ### Check the local action pipes
 
@@ -100,14 +116,18 @@ check=$(mktemp -d) &&
 
 ## Connect to a local server
 
-1. Start the [standalone server](../standalone/README.md) on this Mac. To use agents, set the [provider environment variables](../standalone/README.md#waiting-for-a-local-agent) before starting it. For example, if your own compatible provider already listens on port 8080, run this from `standalone/` after installing dependencies.
+1. Follow the [Rust quick start](../README.md#start-the-web-app) on this Mac. Keep the temporary workspace path for restarts. For an optional [local model](../crates/veritas-api/src/task/providers/README.md#local-model-endpoint), set these variables in the server terminal **before** the quick start. Use the actual address and model ID of your trusted provider.
 
    ```sh
-   VERITAS_MODEL_URL=http://127.0.0.1:8080/v1/chat/completions VERITAS_MODEL_NAME=local npm start
+   export VERITAS_NATIVE_LOOPBACK_CHAT=1
+   export VERITAS_MODEL_URL=http://127.0.0.1:8080/v1/chat/completions
+   export VERITAS_MODEL_NAME=local
    ```
 
+   To compare the [Node reference server](../standalone/README.md#waiting-for-a-local-agent), use its own data directory and a different port. Sign out before switching servers.
+
 2. Choose **File → Connect to Local Server** (⌘2). Use the VERITAS port, normally 7030. Verify the address and sign in as owner. The server window and a browser at the same address share saved server tasks. Sign in separately in each client.
-3. Open a task, choose **Chat → Private**, select the configured provider and send a message. Check the response in Chat. Use **Settings → Automation** to manage instructions, approvals and the queue. A reply does not execute shell commands or approve work.
+3. Open a task, choose **Chat → Ask AI**, select the configured provider and send a message. Check the response in Chat. Use **Settings → Automation** to manage instructions, approvals and the queue. A reply does not execute shell commands or approve work.
 4. If the server stops, restart it with the same data directory and port, then choose **Try again**. Sign out under **Settings → Access** before changing which service uses a port.
 
 | Workspace | Mac and web behavior |
@@ -122,7 +142,7 @@ The Mac app opens separate windows instead of browser tabs. It does not start th
 
 ## Connect to a team
 
-1. Connect the Mac to the team’s Tailscale network. Use the team operator’s private HTTPS hostname. See [team server setup](../standalone/README.md#separate-team-installation).
+1. Connect the Mac to the team’s Tailscale network. Use the team operator’s private HTTPS hostname. See [native team setup](../docs/TEAM-BROWSER.md#set-up-one-team-server) or the [Node reference installation](../standalone/README.md#separate-team-installation).
 2. Choose **File → Connect to Team** or press Shift-Command-K. Enter a hostname like `board.example.ts.net`. Check it against the address from the team owner before signing in.
 3. Sign in to VERITAS in the team window. Tailscale provides the network path. Workspace membership determines access. Use **File → Personal Board** to return to your offline work.
 
@@ -139,6 +159,8 @@ From a clean checkout in `mac/`, run `./script/build_and_run.sh --release-pair`.
 - For GitHub, export `DEVELOPER_ID` to the Developer ID Application identity. Run `./script/package.sh direct "$app"`. Send the adjacent `submission.zip` to Apple using `xcrun notarytool submit "$out/submission.zip" --keychain-profile "$APPLE_KEYCHAIN_PROFILE" --wait` with `out=$(dirname "$app")`. Require Accepted. Run `xcrun stapler staple "$app"`, `xcrun stapler validate "$app"` and `spctl -a -vv -t execute "$app"`. Create a fresh ZIP with `ditto -c -k --keepParent "$app" "$out/VERITAS-7.0.0-mac.zip"`, then extract, verify and launch that archive before recording its checksum. Never distribute submission.zip.
 - For the Store, export `STORE_PROFILE` to the local Mac App Store distribution profile path and `STORE_APPLICATION` and `STORE_INSTALLER` to the matching signing identities. Run `./script/package.sh store "$app"` using full identity names. The distribution check requires the `3rd Party Mac Developer Application` identity for the app. Verify the signed VERITAS.pkg using Apple's upload validation before submission. Use manual release in App Store Connect. Supply review instructions for offline Personal Board and an accessible review workspace for any sign-in features. Never expose an existing production workspace or include customer data in review materials. Keep its profile and signing material out of the repository.
 
+For a private rehearsal with Apple timestamps, use a fresh pair. The direct command already requests a timestamp. For the Store copy use `./script/package.sh store "$app" --timestamp`. This contacts the timestamp service and checks both architectures and the installer. Keep the ZIP and PKG local. A timestamp does not establish notarization, TestFlight installation or Store approval.
+
 Hold both channels until the joint release gates pass and the Store build is approved for manual release.
 
 ## Privacy and support
@@ -149,7 +171,7 @@ The debug verification uses a nonpersistent WebKit store, creates a temporary pe
 
 ## Verify both deliveries
 
-Build from a clean Git checkout. The signed Info.plist records the source commit. Keep the notarized app used for the native walkthrough and the final ZIP and Store package together. For a rehearsal on the build commit run the following from the repository root.
+Build from a clean Git checkout. Release assembly uses Python 3.11 or newer and the Rust toolchain documentation to collect the project license, standard library notices and the dependency notices for both target architectures. Both channels carry the same inventory in `Contents/Resources/Notices`. The signed Info.plist records the source commit. Keep the notarized app used for the native walkthrough and the final ZIP and Store package together. For a rehearsal on the build commit run the following from the repository root.
 
 ```sh
 bash mac/script/verify-distribution.sh "$app" "$zip" "$pkg" "$(git rev-parse HEAD)" 7.0.0

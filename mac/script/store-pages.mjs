@@ -32,7 +32,8 @@ for (const [source, target, footer] of [
     })
     .join('');
   const recovery = source === 'index.html'
-    ? '\n[Personal backup and restore](../../standalone/README.md#recover-a-personal-board)\n\n' +
+    ? '\nThe [release plan](../v7/rust/README.md) preserves offline Mac work. The coding action is version-specific. Check the requirements for your installed action before removing any tools.\n' +
+      '\n[Personal backup and restore](../../standalone/README.md#recover-a-personal-board)\n\n' +
       "```mermaid\nflowchart LR\n  A[Saved personal board] --> B[Private backup file]\n  B --> C{File checks pass?}\n  C -->|No| D[Keep original and retry]\n  C -->|Yes| E[Preview in fresh profile]\n  E --> F[Confirm restore]\n  F --> G[Reload and compare history and files]\n```\n"
     : '';
   const contents = body.replaceAll('&amp;', '&') + footer + '\n' + recovery;

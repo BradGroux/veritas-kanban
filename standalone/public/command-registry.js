@@ -1,11 +1,98 @@
+// The task and project menus. Search offers the same actions, so both read these lists.
+// Each group is [heading, [action, label, icon, markup in place of a button]].
+function taskMenu(t) {
+  const visible = taskLinks.visibleTask(db, t);
+  const canLink = visible && !cannotEditBoard() &&
+    db.tasks.some((x) => x.id !== t.id && taskLinks.visibleTask(db, x));
+  return [
+    ["", [
+      ["edit:both", "Edit task", "Pencil"],
+      ...(workflow.stop(t)
+        ? [["section:Workflow", "Workflow"]]
+        : t.block
+          ? [["editBlock", "Edit blocker", "Pencil"], ["unblock", "Resolve blocker", "Check"]]
+          : [["block", "Mark as blocked", "CircleAlert"]]),
+      canLink && ["linkTask", "Link task", "GitBranch"],
+      ["duplicate", "Duplicate", "Copy"],
+      visible && ["pinTask", pinnedTask(t) ? "Unpin task" : "Pin task", "Pin"],
+    ]],
+    ["Tools", [
+      ["libraryWorkflows:task", "Workflows", "GitBranch"],
+      ["demoPlan", "Record demo", "Play"],
+      visible && ["", "", "", `<vk-task-voice data-task="${t.id}"></vk-task-voice>`],
+    ]],
+    ["Move", t.bin
+      ? [["restore", t.bin === "backlog" ? "Plan task" : "Restore to board", "RotateCcw"]]
+      : [["defer", "Move to backlog", "List"], ["archive", "Archive", "Archive"]]],
+  ];
+}
+function projectMenu(shown = view) {
+  return [
+    ["", [
+      ["rename", "Edit project", "Pencil"],
+      ![3, 5].includes(shown) && ["bulk", "Select tasks", "ListChecks"],
+      shown === 0 && ["density", compactCards() ? "Use Cards" : "Use Compact", "ListChecks"],
+      ["saveview", "Save current view", "Pin"],
+      ["", "", "", select("taskFilter", taskFilters, projectPrefs().tasks || 0, "Filter tasks")],
+    ]],
+    ["Views", [
+      ["resetProjectView", "Reset my project view", "RotateCcw"],
+      ...db.views.map((v, i) => v.p === p && ["forget:" + i, "Remove " + v.title, "X"]),
+    ]],
+    ["Tools", [
+      ["libraryWorkflows:project", "Workflows", "GitBranch"],
+      ["go:library", "Use a template", "BookOpen"],
+      ["inventory", "Document this project", "FileText"],
+      ["checkDocs", "Check documentation", "Check"],
+      ["demoPlan", "Record demo", "Play"],
+      ["gallery", "Project gallery", "BookOpen"],
+    ]],
+    ["Archive", [["archiveProject", "Archive project", "Archive"]]],
+  ];
+}
+function menuHTML(groups) {
+  return groups
+    .map(([heading, items]) => {
+      const html = items.filter(Boolean)
+        .map(([name, label, icon, markup]) => markup || btn(name, esc(label), icon)).join("");
+      return heading
+        ? `<div class="menu-group" role="group" aria-label="${heading}"><small aria-hidden="true">${heading}</small>${html}</div>`
+        : `<div class="menu-group">${html}</div>`;
+    })
+    .join("");
+}
+// Search runs a menu action from its own menu, where it can ask for details.
+function menuCommand(command) {
+  const [, menu, name] = /^menu:(more|options):(.+)$/.exec(command);
+  if (screens.at(-1)?.nav === "search") returnFromScreen();
+  if (menu === "options" && page !== "project") action("projectTab:0");
+  if (!$("#actions")) action(menu);
+  $("#actions")?.querySelector(`[data-a="${CSS.escape(name)}"]`)?.click();
+}
+
+// "invite", "invited" and "invitations" share one stem, so each finds the others.
+function wordStem(word) {
+  const stem = word.replace(/(?:ations?|ions?|ings?|ed|es|s)$/, "");
+  return (stem.length < 3 ? word : stem)
+    .replace(/([^aeiouls])\1$/, "$1")
+    .replace(/(?!^)e$/, "")
+    .replace(/y$/, "i");
+}
+// 2 when the text has every word as typed, 1 when it has another form of one, or 0.
+function wordMatch(query, text) {
+  const words = query.toLowerCase().trim().split(/\s+/);
+  const value = text.toLowerCase();
+  if (words.every((word) => value.includes(word))) return 2;
+  const stems = new Set(value.match(/[\p{L}\p{N}]+/gu)?.map(wordStem));
+  return words.every((word) => value.includes(word) || (word.length > 2 && stems.has(wordStem(word)))) ? 1 : 0;
+}
+
 // Project and task permissions come from the same providers as the board.
 function commandResults(query) {
-  const words = query.toLowerCase().trim().split(/\s+/);
   const rows = [];
   function add(group, action, label, terms = [], detail = "") {
-    const text = [label, detail, ...terms].flat().join(" ").toLowerCase();
-    if (words.every((word) => text.includes(word)))
-      rows.push({ group, action, label, detail });
+    const match = wordMatch(query, [label, detail, ...terms].flat().join(" "));
+    if (match) rows.push({ group, action, label, detail, match });
   }
   for (const t of activeTasks()) {
     if (!taskLinks.visibleTask(db, t)) continue;
@@ -37,18 +124,19 @@ function commandResults(query) {
     if (activeProject(i)) add("Projects", "pr:" + i, name);
   });
   const pageAliases = {
-    chat: ["go to Board Chat"],
+    chat: ["go to Board Chat", "go to Chat private helper assistant message"],
     mine: ["go to Home attention upcoming deadlines recent pinned"],
     project: ["go to projects switch pins project guide"],
     settings: ["go to open settings preferences configuration"],
     library: ["go to templates apply template repeatable task templates"],
     reports: ["go to reports overview completed pending checks"],
+    help: ["go to help troubleshooting support codes search guide report a problem bug"],
   };
   for (const [key, name] of Object.entries(names))
     add(
       "Pages",
       "go:" + key,
-      key === "chat" && !browserBoard && query.trim() ? "Board Chat" : name,
+      key === "chat" && browserBoard ? "Ask AI" : key === "chat" && query.trim() ? "Team chat" : name,
       pageAliases[key] || [],
     );
   if (activeProject(p) && !restrictedAction("new"))
@@ -56,7 +144,6 @@ function commandResults(query) {
   add("Commands", "theme", "Switch appearance", [
     "toggle change theme dark light mode switch to",
   ]);
-  add("Commands", "support", "Help");
   add("Commands", "guide", "Getting started", ["go to"]);
   add("Commands", "about", "About VERITAS");
   add("Commands", "help", "Keyboard shortcuts", ["go to"]);
@@ -65,29 +152,40 @@ function commandResults(query) {
     add("Pages", "reportTab:2", "Reports · Time", ["go to time breakdown hours export billing"]);
     add("Pages", "homePlaybooks", "Library · SOPs", ["go to Playbooks", "run runs workflows start automation checklists execute"]);
     add("Pages", "allActivity", "Activity", ["go to Inbox feed log history"]);
-    add("Commands", "workspaces", "Switch workspace", ["go to Team workspaces members invitations devices server"]);
+    add("Commands", "workspaces", "Switch workspace", ["go to Team workspaces members invitations invite people add person join devices server"]);
+    if (!session.personal) add("Commands", "logout", "Sign out", ["log out logout sign off"]);
     for (const item of libraryEntries())
       add("Library", item.action, item.name, item.terms, item.kind);
-    add("Pages", "go:squad", "Squad Chat", ["go to agent system events"]);
+    add("Pages", "go:squad", "Activity · Agents and system", ["go to Squad Chat agent system events"]);
+    if (!browserBoard) add("Pages", "askAI", "Ask AI", ["go to Private chat helper assistant"]);
+    const menu = (group, key, groups, detail) => {
+      for (const [heading, items] of groups)
+        for (const [name, label] of items.filter(Boolean))
+          if (name && !restrictedAction(name.split(":")[0]))
+            add(group, `menu:${key}:${name}`, label, [heading, group], detail);
+    };
+    if (page === "task" && task()) menu("This task", "more", taskMenu(task()), "VK-" + id + " · " + task().title);
     if (activeProject(p)) {
+      menu("This project", "options", projectMenu(page === "project" ? view : 0), db.projects[p]);
       add("Commands", "projectTab:0", "Board", ["go to board kanban main", query.trim().toLowerCase() === "home" ? "home" : ""]);
       add("Commands", "projectTab:2", "Backlog", ["go to backlog someday maybe later"]);
-      add("Commands", "projectTab:3", "Task archive", ["go to archive completed old done"]);
+      add("Commands", "projectTab:3", "Task archive", ["go to archive completed old done restore deleted tasks"]);
       add("Commands", "showList", "List", ["open switch project view show table board ranking rank tasks"]);
       add("Commands", "showList:5", "List · Blocked first");
       add("Commands", "showList:6", "List · Due soon");
     }
     for (const item of matchingSettings(query))
-      if (settingsAccess(item.id) !== "Unavailable")
-        rows.push({
-          group: "Settings",
-          action: "directory:" + item.id,
-          label: "Settings · " + item.title,
-        });
+      rows.push({
+        group: "Settings",
+        action: "directory:" + item.id,
+        label: "Settings · " + item.title,
+        match: 2,
+      });
   }
   // Keep first-match order within a group, even when several providers add hits.
+  // Exact words come before other forms of them.
   const groups = new Map();
-  for (const row of rows) {
+  for (const row of rows.sort((a, b) => b.match - a.match)) {
     if (!groups.has(row.group)) groups.set(row.group, []);
     groups.get(row.group).push(row);
   }
@@ -163,6 +261,13 @@ function search(q = "") {
       .join("");
   const hint = commandHelp(q);
   if (hint || !results.length) hits.insertAdjacentHTML("beforeend", empty(esc(hint || "No matches")));
+  // Outside the results, so Enter never starts one by accident.
+  $(".search-next")?.remove();
+  if (!results.length)
+    hits.insertAdjacentHTML(
+      "afterend",
+      `<div class="wrap search-next">${activeProject(p) && !restrictedAction("new") ? btn("new", "New task", "Plus", "border") : ""}${btn("support", "Help", "HelpCircle", "border")}</div>`,
+    );
 }
 
 function searchKey(e) {
@@ -231,7 +336,7 @@ async function selectCommand(button) {
         if (page === "project" && p < 0) page = "archive";
       }
       if (page === "task" && !taskLinks.visibleTask(db, task())) {
-        clearTaskLink();
+        replaceAddress();
         page = p < 0 ? "archive" : "project";
         if (p >= 0) loadProjectView(p);
       }
@@ -240,7 +345,7 @@ async function selectCommand(button) {
       input.focus();
       if (
         originalProject !== p &&
-        ["new", "projectTab:0", "projectTab:2", "projectTab:3", "showList", "showList:5", "showList:6", "go:chat", "go:squad"].includes(command)
+        (command.startsWith("menu:") || ["new", "projectTab:0", "projectTab:2", "projectTab:3", "showList", "showList:5", "showList:6", "go:chat", "go:squad"].includes(command))
       )
         return toast("The project changed. Choose a result again.");
     }
@@ -251,7 +356,8 @@ async function selectCommand(button) {
     }
     if (command === "workspaces" && screens.at(-1)?.nav === "search")
       returnFromScreen();
-    action(command);
+    if (command.startsWith("menu:")) menuCommand(command);
+    else action(command);
   } finally {
     hits.removeAttribute("aria-busy");
   }

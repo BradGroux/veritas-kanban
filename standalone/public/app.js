@@ -127,6 +127,7 @@ const names = {
   chat: "Chat",
   library: "Library",
   reports: "Reports",
+  help: "Help",
   settings: "Settings",
   project: "Projects",
 };
@@ -236,11 +237,11 @@ app.addEventListener("keydown", (event) => {
     event.stopPropagation();
   }
 });
-function shortcut(action, label, icon, hide) {
-  return `<div class="shortcut">${btn(action, label, icon)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
+function shortcut(action, label, icon, hide, cls = "") {
+  return `<div class="shortcut">${btn(action, label, icon, cls)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
 }
 const sharedActions = new Set(
-  "newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft cloneSop retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
+  "begin quickAdd quickAddForm releaseAgent newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft cloneSop retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
     " ",
   ),
 );
@@ -295,23 +296,23 @@ function render() {
   app.innerHTML = `${menu ? '<div class="scrim" data-a="menu"></div>' : ""}<aside class="${menu ? "open" : ""}">
  <div class="brand sidebar-brand"><button type="button" class="brand-toggle" data-a="sidebar">${justice}</button><button type="button" class="brand-link" data-about aria-label="About VERITAS from Digital Meld">${wordmark}</button></div>
  ${btn("search", 'Search<span class="grow"></span><kbd>⌘ K</kbd>', "Search", "search")}
- ${nav("mine", "ListTodo")}${nav("inbox", "Inbox")}${browserBoard ? "" : btn("boardChat", "Board Chat", "MessageSquare")}${db.boardOnly ? btn("moreTools", "More", "Ellipsis") : nav("library", "BookOpen") + nav("reports", "ChartColumn")}
+ ${nav("mine", "ListTodo")}${nav("inbox", "Inbox")}${browserBoard ? "" : btn("boardChat", "Team chat", "MessageSquare")}${db.boardOnly ? btn("moreTools", "More", "Ellipsis") : nav("library", "BookOpen") + nav("reports", "ChartColumn")}
  <div class="label bar"><button type="button" class="project-label" data-a="projects" aria-haspopup="dialog" title="Switch project (Alt+P)">Projects</button>${ib("project", "New project", "Plus")}</div>
  ${db.projects.map((x, i) => (!activeProject(i) ? "" : btn("pr:" + i, `${projectSymbol(i)}${esc(x)}`, "", (is ? t.p === i : page === "project" && p === i) ? "active" : ""))).join("")}
  ${db.archived?.length ? nav("archive", "Archive") : ""}
  <div class="grow"></div>
  ${db.hideDemos ? "" : shortcut("demos", "Demo Projects", "BookOpen", "hideDemos")}
- ${db.hideHelp ? "" : shortcut("support", "Help", "HelpCircle", "hideHelp")}
+ ${db.hideHelp ? "" : shortcut("support", "Help", "HelpCircle", "hideHelp", page === "help" ? "active" : "")}
  ${nav("settings", "Settings2")}
  <div class="profile row">${av(me)}<div class="grow switch-workspace" role="button" tabindex="0" title="Switch workspace" aria-label="Switch workspace · ${esc(db.people[me])} ${esc(workspaceLabel)}" data-a="workspaces"><b>${esc(db.people[me])}</b> <small>${esc(workspaceLabel)}</small></div>${ib("theme", "Switch appearance", isDark(db) ? "Sun" : "Moon")}</div></aside>
  ${is && !screens.length ? drawerContext() : ""}<main class="${is && !screens.length ? "task-drawer" : ""}"><header class="${page === "project" && !db.tasks.length && db.projects.length === 1 ? "welcome" : ""}"><span class="mobile">${ib("menu", "Navigation", "Menu")}</span><button type="button" class="mobile mobile-brand" data-about aria-label="About VERITAS from Digital Meld">${brand}</button>
  ${is ? `<button type="button" class="back" data-a="back" aria-label="Back to ${esc(backLabel)}">${I("ArrowLeft")}<span class="wide">${esc(backLabel)}</span></button>` + I("ChevronRight") + '<span class="muted">VK-' + id + "</span>" : `<h1 class="crumb">${projectTitle(title)}</h1>`}
   <span class="grow"></span>${inboxButton()}${chatButton()}${is ? '<span class="mobile">' + ib("props", "Properties", "SlidersHorizontal") + "</span>" + ib("more", "Task actions", "Ellipsis") : p < 0 ? btn("project", "New project", "Plus", "primary") : btn("new", "New task", "Plus", "primary")}</header>
- <div class="content ${page === "settings" ? "preferences" : ""}">${{ archive: projectArchive, project: board, task: detail, mine: mine, inbox: inbox, library: library, reports: reports, settings: settings }[page]()}</div></main>`;
+ <div class="content ${page === "settings" ? "preferences" : ""}">${{ archive: projectArchive, project: board, task: detail, mine: mine, inbox: inbox, library: library, reports: reports, help: helpPage, settings: settings }[page]()}</div></main>`;
   app.querySelector("main > header").after(draftShelf.notices);
   if (is && workflow.stop(t)) {
     for (const el of app.querySelectorAll(
-      '[data-change="s"],[data-change^="check:"],[data-a=step],[data-a^="editCheck:"],[data-a=timer],[data-a=approve],[data-a=revise],[data-a=review],[data-a=complete]',
+      '[data-change="s"],[data-change^="check:"],[data-a=step],[data-a^="editCheck:"],[data-a=timer],[data-a=approve],[data-a=revise],[data-a=review],[data-a=complete],[data-a=begin]',
     ))
       el.disabled = true;
   }
@@ -324,13 +325,18 @@ function render() {
     ))
       if (
         !(reviewerOnly() && el.closest("form[data-form=comment]")) &&
-        !/^(systemTheme|showHelp|showDemos|notify|channel|reportProject|filter|auto|boardOnly|productMode|restoreMode|importSettings|mention|delivery:\w+|muteTask)$/.test(
+        !/^(systemTheme|showHelp|showDemos|notify|channel|reportProject|filter|auto|productMode|restoreMode|importSettings|mention|delivery:\w+|muteTask)$/.test(
           el.dataset.change,
         )
       )
         el.disabled = true;
   }
   if (chatOpen && chatScope >= 0 && !activeProject(chatScope)) closeChat();
+  boardColumns(true);
+  noteAddress();
+  syncTaskPanels();
+  boardSafety.update();
+  gettingStarted.update();
   if (screens.length) mountScreen();
   syncSidebar();
   presence.draw();
@@ -372,15 +378,12 @@ const row = (t) =>
   );
 const list = (arr) => arr.map(row).join("") || empty("No tasks here.");
 function guide(inHelp = false) {
-  if (cannotEditBoard())
-    return `<p>Open a project to read its tasks. Search by task name or number.${reviewerOnly() ? " Check My work for reviews assigned to you." : ""}</p>
-      ${inHelp ? "" : btn("go:library", "Open Library", "BookOpen", "border")}`;
-  return `<ol class="steps">
-    <li><b>Name a task.</b> Enter a title and choose Create task or Save to backlog.</li>
-    <li><b>Choose who’s responsible.</b> Set the owner and due date when you create the task or later in Properties.</li>
-    <li><b>Finish the work.</b> Check off each item, then choose Complete. If someone needs to sign off, choose Send to review instead.</li>
-  </ol>
-  <div class="wrap">${btn("new", "Create a task", "Plus", "primary")}${inHelp ? "" : btn("demos", "Explore demo projects", "BookOpen", "border")}${btn("browseTemplates", "Browse templates", "ListChecks", "blue")}</div>
+  const more = cannotEditBoard()
+    ? inHelp ? "" : btn("go:library", "Open Library", "BookOpen", "border")
+    : (inHelp ? "" : btn("demos", "Explore demo projects", "BookOpen", "border")) +
+      btn("browseTemplates", "Browse templates", "ListChecks", "blue");
+  return `${gettingStarted.html()}
+  <div class="wrap">${inHelp && gettingStarted.hidden() ? btn("showSteps", "Show these on my board", "", "border") : ""}${more}</div>
   <footer class="guide-brand">${aboutButton}</footer>`;
 }
 function shortcuts() {
@@ -403,22 +406,135 @@ function shortcuts() {
       "",
     )}</dl><p>Tab to a card, list row or open task title first. Press Enter to save a rename or Escape to cancel. If your keyboard or browser reserves a shortcut, choose a project in the sidebar or open a task and use its title, Status or Complete button.</p>`;
 }
+let helpQuery = "",
+  helpTargetCode = "";
 function helpPage() {
+  const jumps = [
+    ["help-common", "Common tasks"],
+    ["help-troubleshooting", "Troubleshooting"],
+    ["help-shortcuts", "Shortcuts"],
+    ["help-setup", "Setup & recovery"],
+    ["help-reports", "Reports"],
+    ["help-library", "Library"],
+    ["help-demos", "Demo projects"],
+  ];
+  const commonTasks = [
+    [
+      "Search or jump anywhere",
+      "Press ⌘ K / Ctrl K to find tasks, projects, settings, or commands from any page.",
+    ],
+    [
+      "Work offline on a personal board",
+      "Your personal board saves in this browser or Mac app and reopens without a server. Back it up in Settings → System.",
+    ],
+    [
+      "Reuse templates and SOPs",
+      "Open Library to start recurring tasks from a template or copy an ordered procedure into a new task.",
+    ],
+    [
+      "Troubleshoot an error code",
+      "Search for a support code above, or jump straight to Troubleshooting below.",
+    ],
+  ];
   return `<div class="help-page">
+    <div class="help-toolbar">
+      <div class="help-search-row">
+        <label class="help-search-field grow">${I("Search")}<input type="search" id="help-search" name="helpQuery" value="${esc(helpQuery)}" aria-label="Search help" placeholder="Search help or a code, like SETUP-01" autocomplete="off"></label>
+        <small id="help-status" class="muted" role="status"></small>
+      </div>
+      <nav class="help-jumps wrap" aria-label="Help sections">${jumps.map(([target, label]) => `<button type="button" class="border" data-a="helpJump:${target}">${label}</button>`).join("")}</nav>
+    </div>
+    <div id="help-empty" class="empty" hidden>No help topics match your search. <button type="button" class="border" data-a="clearHelpSearch">Clear search</button></div>
     <div>
-      <section><h2>Getting started</h2>${guide(true)}</section>
-      ${offlineHelp()}
-      <section><h2>Demo projects</h2><div class="demo-options">${demoOptions()}</div></section>
+      <section id="help-common" data-help-section="common"><h2>Common tasks</h2>${guide(true)}
+        <dl class="reports-guide help-tasks">${commonTasks.map(([title, desc]) => `<div data-help-item><dt>${title}</dt><dd>${desc}</dd></div>`).join("")}</dl>
+      </section>
+      <section id="help-demos" data-help-section="demos"><h2>Demo projects</h2><div class="demo-options">${demoOptions()}</div></section>
+      ${setupHelp()}
     </div>
     <div>
-      <section><h2>Reading reports</h2><p>Dashboard shows the share of board tasks marked Done for the selected owner. Backlog and archived tasks are excluded.</p>
-        <dl class="reports-guide">${reportNames.map((name, i) => `<div><dt>${name}</dt><dd>${reportNotes[i]}</dd></div>`).join("")}</dl>
+      <section id="help-reports" data-help-section="reports"><h2>Reading reports</h2><p>Dashboard shows the share of board tasks marked Done for the selected owner. Backlog and archived tasks are excluded.</p>
+        <dl class="reports-guide">${reportNames.map((name, i) => `<div data-help-item><dt>${name}</dt><dd>${reportNotes[i]}</dd></div>`).join("")}</dl>
         ${btn("go:reports", "Open reports", "ChartColumn", "border")}
       </section>
-      <section><h2>Library</h2><p>Use a template to fill in a recurring task. Start a standard operating procedure (SOP) to copy its purpose and ordered steps into a new task.</p>${btn("go:library", "Open Library", "BookOpen", "border")}</section>
-      <section><h2>Keyboard shortcuts</h2>${shortcuts()}</section>
+      <section id="help-library" data-help-section="library"><h2>Library</h2><p>Use a template to fill in a recurring task. Start a standard operating procedure (SOP) to copy its purpose and ordered steps into a new task.</p>${btn("go:library", "Open Library", "BookOpen", "border")}</section>
+      <section id="help-shortcuts" data-help-section="shortcuts"><h2>Keyboard shortcuts</h2>${shortcuts()}</section>
+      ${troubleshootingHelp(helpTargetCode)}
     </div>
   </div>`;
+}
+function filterHelp(query = helpQuery) {
+  helpQuery = query;
+  const root = app.querySelector(".help-page");
+  if (!root) return;
+  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let visibleSections = 0;
+  let visibleMatches = 0;
+  for (const section of root.querySelectorAll("section[data-help-section]")) {
+    const items = section.querySelectorAll(
+      "[data-help-code], [data-help-item], .keys > div, .demo-options > *",
+    );
+    if (!words.length) {
+      section.hidden = false;
+      for (const item of items) item.hidden = false;
+      visibleSections++;
+      continue;
+    }
+    const sectionText = section.textContent.toLowerCase();
+    const sectionMatches = words.every((w) => sectionText.includes(w));
+    if (!sectionMatches) {
+      section.hidden = true;
+      continue;
+    }
+    section.hidden = false;
+    visibleSections++;
+    let itemHits = 0;
+    const headingText = (
+      section.querySelector("h2")?.textContent || ""
+    ).toLowerCase();
+    const headingMatches = words.every((w) => headingText.includes(w));
+    for (const item of items) {
+      const hit =
+        headingMatches ||
+        words.every((w) => item.textContent.toLowerCase().includes(w));
+      item.hidden = !hit;
+      if (hit) {
+        itemHits++;
+        if (item.matches("details[data-help-code]")) item.open = true;
+      }
+    }
+    if (items.length && !itemHits) {
+      for (const item of items) item.hidden = false;
+      visibleMatches++;
+    } else {
+      visibleMatches += itemHits || 1;
+    }
+  }
+  const emptyEl = root.querySelector("#help-empty");
+  if (emptyEl) emptyEl.hidden = visibleSections > 0;
+  const status = root.querySelector("#help-status");
+  if (status)
+    status.textContent = words.length
+      ? visibleSections
+        ? `${visibleMatches} ${visibleMatches === 1 ? "match" : "matches"} in ${visibleSections} ${visibleSections === 1 ? "section" : "sections"}`
+        : "No matching help topics"
+      : "";
+}
+function openHelp(code = "") {
+  screens.length = 0;
+  helpTargetCode = Object.hasOwn(offlineFixes, code) ? code : "";
+  helpQuery = "";
+  go("help");
+  if (helpTargetCode) {
+    const entry = app.querySelector(
+      `details[data-help-code="${helpTargetCode}"]`,
+    );
+    if (entry) {
+      entry.open = true;
+      entry.scrollIntoView({ block: "nearest" });
+      entry.querySelector("summary")?.focus();
+    }
+  }
 }
 function projectArchive() {
   return (
@@ -734,20 +850,20 @@ function detail() {
   const results = ` <section><div class="bar"><h2>Work product</h2>${btn("output", t.output ? "Edit" : "Add", t.output ? "Pencil" : "Plus", "blue")}</div>
  ${t.output ? `<div class="note" style="white-space:pre-wrap">${esc(t.output)}</div>${productPreview(t.output, t.versions?.length ?? 0)}` : ""}
  ${t.versions?.length ? `<div class="stack"><h3>Previous versions (${t.versions.length})</h3>${t.versions.map((v, i) => `<div class="note"><small>Version ${i + 1}</small><p>${esc(v)}</p>${productPreview(v, i)}${cannotEditBoard()||t.s===3?"":btn("oldOutput:"+i,"Restore as draft")}</div>`).join("")}</div>` : ""}
- ${t.decision ? `<div class="row">${I("ClipboardCheck")}${esc(t.decision)}</div>` : ""}
- <div class="wrap">${t.s === 3 ? btn("reopen", "Reopen task", "RotateCcw", "border") : t.s === 2 ? (!accessPolicy.assignedReviewer(t, me, db.accounts) ? `<span class="muted">${esc(assignments.eligible(db.accounts[t.reviewer], "reviewer") ? teamStatus(t) : "Assign an eligible reviewer")}</span>` : btn("approve", "Approve and complete", "Check", "primary") + btn("revise", "Request changes", "", "border")) : btn("review", "Send to review", "ArrowUpRight", "border") + (t.reviewer < 0 ? btn("complete", "Complete", "Check", "border") : "")}</div></section>
+ ${t.decision ? `<div class="row">${I("ClipboardCheck")}${esc(t.decision)}</div>` : ""}</section>
 `;
   const activity = ` <section><h2><button type="button" class="activity-history" data-a="fieldHistory" title="Compare earlier values" aria-label="Activity and field history">Activity</button></h2>${mentionControl()}${form("comment", inp("title", commentDrafts.get(t.id) || "", "Add a comment…", "required"), "Post")}${events(t.events, t)}${taskSection === "History" ? `<small class="task-metrics">${t.minutes} min recorded · ${t.events.length} ${t.events.length === 1 ? "update" : "updates"}</small>` : ""}</section>`;
   return `<div class="detail"><article><div class="stack"><div class="wrap">${tag(t)}${stage(t.s)}${stages[t.s]} ${t.bin ? btn("restore", t.bin === "backlog" ? "Plan" : "Restore", "RotateCcw", "border") : ""}${listNavigation()}</div>
  <button class="edit" data-a="edit" title="Edit title"><h1 tabindex="-1">${esc(t.title)}</h1></button>
  ${drawerSummary(t)}
+ ${nextActions(t)}
  <small data-editors role="status"></small>
  <button class="edit muted" data-a="edit:description">${esc(t.desc || "Add a description…")}</button></div>
  ${drawerNav()}
- ${plan ? briefActions(t) + goalPanel(t, false) + taskFamily(t) + checks + results + linkedTasks(t) + activity : taskSection === "Results" ? briefEditor.outcomePanel(db,t) + `<vk-attempts data-task="${t.id}"></vk-attempts>` + resultFiles(t) + results + '<div class="wrap">'+btn("demoPlan","Task recordings","Play","border")+'</div>' + verificationPanel(t) + `<vk-notes data-task="${t.id}"></vk-notes>` + decisionHistory(t) + (session.personal || db.accounts[me].role==="viewer" ? "" : `<vk-rounds data-task="${t.id}"></vk-rounds>`) + deliveries.panel(t) : taskSection === "History" ? `<vk-notes data-task="${t.id}" data-history></vk-notes>` + checkHistory(t) + activity : drawerPanel(t)}
+ ${plan ? (t.briefs?.length ? briefActions(t) : "") + goalPanel(t, false) + taskFamily(t) + checks + results + (t.briefs?.length ? "" : briefActions(t)) + linkedTasks(t) + activity : taskSection === "Results" ? briefEditor.outcomePanel(db,t) + `<vk-attempts data-task="${t.id}"></vk-attempts>` + resultFiles(t) + results + '<div class="wrap">'+btn("demoPlan","Task recordings","Play","border")+'</div>' + verificationPanel(t) + `<vk-notes data-task="${t.id}"></vk-notes>` + decisionHistory(t) + (session.personal || db.accounts[me].role==="viewer" ? "" : `<vk-rounds data-task="${t.id}"></vk-rounds>`) + deliveries.panel(t) : taskSection === "History" ? `<vk-notes data-task="${t.id}" data-history></vk-notes>` + checkHistory(t) + activity : drawerPanel(t)}
  </article>
  <div class="props ${props ? "expanded" : ""}"><h2 class="wide">Properties</h2><div class="fields">
- ${prop("Priority", select("priority",priorityNames,t.priority??2,"Priority"))}${prop("Status", select("s", stages, t.s, "Status"))}${prop("Owner", select("owner", db.people, t.owner, "Owner"))}${prop("Reviewer", select("reviewer", db.people, t.reviewer, "Reviewer"))}${prop("Project", select("p", db.projects, t.p, "Project"))}${prop("Type", select("type", db.types, t.type, "Type"))}${prop("Due date", `<input aria-label="Due date" type="date" data-change="date" value="${esc(t.date)}">`)}
+ ${prop("Priority", select("priority",priorityNames,t.priority??2,"Priority"))}${prop("Status", select("s", stages, t.s, "Status"))}${prop("Owner", select("owner", db.people, t.owner, "Owner"))}${prop("Reviewer", select("reviewer", db.people, t.reviewer, "Reviewer"))}${agentControl(t)}${prop("Project", select("p", db.projects, t.p, "Project"))}${prop("Type", select("type", db.types, t.type, "Type"))}${prop("Due date", `<input aria-label="Due date" type="date" data-change="date" value="${esc(t.date)}">`)}
  ${prop("Cost (USD)", `<input aria-label="Cost (USD)" inputmode="decimal" data-change="costCents" placeholder="Unknown" value="${t.costCents == null ? "" : (t.costCents / 100).toFixed(2)}">`)}
  <div class="wrap property-actions">${btn("timer", t.started ? "Stop timer" : t.minutes ? "Start timer · " + t.minutes + " min" : "Start timer", t.started ? "Square" : "Timer", "border")}${!db.boardOnly && (db.automation || db.types[t.type] === "Engineering" || ["agent-ready", "solo-coding"].includes(db.productMode?.selectedMode)) ? btn("run", "Run options", "GitBranch", "border") : ""}</div>
  </div></div></div>`;
@@ -823,35 +939,72 @@ function events(arr, target) {
 function form(a, h, l) {
   return `<form class="row" data-form="${a}">${h}<button class="border">${l}</button></form>`;
 }
+function emptyMine() {
+  if (view === 1) return empty("No tasks are waiting for your review.");
+  if (view === 2) return empty("You haven’t completed any tasks yet.");
+  const open = activeTasks().filter((t) => !t.bin && t.s !== 3);
+  const count = (i) => open.filter((t) => t.p === i && t.owner === -1).length;
+  const links = cannotEditBoard() ? [] : db.projects
+    .map((name, i) => [name, i, count(i)])
+    .filter(([, , n]) => n)
+    .sort((a, b) => b[2] - a[2])
+    .slice(0, 3);
+  const why = open.some((t) => t.owner === me) ? "" : open.length
+    ? "No open tasks are assigned to you."
+    : "There are no open tasks yet.";
+  return `<div class="empty empty-mine"><p>${why}${links.length ? " Choose an unassigned one, or add your own." : ""}</p>
+    <div class="wrap">${cannotEditBoard() ? "" : btn("new", "New task", "Plus", "primary")}${links.map(([name, i, n]) => btn("unassigned:" + i, esc(`${n} unassigned in ${name}`), "", "border")).join("")}</div></div>`;
+}
+// Everything waiting for this person, each task once, most pressing group first.
+function myGroups() {
+  const today = homeDate();
+  const canReview = assignments.eligible(db.accounts[me], "reviewer");
+  const groups = new Map(
+    ["Needs your review", "Due or overdue", "In progress", "Up next", "Waiting for review"].map((name) => [name, []]),
+  );
+  for (const t of activeTasks()) {
+    if (t.bin || t.s === 3) continue;
+    const group = t.s === 2 && t.reviewer === me && canReview ? "Needs your review"
+      : t.owner !== me ? null
+        : t.date && t.date <= today ? "Due or overdue"
+          : t.s === 2 ? "Waiting for review"
+            : t.s ? "In progress" : "Up next";
+    if (group) groups.get(group).push(t);
+  }
+  for (const rows of groups.values())
+    rows.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || (a.priority ?? 2) - (b.priority ?? 2));
+  return [...groups].filter(([, rows]) => rows.length);
+}
 function mine() {
+  const groups = myGroups();
+  const section = ([name, rows]) =>
+    `<section><h2>${name} <small>${rows.length}</small></h2>${rows.map(row).join("")}</section>`;
+  const reviews = groups.find(([name]) => name === "Needs your review")?.[1] ?? [];
+  const count = (name, n) => (n ? `${name} <span class="count">${n}</span>` : name);
+  const list = (found) => found.map(row).join("") || emptyMine();
   return (
-    "" +
     tabs(
-      ["Assigned to me", "Review requests", "Completed", "Home", "Drafts"],
-      btn("myReports", "Reports", "ChartColumn", "border"),
+      [count("For me", groups.reduce((n, [, rows]) => n + rows.length, 0)), count("Review requests", reviews.length), "Completed", "Overview", "Drafts"],
+      btn("myReports", "My trends", "ChartColumn", "border"),
     ) +
-    (view === 4 ? draftShelf.list() : view === 3
-      ? homeOverview()
-      : list(
-          activeTasks().filter(
-            (t) =>
-              !t.bin &&
-              (view === 1
-                ? t.reviewer === me && assignments.eligible(db.accounts[me], "reviewer") && t.s === 2
-                : t.owner === me && (view === 2 ? t.s === 3 : t.s !== 3)),
-          ),
-        ))
+    [
+      () => groups.length ? `<div class="stack">${groups.map(section).join("")}</div>` : emptyMine(),
+      () => list(reviews),
+      () => list(activeTasks().filter((t) => !t.bin && t.owner === me && t.s === 3)),
+      homeOverview,
+      () => draftShelf.list(),
+    ][view]()
   );
 }
 function inbox() {
   return (
     "" +
-    tabs(["Notifications", "Discussions", "Activity"]) +
+    tabs(["Notifications", "Discussions", "Activity"], "", browserBoard && !db.messages.length ? [0, 2] : undefined) +
     (view === 0
       ? (!session.personal && assignments.eligible(db.accounts[me], 'reviewer') ? '<vk-review-inbox></vk-review-inbox>' : '') +
         (localProviderOwner()?'<vk-callers data-inbox></vk-callers>':'') + deliveries.reportInbox() + inboxContent()
       : view === 1
-        ? `<div class="stack">${select("channel", ["Squad", ...db.projects], channel, "Audience")}${form("message", inp("title", "", "Write a local message…", "required"), "Send")}${events(db.messages.filter((m) => m[3] === channel)) || empty("No messages yet.")}</div>`
+        ? `<div class="stack">${select("channel", ["Everyone", ...db.projects], channel, "Audience")}${form("message", inp("title", "", "Write a local message…", "required"), "Send")}${events(db.messages.filter((m) => m[3] === channel)) || empty("No messages yet.")}</div>`
         : "<vk-activity></vk-activity>")
   );
 }
@@ -1082,36 +1235,6 @@ function applyHighlight() {
 }
 function highlightPicker() {
   return `<div id="highlights" class="wrap"><span class="grow">Highlight color</span><small>${highlights[db.highlight ?? 0][0]}</small><div class="wrap tones" role="group" aria-label="Highlight color">${highlights.map(([name, solid, light], i) => `<button type="button" data-a="highlight:${i}" title="${name}" aria-label="${name}" aria-pressed="${i === (db.highlight ?? 0)}" style="--tone:${isDark(db) ? light : solid}"></button>`).join("")}</div></div>`;
-}
-function settings() {
-  if (view === 8) return settingsDirectory();
-  return (
-    "" +
-    tabs(
-      [
-        "Personal",
-        "Task types",
-        "People",
-        "Automation",
-        "System",
-        "Help",
-        "About",
-        "Access",
-      ],
-      "",
-      db.boardOnly ? [0, 1, 2, 7, 4, 5, 6] : [0, 1, 2, 7, 3, 4, 5, 6],
-    ) +
-    [
-      `<div class="stack"><div class="bar"><h2>Profile</h2><div class="wrap">${session.personal ? btn("settingsTab:4", "Backups", "", "border") : ""}${btn("directory", "Find settings", "Search", "border")}</div></div>${profileControls()}<div class="bar sectionhead"><h2>Appearance</h2>${btn("theme", isDark(db) ? "Use light appearance" : "Use dark appearance", isDark(db) ? "Sun" : "Moon", "border")}</div><label class="check"><input type="checkbox" role="switch" data-change="systemTheme" ${db.systemTheme ? "checked" : ""}>Use system appearance</label>${highlightPicker()}<h2 class="sectionhead">Sidebar</h2><label class="check"><input type="checkbox" role="switch" data-change="showDemos" ${db.hideDemos ? "" : "checked"}>Show Demo Projects</label><label class="check"><input type="checkbox" role="switch" data-change="showHelp" ${db.hideHelp ? "" : "checked"}>Show Help</label><label class="check"><input type="checkbox" role="switch" data-change="notify" ${db.notify ? "checked" : ""}>Show unread count in the sidebar</label></div>`,
-      typeList(),
-      peoplePage(),
-      `<div class="stack"><div class="bar"><h2>Workflows</h2>${btn("libraryWorkflows:automation","Library workflows","BookOpen","border")}${btn("automationEditor","Preview a workflow","ListChecks","border")}</div>${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "You can use board tools in Chat. On a server, ask the administrator about agent access."}</p></div>`,
-      `<div class="stack">${session.personal && view === 4 ? "<vk-backup></vk-backup>" : ""}<h2>Workspace data</h2>${!session.personal&&db.accounts[me].role==="owner"&&view===4?"<vk-backups></vk-backups>":""}<p>${session.personal ? "Download my copy saves a partial export. Use Download personal backup above to restore your board later." : "Download shared work and your private conversations as JSON."} Store the file privately.</p>${btn("export", "Download my copy", "FileText", "border")}${session.personal ? btn("workspaces", "Switch workspace", "", "border") : btn("logout", "Sign out", "", "border")}</div>`,
-      view === 5 ? helpPage() : "",
-      view === 6 ? about(true) : "",
-      view === 7 ? accessSettings() : "",
-    ][view]
-  );
 }
 function mountScreen() {
   app.querySelector(".task-context")?.remove();
@@ -1499,7 +1622,7 @@ function chooseChecklist(form, chosen) {
     ? [
         s.name,
         manualSteps(s),
-        { assignee: -1, kind: s.kind, description: s.purpose },
+        { kind: s.kind, description: s.purpose },
       ]
     : source === "copy"
       ? db.checklistDrafts[index]
@@ -1530,6 +1653,17 @@ function chooseChecklist(form, chosen) {
     form.elements.title.focus();
     form.elements.title.select();
   }
+}
+// A personal board has one person. In a team, someone adding from My work
+// expects to see the task there.
+function newTaskOwner() {
+  return (session.personal || page === "mine") && assignments.eligible(db.accounts[me], "owner") ? me : -1;
+}
+function assignToMe() {
+  const owner = document.querySelector('.compose-properties select[name="assignee"]');
+  owner.value = String(me);
+  owner.dispatchEvent(new Event("input", { bubbles: true }));
+  owner.focus();
 }
 function taskFields(
   template,
@@ -1568,7 +1702,8 @@ function taskFields(
   const properties = `
  ${field(editing ? "Project (optional)" : "Project", projectSelect)}
  ${field("Type", select("kind", db.types, values.kind ?? (name === "Fix a bug" ? 2 : 0), "Type"))}
- ${field("Owner", select("assignee", db.people, values.assignee ?? -1, "Owner"))}
+ ${field("Owner", select("assignee", db.people, values.assignee ?? (editing ? -1 : newTaskOwner()), "Owner"))}
+ ${editing || session.personal || !assignments.eligible(db.accounts[me], "owner") ? "" : btn("assignToMe", "Assign to me", "", "blue assign-me")}
  ${field("Reviewer", select("reviewBy", db.people, values.reviewBy ?? -1, "Reviewer"))}
  ${editing ? field("Due after (days)", inp("days", days, "No deadline", 'type="number" min="0" max="3650" step="1"')) : field("Due date", '<input type="date" name="due" value="' + esc(date) + '">')}
 `;
@@ -1665,6 +1800,7 @@ function show(title, html, a, label = "Save", reviewBeforeSave = false) {
     content.firstElementChild.prepend(hint);
   }
   mountScreen();
+  gettingStarted.update();
   presence.draw();
   scrollTo(0, 0);
   (
@@ -1700,13 +1836,18 @@ function commit(msg) {
   render();
   if (msg) toast(msg);
 }
-function go(k, tab = 0, ownerFilter = 0, fromLink = false) {
+function go(k, tab, ownerFilter = 0) {
+  if (k === "settings" && tab !== 5 && tab !== 8) {
+    // Settings keeps its section in the address. Earlier tab numbers still work.
+    const url = settingsURL(settingsTabs[tab]);
+    if (location.hash !== url) history.pushState(null, "", url);
+    tab = 8;
+  }
+  tab ??= 0;
   if (k !== "chat") notificationOrigin = null;
-  if (!fromLink && page === "task" && k !== "chat") clearTaskLink();
   if (k === "chat") return openChat();
   if (chatOpen) minimizeChat();
-  if (view === 8 && page === "settings" && !(k === "settings" && tab === 8))
-    leaveSettings();
+  if (k === "settings" && tab === 5) return openHelp();
   if (k === "project" && tab === 5) {
     go("project");
     return openChat();
@@ -1723,10 +1864,8 @@ function go(k, tab = 0, ownerFilter = 0, fromLink = false) {
 }
 function openTask(n) {
   rememberItem("open:"+n);
-  if (page === "task") clearTaskLink();
   const followChat =
-    chatOpen && !squadOpen && chatTask != null && chatTask !== n;
-  if (page === "settings" && view === 8) leaveSettings();
+    chatOpen && chatTask != null && chatTask !== n;
   if (page !== "task") {
     saveProjectScroll();
     taskOrigin = {
@@ -1823,7 +1962,6 @@ function action(str) {
     t = task();
   if (
     a === "room" ||
-    a === "squad" ||
     a === "privateChat" ||
     a === "retryMessage" ||
     a === "olderMessages" ||
@@ -1902,7 +2040,11 @@ function action(str) {
     ].includes(a)
   )
     return drawerAction(a, b, t);
-  if (a === "boardChat" || (a === "go" && (b === "chat" || b === "squad"))) {
+  if (a === "squad" || (a === "go" && b === "squad")) {
+    if (screens.at(-1)?.nav === "search") returnFromScreen();
+    return showAgentEvents();
+  }
+  if (a === "boardChat" || a === "askAI" || (a === "go" && b === "chat")) {
     if (menu) {
       menu = false;
       render();
@@ -1912,9 +2054,7 @@ function action(str) {
       !browserBoard &&
       Boolean($("[name=query]")?.value.trim());
     if (screens.at(-1)?.nav === "search") returnFromScreen();
-    return b === "squad"
-      ? openChat(false, true)
-      : openChat(a === "boardChat" || boardSearch || undefined);
+    return openChat(a === "askAI" ? false : a === "boardChat" || boardSearch || undefined);
   }
   if (
     [
@@ -1929,6 +2069,7 @@ function action(str) {
       "chatTaskDraft",
       "chatCoding",
       "chatConnection",
+      "chatProviderSetup",
       "chatRename",
       "chatResult",
       "chatProcedure",
@@ -1941,6 +2082,8 @@ function action(str) {
     return chatAction(a, b);
   if (a === "closeActions") return closeActions();
   if (a === "close") return returnFromScreen();
+  // This changes the open form, so it must not reset the screens behind it.
+  if (a === "assignToMe") return assignToMe();
   const chrome = ["menu", "sidebar", "theme", "hideDemos", "hideHelp"].includes(
     a,
   );
@@ -1997,6 +2140,14 @@ function action(str) {
         $('[data-a="revokeToken:' + CSS.escape(b) + '"]'),
         { id: b },
       );
+    case "releaseAgent":
+      return askAgent("release", b, str.split(":")[2], $(`[data-a="${CSS.escape(str)}"]`));
+    case "removeAgent":
+      return changeSetting(
+        a,
+        $('[data-a="removeAgent:' + CSS.escape(b) + '"]'),
+        { action: "remove", agent: b },
+      );
     case "moreTools":
       return show(
         "More",
@@ -2014,8 +2165,6 @@ function action(str) {
           ) +
           btn("directory:general", "Product mode", "Settings2", "border"),
       );
-    case "settingsTab":
-      return go("settings", n);
     case "policySettings":
       if (!tokenManager()) return;
       visitSettings("multi-user", "");
@@ -2059,7 +2208,7 @@ function action(str) {
     case "hideHelp":
     case "hideDemos":
       db[a] = true;
-      commit("Restore in Settings → Personal");
+      commit("Restore in Settings → Profile & appearance");
       app
         .querySelector(
           menu || innerWidth > 1000
@@ -2130,7 +2279,6 @@ function action(str) {
       if (page === "mine" && view === 3 && taskOrigin?.homeChange) {
         app.querySelector("vk-home-activity").returnTo = taskOrigin.homeChange;
         app.querySelector(".tabs .chosen")?.focus({ preventScroll: true });
-        clearTaskLink();
         return scrollTo(0, scrollY0);
       }
       const key = taskOrigin?.id ?? id;
@@ -2146,7 +2294,6 @@ function action(str) {
         app.querySelector(".project-title") ||
         app.querySelector(".tabs .chosen")
       )?.focus({ preventScroll: true });
-      clearTaskLink();
       return scrollTo(0, scrollY0);
     case "projectTab":
     case "showList":
@@ -2166,7 +2313,42 @@ function action(str) {
       );
       return search();
     case "support":
-      return go("settings", 5);
+      return openHelp();
+    case "helpCode":
+      return openHelp(b);
+    case "helpJump": {
+      if (helpQuery) {
+        const input = $("#help-search");
+        if (input) input.value = "";
+        filterHelp("");
+      }
+      const section = app.querySelector("#" + b);
+      if (section) {
+        section.scrollIntoView({ block: "start" });
+        const target = section.querySelector("summary, h2, button, input");
+        if (target) {
+          if (!target.hasAttribute("tabindex") && target.tagName === "H2")
+            target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+        }
+      }
+      return;
+    }
+    case "clearHelpSearch": {
+      const input = $("#help-search");
+      if (input) input.value = "";
+      filterHelp("");
+      input?.focus();
+      return;
+    }
+    case "openStep":
+      return openTask(n);
+    case "waitingReviews":
+      return go("mine", 1);
+    case "hideSteps":
+      return gettingStarted.hide();
+    case "showSteps":
+      return gettingStarted.reopen();
     case "guide":
       return show("Getting started", guide());
     case "about":
@@ -2246,42 +2428,7 @@ function action(str) {
     case "inventory":
       return projectInventory.open();
     case "options":
-      return actionRow(
-        a,
-        (view === 0
-          ? btn(
-              "density",
-              compactCards() ? "Use Cards" : "Use Compact",
-              "ListChecks",
-            )
-          : "") +
-          select(
-            "taskFilter",
-            taskFilters,
-            projectPrefs().tasks || 0,
-            "Filter tasks",
-          ) +
-          btn("libraryWorkflows:project", "Workflows", "GitBranch") +
-          btn("inventory", "Document this project", "FileText") +
-          btn("checkDocs", "Check documentation", "Check") +
-          btn("demoPlan", "Record demo", "Play") +
-          btn("gallery", "Project gallery", "BookOpen") +
-          btn("resetProjectView", "Reset my project view", "RotateCcw") +
-          btn("saveview", "Save current view", "Pin") +
-          db.views
-            .map((v, i) =>
-              v.p === p
-                ? btn("forget:" + i, "Remove " + esc(v.title), "X")
-                : "",
-            )
-            .join("") +
-          btn("rename", "Edit project", "Pencil") +
-          ([3, 5].includes(view)
-            ? ""
-            : btn("bulk", "Select tasks", "ListChecks")) +
-          btn("go:library", "Use a template", "BookOpen") +
-          btn("archiveProject", "Archive project", "Archive"),
-      );
+      return actionRow(a, menuHTML(projectMenu()));
     case "bulkEdit": return editSelected();
     case "subtask": return childForm(t);
     case "month": calendarOffset=n===0?0:calendarOffset+n;return render();
@@ -2439,7 +2586,20 @@ function action(str) {
       chooseChecklist(screens.at(-1).content.querySelector("form"), "sop:" + n);
       return;
     }
+    case "unassigned":
+      p = n;
+      db.projectViews = { ...db.projectViews, [p]: { ...projectPrefs(), tasks: taskFilters.indexOf("Unassigned") } };
+      save();
+      return go("project", 0);
     case "browseTemplates":
+    case "boardScroll":
+      return scrollBoard(n);
+    case "quickAdd":
+      return openQuickAdd(n);
+    case "quickAddForm":
+      return quickAddDetails();
+    case "quickAddClose":
+      return closeQuickAdd();
     case "new":
     case "use": {
       if (p < 0) return action("project");
@@ -2575,38 +2735,7 @@ function action(str) {
         );
       return recordWorkflow(t, b, "");
     case "more":
-      return actionRow(
-        a,
-        (workflow.stop(t)
-          ? btn("section:Workflow", "Workflow")
-          : t.block
-            ? btn("editBlock", "Edit blocker", "Pencil") +
-              btn("unblock", "Resolve blocker", "Check")
-            : btn("block", "Mark as blocked", "CircleAlert")) +
-          btn("edit:both", "Edit task", "Pencil") +
-          (taskLinks.visibleTask(db,t) ? `<vk-task-voice data-task="${t.id}"></vk-task-voice>` : "") +
-          (taskLinks.visibleTask(db, t)
-            ? btn("pinTask", pinnedTask(t) ? "Unpin task" : "Pin task", "Pin")
-            : "") +
-          (!cannotEditBoard() &&
-          taskLinks.visibleTask(db, t) &&
-          db.tasks.some((x) => x.id !== t.id && taskLinks.visibleTask(db, x))
-            ? btn("linkTask", "Link task", "GitBranch")
-            : "") +
-          btn("libraryWorkflows:task", "Workflows", "GitBranch") +
-          btn("inventory", "Document this project", "FileText") +
-          btn("demoPlan", "Record demo", "Play") +
-          btn("gallery", "Project gallery", "BookOpen") +
-          btn("duplicate", "Duplicate", "Copy") +
-          (t.bin
-            ? btn(
-                "restore",
-                t.bin === "backlog" ? "Plan task" : "Restore to board",
-                "RotateCcw",
-              )
-            : btn("defer", "Move to backlog", "List") +
-              btn("archive", "Archive", "Archive")),
-      );
+      return actionRow(a, menuHTML(taskMenu(t)));
     case "duplicate": {
       let copy = structuredClone(t);
       if (workflow.stop(t)) copy.block = "";
@@ -2665,10 +2794,15 @@ function action(str) {
       if (sessionBusy(t)) return preventActiveMove();
       moveWithUndo([t], a==="archive");
       return action("back");
+    case "begin":
     case "review":
     case "reopen":
-    case "complete":
-      return move(t, { review: 2, reopen: 1, complete: 3 }[a]);
+    case "complete": {
+      const moved = move(t, { begin: 1, review: 2, reopen: 1, complete: 3 }[a]);
+      // The button that was pressed is gone. Keep the keyboard beside the next one.
+      if (moved && page === "task") (app.querySelector(".next-actions button:enabled") || app.querySelector(".detail h1"))?.focus({ preventScroll: true });
+      return moved;
+    }
     case "approve":
     case "revise":
       if (a === "approve") {
@@ -2908,6 +3042,8 @@ document.addEventListener("change", (e) => {
       el,
     );
   if (k === "mention") return insertMention(el);
+  if (k === "askAgent")
+    return askAgent("assign", ...el.value.split(":"), el);
   if (k === "delivery" || k === "muteTask") {
     const mute = k === "muteTask",
       key = mute ? "mutedTasks" : "quiet";
@@ -2921,8 +3057,6 @@ document.addEventListener("change", (e) => {
   if (k === "importSettings") return previewSettings("import", el);
   if (k === "restoreMode") return restoreProductMode(el);
   if (k === "productMode") return chooseProductMode(el.value);
-  if (k === "boardOnly")
-    return chooseProductMode(el.checked ? "board-only" : db.previousMode);
   if (k === "role") {
     el.value = String(roles.indexOf(db.accounts[+b].role));
     return confirmAccess(+b, roles[v]);
@@ -3054,7 +3188,12 @@ document.addEventListener("submit", (e) => {
       },
       f,
     );
-  if (a === "defaultAgent" || a === "issueToken")
+  if (a === "issueToken")
+    return changeSetting(a, f, data.project ? {
+      label: data.label, project: +data.project, days: +data.days,
+      permissions: new FormData(f).getAll("permissions"),
+    } : { label: data.label });
+  if (a === "defaultAgent")
     return changeSetting(a, f, data);
   if (a === "room") return sendRoom();
   if (a === "chat") return y && sendChat(y);
@@ -3445,6 +3584,13 @@ document.addEventListener("dragstart", (e) => {
 });
 document.addEventListener("dragover", (e) => {
   let c = e.target.closest(".column");
+  const board = drag && e.target.closest(".board");
+  if (board) {
+    // Near an edge, bring the next column into view. The event repeats while the pointer rests.
+    const { left, right } = board.getBoundingClientRect();
+    if (e.clientX > right - 56) board.scrollLeft += 24;
+    else if (e.clientX < left + 56) board.scrollLeft -= 24;
+  }
   if (c && drag) {
     e.preventDefault();
     c.classList.add("over");
@@ -3544,13 +3690,22 @@ function openLibraryWorkflow(source, workflowId, edition) {
   return import("./automation-editor.js").then(module => module.openAutomation(false, context));
 }
 
-function openWorkspaceLink() {
+function openWorkspaceLink(event) {
+  // Back and Forward restore their own screen.
+  if (event && history.state?.entry) return;
+  followWorkspaceLink();
+  // The link is already an entry in the browser history. Keep one address for it.
+  replaceAddress();
+}
+function followWorkspaceLink() {
+  if (takeInvite())
+    return show("You’re already signed in", "<p>This link invites someone to a workspace. To use it yourself, sign out and open it again.</p>" + btn("close", "Return to workspace", "", "border"));
   if (["#provider-connected", "#provider-error"].includes(location.hash)) {
     const connected = location.hash === "#provider-connected";
     history.replaceState(history.state, "", location.pathname + location.search);
     if (connected && session.engines.includes("My Gemini")) {
       openChat();
-      toast("Google connected for this session. Choose My Gemini in Chat.");
+      toast("Google connected for this session. Choose My Gemini in Ask AI.");
     } else toast("Google sign-in could not finish. Reopen My provider and try again.");
     return;
   }
@@ -3566,6 +3721,7 @@ function openWorkspaceLink() {
   const destinations = {
     "#reports": ["reports", 3],
     "#legacy/activity": ["inbox", 2],
+    "#legacy/squad": "squad",
     "#legacy/backlog": ["project", 2],
     "#legacy/archive": ["project", 3],
     "#legacy/templates": ["library", 0],
@@ -3580,10 +3736,14 @@ function openWorkspaceLink() {
     "#legacy/policies": "Policies",
   };
   const destination = destinations[location.hash];
-  if (!destination) return openTaskLink();
+  if (!destination) {
+    if (settingsRoute()) return restoreSettings();
+    return /^#(?:$|\/?tasks?[\/=])/i.test(location.hash || "#") || !openAddress() ? openTaskLink() : undefined;
+  }
   if (screens.length || document.querySelector("dialog[open]"))
     return toast("Finish your edit before opening a workspace link.");
   history.replaceState(history.state, "", location.pathname + location.search);
+  if (destination === "squad") return showAgentEvents();
   if (typeof destination === "string")
     return show(destination, "<p>" + esc(commandHelp(destination)) + "</p>" + btn("close", "Return to workspace"));
   const [section, tab, workflow] = destination;
@@ -3603,10 +3763,7 @@ function openWorkspaceLink() {
     toast("Review your procedures here. Legacy workflows will not run.");
 }
 window.addEventListener("hashchange", openWorkspaceLink);
-openWorkspaceLink();
-
-window.addEventListener("popstate", restoreSettings);
-restoreSettings();
+if (!reloadedAddress) openWorkspaceLink();
 draftShelf.place(app.querySelector("main"),reloadPosition);
 restoreDrafts();
 if (sessionStorage.getItem("vk-access-change")) {
@@ -3626,6 +3783,11 @@ document.addEventListener('change',event=>{
   codingSelection.test=document.querySelector('#coding-test').value;
   codingSelection.report='';
   codingSelection.code=undefined;
+  codingSelection.checks=undefined;
+  document.querySelector('[data-setup-checklist]')?.remove();
   document.querySelector('#coding-progress + details[data-fix-code]')?.remove();
   document.querySelector('#coding-progress').textContent='Check setup for your new selection.';
+});
+document.addEventListener("input", (event) => {
+  if (event.target.id === "help-search") filterHelp(event.target.value);
 });

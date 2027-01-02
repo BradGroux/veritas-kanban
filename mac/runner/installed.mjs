@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { actionPath } from './providers.mjs';
 import { accessSync, closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -58,7 +61,7 @@ export function checkInstalled(home = process.env.VERITAS_TEST_ACTION_HOME || ho
     if (!statSync(node).isFile()) throw Error();
     accessSync(node, constants.X_OK);
     if (!lstatSync(join(dir, folder)).isDirectory()) throw Error();
-    for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
+    for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'confine.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
       const copy = join(dir, folder, file);
       const source = readFileSync(new URL(file, import.meta.url));
       if (!readRegular(copy).equals(source)) throw Error();
@@ -69,6 +72,34 @@ export function checkInstalled(home = process.env.VERITAS_TEST_ACTION_HOME || ho
       'Installed Mac action missing or different from this checkout. Check Node and rerun bash mac/runner/install.sh.'
     );
   }
+}
+
+// Only the explicit coding rehearsal starts a CLI. Never import the installed SDK here.
+export function codexPairing(home, isolated = false) {
+  const action = checkInstalled(home, isolated);
+  const { node, folder } = readLauncher(action);
+  const root = join(home, 'Library/Application Scripts/io.digitalmeld.veritas.mac', folder);
+  const hash = (file) => createHash('sha256').update(readRegular(join(root, file))).digest('hex');
+  const lock = JSON.parse(readRegular(join(root, 'package-lock.json'), 'utf8'));
+  const name = '@openai/codex-sdk';
+  const sdk = join(root, 'node_modules', name);
+  for (const dir of ['node_modules', 'node_modules/@openai', 'node_modules/' + name, 'node_modules/' + name + '/dist']) {
+    if (!lstatSync(join(root, dir)).isDirectory()) throw Error('Expected a local SDK installation.');
+  }
+  const metadata = JSON.parse(readRegular(join(sdk, 'package.json'), 'utf8'));
+  if (metadata.name !== name || metadata.version !== lock.packages['node_modules/' + name].version ||
+      metadata.exports?.['.']?.import !== './dist/index.js' ||
+      !readRegular(join(sdk, 'dist/index.js')).length) throw Error('Installed Codex SDK differs from the lock.');
+  let cli;
+  try {
+    const output = execFileSync('codex', ['--version'], {
+      cwd: root, timeout: 5000, maxBuffer: 4096, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+      env: { HOME: home, PATH: actionPath(realpathSync(node), home), LANG: 'en_US.UTF-8' },
+    });
+    cli = /^codex-cli (\d+\.\d+\.\d+(?:-[\w.-]+)?)$/.exec(output.trim())?.[1];
+  } catch {}
+  if (!cli) throw Error('Cannot confirm the Codex CLI version for the installed action.');
+  return { sdk: metadata.version, cli, packageSha256: hash('package.json'), lockSha256: hash('package-lock.json') };
 }
 
 if (process.argv[1] && process.argv[1] !== '-' && realpathSync(process.argv[1]) === import.meta.filename) {

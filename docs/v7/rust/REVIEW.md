@@ -15,7 +15,7 @@ The body digest uses UTF-8 before the appended Rust notes. Zero registered check
 | [Later workstreams](../workstream-criteria.json) | 171 planning, 42 guide and recording, and 118 connection checks. Retain 106 children, 200 blocker links and 66 parent entries, including 57 tracking entries. |
 | [Rust](BACKLOG.md) | 24 children, 72 child criteria and three parent checks. Keep the documentation task separate from runtime acceptance. |
 
-After adding [the parent](https://github.com/BradGroux/veritas-kanban/issues/2605), its children and [the planning issue](https://github.com/BradGroux/veritas-kanban/issues/2606), the milestone contains 272 issues and 117 PRs. The verified graph has 438 blocking links and 130 child links. All 377 earlier blockers remain. The 61 additional links comprise 58 between Rust tasks, RS23 blocking the parent and the parent blocking both readiness and the hold. No dependency cycle was found. RS22 must extend the validator. The current validator cannot enforce the new register by itself.
+After adding [the parent](https://github.com/BradGroux/veritas-kanban/issues/2605), its children and [the planning issue](https://github.com/BradGroux/veritas-kanban/issues/2606), the milestone contains 272 issues and 117 PRs. The verified graph has 438 blocking links and 130 child links. All 377 earlier blockers remain. The 61 additional links comprise 58 between Rust tasks, RS23 blocking the parent and the parent blocking both readiness and the hold. No dependency cycle was found. The original validator alone could not enforce the Rust register. Run the [RS22 checks](release/README.md) alongside the original checks. A passing offline preflight still requires live review and owner acceptance.
 
 ## Work to consolidate
 
@@ -36,3 +36,19 @@ Use one implementation for each shared responsibility. Preserve the existing iss
 ## Boundaries
 
 Keep the [existing scope decisions](../DELIVERY.md), [unaided reader follow-up](https://github.com/BradGroux/veritas-kanban/issues/2509) and [external integration follow-up](https://github.com/BradGroux/veritas-kanban/issues/2537). Keep deferred routes disabled and test every local case. Do not pull unrelated #1985 into this migration. Reassess the Node image update in #2367 when the image changes and the SDK update in #2368 against the retained provider adapter. Neither dependency PR establishes runtime compatibility.
+
+## Dependency checks during native implementation
+
+[The Node base update](https://github.com/BradGroux/veritas-kanban/pull/2367) at `dd6f99bf` changes the standalone image. The native image under [RS19](https://github.com/BradGroux/veritas-kanban/issues/2626) starts from an empty filesystem. It needs separate volume, health and rollback tests. Keep the old image with its matching data while the release is held.
+
+[The SDK update](https://github.com/BradGroux/veritas-kanban/pull/2368) at `fc1d56e4` affects the optional Mac coding action. The existing 0.163.0 lock and the proposed 0.180.0 lock each passed `node --test mac/runner/sdk-contract.test.mjs` on Node 26.15.1. The comparison used separate installations and a disposable executable instead of contacting a provider. Both streamed work, captured the proposed change and test evidence, preserved the original checkout, rejected failed and incomplete turns, and handled cancellation. The host reported codex-cli 0.180.0. The fixture never ran that executable. Verify the real pairing and both installed channels under [RS12](https://github.com/BradGroux/veritas-kanban/issues/2619) and [RS18](https://github.com/BradGroux/veritas-kanban/issues/2625). Neither PR needs promotion on this evidence.
+
+On January 2, 2027 we reviewed the open dependency updates again. None fixes a known vulnerability.
+
+| Update | Decision | Why |
+| --- | --- | --- |
+| jiff 1.1.1, base64 0.23.1 | Taken | Stable releases. The schedule, migration and backup tests pass |
+| Codex SDK 0.180.0 | Taken | It matches the current Codex CLI. Repeat the real account run with the installed action before release |
+| tungstenite and tokio-tungstenite 0.30 | Wait for axum | axum still uses 0.29, so the update would ship both versions |
+| argon2 0.6 | Wait until after 7.0 | It changes how passwords are hashed and brings no fix |
+| Node 26 image | Not taken | The project tests and supports Node 24. The Rust image has no Node |

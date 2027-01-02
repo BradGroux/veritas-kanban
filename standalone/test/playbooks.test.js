@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { start, synced, credentials, watchPage, openBoard } from "./support.js";
+import { boardAccounts, start, synced, credentials, watchPage, openBoard } from "./support.js";
 
 for (const personal of [false, true])
   test(
@@ -377,30 +377,27 @@ for (const personal of [false, true])
     },
   );
 
-import { storage } from "../store.js";
 
 test("Drafts are private and concurrent publishers must reload", async (t) => {
   const host = await start();
   t.after(() => host.close());
-  const db = storage(host.dir);
-  t.after(() => db.close());
+  const db = await boardAccounts(t, host);
   const owner = await db.auth("setup", credentials);
-  const user = (account) => db.session(account.key);
-  const { code } = db.admin(user(owner), "invite", { label: "Writer" });
+  const { code } = await db.admin(owner, "invite", { label: "Writer" });
   const writer = await db.auth("join", {
     ...credentials,
     username: "writer",
     code,
   });
-  const read = (account) => db.read(user(account));
-  const save = (account, state, fields) =>
-    db.write(user(account), {
+  const read = (account) => db.read(account);
+  const save = async (account, state, fields) =>
+    db.write(account, {
       ...state,
       name: credentials.name,
       data: { ...state.prefs, ...state.shared, ...fields },
     });
   const initial = { name: "One", steps: ["First"] };
-  save(owner, read(owner), {
+  await save(owner, await read(owner), {
     projects: ["One"],
     types: ["Work"],
     messages: [],
@@ -409,8 +406,8 @@ test("Drafts are private and concurrent publishers must reload", async (t) => {
     sops: [initial],
     procedureDrafts: [{ name: "Private", steps: ["Secret"] }],
   });
-  const stale = read(writer);
-  assert.equal(read(owner).prefs.procedureDrafts[0].name, "Private");
+  const stale = await read(writer);
+  assert.equal((await read(owner)).prefs.procedureDrafts[0].name, "Private");
   assert.doesNotMatch(JSON.stringify(stale), /Secret/);
   const publish = (author) => ({
     sops: [
@@ -424,16 +421,16 @@ test("Drafts are private and concurrent publishers must reload", async (t) => {
       },
     ],
   });
-  assert.throws(
-    () => save(writer, stale, publish(user(owner).id)),
+  await assert.rejects(
+    () => save(writer, stale, publish(owner.actor)),
     /publisher/,
   );
-  save(owner, read(owner), publish(user(owner).id));
-  assert.throws(
-    () => save(writer, stale, publish(user(writer).id)),
+  await save(owner, await read(owner), publish(owner.actor));
+  await assert.rejects(
+    () => save(writer, stale, publish(writer.actor)),
     (e) => e.status === 409,
   );
-  assert.equal(read(writer).shared.sops[0].author, user(owner).id);
+  assert.equal((await read(writer)).shared.sops[0].author, owner.actor);
 });
 
 test("Initial publication can only reference the original starter history", async () => {

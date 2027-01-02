@@ -8,7 +8,7 @@ A port can silently drop behavior that lives only in a closed issue or an adapte
 
 **Requires** the integrated reference checkout.
 
-**Keep** [#1952](https://github.com/BradGroux/veritas-kanban/issues/1952), [#2211](https://github.com/BradGroux/veritas-kanban/issues/2211), [#2498](https://github.com/BradGroux/veritas-kanban/issues/2498), [#2572](https://github.com/BradGroux/veritas-kanban/issues/2572).
+**Keep** [#1952](https://github.com/BradGroux/veritas-kanban/issues/1952), [#2211](https://github.com/BradGroux/veritas-kanban/issues/2211), [#2498](https://github.com/BradGroux/veritas-kanban/pull/2498), [#2572](https://github.com/BradGroux/veritas-kanban/pull/2572).
 
 - **RS00.1** Capture the integrated source, all membership changes and every original clause, exception and dependency. Map each to an owner, fixture, interface and result slot.
 - **RS00.2** Record sanitized reference traces for success, denial, boundary values, interruption and retries across every supported surface. Normalize only declared clocks and generated IDs.

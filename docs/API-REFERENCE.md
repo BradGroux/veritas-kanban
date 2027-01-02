@@ -1,14 +1,14 @@
 # VERITAS 7 server API
 
-The handlers below describe the reference implementation. The [Rust release plan](v7/rust/README.md) requires equivalent wire behavior, including failure responses and live updates.
-
-The standalone server exposes JSON under `/api/`. Start with the [CLI](CLI-GUIDE.md), [worked requests and 6.4 script migration](API-WORKFLOWS.md), [HTTP handler](../standalone/server.js) and [transaction rules](../standalone/store.js). The [6.4 contract](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md) applies only to existing 6.4 installations.
+The tables describe the VERITAS 7 reference contract under `/api/`. For the native preview, check the [route comparison](v7/rust/routes.json) for observed differences and outstanding checks. Start with the [CLI](CLI-GUIDE.md) and [worked requests and 6.4 script migration](API-WORKFLOWS.md). The standalone [HTTP handler](../standalone/server.js) and [transaction code](../standalone/store.js) are available for comparison. The [6.4 contract](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md) applies only to existing 6.4 installations.
 
 ## Authentication
 
 Connect to `http://127.0.0.1:7030` or the configured private HTTPS origin. Send the exact Origin and application/json for POST. Login takes username and password and returns the actor plus an HTTP-only session cookie. Preserve that cookie privately. Read state for the workspace ID and current account. For session requests, include `X-Veritas-User` with the actor and `X-Veritas-Workspace` with the workspace. The read-only bearer token accepted by agent/summary cannot authorize board writes.
 
 For separate local clients, leave out the cookie. Send only the header for the client’s role along with the required request headers. A [reader](v7/CONNECTION-READER.md) uses `X-Veritas-Reader`. A [caller or subscriber](v7/CONNECTION-CALLER.md) uses `X-Veritas-Caller`. A [brief worker](v7/CONNECTION-CALLER.md#check-a-brief) uses `X-Veritas-Worker`. A [reviewer](v7/examples/README.md#connect-a-local-reviewer) uses `X-Veritas-Reviewer`. Keep each code private.
+
+An app on another computer uses `X-Veritas-Caller` with a lasting key at a [separate HTTPS address](v7/HOSTED-APPS.md). That address answers only the named `/api/connections/caller/v1/` actions.
 
 Setup, join and recovery can return sensitive recovery material. Store it privately before continuing. A team invitation may return accepted without a session. Sign in after acceptance. Password changes revoke older sessions and issue a replacement. A response containing login=true requires authentication even if the HTTP status is 200.
 
@@ -82,7 +82,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | GET | `/api/connections/capabilities` | [Discover change-reader access with `X-Veritas-Connection-Version: 1`](v7/CONNECTION-READER.md) |
 | GET | `/api/changes` | [Change feed](features/polling.md). Use cursor or since with an optional limit of 1–200 |
 | GET | `/api/personal` | Availability of the offline personal client |
-| GET | `/api/agent/summary` | Read-only board totals using a scoped bearer token |
+| GET | `/api/agent/summary` | Read-only board totals using a scoped bearer token. Agents find, create and comment on tasks through [`/api/agent/tasks`](v7/AGENT-TOOLS.md#call-it-without-mcp) |
 | POST | `/api/reviews` | [Read or participate in a review round](v7/planning/rounds.md) |
 | POST | `/api/connections/worker` | [Exchange a worker code for one brief check](v7/CONNECTION-CALLER.md#check-a-brief) |
 | POST | `/api/connections/owner` | [Manage local grants and review requests](v7/CONNECTION-CALLER.md) |
@@ -123,7 +123,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/role` | Change a member role with id, previous and role |
 | POST | `/api/remove` | Remove a member by id and previous role |
 | POST | `/api/resetMember` | Reset another account by id |
-| POST | `/api/issueToken` | Create a read-only agent token with label and revision |
+| POST | `/api/issueToken` | Create an agent token with label and revision. Add project, permissions and days for task access |
 | POST | `/api/revokeToken` | Revoke an agent token by id and revision |
 | POST | `/api/workspace` | Read or replace a shared resource, initialize a board, manage tasks or [preview, apply or undo a plan](#planning-on-a-shared-board) |
 | POST | `/api/tasks` | Read or edit title, description and due date |
@@ -169,6 +169,16 @@ Use `chat/oauth` with `action` set to `begin` or `disconnect`. Complete the retu
 Call `agent/controls` with `action: "preview"` and the chosen `engine` before submitting managed or personal team Chat. Include the returned `revision` as `previewRevision` and `providerRevision` as returned. Refresh the preview after changing a connection.
 
 Send the current `workspace` to `workflow/runs`. Use `action: "list"` with the workflow UUID in `workflow` for visible receipts. To schedule a manual workflow, send `action: "schedule"` with a new run UUID in `id`, the `workflow` UUID, its current `edition`, a `due` time in Unix milliseconds and the previewed `event` input with a string `title`, number `units` and boolean `ready`. Use `arm` for an eligible task or event watch. Pass the run `id` and its current `revision` to cancel or, as the assigned owner or admin, approve or reject a waiting run. Reuse the original ID and exact input if a schedule response is lost. Read the receipt before trying a different request.
+
+### Record an uncertain workflow outcome
+
+On the Rust server, an owner or administrator can record whether the provider processed a request after VERITAS lost its reply or the reply arrived too late. The reply window closes at the earlier of the run’s one-hour deadline and two minutes after dispatch reservation. Transport timeouts can end the request sooner. First list the runs with `workflow/runs` and check the provider’s receipt against the run. Keep the receipt private. If the evidence is inconclusive, leave the run unchanged.
+
+A cancellation before dispatch ends the run as `cancelled`. After dispatch, the cancellation response can still show `dispatching` with `cancelRequested` set to true. Refresh the run after the connection closes. It becomes `uncertain` even if a reply raced the cancellation. The provider may already have processed the request. A change in model approval, permission or source availability during the request also requires review.
+
+Send `action` set to `reconcile` to `POST /api/workflow/runs` with the current `workspace`, run `id`, `revision`, `outcome` and `evidenceSha256`. Use `processed` or `notProcessed` for the outcome and the 64 lowercase hexadecimal digits of the receipt’s SHA-256 digest for the evidence. VERITAS records the operator’s statement. It cannot verify the provider’s records independently.
+
+The run keeps its `uncertain` status and gains a `reconciliation` record and a history entry. No steps restart and the reserved request still counts against the budget. Repeating the same decision with the same account and original revision returns the saved receipt. A conflicting decision, stale revision or held restore returns 409.
 
 ## Errors and recovery
 

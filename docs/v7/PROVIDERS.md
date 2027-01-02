@@ -2,9 +2,17 @@
 
 The [Rust release plan](rust/README.md) removes Node from the core worker requirement. Individual provider tools may have separate prerequisites. Keep the current action installed until its replacement passes on your channel.
 
-To get a patch, open a task on the Mac Personal Board and choose **More → Run → Assign coding work**. To discuss a task or draft text, choose **More → Run → Ask AI in Chat**. Both work without starting a VERITAS server. Cloud services still need network access and may charge for usage.
+Coding work on a Mac is an optional setup for developers. Boards, checklists, the Library, team servers and **Ask AI** work without it.
 
-If **Run** is missing, open **Settings → Find settings → General** and check **Product mode**. **Board only** hides agent controls. Choose **Agent ready** to show them. You still need to set up the coding client.
+To get a patch, open a task on the Mac Personal Board and choose **More → Run → Assign coding work**. To discuss a task or draft text, choose **More → Run → Ask AI**. Both work without starting a VERITAS server. Cloud services still need network access and may charge for usage.
+
+If **Run** is missing, open **Settings → General** and check **Product mode**. **Board only** hides agent controls. Choose **Agent ready** to show them. You still need to set up the coding client.
+
+## Transfer a running request
+
+On a local Rust server, sign in as the same owner in both browsers. Open the task’s **Run** section in the second browser and choose **Request control**. In the current browser, check the requesting browser and choose **Transfer control** or **Deny**.
+
+A transfer keeps the original provider request running. The receiving browser controls the request and gets the reply. The former browser loses control. Check **Transfer history** before retrying an interrupted request. The Node reference uses **Accept and restart**. That action sends the message again and may incur another charge.
 
 ## Invite an agent to review a result
 
@@ -23,18 +31,60 @@ Grok Build initially reached its usage limit. After the reset, version 1.0.122 f
 ## Set up a coding agent
 
 1. Run `/usr/bin/git --version` in Terminal. If macOS asks for developer tools, install them with `xcode-select --install` and check Git again. Install Node.js 24 or newer with npm and a coding client from the table below. Sign in to the client under the macOS account that runs VERITAS. For GitHub Copilot, start `copilot` in Terminal and use `/login` if prompted. For Codex, use `codex login`. For Grok, use `grok login --oauth`.
-2. From a trusted checkout matching the Mac build, inspect [the user action](../../mac/runner/) and run `bash mac/runner/install.sh`. This installs a separate user script with a pinned SDK dependency. It starts on demand and exits after the job. The Mac app does not bundle or install the script. The action looks first in the directory of the Node executable it runs, then in Homebrew, standard system directories, `~/.local/bin`, `~/.grok/bin` and `~/.npm-global/bin`. Shell aliases and variables in your interactive terminal may be unavailable.
-3. Open Personal Board with Command-1. Create a task with the title “Calculate order totals for multiple units” and put “In price.cjs multiply unit price by quantity. Keep the existing tests.” in the description. Select **GitHub Copilot** and **node --test** under Run. Select **Check setup** and choose a clean Git repository or a registered linked worktree. The folder picker asks permission to run the installed action outside the sandbox. It checks Git, available temporary space, the agent executable and the selected test tool. It sends no task and starts no agent or tests. Sign-in, available credit and service access remain unverified. If the action needs updating, rerun the installer from the matching release. Click **Choose repository…** to review the commit and task before authorizing a run.
+2. Install the separate `veritas-run` action. If you installed the app without the source, follow [Install without a source checkout](#install-without-a-source-checkout). If you have a trusted checkout matching the Mac build, read [install.sh](../../mac/runner/install.sh) and [the action](../../mac/runner/), then run `bash mac/runner/install.sh`. This installs a separate user script with a pinned SDK dependency. It starts on demand and exits after the job. The Mac app does not bundle or install the script. The action looks first in the directory of the Node executable it runs, then in Homebrew, standard system directories, `~/.local/bin`, `~/.grok/bin` and `~/.npm-global/bin`. Shell aliases and variables in your interactive terminal may be unavailable.
+3. Open Personal Board with Command-1. Create a task with the title “Calculate order totals for multiple units” and put “In price.cjs multiply unit price by quantity. Keep the existing tests.” in the description. Select **GitHub Copilot** and **node --test** under Run. Select **Check setup** and choose a clean Git repository or a registered linked worktree. The folder picker asks permission to run the installed action outside the sandbox. It checks Git, available temporary space, the agent executable and the selected test tool, then lists each part as ready or missing. It sends no task and starts no agent or tests. Sign-in, available credit and service access remain unverified. If the action needs updating, rerun the installer from the matching release. Click **Choose repository…** to review the commit and task before authorizing a run.
 
    The current action checks the selected folder and its Git registration. It copies that commit into a temporary checkout, even if the main branch points elsewhere. If Git metadata is inaccessible, use a clean clone at the same commit. Older actions require a standalone clone. Pi review has its own detached worktree requirements.
 4. Review the agent, task, repository, commit and test command under **More → Run**. Leaving Run or opening the task editor dismisses a pending review. Return to Run and choose the repository again to get a fresh review. Choose **Assign and run** to start. After that, you can switch tasks. Keep the app open. To stop, choose **Cancel run**. A stopped run does not resume automatically.
 5. Open **Results → Source files**. Download the patch and test log. Compare the recorded base with `git rev-parse HEAD`. Inspect the changes, including any edits to tests. On a clean review branch at the same revision, run `git apply --check /path/to/change.patch` before `git apply /path/to/change.patch`. Run the tests again before approving.
+
+### Install without a source checkout
+
+Use this if you installed VERITAS from the Mac App Store or a direct download.
+
+1. Find the app version in **VERITAS → About VERITAS**. Download the source archive for that version from [GitHub Releases](https://github.com/BradGroux/veritas-kanban/releases). For 7.0.0, once it is released:
+
+   ```sh
+   curl -fsSLO https://github.com/BradGroux/veritas-kanban/archive/refs/tags/v7.0.0.tar.gz
+   tar -xzf v7.0.0.tar.gz
+   cd veritas-kanban-7.0.0
+   ```
+
+2. Read the script with `less mac/runner/install.sh`. It checks for Git, Node.js 24 or newer and npm. It copies the action into `~/Library/Application Scripts/io.digitalmeld.veritas.mac/`, readable only by you, and installs one pinned dependency. It records where Node is. It stores no API keys or tokens and doesn’t change the app.
+3. Run `bash mac/runner/install.sh`.
+4. Delete the archive and its folder if you like. The installed action stays. Open a task’s **More → Run** and choose **Check setup**.
 
 ## Tracking an assignment
 
 On the Mac Personal Board, finish or cancel the active coding assignment before starting another. The runner checks that progress belongs to the active ACP session or Codex turn. A patch and a test log go back to the original task for review. If the task changes while the agent works, VERITAS discards the returned files. Check the task and the agent’s history before retrying. When a run saves successfully, its summary replaces the current work product and the previous text stays in the version history.
 
 Server chat uses a separate queue. Keep the request and its launch ticket together. In the same owner session, run `vk api agent/status --stdin` with a JSON object containing the original `requestId` and `threadId`. Compare the returned `queueId` and `attemptId` with the ticket. A queued request can resume waiting. A running request interrupted by restart needs review before you submit a new one. Choosing the `acp` mode in a server request does not start a Mac coding assignment.
+
+## Live checks for 7.0
+
+Checked January 1, 2027 on an Apple silicon Mac with the 7.0 source, using signed-in accounts and disposable repositories. Each coding client completed a request, a cancel, a four-second time limit, a run with no sign-in and a second request. The original files stayed unchanged and no client process was left running. The signed Mac apps have their own check before release.
+
+| Provider | Version | Result |
+| --- | --- | --- |
+| Codex CLI, Codex SDK, Codex app-server | Codex 0.180.0 | Passed |
+| Claude Code | 2.1.357 | Passed |
+| Pi (ChatGPT) | 1.12.0 | Passed |
+| GitHub Copilot | 1.0.109 | Passed |
+| Grok Build | 1.0.122 | Passed |
+| Google Antigravity | 1.6.7 | Passed |
+| Buzz Desktop | Bundled Goose with Codex | Passed |
+| Hermes | Source build through Copilot | Passed with a wrapper that lets Copilot write only the assigned file |
+| OpenClaw | 2026.9.4 with its Codex plugin | Passed with `openai/gpt-5.6-luna`. The default setup found no model. [Set up Codex](#openclaw-with-codex) first |
+| Custom ACP | A wrapper around Goose | Passed. Check your own client |
+| Pi local review on the server | 1.12.0 standalone build | Passed, including reopening a running request |
+| Rex status viewer | 1.1.0-preview.5 | Passed, including reconnecting after Rex restarts |
+| Buzz Agent CLI | None | **Not checked live in 7.0.** It needs an API key |
+| My OpenAI, My Gemini API, and OpenAI on the Mac | None | **Not checked live in 7.0.** Each needs an API key |
+| My Gemini with Google sign-in | None | **Not checked live in 7.0.** It needs a Google Cloud project |
+
+No account reached its usage limit during these checks, so a real quota refusal was not seen. The app marks the unchecked providers where you choose or connect them.
+
+To repeat the checks, run `node mac/runner/live-recovery.mjs` with one or more client IDs. This uses your accounts. For the server, run `node scripts/rust-reference/live-pi.mjs` or `node scripts/rust-reference/live-rex.mjs` with the paths to `vk` and the provider’s executable.
 
 ## Build 15 verification
 
@@ -104,7 +154,7 @@ Use `pi auth login openai-codex` to connect your ChatGPT account to Pi. Check it
 
 ### ChatGPT via Codex
 
-Install Codex, run `codex login` and choose ChatGPT. Check that `codex login status` reports ChatGPT. Install or update the VERITAS coding action. In Personal Board chat choose **ChatGPT via Codex**, check the outgoing message and choose **Send via Codex**. This uses your ChatGPT plan and its limits. Each request runs in an empty temporary folder with shell tools disabled. If sign-in expires, sign in again and retry. VERITAS never falls back to API billing. Select **OpenAI** separately to use an API key.
+Install Codex, run `codex login` and choose ChatGPT. Check that `codex login status` reports ChatGPT. Install or update the VERITAS coding action. In **Ask AI** on a Personal Board, choose **ChatGPT via Codex**, check the outgoing message and choose **Send via Codex**. This uses your ChatGPT plan and its limits. Each request runs in an empty temporary folder with shell tools disabled. If sign-in expires, sign in again and retry. VERITAS never falls back to API billing. Select **OpenAI** separately to use an API key.
 
 ### Claude Code
 
@@ -118,7 +168,7 @@ Install the [official Antigravity CLI](https://antigravity.google/docs/getting-s
 
 VERITAS hands the assignment to Antigravity over the [Agent Client Protocol](https://antigravity.google/docs/ide/extensions/acp/). It prepares a separate checkout and runs the selected verification command after the agent finishes. Use a trusted CLI installation and review the outgoing assignment before approving it. Results include the patch and test output.
 
-In Personal Board Chat, choose **Google Antigravity**, review the message and select **Send via Antigravity**. Chat starts a new CLI turn in an empty temporary directory. It shares the reviewed context and conversation with the signed-in Google account.
+In **Ask AI** on a Personal Board, choose **Google Antigravity**, review the message and select **Send via Antigravity**. Chat starts a new CLI turn in an empty temporary directory. It shares the reviewed context and conversation with the signed-in Google account.
 
 For direct Gemini API chat in a shared workspace, see [Connect Google for Gemini](WORKSPACE-CHAT-AND-WORKFLOWS.md#connect-google-for-gemini).
 
@@ -211,11 +261,41 @@ sequenceDiagram
     Board->>User: Review the patch and test results
 ```
 
-Only use repositories, scripts and clients you trust. The action runs outside the app sandbox with your account permissions. The temporary clone keeps edits separate from your original checkout. Code running there can still access files outside the clone with your account permissions. The client may send source, Git history and task text to its provider. Tests execute code from the modified checkout. Check for secrets before sharing task attachments or backups. Provider history may remain after you erase the board.
+Only use repositories, scripts and clients you trust. The action and the coding client run outside the app sandbox with your account permissions. The temporary clone keeps edits separate from your original checkout. It doesn't stop a client from reading your other files. [What a coding assignment can reach](#what-a-coding-assignment-can-reach) lists the limits for each client and for the tests. The client may send source, Git history and task text to its provider. Tests execute code from the modified checkout inside a macOS sandbox. Check for secrets before sharing task attachments or backups. Provider history may remain after you erase the board.
 
 Choose `node --test`, `npm test`, `swift test` or `python3 -m unittest discover`. The action does not install project dependencies. Tracked dependencies and files are available in the clone, ignored files such as node_modules are absent. If tests exit with a failure, VERITAS can still save the patch and log. If a test changes the proposed patch, the action stops without returning it. Exit zero alone cannot tell you whether the right tests ran. No assignment automatically approves, merges or pushes work.
 
 If the task or original checkout changes, retry against the latest revision. Split patches over 200 KB. The action keeps the last 6,000 UTF-16 units of test output and times out after ten minutes. Each result file must fit within 256 KiB. Check the available space under **Run limits** before retrying a storage failure. To disable it, remove `veritas-run` from `~/Library/Application Scripts/io.digitalmeld.veritas.mac/`. Remove only the associated runner directories you installed.
+
+### What a coding assignment can reach
+
+VERITAS runs the tests itself, so it can limit them. It uses the macOS sandbox for the tests and for the Git commands that read the changed checkout.
+
+| | Tests |
+| --- | --- |
+| Files | Can read and change the temporary clone. Can't read your home folder, other drives, other temporary files or your original checkout. Can read macOS, developer tools and the Node or Python installation they use |
+| Network | None, including other programs on this Mac |
+| Child processes | Allowed, with the same limits |
+| Home folder | An empty temporary one |
+| Keychain, AppleScript, opening apps | Blocked |
+
+A test that starts a local server or needs the internet fails under these limits. You still get the patch and the log, so you can run that test yourself. macOS gives VERITAS no way to hide the command lines and environment variables of your other running programs from a test. Don't keep secrets there.
+
+To get these limits, update the action with `bash mac/runner/install.sh`. An action installed earlier runs tests without them.
+
+Each client needs your sign-in and its provider's network, so VERITAS can't put it in the same sandbox. A client's own limits apply:
+
+| Client | Files | Network | Child processes |
+| --- | --- | --- | --- |
+| Codex CLI, SDK and app-server | VERITAS requests `workspace-write`. Commands can change the clone and temporary folders. They can still read your other files | The client reaches OpenAI. Commands it starts have no network | Allowed inside the Codex sandbox |
+| Claude Code | File tools only, with reads and edits allowed in the clone. Claude Code enforces this | Its provider | No command tool. Hooks are off |
+| Pi (ChatGPT) | File tools only. They aren't limited to the clone | Its provider | No command tool. Extensions are off |
+| OpenClaw | File tools only, limited to the clone. OpenClaw enforces this | Its provider | No command tool |
+| Antigravity | VERITAS gives it file tools for the clone and requests its sandbox. It refuses other permission requests | Its provider | Refused when the client asks |
+| Copilot, Grok Build, Buzz Desktop, Buzz Agent and custom ACP | VERITAS approves single edits in the clone and refuses other requests. An action the client doesn't ask about has no limit | Its provider, and anything else the client allows | Refused when the client asks |
+| Hermes | Your Hermes settings decide | Your Hermes settings decide | Your Hermes settings decide |
+
+We checked the Codex row with Codex CLI 0.180.0 on January 2, 2027: a command in its sandbox read a file outside the workspace and couldn't connect to the internet. The other rows describe what VERITAS requests. They aren't a test of each client.
 
 ## Chat, built-in tools and server connections
 
@@ -226,8 +306,8 @@ To offer an opt-in model to team members, see [Workspace Chat and Library workfl
 | Board tools | Built-in summaries and procedure drafts. No model account. |
 | On this Mac | Apple Intelligence on a compatible Mac with macOS 26 or later and the model downloaded. Processing stays on device. |
 | ChatGPT via Codex | Sign in to Codex with ChatGPT and install the coding action. Review the message before sending. Your plan limits apply. |
-| OpenAI | Personal Board uses GPT-4.1 mini. Add your API key under Settings → Personal → OpenAI. Keychain storage is optional. Preview the request in chat and approve one send or follow-ups with unchanged context in the same open chat. A Codex subscription does not configure this connection. |
-| Model and harness | [Server setup](../../standalone/README.md) uses loopback OpenAI-compatible Chat Completions endpoints. Set VERITAS_MODEL_URL and VERITAS_MODEL_NAME or VERITAS_HARNESS_URL and VERITAS_HARNESS_NAME. Keep optional tokens on the server. |
+| OpenAI | Personal Board uses GPT-4.1 mini. Add your API key under Settings → AI providers. Keychain storage is optional. Preview the request in chat and approve one send or follow-ups with unchanged context in the same open chat. A Codex subscription does not configure this connection. |
+| Model and harness | For the [Rust preview](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint), enable `VERITAS_NATIVE_LOOPBACK_CHAT=1`. Set `VERITAS_MODEL_URL` and `VERITAS_MODEL_NAME` or `VERITAS_HARNESS_URL` and `VERITAS_HARNESS_NAME`. Use a loopback HTTP or HTTPS Chat Completions endpoint. Each route accepts its own optional host token. Use `VERITAS_MODEL_TOKEN` or `VERITAS_HARNESS_TOKEN` for personal calls and `VERITAS_TEAM_MODEL_TOKEN` for the workspace. See [Node reference setup](../../standalone/README.md#waiting-for-a-local-agent) for the earlier host. |
 
 A v6.4 configuration for AMP, Gemini, Codex Cloud, Ollama (local or cloud) or LM Studio does not register a Mac coding client. Check a local service's Chat Completions compatibility separately. An exported SKILL.md supplies instructions and grants no tool access.
 
@@ -253,7 +333,13 @@ Team sessions cannot use the local owner’s Pi process. Keep shared execution d
 
 ## Pi installation check
 
-On a local server, the owner can open **Settings → Find settings**, search for **Check Pi** and select **Providers & routing → Check Pi**. If the host already enabled Pi reviews, this panel shows the configured model in place of **Check Pi**. Otherwise, choosing **Check Pi** starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
+The native preview can run a reviewed, pinned Pi executable on a local Mac for task review. Follow the [native setup and limits](../../crates/veritas-api/src/task/providers/README.md#local-pi-executable). This path needs the standalone Mac build from Pi’s releases. Keep `package.json` beside the executable, because Pi reads its version from that file. Homebrew and npm installations are scripts and do not qualify. Pi 1.12.0 passed the [7.0 live checks](#live-checks-for-70).
+
+For a native review in a pinned worktree, open **Review Pi reply export** under the completed reply in the original owner session. Read the exact text and choose **Save reviewed reply** within one minute. Cancel leaves the checkout untouched. After a reload, open Chat from the task header to return to the existing conversation. **Ask AI** under More → Run starts a new one. The host saves `VERITAS-review.txt` once and never replaces an existing file. A changed checkout, lost access or a host restart can make the export unavailable. Scratch reviews have no export. Saving a reply does not change task status or give Pi write access.
+
+The following browser instructions describe the standalone reference. Mac Personal Board uses a separately installed user action.
+
+On a local server, the owner can open **Settings → AI providers** and choose **Check Pi**. If the host already enabled Pi reviews, this panel shows the configured model in place of **Check Pi**. Otherwise, choosing **Check Pi** starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
 
 The probe accepts Pi 1.8.0, 1.10.0 and 1.12.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. For coding work, choose [Pi (ChatGPT)](#pi-coding-assignments) in the Mac assignment picker. On a Mac running the standalone web server, the host can enable task reviews separately.
 
@@ -283,11 +369,22 @@ export VERITAS_PI_REVIEW="$(node -e 'console.log(JSON.stringify({
 }))' "$(git rev-parse HEAD)")"
 ```
 
-For the browser, run `cd standalone && node server.js` from that shell. For a personal board in the Mac app, use the installation steps below instead.
+For the standalone browser reference, use the same shell. This command starts the server in a new private workspace and prints its location. Stop it with Control-C when finished.
+
+```sh
+(
+  cd standalone || exit 1
+  data=$(mktemp -d "${TMPDIR:-/tmp}/vk.XXXXXXXXXX") || exit 1
+  printf 'Test workspace %s\n' "$data"
+  VERITAS_DATA="$data" node server.js
+)
+```
+
+For a personal board in the Mac app, use the installation steps below.
 
 The local `.agents/skills` directory stops Pi from searching parent directories. Leave it empty in a fresh review checkout. If it is absent or linked elsewhere, VERITAS disables the review route.
 
-Open a task and choose **Chat → Private**. Select **Pi · review** or the name of your configured Pi model. Enter a question. Check the preview for the task context and conversation that the model will receive, then send it. You can cancel while Pi works. Reloading the page reconnects to the same active request. Open **More → Run** to check usage when available or see why a tool request stopped the review. A reply leaves the task and its status unchanged.
+Open a task and choose **Chat → Ask AI**. Select **Pi · review** or the name of your configured Pi model. Enter a question. Check the preview for the task context and conversation that the model will receive, then send it. You can cancel while Pi works. Reloading the page reconnects to the same active request. Open **More → Run** to check usage when available or see why a tool request stopped the review. A reply leaves the task and its status unchanged.
 
 If the picker is missing, check that you signed in as the local owner and that the checkout still points at the specified revision. If the request fails, verify the service and model ID. Restarting the server interrupts active reviews. Review the message again before starting a new request. To disable Pi, unset `VERITAS_PI_REVIEW` and restart the server.
 
@@ -295,7 +392,7 @@ If the picker is missing, check that you signed in as the local owner and that t
 
 After setting the variables above, run `bash mac/runner/install-pi.sh` from the repository root. This installs an optional user action and its dependencies in your Application Scripts folder. The action stores the checkout, revision, Pi path, model and port locally. Keep the model service running. You can quit the VERITAS server.
 
-1. In **Settings → Personal**, select **Check Pi** each time you launch the app. The check validates the local installation without sending a task. It leaves the default provider alone.
+1. In **Settings → AI providers**, select **Check Pi** each time you launch the app. The check validates the local installation without sending a task. It leaves the default provider alone.
 2. Open a personal task and choose **Chat**. Pick **Pi · review** (or your configured model). Review the message and task details before sending. The action accepts up to 16,000 UTF-16 units including context and stops after a minute.
 3. Read the saved reply in the task conversation. Pi cannot edit files or change task status through this action. Use a coding provider for assignments.
 
@@ -327,13 +424,15 @@ For development, install test dependencies with `(cd mac/runner && npm ci --igno
 
 Use a clean checkout of the signed app’s exact revision. Install the runner dependencies as described above. From the repository root, run `node mac/script/verify-coding.mjs direct "/path/to/VERITAS.app" copilot` for the Developer ID app. For an installed beta use `testflight` instead of `direct`. The beta check requires a Store receipt.
 
+For the `codex-sdk` assignment, keep the `pairing` result from each signed channel. It records the installed SDK version, the external Codex CLI version from the action’s search path and SHA-256 hashes of `package.json` and `package-lock.json`. Compare the hashes with the matching checkout. A missing SDK entry point, a different SDK version or an unreadable CLI version stops this check before assignment. These checks identify the pairing. The assignment result shows whether it worked.
+
 The check creates a temporary action named `veritas-run-rehearsal` and resets the separate rehearsal board. It leaves the regular `veritas-run` installation in place. Review the confirmation for the disposable order-total repository. Each assignment uses a real provider account and may incur charges. Use `--all` instead of the provider ID to run every coding profile. Each profile prints a result with the channel, build and source revision. If one provider times out or returns an invalid reply, the check records a failure and continues. If the shared action fails its installation check, the run stops. After correcting a failure, rerun only the affected or untested profiles on the same build.
 
 A passing assignment leaves the task open without a decision and saves the matching patch and test log. The runner checks the original commit and clean working tree, applies the patch in the disposable repository, checks that only `price.cjs` changed and reruns the original tests. Use `--chatgpt` separately to check replies and cancellation through Codex. Record failures separately for each distribution.
 
 ## Schedule a task for a local agent
 
-On a local server with a configured text agent, sign in as the owner. In **Settings → Find settings**, search for **Schedules**. Open **Add recurring work** and set **Trigger** to **Scheduled work**. Choose a project and a task agent. Enter a name, choose when to repeat and set the dates, time zone and maximum runs. To skip a due date if the previous task is still open, select **Skip this run**. Choose **Add schedule**.
+On a local server with a configured text agent, sign in as the owner. Go to **Settings → Recurring work**. Open **Add recurring work** and set **Trigger** to **Scheduled work**. Choose a project and a task agent. Enter a name, choose when to repeat and set the dates, time zone and maximum runs. To skip a due date if the previous task is still open, select **Skip this run**. Choose **Add schedule**.
 
 The schedule creates a task in **To do**. Open the task to start the agent. The schedule never sends the prompt automatically.
 

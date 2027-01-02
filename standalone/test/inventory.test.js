@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, launch, signup, credentials, synced } from './support.js';
+import { saveKey, start, launch, signup, credentials, synced } from './support.js';
 for (const personal of [true, false])
   test('selected sources stay local, ' + (personal ? 'offline' : 'shared'), async (t) => {
     const server = await start();
@@ -787,7 +787,7 @@ test('a correction stays with its cited edition in a dark offline comparison', a
   await page.waitForSelector('header');
   await page.evaluate(async () => {
     if (!isDark(db)) action('theme');
-    const { offerComparison } = await import('./source-comparison.js');
+    const { offerComparison } = await import('/source-comparison.js');
     window.editions = ['a','b'].map((hash, i) => ({
       location:'Rates.md', hash:hash.repeat(64),
       facts:[{label:'Claim · Yearly|Cost=' + (i+1), anchor:'L1'}],
@@ -951,7 +951,7 @@ test('assigned reviewer approves a dated documentation exception on the exact ed
   };
   await signup(owner, server.url);
   await click(owner, "go:settings");
-  await click(owner, "tab:2");
+  await click(owner, "directory:multi-user");
   await click(owner, "invite");
   await owner.fill(".screen [name=title]", "Eli Park");
   await submit(owner);
@@ -967,7 +967,7 @@ test('assigned reviewer approves a dated documentation exception on the exact ed
   }))
     await peer.fill("[name=" + k + "]", v);
   await peer.click(".primary");
-  await peer.click("text=I saved my key");
+  await saveKey(peer);
   await peer.waitForSelector("header");
 
   await owner.reload();

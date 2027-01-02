@@ -1,7 +1,5 @@
 # VERITAS for Mac support
 
-The [release plan](../v7/rust/README.md) preserves offline Mac work. The coding action below is version-specific. Check the requirements for your installed action before removing any tools.
-
 For help with version 7, ask a question in [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Include your macOS version, the app version and what happened. Leave out passwords, recovery keys, team addresses and private work.
 
 ## Where did my tasks go?
@@ -10,17 +8,17 @@ Press Command-1 to open Personal Board. The Mac app, each browser profile and ea
 
 ## How do I use AI agents on my Mac?
 
-Press Command-1 for Personal Board. Open a task and choose **More → Run → Ask AI in Chat**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
+Press Command-1 for Personal Board. Open a task and choose **More → Run → Ask AI**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
 
-If Run is missing, open **Settings → Find settings → General**. Under Product mode, choose **Agent ready**.
+If Run is missing, open **Settings → General**. Under Product mode, choose **Agent ready**.
 
-Choose **On this Mac** on a supported Mac running macOS 26 or later with Apple Intelligence enabled and its model downloaded. To use your ChatGPT plan, sign in with ChatGPT through Codex, install the coding action described below and select **ChatGPT via Codex**. To use **OpenAI**, add your API key in **Settings → Personal → OpenAI**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. None of these options needs a VERITAS server.
+Choose **On this Mac** on a supported Mac running macOS 26 or later with Apple Intelligence enabled and its model downloaded. To use your ChatGPT plan, sign in with ChatGPT through Codex, install the coding action described below and select **ChatGPT via Codex**. To use **OpenAI**, add your API key in **Settings → AI providers**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. None of these options needs a VERITAS server.
 
-For a read-only task review with **Pi**, follow the [local setup instructions](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md#enable-local-reviews) and install the separate Pi review action for Mac. Choose **Settings → Personal → Check Pi** each time you launch VERITAS. Then choose Pi in task chat. To have Pi edit code, choose **Pi (ChatGPT)** under Assign coding work instead.
+For a read-only task review with **Pi**, follow the [local setup instructions](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md#enable-local-reviews) and install the separate Pi review action for Mac. Choose **Settings → AI providers → Check Pi** each time you launch VERITAS. Then choose Pi in task chat. To have Pi edit code, choose **Pi (ChatGPT)** under Assign coding work instead.
 
 ## Coding agents
 
-Install the Xcode Command Line Tools for Git, Node.js 24 or newer with npm, and your coding client. Sign in to the client. Review the optional user action and run **bash mac/runner/install.sh** from the matching source checkout. The app does not install this action for you.
+For the Node-based coding action, install the Xcode Command Line Tools for Git, Node.js 24 or newer with npm, and your coding client. Sign in to the client. Review the optional user action and run **bash mac/runner/install.sh** from the matching source checkout. The app does not install this action for you.
 
 On Personal Board, open a task and choose **More → Run → Assign coding work**. Choose an agent and a test command. To check the folder and tools without starting a run, choose **Check setup** in Run. To assign the task, choose **Choose repository…** instead. In either case, select a clean Git folder and click **Check setup** in the folder picker. The setup check does not verify your login or remaining usage.
 
@@ -48,7 +46,7 @@ Leave the earlier app and database intact. Read the [migration runbook](https://
 
 ## Move a personal board to another device
 
-On your personal board, open **Settings → Personal → Backups**. You can also open **Settings → System**. Choose **Download personal backup**. Keep the file private. It’s unencrypted and can include a task draft even if you never chose Create task. Finish saving other edits before you download.
+On your personal board, open **Settings → System**. Choose **Download personal backup**. Keep the file private. It’s unencrypted and can include a task draft even if you never chose Create task. Finish saving other edits before you download.
 
 If your tasks have linked recordings, the backup includes the videos and their guides in one .vkbackup file. Otherwise you get a JSON file. A separate **Recording backup** covers visible task recordings on the same board. Use the personal backup to move to another Mac.
 
@@ -59,6 +57,8 @@ Under **Check a backup**, select the file. Compare the counts with the original 
 Open Personal Board and back up your work first. If you saved an OpenAI key in Keychain, erasing the board leaves it there. To remove it, choose **Workspace → Disconnect OpenAI**. Then choose **Workspace → Erase Personal Board** and review the confirmation. This permanently clears the personal board and its local recordings. If the app cannot confirm removal, reopen the board to check. Team workspaces, browser boards, exported files and backups stay intact.
 
 [Privacy policy](PRIVACY.md)
+
+The [release plan](../v7/rust/README.md) preserves offline Mac work. The coding action is version-specific. Check the requirements for your installed action before removing any tools.
 
 [Personal backup and restore](../../standalone/README.md#recover-a-personal-board)
 

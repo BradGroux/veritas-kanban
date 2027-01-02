@@ -1,6 +1,6 @@
 # Mac App Store submission worksheet
 
-Include the embedded core in the signed candidate. Verify offline startup, sandbox access and the external action on the installed Store build separately. See the [7.0 Rust requirements](../docs/v7/rust/README.md).
+Use the universal build with the Rust core linked into `VeritasMac`. The Store and Direct copies start from the same executable. Verify offline startup, sandbox access and the external action on the installed Store build separately. See the [7.0 Rust requirements](../docs/v7/rust/README.md).
 
 ## Build and delivery
 
@@ -26,15 +26,17 @@ VERITAS is a Kanban app for managing projects on your own, with your team, and w
 
 Working with AI agents
 
-On your personal board, open a task and choose More → Run → Assign coding work. If Run is hidden, choose Agent ready in Settings → Find settings → General. Choose a client and test command, then select a clean Git repository. Claude Code, Pi, Codex and GitHub Copilot work on a copy. Review the patch and test results on the task, then decide what to apply.
+Coding work is an optional setup for developers. Boards, checklists, the Library, team servers and Ask AI work without it.
 
-Install Git, Node.js 24 or later, the VERITAS user script and your coding client separately. The script runs with your Mac account permissions. Your client may send code to its provider and incur charges.
+On your personal board, open a task and choose More → Run → Assign coding work. If Run is hidden, choose Agent ready in Settings → General. Choose a client and test command, then select a clean Git repository. Claude Code, Pi, Codex and GitHub Copilot work on a copy. Review the patch and test results on the task, then decide what to apply.
+
+For coding work, install Git, Node.js 24 or later, the VERITAS user script and your coding client separately. The script runs with your Mac account permissions. Your client may send code to its provider and incur charges.
 
 If you keep giving an agent the same instructions, save them as a skill in your Library. Describe when to use it, include an example of what you want back, and add a test case. Preview the skill on your Mac and download it as SKILL.md for your agent. Linked references stay in VERITAS unless you share them separately.
 
 For work that needs someone’s approval, set up a procedure. Spell out what the agent should do, what it needs to show you when it’s done, and who gets the final say. Use that procedure to prepare a task. You’ll still see who owns the task and who’s reviewing it.
 
-Open a task and choose More → Run → Ask AI in Chat. Pick a skill from your Library, edit the message, and send it. You can come back to the reply in the task’s chat history.
+Open a task and choose More → Run → Ask AI. Pick a skill from your Library, edit the message, and send it. You can come back to the reply in the task’s chat history.
 
 Choose On this Mac to work offline with Apple Intelligence on a supported Mac running macOS 26 or later. Use ChatGPT through the Codex action or enter an OpenAI API key. Preview the messages and project details before you send them. Approve one message or allow follow-ups until you close the chat or change context. API charges may apply. Chat and coding assignments both work without a VERITAS server.
 

@@ -1,5 +1,6 @@
 import test from 'node:test';
-import { checkInstalled } from './installed.mjs';
+import { createHash } from 'node:crypto';
+import { checkInstalled, codexPairing, launcher } from './installed.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { constants } from 'node:fs';
@@ -67,7 +68,7 @@ test('installer keeps a stable Node path and preserves the last action on failur
   });
   assert.match(check().stdout, /sources match this checkout/);
   const runner = join(dir, files.find((name) => name.startsWith('runner.')));
-  for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
+  for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'confine.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
     const path = join(runner, file);
     const original = await readFile(path);
     await writeFile(path, 'stale');
@@ -99,4 +100,39 @@ test('installer keeps a stable Node path and preserves the last action on failur
   assert.equal(await readFile(hook, 'utf8'), 'unchanged');
   await rm(join(bin, 'node'));
   assert.throws(() => checkInstalled(home), /Check Node/);
+});
+
+test('signed rehearsal reports the selected SDK, external CLI and both manifests offline', async (t) => {
+  const home = await mkdtemp('/tmp/veritas-pairing-');
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const dir = join(home, 'Library/Application Scripts/io.digitalmeld.veritas.mac');
+  const folder = 'runner.selected';
+  const runner = join(dir, folder);
+  const sdk = join(runner, 'node_modules/@openai/codex-sdk');
+  await mkdir(join(sdk, 'dist'), { recursive: true });
+  const node = join(home, 'node');
+  const cli = join(home, 'codex');
+  await writeFile(node, '#!/bin/sh\nexit 1\n', { mode: 0o700 });
+  await writeFile(cli, '#!/bin/sh\n[ "$*" = "--version" ] || exit 1\necho codex-cli 1.2.3\n', { mode: 0o700 });
+  await writeFile(join(dir, 'veritas-run-rehearsal'), launcher(node, folder, {}), { mode: 0o700 });
+  for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'confine.mjs', 'fixture.mjs', 'package.json', 'package-lock.json'])
+    await copyFile(join(import.meta.dirname, file), join(runner, file));
+  const name = '@openai/codex-sdk';
+  const version = JSON.parse(await readFile(join(runner, 'package.json'))).dependencies[name];
+  const metadata = { name, version, exports: { '.': { import: './dist/index.js' } } };
+  const manifest = join(sdk, 'package.json');
+  await writeFile(manifest, JSON.stringify(metadata));
+  const entry = join(sdk, 'dist/index.js');
+  await writeFile(entry, 'throw Error("Never import the installed SDK");');
+  const hash = async file => createHash('sha256').update(await readFile(join(import.meta.dirname, file))).digest('hex');
+  assert.deepEqual(codexPairing(home, true), {
+    sdk: version, cli: '1.2.3', packageSha256: await hash('package.json'), lockSha256: await hash('package-lock.json'),
+  });
+  await writeFile(cli, '#!/bin/sh\necho private-diagnostic\n');
+  assert.throws(() => codexPairing(home, true), { message: 'Cannot confirm the Codex CLI version for the installed action.' });
+  await writeFile(manifest, JSON.stringify({ ...metadata, version: '0.0.1' }));
+  assert.throws(() => codexPairing(home, true), /differs from the lock/);
+  await writeFile(manifest, JSON.stringify(metadata));
+  await rm(entry);
+  assert.throws(() => codexPairing(home, true), /ENOENT/);
 });

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { WebSocket } from "ws";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
-import { readPrivateFixture, credentials, signup, start, synced } from "./support.js";
+import { saveKey, readPrivateFixture, credentials, signup, start, synced } from "./support.js";
 
 function temporary(t) {
   const path = mkdtempSync(join(tmpdir(), "vk7-access-"));
@@ -315,7 +315,7 @@ test("Open browsers receive assignments and lose access after removal or passwor
     for (const [k, v] of Object.entries(fields))
       await page.fill("[name=" + k + "]", v);
     await page.click(".gate .primary");
-    if (fields.code) await page.click("text=I saved my key");
+    if (fields.code) await saveKey(page);
     await page.waitForSelector("header");
     await page.waitForFunction(() => live?.readyState === 1);
     await synced(page);
@@ -354,8 +354,11 @@ test("Open browsers receive assignments and lose access after removal or passwor
   await b.waitForSelector(".gate");
   assert.equal(await b.locator("main").count(), 0);
   await a.evaluate(() => go("settings", 7));
+  const cookieName = process.env.VERITAS_TEST_NATIVE
+    ? "vk7_" + (await a.evaluate(() => session.workspace))
+    : "vk7";
   const sessionCookie = async () =>
-    (await a.context().cookies(server.url)).find(c => c.name === "vk7");
+    (await a.context().cookies(server.url)).find(c => c.name === cookieName);
   const before = await sessionCookie();
   await a.click("[data-a=password]");
   for (const [k, v] of Object.entries({
@@ -449,8 +452,11 @@ test("Confirmed sign-out clears only the chosen connected browser", async (t) =>
   await primary.press(".screen .primary", "Enter");
   await synced(primary);
   await other.goto(server.url);
-  await other.getByText(/Remote sign-in is disabled.*local address/).waitFor();
   await other.getByRole("link", { name: "Open personal board" }).waitFor();
+  assert.doesNotMatch(
+    await other.innerText(".gate"),
+    /Remote sign-in is disabled/,
+  );
   await other.fill("[name=username]", credentials.username);
   await other.fill("[name=password]", credentials.password);
   await other.press("[name=password]", "Enter");
@@ -745,3 +751,67 @@ test("Fresh local setup rejects legacy credentials and keeps SQLite private unde
   for (const suffix of ["", "-wal", "-shm"])
     assert.equal(statSync(join(dir, "veritas.sqlite" + suffix)).mode & 0o777, 0o600);
 });
+
+test("Remote sign-in notice is hidden at local addresses and shown to remote visitors", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await browserFor(t);
+  const setupPage = await browser.newPage();
+  setupPage.setDefaultTimeout(7000);
+  await signup(setupPage, server.url);
+  await setupPage.close();
+
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  for (const url of [
+    server.url,
+    server.url.replace("127.0.0.1", "localhost"),
+  ]) {
+    await page.goto(url);
+    await page.waitForSelector(".gate [name=username]");
+    assert.doesNotMatch(
+      await page.innerText(".gate"),
+      /Remote sign-in is disabled/,
+    );
+  }
+
+  await page.route("https://board.test.ts.net/**", async (route) => {
+    const reqUrl = new URL(route.request().url());
+    if (reqUrl.pathname === "/api/state") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          login: true,
+          remoteLogin: false,
+          personalAvailable: false,
+          teamInvite: false,
+          setup: false,
+        }),
+      });
+    }
+    const res = await fetch(server.url + reqUrl.pathname + reqUrl.search);
+    return route.fulfill({
+      status: res.status,
+      contentType: res.headers.get("content-type") || undefined,
+      body: Buffer.from(await res.arrayBuffer()),
+    });
+  });
+  await page.goto("https://board.test.ts.net/");
+  await page.waitForSelector(".gate [name=username]");
+  assert.match(
+    await page.innerText(".gate"),
+    /Remote sign-in is disabled\. Sign in on the computer running VERITAS using its local address\./,
+  );
+
+  const rejected = await fetch(server.url + "/api/login", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "https://board.test.ts.net",
+    },
+    body: JSON.stringify(credentials),
+  });
+  assert.equal(rejected.status, 403);
+});
+

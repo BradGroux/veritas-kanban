@@ -2,7 +2,7 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
-import { start, signup, synced, credentials, watchPage, openBoard } from "./support.js";
+import { saveKey, start, signup, synced, credentials, watchPage, openBoard } from "./support.js";
 
 for (const personal of [false, true])
   test(
@@ -28,7 +28,7 @@ for (const personal of [false, true])
           .click();
       await page.evaluate(() => go("mine"));
       await page
-        .getByRole("button", { name: "Home", exact: true })
+        .getByRole("button", { name: "Overview", exact: true })
         .press("Enter");
       await page.getByText("No recent changes.").waitFor();
       assert.ok(
@@ -207,7 +207,7 @@ test("A late Home response cannot overwrite a new visit or outlive membership", 
   }))
     await member.fill("[name=" + key + "]", value);
   await member.click(".gate .primary");
-  await member.click("text=I saved my key");
+  await saveKey(member);
   await member.waitForSelector("header");
   await synced(member);
   const id = await member.evaluate(() => db.accounts[me].id);
@@ -366,9 +366,8 @@ for (const personal of [true, false])
       } else await signup(page, server.url);
       for (const [name, tab] of [
         ["library", 3],
-        ["settings", 7],
         ["mine", 3],
-        ["inbox", 1],
+        ["inbox", personal ? 2 : 1], // A personal board has no Discussions.
         ["reports", 2],
       ]) {
         await page.click('[data-a="go:' + name + '"]');
@@ -377,6 +376,11 @@ for (const personal of [true, false])
         await page.waitForSelector("header");
         assert.deepEqual(await page.evaluate(() => [page, view]), [name, tab]);
       }
+      await page.click('[data-a="go:settings"]');
+      await page.click('[data-a="directory:access"]');
+      await page.reload();
+      await page.waitForSelector("header");
+      assert.equal(await page.locator("#setting-results > h2").innerText(), "Access");
       const other = await page.context().newPage();
       await other.goto(url);
       await other.waitForSelector("header");
@@ -475,7 +479,7 @@ test("Home keeps account visit markers and local deadlines independent across mi
   }))
     await member.fill("[name=" + key + "]", value);
   await member.click(".gate .primary");
-  await member.click("text=I saved my key");
+  await saveKey(member);
   await member.waitForSelector("header");
   await owner.reload();
   await owner.waitForSelector("header");

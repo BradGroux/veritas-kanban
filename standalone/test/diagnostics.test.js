@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { credentials, signup, start, synced, openBoard } from "./support.js";
+import { saveKey, credentials, signup, start, synced, openBoard } from "./support.js";
 
 async function capture(page, file) {
   if (!process.env.DIAGNOSTICS_DIR) return;
@@ -15,9 +15,8 @@ async function capture(page, file) {
 }
 async function inspect(page) {
   await page.evaluate(() => go("settings"));
-  await page.click("[data-a=directory]");
   await page.fill("#settings-search", "connection diagnostics");
-  await page.click('[data-a="directory:security"]');
+  await page.click('[data-a="directory:diagnostics"]');
   await page.press(".diagnostic-panel summary", "Enter");
   await page.waitForSelector("[data-seq]");
 }
@@ -183,7 +182,7 @@ test("A paused connection survives disconnect, catches up once and clears on rem
   }))
     await user.fill("[name=" + k + "]", v);
   await user.click(".gate .primary");
-  await user.click("text=I saved my key");
+  await saveKey(user);
   await user.waitForSelector("header");
   await synced(user);
   await inspect(user);
@@ -247,7 +246,7 @@ test("offline reports contain only reviewed fields and expire on access changes"
   for (const [channel,name] of [["direct","Developer ID"],["store","Mac App Store"]]) {
     const guide=await page.evaluate(channel=>{
       window.veritasBuild={number:12,channel};
-      return offlineHelp();
+      return setupHelp();
     },channel);
     assert.ok(guide.includes(name+" · Build 12 · Guide 7.0.0"));
     assert.ok(guide.includes("You can stop here."));
@@ -259,14 +258,14 @@ test("offline reports contain only reviewed fields and expire on access changes"
     const [label,,instructions]=await page.evaluate(code=>recoveryTopic(code),code);
     assert.ok(handbook.includes("| "+code+" | "+label+" |"));
     assert.equal(await page.textContent("[data-fix]"),instructions);
-    assert.ok((await page.evaluate(()=>offlineHelp())).includes(label+" · "+code+"</summary><p>"+instructions));
+    assert.ok((await page.evaluate(()=>troubleshootingHelp())).includes(label+" · "+code+"</summary><p>"+instructions));
     await page.evaluate(code=>{
       window.removedTopic=offlineFixes[code];
       delete offlineFixes[code];
       document.querySelector("[data-symptom]").dispatchEvent(new Event("change"));
     },code);
     assert.match(await page.textContent("[data-fix]"),/Keep your current work/);
-    assert.ok(!(await page.evaluate(()=>offlineHelp())).includes(code));
+    assert.ok(!(await page.evaluate(()=>troubleshootingHelp())).includes(code));
     await page.evaluate(code=>{offlineFixes[code]=window.removedTopic},code);
     await page.selectOption("[data-symptom]",code);
     await page.click("[data-preview]");

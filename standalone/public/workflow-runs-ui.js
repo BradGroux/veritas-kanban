@@ -100,5 +100,13 @@ export function scheduledRunPanel(root, workflow, context) {
   if (startButton) startButton.onclick = () => start(false);
   if (scheduleButton) scheduleButton.onclick = () => start(true);
   if (armButton) armButton.onclick = () => start(false, true);
-  void perform(refresh);
+  // The initial refresh owns the panel. Do not offer actions that the busy
+  // guard would silently discard. Restore them even if the list fails.
+  const controls = root.querySelectorAll('button');
+  for (const button of controls) button.disabled = true;
+  root.setAttribute('aria-busy', 'true');
+  void perform(refresh).finally(() => {
+    root.removeAttribute('aria-busy');
+    for (const button of controls) button.disabled = false;
+  });
 }

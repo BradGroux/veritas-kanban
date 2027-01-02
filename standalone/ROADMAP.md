@@ -18,7 +18,7 @@ Use scripted planning exercises for 7.0. Track [unaided reader observations](htt
 
 ## Joint 7.0 release
 
-Ship the [standalone web client and server](README.md) and the [SwiftUI Mac client](../mac/README.md) together. Release the Mac app on GitHub and the Mac App Store together. Check [launch tracking](https://github.com/BradGroux/veritas-kanban/issues/2130) and [release acceptance](https://github.com/BradGroux/veritas-kanban/issues/1950) for current status.
+Ship the [web client](README.md), [Rust server, CLI and workers](../docs/v7/rust/README.md) and [SwiftUI Mac client](../mac/README.md) together after verification and release approval. Keep the Node server available for comparison. Release the Mac app on GitHub and the Mac App Store together. Check [launch tracking](https://github.com/BradGroux/veritas-kanban/issues/2130) and [release acceptance](https://github.com/BradGroux/veritas-kanban/issues/1950) for current status.
 
 Block publication on [workspace migration and recovery](https://github.com/BradGroux/veritas-kanban/issues/2159), [complete parity review](https://github.com/BradGroux/veritas-kanban/issues/2160), [API and CLI migration](https://github.com/BradGroux/veritas-kanban/issues/2152) and [Homebrew verification](https://github.com/BradGroux/veritas-kanban/issues/2156). Use the [migration runbook](../docs/MIGRATION.md).
 

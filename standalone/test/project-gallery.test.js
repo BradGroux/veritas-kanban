@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, start, synced, signup, credentials } from './support.js';
+import { saveKey, launch, start, synced, signup, credentials } from './support.js';
 import { execFileSync } from 'node:child_process';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -343,7 +343,7 @@ for (const team of [false, true])
         }))
           await reader.fill('[name=' + field + ']', value);
         await reader.click('.primary');
-        await reader.click('text=I saved my key');
+        await saveKey(reader);
         await reader.waitForSelector('header');
         const id = await reader.evaluate(() => db.accounts[me].id);
         await page.evaluate((id) => api('role', { id, role: 'viewer' }), id);

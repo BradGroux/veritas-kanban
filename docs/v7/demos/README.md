@@ -1,18 +1,18 @@
 # Watch VERITAS 7 in a browser
 
-These recordings show earlier builds. The [release plan](../rust/README.md) requires renewed walkthroughs and media evidence against the Rust candidate.
+These recordings show the 7.0 browser app on the Rust server, captured on January 2, 2027. The two Mac images are from an earlier build. The [release plan](../rust/README.md) requires them again from the signed 7.0 app.
 
-The videos and GIFs predate the planning, documentation and automation previews. You can open **Work product** from **Plan** or **Results**. See the [current walkthroughs](../JOURNEYS.md) for those changes.
+You can open **Work product** from **Plan** or **Results**. See the [walkthroughs](../JOURNEYS.md) for planning, documentation and automation.
 
 To make your own recording, open the [launch task example](../examples/README.md#record-a-launch-task) in local Studio. It includes a saved plan, captions and a way to practice correcting a failed step.
 
-These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. The skill video is 1280 × 960. New recordings use a taller 1280 × 1024 window to keep **Save skill** visible. On shorter screens, scroll down to that button. The GitHub video shows 18 steps with captions above the 1280 × 900 browser view. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
+These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. The skill video uses a taller 1280 × 1024 window to show **Save skill**. On shorter screens, scroll down to that button. The GitHub video shows 18 steps with captions above the 1280 × 900 browser view. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
 
 | Recording | Text walkthrough |
 | --- | --- |
 | [Review a GitHub import](github-review.mp4) · [GIF](github-review.gif) | [Follow the steps](#review-a-github-import) to import two tickets with the same number, verify the result after reload and record a review decision. |
 | [First task](first-task.mp4) · [GIF](first-task.gif) | On the personal board, press **N**, enter “Verify checkout on Safari” and choose **Create task** with the default settings. Choose **Complete** and check that the status changes to **Done**. |
-| [Phone](phone.mp4) · [GIF](phone.gif) | Open New task and type “Check mobile pricing”. The clip cuts to the saved task. To get there, scroll down and choose **Create task**. |
+| [Phone](phone.mp4) · [GIF](phone.gif) | Open New task and type “Check mobile pricing”. Choose **Create task**. The clip ends on the saved task. |
 | [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | While offline, choose **Start SOP** under **Review launch pricing**. Name the task “Update the pricing page”. Replace the four checks with monthly rate, annual total and savings. Choose **Create task**, then **Add** next to **Work product**. Enter $24 a month, $240 a year and $48 in savings. Save, check all three items and choose **Complete**. Refresh offline. The task stays Done with the same rates. |
 | [Submit for review](submit-review.mp4) | Sam opens Library → SOPs → Review launch pricing, chooses Start SOP and names the task Update the pricing page. Sam edits the description and replaces the four steps with checks for the monthly rate, annual total and savings. Sam selects Eli Park as reviewer and chooses **Create task**. Under **Work product → Add**, Sam saves the $24 monthly rate, $240 annual total and $48 savings. After all three checks, **Send to review** changes the status to **In review**. |
 | [Approval](approval.mp4) | In **My work → Review requests**, Eli opens the pricing task and chooses **Approve and complete**. He explains why the annual plan saves $48 and selects **Approve**. The task moves to **Done**. |
@@ -20,16 +20,42 @@ These silent recordings use fictional work on a disposable server. Each row desc
 | [Request changes](request-changes.mp4) | Eli opens the keyboard bug and chooses **Request changes**. He asks Sam to focus the first visible field and rerun the test. **Send back** moves the task to **In progress**. |
 | [Resubmit](resubmit.mp4) | Sam edits **Work product**, saves the new keyboard test result, checks all three items and chooses **Send to review**. The task shows “Waiting for Eli Park to review”. |
 | [Approve the fix](accept-revision.mp4) | In **My work → Review requests**, Eli opens the task, compares the two results and chooses **Approve and complete**. Eli adds an optional decision note and selects **Approve**. The task moves to **Done**. |
-| [Compare revisions](decisions.mp4) | The test restarts the server before the clip begins. Sam expands **Reviewed work** under each decision in **Activity**. The first attempt shows three pending checks. The approved revision shows all three done. In the current preview, open **Results** and choose **View evidence** for each decision. |
+| [Compare revisions](decisions.mp4) | The test restarts the server before the clip begins. Sam expands **Reviewed work** under each decision in **Activity**. The first attempt shows three pending checks. The approved revision shows all three done. You can also open **Results** and choose **View evidence** for each decision. |
 | [Write a skill](skills.mp4) · [GIF](skills.gif) | Choose Library → Skills → New skill → Start with an example. Save and read the new entry. |
 
 ![A title-only task being created and completed](first-task.gif)
 
 [Detailed steps and recovery](../JOURNEYS.md) · [Approved pricing](pricing-approved.png) · [Restored Release a patch procedure](restored-procedure.png) · [Skill detail](skill-detail.png) · [Phone task](phone-task.png)
 
+## Capture private review copies on Rust
+
+Use an absolute path to a WebAssembly-enabled [native preview](../rust/NATIVE.md). Install the standalone test dependencies, Chrome, Playwright FFmpeg, system FFmpeg with libx264, and ffprobe. From the repository root run the following in a private shell. Choose a temporary directory outside the checkout.
+
+```sh
+(
+  set -eu
+  umask 077
+  export VERITAS_TEST_NATIVE="$PWD/target/debug/vk"
+  out=$(mktemp -d)
+  echo "$out"
+  mkdir "$out/clips" "$out/github"
+  (
+    cd standalone
+    unset TEST_WEBKIT
+    WALKTHROUGH_DIR="$out/screens" WALKTHROUGH_CLIPS="$out/clips" node --test test/walkthrough.test.js
+    GITHUB_DEMO_DIR="$out/github" node --test test/github-journey.test.js
+  )
+  node scripts/rust-reference/walkthrough-media.mjs "$VERITAS_TEST_NATIVE" "$out"
+)
+```
+
+The walkthrough verifies an operator backup and restores it to a separate directory. After owner recovery, the restored task opens **Release a patch**, Version 1, owned by Sam Lee. All four steps remain in order. Run the regression test, record the previous version and rollback command, deploy the patch and check the affected workflow, then record the version and verification result. This example checks that the procedure survived the restore. It does not deploy a patch. The GitHub example uses fictional JSON. The capture checks compare the executable, test inputs and browser, and keep each original session video private. The encoder uses the numbered screenshots only. It preserves the order of the 18 import and review steps at three seconds per image and uses eight frames per second for the other clips.
+
+The new `review` directory contains local MP4 and GIF review copies and a manifest with frame and output hashes. The encoder refuses an existing review directory. Keep the source frames, stills and reports together. Check every frame, the written steps, captions and playback before approving any replacement. Encoding does not publish a file or authorize a release. The installed Mac captures and the separate ten captioned walkthroughs have their own checks.
+
 ## Repeat the recordings
 
-From `standalone`, use fresh directories outside the checkout. The walkthrough records only the named interactions, excluding registration and recovery. The GitHub test saves numbered screenshots in order across both accounts. It also records each browser context separately.
+Unset `VERITAS_TEST_NATIVE`. From `standalone`, use fresh directories outside the checkout. The walkthrough records only the named interactions, excluding registration and recovery. The GitHub test saves numbered screenshots in order across both accounts. It also records each browser context separately.
 
 ```sh
 out=$(mktemp -d) &&
@@ -49,7 +75,7 @@ These commands capture source footage. You still need to encode the MP4s and GIF
 
 ## Review a GitHub import
 
-The video shows the older batch label **github**. The current preview calls it **GitHub JSON**. The example decision below spells out the duplicate count that Eli summarized in the recording.
+The example decision below spells out the duplicate count that Eli summarized in the recording.
 
 Use a disposable shared project with two accounts. Sam owns the workspace and Eli checks the import. The issues below are fictional. You can paste the export without connecting a GitHub account.
 

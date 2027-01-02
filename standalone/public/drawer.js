@@ -62,7 +62,7 @@ function drawerNav() {
   extra.push("Goals");
   if (task().procedure) extra.unshift("Workflow");
   const secondary = !groups.includes(taskSection);
-  return `<div class="task-tools"><nav class="wrap" aria-label="Task sections">${groups.map((name) => `<button type="button" data-a="section:${name}" ${name === taskSection ? 'aria-current="page"' : ""}>${name}</button>`).join("")}
+  return `<div class="task-tools"><nav class="wrap" aria-label="Task sections">${groups.map((name) => `<button type="button" data-a="section:${name}" ${name === taskSection ? 'aria-current="page"' : ""}>${name === "Chat" ? (browserBoard ? "Ask AI" : "Task chat") : name}</button>`).join("")}
  <button type="button" data-a="taskSections" aria-expanded="false" ${secondary ? 'aria-current="page"' : ""}>More ${I("ChevronDown")}</button></nav>
  ${origin === "project" ? ib("expandTask", drawerExpanded ? "Show task list" : "Expand task", drawerExpanded ? "PanelLeft" : "PanelLeftClose") : ""}</div>
  <div class="wrap task-extra" hidden>${extra.map((name) => btn("section:" + name, name)).join("")}</div>`;
@@ -83,11 +83,39 @@ function drawerSummary(t) {
   // The type is already visible above the title. Only repeat actionable detail.
   if (!blocked && !t.checks.length && t.s !== 3 && !teamStatus(t) && !dueLabel(t) && !workflow.stop(t))
     return taskResponsibilities(t, "drawer");
-  return `<div class="wrap task-summary"><span class="grow ${blocked ? "danger" : "muted"}">${esc(taskStep(t))}</span>${workflow.stop(t) ? (taskSection === "Workflow" ? "" : btn("section:Workflow", "Workflow", "", "border")) : blocked ? btn("unblock", "Resolve", "Check", "border") : ""}${dueLabel(t)}</div>${taskResponsibilities(t, "drawer")}`;
+  return `<div class="wrap task-summary"><span class="grow ${blocked ? "danger" : "muted"}">${esc(taskStep(t))}</span>${workflow.stop(t) ? (taskSection === "Workflow" ? "" : btn("section:Workflow", "Workflow", "", "border")) : blocked ? btn("unblock", "Resolve", "Check", cannotEditBoard() ? "border" : "primary") : ""}${dueLabel(t)}</div>${taskResponsibilities(t, "drawer")}`;
 }
-function switchSection(name, fromLink = false) {
+// What this person can do next, directly under the title. One main action per state.
+function nextActions(t) {
+  if (t.bin || workflow.stop(t)) return "";
+  // Resolve is the main action while a task is blocked.
+  const blocked = t.s !== 3 && t.block;
+  const bar = (...items) => `<div class="wrap next-actions" role="group" aria-label="Next step">${items.join("")}</div>`;
+  const note = (text) => `<small class="muted">${esc(text)}</small>`;
+  const left = t.checks.length - done(t);
+  const pending = left ? note(`Finish ${left} ${left === 1 ? "check" : "checks"} before this task can be completed.`) : "";
+  if (t.s === 2) {
+    if (!accessPolicy.assignedReviewer(t, me, db.accounts))
+      return assignments.eligible(db.accounts[t.reviewer], "reviewer") ? "" : bar(note("Assign an eligible reviewer"));
+    return bar(
+      blocked ? "" : btn("approve", "Approve and complete", "Check", "primary"),
+      btn("revise", "Request changes", "", "border"),
+      taskSection === "Results" ? "" : btn("section:Results", "See work product"),
+      pending,
+    );
+  }
+  if (cannotEditBoard()) return bar(note("Your role can read this task. Ask its owner to move it forward."));
+  if (t.s === 3) return bar(btn("reopen", "Reopen task", "RotateCcw", "border"));
+  const review = (style) => btn("review", "Send to review", "ArrowUpRight", style);
+  const complete = (style) => btn("complete", "Complete", "Check", style);
+  const reviewed = t.reviewer >= 0;
+  if (blocked) return bar(review("border"));
+  if (!t.s) return bar(btn("begin", "Start", "", "primary"), reviewed ? "" : complete("border"), review("border"), pending);
+  return bar(reviewed ? review("primary") : complete("primary"), reviewed ? "" : review("border"), pending);
+}
+function switchSection(name) {
   if (db.boardOnly && (name === "Run" || name === "Git")) {
-    switchSection("Overview", fromLink);
+    switchSection("Overview");
     return toast(name + " is hidden in Board only. Change your mode in Settings to open it.");
   }
   if (name === "Chat") {
@@ -98,7 +126,6 @@ function switchSection(name, fromLink = false) {
     if (trigger?.closest(".task-tools")) chatTrigger = trigger;
     return;
   }
-  if (!fromLink) clearTaskLink();
   taskSection = name;
   render();
   app.querySelector(".task-tools [aria-current]")?.focus();
@@ -120,14 +147,41 @@ document.addEventListener("keydown", (event) => {
         : (index + offset + items.length) % items.length
   ].focus();
 });
+// While Chat is open the task list and properties fold away, so the task stays
+// readable. Styles hide them. Nothing is drawn again, so open forms keep their text.
+const listFolds = matchMedia("(1251px <= width < 1900px)");
+let listShown = false;
+function syncTaskPanels() {
+  const folded = chatOpen && listFolds.matches;
+  document.body.classList.toggle("list-shown", folded && listShown);
+  const button = app.querySelector("[data-a=expandTask]");
+  if (!button) return;
+  const hidden = drawerExpanded || (folded && !listShown);
+  const label = hidden ? "Show task list" : folded ? "Hide task list" : "Expand task";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.innerHTML = I(hidden ? "PanelLeft" : "PanelLeftClose");
+}
+listFolds.addEventListener("change", syncTaskPanels);
 function drawerAction(a, b, t) {
   switch (a) {
     case "neighbor":
+      listShown = false;
       if (orderedTasks().some((row) => row.id === +b)) openTask(+b);
       return;
     case "expandTask":
-      drawerExpanded = !drawerExpanded;
-      render();
+      if (chatOpen && listFolds.matches) {
+        listShown = !listShown;
+        if (listShown && drawerExpanded) {
+          drawerExpanded = false;
+          render();
+        }
+        syncTaskPanels();
+        if (listShown) return app.querySelector(".task-context [aria-current]")?.focus();
+      } else {
+        drawerExpanded = !drawerExpanded;
+        render();
+      }
       app.querySelector("[data-a=expandTask]")?.focus();
       return;
     case "taskSections": {
@@ -205,7 +259,7 @@ function drawerPanel(t) {
     case "Git":
       return gitPanel(t);
     case "Run":
-      return `<section><h2>Run</h2>${holderLine(t)}<div data-preview>${runPreview(t)}</div><vk-attempts data-task="${t.id}"></vk-attempts><vk-transfer data-task="${t.id}"></vk-transfer><vk-helpers></vk-helpers><div class="wrap">${t.procedure ? btn("taskSop", esc(t.procedure.name), "BookOpen") : ""}</div></section>`;
+      return `<section><h2>Run</h2>${holderLine(t, true)}${session.checklistHolds ? `<vk-checklist-hold data-task="${t.id}"></vk-checklist-hold>` : ""}<div data-preview>${runPreview(t)}</div><vk-attempts data-task="${t.id}"></vk-attempts><vk-transfer data-task="${t.id}"></vk-transfer><vk-helpers></vk-helpers><div class="wrap">${t.procedure ? btn("taskSop", esc(t.procedure.name), "BookOpen") : ""}</div></section>`;
     default:
       return "";
   }
@@ -230,7 +284,7 @@ function openTaskLink() {
       (String(t.id) === target.replace(/^VK-/i, "") || t.legacyId === target) &&
       activeProject(t.p),
   );
-  if (!item) return toast("This task is unavailable in this workspace.");
+  if (!item) return unavailableAddress("This task is unavailable in this workspace. It may have been removed, or the link may belong to another workspace.");
   const targetParams = key ? new URLSearchParams(params) : query;
   const tab = (
     targetParams.get("tab") ||
@@ -241,12 +295,12 @@ function openTaskLink() {
   ).toLowerCase();
   p = item.p;
   loadProjectView(p);
-  go("project", view, filter, true);
+  go("project", view, filter);
   openTask(item.id);
   // 6.4 timeline identifiers belong to the archived source. Never match them
   // against a new attempt with the same ID.
   if (targetParams.has("event") || (tab === "timeline" && targetParams.has("attempt"))) {
-    switchSection("History", true);
+    switchSection("History");
     return toast("Showing current history. Check your 6.4 backup for the original entry.");
   }
   if (Object.hasOwn(taskSections, tab)) {
@@ -260,7 +314,6 @@ function openTaskLink() {
     }
     switchSection(
       tab === "workflow" && item.procedure ? "Workflow" : taskSections[tab],
-      true,
     );
     if (tab === "history" && targetParams.has("note")) {
       const entry = [...app.querySelectorAll("vk-notes [data-note-id]")].find(
@@ -536,16 +589,6 @@ function downloadSource(file) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-function clearTaskLink() {
-  const url = new URL(location.href);
-  if (/^#\/?tasks?[\/=]/i.test(url.hash)) url.hash = "";
-  if (url.searchParams.has("task") || url.searchParams.has("taskId")) {
-    for (const key of ["task", "taskId", "tab", "mode", "check", "decision", "proof", "attempt", "event"]) url.searchParams.delete(key);
-    if (url.search === "?personal=") url.search = "?personal";
-  }
-  if (location.href !== url.href) history.replaceState(history.state, "", url);
-}
-
 // Build the same review text for the current view and the last saved revision.
 function handoffBrief(board, t) {
   if (!taskLinks.visibleTask(board, t)) return "";
@@ -572,15 +615,21 @@ function handoffBrief(board, t) {
     else lines.push("No unfinished checks.");
   }
   const version = (task) => (task.versions?.length || 0) + 1;
+  // Keep an offline handoff in the same service worker scope.
+  let boardPath = session.personal ? "/?personal" : "/";
+  if (session.personal && location.pathname === "/personal/") {
+    // Preserve the legacy entry flag for same-document navigation only.
+    boardPath = location.search === "?personal" ? "/personal/?personal" : "/personal/";
+  }
   const result = (label, task) => {
     const path =
-      (session.personal ? "/?personal" : "/") +
+      boardPath +
       "#task/" +
       task.id +
       "?tab=results";
     lines.push({ label: label + " · Version " + version(task), path });
   };
-  const path = (session.personal ? "/?personal" : "/") + "#task/" + t.id + "?tab=";
+  const path = boardPath + "#task/" + t.id + "?tab=";
   const history = (label, key, value) => lines.push({
     label, path: path + "history&" + key + "=" + encodeURIComponent(value),
   });

@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["crates/veritas-core", "crates/veritas-storage", "crates/veritas-api", "crates/veritas-cli", "crates/veritas-worker", "crates/veritas-browser", "crates/veritas-mac-bridge"]
+
+[workspace.package]
+version = "7.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+
+[workspace.dependencies]
+veritas-worker = { path = "crates/veritas-worker" }
+veritas-core = { path = "crates/veritas-core" }
+veritas-storage = { path = "crates/veritas-storage" }
+veritas-api = { path = "crates/veritas-api" }
+axum = { version = "0.8", features = ["json", "ws"] }
+tokio = { version = "1", features = ["full"] }
+libc = "0.2"
+rusqlite = { version = "0.44", features = ["bundled", "backup"] }
+tempfile = "3"
+serde_json = { version = "1", features = ["preserve_order"] }
+serde = {version = "1", features = ["derive"]}
+uuid = {version = "1", features = ["v4", "serde"]}
+argon2 = "0.5"
+sha2 = "0.10"
+hmac = "0.12"
+regex = "1"
+form_urlencoded = "1"
+time = { version = "0.3", features = ["parsing", "large-dates"] }
+base64 = "0.23"
+getrandom = "0.4"

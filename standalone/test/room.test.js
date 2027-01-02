@@ -1,21 +1,21 @@
 import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { mkdir, readFile, readdir } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
-import { legacyRoomReads, start, synced, credentials, submitLogin, watchPage } from "./support.js";
+import { boardAccounts, legacyRoomReads, start, synced, credentials, submitLogin, watchPage } from "./support.js";
 
 async function fixture(t) {
   const server = await start();
   t.after(() => server.close());
-  const db = storage(server.dir);
-  t.after(() => db.close());
-  const owner = await db.auth("setup", credentials);
-  const user = () => db.session(owner.key);
-  const { code } = db.admin(user(), "invite", { label: "Reader" });
-  const member = await db.auth("join", {
+  const accounts = await boardAccounts(t, server);
+  const owner = await accounts.auth("setup", credentials);
+  const admin = (action, input) => accounts.admin(owner, action, input);
+  const { code } = await admin("invite", { label: "Reader" });
+  const member = await accounts.auth("join", {
     ...credentials,
     username: "reader",
     name: "Eli Park",
@@ -41,15 +41,15 @@ async function fixture(t) {
       date: "",
     })),
   };
-  function save() {
-    const state = db.read(user());
-    db.write(user(), {
+  async function save() {
+    const state = await accounts.read(owner);
+    await accounts.write(owner, {
       ...state,
       name: credentials.name,
       data: { ...state.prefs, ...data },
     });
   }
-  save();
+  await save();
   const call = async (auth, body, status = 200) => {
     const res = await fetch(server.url + "/api/room", {
       method: "POST",
@@ -57,15 +57,15 @@ async function fixture(t) {
         origin: server.url,
         "content-type": "application/json",
         "x-veritas-user": auth.actor,
-        cookie: "vk7=" + auth.key,
+        ...(auth.key && { cookie: auth.cookieName + "=" + auth.key }),
       },
-      body: JSON.stringify({ workspace: db.workspace, ...body }),
+      body: JSON.stringify({ workspace: accounts.workspace, ...body }),
     });
     const result = await res.json();
     assert.equal(res.status, status, JSON.stringify(result));
     return result;
   };
-  return { owner, member, user, db, data, save, call, server };
+  return { owner, member, admin, accounts, data, save, call, server };
 }
 const message = (project, body, task = null) => ({
   project,
@@ -77,7 +77,7 @@ const message = (project, body, task = null) => ({
 const list = (project) => ({ action: "list", project });
 const summary = { action: "summary" };
 test("Room access, task links, concurrent retries, project isolation and per-account read markers", async (t) => {
-  const { user, owner, member, db, call, data, save } = await fixture(t);
+  const { admin, owner, member, call, data, save } = await fixture(t);
   const request = message(0, "Launch", 1);
   await call({ actor: "", key: "" }, list(0), 401);
   for (const action of [list(0), summary, request])
@@ -99,39 +99,35 @@ test("Room access, task links, concurrent retries, project isolation and per-acc
   await call(member, { action: "read", project: 0, seq: first.seq });
   assert.deepEqual((await call(member, summary)).unread, { 1: 1 });
   data.tasks[0].title = "Updated";
-  save();
+  await save();
   const [row] = (await call(member, list(0))).messages;
   assert.equal(row.actor, owner.actor);
   assert.equal(row.request, undefined);
   assert.equal(row.task.title, "Updated");
   data.tasks[0].bin = "archive";
   data.archived = [1];
-  save();
+  await save();
   assert.equal((await call(member, list(0))).messages[0].task, null);
   assert.deepEqual((await call(member, summary)).unread, {});
   await call(member, list(1), 404);
   await call(member, message(1, "no"), 404);
   data.archived = [];
-  save();
-  db.admin(user(), "role", { id: member.actor, role: "reviewer" });
+  await save();
+  await admin("role", { id: member.actor, role: "reviewer" });
   await call(member, message(1, "Review feedback"));
-  db.admin(user(), "role", { id: member.actor, role: "viewer" });
+  await admin("role", { id: member.actor, role: "viewer" });
   await call(member, list(1));
   await call(member, message(1, "no"), 403);
-  db.admin(user(), "remove", { id: member.actor });
+  await admin("remove", { id: member.actor });
   for (const input of [summary, list(0), message(0, "no")])
     await call(member, input, 401);
 });
 test("Chat survives migration, paging, restart and operator recovery without replaying a send", async (t) => {
-  const { owner, member, db, server, call } = await fixture(t);
+  const { owner, member, server, call } = await fixture(t);
   const first = message(0, "one", 1);
   const receipt = await call(owner, first);
-  const current = db.session(owner.key);
   for (let i = 0; i < 52; i++)
-    db.discussion.action(current, {
-      ...message(0, "Message " + i),
-      workspace: db.workspace,
-    });
+    await call(owner, message(0, "Message " + i));
   const recent = await call(member, list(0));
   assert.equal(recent.messages.length, 50);
   assert(recent.more);
@@ -203,8 +199,8 @@ async function shot(page, label) {
     animations: "disabled",
   });
 }
-test("Board Chat stays in the right dock, preserves private drafts and recovers a dropped acknowledgement on mobile", async (t) => {
-  const { server, member, db, user } = await fixture(t);
+test("Team chat stays in the right dock, preserves private drafts and recovers a dropped acknowledgement on mobile", async (t) => {
+  const { server, member, admin } = await fixture(t);
   const browser = await browserFor(t);
   async function signIn(username, width, dark) {
     const page = await browser.newPage({ viewport: { width, height: 820 } });
@@ -313,7 +309,7 @@ test("Board Chat stays in the right dock, preserves private drafts and recovers 
   assert.equal(await b.innerText("article h1"), "Task 1");
   await b.click("[data-a=chatResume]");
   await b.getByText("Checking the schedule", { exact: true }).waitFor();
-  db.admin(user(), "remove", { id: member.actor });
+  await admin("remove", { id: member.actor });
   await b.waitForSelector(".gate [name=username]");
   assert(!(await b.innerText("body")).includes("Checking the schedule"));
 });
@@ -423,10 +419,10 @@ test("Private history, linked drafts, keyboard focus and shared drafts stay in t
 });
 
 test("Task reads isolate siblings across restart, backup, archive and revocation", async (t) => {
-  const { owner, user, member, db, server, data, save, call } =
+  const { owner, admin, member, server, data, save, call } =
     await fixture(t);
   data.tasks[1].p = 0;
-  save();
+  await save();
   const one = message(0, "First", 1);
   const a = await call(owner, one);
   const b = await call(owner, message(0, "Second", 2));
@@ -446,30 +442,37 @@ test("Task reads isolate siblings across restart, backup, archive and revocation
   });
   const file = join(server.dir, "task-backup.json"),
     dest = join(server.dir, "task-restored");
-  backupWorkspace(server.dir, file);
-  restoreWorkspace(file, dest);
-  const sql = new DatabaseSync(join(dest, "veritas.sqlite"));
-  assert.equal(sql.prepare("SELECT task FROM room_reads").get().task, 1);
-  sql.close();
+  const native = process.env.VERITAS_TEST_NATIVE && (process.env.VERITAS_TEST_CLI || process.env.VERITAS_TEST_NATIVE);
+  if (native) {
+    const options = { env: { PATH: "", HOME: server.dir, VERITAS_DATA: server.dir }, stdio: "pipe", timeout: 10_000 };
+    execFileSync(native, ["backup", file], options);
+    execFileSync(native, ["restore", file, dest], options);
+  } else {
+    backupWorkspace(server.dir, file);
+    restoreWorkspace(file, dest);
+  }
+  const sql = new DatabaseSync(join(dest, native ? "veritas-rust.sqlite" : "veritas.sqlite"), { readOnly: true });
+  try {
+    const table = "room_reads";
+    assert.equal(sql.prepare(`SELECT task FROM ${table}`).get().task, 1);
+  } finally {
+    sql.close();
+  }
   data.tasks[0].bin = "archive";
-  save();
+  await save();
   for (const input of [first, one, mark]) await call(owner, input, 404);
-  db.admin(user(), "remove", { id: member.actor });
+  await admin("remove", { id: member.actor });
   for (const input of [{ ...first, task: 2 }, message(0, "Denied", 2)])
     await call(member, input, 401);
 });
 
 test("Task Chat follows next and previous without moving drafts, scroll or a delayed reply", async (t) => {
-  const { server, data, save, db, user, member } = await fixture(t);
+  const { server, data, save, owner, call, admin, member } = await fixture(t);
   data.tasks[1].p = 0;
-  save();
-  const post = (text, id) =>
-    db.discussion.action(user(), {
-      workspace: db.workspace,
-      ...message(0, text, id),
-    });
-  for (let i = 0; i < 26; i++) post("First thread " + i, 1);
-  post("Second only", 2);
+  await save();
+  const post = (text, id) => call(owner, message(0, text, id));
+  for (let i = 0; i < 26; i++) await post("First thread " + i, 1);
+  await post("Second only", 2);
   const browser = await browserFor(t);
   const page = await browser.newPage({
     viewport: { width: 1440, height: 820 },
@@ -533,7 +536,7 @@ test("Task Chat follows next and previous without moving drafts, scroll or a del
   await shot(page, "task-phone");
   await input.fill("Private draft for the first task");
   data.tasks[0].bin = "archive";
-  save();
+  await save();
   await page.evaluate(() => syncWorkspace());
   await input.waitFor({ state: "detached", timeout: 3000 });
   assert.equal(await page.evaluate(() => page), "project");
@@ -541,12 +544,12 @@ test("Task Chat follows next and previous without moving drafts, scroll or a del
   await page.evaluate(() => openChat(true));
   await log.getByText("Second only", { exact: true }).waitFor();
   assert.equal(await input.inputValue(), "Second draft");
-  db.admin(user(), "remove", { id: member.actor });
+  await admin("remove", { id: member.actor });
   await page.waitForSelector(".gate [name=password]", { timeout: 15000 });
   assert.equal(await page.locator(".chat-panel").count(), 0);
 });
 
-test("Board Chat retries the same linked message after a network outage", async (t) => {
+test("Team chat retries the same linked message after a network outage", async (t) => {
   const { server, call, member } = await fixture(t);
   const browser = await browserFor(t);
   const page = await browser.newPage({ viewport: { width: 320, height: 820 } });
@@ -584,14 +587,14 @@ test("Board Chat retries the same linked message after a network outage", async 
 
 test("Task Chat rechecks membership for pending reads and sends", async (t) => {
   const { request } = await import("node:http");
-  const { server, owner, member, call, db, user } = await fixture(t);
+  const { server, owner, member, call, accounts, admin } = await fixture(t);
   const thread = { ...list(0), task: 1 };
   await call(owner, message(0, "Private rollout status", 1));
   const before = await call(owner, thread);
   assert.equal((await call(member, thread)).messages.length, 1);
   assert.equal(before.messages.length, 1);
   const pending = async body => {
-    const payload = JSON.stringify({ workspace: db.workspace, ...body });
+    const payload = JSON.stringify({ workspace: accounts.workspace, ...body });
     const response = Promise.withResolvers();
     const req = request(server.url + "/api/room", {
       method: "POST",
@@ -600,7 +603,7 @@ test("Task Chat rechecks membership for pending reads and sends", async (t) => {
         "content-type": "application/json",
         "content-length": Buffer.byteLength(payload),
         "x-veritas-user": member.actor,
-        cookie: "vk7=" + member.key,
+        cookie: member.cookieName + "=" + member.key,
       },
     }, async res => {
       let text = "";
@@ -620,7 +623,7 @@ test("Task Chat rechecks membership for pending reads and sends", async (t) => {
   };
   const read = await pending(thread);
   const send = await pending(message(0, "Late update", 1));
-  db.admin(user(), "remove", { id: member.actor });
+  await admin("remove", { id: member.actor });
   for (const result of await Promise.all([read(), send()])) {
     assert.equal(result.status, 401);
     assert.doesNotMatch(result.text, /Private rollout status|Late update/);
@@ -629,17 +632,15 @@ test("Task Chat rechecks membership for pending reads and sends", async (t) => {
 });
 
 test("A task chat link restores the first unread message across pages and leaves sibling receipts alone", async (t) => {
-  const { server, member, data, save, call, db, user } = await fixture(t);
+  const { server, owner, member, data, save, call } = await fixture(t);
   data.tasks[1].p = 0;
-  save();
-  const post = (body, task = 1) => db.discussion.action(user(), {
-    workspace: db.workspace, ...message(0, body, task),
-  });
-  const last = post("Already read");
+  await save();
+  const post = (body, task = 1) => call(owner, message(0, body, task));
+  const last = await post("Already read");
   await call(member, { action: "read", project: 0, task: 1, seq: last.seq });
-  post("Sibling", 2);
+  await post("Sibling", 2);
   await call(member, message(0, "My update", 1));
-  for (let i = 0; i < 55; i++) post("Pending " + i);
+  for (let i = 0; i < 55; i++) await post("Pending " + i);
   const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);

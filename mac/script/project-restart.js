@@ -98,7 +98,6 @@ try {
     check(panel.left > innerWidth / 2 && panel.right <= innerWidth, 'Right dock after restart');
     closeChat();
     go('settings');
-    action('directory');
     action('directory:general');
     check(!!document.querySelector('#setting-results.stack > h2'), 'Settings detail');
     history.back();

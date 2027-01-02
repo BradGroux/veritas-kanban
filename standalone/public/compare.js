@@ -141,7 +141,7 @@ async function fieldHistory() {
         const actor = db.accounts.find((a) => a.id === row.actor);
         item.innerHTML =
           "<b>" +
-          esc(actor?.name || "Unknown author") +
+          esc((row.agent ? row.agent + " · authorized by " : "") + (actor?.name || "Unknown author")) +
           "</b> <small>" +
           esc(new Date(row.at).toLocaleString()) +
           " · revision " +
@@ -294,7 +294,7 @@ async function prepareConflict(entry) {
         selected.some((c) => c.create)
       ) {
         id = plan.remap.to;
-        clearTaskLink();
+        replaceAddress();
       }
       pending.splice(0, pending.length, ...replacements);
       queued = board;

@@ -1,0 +1,102 @@
+//! Reserve the team identity before any account or activation secret exists.
+pub mod admission;
+pub mod agents;
+pub(super) mod attention;
+pub(super) mod roster;
+pub mod tokens;
+pub(super) mod wake;
+use super::*;
+use veritas_core::access::valid_host;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Team {
+    pub workspace: Uuid,
+    pub host: String,
+    pub name: String,
+    pub username: String,
+    pub owner: Uuid,
+    pub enrolled: bool,
+}
+
+fn read(db: &Connection) -> Result<Option<Team>, TaskError> {
+    let row = db
+        .query_row(
+            "SELECT w.id,t.host,t.name,t.username,t.owner,
+        EXISTS(SELECT 1 FROM accounts a WHERE a.slot=0 AND a.role='owner'
+          AND a.id=t.owner AND a.username=t.username)
+        FROM workspace w CROSS JOIN team t",
+            [],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get(5)?,
+                ))
+            },
+        )
+        .optional()?;
+    row.map(|(id, host, name, username, owner, enrolled)| {
+        Ok(Team {
+            workspace: read_uuid(id)?,
+            host,
+            name,
+            username,
+            owner: read_uuid(owner)?,
+            enrolled,
+        })
+    })
+    .transpose()
+}
+
+impl Store {
+    pub fn registered_team(&self) -> Result<Option<Team>, TaskError> {
+        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        read(&db)
+    }
+    pub fn plan_team(&self, host: &str, name: &str, username: &str) -> Result<Team, TaskError> {
+        let invalid = TaskError::InvalidInput("Invalid or conflicting team plan.");
+        if !valid_host(host)
+            || name.trim().is_empty()
+            || name.encode_utf16().count() > 80
+            || !(2..=48).contains(&username.len())
+            || !username.as_bytes()[0].is_ascii_alphanumeric()
+            || !username
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"._-".contains(&c))
+        {
+            return Err(invalid);
+        }
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Exclusive)?;
+        if let Some(team) = read(&tx)? {
+            return if team.host == host && team.name == name && team.username == username {
+                Ok(team)
+            } else {
+                Err(invalid)
+            };
+        }
+        let rows = tx.execute(
+            "INSERT INTO team SELECT 1,?1,?2,?3,?4 FROM workspace
+             WHERE revision=0 AND board IS NULL AND NOT EXISTS(SELECT 1 FROM accounts)
+             AND NOT EXISTS(SELECT 1 FROM journal)
+             AND NOT EXISTS(SELECT 1 FROM mutations)
+             AND NOT EXISTS(SELECT 1 FROM identity_audit)
+             AND NOT EXISTS(SELECT 1 FROM invitations)
+             AND NOT EXISTS(SELECT 1 FROM sessions)
+             AND NOT EXISTS(SELECT 1 FROM record_snapshots WHERE has_board=1)",
+            params![host, name, username, Uuid::new_v4().to_string()],
+        )?;
+        if rows != 1 {
+            return Err(invalid);
+        }
+        let team = read(&tx)?.ok_or(Error::InvalidIdentity)?;
+        tx.commit()?;
+        Ok(team)
+    }
+}
+
+#[cfg(test)]
+mod rehearsal;

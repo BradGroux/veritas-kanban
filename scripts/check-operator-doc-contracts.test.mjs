@@ -21,6 +21,8 @@ test('documented commands build the standalone client and Mac app independently'
   assert.match(root.start, /standalone && node server.js$/);
   assert.match(root['verify:mac'], /build_and_run.sh --verify$/);
   assert.match(read('mac/README.md'), /build_and_run.sh --verify/);
+  assert.match(read('README.md'), /cargo build --locked -p veritas-cli/);
+  assert.match(read('README.md'), /target\/debug\/vk serve --data "\$work" --port 7030/);
   assert.match(read('README.md'), /cd standalone\nnpm ci\nnpm start/);
   assert.doesNotMatch(read('mac/script/build_and_run.sh'), /desktop\//);
 });
@@ -141,4 +143,10 @@ test('caller submit and lookup cover every named proposal and its fields', () =>
         [...(namedFields.required ?? [])].sort(), action.const);
     }
   }
+});
+
+test('Mac support and privacy guides match the bundled Help pages', () => {
+  execFileSync(process.execPath, ['mac/script/store-pages.mjs', '--check'], {
+    cwd: new URL('../', import.meta.url),
+  });
 });

@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { mkdir, readFile } from "node:fs/promises";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
-import { submitLogin, credentials, signup, start, synced, openBoard } from "./support.js";
+import { boardAccounts, submitLogin, credentials, signup, start, synced, openBoard } from "./support.js";
 
 test("History and change cursors share committed writes through retries, rollback, migration and recovery", async (t) => {
   const server = await start();
@@ -403,19 +403,17 @@ test("Version two migrates with no invented earlier edits", async (t) => {
 test("Role changes and removal apply to history, restore and cursor reads", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const db = storage(server.dir);
-  t.after(() => db.close());
-  const owner = await db.auth("setup", credentials);
-  const u = db.session(owner.key);
-  const { code } = db.admin(u, "invite", { label: "Editor" });
-  const editor = await db.auth("join", {
+  const accounts = await boardAccounts(t, server);
+  const owner = await accounts.auth("setup", credentials);
+  const { code } = await accounts.admin(owner, "invite", { label: "Editor" });
+  const editor = await accounts.auth("join", {
     ...credentials,
     username: "editor",
     code,
   });
   const headers = {
     origin: server.url,
-    cookie: "vk7=" + editor.key,
+    cookie: editor.cookieName + "=" + editor.key,
     "x-veritas-user": editor.actor,
     "content-type": "application/json",
   };
@@ -426,7 +424,7 @@ test("Role changes and removal apply to history, restore and cursor reads", asyn
       body: body && JSON.stringify(body),
     });
   const data = {
-    ...db.read(u).prefs,
+    ...(await accounts.read(owner)).prefs,
     projects: ["Alpha"],
     types: ["Content"],
     templates: [],
@@ -448,13 +446,10 @@ test("Role changes and removal apply to history, restore and cursor reads", asyn
       },
     ],
   };
-  const write = () => {
-    const user = db.session(owner.key);
-    return db.write(user, { ...db.read(user), data, name: user.name });
-  };
-  write();
+  const write = async () => accounts.write(owner, { ...await accounts.read(owner), data, name: credentials.name });
+  await write();
   data.tasks[0].title = "Subsequent title";
-  write();
+  await write();
   const row = (await (await call("history", { task: 1 })).json()).rows[0];
   const { cursor } = await (await call("changes")).json();
   const browser = await browserFor(t);
@@ -468,7 +463,7 @@ test("Role changes and removal apply to history, restore and cursor reads", asyn
   await page.locator('dialog button:text("Compare title")').first().click();
   await page.waitForSelector("dialog .primary");
   await page.route("**/api/restore-field", async route => {
-    db.admin(u, "role", { id: editor.actor, role: "viewer" });
+    await accounts.admin(owner, "role", { id: editor.actor, role: "viewer" });
     await route.continue();
   });
   const response = page.waitForResponse(res => res.url().endsWith("/api/restore-field"));
@@ -480,9 +475,10 @@ test("Role changes and removal apply to history, restore and cursor reads", asyn
   await page.waitForFunction(() => db.accounts[me].role === "viewer");
   assert.ok(await page.isDisabled("[data-form=comment] input"));
   assert.equal(await page.inputValue("[data-form=comment] input"), "Private note before a demotion");
-  assert.equal(db.read(u).shared.tasks[0].title, "Subsequent title");
-  assert.ok(!JSON.stringify(db.read(u).shared).includes("Private note before a demotion"));
-  const current = db.read(db.session(editor.key));
+  const ownerBoard = (await accounts.read(owner)).shared;
+  assert.equal(ownerBoard.tasks[0].title, "Subsequent title");
+  assert.ok(!JSON.stringify(ownerBoard).includes("Private note before a demotion"));
+  const current = await accounts.read(editor);
   const mutation = {
     seq: row.seq,
     field: "title",
@@ -493,11 +489,11 @@ test("Role changes and removal apply to history, restore and cursor reads", asyn
   };
   assert.equal((await call("restore-field", mutation)).status, 403);
   assert.equal((await call("history", { task: 1 })).status, 200);
-  db.admin(u, "remove", { id: editor.actor });
+  await accounts.admin(owner, "remove", { id: editor.actor });
   assert.equal((await call("changes?cursor=" + cursor)).status, 401);
   assert.equal((await call("history", { task: 1 })).status, 401);
   assert.equal((await call("restore-field", mutation)).status, 401);
-  assert.equal(db.read(u).shared.tasks[0].title, "Subsequent title");
+  assert.equal((await accounts.read(owner)).shared.tasks[0].title, "Subsequent title");
 });
 
 for (const engine of process.env.TEST_WEBKIT
@@ -518,7 +514,7 @@ for (const engine of process.env.TEST_WEBKIT
       await edit(page, "Later title");
       const { restore, receipt, taskId, save, saved } = await page.evaluate(
         async () => {
-          const { snapshot } = await import("./transfer.js");
+          const { snapshot } = await import("/transfer.js");
           const taskId = task().id;
           const { rows } = await api("history", { task: taskId });
           const account = session.accounts[0];

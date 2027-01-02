@@ -8,8 +8,8 @@ let chatOpen = false,
 let minimizedChat = null;
 function chatButton() {
   const resume = minimizedChat !== null;
-  const label = resume ? "Resume chat · " + minimizedChat : "Chat";
-  return `<button type="button" class="chat-launch${resume ? ' chat-mini' : ''}" data-a="${resume ? 'chatResume' : 'go:chat'}" aria-label="${esc(label)}" title="${esc(label)}">${I("MessageSquare")}<span>Chat</span>${badge(roomCount(scopeOfPage()))}</button>`;
+  const label = resume ? "Resume chat · " + minimizedChat : chatTitle();
+  return `<button type="button" class="chat-launch${resume ? ' chat-mini' : ''}" data-a="${resume ? 'chatResume' : 'go:chat'}" aria-label="${esc(label)}" title="${esc(label)}">${I("MessageSquare")}<span>${chatTitle()}</span>${badge(roomCount(scopeOfPage()))}</button>`;
 }
 function setMinimizedChat(title) {
   if (title === minimizedChat) return;
@@ -20,7 +20,7 @@ function setMinimizedChat(title) {
   const resume = title !== null;
   button.classList.toggle("chat-mini", resume);
   button.dataset.a = resume ? "chatResume" : "go:chat";
-  button.title = resume ? "Resume chat · " + title : "Chat";
+  button.title = resume ? "Resume chat · " + title : chatTitle();
   button.setAttribute("aria-label", button.title);
 }
 const chatProject = () =>
@@ -42,7 +42,26 @@ fullChat.addEventListener("change", syncChatFocus);
 const draftKey = () =>
   conversationKey() + "/" + (chatTask ?? "all") + "/" + (threadId || "new");
 const unsent = new Map();
-function openChat(shared, squad, newDraft) {
+// Chat narrows the page, so text wraps again. Keep what was being read in place.
+function readingPlace() {
+  const main = document.querySelector("#app main");
+  const box = main?.getBoundingClientRect();
+  if (!box || !scrollY) return () => {};
+  const seen = [...main.querySelectorAll(".content :is(h1,h2,p,li,label,button,section,form)")]
+    .find((el) => el.getBoundingClientRect().top >= 80);
+  const top = seen?.getBoundingClientRect().top;
+  return () => {
+    if (seen?.isConnected && seen.offsetParent) scrollBy(0, seen.getBoundingClientRect().top - top);
+  };
+}
+function openChat(shared, newDraft) {
+  const settle = readingPlace();
+  const opened = startChat(shared, newDraft);
+  syncTaskPanels();
+  settle();
+  return opened;
+}
+function startChat(shared, newDraft) {
   chatTrigger =
     document.querySelector("header .chat-launch") || document.activeElement;
   const scope = scopeOfPage();
@@ -50,8 +69,7 @@ function openChat(shared, squad, newDraft) {
     page === "task" && taskLinks.visibleTask(db, task()) ? task().id : null;
   const same = chatScope === scope && linked === chatTask;
   chatOpen = true;
-  squadOpen = squad ?? (shared === undefined && same && squadOpen);
-  roomOpen = !squadOpen && !browserBoard && (shared ?? (same && roomOpen));
+  roomOpen = !browserBoard && (shared ?? (same && roomOpen));
   engine = "";
   chatScope = scope;
   chatTask = linked;
@@ -84,21 +102,23 @@ function closeChat() {
   // Programmatic closes bypass the click and Escape draft handlers.
   draftShelf.flushChat();
   setMinimizedChat(null);
+  const settle = readingPlace();
   if (macAgent()) cloudControl("endChat");
   engine = "";
   chatOpen = false;
   syncChatFocus();
   dock.replaceChildren();
+  listShown = false;
+  syncTaskPanels();
+  settle();
   (chatTrigger?.isConnected
     ? chatTrigger
     : document.querySelector(".chat-launch")
   )?.focus({ preventScroll: true });
 }
 function minimizeChat() {
-  const title = squadOpen
-    ? "Squad Chat · " + (db.projects[chatScope] || "Workspace")
-    : roomOpen
-      ? "Board Chat · " + (db.projects[chatScope] || "Workspace")
+  const title = roomOpen
+      ? roomName() + " · " + (db.projects[chatScope] || "Workspace")
       : selectedChat()?.title || chatContext().name;
   closeChat();
   setMinimizedChat(title);
@@ -160,6 +180,53 @@ function chatContext() {
       status: stages[t.s],
     })),
   };
+}
+
+// Board tools understand a few requests. Anything else gets a plain "can't", never
+// an answer to another question. Returns "change", "summary", "sop" or "other".
+const SUMMARY_WORDS = new Set(("a all an and any anything are at board blocked blockers blocking can check could create current currently " +
+  "do draft everything for get give have how i in is it item items left list look make many me now of on open our outstanding overview " +
+  "please project quick recap remaining see short show status stuck summaries summarise summarize summary task tasks tell that the there " +
+  "these this to unfinished up update us view waiting we what whats what's which with work workspace would write you next").split(" "));
+const CHANGE_VERBS = "add|create|make|new|draft|write|generate|build|plan|set|update|edit|change|rename|reword|assign|reassign|unassign|give|move|put|" +
+  "delete|remove|archive|restore|reopen|close|complete|finish|mark|start|schedule|reschedule|postpone|organi[sz]e|prioriti[sz]e|reorder|sort|split|" +
+  "break|block|unblock|link|copy|duplicate|merge|turn|convert|import|approve|reject|invite|tag|label";
+function boardRequest(text, scope = "") {
+  const clean = text.toLowerCase().replaceAll("’", "'").trim()
+    .replace(/^(?:(?:hey|hi|hello|ok|okay|veritas|please|just|now|can you|could you|would you|will you|can we|let's|go ahead and|help me(?: to)?|i(?:'d| would)? (?:want|like|need)(?: you)? to|we (?:want|need) to)[\s,]+)+/, "");
+  if (/\bsops?\b/.test(clean)) return "sop";
+  const verb = "(?:" + CHANGE_VERBS + ")\\b";
+  // "Write a summary" and "update me" ask for a reading, not a change.
+  const report = /^(?:(?:give|write|make|create|draft|update|get) (?:me|us)\b|(?:write|make|create|draft|generate) (?:an? |the )?(?:\w+ )?(?:summary|overview|recap|list)\b)/.test(clean);
+  const later = new RegExp("(?:[.;:!?,]|\\b(?:and|then))\\s+(?:then |please )*" + verb + " (?:an?|the|all|any|each|every|it|them|this|that|these|those|my|our|\\d+|vk)\\b");
+  const wanted = /^(?:(?:i|we)(?:'d like| would like| need| want) )?(?:some|more|another|\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?: \w+)? tasks?\b/;
+  if ((!report && new RegExp("^" + verb).test(clean)) || later.test(clean) || wanted.test(clean)) return "change";
+  const known = new Set(scope.toLowerCase().match(/[\p{L}\p{N}']+/gu));
+  if (session.personal) known.add("my");
+  const words = clean.match(/[\p{L}\p{N}']+/gu) || [];
+  const asks = /summari|recap|overview|open work|block|stuck|status|tasks|unfinished|outstanding|what'?s (?:next|left|open)/.test(clean);
+  return asks && words.every((word) => SUMMARY_WORDS.has(word) || known.has(word)) ? "summary" : "other";
+}
+function canConnectProvider() {
+  return session.personalChatConnection || session.googleChatConnection || session.geminiKeyConnection;
+}
+function agentHint() {
+  if (chatProviders().length)
+    return "Select " + chatProviders().join(" or ") + " below to ask an AI agent. It replies with text and doesn’t change the board.";
+  if (canConnectProvider() || localProviderOwner()) return "For other questions, connect an AI agent.";
+  return session.personal
+    ? "Other questions need an AI agent, which a personal board in the browser doesn’t have."
+    : "Other questions need an AI agent. Ask the workspace owner to connect one.";
+}
+// Offer the next step under the latest reply when board tools couldn't help.
+function chatNextSteps(messages, index, scope) {
+  const reply = messages[index], asked = messages[index - 1];
+  if (index !== messages.length - 1 || reply.author !== "Veritas" || asked?.role !== "user" || reply.attemptId ||
+      reply.draft || reply.proposedTask || reply.proposedTitle || reply.proposedProcedure ||
+      !["change", "other"].includes(boardRequest(asked.body, scope))) return "";
+  return `<div class="wrap">${cannotEditBoard() ? "" : btn("new", "New task", "Plus", "border")}${
+    chatProviders().length ? "" : canConnectProvider() ? btn("chatConnection", "Connect an AI provider", "", "border")
+      : localProviderOwner() ? btn("chatProviderSetup", "Set up an AI provider", "", "border") : ""}</div>`;
 }
 
 function historyMarkup(archivedChats) {
@@ -310,7 +377,7 @@ function addProviderPreview(form) {
 
 function openPersonalAgent() {
   if (!macAgent()) return;
-  openChat(false, false);
+  openChat(false);
   if (!selectedChat()?.pending) {
     engine = chatProviders()[0];
     drawChat();
@@ -330,17 +397,19 @@ function workspaceModelLabel(name) {
   const model = session.workspaceChatModels?.find(model => model.engine === name);
   return model && "Workspace model · " + model.model;
 }
+// No live account check was run for these connections in 7.0. Keep in step with docs/v7/PROVIDERS.md.
+const UNCHECKED_CONNECTION = "Not checked with a live account in 7.0.";
 function chatAllowance(name) {
   if (workspaceModelLabel(name))
     return "Uses the workspace account. Up to " + session.workspaceChatLimit + " requests a month across approved models.";
   if (name === "My Gemini")
-    return "Uses your Google sign-in. " + session.googleChatProject + " provides the quota and pays for requests.";
+    return "Uses your Google sign-in. " + session.googleChatProject + " provides the quota and pays for requests. " + UNCHECKED_CONNECTION;
   if (name === "My Gemini API")
     return session.geminiKeyConnection?.cloud
-      ? "Uses your Gemini API key with the Google Cloud project configured on this host. Google Cloud billing and limits apply."
-      : "Uses your Gemini API key. Your key’s project sets the quota and pays for requests.";
+      ? "Uses your Gemini API key with the Google Cloud project configured on this host. Google Cloud billing and limits apply. " + UNCHECKED_CONNECTION
+      : "Uses your Gemini API key. Your key’s project sets the quota and pays for requests. " + UNCHECKED_CONNECTION;
   if (name === "My OpenAI")
-    return "Uses your OpenAI API key. Your API account’s limits and charges apply.";
+    return "Uses your OpenAI API key. Your API account’s limits and charges apply. " + UNCHECKED_CONNECTION;
   return "";
 }
 function chatTaskCount(count, label = "task") {
@@ -350,7 +419,6 @@ function drawChat() {
   setMinimizedChat(null);
   chatOpen = true;
   syncChatFocus();
-  if (squadOpen) return drawSquad();
   if (roomOpen) return drawRoom();
   const c = selectedChat(),
     ctx = chatContext();
@@ -370,11 +438,11 @@ function drawChat() {
     .map((m, i) => {
       const mine =
         m.role === "user" || (!m.role && !m.draft && m.author !== "Veritas");
-      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${canReviewReply && m.attemptId ? btn("chatResult:" + i, "Review as work product", "FileText", "border") : ""}${m.proposedProcedure && !archivedChats && !cannotEditBoard() ? btn("chatProcedure:" + i, "Review procedure task", "BookOpen", "border") : ""}${m.proposedTitle && !archivedChats && !cannotEditBoard() ? btn("chatRename:" + i, "Review title change", "Pencil", "border") : ""}${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
+      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${canReviewReply && m.attemptId ? btn("chatResult:" + i, "Review as work product", "FileText", "border") : ""}${m.proposedProcedure && !archivedChats && !cannotEditBoard() ? btn("chatProcedure:" + i, "Review procedure task", "BookOpen", "border") : ""}${m.proposedTitle && !archivedChats && !cannotEditBoard() ? btn("chatRename:" + i, "Review title change", "Pencil", "border") : ""}${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}${archivedChats ? "" : chatNextSteps(c.messages, i, ctx.name)}</article>`;
     })
     .join("");
-  dock.innerHTML = `<section class="chat-panel" aria-label="Chat">
- <div class="row chat-head">${I("MessageSquare")}<b class="grow">Chat</b>${ib("newChat", "New chat", "Plus")}<button class="icon" aria-label="Chat history" title="Chat history" aria-controls="history" aria-expanded="false">${I("Clock")}</button>${ib("chatMini", "Minimize chat", "Minus")}${ib("chatClose", "Close chat", "X")}</div>
+  dock.innerHTML = `<section class="chat-panel" aria-label="Ask AI">
+ <div class="row chat-head">${I("MessageSquare")}<b class="grow">${chatTitle()}</b>${ib("newChat", "New chat", "Plus")}<button class="icon" aria-label="Chat history" title="Chat history" aria-controls="history" aria-expanded="false">${I("Clock")}</button>${ib("chatMini", "Minimize chat", "Minus")}${ib("chatClose", "Close chat", "X")}</div>
  ${roomChoice()}
  <div id="history" hidden data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
  <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
@@ -486,6 +554,8 @@ async function sendChat(text) {
   )
     return;
   const context = chatContext();
+  if (engine && chatTask != null && checklistHold(chatTask))
+    return toast("Open Run on this task to check the checklist worker.");
   if (engine && chatTask != null && !context.linkedTask)
     return toast("This task is no longer available.");
   const form = dock.querySelector('[data-form="chat"]');
@@ -635,13 +705,25 @@ async function sendChat(text) {
       context,
     });
   } else {
-    const open = context.tasks.filter((t) => t.status !== "Done");
-    const blocked = /block|stuck/i.test(text);
-    const rows = blocked ? open.filter((t) => t.blocked) : open;
+    const request = boardRequest(text, context.name);
     const reply = { author: "Veritas", time: now(), role: "assistant" };
-    if (
-      /summari|open work|blocked|stuck|status|tasks|what.s next/i.test(text)
-    ) {
+    // Work on an SOP continues here. Only a mention of tasks leaves it.
+    const nextStep = previous && !/\btasks?\b/i.test(text) &&
+      (/^add /i.test(text) || (!previous.steps.length && request !== "summary"));
+    if (nextStep) {
+      const step = text.replace(/^add (?:a step to )?/i, "");
+      reply.draft = { ...previous, steps: [...previous.steps, step] };
+      reply.body =
+        "Added step " +
+        reply.draft.steps.length +
+        " to " +
+        previous.name +
+        ".\n" +
+        step;
+    } else if (request === "summary") {
+      const open = context.tasks.filter((t) => t.status !== "Done");
+      const blocked = /block|stuck/i.test(text);
+      const rows = blocked ? open.filter((t) => t.blocked) : open;
       reply.body =
         context.name +
         " has " +
@@ -655,23 +737,16 @@ async function sendChat(text) {
           .map((t) => "\n• " + t.title + " (" + t.status + ")")
           .join("") +
         (rows.length > 12 ? "\nAnd " + (rows.length - 12) + " more." : "");
-    } else if (previous && (/^add /i.test(text) || !previous.steps.length)) {
-      const step = text.replace(/^add (?:a step to )?/i, "");
-      reply.draft = { ...previous, steps: [...previous.steps, step] };
-      reply.body =
-        "Added step " +
-        reply.draft.steps.length +
-        " to " +
-        previous.name +
-        ".\n" +
-        step;
-    } else if (/sop/i.test(text))
+    } else if (request === "sop")
       reply.body =
         "Which process should I document? Try “Create an SOP for onboarding a new teammate.”";
     else
-      reply.body = macAgent()
-        ? "Select " + chatProviders().join(" or ") + " below to ask an AI agent."
-        : "I can summarize open work, find blockers, draft a task or start an SOP from this board. Other questions need a connected agent. Choose an agent in Chat when the server has one configured.";
+      reply.body = (request !== "change"
+        ? "I can’t answer that from the board. I can summarize open work, find blockers, draft a task or start an SOP."
+        : cannotEditBoard()
+          ? "Nothing changed. Your workspace role can’t change tasks."
+          : "Nothing changed. I can’t add or edit tasks this way, but I can draft one at a time. Try “Create a task to order flour.”") +
+        " " + agentHint();
     c.messages.push(reply);
   }
   unsent.delete(originalKey);
@@ -686,6 +761,7 @@ function openChatConnection() {
     const connected = session.engines.includes(agent);
     return `<form class="section stack" data-personal-provider="${provider}"><h2>${label}</h2>
       <p>${description}</p>
+      <p class="muted">${UNCHECKED_CONNECTION}</p>
       <label class="field">${label} API key<input type="password" name="providerKey" autocomplete="off" required></label>
       <div class="wrap"><button class="primary">${connected ? "Replace key" : "Connect"}</button>
       ${connected ? '<button type="button" class="border" data-disconnect>Disconnect</button>' : ""}</div><p role="status"></p>
@@ -697,7 +773,7 @@ function openChatConnection() {
     ${session.googleChatConnection ? `<section class="section stack">
       <h2>Google Gemini</h2>
       <p>Sign in to Google for this VERITAS session. Usage is charged to the configured Google Cloud quota project ${esc(session.googleChatProject)}.</p>
-      <p class="muted">Google asks for Cloud Platform and Gemini permissions. VERITAS uses them to request model replies.</p>
+      <p class="muted">Google asks for Cloud Platform and Gemini permissions. VERITAS uses them to request model replies. ${UNCHECKED_CONNECTION}</p>
       <div class="wrap"><button type="button" class="border" data-google>${googleConnected ? "Disconnect Google" : "Connect Google"}</button></div>
       <p role="status" data-google-status></p>
     </section>` : ""}
@@ -802,6 +878,10 @@ function chatAction(a, b) {
     return;
   }
   if (a === "chatConnection") return openChatConnection();
+  if (a === "chatProviderSetup") {
+    minimizeChat();
+    return visitSettings("agents");
+  }
   if (a === "chatResult") {
     const linked = chatContext().linkedTask;
     const message = c?.messages[Number(b)];
@@ -999,7 +1079,7 @@ function turnRef(c, state) {
   };
 }
 function showTurn(id) {
-  if (chatOpen && !roomOpen && !squadOpen && threadId === id) drawChat();
+  if (chatOpen && !roomOpen && threadId === id) drawChat();
 }
 function acceptTurn(id, requestId, result) {
   const c = db.chats?.find((x) => x.id === id);

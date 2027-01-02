@@ -68,9 +68,12 @@ import { execFileSync } from 'node:child_process';
 test('vk rehearses the documented local bundle across process restarts', t => {
   const home = mkdtempSync(join(tmpdir(), 'vk-rehearsal-'));
   t.after(() => rmSync(home, {recursive:true,force:true}));
-  const run = (...args) => JSON.parse(execFileSync(process.execPath,
-    ['vk.js','rehearse','../docs/v7/examples/browser-rehearsal.json',...args],
-    {env:{...process.env,HOME:home},timeout:15000,encoding:'utf8'}));
+  const native = process.env.VERITAS_TEST_CLI;
+  const run = (...args) => {
+    const argv = ['rehearse', '../docs/v7/examples/browser-rehearsal.json', ...args];
+    return JSON.parse(execFileSync(native || process.execPath, native ? argv : ['vk.js', ...argv],
+      {env:{...process.env,HOME:home},timeout:15000,encoding:'utf8'}));
+  };
   const first = run();
   assert.equal(first.step.control,'Save brief');
   assert.doesNotMatch(JSON.stringify(first),/onclick/);

@@ -65,7 +65,7 @@ sequenceDiagram
   T-->>S: Both decisions retain their own revision
 ```
 
-On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh pricing review from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. In **My work → Home**, Sam sees “Waiting for Eli to review” and Eli sees “Needs your review”. Eli opens **My work**, finds the review, reads the submitted revision and compares it with the approved rates. If everything matches, Eli chooses **Approve and complete**, adds a note if useful and selects **Approve**. Refresh Sam’s page to verify the decision.
+On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh pricing review from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. In **My work → Overview**, Sam sees “Waiting for Eli to review” and Eli sees “Needs your review”. Eli opens **My work**, finds the review, reads the submitted revision and compares it with the approved rates. If everything matches, Eli chooses **Approve and complete**, adds a note if useful and selects **Approve**. Refresh Sam’s page to verify the decision.
 
 To resume work on a finished task, open **Plan** or **Results** and choose **Reopen task**. The task returns to **In progress**.
 
@@ -77,15 +77,15 @@ To practice requesting changes instead, submit the [incorrect annual savings](ex
 
 ## 4. Coordinate work and leave a handoff
 
-On a team server, select **Board Chat** in the sidebar or search for it with **⌘K** or **Ctrl+K**. Opening it from a task keeps that task linked. Close the panel and reopen it to resume the draft. Choose the audience before entering a message. Use Private for a personal draft, Board Chat for project discussion and a task conversation for linked context. Mention a teammate by username. Have the recipient open the alert from Inbox and return with Back. Check Snoozed and notification preferences if the alert is missing. A shared server operator with access to backups can read stored conversations.
+On a team server, select **Team chat** in the sidebar or search for it with **⌘K** or **Ctrl+K**. Opening it from a task keeps that task linked. Close the panel and reopen it to resume the draft. Choose the audience before entering a message. Use **Ask AI** for a personal draft, **Team chat** for project discussion and **Task chat** for linked context. Mention a teammate by username. Have the recipient open the alert from Inbox and return with Back. Check Snoozed and notification preferences if the alert is missing. A shared server operator with access to backups can read stored conversations.
 
 On a shared board, open a task link ending in `?tab=chat`. A new visit starts at the first unread reply, even when it falls on an earlier page. Returning to a thread you scrolled up in restores your place. Scroll to the bottom to mark that thread read. Other tasks keep their unread counts.
 
-Open **More → Handoff** on the task. Compare owner, blocker, remaining checks, deadline and result links. Copy the brief only after checking its audience. If the task changes during copying, review the refreshed brief. For several tasks, use **My work → Home → Team handoff** on a signed-in board. Copying leaves delivery to you.
+Open **More → Handoff** on the task. Compare owner, blocker, remaining checks, deadline and result links. Copy the brief only after checking its audience. If the task changes during copying, review the refreshed brief. For several tasks, use **My work → Overview → Team handoff** on a signed-in board. Copying leaves delivery to you.
 
-**Check the handoff against Home.** Start with two empty projects and no other active tasks. Put a blocked task due yesterday in one project. In the other, add an unblocked task due tomorrow and a separate task in review. Home shows two tasks needing attention and one upcoming task. Team handoff lists two outstanding decisions and one active task. The blocked task appears once and carries its overdue date. Open each project's Dashboard separately to check its totals. Archive an old task and confirm it leaves both totals.
+**Check the handoff against Overview.** Start with two empty projects and no other active tasks. Put a blocked task due yesterday in one project. In the other, add an unblocked task due tomorrow and a separate task in review. Overview shows two tasks needing attention and one upcoming task. Team handoff lists two outstanding decisions and one active task. The blocked task appears once and carries its overdue date. Open each project's Dashboard separately to check its totals. Archive an old task and confirm it leaves both totals.
 
-When the local owner starts a supported agent session from a task, Home shows the running session and a link back to that task. The session status changes independently of task completion. Check the result before approving work.
+When the local owner starts a supported agent session from a task, Overview shows the running session and a link back to that task. The session status changes independently of task completion. Check the result before approving work.
 
 ## 5. Recover a draft or reconcile edits
 
@@ -110,7 +110,7 @@ In Plan, open Workflow to check the first unfinished step. Record why a step fai
 
 ## 7. Supervise an agent
 
-Use the password-protected local installation as its owner. Configure a [local provider](../../standalone/README.md#chat). In **Settings → Automation**, review the profile instructions, copy a reviewed skill and enable approval before dispatch. Send a test request with fictional material. Inspect Queue in the submitting browser. Cancel a bad request or approve the correct one. Validate the response against the source and record your own decision. Only the instructions are copied. Editing a Library skill leaves the profile copy unchanged. Check older profiles for examples or test answers before reuse.
+Use the password-protected local installation as its owner. On Rust, enable `VERITAS_NATIVE_LOOPBACK_CHAT=1` and configure a [loopback endpoint](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint) for **Veritas** or **My harness**. These two local routes support the approval queue in this exercise. For comparison, see the [Node reference setup](../../standalone/README.md#chat). In **Settings → Automation**, review the profile instructions, copy a reviewed skill and enable approval before dispatch. Send a test request with fictional material. Inspect Queue in the submitting browser. Cancel a bad request or approve the correct one. Validate the response against the source and record your own decision. Only the instructions are copied. Editing a Library skill leaves the profile copy unchanged. Check older profiles for examples or test answers before reuse.
 
 To include a procedure, open the provider profile and choose **Copy SOP instructions**. Read the proposed text. Select **Add instructions** and then **Save agent settings**. Future requests to that provider include the saved text. The copy grants no action permissions.
 
@@ -120,9 +120,9 @@ Pause agents if the provider appears stuck. Check the last confirmed attempt and
 
 ### Ask a question about a Mac task
 
-Open **More → Run → Ask AI in Chat**. Check the task above the draft. Expand **Context** to see what you’re sharing. Remove unrelated tasks before you send.
+Open **More → Run → Ask AI**. Check the task above the draft. Expand **Context** to see what you’re sharing. Remove unrelated tasks before you send.
 
-![Private chat with the pagination task attached and the provider menu below the unsent draft](demos/mac-task-chat.png)
+![Ask AI with the pagination task attached and the provider menu below the unsent draft](demos/mac-task-chat.png)
 
 The screenshot shows Board tools. To use your ChatGPT plan, [connect Codex](PROVIDERS.md#chatgpt-via-codex), switch to **ChatGPT via Codex** and ask “Which page should I check?” Review the outgoing text and choose **Send via Codex**. Close the chat and reopen it to require another review. For a patch, use the coding workflow below.
 
@@ -171,6 +171,14 @@ flowchart TD
   D -->|Import into new projects| F[New projects]
   F --> G[Check links and reassign work]
 ```
+
+## Go back, reload or share a screen
+
+Every page, project view and task has its own address. Use your browser's Back and Forward buttons to move between them. VERITAS returns to where you were on the page. Sections of one task share its place in the history, so Back leaves the task.
+
+Back also closes an open form first. Your text stays in **My work → Drafts**.
+
+Reload or bookmark any screen, or send its address to someone in the same workspace. They sign in first if they need to. If the item was removed, archived or belongs to another workspace, the page says it isn't available.
 
 ## Open a task from an earlier link
 
@@ -282,7 +290,7 @@ Disconnecting leaves the server copy in place. Revoking a browser ends its acces
 
 ### Look up a recovery code
 
-Open **Help → Setup and recovery** for the guide bundled with your version. If you’re helping someone else, ask for the code and what they were doing. Keep passwords, tokens and repository paths private.
+Open **Help → Troubleshooting** for the codes, or search Help for the code. An error that shows a code links to its entry. The guide is bundled with your version and works offline. If you’re helping someone else, ask for the code and what they were doing. Keep passwords, tokens and repository paths private.
 
 | Code | Topic | What to do |
 | --- | --- | --- |
@@ -328,7 +336,7 @@ When you import an SOP, select the actions it may use here. VERITAS leaves them 
 
 ### Try a workflow before you use it
 
-If **Board only** hides Automation, go to **Settings → Find settings → General → Product mode** and choose **Agent ready**. In Settings, open Automation and choose **Preview a workflow**. Switch between Map and List to edit the same steps. Follow both branches with fictional requests. At an approval, review the proposed result and continue or cancel. Changing the steps, example, edition or access invalidates the preview.
+If **Board only** hides Automation, go to **Settings → General → Product mode** and choose **Agent ready**. In Settings, open Automation and choose **Preview a workflow**. Switch between Map and List to edit the same steps. Follow both branches with fictional requests. At an approval, review the proposed result and continue or cancel. Changing the steps, example, edition or access invalidates the preview.
 
 ### Preview a workflow
 
@@ -368,7 +376,7 @@ Project owners see task names. Leadership and external readers see totals and th
 
 In a browser that offers on-device dictation, choose **New task → Dictate title**. The current preview uses US English. It checks for an installed language pack. If the browser cannot process speech locally or you decline microphone access, type the title instead.
 
-Choose **Cancel dictation** to stop. After dictation, edit the title as you would any draft. VERITAS does not save audio. The transcript becomes part of your task draft. VERITAS asks who should own the task. Saying a name does not assign it. Select the owner in Properties, then choose **Create task** or **Save to backlog**.
+Choose **Cancel dictation** to stop. After dictation, edit the title as you would any draft. VERITAS does not save audio. The transcript becomes part of your task draft. On a team board, VERITAS asks who should own the task. Saying a name does not assign it. Select the owner in Properties, then choose **Create task** or **Save to backlog**.
 
 If you create a team task while offline, keep the tab open. VERITAS retries the same save when you reconnect. Check the task number before creating another copy.
 

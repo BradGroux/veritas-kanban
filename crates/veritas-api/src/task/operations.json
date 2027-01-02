@@ -1,0 +1,139 @@
+{
+  "operations": {
+    "GET": {
+      "operations": "Authenticated API directory and resource keys",
+      "state": "Board snapshot, account version, permissions and personal preferences",
+      "connections/capabilities": "Discover version 1 connection permissions",
+      "changes": "Change feed. Use cursor or since with an optional limit of 1–200",
+      "personal": "Availability of the offline personal client",
+      "agent/summary": "Read-only board totals using a scoped bearer token"
+    },
+    "POST": {
+      "reviews": "Read or participate in a version 1 review round",
+      "connections/caller/v1/testReceipt": "Check a paused workflow or task count connection",
+      "connections/caller/v1/discover": "Read granted access",
+      "connections/caller/v1/project.summary": "Read project task counts",
+      "connections/caller/v1/task.create": "Propose a task",
+      "connections/caller/v1/task.update": "Propose a task edit",
+      "connections/caller/v1/prd.generate": "Draft product requirements for owner review",
+      "connections/caller/v1/brief.review": "Check a brief after owner approval",
+      "connections/caller/v1/demo.record": "Record a local example after approval",
+      "connections/caller/v1/quorum.request": "Request a quorum review",
+      "connections/caller/v1/guide.generate": "Generate a tutorial for owner review",
+      "connections/caller/v1/workflow.start": "Request a saved procedure",
+      "connections/caller/v1/status": "Read a receipt",
+      "connections/caller/v1/decision": "Read a decision",
+      "connections/caller/v1/attachment": "Read an approved file",
+      "connections/caller/v1/attachment.link": "Get a short-lived link to an approved file",
+      "connections/caller/v1/attachment.download/{linkId}": "Download a currently shared file",
+      "connections/caller/v1/cancel": "Cancel a request",
+      "connections/caller/v1/history": "List receipts",
+      "connections/caller/v1/next": "Poll for an event",
+      "connections/caller/v1/ack": "Confirm or defer delivery",
+      "connections/worker": "Claim or complete one approved brief check with a separate worker code",
+      "connections/reviewer": "Read or answer an invitation with a local reviewer key",
+      "connections/caller": "Use an approved local connection with its own code",
+      "connections/owner": "Manage local grants and review requests as the owner",
+      "recordings": "List, save, play, seek, export or unlink a task recording",
+      "connections/reader": "Grant or revoke local change reads as an owner",
+      "setup": "Create the first local account",
+      "join": "Accept an invitation",
+      "login": "Start a browser session",
+      "recover": "Redeem a recovery code and rotate credentials",
+      "logout": "Revoke the current session",
+      "password": "Rotate credentials and invalidate other sessions",
+      "browsers": "List signed-in browsers",
+      "revoke-browser": "Revoke a browser by id",
+      "invite": "Invite a teammate or resend an invitation",
+      "revoke": "Revoke an invitation by id",
+      "role": "Change a member role with id, previous and role",
+      "remove": "Remove a member by id and previous role",
+      "resetMember": "Reset another account by id",
+      "issueToken": "Create a read-only agent token with label and revision",
+      "revokeToken": "Revoke an agent token by id and revision",
+      "workspace": "Read or replace shared data, manage tasks, preview-plan, apply-plan or undo-plan",
+      "tasks": "Read or edit title, description and due date",
+      "links": "Read, add or remove a typed task relationship",
+      "assignments": "Read or change human assignments",
+      "save": "Commit a full browser snapshot including preferences",
+      "history": "Read task history using task and optional before",
+      "migration-receipt": "Check a migration save receipt for this workspace and owner",
+      "restore-field": "Restore a previous task field using its journal sequence",
+      "activity": "Browse workspace activity",
+      "audit": "Read the access and change audit log",
+      "metrics": "Read reporting data",
+      "backups": "Check automatic backups or verify the latest copy",
+      "recurring": "Manage recurring work",
+      "workflow/runs": "Schedule, watch, inspect or decide a saved workflow run",
+      "save-inbox": "Persist personal notification state",
+      "transfer-settings": "Import or export personal settings",
+      "room": "Read, send or acknowledge project and task discussions",
+      "squad": "Read recent agent conversations in a project",
+      "git": "Attach local Git evidence",
+      "defaultAgent": "Select the default agent",
+      "pi/check": "Check the local Pi installation",
+      "tailscale": "Check host connectivity",
+      "agent": "Request a synchronous agent reply",
+      "agent/launch": "Submit an agent request",
+      "agent/status": "Inspect a request",
+      "agent/cancel": "Cancel a request",
+      "agent/handoff": "Transfer a request between sessions",
+      "agent/attempts": "Read attempts for a task",
+      "agent/monitor": "Open a Rex viewer for a local task attempt",
+      "agent/capacity": "Inspect agent capacity",
+      "agent/controls": "Manage agent admission controls",
+      "chat/workspace-models": "Save approved workspace Chat models as owner or admin",
+      "chat/oauth": "Start or disconnect the browser’s Google sign-in for Chat",
+      "chat/connection": "Connect or disconnect the current session’s personal Chat key"
+    }
+  },
+  "resources": {
+    "projects": [
+      "projects",
+      "projectInfo",
+      "archived",
+      "demoIds"
+    ],
+    "types": [
+      "types",
+      "order",
+      "swatches"
+    ],
+    "tasks": [
+      "tasks"
+    ],
+    "goals": [
+      "goalEvents"
+    ],
+    "notes": [
+      "workNotes"
+    ],
+    "gallery": [
+      "gallery"
+    ],
+    "deliveries": [
+      "deliveries"
+    ],
+    "templates": [
+      "templates",
+      "templateArchive"
+    ],
+    "procedures": [
+      "sops"
+    ],
+    "actions": [
+      "actions",
+      "removedActions"
+    ],
+    "references": [
+      "resources",
+      "resourceArchive"
+    ],
+    "automation": [
+      "helperProfiles"
+    ],
+    "messages": [
+      "messages"
+    ]
+  }
+}

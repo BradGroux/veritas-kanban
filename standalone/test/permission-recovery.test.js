@@ -91,7 +91,6 @@ for (const dark of [false, true])
     });
     await p.getByText('Couldn’t read this photo. Try another image.').waitFor();
     assert.equal(await p.isEnabled('#profile-file'), true);
-    await p.click('[data-a=directory]');
     await p.click('[data-a="directory:general"]');
     const file = p.locator('[data-change=restoreMode]');
     for (const buffer of [Buffer.alloc(2097153), Buffer.from('{"selectedMode":"unknown"}')]) {

@@ -1,7 +1,7 @@
 import { browserFor } from "./browser-fixture.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { credentials, start, signup, submitLogin, synced, inviteEditor } from "./support.js";
+import { saveKey, boardAccounts, credentials, start, signup, submitLogin, synced } from "./support.js";
 
 test("Personal work stays in this browser through reload, offline edits and workspace changes", async (t) => {
   const server = await start();
@@ -195,7 +195,8 @@ test("Personal Settings and shell offer the same optional team switch offline", 
     }
     await picker.getByRole("button", { name: "Close" }).click();
     assert.equal(await page.evaluate(() => session.personal), true);
-    assert.equal(page.url(), host.url + "/?personal");
+    const personalPath = process.env.VERITAS_TEST_NATIVE ? "/personal/?personal" : "/?personal";
+    assert.equal(page.url(), host.url + personalPath + "#settings/access");
   }
   assert.deepEqual(writes, []);
 });
@@ -203,7 +204,10 @@ test("Personal Settings and shell offer the same optional team switch offline", 
 test("Shared device deep links clear task names and counts on logout, removal and reload", async (t) => {
   const server = await start();
   t.after(() => server.close());
-  const { store, user, editor } = await inviteEditor(t, server);
+  const accounts = await boardAccounts(t, server);
+  const owner = await accounts.auth("setup", credentials);
+  const { code } = await accounts.admin(owner, "invite", { label: "Editor" });
+  const editor = await accounts.auth("join", { ...credentials, username: "editor", code });
   const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(9000);
@@ -238,7 +242,7 @@ test("Shared device deep links clear task names and counts on logout, removal an
   await page.getByRole("heading", { name: "Confidential roadmap" }).waitFor();
   await page.locator(".chat-launch .chat-unread").waitFor();
   assert.equal(await page.locator(".chat-launch .chat-unread").textContent(), "1");
-  store.admin(user(), "remove", { id: editor.actor });
+  await accounts.admin(owner, "remove", { id: editor.actor });
   await locked();
   await page.goto(link);
   await page.reload();
@@ -279,7 +283,7 @@ test("Denied workspace switch keeps the authorized draft and subscription until 
     confirm: credentials.password, code,
   })) await observer.fill("[name=" + key + "]", value);
   await observer.click(".gate .primary");
-  await observer.click("text=I saved my key");
+  await saveKey(observer);
   await observer.waitForSelector("header");
   await observer.evaluate(() => go("settings", 2));
   const ownerStatus = observer.locator('small[data-presence="0"]');
@@ -302,7 +306,7 @@ test("Denied workspace switch keeps the authorized draft and subscription until 
   assert.equal(current.isClosed(), false);
   await choose();
   assert.equal(await ownerStatus.textContent(), "Online");
-  await picker.locator('a[href="/?personal"]').click();
+  await picker.getByRole("link", { name: "Open personal board in this browser", exact: true }).click();
   await page.waitForFunction(() => document.querySelector("header") && session.personal);
   await observer.waitForSelector('small[data-presence="0"][data-state="Disconnected"]');
   assert.equal(sockets.length, 1);

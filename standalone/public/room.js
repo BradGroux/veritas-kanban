@@ -40,11 +40,14 @@ function updateBadges() {
     );
   }
 }
+// One name for each kind of chat. A personal board only has Ask AI.
+const roomName = () => (chatTask === null ? "Team chat" : "Task chat");
+const chatTitle = () => (browserBoard ? "Ask AI" : "Chat");
 function roomChoice() {
+  if (browserBoard) return "";
   return `<div class="chat-modes" role="group" aria-label="Conversation type">
-    <button data-a="privateChat" aria-pressed="${!roomOpen && !squadOpen}">Private</button>
-    ${browserBoard ? "" : `<button data-a="room" class="room-choice" aria-pressed="${roomOpen}">Board Chat${badge(roomCount(chatScope, chatTask))}</button>`}
-    <button data-a="squad" aria-pressed="${squadOpen}">Squad Chat</button>
+    <button data-a="privateChat" aria-pressed="${!roomOpen}">Ask AI</button>
+    <button data-a="room" class="room-choice" aria-pressed="${roomOpen}">${roomName()}${badge(roomCount(chatScope, chatTask))}</button>
   </div>`;
 }
 function taskChip() {
@@ -95,7 +98,6 @@ function roomAction(a, n) {
   if (a === "olderMessages") return loadRoom(roomView, true);
   if (a === "room" && browserBoard) return;
   engine = "";
-  squadOpen = a === "squad";
   roomOpen = a === "room";
   drawChat();
 }
@@ -110,14 +112,15 @@ function drawRoom() {
     messages: [],
     read: 0,
   });
-  dock.innerHTML = `<section class="chat-panel" aria-label="Board Chat">
+  dock.innerHTML = `<section class="chat-panel" aria-label="${roomName()}">
  <div class="row chat-head">${I("MessageSquare")}<b class="grow">Chat</b>${ib("chatMini", "Minimize chat", "Minus")}${ib("chatClose", "Close chat", "X")}</div>
  ${roomChoice()}
  <div class="chat-meta"><b>${esc(name)}</b><small>Visible to all workspace members</small></div>
  ${taskChip()}
+ ${codingWork()}
  <div class="chat-log" role="log"></div>
  <small role="status" class="room-status"></small>
- ${viewer() ? '<p class="muted">View only</p>' : `<form data-form="room"><textarea rows="1" aria-label="Board message" maxlength="10000" placeholder="${view.task == null ? "Message the board…" : "Message VK-" + view.task + "…"}" required>${esc(unsent.get(key) || "")}</textarea><div class="row"><small class="grow">Board Chat</small><button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
+ ${viewer() ? '<p class="muted">View only</p>' : `<form data-form="room"><textarea rows="1" aria-label="Team message" maxlength="10000" placeholder="${view.task == null ? "Message the team…" : "Message VK-" + view.task + "…"}" required>${esc(unsent.get(key) || "")}</textarea><div class="row"><small class="grow">${roomName()}</small><button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
  </section>`;
   const input = dock.querySelector("textarea");
   if (input) {
@@ -299,9 +302,9 @@ async function loadRoom(view, older = false) {
           .map(
             (m) =>
               '<article class="turn ' +
-              (m.actor === session.accounts[me].id ? "mine-turn" : "") +
+              (!m.agent && m.actor === session.accounts[me].id ? "mine-turn" : "") +
               '"><small>' +
-              esc(m.name) +
+              esc(m.agent ? m.agent + " · agent for " + m.name : m.name) +
               " · " +
               esc(new Date(m.at).toLocaleString()) +
               "</small>" +

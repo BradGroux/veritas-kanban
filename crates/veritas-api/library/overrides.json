@@ -1,0 +1,82 @@
+{
+  "app.js": [
+    [
+      "        (cannotEditBoard() ? btn(\"readTemplate:\" + index, \"Read template\", \"\", \"border\") :\n          btn(\"use:\" + index, \"Use template\", \"\", \"border\") + btn(\"template:\" + index, \"Edit\", \"Pencil\")) +",
+      "        btn(\"readTemplate:\" + index, \"Read template\", \"\", \"border\") +\n        (cannotEditBoard() ? \"\" : btn(\"use:\" + index, \"Use template\", \"\", \"border\") + btn(\"template:\" + index, \"Edit\", \"Pencil\")) +"
+    ],
+    [
+      "    case \"readTemplate\": {\n      const template = db.templates[n];\n      if (!template) return toast(\"This template is no longer available.\");\n      const [title, steps, defaults] = template;\n      const body = steps || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0];\n      return show(\"Task template\", `<h2>${esc(title)}</h2><p class=\"muted\" style=\"white-space:pre-wrap\">${esc(body)}</p>`);\n    }",
+      "    case \"readTemplate\":\n      return readLibraryTemplate(n);"
+    ],
+    [
+      "    case \"readAction\":{\n      const row=toolsCatalog()[n];\n      if(row&&!db.removedActions?.includes(n))return show(row.name,\"<p>\"+esc(row.usage)+\"</p>\"+actionInfo(row));\n      return;\n    }",
+      "    case \"readAction\":\n      return readLibraryAction(n);"
+    ],
+    [
+      "    return `<div class=\"task-fields\">\n    ${field(\"Template name\", inp(\"title\", name, \"Template name\", \"required\"))}\n    ${field(\"Task title\", inp(\"taskTitle\", taskTitle || \"\", \"Use template name\"))}\n  </div><div class=\"task-options\">${properties}</div>\n  <div class=\"task-fields\">",
+      "    return `${libraryTitle(\"Template name\", inp(\"title\", name, \"Template name\", \"required\"))}\n    ${field(\"Task title\", inp(\"taskTitle\", taskTitle || \"\", \"Use template name\"))}\n  <div class=\"library-pair\">${properties}</div>\n  <div class=\"library-pair\">"
+    ],
+    [
+      "        `<div class=\"library-form\">${taskFields(db.templates[n], true)}</div>`,\n        str,",
+      "        `<div class=\"library-form\">${taskFields(db.templates[n], true)}</div>`,\n        str,\n        \"Save template\","
+    ],
+    [
+      "show(\"Edit private draft\", sopForm(draft, true), \"sop\", \"Publish SOP\");",
+      "show(\"Edit private draft\", `<div class=\"library-form\">${sopForm(draft, true)}</div>`, \"sop\", \"Publish SOP\");"
+    ],
+    [
+      "  if (a === \"invite\" || a === \"resetMember\") {",
+      "  if (a === \"template\" &&\n      db.templates.some(([name], index) => index !== Number(b) && name.toLowerCase() === x.toLowerCase())) {\n    toast(\"Choose a different template name.\");\n    return f.elements.title.focus();\n  }\n  if (a === \"invite\" || a === \"resetMember\") {"
+    ]
+  ],
+  "library.js": [
+    [
+      "      const info = actionInfo(t);\n",
+      ""
+    ],
+    [
+      "`<p>${esc(t.usage)}</p>${info ? `<details><summary>Action details</summary>${info}</details>` : \"\"}`,\n        favoriteButton(\"readAction:\" + i)",
+      "`<p>${esc(t.usage)}</p>`,\n        btn(\"readAction:\" + i, \"Read action\", \"\", \"border\") + favoriteButton(\"readAction:\" + i)"
+    ],
+    [
+      "field(\"Action name\", inp(\"title\", t?.name, \"Action name\", \"required\"))",
+      "libraryTitle(\"Action name\", inp(\"title\", t?.name, \"Action name\", \"required\"))"
+    ],
+    [
+      "field(\"Skill name\", inp(\"title\", r?.name, \"Skill name\", \"required maxlength=64\"))",
+      "libraryTitle(\"Skill name\", inp(\"title\", r?.name, \"Skill name\", \"required maxlength=64\"))"
+    ],
+    [
+      "field(\"Reference name\", inp(\"title\", r?.name, \"Reference name\", \"required maxlength=120\"))",
+      "libraryTitle(\"Reference name\", inp(\"title\", r?.name, \"Reference name\", \"required maxlength=120\"))"
+    ],
+    [
+      "db.templates.some((t) => t[0] === saved[0])",
+      "db.templates.some(([name]) => name.toLowerCase() === saved[0].toLowerCase())"
+    ],
+    [
+      "action: (cannotEditBoard() ? \"readTemplate:\" : \"use:\") + i,",
+      "action: \"readTemplate:\" + i,"
+    ]
+  ],
+  "sops.js": [
+    [
+      "`<div class=\"task-fields\">${field(\"Procedure name\", inp(\"title\", s.name, \"Procedure name\", \"required\"))}${field(\"Owner\", select(\"assignee\", db.people, s.owner ?? -1, \"Owner\"))}${field(\"Task type\", select(\"kind\", db.types, s.kind ?? 0, \"Task type\"))}</div>`",
+      "`${libraryTitle(\"Procedure name\", inp(\"title\", s.name, \"Procedure name\", \"required\"))}<div class=\"library-pair\">${field(\"Owner\", select(\"assignee\", db.people, s.owner ?? -1, \"Owner\"))}${field(\"Task type\", select(\"kind\", db.types, s.kind ?? 0, \"Task type\"))}</div>`"
+    ]
+  ],
+  "automation-editor.js": [
+    [
+      " <label class=\"field\">Workflow name<input maxlength=\"120\" data-name></label>\n <div class=\"wrap\"><label class=\"field\">Start<select data-trigger></select></label><label class=\"field\">Edition<input type=\"number\" min=\"1\" max=\"1000000\" data-edition></label></div>",
+      " ${libraryTitle('Workflow name', '<input maxlength=\"120\" data-name>')}\n <div class=\"library-pair\"><label class=\"field\">Start<select data-trigger></select></label><label class=\"field\">Edition<input type=\"number\" min=\"1\" max=\"1000000\" data-edition></label></div>"
+    ],
+    [
+      "<p>Preview the steps locally. This does not change tasks or contact an agent.</p>",
+      "<p>${historical || saved?.archived ? 'Changes in this preview stay in the tab. The saved edition stays as it was.' : 'Preview the steps locally. A preview does not change tasks or contact an agent.'}</p>"
+    ],
+    [
+      "saved && !historical && !browserBoard && !cannotEditBoard()",
+      "saved && !historical && !saved.archived && !browserBoard && !cannotEditBoard()"
+    ]
+  ]
+}

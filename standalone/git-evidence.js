@@ -46,7 +46,7 @@ export async function resolveCommit(root, ref) {
       (await git("cat-file", "-t", candidates)) !== "commit"
     )
       return { error: "Choose a commit object." };
-    const date = await git(
+    const timestamp = await git(
       "show",
       "--no-patch",
       "--no-show-signature",
@@ -54,6 +54,8 @@ export async function resolveCommit(root, ref) {
       "--format=%cI",
       candidates,
     );
+    // Keep the stored numeric offset when Git spells UTC with a trailing Z.
+    const date = timestamp.replace(/Z$/, "+00:00");
     if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(date))
       return { error: "Commit time unavailable." };
     return { hash: candidates, date };

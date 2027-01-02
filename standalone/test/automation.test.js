@@ -73,10 +73,10 @@ test('reject loops, hidden steps, mismatched types, excessive retries and missin
   assert.equal(simulate(slow, sample, 'owner', ['fail', 'answer', 'advance']).status, 'expired');
 });
 
-import { start, launch, signup, synced } from './support.js';
+import { start as startHost, launch, signup, synced } from './support.js';
 import { readFile } from 'node:fs/promises';
 test('workflow preview retains a paused decision in a new page without writing project data or contacting a provider', async (t) => {
-  const host = await start();
+  const host = await startHost();
   t.after(() => host.close());
   const b = await launch();
   t.after(() => b.close());
@@ -264,7 +264,7 @@ test('workflow input maps only the current project and shared agent status',()=>
 });
 
 test('task events recheck the saved input and run the local worker only on confirmation',async t=>{
-  const host=await start(), browser=await launch();
+  const host=await startHost(), browser=await launch();
   t.after(async()=>{await browser.close();await host.close()});
   for(const personal of [true,false]){
     const p=await browser.newPage({viewport:{width:personal?390:1200,height:820},colorScheme:personal?'dark':'light'});

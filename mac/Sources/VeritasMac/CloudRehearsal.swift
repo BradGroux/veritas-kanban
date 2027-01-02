@@ -42,7 +42,7 @@ import WebKit
     let result = try await web.callAsyncJavaScript("""
       const pause = () => new Promise(resolve => setTimeout(resolve, 60));
       const q = selector => document.querySelector(selector);
-      go("settings");
+      visitSettings("agents", "");
       const settings = action => q('[data-a="cloudKey:' + action + '"]');
       if (await cloudControl("ready") !== expectKey) return false;
       // Observe the actual click handler's promise, including a cancelled replacement.

@@ -29,10 +29,19 @@ We will work with you to understand the issue and coordinate disclosure.
 
 ## Repository Secret Hygiene
 
-Runtime authentication state must never be committed. In particular, any
-`.veritas-kanban/security.json` file may contain password and recovery-key
-hashes for an enabled installation. The repository ignores these files and
-checks the rule locally with the following command.
+Keep the entire data directory, client sessions, exports and backups outside
+the checkout. The Rust host stores private records in `veritas-rust.sqlite`
+in the directory selected by `--data`, then `VERITAS_DATA`, with `.data` as
+the default. Treat SQLite journals, staged copies and
+`before-schema-*.sqlite` upgrade snapshots as private too. Protect the file
+selected by `VERITAS_LINK_SESSION` like a password.
+
+The Node reference host uses `veritas.sqlite` and `private-reviews.sqlite`.
+Earlier installations may also have password and recovery-key hashes in
+`.veritas-kanban/security.json`. Git ignores these standard runtime names.
+Run the tracked-file check below before sharing changes. It checks known
+filenames. It cannot recognize arbitrary session paths, renamed copies or
+custom backup names.
 
 ```bash
 pnpm check:security-artifacts
@@ -52,6 +61,20 @@ history. If authentication material is ever tracked, treat it as exposed:
 GitHub secret scanning and push protection should remain enabled for the
 repository. The tracked-file guard complements those services because generic
 password and recovery-key hashes may not match provider-specific signatures.
+
+## What the Audit History Proves
+
+The audit history records who did what, as VERITAS saw it. VERITAS can't edit
+an entry, and a security change fails if its entry can't be saved. Old entries
+leave only after an owner sets a history limit, and that choice stays on
+record.
+
+It doesn't prove that nobody changed the database file. Anyone who can write
+to that file, including the server's account and an administrator of the
+computer, can change history without leaving an entry. To detect that, [save a
+digest](docs/v7/rust/NATIVE.md#check-the-audit-history) somewhere that account
+can't write to, and compare it later. A digest covers entries made before it.
+It can't show a change made before it was saved, or recover the original text.
 
 ## CI Supply Chain Integrity
 

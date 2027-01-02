@@ -62,7 +62,7 @@ export const webCases = {
   settingsSchedules: ["settings", 0, "directory:scheduler", "scheduleForm"],
   editTitleAndDescription: ["project", 0, "open:1", "more"],
   groupedSearch: ["project", 0, "search", "groupResults"],
-  settingsDiagnostics: ["settings", 0, "directory:security", "diagnostics"],
+  settingsDiagnostics: ["settings", 0, "directory:diagnostics", "diagnostics"],
   settingsDirectory: ["settings", 0, "directory"],
   settingsMembers: ["settings", 0, "directory:multi-user"],
   settingsMaintenance: ["settings", 0, "directory:maintenance"],

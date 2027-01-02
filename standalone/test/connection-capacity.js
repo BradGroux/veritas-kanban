@@ -8,16 +8,21 @@ import os from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';
 import { connectionRuns } from '../connection-runs.js';
 import { readPrivate, validatePrivate, restorePrivate } from '../private-backup.js';
+import { identify } from '../../scripts/rust-reference/capacity-report.mjs';
 const rate = Number(process.argv[2]);
 assert.ok([1, 10, 100].includes(rate));
-const seconds = 600,
-  count = seconds * rate;
+const preflight = process.argv[3] === '--preflight';
+assert.equal(process.argv.length, preflight ? 4 : 3);
+const build = identify('connections', preflight);
+assert.ok(!build.engine || build.engine === 'node', 'Unset VERITAS_TEST_NATIVE for reference storage');
+const seconds = preflight ? 0 : 600,
+  count = preflight ? 12 : seconds * rate;
 const dir = mkdtempSync(join(os.tmpdir(), 'veritas-capacity-'));
 const now = () => performance.now();
 const open = (where) => connectionRuns(where, 'local', (actor) => actor === 'owner');
 const times = { receipt: [], queue: [], delivery: [] };
-const stats = (list) => {
-  list.sort((a, b) => a - b);
+const stats = (samples) => {
+  const list = samples.toSorted((a, b) => a - b);
   return { count: list.length, p95ms: list[Math.ceil(list.length * 0.95) - 1], maxMs: list.at(-1) };
 };
 let db, worker;
@@ -58,8 +63,8 @@ try {
   const cpu = process.cpuUsage(),
     start = now();
   for (let i = 0; i < count; i++) {
-    const due = start + (i * 1000) / rate;
-    if (now() < due) await wait(due - now());
+    const due = preflight ? now() : start + (i * 1000) / rate;
+    while (now() < due) await wait(due - now());
     const input = request(i);
     const receipt = db.submit(identity, input, 0);
     times.receipt.push(now() - due);
@@ -97,7 +102,7 @@ try {
   assert.throws(() => db.submit(identity, request(0), 0), /paused/);
   db.manage('owner', 'resume', grantId);
   const inspect = worker.prepare(
-    'SELECT e.requestKey, count(d.target) AS n FROM effects e JOIN deliveries d ON d.job=e.job WHERE e.job=? AND length(d.body)=1024 AND substr(d.body,1,36)=e.job'
+    'SELECT e.requestKey, count(d.target) AS n FROM effects e JOIN deliveries d ON d.job=e.job WHERE e.job=? AND length(d.body)=1024 AND substr(d.body,1,36)=e.job AND d.target IN (0,1,2)'
   );
   assert.equal(worker.prepare('SELECT count(*) n FROM effects').get().n, count);
   assert.equal(worker.prepare('SELECT count(*) n FROM deliveries').get().n, count * 3);
@@ -118,13 +123,19 @@ try {
     cursor = rows.at(-1).seq;
   }
   assert.equal(verified, count);
-  if (rate <= 10) assert.ok(stats(times.receipt).p95ms < 2000, 'Receipt budget exceeded');
+  const receipt = stats(times.receipt);
   db.manage('owner', 'revoke', grantId);
   assert.throws(() => db.history(identity), /unavailable/);
   console.log(
     JSON.stringify({
+      ...build,
+      case: 'connections',
+      preflight,
       rate,
       seconds,
+      arch: process.arch,
+      receiptBudgetMs: rate <= 10 ? 2000 : null,
+      ...(process.env.VERITAS_CAPACITY_RAW === '1' ? { samples: times } : {}),
       elapsed,
       verified,
       deliveries: verified * 3,
@@ -133,7 +144,7 @@ try {
       peakTotalKiB: process.resourceUsage().maxRSS,
       usage,
       recoveryMs,
-      receipt: stats(times.receipt),
+      receipt,
       queue: stats(times.queue),
       delivery: stats(times.delivery),
       billedUnits: 0,
@@ -143,7 +154,7 @@ try {
       cpu: os.cpus()[0].model,
     })
   );
-  if (rate < 100) assert.ok(times.receipt[Math.ceil(0.95 * count) - 1] <= 2000);
+  if (!preflight && rate <= 10) assert.ok(receipt.p95ms < 2000, 'Receipt budget exceeded');
 } finally {
   db?.close();
   worker?.close();

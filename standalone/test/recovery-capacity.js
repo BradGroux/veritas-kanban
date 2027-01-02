@@ -6,7 +6,12 @@ import { join } from 'node:path';
 import os from 'node:os';
 import { connectionRuns } from '../connection-runs.js';
 import { readPrivate, validatePrivate, restorePrivate } from '../private-backup.js';
-const count = 60000,
+import { identify, raw } from '../../scripts/rust-reference/capacity-report.mjs';
+const preflight = process.argv[2] === '--preflight';
+assert.equal(process.argv.length, preflight ? 3 : 2);
+const build = identify('recovery', preflight);
+assert.ok(!build.engine || build.engine === 'node', 'Unset VERITAS_TEST_NATIVE for reference storage');
+const count = preflight ? 12 : 60000,
   dir = mkdtempSync(join(os.tmpdir(), 'veritas-capacity-'));
 try {
   const db = connectionRuns(dir, 'local', () => true);
@@ -57,11 +62,16 @@ try {
   restorePrivate(restored, 'local', snapshot);
   assert.equal(policy.state, 'active');
   assert.equal(jobs[0].status, 'running');
-  console.log({
+  const result = {
     count,
     restoreMs: performance.now() - start,
     peakKiB: process.resourceUsage().maxRSS,
-  });
+  };
+  console.log(raw ? JSON.stringify({
+    ...build, ...result, case: 'recovery', preflight, verified: jobs.length,
+    uncertain: jobs.filter(job => job.status === 'running').length,
+    node: process.version, os: os.release(), cpu: os.cpus()[0].model,
+  }) : result);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

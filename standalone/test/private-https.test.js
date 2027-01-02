@@ -7,12 +7,53 @@ import { createHash, X509Certificate } from "node:crypto";
 import { once } from "node:events";
 import { createServer as httpServer, request } from "node:http";
 import { createServer } from "node:https";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { chromium } from "playwright";
 import { prepareTeam, storage } from "../store.js";
-import { credentials, start, synced } from "./support.js";
+import { saveKey, boardAccounts, credentials, start, synced, readPrivateFixture } from "./support.js";
+
+function planTeam(path, host, name, username, workspace) {
+  const native = process.env.VERITAS_TEST_NATIVE && (process.env.VERITAS_TEST_CLI || process.env.VERITAS_TEST_NATIVE);
+  if (!native) return prepareTeam(path, host, name, username, workspace);
+  const args = [workspace ? "enroll-team" : "plan-team", path, host, name, username];
+  if (workspace) args.push(workspace);
+  return JSON.parse(execFileSync(native, args, {
+    env: { PATH: "", HOME: path, VERITAS_DATA: path }, encoding: "utf8", timeout: 10000,
+  }));
+}
+
+// Set up the enrolled team through a disposable local service before starting
+// the proxy fixture. Verified invitation acceptance must not sign the user in.
+async function enrolledTeam(t, path, host, invite) {
+  const { workspace } = planTeam(path, host, "Studio", credentials.username);
+  const { keyFile } = planTeam(path, host, "Studio", credentials.username, workspace);
+  assert.equal(await realpath(dirname(keyFile)), await realpath(path));
+  const native = process.env.VERITAS_TEST_NATIVE;
+  const server = native ? await start({ VERITAS_DATA: path }) : { dir: path };
+  try {
+    const db = await boardAccounts(t, server);
+    const owner = await db.auth("recover", { ...credentials, code: readPrivateFixture(keyFile).trim() });
+    if (!invite) return { workspace };
+    const { code } = await db.admin(owner, "invite", {
+      label: "Eli", username: "eli", role: "member", verified: true,
+    });
+    const input = { ...credentials, code, username: "eli", name: "Eli" };
+    if (!native) return { workspace, member: await db.auth("join", input) };
+    const response = await fetch(server.url + "/api/join", {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+      headers: { origin: server.url, "content-type": "application/json" }, body: JSON.stringify(input),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.has("set-cookie"), false);
+    const member = await response.json();
+    assert.ok(member.accepted && member.actor);
+    return { workspace, member };
+  } finally {
+    if (native) await server.close();
+  }
+}
 
 test("Private HTTPS sign-in, browser save and live revocation through a loopback proxy", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "vk-https-"));
@@ -20,28 +61,9 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   const host = "board.test.ts.net",
     origin = "https://" + host;
   const path = join(dir, "board");
-  const prepare = (id) =>
-    prepareTeam(path, host, "Studio", credentials.username, id);
-  const { workspace } = prepare();
-  const { keyFile } = prepare(workspace);
-  const db = storage(path);
-  const owner = await db.auth("recover", {
-    ...credentials,
-    code: (await readFile(keyFile, "utf8")).trim(),
-  });
-  const { code } = db.admin(db.session(owner.key), "invite", {
-    label: "Eli",
-    username: "eli",
-    role: "member",
-    verified: true,
-  });
-  const member = await db.auth("join", {
-    ...credentials,
-    code,
-    username: "eli",
-    name: "Eli",
-  });
-  db.close();
+  const native = process.env.VERITAS_TEST_NATIVE;
+  const { workspace, member } = await enrolledTeam(t, path, host, true);
+  const cookieName = "vk7_" + workspace;
   let modelRequest;
   const model = httpServer(async (req, res) => {
     let body = "";
@@ -53,6 +75,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   t.after(() => model.close());
   const server = await start({
     VERITAS_TEAM_HOST: host, VERITAS_DATA: path,
+    ...(native ? { VERITAS_NATIVE_LOOPBACK_CHAT: "1" } : {}),
     VERITAS_TEAM_MODEL_URL: "http://127.0.0.1:" + model.address().port + "/chat",
     VERITAS_TEAM_MODEL_NAME: "fixture",
     VERITAS_TEAM_MODEL_EXTRA_MODELS: "fixture-writing",
@@ -93,9 +116,16 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
       req.pipe(upstream);
     },
   );
+  // closeAllConnections omits upgraded sockets. Shut down both sides of
+  // each live feed when simulating a proxy outage.
+  const upgrades = new Set();
   proxy.on("upgrade", (req, incoming, head) => {
+    upgrades.add(incoming);
+    incoming.once("close", () => upgrades.delete(incoming));
     const upstream = forward(req);
     upstream.on("upgrade", (r, outgoing, data) => {
+      incoming.once("close", () => outgoing.destroy());
+      outgoing.once("close", () => incoming.destroy());
       incoming.write(
         "HTTP/1.1 101 Switching Protocols\r\n" +
           Object.entries(r.headers)
@@ -114,6 +144,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   proxy.listen(0, "127.0.0.1");
   await once(proxy, "listening");
   t.after(() => {
+    for (const peer of upgrades) peer.destroy();
     proxy.closeAllConnections();
     proxy.close();
   });
@@ -151,7 +182,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
     }, width === 320);
     await synced(page);
     const cookie = (await page.context().cookies()).find(
-      (c) => c.name === "vk7_" + workspace,
+      (c) => c.name === cookieName,
     );
     assert.ok(cookie?.secure && cookie.httpOnly);
     assert.equal(cookie.sameSite, "Lax");
@@ -160,6 +191,11 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   }
   const a = await login(credentials.username, 1440),
     b = await reconnect(await login("eli", 320), workspace);
+  // An invitation made at the private address works from other devices.
+  await a.evaluate(() => showInvitation("sample", "dana"));
+  assert.equal(await a.locator(".screen [name=link]").inputValue(), origin + "/#join=sample&user=dana");
+  assert.equal(await a.locator(".invite-warning").count(), 0);
+  await a.evaluate(() => action("close"));
   const sibling = "https://docs.test.ts.net";
 
   // Verify the proxy-facing login policy before the browser writes any work.
@@ -242,7 +278,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   await synced(a);
   await b.waitForFunction(() => db.tasks[0]?.decision === "Approved");
 
-  const other = prepareTeam(join(dir, "other"), "other.test.ts.net", "Other", credentials.username);
+  const other = planTeam(join(dir, "other"), "other.test.ts.net", "Other", credentials.username);
   assert.ok(other.workspace && other.workspace !== workspace);
   async function denied(page, role) {
     const boundary = await page.evaluate(async id => {
@@ -306,6 +342,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   const stopped = once(proxy, "close");
   proxy.close();
   proxy.closeAllConnections();
+  for (const peer of upgrades) peer.destroy();
   await stopped;
   // Close the failed visit before Chrome can reload its error page when
   // the proxy returns. Keep the revoked profile for both visits.
@@ -321,7 +358,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   // The same name and port with another key must fail before HTTP.
   const probe = await a.context().newPage();
   const cookies = await probe.context().cookies(origin);
-  assert.ok(cookies.some(c => c.name === "vk7_" + workspace && c.secure));
+  assert.ok(cookies.some(c => c.name === cookieName && c.secure));
   let requests = 0;
   const replacement = createServer(await certificate("replacement"), (_, res) => {
     requests++;
@@ -349,7 +386,6 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   await b.goto(origin);
   await b.waitForSelector(".gate [name=username]");
   assert.doesNotMatch(await b.innerText("body"), /Confirm venue/);
-  const cookieName = "vk7_" + workspace;
   const current = async () => (await a.context().cookies()).find(c => c.name === cookieName);
   const previous = await current();
   const actor = await a.evaluate(() => session.accounts[me].id);
@@ -362,12 +398,38 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   const rotated = await current();
   assert.ok(rotated.secure && rotated.httpOnly && rotated.sameSite === "Lax");
   assert.ok(previous.value !== rotated.value);
-  const sessions = storage(path);
-  try {
-    assert.ok(!sessions.session(previous.value));
-    assert.equal(sessions.session(rotated.value).id, actor);
-  } finally {
-    sessions.close();
+  if (native) {
+    const account = key => new Promise((resolve, reject) => {
+      const req = request(server.url + "/api/state", {
+        signal: AbortSignal.timeout(10000),
+        headers: { host, origin, "x-forwarded-proto": "https", cookie: cookieName + "=" + key },
+      }, res => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          reject(Error("Expected a state response, got " + res.statusCode));
+          return;
+        }
+        res.on("error", reject);
+        let raw = "";
+        res.setEncoding("utf8").on("data", chunk => { raw += chunk; });
+        res.on("end", () => {
+          try { resolve(JSON.parse(raw)); } catch (error) { reject(error); }
+        });
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal((await account(previous.value)).login, true);
+    const fresh = await account(rotated.value);
+    assert.equal(fresh.accounts[fresh.slot].id, actor);
+  } else {
+    const sessions = storage(path);
+    try {
+      assert.ok(!sessions.session(previous.value));
+      assert.equal(sessions.session(rotated.value).id, actor);
+    } finally {
+      sessions.close();
+    }
   }
   await rotation;
   await a.waitForSelector("header");
@@ -487,23 +549,8 @@ test("Verified invitations reserve an identity, bind the role and separate accep
 test("Owner reserves a read-only identity, recipient accepts before signing in", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "vk-accept-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const path = join(dir, "board"),
-    plan = (id) =>
-      prepareTeam(
-        path,
-        "studio.test.ts.net",
-        "Studio",
-        credentials.username,
-        id,
-      );
-  const { workspace } = plan();
-  const { keyFile } = plan(workspace);
-  const db = storage(path);
-  await db.auth("recover", {
-    ...credentials,
-    code: (await readFile(keyFile, "utf8")).trim(),
-  });
-  db.close();
+  const path = join(dir, "board");
+  const { workspace } = await enrolledTeam(t, path, "studio.test.ts.net", false);
   const host = await start({ VERITAS_DATA: path });
   const browser = await chromium.launch({
     channel: process.env.TEST_BROWSER || "chrome",
@@ -560,6 +607,11 @@ test("Owner reserves a read-only identity, recipient accepts before signing in",
     await a.selectOption(".screen [name=role]", "viewer");
     await a.selectOption(".screen [name=verified]", "yes");
     await a.press(".screen .primary", "Enter");
+    // The link names the private address and the reserved username.
+    const link = new URL(await a.locator(".screen [name=link]").inputValue());
+    assert.equal(link.origin, await a.evaluate(() => location.origin));
+    assert.equal(new URLSearchParams(link.hash.slice(1)).get("user"), name.toLowerCase());
+    assert.equal(await a.locator(".invite-warning").count(), 1, "This server is on loopback.");
     return readCode();
   }
   await invite("Lee");
@@ -567,7 +619,7 @@ test("Owner reserves a read-only identity, recipient accepts before signing in",
   await a.getByText("No pending invitations.").waitFor();
   assert.equal(await a.evaluate(() => db.invites.length), 0);
   const first = await invite("Dana");
-  await a.getByRole("button", { name: "Replace code" }).click();
+  await a.getByRole("button", { name: "Replace link" }).click();
   const code = await readCode();
   assert.ok(first !== code);
   await a.getByText(/Dana · @dana · Read-only/).waitFor();
@@ -585,7 +637,7 @@ test("Owner reserves a read-only identity, recipient accepts before signing in",
   await b.press(".gate .primary", "Enter");
   await b.waitForSelector(".gate code");
   assert.equal((await b.context().cookies()).length, 0);
-  await b.press(".gate .primary", "Enter");
+  await saveKey(b);
   await b.waitForSelector("[data-mode=join]");
   await login(b, "dana");
   assert.equal(await b.evaluate(() => session.accounts[me].role), "viewer");

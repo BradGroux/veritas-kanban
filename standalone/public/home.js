@@ -21,9 +21,9 @@ function homePreference(key, value) {
 }
 function restoreLanding() {
   const landing = homePreference("start");
-  if (landing === "home") {
+  if (landing === "home" || landing === "mine") {
     page = "mine";
-    view = 3;
+    view = landing === "home" ? 3 : 0;
   } else if (landing !== "first") {
     const saved = homePreference("project");
     if (!/^(0|[1-9]\d*)$/.test(saved)) return;
@@ -225,11 +225,12 @@ function homeOverview() {
     )
     .join("");
   return (
-    '<div class="stack"><label class="wrap">Open on this device<select data-change="landing">' +
+    '<div class="stack"><p class="muted">Work that needs attention in every project, whoever owns it.</p><label class="wrap">Open on this device<select data-change="landing">' +
     [
       ["last", "Last project"],
       ["first", "First project"],
-      ["home", "Home"],
+      ["mine", "My work"],
+      ["home", "Overview"],
     ]
       .map(
         ([key, label]) =>
@@ -366,13 +367,13 @@ function showShift() {
     "</button></div>" +
     "<p>" +
     esc(session.team?.name || "Local workspace") +
-    " · Current Home queue and completions during this shift.</p>" +
+    " · Current Overview queue and completions during this shift.</p>" +
     '<form class="wrap"><label>From<input required type="datetime-local" value="' +
     localTime(end - 8 * 3600000) +
     '"></label><label>Until<input required type="datetime-local" value="' +
     localTime(end) +
     '"></label><button class="border">Refresh</button></form>' +
-    '<div role="status"></div><div class="shift-preview stack"></div><div class="wrap"><button class="primary" disabled>Copy handoff</button><button class="border" data-board-chat>Open Board Chat</button></div>';
+    '<div role="status"></div><div class="shift-preview stack"></div><div class="wrap"><button class="primary" disabled>Copy handoff</button><button class="border" data-board-chat>Open team chat</button></div>';
   const [close, refresh, copy, chat] = panel.querySelectorAll("button");
   const form = panel.querySelector("form"),
     preview = panel.querySelector(".shift-preview"),
@@ -448,7 +449,6 @@ const reloadViews = {
   inbox: 2,
   library: 5,
   reports: 3,
-  settings: 7,
   archive: 0,
 };
 window.addEventListener("pagehide", () => {
@@ -459,6 +459,7 @@ window.addEventListener("pagehide", () => {
     sessionStorage.setItem(
       key,
       JSON.stringify({
+        address: location.hash === screenAddress() ? location.hash : "",
         page: page === "task" ? origin : page,
         view,
         p,
@@ -478,7 +479,7 @@ window.addEventListener("pagehide", () => {
   }
 });
 
-let reloadPosition;
+let reloadPosition, reloadedAddress = false;
 function restoreReload() {
   let route;
   try {
@@ -489,12 +490,12 @@ function restoreReload() {
     if (
       !saved ||
       performance.getEntriesByType("navigation")[0]?.type !== "reload" ||
-      location.hash ||
       query.has("task") ||
       query.has("taskId")
     )
       return;
     route = JSON.parse(saved);
+    if (location.hash && route.address !== location.hash) return;
   } catch {
     return;
   }
@@ -505,13 +506,13 @@ function restoreReload() {
     !Number.isInteger(route.view) ||
     route.view < 0 ||
     route.view > reloadViews[route.page] ||
-    (route.page === "archive" && !db.archived?.length) ||
-    (db.boardOnly && route.page === "settings" && route.view === 3)
+    (route.page === "archive" && !db.archived?.length)
   )
     return;
   if (Number.isInteger(route.p) && activeProject(route.p)) p = route.p;
   else if (route.page === "project") return;
   reloadPosition = route.position;
+  reloadedAddress = true;
   page = route.page;
   if (page === "project") loadProjectView(p);
   view = route.view;
@@ -640,7 +641,7 @@ customElements.define(
         this.innerHTML =
           paused || count || running.length || warning
             ? '<section><div class="bar"><h2>Agents</h2>' +
-              btn("settingsTab:3", "Manage agents", "", "border") +
+              btn("directory:automation", "Manage agents", "", "border") +
               "</div>" +
               warning +
               (paused ? "Agents paused. " : "") +

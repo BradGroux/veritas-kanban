@@ -14,7 +14,10 @@ import assert from 'node:assert/strict';
 import { start, launch, credentials } from './support.js';
 
 test('an independent local caller can propose but only an owner creates the exact task once', async (t) => {
-  const s = await start({ VERITAS_DEMO_RUNNER: '1', VERITAS_HARNESS_URL: 'http://127.0.0.1:1' });
+  const s = await start({
+    ...(process.env.VERITAS_TEST_NATIVE ? { VERITAS_NATIVE_LOOPBACK_CHAT: '1' } : {}),
+    VERITAS_DEMO_RUNNER: '1', VERITAS_HARNESS_URL: 'http://127.0.0.1:1',
+  });
   t.after(() => s.close());
   const headers = { origin: s.url, 'content-type': 'application/json' };
   let cookie, actor;
@@ -27,7 +30,7 @@ test('an independent local caller can propose but only an owner creates the exac
     const result = await res.json();
     if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0];
     if (result.actor) actor = result.actor;
-    assert.equal(res.status, status, result.error ?? path);
+    assert.equal(res.status, status, `${path}: ${result.error ?? 'unexpected status'}`);
     return result;
   }
   await member('setup', credentials);
@@ -69,7 +72,7 @@ test('an independent local caller can propose but only an owner creates the exac
       body: JSON.stringify({ workspace, version: 1, command, ...opts }),
     });
     const result = await res.json();
-    assert.equal(res.status, status, result.error ?? command);
+    assert.equal(res.status, status, `${command}: ${result.error ?? 'unexpected status'}`);
     assert.equal(res.headers.get('link'),
       status === 200 && ['submit', 'event'].includes(command) ? monitor : null);
     return result;
@@ -110,7 +113,7 @@ test('an independent local caller can propose but only an owner creates the exac
       method:'POST', headers:{...headers,'x-veritas-caller':code},body:JSON.stringify(body)
     });
     const result=await res.json();
-    assert.equal(res.status,expected,result.error??id);
+    assert.equal(res.status, expected, `${route}: ${result.error ?? 'unexpected status'}`);
     const linked = Boolean(actions.paths[route]?.post.responses[200].headers?.Link);
     assert.equal(res.headers.get('link'), expected === 200 && linked ? monitor : null);
     if (expected === 200) assert.equal(linked, Object.hasOwn(input, 'fields'));
@@ -286,7 +289,9 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.deepEqual(await getLink(), original);
   assert.deepEqual(await downloadLink(original), response);
   assert.deepEqual(await independent('download', '--job', job), response);
-  const cli = spawnSync(process.execPath, ['vk.js', 'api', original.url.slice(5), '--stdin'], {
+  const native = process.env.VERITAS_TEST_CLI;
+  const argv = ['api', original.url.slice(5), '--stdin'];
+  const cli = spawnSync(native || process.execPath, native ? argv : ['vk.js', ...argv], {
     input: JSON.stringify({ code, request: { workspace, job } }), encoding: 'utf8',
     env: { PATH: process.env.PATH, PORT: new URL(s.url).port },
   });
@@ -1060,6 +1065,7 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   t.after(() => browser.close());
   const [cookieName, cookieValue] = cookie.split(/=(.*)/s);
   async function armFromRequests(width, dark) {
+    const previous = new Set((await listRuns()).map(row => row.id));
     const context = await browser.newContext({ viewport: { width, height: 820 }, colorScheme: dark ? 'dark' : 'light' });
     try {
       await context.addCookies([{ name: cookieName, value: cookieValue, url: s.url }]);
@@ -1076,14 +1082,39 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
       await connections.getByRole('button', { name: 'View connections', exact: true }).press('Enter');
       await connections.getByRole('button', { name: 'View requests', exact: true }).last().press('Enter');
       await connections.getByRole('button', { name: 'Watch for approved webhook', exact: true }).press('Enter');
-      await page.getByRole('button', { name: 'Review approved order', exact: true }).press('Enter');
-      await page.getByRole('button', { name: 'Preview workflow', exact: true }).press('Enter');
-      await page.locator('[data-schedules]').getByRole('button', { name: 'Watch for approved webhook', exact: true }).press('Enter');
+      const release = Promise.withResolvers();
+      await page.route('**/api/workflow/runs', async route => {
+        if (route.request().postDataJSON()?.action === 'list') {
+          await release.promise;
+        }
+        await route.continue();
+      });
+      const panel = page.locator('[data-schedules]');
+      const arm = panel.getByRole('button', { name: 'Watch for approved webhook', exact: true });
+      try {
+        await page.getByRole('button', { name: 'Review approved order', exact: true }).press('Enter');
+        await page.getByRole('button', { name: 'Preview workflow', exact: true }).press('Enter');
+        await panel.locator('[data-arm]:disabled').waitFor();
+        assert.equal(await panel.getAttribute('aria-busy'), 'true');
+      } finally {
+        release.resolve();
+      }
+      await panel.locator('[data-arm]:enabled').waitFor();
+      await arm.focus();
+      assert.ok(await arm.evaluate(el => el === document.activeElement));
+      await page.keyboard.press('Enter');
       await page.getByText('Review approved order · Edition 1 · armed', { exact: true }).first().waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const [record] = await listRuns();
-      assert.equal(record.status, 'armed');
-      return record.id;
+      // The first watch may already be visible while the next write is pending.
+      let created = [];
+      for (let attempt = 0; attempt < 50; attempt++) {
+        created = (await listRuns()).filter(row => !previous.has(row.id));
+        if (created.length) break;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      assert.equal(created.length, 1);
+      assert.equal(created[0].status, 'armed');
+      return created[0].id;
     } finally { await context.close(); }
   }
   const watchId = await armFromRequests(1280, false);

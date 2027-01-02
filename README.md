@@ -14,11 +14,11 @@ The demos below show an earlier version of VERITAS 7. For the new planning, guid
 
 **What happens when two repositories both have issue #42?** Sam imports the API and web tickets, previews the same export to check for duplicates, and sends the results to Eli for review.
 
-![Two GitHub issues become separate tasks. A repeat import detects both duplicates. Eli reviews the checks and approves the work.](docs/v7/demos/github-review.gif)
+The repeat import flags both duplicates. Eli reviews the checks and approves the work.
 
-[Watch the captioned demo](docs/v7/demos/github-review.mp4) · [Try it with the same GitHub export](docs/v7/demos/README.md#review-a-github-import)
+[Watch the captioned demo](docs/v7/demos/github-review.mp4) · [Open the looping GitHub review GIF](docs/v7/demos/github-review.gif) · [Try it with the same GitHub export](docs/v7/demos/README.md#review-a-github-import)
 
-**7.0 is on hold.** The [release plan](docs/v7/rust/README.md) requires a Rust core, server, CLI and workers. This checkout still uses Node for the server. Follow the commands for the revision you have.
+**7.0 is on hold.** You can build the native preview from this checkout to try it with disposable data. Keep your existing installation and backups. See the [release plan](docs/v7/rust/README.md) for what still needs verification.
 
 ## Install VERITAS
 
@@ -49,6 +49,8 @@ Already using the `veritas-kanban` cask? Keep it installed until you’ve [migra
 
 ### GitHub download or Mac App Store
 
+These steps apply after 7.0 is published. For the current preview, use the [source build](#quick-start) with disposable data.
+
 Choose one installation method for VERITAS 7 on each Mac. Both Intel and Apple silicon Macs require macOS 14 or newer.
 
 - **GitHub** — Open [Releases](https://github.com/BradGroux/veritas-kanban/releases), select **v7.0.0** and download `VERITAS-7.0.0-mac.zip` from Assets. Expand the ZIP, drag `VERITAS.app` into Applications and open it from Finder.
@@ -70,41 +72,45 @@ For a local server with persistent storage, follow the [container installation a
 
 ## Quick start
 
-Install Git, Node.js 24 or newer and npm. Use a new directory for this checkout.
+Install Git, the [pinned Rust toolchain](rust-toolchain.toml) with Cargo and a C compiler for bundled SQLite. Use a new directory for this checkout.
 
 ### Choose the source version
 
-For the published 7.0.0 release, use the `v7.0.0` tag once it appears in [Releases](https://github.com/BradGroux/veritas-kanban/releases). To try an earlier preview, replace `v7.0.0` in the command with the branch name shown on the preview’s GitHub page. A preview can change between checkouts. Save the commit ID printed below when reporting a problem.
+For a preview, use the branch named in its review instructions. Replace `PREVIEW_BRANCH` below with that name. A preview can change between checkouts. Save the printed commit ID when reporting a problem. Use the `v7.0.0` tag for the release once it appears in [Releases](https://github.com/BradGroux/veritas-kanban/releases).
 
 ```sh
-git clone --branch v7.0.0 https://github.com/BradGroux/veritas-kanban.git
+git clone --branch PREVIEW_BRANCH https://github.com/BradGroux/veritas-kanban.git
 cd veritas-kanban
 git rev-parse HEAD
 ```
 
 ### Start the web app
 
-From the repository root, run the following commands.
+From the repository root, build the server and CLI. Start with a fresh data directory and keep the terminal open.
 
 ```sh
-cd standalone
-npm ci
-npm start
+cargo build --locked -p veritas-cli
+target/debug/vk --version
+umask 077
+work=$(mktemp -d) &&
+  target/debug/vk serve --data "$work" --port 7030
 ```
 
-1. Leave the server running and open [Personal board](http://127.0.0.1:7030/?personal). You can start without an account.
+In a second terminal, run `curl --fail http://127.0.0.1:7030/health`. Expect `status` to be `ok` and `version` to be `7.0.0`. Open the app only on this computer. If 7030 is busy, choose an unused port and use it in every link below. See the [native CLI guide](docs/v7/rust/CLI.md) for local operators. The [optional browser module](docs/v7/rust/PERSONAL-CORE.md) has a separate build step.
+
+1. Leave the server running and open [Personal board](http://127.0.0.1:7030/personal/). You can start without an account.
 2. Press **N** or click **New task**. Type **Verify checkout on Safari** and choose **Create task**. A title is enough.
 3. Set **Due date** to today. The task saves automatically. Open **My project → Calendar** and select the task under today’s date. Once you’ve tested checkout, choose **Complete**.
 4. Refresh, open **Search** and enter the task title. Open the result and check that its status is **Done**.
-5. Open **Settings → Access**. Wait for **Ready to reopen offline**. Bookmark the [personal board](http://127.0.0.1:7030/?personal) in this browser.
+5. Open **Settings → Access**. Wait for **Ready to reopen offline**. Bookmark the [personal board](http://127.0.0.1:7030/personal/) in this browser.
 
-![Pressing N to start a task, then saving and completing it](docs/v7/demos/first-task.gif)
+[Watch the first task video](docs/v7/demos/first-task.mp4) · [Open the looping first task GIF](docs/v7/demos/first-task.gif)
 
 **Keep your board safe.** [Download and rehearse a personal backup](standalone/README.md#recover-a-personal-board) before changing devices. Browser data belongs to this profile and address. Changing the port or switching to localhost can make the board look empty. Clearing site data can erase it. [Troubleshoot a missing board](docs/TROUBLESHOOTING.md).
 
 ### Run on Mac
 
-Open **File → Personal Board** (⌘1) to work offline. The Mac app keeps its own copy of the web client and starts without a local server. To build from source, [choose the source version](#choose-the-source-version) and start in the repository root on macOS 14 or later with Swift 6 and Node.js 24 or newer.
+Open **File → Personal Board** (⌘1) to work offline. The Mac app keeps its own copy of the web client and starts without a local server. To build from source, [choose the source version](#choose-the-source-version) and start in the repository root on macOS 14 or later with Swift 6, the pinned Rust toolchain with the matching Mac target and Node.js 24 or newer for building the web assets.
 
 ```sh
 (cd standalone && npm ci --ignore-scripts)
@@ -115,13 +121,13 @@ npm ci --ignore-scripts
 
 [Mac build and verification](mac/README.md) · [Mac help](docs/mac/README.md) · [Privacy](docs/mac/PRIVACY.md)
 
-On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose [ChatGPT via Codex](docs/v7/PROVIDERS.md#chatgpt-via-codex) to use your ChatGPT subscription. Choose **On this Mac** when Apple Intelligence is available, or add your own API key in **Settings → Personal → OpenAI**. Expand the preview in chat to check what you’ll share before sending. All three work without a VERITAS server. [Using AI on Mac](mac/README.md#ask-ai-on-personal-board)
+On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose [ChatGPT via Codex](docs/v7/PROVIDERS.md#chatgpt-via-codex) to use your ChatGPT subscription. Choose **On this Mac** when Apple Intelligence is available, or add your own API key in **Settings → AI providers**. Expand the preview in chat to check what you’ll share before sending. All three work without a VERITAS server. [Using AI on Mac](mac/README.md#ask-ai-on-personal-board)
 
 ### Choose where your work lives
 
 | I want to… | Open | Where tasks live |
 | --- | --- | --- |
-| Work offline in a browser | [Personal board](http://127.0.0.1:7030/?personal) | This browser’s IndexedDB |
+| Work offline in a browser | [Personal board](http://127.0.0.1:7030/personal/) | This browser’s IndexedDB |
 | Work offline on Mac | **File → Personal Board** | The Mac app’s local storage |
 | Require a password on one computer | [Local workspace](http://127.0.0.1:7030/) or **File → Connect to Local Server** | Local server database |
 | Share work across devices | The team’s private HTTPS address | Team server database |
@@ -164,9 +170,9 @@ Use **Library → SOPs** when a procedure needs a version history. Each task kee
 
 ## Invite a teammate
 
-On a [dedicated team server](docs/TEAM-BROWSER.md), an owner or admin opens **Settings → People → New invitation**. Verify the recipient directly. Enter their name and username. Choose **Member**, **Reviewer** or **Read-only**. For an existing account, choose its current role. Select **I verified this recipient**, choose **Create invitation** and share the address and single-use code privately. The code expires in 24 hours.
+On a [dedicated team server](docs/TEAM-BROWSER.md), an owner or admin opens **Settings → People → New invitation**. Verify the recipient directly. Enter their name and username. Choose **Member**, **Reviewer** or **Read-only**. For an existing account, choose its current role. Select **I verified this recipient**, choose **Create invitation**. Then choose **Copy link** and send it privately. The link works once and expires in 24 hours.
 
-Connect to the team’s Tailscale network. In a browser, open the private HTTPS address. On Mac, press **⇧⌘K** and enter just the hostname. Choose **Join workspace** and enter the username and invitation code. For a new account, set a password and store the recovery key offline. For an existing account, enter your current password. Sign in and check the workspace name before adding work.
+Connect to the team’s Tailscale network and open the invitation link in a browser. The join page already has your code. On Mac, press **⇧⌘K** and enter just the hostname, then choose **Join workspace** and enter the username and code. For a new account, set a password and store the recovery key offline. For an existing account, enter your current password. Sign in and check the workspace name before adding work.
 
 ### Review the actual draft
 
@@ -195,7 +201,7 @@ Open **My work → Review requests** and choose the checkout fix. If a test is m
 4. Select **Choose repository…** and pick a clean Git checkout. Review the task, commit and test command, then choose **Assign and run**.
 5. Open **Results** to check the patch and test log. The agent works on a temporary copy. You decide whether to apply the patch to your repository.
 
-If Run is missing, open **Settings → Find settings → General** and choose **Agent ready** under Product mode.
+If Run is missing, open **Settings → General** and choose **Agent ready** under Product mode.
 
 You can run the assignment without a VERITAS server. [Check provider requirements and earlier results](docs/v7/PROVIDERS.md).
 
@@ -219,7 +225,7 @@ flowchart TD
 
 Open **Library → Skills → New skill → Start with an example**. Choose **Save skill**, then **Read skill** to see the example’s instructions and tests.
 
-![Opening the New skill menu, saving the example and inspecting the skill](docs/v7/demos/skills.gif)
+[Watch the skill walkthrough](docs/v7/demos/skills.mp4) · [Open the looping skill GIF](docs/v7/demos/skills.gif)
 
 Expand **Preview SKILL.md** to inspect the Markdown, then choose **Download SKILL.md**. Share linked references separately. A skill supplies instructions. An action describes an operation and its limits. Adding either to the Library grants no service access.
 
@@ -231,6 +237,21 @@ To adapt the example, edit the skill and add a test case. If the checkout fix is
 <a name="-mcp-server"></a>
 
 ## Operate and extend VERITAS
+
+For a development comparison with the earlier Node server, use Node.js 24 or newer and a new directory. Stop the preview first or use a different port. Keep the reference data separate.
+
+```sh
+(
+set -e
+VERITAS_DATA="$(mktemp -d)"
+export VERITAS_DATA PORT=7031
+cd standalone
+npm ci
+npm start
+)
+```
+
+Open [the reference server](http://127.0.0.1:7031) in a separate browser profile. See the [reference instructions](standalone/README.md#run-locally). Use the [native instructions](#start-the-web-app) for the Rust server.
 
 | Goal | Guide |
 | --- | --- |

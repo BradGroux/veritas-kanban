@@ -1,4 +1,6 @@
 // Local synthetic load. The case texts are inputs, not simulated human judgments.
+import { identify, raw, recordTier } from '../../scripts/rust-reference/capacity-report.mjs';
+import { nativeRounds, planningRecovery } from './native-capacity.js';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
 import os from 'node:os';
@@ -14,8 +16,10 @@ const size = (dir) =>
     const path = join(dir, d.name);
     return n + (d.isDirectory() ? size(path) : statSync(path).size);
   }, 0);
+const smoke = process.argv[2] === '--fixture-check';
 console.log(
   JSON.stringify({
+    ...identify('planning', smoke),
     node: process.version,
     sqlite: process.versions.sqlite,
     arch: os.arch(),
@@ -29,8 +33,9 @@ console.log(
 );
 const budgets = { preview: 500, inboxDelay: 500, decisionDelay: 500, decision: 750, restore: 5000 };
 const overruns = [];
-for (const scale of [1, 10, 100]) {
-  const server = await start();
+if (smoke) console.log(JSON.stringify({ timings: 'fixture check only' }));
+async function tier(scale) {
+  const server = await start(process.env.VERITAS_TEST_NATIVE ? { PATH: '' } : {});
   try {
     const owner = client(server),
       peer = client(server),
@@ -103,7 +108,7 @@ for (const scale of [1, 10, 100]) {
     await save(before, before.shared);
     const current = await peer('state');
     assert.equal(current.shared.tasks.length, tasks.length);
-    assert.equal(current.shared.tasks.filter(t => t.briefs).length, 5 * scale);
+    assert.equal(current.shared.tasks.filter((t) => t.briefs).length, 5 * scale);
     const timings = {};
     async function measure(key, fn) {
       const start = performance.now();
@@ -135,7 +140,10 @@ for (const scale of [1, 10, 100]) {
       ids.push(id);
       // Measure acknowledged invitation to first verified visibility, including one HTTP poll.
       const invitation = await measure('inboxDelay', () => inbox(reader));
-      assert.deepEqual(invitation.entries.map(({ task, action }) => [task, action]), [[task.id, 'Respond']]);
+      assert.deepEqual(
+        invitation.entries.map(({ task, action }) => [task, action]),
+        [[task.id, 'Respond']]
+      );
       const body = round.edition.checks.map(({ key }) => ({
         check: key,
         finding: 'supported',
@@ -149,7 +157,10 @@ for (const scale of [1, 10, 100]) {
         )
       );
       const ready = await measure('decisionDelay', () => inbox(peer));
-      assert.deepEqual(ready.entries.map(({ task, action }) => [task, action]), [[task.id, 'Review responses']]);
+      assert.deepEqual(
+        ready.entries.map(({ task, action }) => [task, action]),
+        [[task.id, 'Review responses']]
+      );
       const decision = await measure('decision', () =>
         review(peer, 'approve', { id, reason: 'Synthetic load only' })
       );
@@ -181,31 +192,45 @@ for (const scale of [1, 10, 100]) {
     const final = await owner('state');
     assert.equal(final.shared.tasks.length, tasks.length + 1);
     const disk = size(server.dir);
-    const privateData = readPrivate(server.dir, workspace);
+    const native = process.env.VERITAS_TEST_NATIVE;
+    const file = join(server.dir, 'snapshot');
+    const privateData = native
+      ? { rounds: nativeRounds(server.dir, workspace) }
+      : readPrivate(server.dir, workspace);
     assert.deepEqual(
       privateData.rounds.map((r) => r.id),
       ids
     );
-    const file = join(server.dir, 'snapshot'),
-      dest = join(server.dir, 'restored');
-    await measure('backup', () => backupWorkspace(server.dir, file));
-    await measure('restore', () => restoreWorkspace(file, dest));
-    assert.deepEqual(readPrivate(dest, workspace).rounds, privateData.rounds);
-    const restored = storage(dest);
-    try {
-      const { key } = await restored.auth('recover', {
-        ...credentials,
-        password: crypto.randomUUID(),
-        code: restored.operatorReset(credentials.username),
-      });
-      assert.deepEqual(restored.read(restored.session(key)).shared.tasks, final.shared.tasks);
-    } finally {
-      restored.close();
+    if (native) {
+      await planningRecovery(
+        server,
+        credentials,
+        workspace,
+        measure,
+        final.shared.tasks,
+        privateData.rounds
+      );
+    } else {
+      const dest = join(server.dir, 'restored');
+      await measure('backup', () => backupWorkspace(server.dir, file));
+      await measure('restore', () => restoreWorkspace(file, dest));
+      assert.deepEqual(readPrivate(dest, workspace).rounds, privateData.rounds);
+      const restored = storage(dest);
+      try {
+        const { key } = await restored.auth('recover', {
+          ...credentials,
+          password: crypto.randomUUID(),
+          code: restored.operatorReset(credentials.username),
+        });
+        assert.deepEqual(restored.read(restored.session(key)).shared.tasks, final.shared.tasks);
+      } finally {
+        restored.close();
+      }
     }
     assert(size(server.dir) < 100000000);
     const metrics = Object.fromEntries(
-      Object.entries(timings).map(([k, a]) => {
-        a.sort((a, b) => a - b);
+      Object.entries(timings).map(([k, samples]) => {
+        const a = samples.toSorted((a, b) => a - b);
         return [
           k,
           {
@@ -217,24 +242,31 @@ for (const scale of [1, 10, 100]) {
       })
     );
     for (const [operation, limit] of Object.entries(budgets)) {
-      const times = timings[operation];
-      const actual = operation === 'restore' ? times.at(-1) : times[Math.ceil(times.length * 0.95) - 1];
+      const times = timings[operation].toSorted((a, b) => a - b);
+      const actual =
+        operation === 'restore' ? times.at(-1) : times[Math.ceil(times.length * 0.95) - 1];
       if (actual > limit) overruns.push({ scale, operation, actual, limit });
     }
-    console.log(
-      JSON.stringify({
-        budgets,
-        scale,
-        tasks: tasks.length,
-        rounds: ids.length,
-        disk,
-        backup: statSync(file).size,
-        conflicts: statuses.length - 1,
-        metrics,
-      })
-    );
+    return {
+      ...(raw ? { samples: timings } : {}),
+      budgets,
+      scale,
+      tasks: tasks.length,
+      rounds: ids.length,
+      disk,
+      backup: statSync(file).size,
+      conflicts: statuses.length - 1,
+      metrics,
+    };
   } finally {
     await server.close();
   }
 }
-assert.deepEqual(overruns, [], 'Planning response or restore budget exceeded. Check each tier above.');
+for (const scale of smoke ? [1] : [1, 10, 100]) {
+  console.log(JSON.stringify(await recordTier(() => tier(scale))));
+}
+assert.deepEqual(
+  overruns,
+  [],
+  'Planning response or restore budget exceeded. Check each tier above.'
+);

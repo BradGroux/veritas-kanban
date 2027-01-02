@@ -2,24 +2,59 @@ import { browserFor } from "./browser-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { mkdir } from "node:fs/promises";
-import { storage, backupWorkspace, restoreWorkspace } from "../store.js";
-import { start, credentials, synced, openBoard } from "./support.js";
+import { backupWorkspace, restoreWorkspace } from "../store.js";
+import { execFileSync } from "node:child_process";
+import { boardAccounts, readPrivateFixture, start, credentials, synced, openBoard } from "./support.js";
 import { linkError } from "../public/links.js";
 
 const edge = (target, kind = "dependsOn") => ({ v: 1, kind, target });
+
+async function restoredTasks(t, server, native) {
+  const file = join(server.dir, "copy.json");
+  const dest = join(server.dir, "recovered");
+  if (!native) {
+    backupWorkspace(server.dir, file);
+    restoreWorkspace(file, dest);
+    const sql = new DatabaseSync(join(dest, "veritas.sqlite"), { readOnly: true });
+    try {
+      return JSON.parse(sql.prepare("SELECT data FROM board").get().data).tasks;
+    } finally {
+      sql.close();
+    }
+  }
+  const vk = process.env.VERITAS_TEST_CLI || process.env.VERITAS_TEST_NATIVE;
+  const run = (data, ...args) => JSON.parse(execFileSync(vk, args, {
+    env: { PATH: "", HOME: server.dir, VERITAS_DATA: data }, encoding: "utf8", timeout: 10_000,
+  }));
+  run(server.dir, "backup", file);
+  run(server.dir, "restore", file, dest);
+  const { keyFile } = run(dest, "reset", credentials.username);
+  const within = relative(dest, keyFile);
+  assert.ok(within && !within.startsWith("..") && !isAbsolute(within));
+  const code = readPrivateFixture(keyFile).trim();
+  const restored = await start({ VERITAS_DATA: dest });
+  try {
+    const accounts = await boardAccounts(t, restored);
+    const owner = await accounts.auth("recover", { ...credentials, code, password: "Fictional replacement phrase 42" });
+    return (await accounts.read(owner)).shared.tasks;
+  } finally {
+    await restored.close();
+  }
+}
+
 async function setup(t) {
   const server = await start();
   t.after(() => server.close());
-  const db = storage(server.dir);
-  t.after(() => db.close());
-  const owner = await db.auth("setup", credentials);
-  const user = () => db.session(owner.key);
-  const state = () => db.read(user());
-  const { workspace } = state();
+  const accounts = await boardAccounts(t, server);
+  const owner = await accounts.auth("setup", credentials);
+  const state = () => accounts.read(owner);
+  const admin = (action, input) => accounts.admin(owner, action, input);
+  const initial = await state();
+  const { workspace } = initial;
   const data = {
-    ...state().prefs,
+    ...initial.prefs,
     projects: ["One", "Two"],
     types: ["Work"],
     messages: [],
@@ -39,23 +74,18 @@ async function setup(t) {
       date: "",
     })),
   };
-  db.write(user(), { ...state(), name: credentials.name, data });
-  const change = (task, target, action = "add") => ({
-    task,
-    action,
-    workspace,
-    link: edge(target),
-    revision: state().revision,
-    version: state().version,
-    mutation: crypto.randomUUID(),
-  });
+  await accounts.write(owner, { ...initial, name: credentials.name, data });
+  const change = async (task, target, action = "add") => {
+    const { revision, version } = await state();
+    return { task, action, workspace, link: edge(target), revision, version, mutation: crypto.randomUUID() };
+  };
   const call = async (body, status = 200, auth = owner, path = "links") => {
     const res = await fetch(server.url + "/api/" + path, {
       method: "POST",
       headers: {
         origin: server.url,
         "x-veritas-user": auth.actor,
-        cookie: "vk7=" + auth.key,
+        cookie: auth.cookieName + "=" + auth.key,
         "content-type": "application/json",
       },
       body: JSON.stringify(body),
@@ -64,133 +94,126 @@ async function setup(t) {
     assert.equal(res.status, status, JSON.stringify(out));
     return out;
   };
-  const save = (data) =>
-    db.write(user(), {
-      ...state(),
-      data: { ...state().prefs, ...data },
+  const save = async (data) => {
+    const current = await state();
+    return accounts.write(owner, {
+      ...current,
+      data: { ...current.prefs, ...data },
       name: credentials.name,
     });
-  return {
-    server,
-    db,
-    user,
-    state,
-    workspace,
-    change,
-    call,
-    save,
-    data,
-    owner,
   };
+  const history = task => call({ task }, 200, owner, "history");
+  return { server, accounts, admin, history, state, workspace, change, call, save, data, owner };
 }
+
 test("Task relationships survive old clients, retries, rollback, archive and restore", async (t) => {
-  const { server, db, state, workspace, change, call, save, data } =
+  const { server, history, state, workspace, change, call, save, data } =
     await setup(t);
   const list = { action: "list", task: 1, workspace };
   assert.deepEqual((await call(list)).links, []);
-  const initial = change(1, 2);
+  const initial = await change(1, 2);
   const result = await call(initial);
   assert.deepEqual(await call(initial), result);
   await call({ ...initial, link: edge(3) }, 409);
-  await call(change(2, 3));
-  const before = state();
-  await call(change(3, 1), 400);
-  await call(change(1, 1), 400);
-  await call(change(2, 22), 400);
-  await call({ ...change(3, 1), link: edge(1, "unknown") }, 400);
-  await call({ ...change(3, 1), link: { ...edge(1), v: 2 } }, 400);
+  await call(await change(2, 3));
+  const before = await state();
+  await call(await change(3, 1), 400);
+  await call(await change(1, 1), 400);
+  await call(await change(2, 22), 400);
+  await call({ ...await change(3, 1), link: edge(1, "unknown") }, 400);
+  await call({ ...await change(3, 1), link: { ...edge(1), v: 2 } }, 400);
   await call(
-    { ...change(3, 1), link: { ...edge(1), workspace: crypto.randomUUID() } },
+    { ...await change(3, 1), link: { ...edge(1), workspace: crypto.randomUUID() } },
     400,
   );
   await call({ ...list, workspace: crypto.randomUUID() }, 404);
-  assert.deepEqual(state(), before);
+  assert.deepEqual(await state(), before);
   const invalid = structuredClone(before.shared);
   invalid.tasks[2].links = [edge(1)];
-  assert.throws(() => save(invalid));
-  assert.deepEqual(state(), before);
-  const sql = new DatabaseSync(join(server.dir, "veritas.sqlite"));
-  sql.exec(
-    "CREATE TRIGGER rollback_link BEFORE UPDATE ON board BEGIN SELECT RAISE(ABORT,'rollback'); END;",
-  );
-  const remove = change(1, 2, "remove");
-  await call(remove, 500);
-  sql.exec("DROP TRIGGER rollback_link");
-  sql.close();
-  assert.deepEqual(state(), before);
+  await assert.rejects(() => save(invalid));
+  assert.deepEqual(await state(), before);
+  const native = process.env.VERITAS_TEST_NATIVE;
+  const sql = new DatabaseSync(join(server.dir, native ? "veritas-rust.sqlite" : "veritas.sqlite"));
+  sql.exec("PRAGMA busy_timeout=4000");
+  const table = native ? "workspace" : "board";
+  sql.exec(`CREATE TRIGGER rollback_link BEFORE UPDATE ON ${table} BEGIN SELECT RAISE(ABORT,'rollback'); END;`);
+  try {
+    const failure = await call(await change(1, 2, "remove"), native ? 503 : 500);
+    if (native) {
+      const { request, ...reply } = failure;
+      assert.deepEqual(reply, {
+        error: "Could not process this request.", code: "storage_failed", retryable: false,
+      });
+      assert.match(request, /^[\da-f-]{36}$/);
+    }
+  } finally {
+    sql.exec("DROP TRIGGER rollback_link");
+    sql.close();
+  }
+  assert.deepEqual(await state(), before);
   data.tasks[0].title = "Legacy client";
-  save(data);
-  assert.deepEqual(state().shared.tasks[0].links, [edge(2)]);
-  const archived = state().shared;
+  await save(data);
+  assert.deepEqual((await state()).shared.tasks[0].links, [edge(2)]);
+  const archived = (await state()).shared;
   archived.tasks[1].bin = "archive";
-  save(archived);
+  await save(archived);
   assert.deepEqual((await call(list)).links, []);
   await call({ ...list, task: 2 }, 404);
   archived.tasks[1].bin = "";
-  save(archived);
+  await save(archived);
   assert.equal((await call(list)).links[0].title, "Task 2");
-  const file = join(server.dir, "copy.json"),
-    dest = join(server.dir, "recovered");
-  backupWorkspace(server.dir, file);
-  restoreWorkspace(file, dest);
-  const restored = new DatabaseSync(join(dest, "veritas.sqlite"), {
-    readOnly: true,
-  });
-  const tasks = JSON.parse(
-    restored.prepare("SELECT data FROM board").get().data,
-  ).tasks;
-  restored.close();
-  assert.deepEqual(tasks, state().shared.tasks);
+  const tasks = await restoredTasks(t, server, native);
+  assert.deepEqual(tasks, (await state()).shared.tasks);
   assert(tasks.every((t) => t.owner === -1 && t.reviewer === -1));
-  await call(change(1, 2, "remove"));
+  await call(await change(1, 2, "remove"));
   assert.deepEqual((await call(list)).links, []);
-  assert(db.history({ task: 1 }).rows.some((r) => r.delta.links));
+  assert((await history(1)).rows.some((r) => r.delta.links));
 });
 test("Related links stay unique across directions and survive project archive without dangling targets", async (t) => {
   const { state, workspace, change, call, save } = await setup(t);
-  const add = (from, to) => ({
-    ...change(from, to),
+  const add = async (from, to) => ({
+    ...await change(from, to),
     link: edge(to, "related"),
   });
   const list = { workspace, action: "list", task: 1 };
-  await call(add(1, 3));
-  await call(add(3, 1), 400);
-  const before = state();
-  const board = state().shared;
+  await call(await add(1, 3));
+  await call(await add(3, 1), 400);
+  const before = await state();
+  const board = (await state()).shared;
   board.archived = [1];
-  save(board);
+  await save(board);
   assert.deepEqual((await call(list)).links, []);
   board.archived = [];
-  save(board);
+  await save(board);
   assert.equal((await call(list)).links.length, 1);
   for (const id of [1, 3]) {
     for (const unlink of [false, true]) {
-      const snapshot = state();
+      const snapshot = await state();
       const stale = structuredClone(snapshot.shared);
       stale.tasks = stale.tasks.filter(t => t.id !== id);
       if (unlink) for (const task of stale.tasks) task.links = [];
-      assert.throws(() => save(stale), unlink ? /Archive tasks to preserve their history/ : undefined);
-      assert.deepEqual(state(), snapshot);
+      await assert.rejects(() => save(stale), unlink ? /Archive tasks to preserve their history/ : undefined);
+      assert.deepEqual(await state(), snapshot);
     }
   }
-  assert.deepEqual(state().shared.tasks, before.shared.tasks);
-  await call({ ...change(1, 3, "remove"), link: edge(3, "related") });
+  assert.deepEqual((await state()).shared.tasks, before.shared.tasks);
+  await call({ ...await change(1, 3, "remove"), link: edge(3, "related") });
   assert.deepEqual((await call(list)).links, []);
 });
 test("Read-only accounts can inspect active links and removed accounts cannot enumerate them", async (t) => {
-  const { db, user, workspace, change, call } = await setup(t);
-  const { code } = db.admin(user(), "invite", { label: "Reader" });
-  const reader = await db.auth("join", {
+  const { accounts, admin, workspace, change, call } = await setup(t);
+  const { code } = await admin("invite", { label: "Reader" });
+  const reader = await accounts.auth("join", {
     ...credentials,
     username: "reader",
     code,
   });
-  await call(change(1, 2));
-  db.admin(user(), "role", { id: reader.actor, role: "viewer" });
+  await call(await change(1, 2));
+  await admin("role", { id: reader.actor, role: "viewer" });
   const list = { action: "list", workspace, task: 2 };
   assert.equal((await call(list, 200, reader)).links[0].label, "Required by");
-  await call(change(2, 3), 403, reader);
-  db.admin(user(), "remove", { id: reader.actor });
+  await call(await change(2, 3), 403, reader);
+  await admin("remove", { id: reader.actor });
   await call(list, 401, reader);
 });
 test("Large chains validate iteratively", () => {
@@ -272,7 +295,7 @@ for (const personal of [false, true])
   );
 
 test("Command line and initialized MCP process share the web revision, access checks and idempotency receipts", async (t) => {
-  const { server, state, db, owner, call: http } = await setup(t);
+  const { server, state, history, owner, call: http } = await setup(t);
   const { spawn } = await import("node:child_process");
   const { once } = await import("node:events");
   const env = {
@@ -281,7 +304,11 @@ test("Command line and initialized MCP process share the web revision, access ch
     VERITAS_LINK_SESSION: join(server.dir, "local-session"),
   };
   async function run(args, input = "", code = 0) {
-    const proc = spawn(process.execPath, ["link-client.js", ...args], { env });
+    const native = process.env.VERITAS_TEST_CLI || process.env.VERITAS_TEST_NATIVE;
+    const argv = args[0] === "list" ? ["links", ...args.slice(1)] : args;
+    const proc = native
+      ? spawn(native, argv, { env: { ...env, PATH: "" } })
+      : spawn(process.execPath, ["link-client.js", ...args], { env });
     let out = "",
       err = "";
     proc.stdout.on("data", (b) => (out += b));
@@ -322,7 +349,7 @@ test("Command line and initialized MCP process share the web revision, access ch
     ];
     const [written] = await run(args);
     assert.deepEqual(await run(args), [written]);
-    assert.equal(state().shared.tasks[0].links[0].kind, kind);
+    assert.equal((await state()).shared.tasks[0].links[0].kind, kind);
     const query = call(3, "list_task_links", { task: 2 });
     const remove = {
       task: 1,
@@ -427,7 +454,7 @@ test("Command line and initialized MCP process share the web revision, access ch
     response[5].result.structuredContent.revision,
     updated.revision + 1,
   );
-  assert.deepEqual(state().shared.tasks[0].watchers, []);
+  assert.deepEqual((await state()).shared.tasks[0].watchers, []);
   const browser = await browserFor(t);
   const page = await browser.newPage();
   page.setDefaultTimeout(10000);
@@ -504,28 +531,26 @@ test("Command line and initialized MCP process share the web revision, access ch
     ),
     cleared,
   );
-  const rows = db
-    .history({ task: 1 })
-    .rows.filter((r) => r.revision > task.revision);
+  const rows = (await history(1)).rows.filter((r) => r.revision > task.revision);
   assert.equal(rows.length, 2);
   assert(rows.every((r) => r.actor === owner.actor));
   assert.deepEqual(rows[1].delta.title, ["Task 1", "Release notes"]);
   assert.deepEqual(rows[0].delta.date, ["2028-02-29", ""]);
-  assert.equal(state().shared.tasks[0].owner, 0);
+  assert.equal((await state()).shared.tasks[0].owner, 0);
   await run(["logout"]);
   await run(["list", 1], "", 1);
 });
 test("Assignment patches resolve workspace UUIDs, respect roles and preserve links", async (t) => {
-  const { db, workspace, call, user, owner, state, save, change } =
+  const { accounts, admin, history, workspace, call, owner, state, save, change } =
     await setup(t);
-  const { code } = db.admin(user(), "invite", { label: "Reader" });
-  const reader = await db.auth("join", {
+  const { code } = await admin("invite", { label: "Reader" });
+  const reader = await accounts.auth("join", {
     ...credentials,
     username: "reader",
     code,
   });
-  db.admin(user(), "role", { id: reader.actor, role: "viewer" });
-  await call(change(1, 2));
+  await admin("role", { id: reader.actor, role: "viewer" });
+  await call(await change(1, 2));
   const send = (input, status, auth) =>
     call(input, status, auth, "assignments");
   const list = { task: 1, action: "list", workspace };
@@ -559,8 +584,8 @@ test("Assignment patches resolve workspace UUIDs, respect roles and preserve lin
   await send({ ...request, workspace: crypto.randomUUID() }, 404);
   const result = await send(request);
   assert.deepEqual(await send(request), result);
-  assert.equal(state().shared.tasks[0].links.length, 1);
-  assert(db.history({ task: 1 }).rows.some((r) => r.delta.owner));
+  assert.equal((await state()).shared.tasks[0].links.length, 1);
+  assert((await history(1)).rows.some((r) => r.delta.owner));
   await send({ ...request, patch: { owner: null } }, 409);
   const next = {
     ...request,
@@ -570,30 +595,30 @@ test("Assignment patches resolve workspace UUIDs, respect roles and preserve lin
   };
   await send(next);
   assert.deepEqual((await send(list)).watchers, [reader.actor]);
-  assert.equal(state().shared.tasks[0].owner, -1);
-  const data = state().shared;
+  assert.equal((await state()).shared.tasks[0].owner, -1);
+  const data = (await state()).shared;
   data.archived = [0];
-  save(data);
+  await save(data);
   await send(list, 404);
   await send(
     {
       ...next,
-      revision: state().revision,
-      version: state().version,
+      revision: (await state()).revision,
+      version: (await state()).version,
       mutation: crypto.randomUUID(),
     },
     404,
   );
 });
 test("Task field edits reject unsafe, stale or inaccessible changes without a journal entry", async (t) => {
-  const { db, workspace, call, user, state, save } = await setup(t);
-  const { code } = db.admin(user(), "invite", { label: "Reader" });
-  const reader = await db.auth("join", {
+  const { accounts, admin, history, workspace, call, state, save } = await setup(t);
+  const { code } = await admin("invite", { label: "Reader" });
+  const reader = await accounts.auth("join", {
     ...credentials,
     username: "reader",
     code,
   });
-  db.admin(user(), "role", { id: reader.actor, role: "viewer" });
+  await admin("role", { id: reader.actor, role: "viewer" });
   const send = (input, status, auth) => call(input, status, auth, "tasks");
   const list = { workspace, action: "list", task: 1 };
   const { revision, version } = await send(list);
@@ -605,7 +630,7 @@ test("Task field edits reject unsafe, stale or inaccessible changes without a jo
     version,
     mutation: crypto.randomUUID(),
   };
-  const before = db.history({ task: 1 });
+  const before = await history(1);
   await send(edit, 403, reader);
   await send({ ...edit, patch: { title: "Task 1" } }, 400);
   for (const patch of [
@@ -618,24 +643,24 @@ test("Task field edits reject unsafe, stale or inaccessible changes without a jo
     { title: "Updated", executor: "Veritas" },
   ])
     await send({ ...edit, patch }, 400);
-  assert.equal(state().revision, revision);
-  assert.deepEqual(db.history({ task: 1 }), before);
-  const data = state().shared;
+  assert.equal((await state()).revision, revision);
+  assert.deepEqual(await history(1), before);
+  const data = (await state()).shared;
   data.tasks[0].bin = "archive";
   data.tasks[1].s = 3;
-  save(data);
+  await save(data);
   await send(list, 404);
-  const now = state();
+  const now = await state();
   const latest = { ...edit, version: now.version, revision: now.revision };
   await send(latest, 404);
   await send({ ...latest, task: 2 }, 400);
-  assert.equal(state().revision, now.revision);
+  assert.equal((await state()).revision, now.revision);
 });
 
 test("Two authenticated task writers racing on one revision produce one commit and one conflict", async (t) => {
-  const { server, db, user, workspace, owner, state, call } = await setup(t);
-  const { code } = db.admin(user(), "invite", { label: "Other writer" });
-  const member = await db.auth("join", {
+  const { server, accounts, admin, workspace, owner, state, call } = await setup(t);
+  const { code } = await admin("invite", { label: "Other writer" });
+  const member = await accounts.auth("join", {
     ...credentials,
     username: "otherwriter",
     code,
@@ -653,7 +678,7 @@ test("Two authenticated task writers racing on one revision produce one commit a
         headers: {
           origin: server.url,
           "x-veritas-user": auth.actor,
-          cookie: "vk7=" + auth.key,
+          cookie: auth.cookieName + "=" + auth.key,
           "content-type": "application/json",
         },
         body: JSON.stringify({
@@ -669,17 +694,17 @@ test("Two authenticated task writers racing on one revision produce one commit a
   );
   const statuses = responses.map((response) => response.status);
   assert.deepEqual([...statuses].sort(), [200, 409]);
-  assert.equal(state().revision, snapshots[0].revision + 1);
-  assert.equal(state().shared.tasks[0].title, titles[statuses.indexOf(200)]);
+  assert.equal((await state()).revision, snapshots[0].revision + 1);
+  assert.equal((await state()).shared.tasks[0].title, titles[statuses.indexOf(200)]);
 });
 
 test("Link lists and dependency counts exclude archived tasks and projects", async (t) => {
   const { waitingOn } = await import("../public/links.js");
   const { state, call, change, workspace, save } = await setup(t);
-  await call(change(1, 2));
-  await call(change(1, 3));
+  await call(await change(1, 2));
+  await call(await change(1, 3));
   const check = async (ids) => {
-    const board = state().shared;
+    const board = (await state()).shared;
     const rows = new Map(board.tasks.map((task) => [task.id, task]));
     const result = await call({ workspace, action: "list", task: 1 });
     assert.deepEqual(Object.keys(result).sort(), ["links", "revision", "version"]);
@@ -690,14 +715,14 @@ test("Link lists and dependency counts exclude archived tasks and projects", asy
     }
   };
   await check([2, 3]);
-  const board = state().shared;
+  const board = (await state()).shared;
   board.archived = [1];
-  save(board);
+  await save(board);
   await check([2]);
   board.tasks[1].bin = "archive";
-  save(board);
+  await save(board);
   await check([]);
   board.archived = [];
-  save(board);
+  await save(board);
   await check([3]);
 });

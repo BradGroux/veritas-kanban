@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { attachSelected, planMigration, reconciliation } from "../public/migrate.js";
-import { start, signup, synced, openBoard } from "./support.js";
+import { nativeBackupRoundtrip, start, signup, synced, openBoard } from "./support.js";
 import { backupWorkspace, restoreWorkspace, verifyWorkspaceBackup } from "../store.js";
 const board = { projects: ["Private"], types: ["Work"], order: [0], tasks: [] };
 function row(id, details = {}, storage_state = "active") {
@@ -83,7 +83,7 @@ async function checkReplacementAndRestore(
   t,
   browser,
   host,
-  { personal, request, destination, folder, original },
+  { personal, request, destination, folder, original, restoreNative },
 ) {
   const file = join(folder, "original.json");
   const other = await browser.newPage();
@@ -130,11 +130,14 @@ async function checkReplacementAndRestore(
     );
     const dest = join(folder, "restored");
     const copy = join(folder, "copy.json");
-    restoreWorkspace(file, dest);
-    backupWorkspace(dest, copy);
-    const payload = JSON.parse(readFileSync(copy)).payload;
-    payload.audit = payload.audit.filter((row) => row.action !== "restore");
-    assert.deepEqual(payload, JSON.parse(original).payload);
+    if (restoreNative) restoreNative(dest, copy);
+    else {
+      restoreWorkspace(file, dest);
+      backupWorkspace(dest, copy);
+      const payload = JSON.parse(readFileSync(copy)).payload;
+      payload.audit = payload.audit.filter((row) => row.action !== "restore");
+      assert.deepEqual(payload, JSON.parse(original).payload);
+    }
   }
 }
 for (const personal of [true, false])
@@ -207,9 +210,12 @@ for (const personal of [true, false])
       const folder = mkdtempSync(join(tmpdir(), "vk-migration-"));
       t.after(() => rmSync(folder, { recursive: true, force: true }));
       const file = join(folder, "original.json");
+      let restoreNative;
       if (personal) {
         const backup = await page.evaluate(() => browserBoard.backup(session));
         writeFileSync(file, JSON.stringify(backup), { mode: 0o600 });
+      } else if (process.env.VERITAS_TEST_NATIVE) {
+        restoreNative = nativeBackupRoundtrip(process.env.VERITAS_TEST_CLI || process.env.VERITAS_TEST_NATIVE, host.dir, file);
       } else {
         backupWorkspace(host.dir, file);
         verifyWorkspaceBackup(file);
@@ -303,6 +309,7 @@ for (const personal of [true, false])
         destination: before.destination,
         folder,
         original,
+        restoreNative,
       });
       assert.deepEqual(readFileSync(file), original);
       await page.click("#cancel-import");

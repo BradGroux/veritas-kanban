@@ -1,5 +1,7 @@
 # Workspace Chat and Library workflows
 
+The Rust preview supports [workspace models on loopback](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint) and [personal API keys](../../crates/veritas-api/src/task/providers/README.md#personal-api-keys-on-a-team). Enable `VERITAS_NATIVE_LOOPBACK_CHAT=1` for managed endpoints. The Rust preview also supports [Google sign-in on a private team](../../crates/veritas-api/src/task/providers/README.md#google-sign-in-on-a-team). Rust stores model approvals in the workspace database. The reference server uses a separate `team-chat.sqlite` file. Live provider and signed Mac checks remain open.
+
 ## Offer a workspace model
 
 A team server can offer a model to signed-in owners, admins and members. Configure an OpenAI-compatible Chat Completions endpoint reachable on the server's loopback interface. If the server runs in a container, loopback means that container.
@@ -9,15 +11,19 @@ A team server can offer a model to signed-in owners, admins and members. Configu
 - Set `VERITAS_TEAM_MODEL_TOKEN` through the server's secret configuration if the endpoint requires a token.
 - Set `VERITAS_TEAM_MODEL_MONTHLY_REQUESTS` to the maximum number of started requests per UTC month. Failed attempts count toward the limit. The endpoint also receives an output limit of 1,024 tokens per request. Use a provider-side budget for spending limits.
 
-Restart the server to load the provider and available model IDs. The primary model is approved initially. As an owner or admin, open **Settings → Access → Workspace models**, choose the models members can use and select **Save model access**. Clear all selections to suspend managed Chat. The host keeps the endpoint and token private. Back up the host policy file `team-chat.sqlite` with the operator's configuration if you need to preserve these selections.
+Restart the server to load the provider and available model IDs. The primary model is approved initially. As an owner or admin, open **Settings → Access → Workspace models**, choose the models members can use and select **Save model access**. Clear all selections to suspend managed Chat. The host keeps the endpoint and token private. Keep the endpoint configuration and any token in the host's secret store.
+
+On Rust, a [native workspace backup](rust/NATIVE.md#rehearse-native-server-recovery) includes the approved model IDs and monthly usage. It excludes queued prompts and provider credentials. After restoring, configure the endpoint again and check the approvals and request limit before anyone sends a message. On the Node reference server, preserve the separate `team-chat.sqlite` policy file with the operator's configuration.
 
 In Chat, choose a **Workspace model** by name, review the message, workspace request limit and context, then send. Usage goes through the workspace connection. After a host restart, review any pending managed request before sending again. VERITAS keeps the request limit and requires a fresh preview. Each private chat and its pending replies belong to the signed-in account. The model returns a text reply. Choose **Agent skill** to add a saved Library skill’s instructions to the preview. Examples, test cases and linked references stay in Library.
 
 With **Board tools**, enter **Create a task to check the launch checklist**. Choose **Review task**, check the project and title, then choose **Create task**.
 
+Board tools summarize open work, find blockers, draft one task and start an SOP. They can't change existing tasks or add several at once. If you ask for that, nothing changes and the reply offers **New task**. Other questions need a connected AI agent. If you can connect one, the reply links to its setup.
+
 For a text task, open Chat from the task and ask the selected provider for the work. **Review as work product** opens the existing Results editor with the reply and its attempt reference. Edit it before saving and use the task's normal review controls. Software evidence still uses the separate build and test fields. Cancel a pending request from Chat. If the connection drops, check the original request before sending again.
 
-On a linked task in Personal Board Chat on the Mac, choose **Assign coding work** to open the task’s run controls. Repository selection and dispatch approval happen there.
+On a linked task in Ask AI on the Mac, choose **Assign coding work** to open the task’s run controls. Repository selection and dispatch approval happen there.
 
 ## Connect your own OpenAI account
 
@@ -27,7 +33,7 @@ On an HTTPS team server, the host can enable **My provider** with `VERITAS_TEAM_
 
 Register the web callback `https://<team-host>/chat/oauth/google` in a Google OAuth web client. On the team server set `VERITAS_TEAM_GOOGLE_CLIENT_ID`, `VERITAS_TEAM_GOOGLE_CLIENT_SECRET`, `VERITAS_TEAM_GOOGLE_PROJECT` and `VERITAS_TEAM_GOOGLE_MODEL`. Enable the Gemini API for the configured quota project. Each Google user must have permission to use that project for requests. Usage is charged to that project.
 
-In a regular browser, sign in to VERITAS and choose **My provider → Connect Google**. Review Google's Cloud Platform and Gemini permissions. Return to Chat and select **My Gemini** for replies. This is a session connection. VERITAS keeps the access token in memory until disconnect, sign-out, expiry or host restart. For a test deployment, use a separate project and OAuth client, keep the consent screen in testing and add only the accounts taking part. Follow [Google's Gemini OAuth setup](https://ai.google.dev/gemini-api/docs/oauth).
+In a regular browser, sign in to VERITAS and choose **My provider → Connect Google**. Review Google's Cloud Platform and Gemini permissions. Return to Chat and select **My Gemini** for replies. The access token stays in memory for its issued lifetime, capped at one hour. Disconnect, sign-out, role changes and host restart clear it. For a test deployment, use a separate project and OAuth client, keep the consent screen in testing and add only the accounts taking part. Follow [Google's Gemini OAuth setup](https://ai.google.dev/gemini-api/docs/oauth).
 
 When you select a Library Skill in Chat, VERITAS sends its instructions with the message. The preview shows those instructions and the workspace context separately. Examples and test cases stay in the Library.
 
@@ -61,7 +67,9 @@ On a web workspace served by a VERITAS host, open a saved manual workflow from a
 
 Scheduled steps run while the host is available. The existing Open items action handles agent steps locally. Choose a workspace owner or admin for workflows that contain an approval. That person records any required decision. Open **Scheduled runs** in the workflow to refresh the result, inspect step output and see who made decisions. The Personal Board can still use the local rehearsal when the host is unavailable.
 
-Operator workspace backups include scheduled run records. A restore keeps completed receipts and cancels pending runs. Review them before scheduling again.
+Operator backups include scheduled runs. The Rust server holds restored runs and preserves their original status and history. The Node server marks pending runs cancelled on restore. Neither server resumes restored work automatically. Review the receipts before scheduling again.
+
+If a model request has an uncertain outcome, check the provider’s records before sending more work. Leave the run unresolved if those records are inconclusive. On the Rust server an owner or administrator can [record the provider’s outcome](../API-REFERENCE.md#record-an-uncertain-workflow-outcome). This records the decision in the run history. It cannot recover a missing reply or resume later steps.
 
 
 ### Watch a task or use the workspace model

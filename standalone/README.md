@@ -35,9 +35,9 @@ PORT=7031 VERITAS_DATA="$HOME/veritas-sandbox" npm start
 
 ## Small teams
 
-- On an enrolled team server, the owner or an admin verifies the recipient directly, then uses Settings → People → New invitation. Reserve a unique username and choose Member, Reviewer or Read-only. This creates a pending identity in that workspace before the person has a password. Give the username, workspace address and single-use code privately to the verified person. No public registration or email is needed.
-- Choose Join workspace at that address. New users enter the reserved username, code, display name and a new password. Save the recovery key and sign in separately. Existing members can accept with their existing username, password and current role. Their account and password stay the same. Removed users cannot rejoin with the old identity.
-- Invitations expire after 24 hours. Use Replace code to invalidate the old code and share its replacement privately. Revoke cancels a pending invitation. An accepted invitation shows the acceptance time. Manage the account under People after acceptance. Revoke any older team invitations without a reserved username and issue verified invitations.
+- On an enrolled team server, the owner or an admin verifies the recipient directly, then uses Settings → People → New invitation. Reserve a unique username and choose Member, Reviewer or Read-only. This creates a pending identity in that workspace before the person has a password. Choose Copy link and send it privately to the verified person. The page warns when the link only works on your computer. No public registration or email is needed.
+- The link opens the join page with the username and code filled in. In the Mac app, connect to the team, choose Join workspace and enter them. New users add a display name and a new password. Save the recovery key and sign in separately. Existing members can accept with their existing username, password and current role. Their account and password stay the same. Removed users cannot rejoin with the old identity.
+- Invitations expire after 24 hours. Use Replace link to stop the old link and share its replacement privately. Revoke cancels a pending invitation. An accepted invitation shows the acceptance time. Manage the account under People after acceptance. Revoke any older team invitations without a reserved username and issue verified invitations.
 - On a local installation without team enrollment, invitations use the original local flow. Recipients choose their username and start as Members. Personal browser boards have no sign-in or invitations.
 - Each account has a permanent ID. Display names can change. Everyone can see all projects. Members edit tasks, participate in discussions and review work. Admins can also issue and revoke invitations. The sole Owner controls role changes, recovery and removal. Confirm each role change or removal under Settings → People.
 - Reviewers can post comments and board messages and decide active tasks assigned to them for review. Read-only users can view shared work and keep personal preferences. Account roles are separate from agent access.
@@ -71,21 +71,22 @@ Remote access requires separate approval and a private HTTPS proxy to this team 
 
 ## Chat
 
-Open **Chat** at the top right. Chat appears beside the board in a wide window. In a smaller window it can fill the work area. Escape minimizes it. Enter sends and Shift+Enter inserts a line break. Opening Chat from a task links that task by ID. Draft text stays in this tab when you close or minimize the panel. Switching between private and shared conversations keeps separate drafts. Refreshing restores unsent text in the same tab. Check the conversation and selected agent before sending.
+Open **Chat** at the top right. On a personal board the button is **Ask AI**. Chat appears beside the board in a wide window. In a smaller window it can fill the work area. Escape minimizes it. Enter sends and Shift+Enter inserts a line break. Opening Chat from a task links that task by ID. Draft text stays in this tab when you close or minimize the panel. Switching between private and shared conversations keeps separate drafts. Refreshing restores unsent text in the same tab. Check the conversation and selected agent before sending.
 
-- **Private** stores conversations for this account or browser profile. Board tools summarize work, identify blockers and build editable SOP drafts. History lists conversations for the selected project or workspace. A linked task narrows the context to that task and the project description.
-- **Board Chat** shares messages with all signed-in workspace members, including viewers. Viewers have read access only. Each project has its own conversation and unread count. Outside a project, Board Chat opens the workspace conversation. You can also search for “Board Chat” with Command+K or Control+K. Follow a task link from a message to open that task. The personal browser board has no shared conversation.
+- **Ask AI** stores conversations for this account or browser profile. Board tools summarize work, identify blockers and build editable SOP drafts. History lists conversations for the selected project or workspace. A linked task narrows the context to that task and the project description.
+- **Team chat** shares messages with all signed-in workspace members, including viewers. Viewers have read access only. Each project has its own conversation and unread count. Outside a project, Team chat opens the workspace conversation. You can also search for “Team chat” with Command+K or Control+K. Follow a task link from a message to open that task. A personal board has no shared conversation.
+- **Task chat** is the same shared conversation narrowed to one task. Open it from the task.
 - Existing Inbox discussions remain available separately. Private agent prompts do not include shared messages. Workspace operators with database or backup access can read saved content.
 
-In **Private**, select a provider and expand the preview above the message. A local server shows the ordered messages, including saved instructions. Mac Personal Board shows the prompt with the selected skill. If the server settings change after preview, review the updated instructions before trying again. Opening the preview sends nothing to the provider.
+In **Ask AI**, select a provider and expand the preview above the message. A local server shows the ordered messages, including saved instructions. Mac Personal Board shows the prompt with the selected skill. If the server settings change after preview, review the updated instructions before trying again. Opening the preview sends nothing to the provider.
 
 Linked context includes only the selected task and its project summary. VERITAS omits repository and runbook fields and withholds automatic fields that look like local file paths or credentials. Review the content before sending. The filter cannot identify every secret, and your messages, earlier replies, saved instructions and skills pass through as written.
 
 Open Chat on a task or use `#task/1?tab=chat` with its numeric ID. Next and Previous switch the linked conversation. Drafts and scroll positions stay in the open browser session. Each task has its own unread count. Reading a task leaves siblings unread. The project conversation still includes all linked messages, and reaching its bottom marks the full feed read. Task threads share the project audience. Detach the task to write to the whole board.
 
-Each shared send has a request ID. Retry uses the same ID if the acknowledgement is lost. A matching live message also confirms delivery. A reopened conversation fetches the latest 50 messages. Use Earlier messages to page back. Read positions advance per member and conversation at the bottom of the log. These writes leave the task revision unchanged. The personal JSON download excludes shared Board Chat. The operator backup contains all board messages and read positions.
+Each shared send has a request ID. Retry uses the same ID if the acknowledgement is lost. A matching live message also confirms delivery. A reopened conversation fetches the latest 50 messages. Use Earlier messages to page back. Read positions advance per member and conversation at the bottom of the log. These writes leave the task revision unchanged. The personal JSON download excludes team chat. The operator backup contains all board messages and read positions.
 
-For optional agent replies, configure a loopback OpenAI-compatible endpoint, then select the provider in Chat. The selected provider receives board context and recent conversation text. The app requests plain text replies and does not run commands returned by an agent.
+For optional agent replies, configure a loopback OpenAI-compatible endpoint, then select the provider in Ask AI. The selected provider receives board context and recent conversation text. The app requests plain text replies and does not run commands returned by an agent.
 
 ```sh
 VERITAS_MODEL_URL=http://127.0.0.1:8080/v1/chat/completions VERITAS_MODEL_NAME=local npm start
@@ -127,12 +128,16 @@ The server uses .data by default. Settings → System downloads a partial person
 
 ### Recover a personal board
 
-1. Wait for saving to finish. In **Settings → Personal → Backups**, choose **Download personal backup**. Save the file in private storage outside this browser or app. The file is unencrypted. Keep it away from public repositories, tickets and chats.
+1. Wait for saving to finish. In **Settings → System**, choose **Download personal backup**. Save the file in private storage outside this browser or app. The file is unencrypted. Keep it away from public repositories, tickets and chats.
 2. Choose **Check a backup** and select the saved `.json` or `.vkbackup` file. Review the date and counts for projects, tasks, history and recordings. A checksum catches accidental changes. Only restore a file you trust. A download request alone cannot prove the file was saved.
 3. Use a fresh browser profile or a new personal installation. Open the personal board once and allow the app to finish preparing offline access. Before changing anything, open the same settings, check the file and choose **Restore on this fresh board**. If someone edits the destination after preview, start again on a fresh board.
 4. After reload, check every project including Archive and Backlog. Compare task history, dependencies, source files, conversations, Library versions and preferences. Play the recordings, review paused schedules and test offline reopening. The original and restored boards are independent. Keep the original until the restored copy is verified.
 
 Version 1 stores the personal board and journal as JSON. Version 2 bundles recordings with the JSON. Restore recordings in a browser with Web Locks support. The 128 MiB limit applies to compact JSON. The backup can include an unfinished new task. Other unsaved forms, device preferences, retry receipts and the offline app cache stay on the old device. Restore creates a new workspace ID while preserving the owner and task IDs. If the file is incomplete, too large or rejected, keep the original profile intact. **Download my copy**, settings exports and server backups use different formats. For earlier versions follow the [6.4 migration guide](../docs/MIGRATION.md).
+
+If **Browser storage is full** appears, keep the tab open. Free space without clearing this site’s data, then choose **Retry**. Reconnecting to the network cannot free local storage.
+
+If **Personal storage closed** appears, copy unsaved edits before reloading. In **Changes not saved**, choose **Download my copy** to keep a private reference. This file cannot restore the board. If the board is missing after reload, restore your last checked personal backup on a fresh board and reapply newer edits from the reference copy. If the browser also removed the offline app, reopen the same address while connected first.
 
 ### Back up and recover a used workspace
 
@@ -192,7 +197,7 @@ On a signed-in workspace, owners and admins can open **Settings → Access → A
 
 The log combines existing access records, task history and shared message metadata. New workspace categories start when this version is installed. A single save may change several categories. Related edits in a category can share a row. Short identifiers distinguish invitations, tokens and Library resources. The log omits field values, credentials, message bodies and private chats. Viewing a page, local downloads, private preferences and individual clicks are outside its scope.
 
-The read-only POST endpoint `/api/audit` uses the current session, origin, actor and workspace headers. Send an empty JSON object or supply `category`, `actor` and the previous response’s `before` cursor. A null cursor ends the list. Access revocations waiting for delivery are included. Records stay in SQLite and protected server backups with no automatic purge. Restoring an older backup rolls history back to its snapshot. A database operator can modify these records. They are intended for team accountability and troubleshooting.
+The read-only POST endpoint `/api/audit` uses the current session, origin, actor and workspace headers. Send an empty JSON object or supply `category`, `actor` and the previous response’s `before` cursor. A null cursor ends the list. Access revocations waiting for delivery are included. Records stay in SQLite and protected server backups with no automatic purge. Restoring an older backup rolls history back to its snapshot. A database operator can modify these records. On the Rust server, [a digest kept elsewhere](../docs/v7/rust/NATIVE.md#check-the-audit-history) shows whether that happened. They are intended for team accountability and troubleshooting.
 
 ## Task history
 
@@ -235,7 +240,7 @@ Use an authenticated session in the selected workspace. The browser sends its cu
 
 GET /api/changes returns the workspace, events, a cursor and a more flag. Each event contains the sequence, board revision, task ID, actor ID, time in epoch milliseconds, kind and changed field names. No task values or private preferences are included. Use `limit` from 1 through 200. Start with an optional inclusive `since` timestamp in ISO format or epoch milliseconds. Continue with `cursor` alone and deduplicate by workspace, stream and sequence. Timestamp lookup finds the first matching sequence, then delivery follows commit order even if the clock moves backward. The same page supports ETag and If-None-Match. A cursor from another installation or a restored database returns 410. Refresh the workspace and restart the feed. All members share visibility of tasks. Each request checks membership again.
 
-Open **Settings → Find settings → Sign-in & recovery → Connection diagnostics** to inspect the sequence in this tab. Expand the panel to start reading. Pause stops the reader while the board keeps syncing. Disconnected means the shared server is unreachable. Resume catches up in order and keeps the latest 100 entries visible. Use Copy position to save the cursor before reloading. Paste it into Resume after cursor and choose Apply cursor to continue after that event. If the position expired, confirm the workspace and choose Read from beginning. Replay only reads the journal.
+Open **Settings → Troubleshooting → Connection diagnostics** to inspect the sequence in this tab. Expand the panel to start reading. Pause stops the reader while the board keeps syncing. Disconnected means the shared server is unreachable. Resume catches up in order and keeps the latest 100 entries visible. Use Copy position to save the cursor before reloading. Paste it into Resume after cursor and choose Apply cursor to continue after that event. If the position expired, confirm the workspace and choose Read from beginning. Replay only reads the journal.
 
 Browser writes and task field, link and assignment changes from HTTP, CLI and MCP share this journal. Client writes are attributed to the signed-in member. Managed agent attribution remains unverified.
 
@@ -324,7 +329,7 @@ Under Results → Approval evidence, filter approvals and requests for changes. 
 
 ## Appearance and navigation
 
-In Settings → Personal, enable **Use system appearance** to follow device changes. Choosing light or dark explicitly turns off automatic switching. Each account saves its own preference. For early painting the browser remembers the last mode used on this origin, separately for personal and team boards. Another account on the same browser may briefly see that last mode while its own preference loads.
+In Settings → Profile & appearance, enable **Use system appearance** to follow device changes. Choosing light or dark explicitly turns off automatic switching. Each account saves its own preference. For early painting the browser remembers the last mode used on this origin, separately for personal and team boards. Another account on the same browser may briefly see that last mode while its own preference loads.
 
 Tab through the collapsed desktop sidebar to reveal each label. On a phone, open Navigation and use Escape to return to its button. Opening and closing navigation keeps unsaved fields intact.
 
@@ -391,33 +396,33 @@ The recovery period is 30 days from the saved archive time. The server checks it
 
 ### Finding settings
 
-Open Settings → Personal → Find settings or type a control name in Search. A link such as `#settings/maintenance?q=restore` reopens the section and search. Board only filters seven optional sections from the directory and search for this profile. It does not disable any running process or change permissions. The directory includes the planned settings map. Entries marked unavailable have no service in the standalone build.
+Open Settings and pick a section, or search for a setting by name there or in Search. A link such as `#settings/maintenance?q=restore` reopens the section and search. Sections that don’t apply to the board or your role are left out. Board only also hides agent sections for this profile. It does not disable any running process or change permissions. Links to earlier sections open the one that replaced them.
 
 ### Move personal settings
 
-In **Settings → Find settings → Backups & maintenance**, use **Export settings** to save a copy before making changes. Each signed-in person, including a read-only teammate, can update their own preferences. A personal board uses this browser profile. The version 1 JSON file carries light or dark appearance, system appearance, highlight, unread count, Demo Projects and Help visibility, and board defaults. Project-specific views still take precedence.
+In **Settings → System**, use **Export settings** to save a copy before making changes. Each signed-in person, including a read-only teammate, can update their own preferences. A personal board uses this browser profile. The version 1 JSON file carries light or dark appearance, system appearance, highlight, unread count, Demo Projects and Help visibility, and board defaults. Project-specific views still take precedence.
 
 **Import settings** accepts a complete settings file up to 16 KB. **Reset settings** returns the same choices to their defaults. Review each change and confirm, or press Escape to cancel. To undo a confirmed change, import the settings file you saved earlier. Both operations leave account details, tasks, field history, conversations, product mode and workspace backups alone. **Download my copy** includes workspace data and cannot be imported here.
 
 ### Saved modes
 
-Start directly on a board. To change the tools you see, open Settings → Find settings → General or follow `#settings/general`. Board only puts Library and Reports in More and hides Automation, Run and Git shortcuts. Turn it off to return to your previous preset. Chat stays in the header. The mode belongs to your profile in this workspace. It never grants permissions, changes a provider or starts any work.
+Start directly on a board. To change the tools you see, open Settings → General or follow `#settings/general`. Board only puts Library and Reports in More and hides Automation, Run and Git shortcuts. Choose another mode to show them again. Chat stays in the header. The mode belongs to your profile in this workspace. It never grants permissions, changes a provider or starts any work.
 
 Restore a saved mode asks for confirmation and accepts a JSON file up to 2 MB with a mode object at the root, `productMode`, `settings.productMode` or `content.productMode`. Only `selectedMode`, `lastSelectedAt` and `dismissedHints` transfer. Supported IDs are `board-only`, `agent-ready`, `solo-coding`, `pm-orchestration`, `qa-review`, `research`, `operations`, `advanced` and `custom`. The two agent presets expose run options. Other specialist presets offer shortcuts in General. Custom retains your existing tools. A hidden settings link can be reopened by switching Board only off on that page.
 
 ### Access in Settings
 
-Open Settings → Find settings → Members & API access. Workspaces with multiple accounts or visible agent tokens also show this under Settings → People. Open Compare permissions to check your access alongside another account or an agent token. Choose an action and, for completion or approval, an active task. The preview shows the applicable rule, the scope and any eligible reviewer. It never saves changes. Use the separate settings link to administer access if your role allows it.
+Open Settings → People. Open Compare permissions to check your access alongside another account or an agent token. Choose an action and, for completion or approval, an active task. The preview shows the applicable rule, the scope and any eligible reviewer. It never saves changes. Use the separate settings link to administer access if your role allows it.
 
-Find settings → Members & API access lets owners and admins issue and revoke named, read-only agent tokens. Other members see the member list. Browser-only boards have no agent credentials. Each token lasts 30 days and appears once. Keep it private. A client can send it in the Authorization header as `Bearer <token>` to `GET /api/agent/summary` on the issuing host. The response contains the agent ID and visible task counts in board stage order. Tokens cannot sign in, change settings or subscribe to the workspace stream.
+Settings → People lets owners and admins issue and revoke named, read-only agent tokens. Other members see the member list. Browser-only boards have no agent credentials. Each token lasts 30 days and appears once. Keep it private. A client can send it in the Authorization header as `Bearer <token>` to `GET /api/agent/summary` on the issuing host. The response contains the agent ID and visible task counts in board stage order. Tokens cannot sign in, change settings or subscribe to the workspace stream.
 
 Demoting the issuer below admin, removing them or rotating their account credentials invalidates their tokens. Raising the role again does not reactivate tokens. The version 5 migration takes a before-v5 snapshot of populated version 4 workspaces and adds an agent token table. Backups exclude that table. Reissue access after a restore.
 
-Find settings → General lets the local owner choose a configured default agent for new private chats. Board tools remains the initial choice. Opening existing conversations keeps manual provider selection. Selecting a provider shares context on Send. Shared team hosts do not run these providers. Role changes in Settings clear the current page and refresh permissions.
+Settings → AI providers lets the local owner choose a configured default agent for new Ask AI chats. Board tools remains the initial choice. Opening existing conversations keeps manual provider selection. Selecting a provider shares context on Send. Shared team hosts do not run these providers. Role changes in Settings clear the current page and refresh permissions.
 
 ### Recurring work
 
-In Settings → Personal → Find settings, search for "recurring work". Schedules and Queue monitors open the same list. Board only hides these entries without stopping existing schedules. Owners and admins can manage the shared list. On a personal board the browser profile manages its own list.
+Open Settings → Recurring work. It lists schedules and queue alerts. Board only hides these entries without stopping existing schedules. Owners and admins can manage the shared list. On a personal board the browser profile manages its own list.
 
 - Scheduled work creates a To do task with no owner or reviewer.
 - **Project update draft** creates a task for the person who set up the schedule. Check the figures and up to 20 linked tasks before sharing. The schedule sends nothing to the audience.
@@ -441,7 +446,7 @@ Use the arrow keys to move through results, Enter to run one selection and Escap
 
 ## Task notifications
 
-In a shared workspace, use Mention in task Activity or type @username in a comment or linked task chat. The header bell and Inbox show the same mentions, reviews and updates. Open an alert from the bell and use Back to return to your previous task and section. Use the checkmark to mark an alert read or the curved arrow to mark it unread. Retry a failed save from the warning. Each task has one alert showing the latest reason, without a message excerpt. Your own edits do not alert you.
+In a shared workspace, use Mention in task Activity or type @username in a comment or linked task chat. **Inbox** in the sidebar shows mentions, reviews and updates with an unread count. On a phone or narrow window, the bell at the top shows the same count. Open an alert from either and use Back to return to your previous task and section. Use the checkmark to mark an alert read or the curved arrow to mark it unread. Retry a failed save from the warning. Each task has one alert showing the latest reason, without a message excerpt. Your own edits do not alert you.
 
 Use task Overview to manage watchers or mute that task for yourself. Settings → Notifications controls delivery for mentions, assignments and updates. Hiding the sidebar count leaves delivery unchanged.
 
@@ -465,7 +470,7 @@ Copy brief checks the current saved task again. If it changed, review it before 
 
 ## Optional Pi readiness check
 
-Choose Settings → Find settings → Providers & routing → Check Pi as the signed-in local owner. Personal browser boards and team servers do not run this probe. No Pi installation is needed for board work. The default routing and custom harness choices stay unchanged.
+Choose Settings → AI providers → Check Pi as the signed-in local owner. Personal browser boards and team servers do not run this probe. No Pi installation is needed for board work. The default routing and custom harness choices stay unchanged.
 
 The host looks for the Homebrew JavaScript entry at `/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi`. On other installations set `VERITAS_PI_CLI` to the absolute path of the trusted Pi bundle’s `cli.js`. Use an operator-managed local directory. This runs installed code as the host user. The check uses Node permissions and on macOS also runs under sandbox-exec with network access disabled. Other hosts require Node network permission support for the offline check. See [provider access](../docs/v7/PROVIDERS.md#what-each-provider-can-access).
 
@@ -497,15 +502,15 @@ Open Read SOP → SOP actions (the three dots beside the first section heading) 
 
 Export one edition as JSON. Import opens a new draft for review. Choose a local owner and check the actions. Only matching local action names and instructions carry over. Publication and import never start an agent or workflow.
 
-## Home
+## Overview
 
-In a signed-in workspace, choose My work → Home → Team handoff. The preview groups current blockers and reviews, other active Home items, and tasks still complete whose latest status change falls within the chosen shift. The local time range starts eight hours before the end by default. It includes the start and excludes the end. A later comment leaves the completion time unchanged.
+In a signed-in workspace, choose My work → Overview → Team handoff. The preview groups current blockers and reviews, other active Overview items, and tasks still complete whose latest status change falls within the chosen shift. The local time range starts eight hours before the end by default. It includes the start and excludes the end. A later comment leaves the completion time unchanged.
 
-Expand a task to see its brief and link. Copy handoff checks the latest saved work again. If anything in the summary has changed, review the refreshed preview before copying. Open Board Chat opens the workspace conversation without sending or pasting the summary.
+Expand a task to see its brief and link. Copy handoff checks the latest saved work again. If anything in the summary has changed, review the refreshed preview before copying. **Open team chat** opens the workspace conversation without sending or pasting the summary.
 
-Select **My work → Home → Reports** for your trends. Existing server links to `/reports` and `/reports/` open that same view after sign-in. Use `/reports?personal` for the local browser board.
+Select **My work → My trends** for your trends. Existing server links to `/reports` and `/reports/` open that same view after sign-in. Use `/reports?personal` for the local browser board.
 
-Select My work → Home for overdue tasks, blockers, reviews, the next seven days, pins and current work across active projects. Matching tasks appear at most once. Home can omit To do tasks without a date, pin, blocker or plan. Recent changes uses the same journal as Inbox → Activity and shows the latest five matching changes from its first page. The last visit, startup choice and last project are saved on this device per account and workspace. Select Home or First project under Open on this device to change the default. The project Dashboard remains available. Assigned agents indicate responsibility only. Outside Board only mode, a local owner with a configured text provider can see running agents.
+Select My work → Overview for overdue tasks, blockers, reviews, the next seven days, pins and current work across active projects. Matching tasks appear at most once. Overview can omit To do tasks without a date, pin, blocker or plan. Recent changes uses the same journal as Inbox → Activity and shows the latest five matching changes from its first page. The last visit, startup choice and last project are saved on this device per account and workspace. Select First project, My work or Overview under Open on this device to change the default. The project Dashboard remains available. Assigned agents indicate responsibility only. Outside Board only mode, a local owner with a configured text provider can see running agents.
 
 ## Compare helpers
 
@@ -532,7 +537,7 @@ Under Workflow controls, record why a step failed or why you cancelled. Retry or
 
 ## Personal board preferences
 
-Open Settings → Find settings → Board layout. Your default view, compact cards, card fields and expanded task editor apply to your account in this workspace. Cancel restores saved values. Reset defaults leaves project overrides intact. Theme and the unread count are in Personal.
+Open Settings → Board layout. Your default view, compact cards, card fields and expanded task editor apply to your account in this workspace. Cancel restores saved values. Reset defaults leaves project overrides intact. Theme and the unread count are in Profile & appearance.
 
 If a teammate leaves the workspace, a project or saved view filtered by that person returns to Everyone. The layout and other task filters stay in place.
 
@@ -668,7 +673,7 @@ For authenticated board saves and workspace requests the host can set `VERITAS_S
 
 ### Check storage and recovery
 
-Open Settings → Find settings → Backups & maintenance. At 80% of the configured save limit, personal backup limit or estimated browser quota, make a checked copy before adding more files. Browser quota covers all storage at this origin and can change. An unavailable estimate means capacity is unknown.
+Open Settings → System. At 80% of the configured save limit, personal backup limit or estimated browser quota, make a checked copy before adding more files. Browser quota covers all storage at this origin and can change. An unavailable estimate means capacity is unknown.
 
 For a personal board, select the downloaded file to verify it. This browser records the creation date of the last file checked for this board. A download request alone cannot confirm a saved file. A fresh destination shows its own restore time. On the server, owners can verify the daily copy and see the latest verified database restoration recorded in the audit log. A successful database restore still requires account recovery and comparison of the restored board with the source.
 

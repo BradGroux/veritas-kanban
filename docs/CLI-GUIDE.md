@@ -1,21 +1,19 @@
 # VERITAS 7 command line
 
-These examples use the current Node CLI. The [release plan](v7/rust/README.md) requires native commands with compatible outputs and exit codes. Keep existing scripts on their matching version until you verify the replacements.
+These examples use the native 7.0 preview. Rehearse with disposable data. Check [command compatibility](v7/rust/CLI.md) before replacing an existing script.
 
 Use `vk` with a running 7.0 server for workspace commands. You can also [compare results, preview source excerpts and rehearse browser steps](v7/examples/README.md) offline. A personal board in browser or Mac storage has no server session. [Transfer approved projects](../standalone/GUIDE.md#transfer-work-between-boards) to a shared workspace if they need server automation. Keep the [old CLI reference](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md) with your old installation.
 
 ## Start in a private session
 
-Install Node.js 24 or newer. Start the [server](../README.md#quick-start), create your account in the browser, then open a second terminal at the repository root. The examples use zsh. The shell function uses the checkout where you started it, even if you change directories. It leaves any installed CLI untouched. For automation, use Node with the absolute path to `standalone/vk.js`.
+Build and start the [native preview](../README.md#start-the-web-app) and create a disposable account in the browser. Open a second terminal at the repository root. Add the directory containing the executable to your search path. In automation use the full executable path. The login example uses zsh.
 
 ```zsh
-cd standalone
-vk_script="$PWD/vk.js"
-function vk { node "$vk_script" "$@" }
+export PATH="$PWD/target/debug:$PATH"
 vk --version
 vk --help
 umask 077
-vk_dir=$(mktemp -d) || return 1
+vk_dir=$(mktemp -d "${TMPDIR:-/tmp}/vk.XXXXXXXXXX") || return 1
 export VERITAS_LINK_SESSION="$vk_dir/session"
 IFS= read -rs 'vkpassword?Workspace password: '
 printf '%s' "$vkpassword" | vk login samlee
@@ -42,7 +40,7 @@ vk api changes since=0 limit=20
 Use the returned numeric task ID. `vk list` includes archived and backlog tasks. `vk show` reads board and backlog tasks in active projects. For a task at revision 8 and personal version 5, the following example edits its description. Replace those numbers with your actual values. Save the mutation ID and exact input until you confirm the result.
 
 ```sh
-mutation=$(node -p 'crypto.randomUUID()')
+mutation=$(uuidgen | tr '[:upper:]' '[:lower:]')
 printf '%s' '{"desc":"Check the last page of orders."}' | vk update 1 8 5 "$mutation"
 vk show 1
 ```
@@ -51,11 +49,11 @@ Data commands print JSON on standard output. Login and logout are silent on succ
 
 ## Commands
 
-Run the offline examples from `standalone`. They use local files and need no session. Keep the output private.
+The offline examples use local files and need no session. Keep the output private.
 
 | Command | Input and effect |
 | --- | --- |
-| `vk extract FILE` | [Preview source excerpts](v7/examples/README.md#add-evidence-to-a-library-reference) as JSON. Requires Python 3. PDFs also need pdftotext. |
+| `vk extract FILE` | [Preview source excerpts](v7/examples/README.md#add-evidence-to-a-library-reference) as JSON. See [file formats and limits](v7/rust/EXTRACT.md). |
 | `vk compare-agents FILE` | [Compare recorded answers](v7/examples/README.md#compare-recorded-agent-results) from a JSON file up to 1 MiB. No agent runs. |
 | `vk rehearse FILE [--confirm KEY]` | [Preview or run one offline step](v7/examples/README.md#rehearse-two-local-browser-steps) from a local test plan. Install the development dependencies and Chrome first. |
 
@@ -73,8 +71,8 @@ For workspace commands, check that your session belongs to the intended server b
 | `vk archive`, `vk restore`, `vk backlog`, `vk board` | Pipe the envelope and numeric task field. Restore moves an archived task to the board. |
 | `vk add ID KIND TARGET REV VERSION UUID` or `vk remove ID KIND TARGET REV VERSION UUID` | Use dependsOn, verifies or related in the original direction. |
 | `vk assign ID REV VERSION PATCH UUID` | PATCH is quoted JSON with owner or reviewer account UUIDs or null, or a watchers UUID array. |
-| `vk mcp [--tasks] [--assignments]` | Start the local stdio server with links, optionally adding task field and assignment tools. [Setup and session limits](../standalone/README.md#local-clients). |
-| `vk operator backup FILE`, `verify FILE`, `restore FILE NEW_DIRECTORY` | Run on the host using the correct VERITAS_DATA. See [recovery](../standalone/README.md#back-up-and-recover-a-used-workspace). |
+| `vk mcp [--tasks] [--assignments]` | Start the local stdio server with links, optionally adding task field and assignment tools. [Setup and session limits](v7/MCP-MIGRATION.md). |
+| `vk operator backup FILE`, `verify FILE`, `restore FILE NEW_DIRECTORY` | Run on the host using the correct VERITAS_DATA. See [native recovery](v7/rust/NATIVE.md#compare-an-existing-server-archive). |
 | `vk operator plan-team DIR HOST NAME USER`, `enroll-team DIR HOST NAME USER ID`, `reset USER`, `check-tailnet` | Host administration. Follow the [team setup guide](TEAM-BROWSER.md) before enrollment. A reset revokes access and produces private recovery material. |
 
 ## GitHub Sync
@@ -126,6 +124,8 @@ Each link opens the original 6.4 instructions. For 7.0, see the [migration guide
 
 ## Recover a migration or review a delivery
 
+Before switching back to an earlier installation, stop writers and dispatch. Use [native rollback review](v7/rust/MIGRATION.md#reconcile-changes-before-rollback) to compare the archives and account for changes made since cutover. The review leaves both workspaces unchanged.
+
 Run `vk read deliveries` to inspect the saved delivery attempts. Work from the current [workspace revision](API-REFERENCE.md#migration-receipts-and-deliveries). For an interrupted import, the workspace owner can check a saved operation with the UUIDs from its private record.
 
 ```sh
@@ -166,9 +166,13 @@ Use `vk api connections/owner --stdin` on the local host with the signed-in owne
 
 ### Local connections
 
-Pipe a JSON object with `code` and `request` to `vk api connections/caller/v1/discover --stdin`. The request contains the workspace ID. Use the same envelope for the other [named actions](v7/CONNECTION-CALLER.md#use-named-actions-locally). For `vk api connections/reviewer --stdin` use a separate reviewer key as the code. Set `version` to 1. Include the workspace, task number, round ID and command `read` or `submit`. Only a submission includes a reply. See the [reviewer example](v7/examples/README.md#connect-a-local-reviewer). Keep codes out of shell history and use the local host.
+Pipe a JSON object with `code` and `request` to `vk api connections/caller/v1/discover --stdin`. The request contains the workspace ID. Use the same envelope for the other [named actions](v7/CONNECTION-CALLER.md#use-named-actions-locally). For `vk api connections/reviewer --stdin`, put the reviewer’s private key in `code`. Use the original random key whose digest the operator registered. For example, a 32-byte random key encoded as 64 hexadecimal characters works. The Rust CLI accepts up to 8,192 printable ASCII characters with no leading or trailing spaces. Set `request.version` to 1. Include the workspace, task number, round ID and command `read` or `submit`. Only a submission includes a reply. See the [reviewer example](v7/examples/README.md#connect-a-local-reviewer). Keep codes out of shell history and use the local host.
 
 For a [short-lived file download](v7/CONNECTION-CALLER.md#download-with-an-expiring-link), use `vk api connections/caller/v1/attachment.link --stdin`. Put the workspace ID and receipt ID in `request.workspace` and `request.job`. Remove the leading `/api/` from the returned local download path. Supply that path to `vk api PATH --stdin` with the same input before the link expires.
+
+### Give an agent its own task tools
+
+`vk mcp --agent` runs the MCP server with one agent token in place of your login. The agent sees one project and only the tools its token permits. Keep the token in a private file named by `VERITAS_AGENT_TOKEN_FILE`. Follow [agent tools](v7/AGENT-TOOLS.md) to create a token and connect Claude Code or Codex. `vk agent wake -- COMMAND` starts your agent [when work arrives](v7/AGENT-TOOLS.md#start-your-agent-when-work-arrives).
 
 ### Check a brief with a separate worker
 

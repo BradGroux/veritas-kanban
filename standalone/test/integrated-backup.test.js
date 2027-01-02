@@ -51,7 +51,7 @@ test('Settings backs up one personal video, restores two links and rejects damag
   }));
   assert.equal(history.receipts.length, 1);
   const source = await p.evaluate(async () => {
-    const { openRecordingStore } = await import('./recording-store.js');
+    const { openRecordingStore } = await import('/recording-store.js');
     const store = await openRecordingStore(session.workspace, () => true);
     for (const task of db.tasks)
       await store.save(task.id, new Blob([new Uint8Array(320000)], { type: 'video/mp4' }));
@@ -142,7 +142,7 @@ test('Settings backs up one personal video, restores two links and rejects damag
   );
   assert.deepEqual(await q.evaluate(() => db.recurring.map(r=>[r.title,r.paused])), [['Check totals',true]]);
   const result = await q.evaluate(async () => {
-    const { openRecordingStore } = await import('./recording-store.js');
+    const { openRecordingStore } = await import('/recording-store.js');
     const store = await openRecordingStore(session.workspace, () => true);
     const sizes = [];
     for (const task of db.tasks) {

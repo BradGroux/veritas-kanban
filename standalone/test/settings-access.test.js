@@ -39,7 +39,7 @@ async function shot(page, file) {
   await page.screenshot({ path: join(dir, file + ".png"), fullPage: true });
 }
 test("Settings permissions across five roles, an agent, active demotion and stale writes", async (t) => {
-  const host = await start({ VERITAS_MODEL_URL: "http://127.0.0.1:1/" });
+  const host = await start({ VERITAS_MODEL_URL: "http://127.0.0.1:1/", VERITAS_MODEL_NAME: "fixture", VERITAS_NATIVE_LOOPBACK_CHAT: "1" });
   t.after(() => host.close());
   const browser = await launch();
   t.after(() => browser.close());
@@ -73,7 +73,7 @@ test("Settings permissions across five roles, an agent, active demotion and stal
   };
   await owner.reload();
   await owner.waitForSelector("header");
-  await owner.goto(host.url + "/#settings/general");
+  await owner.goto(host.url + "/#settings/agents");
   await owner.waitForSelector("[name=engine]");
   await shot(owner, "owner");
   const stale = await owner.evaluate(() => ({
@@ -139,7 +139,7 @@ test("Settings permissions across five roles, an agent, active demotion and stal
     if (role === "viewer") {
       const legacy = await user.request.get(host.url + "/api/config");
       assert.equal(legacy.status(), 403);
-      assert.deepEqual(Object.keys(await legacy.json()), ["error"]);
+      assert.deepEqual(Object.keys(await legacy.json()), process.env.VERITAS_TEST_NATIVE ? ["error", "code", "retryable"] : ["error"]);
       await user.goto(host.url + "/#settings/general");
       await user.selectOption("[data-change=productMode]", "advanced");
       await synced(user);
@@ -155,13 +155,13 @@ test("Settings permissions across five roles, an agent, active demotion and stal
       assert.equal(await user.locator("[data-form=issueToken]").count(), 0);
     }
     const admin = role === "admin";
-    assert.ok((await user.innerText("body")).includes(admin ? "Can edit" : "View only"));
     await user.goto(host.url + "/#settings/agents");
     await user.waitForSelector("#settings-search");
-    assert.match(await user.innerText("body"), /unavailable/i);
+    assert.match(await user.innerText("body"), /isn’t available here/);
     assert.equal(await user.locator(".agent-choice").count(), 0);
     await user.goto(host.url + "/#settings/multi-user");
     await user.waitForSelector("#settings-search");
+    assert.equal(await user.locator("#setting-results > small").filter({ hasText: "View only" }).count(), +!admin);
     assert.equal(await user.locator("[data-form=issueToken]").count(), +admin);
     assert.equal(await user.evaluate(() => !!session.agentTokens), admin);
     assert.equal(await status(user, "audit"), admin ? 200 : 403);

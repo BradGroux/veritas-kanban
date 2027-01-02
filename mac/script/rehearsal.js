@@ -58,6 +58,16 @@ const backToBoard = async (bin) => {
   need(db.tasks.filter((t) => t.title === title).length === 1, 'duplicate');
 };
 const template = 'Verify pagination';
+// Reopen the saved checklist so each capture shows the persisted revision.
+const inspectTemplate = (checks) => {
+  const index = db.templates.length - 1;
+  const [name, saved] = db.templates[index];
+  need(name === template && saved === checks, 'saved template');
+  act('template:' + index);
+  const field = q('.screen [name=text]');
+  need(q('.screen [name=title]')?.value === name && field?.value === checks, 'reopened template');
+  field.scrollIntoView({ block: 'center' });
+};
 const steps = resume
   ? [
       [
@@ -166,21 +176,22 @@ const steps = resume
           set('.screen [name=title]', template);
           set('.screen [name=text]', 'Open page two');
           await submit();
-          need(db.templates.at(-1)[0] === template, 'template');
+          inspectTemplate('Open page two');
         },
       ],
       [
         'edit-template',
         async () => {
-          act('template:' + (db.templates.length - 1));
-          set('.screen [name=text]', 'Open page two\nVerify the last row');
+          const revised = 'Open page two\nVerify the last row';
+          set('.screen [name=text]', revised);
           await submit();
-          need(db.templates.at(-1)[1].includes('last row'), 'edit');
+          inspectTemplate(revised);
         },
       ],
       [
         'route-templates',
         async () => {
+          act('close');
           const source = JSON.stringify(db.templates);
           act('use:' + (db.templates.length - 1));
           await submit();

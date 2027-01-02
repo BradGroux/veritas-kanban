@@ -5,14 +5,24 @@ import path from 'node:path';
 
 const RUNTIME_SECURITY_CONFIG = /(?:^|\/)\.veritas-kanban\/security\.json$/;
 
+// Native storage, upgrade snapshots and SQLite journals can all contain private records.
+const PRIVATE_DATABASE =
+  /(?:^|\/)(?:veritas-rust|veritas|private-reviews|before-schema-\d+-[\da-f-]+)\.sqlite(?:-wal|-shm|-journal)?$/;
+const STAGED_DATABASE = /(?:^|\/)(?:\.veritas-rust-|\.upgrade-)[a-z0-9]{6}(?:-wal|-shm|-journal)?$/;
+
 export function normalizeGitPath(filePath) {
   return filePath.replaceAll('\\', '/');
 }
 
 export function findSecurityArtifactViolations(paths) {
-  return paths
-    .map(normalizeGitPath)
-    .filter((filePath) => RUNTIME_SECURITY_CONFIG.test(filePath.toLowerCase()));
+  return paths.map(normalizeGitPath).filter((filePath) => {
+    const name = filePath.toLowerCase();
+    return (
+      RUNTIME_SECURITY_CONFIG.test(name) ||
+      PRIVATE_DATABASE.test(name) ||
+      STAGED_DATABASE.test(name)
+    );
+  });
 }
 
 function listTrackedFiles() {
@@ -34,7 +44,7 @@ export function runSecurityArtifactCheck(paths = listTrackedFiles()) {
 
   if (violations.length > 0) {
     console.error('Security artifact check failed.');
-    console.error('Runtime security configuration files must not be tracked:');
+    console.error('Private runtime files must not be tracked:');
     for (const filePath of violations) {
       console.error(`- ${filePath}`);
     }

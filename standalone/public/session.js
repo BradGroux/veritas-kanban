@@ -70,7 +70,13 @@ async function api(path, data, signal) {
   const result = await res.json();
   if (!res.ok) {
     if (res.status === 401) leaveSession();
-    throw Object.assign(new Error(result.error), { status: res.status });
+    // The Node server sends no code. Only failures worth reporting have a
+    // request, and its first part finds the cause in the server log.
+    const reference = ["internal", "storage_failed"].includes(result.code) && result.request
+      ? ` Server log reference: ${result.request.slice(0, 8)}.` : "";
+    throw Object.assign(new Error(result.error + reference), {
+      status: res.status, code: result.code, request: result.request,
+    });
   }
   return result;
 }
@@ -80,7 +86,81 @@ function macBoardLink() {
     ? '<a class="mac-personal" href="https://personal.veritas.invalid/?personal">Open Mac Personal Board</a>'
     : "";
 }
-function credentials(mode) {
+// An invitation link keeps its code after the #, which browsers never send to a
+// server. Read it once, then remove it from the address.
+function takeInvite() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const code = params.get("join");
+  if (!code) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  return { code, username: params.get("user") || "" };
+}
+// Copy text, or select it so the person can copy it by hand.
+async function copyField(field, status, name) {
+  try {
+    await navigator.clipboard.writeText(field.value);
+    status.textContent = name + " copied.";
+  } catch {
+    field.focus();
+    field.select();
+    status.textContent = `Couldn’t copy. The ${name.toLowerCase()} is selected. Press ${/Mac/.test(navigator.platform) ? "⌘C" : "Ctrl+C"}.`;
+  }
+}
+// Show a recovery key once. The person proves they saved it before moving on.
+// The key stays in this page's memory: never in storage, the address or a log.
+function saveKeyPage(root, { key, username, intro, finish, done }) {
+  const leaving = (event) => event.preventDefault();
+  addEventListener("beforeunload", leaving);
+  function showKey() {
+    root.innerHTML = `${intro}<code class="note" tabindex="-1"></code>
+      <div class="wrap"><button type="button" class="border" data-key-copy>Copy key</button><button type="button" class="border" data-key-download>Download key</button></div>
+      <p role="status"></p><button type="button" class="primary">I saved my key</button>`;
+    const shown = root.querySelector("code"), status = root.querySelector("[role=status]");
+    shown.textContent = key;
+    root.querySelector("[data-key-copy]").onclick = () => copyField({
+      value: key, focus() {}, select: () => getSelection().selectAllChildren(shown),
+    }, status, "Key");
+    root.querySelector("[data-key-download]").onclick = () => {
+      const url = URL.createObjectURL(new Blob([
+        `VERITAS recovery key\n\nWorkspace: ${session.team?.name ? session.team.name + " · " : ""}${location.origin}\nUsername: ${username}\nSaved: ${new Date().toLocaleString()}\n\nRecovery key:\n${key}\n\nTo use it, open the workspace address and choose Forgot password. It works once and is then replaced. Keep this file private.\n`,
+      ], { type: "text/plain" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `veritas-recovery-key-${username}-${location.host}`.replace(/[^\w.-]+/g, "-") + ".txt";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      status.textContent = "Downloading the key. Check that the file opens, then move it somewhere private.";
+    };
+    root.querySelector(".primary").onclick = confirmKey;
+    shown.focus();
+  }
+  function confirmKey() {
+    root.innerHTML = `<form class="stack"><p>Open the copy you saved and type its last 4 characters.</p>
+      <label class="field">Last 4 characters<input name="ending" required maxlength="4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <p role="alert" class="danger"></p><button class="primary">${finish}</button><button type="button" data-key-again>Show my key again</button></form>`;
+    const field = root.querySelector("input");
+    root.querySelector("[data-key-again]").onclick = showKey;
+    root.querySelector("form").onsubmit = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (field.value !== key.slice(-4)) {
+        root.querySelector("[role=alert]").textContent = "That doesn’t match the end of the key. Capital letters matter. Check your copy, or show the key again.";
+        return field.select();
+      }
+      removeEventListener("beforeunload", leaving);
+      done();
+    };
+    field.focus();
+  }
+  showKey();
+  return () => removeEventListener("beforeunload", leaving);
+}
+function localAddress(hostname = location.hostname) {
+  return ["localhost", "127.0.0.1", "[::1]", "::1"].includes(
+    String(hostname || "").toLowerCase(),
+  );
+}
+function credentials(mode, invite) {
   const signup = ["join", "setup"].includes(mode),
     reset = mode === "recover";
   const title = {
@@ -91,7 +171,7 @@ function credentials(mode) {
   }[mode];
   gate.innerHTML = `<div class="gate stack">${aboutButton}
  <h1>${title}</h1>
- ${mode === "login" && session.remoteLogin === false ? "<p>Remote sign-in is disabled. Sign in on the computer running VERITAS using its local address.</p>" : ""}
+ ${mode === "login" && session.remoteLogin === false && !localAddress() ? "<p>Remote sign-in is disabled. Sign in on the computer running VERITAS using its local address.</p>" : ""}
  ${mode === "join" && session.teamInvite ? "<p>Use the username and code your operator gave you. Choose a password for a new account or enter your existing password. Accept first, then sign in separately. Existing names and roles stay the same.</p>" : ""}
  ${["setup", "login"].includes(mode) ? macBoardLink() : ""}
  ${session.personalAvailable && ["setup", "login"].includes(mode) ? '<a class="personal-choice" href="/?personal">' + (window.veritasServerWindow ? "Open this port’s separate browser board" : "Open personal board") + '</a><small>No account required. Saved only in this browser profile. Anyone using this profile can open it.</small><h2 class="sectionhead">Password-protected workspace</h2>' : ""}
@@ -108,6 +188,11 @@ function credentials(mode) {
   if (mode === "login" && session.expired)
     gate.querySelector("[role=alert]").textContent =
       "Your session ended. Sign in again.";
+  const field = gate.querySelector("form").elements;
+  if (mode === "join" && invite) {
+    field.code.value = invite.code;
+    field.username.value = invite.username;
+  }
   gate.querySelector("input").focus();
   gate.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
@@ -131,22 +216,30 @@ function credentials(mode) {
       }
       if (!result.recovery) return location.reload();
       gate.innerHTML =
-        '<div class="gate stack"><h1>Save your recovery key</h1><p>Keep this key somewhere private. It is shown once. Resetting your password replaces it and signs out all other sessions. There is no email recovery.</p><code class="note"></code><button class="primary">I saved my key</button></div>';
-      if (result.accepted)
-        gate
-          .querySelector("h1")
-          .insertAdjacentHTML(
-            "afterend",
-            "<p>Invitation accepted. Save your key, then sign in.</p>",
-          );
-      gate.querySelector("code").textContent = result.recovery;
-      gate.querySelector("button").onclick = () => location.reload();
+        '<div class="gate stack"><h1>Save your recovery key</h1><div class="stack" data-save-key></div></div>';
+      saveKeyPage(gate.querySelector("[data-save-key]"), {
+        key: result.recovery,
+        username: String(values.username).trim(),
+        intro: `${result.accepted ? "<p>Invitation accepted. Save your key, then sign in.</p>" : ""}<p>You need this key if you forget your password. It is shown once, and there is no email recovery.</p>${reset ? "<p>Your earlier key no longer works, and your other sessions were signed out.</p>" : ""}`,
+        finish: result.accepted ? "Go to sign in" : "Open workspace",
+        done: () => location.reload(),
+      });
     } catch (error) {
-      form.querySelector("[role=alert]").textContent = error.message;
+      // The server gives one answer for every code it refuses, so that a guess
+      // learns nothing. Cover each cause here.
+      form.querySelector("[role=alert]").textContent =
+        mode === "join" && /^Invalid or expired invitation/.test(error.message)
+          ? `This invitation can’t be used. It may have expired after 24 hours, been used already or been replaced by a newer one.${session.teamInvite ? " Also check that the username matches your invitation. If you already have an account, enter its current password." : ""} Ask the person who invited you for a new link. If you already joined, go back and sign in.`
+          : error.message;
       submit.disabled = false;
     }
   };
 }
+window.addEventListener("hashchange", () => {
+  if (!session?.login || session.setup) return;
+  const invite = takeInvite();
+  if (invite) credentials("join", invite);
+});
 const acknowledged = new WeakMap();
 let planTasks;
 function workspace(s) {
@@ -210,7 +303,10 @@ async function boot() {
     browserBoard = await openPersonal();
   }
   session = await api("state");
-  if (session.login) return credentials(session.setup ? "setup" : "login");
+  if (session.login) {
+    const invite = takeInvite();
+    return credentials(session.setup ? "setup" : invite ? "join" : "login", invite);
+  }
   // Personal saves fold preferences into the board. Match workspace() before
   // loading the remaining modules so a saved dark board never paints light.
   paintMode(browserBoard ? { ...session.shared, ...session.prefs } : session.prefs);
@@ -340,19 +436,35 @@ async function flush() {
       warning.onclose = () => warning.remove();
       warning.innerHTML =
         '<h2>Changes not saved</h2><p></p><div class="wrap"><button class="border">Download my copy</button><button>Reload</button></div>';
-      warning.querySelector("p").textContent = error.message;
+      const storageClosed = browserBoard?.storageClosed;
+      const message = warning.querySelector("p");
+      message.textContent = browserBoard && error.name === "QuotaExceededError"
+        ? "Browser storage is full. Free space without clearing this site’s data, then retry."
+        : error.message;
       const [download, reload] = warning.querySelectorAll("button");
       download.onclick = () => exportCopy(queued);
       reload.onclick = () => {
         queued = null;
         location.reload();
       };
-      if (!error.status || error.status >= 500) {
+      const explainClosure = () => {
+        message.textContent = storageClosed.reason.message + " “Download my copy” saves a partial copy for reference only.";
+      };
+      if (storageClosed?.aborted) explainClosure();
+      else if (!error.status || error.status >= 500) {
         const retry = document.createElement("button");
         retry.textContent = "Retry";
         retry.className = "primary";
         const reconnect=()=>{if(warning.isConnected) retry.click()};
-        if(!error.status && !entry.inbox){
+        if (storageClosed) {
+          const stopRetry = () => {
+            explainClosure();
+            if (document.activeElement === retry) download.focus();
+            retry.remove();
+          };
+          storageClosed.addEventListener("abort", stopRetry, { once: true });
+          warning.addEventListener("close", () => storageClosed.removeEventListener("abort", stopRetry));
+        } else if (!error.status && !entry.inbox) {
           if(!navigator.onLine)warning.querySelector("p").textContent="Offline. Keep this tab open to retry when you reconnect.";
           window.addEventListener("online",reconnect,{once:true});
         }
@@ -366,6 +478,13 @@ async function flush() {
       }
       document.body.append(warning);
       openReview(warning);
+      if (storageClosed) {
+        message.id = "personal-save-explanation";
+        warning.setAttribute("aria-labelledby", "personal-save-heading");
+        warning.querySelector("h1").id = "personal-save-heading";
+        warning.setAttribute("aria-describedby", message.id);
+        if (storageClosed.aborted) download.focus();
+      }
       if (review) compareConflict(warning, review);
       break;
     }
@@ -391,7 +510,7 @@ function exportCopy(data) {
     ],
     excludes: [
       "other members’ private data",
-      "shared Board Chat and read positions",
+      "team chat and read positions",
       "credentials",
       "sessions",
       "invitations",
@@ -429,6 +548,7 @@ async function syncWorkspace({ savedControl } = {}) {
   } catch {
     if (
       ending ||
+      browserBoard?.storageClosed?.aborted ||
       refreshLifetime.signal.aborted ||
       document.querySelector(".refresh-notice")
     )
@@ -461,7 +581,7 @@ async function refresh(savedControl) {
     version = session.version;
   const sequence = ++refreshSequence;
   const state = await api("state", undefined, refreshLifetime.signal);
-  if (refreshLifetime.signal.aborted || sequence < latestResponse) return;
+  if (refreshLifetime.signal.aborted || browserBoard?.storageClosed?.aborted || sequence < latestResponse) return;
   latestResponse = sequence;
   document.querySelector(".refresh-notice")?.remove();
   document.querySelector("vk-diagnostics")?.drawStatus();
@@ -479,7 +599,7 @@ async function refresh(savedControl) {
     session.engines = state.engines;
     session.workspaceChatModels = state.workspaceChatModels;
     session.workspaceChatLimit = state.workspaceChatLimit;
-    if (chatOpen && !roomOpen && !squadOpen) {
+    if (chatOpen && !roomOpen) {
       if (engine && !session.engines.includes(engine) && !selectedChat()?.pending) {
         engine = "";
         drawChat();
@@ -487,6 +607,8 @@ async function refresh(savedControl) {
       } else drawChat();
     }
   }
+  if (state.checklistHolds || session.checklistHolds)
+    updateChecklistHolds(state.accounts[me].role === session.accounts[me].role ? state.checklistHolds : undefined);
   if (state.holders && state.accounts[me].role === session.accounts[me].role)
     updateHolders(state.holders);
   if (screens.length && state.revision !== session.revision)
@@ -569,6 +691,7 @@ async function refresh(savedControl) {
     state.revision === rev &&
     state.version === version &&
     JSON.stringify(state.agentTokens) === JSON.stringify(session.agentTokens) &&
+    JSON.stringify(state.agents) === JSON.stringify(session.agents) &&
     JSON.stringify(state.invites) === JSON.stringify(session.invites) &&
     state.workspaceChatSettings?.revision === session.workspaceChatSettings?.revision
   )
@@ -586,7 +709,7 @@ async function refresh(savedControl) {
     (wasVisible && task().bin === "archive"))) {
     page = "project";
     loadProjectView(p);
-    clearTaskLink();
+    replaceAddress();
   }
   if (page === "project" && p < 0) page = "archive";
   const policySelection = document.querySelector("vk-policy")?.selection();
@@ -675,6 +798,18 @@ function trackUpdates() {
   }
   if (browserBoard) {
     browserBoard.channel.onmessage = sync;
+    const closed = browserBoard.storageClosed;
+    const showStorageLoss = () => {
+      if (ending) return;
+      document.querySelector(".refresh-notice")?.remove();
+      const notice = document.createElement("div");
+      notice.className = "wrap refresh-notice";
+      notice.setAttribute("role", "alert");
+      draftShelf.notices.append(notice);
+      notice.textContent = closed.reason.message;
+    };
+    if (closed.aborted) showStorageLoss();
+    else closed.addEventListener("abort", showStorageLoss, { once: true });
     const tick = async () => {
       if (
         !db.recurring?.length ||

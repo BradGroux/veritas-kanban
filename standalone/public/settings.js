@@ -1,269 +1,154 @@
-// Navigation metadata from the approved VK 7 settings map. No sample values.
+// Every setting lives in one section, and every section is in this list.
 const settingsMap = [
   {
-    group: "Workspace",
-    id: "general",
-    title: "General",
-    desc: "Set the workspace appearance and choose which tools to show.",
-    fields: [
-      "Appearance",
-      "Product mode",
-      "Display name",
-      "Avatar photo",
-      "Default agent",
-    ],
-    old: ["Core", "General"],
+    group: "You",
+    id: "profile",
+    title: "Profile & appearance",
+    desc: "Your name, photo, colors and sidebar.",
+    fields: ["Display name", "Avatar photo", "Appearance", "Highlight color", "Sidebar"],
+    old: ["Core", "Personal"],
     optional: false,
   },
   {
-    group: "Workspace",
-    id: "board",
-    title: "Board layout",
-    desc: "Control what you see when you open the Board.",
-    fields: [
-      "Default view",
-      "Card fields",
-      "Compact",
-      "Task editor",
-      "Show dashboard",
-      "Archive suggestions",
-      "Columns",
-    ],
-    old: ["Core", "Board"],
-    optional: false,
-  },
-  {
-    group: "Workspace",
-    id: "tasks",
-    title: "Task behavior",
-    desc: "Choose how writing, dependencies and completion work together.",
-    fields: [
-      "Markdown editor",
-      "Time tracking",
-      "Complete when subtasks finish",
-      "Dependencies",
-      "Attachments",
-    ],
-    old: ["Core", "Tasks"],
-    optional: false,
-  },
-  {
-    group: "Workspace",
+    group: "You",
     id: "notifications",
     title: "Notifications",
-    desc: "Pick the events you want to hear about and check delivery.",
-    fields: [
-      "In-app alerts",
-      "Approval requests",
-      "Squad Chat",
-      "Email delivery",
-      "Buzz",
-    ],
-    old: ["Collaboration", "Notifications"],
+    desc: "Choose which task updates reach your Inbox.",
+    fields: ["Mentions", "Assignments", "Comments"],
+    old: ["Notifications"],
     optional: false,
   },
   {
-    group: "People & access",
+    group: "You",
+    id: "access",
+    title: "Access",
+    desc: "Sign-in, recovery and connected devices.",
+    fields: ["Password", "Recovery key", "Sign out", "Browser sessions", "Switch workspace"],
+    old: ["Security", "Workspaces"],
+    optional: false,
+  },
+  {
+    group: "Board",
+    id: "general",
+    title: "General",
+    desc: "Choose which tools the board shows.",
+    fields: ["Product mode", "Board only"],
+    old: ["General"],
+    optional: false,
+  },
+  {
+    group: "Board",
+    id: "board",
+    title: "Board layout",
+    desc: "Default view, card details and the task editor.",
+    fields: ["Default view", "Card fields", "Compact", "Task editor", "Show dashboard", "Columns"],
+    old: ["Board", "Tasks"],
+    optional: false,
+  },
+  {
+    group: "Board",
+    id: "task-types",
+    title: "Task types",
+    desc: "The kinds of work people can choose for a task.",
+    fields: ["Task types", "Add type"],
+    old: ["Manage"],
+    optional: false,
+  },
+  {
+    group: "Board",
     id: "multi-user",
-    title: "Members & API access",
-    desc: "Manage workspace members, invitations and API tokens.",
+    title: "People",
+    desc: "Members, invitations and API tokens.",
     fields: ["Members", "Invitations", "API tokens"],
-    old: ["Collaboration", "Multi-user"],
+    old: ["Multi-user"],
     optional: false,
   },
   {
-    group: "People & access",
-    id: "security",
-    title: "Sign-in & recovery",
-    desc: "Check account recovery options without exposing credentials.",
-    fields: ["Password", "Recovery key", "ChatGPT sign-in", "Active sessions"],
-    old: ["Governance", "Security"],
-    optional: false,
-  },
-  {
-    group: "People & access",
-    id: "workspace-capabilities",
-    title: "Workspace connections",
-    desc: "Inspect what a connected workspace offers before requesting work.",
-    fields: [
-      "Source workspace",
-      "Capability",
-      "Approval",
-      "Available capacity",
-    ],
-    old: ["Collaboration", "Workspaces"],
-    optional: false,
-  },
-  {
-    group: "People & access",
-    id: "shared-resources",
-    title: "Shared resources",
-    desc: "Choose how the team shares references across tasks.",
-    fields: [
-      "Resource sharing",
-      "Maximum resources",
-      "Shared references",
-      "Scope",
-    ],
-    old: ["Governance", "Shared Resources"],
-    optional: false,
-  },
-  {
-    group: "Agents & automation",
+    group: "Agents",
     id: "agents",
-    title: "Providers & routing",
-    desc: "Check provider readiness before assigning a task.",
-    fields: [
-      "Codex",
-      "Ollama",
-      "Routing profile",
-      "Compatibility",
-      "Pi helper",
-      "Rex (optional)",
-    ],
-    old: ["Core", "Agents"],
+    title: "AI providers",
+    desc: "Check providers and choose the default agent.",
+    fields: ["Default agent", "Codex", "Ollama", "Pi helper", "Compatibility"],
+    old: ["Agents"],
     optional: true,
   },
   {
-    group: "Agents & automation",
-    id: "delegation",
-    title: "Delegation",
-    desc: "Keep temporary approval authority narrow and time limited.",
-    fields: ["Delegate", "Duration", "Scope", "Expires"],
-    old: ["Collaboration", "Delegation"],
+    group: "Agents",
+    id: "automation",
+    title: "Automation",
+    desc: "Workflows, approvals and agent options on tasks.",
+    fields: ["Workflows", "Approvals", "Agent options"],
+    old: ["Automation"],
     optional: true,
   },
   {
-    group: "Agents & automation",
+    group: "Agents",
     id: "scheduler",
-    title: "Schedules",
-    desc: "Inspect recurring work before it enters the queue.",
-    fields: ["Objective", "Schedule", "Time zone", "Automatic start"],
-    old: ["Automation", "Scheduler"],
+    title: "Recurring work",
+    desc: "Create tasks, reports and alerts on a schedule.",
+    fields: ["Objective", "Schedule", "Time zone", "Queue monitors"],
+    old: ["Scheduler", "Queues"],
     optional: true,
   },
   {
-    group: "Agents & automation",
-    id: "queue-monitors",
-    title: "Queue monitors",
-    desc: "See how incoming work is selected and when it is due.",
-    fields: ["Queue", "Monitor", "Check interval", "Waiting"],
-    old: ["Automation", "Queues"],
-    optional: true,
-  },
-  {
-    group: "Agents & automation",
-    id: "reflections",
-    title: "Lessons & reflections",
-    desc: "Check suggested lessons before reusing them in another run.",
-    fields: ["Promotion queue", "Source", "Correction", "Approval"],
-    old: ["Automation", "Reflections"],
-    optional: true,
-  },
-  {
-    group: "Agents & automation",
-    id: "trackers",
-    title: "Issue trackers",
-    desc: "Inspect the project mapping and direction of a tracker connection.",
-    fields: ["Provider", "Project", "Direction", "Last check"],
-    old: ["Automation", "Trackers"],
-    optional: false,
-  },
-  {
-    group: "Rules & quality",
-    id: "tool-policies",
-    title: "Tool permissions",
-    desc: "Distinguish read access, requests for approval and denied tools.",
-    fields: ["Role", "Read project files", "Write files", "Publish a release"],
-    old: ["Governance", "Tool Policies"],
-    optional: true,
-  },
-  {
-    group: "Rules & quality",
-    id: "enforcement",
-    title: "Completion gates",
-    desc: "Specify the evidence needed before a task can close.",
-    fields: [
-      "Review gate",
-      "Closing comment",
-      "Design review",
-      "Verification evidence",
-    ],
-    old: ["Governance", "Enforcement"],
-    optional: true,
-  },
-  {
-    group: "Rules & quality",
-    id: "doc-freshness",
-    title: "Document freshness",
-    desc: "Set the review interval and decide who hears about stale guides.",
-    fields: [
-      "Check freshness",
-      "Maximum age",
-      "Alert on stale",
-      "Auto-create task",
-    ],
-    old: ["Governance", "Doc Freshness"],
-    optional: false,
-  },
-  {
-    group: "Storage & recovery",
-    id: "data",
-    title: "Retention & budgets",
-    desc: "Separate recent usage, spend limits and archive behavior.",
-    fields: [
-      "Telemetry collection",
-      "Retention period",
-      "Budget warning",
-      "Archive suggestions after",
-    ],
-    old: ["Core", "Data"],
-    optional: false,
-  },
-  {
-    group: "Storage & recovery",
+    group: "VERITAS",
     id: "maintenance",
-    title: "Backups & maintenance",
-    desc: "Inspect storage and recovery options before touching workspace data.",
-    fields: [
-      "SQLite integrity",
-      "Backup and restore",
-      "Storage used",
-      "Logs",
-      "Debug bundle",
-    ],
-    old: ["System", "Maintenance"],
+    title: "System",
+    desc: "Backups, storage and copies of your data.",
+    fields: ["Backups", "Backup and restore", "Storage used", "Maintenance"],
+    old: ["Maintenance", "Data"],
     optional: false,
   },
   {
-    group: "Storage & recovery",
-    id: "manage",
-    title: "Projects & cleanup",
-    desc: "Find the lists behind task forms and review the scope of cleanup.",
-    fields: ["Task types", "Projects", "Sprints", "Task templates", "Cleanup"],
-    old: ["System", "Manage"],
+    group: "VERITAS",
+    id: "diagnostics",
+    title: "Troubleshooting",
+    desc: "Check the connection and read recent events.",
+    fields: ["Logs", "Connection diagnostics", "Events"],
+    old: ["Troubleshooting"],
+    optional: false,
+  },
+  {
+    group: "VERITAS",
+    id: "about",
+    title: "About",
+    desc: "Version and release history.",
+    fields: ["Version", "Release history", "Guide"],
+    old: ["About"],
     optional: false,
   },
 ];
+// Sections from earlier layouts and 6.4 links, and where each one is now.
+const settingsMoved = {
+  security: "access",
+  "workspace-capabilities": "access",
+  tasks: "board",
+  manage: "task-types",
+  "queue-monitors": "scheduler",
+  data: "maintenance",
+};
+// The numbered tabs used before there was one list. Help has its own page.
+const settingsTabs = ["profile", "task-types", "multi-user", "automation", "maintenance", , "about", "access"];
 const settingsAliases = {
-  "multi-user": "Compare permissions effective policy reviewer approval roles",
-  "workspace-capabilities": "Switch workspace",
+  profile:
+    "change preferences highlight color use system appearance theme dark light mode picture sidebar show help show demo projects show unread count in the sidebar",
+  notifications:
+    "Inbox Assignments handoffs and review requests Comments task chat and other updates muted tasks",
+  access: "Governance sign-in log out logout account connections devices",
+  general: "Restore a saved mode Settings JSON Saved modes board only",
   board:
     "Use compact cards Due date Checklist progress Activity count Owner Hide the project task list when opening a task Save defaults Reset defaults Open board layout controls",
-  tasks: "Task editor settings My work",
-  general:
-    "Restore a saved mode Settings JSON Saved modes preferences board only Personal highlight color sidebar show help show demo projects use system appearance",
-  notifications:
-    "Show unread count in the sidebar Inbox Mentions Assignments handoffs and review requests Comments task chat and other updates muted tasks",
-  security:
-    "Troubleshooting logs health connections Tailscale offline access change password connection diagnostics last seen position change cursor feed pause resume updates connector Apply cursor Copy position Read from beginning Retry connection Resume after cursor",
-  maintenance:
-    "System download my copy export import reset preferences recovery backups restore personal backup check",
-  manage: "Workspace administration library",
-  data: "Workspace data",
-  agents: "Automation show agent options on all tasks",
+  "task-types": "Workspace administration edit add reorder",
+  "multi-user": "Compare permissions effective policy reviewer approval roles",
+  agents: "Providers & routing",
+  automation: "Library workflows preview a workflow show agent options on all tasks oversight budget",
   scheduler:
-    "Recurring work Scheduled work Scheduled reports Project update draft Open checklist report Queue monitors pause next action trigger",
+    "Schedules Scheduled work Scheduled reports Project update draft Open checklist report pause next action trigger",
+  maintenance:
+    "workspace data download my copy export import reset preferences recovery restore personal backup check archive retention",
+  diagnostics:
+    "health connections offline last seen position change cursor feed pause resume updates connector Apply cursor Copy position Read from beginning Retry connection Resume after cursor",
+  about: "release notes upgrade",
 };
 // Keep role-specific actions out of search when their controls are unavailable.
 function settingActions(id) {
@@ -271,18 +156,20 @@ function settingActions(id) {
     case "multi-user":
       if (!tokenManager()) return "";
       return (
-        "Add member New invitation Agent name Create token Revoke token" +
+        "Add member add person invite people teammate user New invitation Agent name Create token Revoke token" +
         (me === 0 ? " Reset access Remove access" : "")
       );
-    case "security":
-      if (session.personal) return "Personal board Download my copy";
+    case "access":
+      if (session.personal) return "Personal board offline access";
       return (
-        "Check workspace Sign out Forgot your password Member ID Username" +
+        "Sign out Change password Forgot your password Member ID Username" +
         (tokenManager() ? " Audit log events" : "") +
         (session.local && me === 0 ? " Check Tailscale" : "")
       );
+    case "diagnostics":
+      return session.personal ? "" : "Check workspace";
     case "agents":
-      return localProviderOwner() ? "Check Pi" : "";
+      return macAgent() ? "Check Pi Set or replace API key Disconnect OpenAI" : localProviderOwner() ? "Check Pi" : "";
     case "scheduler":
       return session.personal || tokenManager()
         ? "Add recurring work Add schedule Repeat First run UTC Alert at this many tasks"
@@ -295,10 +182,18 @@ function settingActions(id) {
       return "";
   }
 }
+// Leave out sections with nothing to show for this board or this person.
+function settingApplies({ id, optional }) {
+  if (id === "agents" && macAgent()) return true;
+  if (db.boardOnly && optional) return false;
+  if (id === "multi-user") return !session.personal;
+  if (id === "notifications") return teamBoard();
+  if (id === "agents") return localProviderOwner() || canChooseAgent();
+  return true;
+}
 function matchingSettings(query = "") {
-  const words = query.toLowerCase().trim().split(/\s+/);
   return settingsMap.map(visibleSetting).filter((item) => {
-    if (db.boardOnly && item.optional) return false;
+    if (!settingApplies(item)) return false;
     const terms = [
       item.group.replaceAll("&", "and"),
       item.group,
@@ -308,35 +203,38 @@ function matchingSettings(query = "") {
       ...item.fields,
       settingsAliases[item.id] || "",
     ]
-      .join(" ")
-      .toLowerCase();
+      .join(" ");
     // Match actions separately so “Check workspace” cannot combine with
     // the Tailscale help topic to suggest an owner-only control.
-    const aliases = item.id === "security" ? ["health check", "open logs and diagnostics"] : [];
-    return [terms, settingActions(item.id).toLowerCase(), ...aliases].some((text) =>
-      words.every((word) => text.includes(word)),
-    );
+    const aliases = item.id === "diagnostics" ? ["health check", "open logs and diagnostics"] : [];
+    return [terms, settingActions(item.id), ...aliases].some((text) => wordMatch(query, text));
   });
 }
 // 6.4 support links point at individual controls. Resolve only within
 // the visible section so a link cannot expose hidden settings.
 const supportControls = new Map([
-  ["general/general-appearance", '[data-a="settingsTab:0"]'],
-  ["general/general-product-mode", '[data-change="productMode"]'],
-  ["general/general-default-agent", '[name="engine"]'],
-  ["maintenance/maintenance-backup", "vk-backups, vk-backup"],
-  ["multi-user/multi-user-api-access", '[data-form="issueToken"] input'],
-  ["data/data-archive", '[data-a="settingsTab:4"]'],
-  ["tasks/task-markdown", '[data-a="directory:board"]'],
+  ["general/general-appearance", ["profile", '[data-a="theme"]']],
+  ["general/general-product-mode", ["general", '[data-change="productMode"]']],
+  ["general/general-default-agent", ["agents", '[name="engine"]']],
+  ["maintenance/maintenance-backup", ["maintenance", "vk-backups, vk-backup"]],
+  ["multi-user/multi-user-api-access", ["multi-user", '[data-form="issueToken"] input']],
+  ["data/data-archive", ["maintenance", '[data-a="export"]']],
+  ["tasks/task-markdown", ["board", '[name="expanded"]']],
 ]);
 function settingsRoute() {
   const [path, params] = location.hash.split("?");
-  const selector = supportControls.get(path.slice("#settings/".length));
-  if (path.startsWith("#settings/") && selector)
-    return { id: path.split("/")[1], selector, q: "" };
+  const control = supportControls.get(path.slice("#settings/".length));
+  if (path.startsWith("#settings/") && control)
+    return { id: control[0], selector: control[1], q: "" };
   const match = /^#settings(?:\/([a-z-]+))?$/.exec(path);
-  if (match)
-    return { id: match[1], q: new URLSearchParams(params).get("q") || "" };
+  if (match) {
+    const named = match[1];
+    return {
+      id: Object.hasOwn(settingsMoved, named) ? settingsMoved[named] : named,
+      queue: named === "queue-monitors",
+      q: new URLSearchParams(params).get("q") || "",
+    };
+  }
 }
 function settingsURL(id, q) {
   return (
@@ -346,24 +244,13 @@ function settingsURL(id, q) {
   );
 }
 function visitSettings(id, q) {
-  if (!settingsRoute())
-    history.replaceState({ settingsHome: true }, "", location.href);
   history.pushState(null, "", settingsURL(id, q));
   restoreSettings();
 }
-function leaveSettings() {
-  if (settingsRoute())
-    history.pushState(null, "", location.pathname + location.search);
-}
-function restoreSettings(event) {
+function restoreSettings() {
   const route = settingsRoute();
-  if (!route && !event?.state?.settingsHome) {
-    if (page === "settings" && view === 8 && !location.hash) go("settings");
-    return;
-  }
-  if (screens.length || document.querySelector("dialog[open]")) return;
-  go("settings", route ? 8 : 0);
-  if (!route) return;
+  if (!route || screens.length || document.querySelector("dialog[open]")) return;
+  go("settings", 8);
   const target = route.selector && $("#setting-results")?.querySelector(route.selector);
   if (!target) return $("#settings-search")?.focus();
   if (target.tabIndex < 0) target.tabIndex = -1;
@@ -378,22 +265,22 @@ function settingsResults(q) {
         (group) =>
           `<section><h2>${esc(group)}</h2>${results
             .filter((x) => x.group === group)
-            .map((x) =>
-              btn("directory:" + x.id, esc(x.title), "ChevronRight", "item"),
+            .map(
+              (x) =>
+                `<div>${btn("directory:" + x.id, esc(x.title), "ChevronRight", "item")}<small>${esc(x.desc)}</small></div>`,
             )
             .join("")}</section>`,
       )
       .join("") || '<p role="status">No matching settings</p>'
   );
 }
-function settingsDirectory() {
-  const { id, q } = settingsRoute() || { q: "" };
+function settings() {
+  const { id, q, queue } = settingsRoute() || { q: "" };
   const item = matchingSettings().find((x) => x.id === id);
-  const header = `<div class="bar">${btn(id ? "directory" : "go:settings", id ? "All settings" : "Personal", "ArrowLeft", "border")}<label class="check"><input type="checkbox" role="switch" data-change="boardOnly" ${db.boardOnly ? "checked" : ""}>Board only</label></div>
- <input type="search" id="settings-search" aria-label="Find settings" placeholder="Find settings" value="${esc(q)}">`;
+  const header = `<input type="search" id="settings-search" aria-label="Find settings" placeholder="Find settings" value="${esc(q)}">${id ? `<div>${btn("directory", "All settings", "ArrowLeft", "border")}</div>` : ""}`;
   const detail = item
-    ? `<small>${esc(item.group)} · ${settingsAccess(id)}</small><h2>${["scheduler", "queue-monitors"].includes(id) ? "Recurring work" : esc(item.title)}</h2>${settingsDetail(item.id)}`
-    : '<p role="status">Section unavailable. Check Board only or ask your workspace owner about access.</p>';
+    ? `<h2>${esc(item.title)}</h2>${settingsAccess(id) === "View only" ? "<small>View only</small>" : ""}${settingsDetail(id, queue)}`
+    : '<p role="status">This section isn’t available here. Check Product mode in General, or ask your workspace owner about access.</p>';
   return `<div class="stack setting-index">${header}<div id="setting-results" class="${id ? "stack" : "setting-grid"}">${id ? detail : settingsResults(q)}</div></div>`;
 }
 document.addEventListener("input", ({ target }) => {
@@ -406,87 +293,65 @@ document.addEventListener("input", ({ target }) => {
   results.className = "setting-grid";
   results.innerHTML = settingsResults(q);
 });
-function settingsDetail(id) {
-  const tab = (i, name) =>
-    btn("settingsTab:" + i, name, "ArrowUpRight", "border");
-  const personal = tab(0, "Personal");
+function settingsDetail(id, queue) {
   switch (id) {
+    case "profile":
+      return profileSettings();
     case "general":
-      return (
-        personal + modeControls() + (db.boardOnly ? "" : agentPreference())
-      );
+      return modeControls();
     case "notifications":
-      return (
-        personal +
-        notificationPreferences() +
-        btn("go:inbox", "Inbox", "Inbox", "border")
-      );
+      return notificationPreferences() + `<div>${btn("go:inbox", "Inbox", "Inbox", "border")}</div>`;
     case "multi-user":
-      return (
-        peoplePage(true) +
-        tokenSettings() +
-        (tokenManager() || session.personal
-          ? ""
-          : "<p>Ask the workspace owner for permission to manage members.</p>")
-      );
-    case "security":
-      return `<h2>Troubleshooting</h2>${session.personal ? "" : btn("probe", "Check workspace", "Laptop", "border") + '<p id="probe-status" role="status"></p>'}<vk-diagnostics></vk-diagnostics>${accessSettings()}`;
+      return peoplePage() + tokenSettings();
+    case "access":
+      return accessSettings();
+    case "diagnostics":
+      return `${session.personal ? "" : btn("probe", "Check workspace", "Laptop", "border") + '<p id="probe-status" role="status"></p>'}<vk-diagnostics></vk-diagnostics>`;
     case "maintenance":
       return (
-        transferControls() +
         "<vk-storage-status></vk-storage-status>" +
         (session.personal ? "<vk-backup></vk-backup>" :
-          db.accounts[me].role === "owner" ? "<vk-backups></vk-backups>" :
+          db.accounts[me].role === "owner" ? "<vk-backups></vk-backups><vk-history></vk-history>" :
           "<p>Only the owner can check server backup and restore history.</p>") +
-        "<h3>Workspace data</h3><p>This copy includes tasks and your private conversations. Keep it private.</p>" +
-        btn("export", "Download my copy", "FileText", "border") +
+        "<h3>Workspace data</h3><p>" +
         (session.personal
-          ? "<p>This partial copy cannot restore a board. Use the personal backup above for recovery.</p>"
+          ? "Download my copy saves a partial export. Use Download personal backup above to restore your board later."
+          : "Download shared work and your private conversations as JSON.") +
+        " Store the file privately.</p>" +
+        `<div>${btn("export", "Download my copy", "FileText", "border")}</div>` +
+        (session.personal
+          ? ""
           : me !== 0
             ? "<p>Ask your workspace owner for a full backup or restore.</p>"
-            : `<p>For a complete backup, ask the host operator to run these commands from the application directory with the workspace data path configured. Restore into a new directory and verify it before switching.</p><code>node workspace.js backup ~/veritas-backup.json</code><code>node workspace.js verify ~/veritas-backup.json</code><code>node workspace.js restore ~/veritas-backup.json ~/veritas-recovered</code>`)
+            : `<p>For a complete backup, ask the host operator to run these commands from the application directory with the workspace data path configured. Restore into a new directory and verify it before switching.</p><code>node workspace.js backup ~/veritas-backup.json</code><code>node workspace.js verify ~/veritas-backup.json</code><code>node workspace.js restore ~/veritas-backup.json ~/veritas-recovered</code>`) +
+        transferControls()
       );
-    case "manage":
-      return (
-        btn("projects", "Projects", "Folder", "border") +
-        tab(1, "Task types") +
-        btn("go:library", "Library", "BookOpen", "border")
-      );
+    case "task-types":
+      return typeList();
     case "agents":
-      if (!localProviderOwner())
-        return "<p>Only the signed-in owner on the local host can check Pi or choose a provider.</p>";
-      return agentPreference() + "<vk-pi></vk-pi>" + tab(3, "Automation");
+      return agentPreference() + macProviders() + (localProviderOwner() ? "<vk-pi></vk-pi>" : "");
+    case "automation":
+      return automationSettings();
     case "board":
       return (
         boardDefaults() +
+        "<div>" +
         (firstActive() >= 0
-          ? btn(
-              "pr:" + firstActive(),
-              "Open board layout controls",
-              "ArrowUpRight",
-              "border",
-            )
-          : btn("projects", "Projects", "Folder", "border"))
+          ? btn("pr:" + firstActive(), "Open board layout controls", "ArrowUpRight", "border")
+          : btn("projects", "Projects", "Folder", "border")) +
+        "</div>"
       );
-    case "tasks":
-      return (
-        btn("directory:board", "Task editor settings", "", "border") +
-        "<p>Open a task to manage dependencies, subtasks and time tracking.</p>" +
-        btn("go:mine", "My work", "ArrowUpRight", "border")
-      );
-    case "data":
-      return (
-        "<p>Restore archived tasks within 30 days. Older tasks without a recorded deadline stay recoverable.</p>" +
-        tab(4, "Workspace data")
-      );
-    case "workspace-capabilities":
-      return btn("workspaces", "Switch workspace", "", "border");
     case "scheduler":
-    case "queue-monitors":
-      return recurringWork(id === "queue-monitors");
-    default:
-      return '<p class="muted">This feature is unavailable in this version.</p>';
+      return recurringWork(queue);
+    case "about":
+      return about(true);
   }
+}
+function profileSettings() {
+  return `<h3>Profile</h3>${profileControls()}<div class="bar sectionhead"><h3>Appearance</h3>${btn("theme", isDark(db) ? "Use light appearance" : "Use dark appearance", isDark(db) ? "Sun" : "Moon", "border")}</div><label class="check"><input type="checkbox" role="switch" data-change="systemTheme" ${db.systemTheme ? "checked" : ""}>Use system appearance</label>${highlightPicker()}<h3 class="sectionhead">Sidebar</h3><label class="check"><input type="checkbox" role="switch" data-change="showDemos" ${db.hideDemos ? "" : "checked"}>Show Demo Projects</label><label class="check"><input type="checkbox" role="switch" data-change="showHelp" ${db.hideHelp ? "" : "checked"}>Show Help</label><label class="check"><input type="checkbox" role="switch" data-change="notify" ${db.notify ? "checked" : ""}>Show unread count in the sidebar</label>`;
+}
+function automationSettings() {
+  return `<div class="bar"><h3>Workflows</h3><div class="wrap">${btn("libraryWorkflows:automation", "Library workflows", "BookOpen", "border")}${btn("automationEditor", "Preview a workflow", "ListChecks", "border")}</div></div>${session.engines.length ? "<vk-oversight></vk-oversight>" : ""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "You can use board tools in Chat. On a server, ask the administrator about agent access."}</p>`;
 }
 async function probeWorkspace() {
   const el = $("#probe-status");
@@ -520,51 +385,26 @@ function canChooseAgent() {
   return session.local && me === 0 && session.engines.length > 0;
 }
 function settingsAccess(id) {
-  if (
-    session.personal &&
-    ["multi-user", "security", "workspace-capabilities"].includes(id)
-  )
-    return "View only";
   switch (id) {
-    case "general":
-    case "board":
-    case "notifications":
-    case "security":
-      return "Can edit";
-    case "tasks":
-      return "Can edit";
-    case "manage":
+    case "task-types":
       return cannotEditBoard() ? "View only" : "Can edit";
     case "multi-user":
       return tokenManager() ? "Can edit" : "View only";
     case "maintenance":
-      return settingsTransfer.canWrite(db.accounts[me])
-        ? "Can edit personal settings"
-        : "View only";
-    case "workspace-capabilities":
-    case "data":
-      return "View only";
+      return settingsTransfer.canWrite(db.accounts[me]) ? "Can edit" : "View only";
     case "scheduler":
-    case "queue-monitors":
       return session.personal || tokenManager() ? "Can edit" : "View only";
     case "agents":
-      return canChooseAgent()
-        ? "Can edit"
-        : localProviderOwner()
-          ? "View only"
-          : "Unavailable";
+      return canChooseAgent() || macAgent() ? "Can edit" : "View only";
     default:
-      return "Unavailable";
+      return "Can edit";
   }
 }
 function visibleSetting(item) {
   if (item.id === "multi-user" && !tokenManager())
-    return { ...item, title: "Members", fields: ["Members"] };
-  if (item.id === "general" && (db.boardOnly || !canChooseAgent()))
-    return {
-      ...item,
-      fields: item.fields.filter((x) => x !== "Default agent"),
-    };
+    return { ...item, desc: "Members and what each role can do.", fields: ["Members"] };
+  if (item.id === "agents" && !canChooseAgent())
+    return { ...item, fields: item.fields.filter((x) => x !== "Default agent") };
   return item;
 }
 function agentPreference() {
@@ -573,20 +413,35 @@ function agentPreference() {
 }
 function tokenSettings() {
   if (!tokenManager()) return "";
-  return `<section class="stack sectionhead"><h2>API tokens</h2><p>Agents can read board totals for 30 days. Each token identifies one agent. Revoking a token ends access immediately.</p>
- <form data-form="issueToken" class="wrap"><input class="grow" required aria-label="Agent name" placeholder="Agent name" name="label" maxlength="60" autocomplete="off"><button class="border">Create token</button></form>
- ${session.agentTokens.map((t) => `<div class="wrap"><span class="grow">${esc(t.label)} · expires ${esc(new Date(t.expires).toLocaleDateString())}</span>${btn("revokeToken:" + t.id, "Revoke token", "", "border")}</div>`).join("")}</section>`;
+  return `<section class="stack sectionhead"><h2>API tokens</h2><p>A token lets one agent work under its own name. You stay responsible for what it does. Revoking a token ends access immediately.</p>
+ <form data-form="issueToken" class="wrap"><input class="grow" required aria-label="Agent name" placeholder="Agent name" name="label" maxlength="60" autocomplete="off">
+ <select name="project" aria-label="Agent access"><option value="">Board totals only</option>${db.projects.map((name, i) => activeProject(i) ? `<option value="${i}">Work in ${esc(name)}</option>` : "").join("")}</select>
+ <fieldset data-agent-scope class="wrap" style="border:0;padding:0;margin:0" hidden disabled><legend class="sr">What this agent can do</legend>${[["read", "Find and read tasks"], ["create", "Create tasks"], ["comment", "Comment"]].map(([value, label]) => `<label class="check"><input type="checkbox" name="permissions" value="${value}" checked>${label}</label>`).join("")}<select name="days" aria-label="Token lasts"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></fieldset><button class="border">Create token</button></form>
+ ${session.agentTokens.map((t) => `<div class="wrap"><span class="grow">${esc(t.label)} · ${t.permissions ? esc((db.projects[t.project] || "Project " + (t.project + 1)) + ": " + t.permissions.join(", ")) : "board totals"} · expires ${esc(new Date(t.expires).toLocaleDateString())}</span>${btn("revokeToken:" + t.id, "Revoke token", "", "border")}</div>`).join("")}
+ ${session.agents ? `<h2>Agents</h2><p>Each agent belongs to the person who created it. It stops when you remove it or when that person loses access. Its name stays on past work. Ask an agent for help from a task, under Properties.</p><p>New work can start your agent while <code>vk agent wake</code> runs on your computer. Workers must also be allowed in Board Chat, under Coding work.</p>${session.agents.map((a) => `<div class="wrap" data-agent="${a.id}"><span class="grow">${esc(a.name)}${a.handle ? ` <small>@${esc(a.handle)}</small>` : ""} · ${esc(db.people[a.owner])}<br><small>${a.projects.length ? "Works in " + esc(a.projects.map((p) => db.projects[p] || "Project " + (p + 1)).join(", ")) : "No active token"}${a.wake ? ` · ${wakeStatus(a.wake)}` : ""}</small></span>${a.owner === me || a.wake ? `<select data-wake="${a.id}" aria-label="Let new work start ${esc(a.name)}"><option value="0">Don’t start it</option>${[4, 12, 24].filter(() => a.owner === me).map((n) => `<option value="${n}" ${a.wake?.daily === n ? "selected" : ""}>Up to ${n} starts a day</option>`).join("")}${a.wake && (a.owner !== me || ![4, 12, 24].includes(a.wake.daily)) ? `<option value="${a.wake.daily}" selected>Up to ${a.wake.daily} starts a day</option>` : ""}</select>` : ""}${btn("removeAgent:" + a.id, "Remove agent", "", "danger")}</div>`).join("")}` : ""}</section>`;
 }
+function wakeStatus({ last }) {
+  if (!last) return "not started yet";
+  const how = { running: "running now", done: "finished", failed: "failed", timed_out: "ran out of time", stopped: "stopped" };
+  return `last start ${esc(new Date(last.at).toLocaleString())}, ${how[last.outcome]}`;
+}
+document.addEventListener("change", ({ target }) => {
+  if (target.matches?.("[data-wake]"))
+    return changeSetting("wakeAgent", target, { action: "wake", agent: target.dataset.wake, daily: +target.value });
+  if (!target.matches?.('[data-form="issueToken"] [name=project]')) return;
+  const scope = target.form.querySelector("[data-agent-scope]");
+  scope.hidden = scope.disabled = target.value === "";
+});
 async function changeSetting(action, control, values) {
   if (saving || queued) return toast("Wait for changes to save.");
   if (action === "defaultAgent" ? !canChooseAgent() : !tokenManager())
     return toast("Ask the workspace owner for access.");
-  const button = control.matches("button")
+  const button = control.matches("button,select")
     ? control
     : control.querySelector("button");
   button.disabled = true;
   try {
-    const result = await api(action, {
+    const result = await api(["removeAgent", "wakeAgent"].includes(action) ? "agents" : action, {
       ...values,
       revision: session.revision,
       version: session.version,
@@ -596,7 +451,7 @@ async function changeSetting(action, control, values) {
       const dialog = document.createElement("dialog");
       dialog.className = "sync-warning stack compare";
       dialog.setAttribute("aria-labelledby", "token-heading");
-      dialog.innerHTML = `<h2 id="token-heading">Save your agent token</h2><p>Copy it now. You won’t see it again.</p><code style="overflow-wrap:anywhere"></code><button class="primary">Done</button>`;
+      dialog.innerHTML = `<h2 id="token-heading">Save your agent token</h2><p>Copy it now. You won’t see it again. To connect an agent, save it in a private file and follow the agent guide.</p><code style="overflow-wrap:anywhere"></code><button class="primary">Done</button>`;
       dialog.querySelector("code").textContent = result.code;
       dialog.querySelector("button").onclick = () => dialog.close();
       dialog.onclose = () => {
@@ -614,8 +469,10 @@ async function changeSetting(action, control, values) {
     if (control.contains(document.activeElement)) document.activeElement.blur();
     await syncWorkspace();
     if (action === "defaultAgent") draftShelf.discard(control);
-    toast(action === "defaultAgent" ? "Default saved" : "Token revoked");
+    toast({ defaultAgent: "Default saved", removeAgent: "Agent removed", wakeAgent: "Saved" }[action] || "Token revoked");
   } catch (e) {
+    if (control.matches("select"))
+      control.value = [...control.options].find((o) => o.defaultSelected)?.value ?? "0";
     if (e.status === 409 && control.contains(document.activeElement)) {
       document.activeElement.blur();
       await syncWorkspace();
@@ -828,7 +685,7 @@ customElements.define(
     connectedCallback() {
       if (session.piReview) {
         this.innerHTML = `<section class="stack"><h3>Pi helper · Local review</h3>
-          <p>Open a task and choose Pi · ${esc(session.piReview)} in Chat. Review the message before sending it to the local model.</p>
+          <p>Open a task and choose Pi · ${esc(session.piReview)} in Ask AI. Review the message before sending it to the local model.</p>
           <p>Pi can read the configured checkout. Tools and checkout writes are disabled. To change models, update VERITAS_PI_REVIEW on the host and restart it.</p></section>`;
         return;
       }
@@ -941,7 +798,7 @@ const productModes = {
   advanced: [
     "Advanced / Operator",
     "Review connections and workspace health.",
-    "directory:security",
+    "directory:diagnostics",
     "Diagnostics",
   ],
   custom: ["Custom", "Keep your individual tool preferences."],
@@ -1236,18 +1093,21 @@ function profileControls() {
         <small>JPG, PNG or WebP · Up to 5 MB${session.personal ? "" : " · Visible to workspace members"}</small>
       </div>
     </div>
-  </div>
-  ${macAgent() ? `<h2 class="sectionhead">OpenAI</h2><div class="wrap">
+  </div>`;
+}
+// Connections kept by the Mac app for its personal board.
+function macProviders() {
+  return macAgent() ? `<h3 class="sectionhead">OpenAI</h3><div class="wrap">
     ${btn("cloudKey:configure", "Set or replace API key", "", "border")}
     ${btn("cloudKey:disconnect", "Disconnect and forget key")}
-    <small>Only used for OpenAI chat. Provider charges may apply.</small>
+    <small>Only used for OpenAI chat. Provider charges may apply. Not checked with a live account in 7.0.</small>
   </div>
-  <h2 class="sectionhead">Pi task reviews</h2>
+  <h3 class="sectionhead">Pi task reviews</h3>
   <div class="stack">
     <small>The optional veritas-pi action runs on your Mac. Pi can read its dedicated checkout. Tools and checkout writes are disabled.</small>
     <div>${btn("checkPersonalPi", "Check Pi", "", "border")}</div>
     <small role="status" id="pi-result">${personalPiModel ? "Available in task chat · " + esc(personalPiModel) : "Install the action, then check Pi to enable it for this session."}</small>
-  </div>` : ""}`;
+  </div>` : "";
 }
 function applyPhoto(value) {
   const draft = $('.profile-settings input[name="title"]').value;
@@ -1330,6 +1190,7 @@ customElements.define(
           await action();
         } catch (e) {
           note.textContent = e.message + " RESTORE-01 · " + recoveryTopic("RESTORE-01")[2];
+          note.insertAdjacentHTML("beforeend", " " + helpCodeLink("RESTORE-01"));
           restore.hidden = true;
         } finally {
           input.disabled = download.disabled = restore.disabled = false;
@@ -1343,8 +1204,9 @@ customElements.define(
           const name = "VERITAS-personal-" + file.created.slice(0, 10);
           if (file.blob) downloadBlob(file.blob, name + ".vkbackup");
           else downloadJSON(file, name + ".json", 0);
+          boardSafety.saved();
           note.textContent =
-            "Download requested. Select the saved file below to check it.";
+            "Download requested. Choose the saved file under Check a backup to verify it.";
         });
       input.onchange = () =>
         run(async () => {
@@ -1384,7 +1246,7 @@ customElements.define(
 
 customElements.define("vk-storage-status", class extends HTMLElement {
   connectedCallback() {
-    this.innerHTML = '<section class="stack"><h3>Storage and recovery</h3><p data-size></p><p data-copy></p><p data-restore></p></section>';
+    this.innerHTML = '<section class="stack"><h3>Storage and recovery</h3><div class="stack" data-safety></div><p data-size></p><p data-copy></p><p data-restore></p></section>';
     const size = this.querySelector("[data-size]");
     const report = (label, used, limit) => {
       const warning = used >= limit * 0.8;
@@ -1401,6 +1263,7 @@ customElements.define("vk-storage-status", class extends HTMLElement {
       report("Estimated save size", new Blob([JSON.stringify(data)]).size, session.saveBytes ?? 8388608);
       return;
     }
+    this.safety();
     this.key = "vk.checkedBackup." + session.workspace;
     this.checked();
     this.querySelector("[data-restore]").textContent = session.restoredAt
@@ -1415,6 +1278,31 @@ customElements.define("vk-storage-status", class extends HTMLElement {
       if (quota && Number.isFinite(usage)) report("Estimated site storage", usage, quota);
       else unknown();
     }).catch(unknown);
+  }
+  // Where the board is, whether the browser agreed to keep it, and the last copy.
+  async safety() {
+    const box = this.querySelector("[data-safety]");
+    const { saved } = boardSafety.read();
+    box.innerHTML = `<p>${boardSafety.place()}</p><p data-saved>${saved
+      ? "Last backup downloaded " + esc(new Date(saved).toLocaleString())
+      : "No backup downloaded from this device yet."}</p><p role="status" data-kept></p>`;
+    const kept = box.querySelector("[data-kept]");
+    if (boardSafety.inMacApp()) return kept.remove();
+    const state = await boardSafety.isProtected();
+    if (!kept.isConnected) return;
+    if (state) return (kept.textContent = "Storage protected. This browser won’t clear the board to free up space.");
+    kept.textContent = "Storage not protected. This browser may clear the board when space runs low. ";
+    if (!navigator.storage?.persist) return;
+    const ask = document.createElement("button");
+    ask.type = "button";
+    ask.className = "border";
+    ask.textContent = "Ask browser to protect it";
+    ask.onclick = async () => {
+      ask.disabled = true;
+      if (await boardSafety.protect()) return this.safety();
+      kept.textContent = "Your browser declined. You can keep working. Bookmark this board, and download a backup often.";
+    };
+    kept.append(ask);
   }
   checked(created) {
     try {

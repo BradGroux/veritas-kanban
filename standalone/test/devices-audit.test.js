@@ -9,6 +9,8 @@ for (const dark of [false, true])
     t.after(() => b.close());
     const p = await b.newPage({ colorScheme: dark ? 'dark' : 'light' });
     p.setDefaultTimeout(4000);
+    // Fail the first registration, before startup can cache a working copy.
+    await p.addInitScript(() => { navigator.serviceWorker.register = async () => ({}); });
     await p.goto(s.url + '/?personal');
     await p.waitForSelector('header');
     await synced(p);
@@ -19,7 +21,6 @@ for (const dark of [false, true])
       const result = [],
         text = () => document.querySelector('#toast').textContent;
       const row = db.tasks[0];
-      navigator.serviceWorker.register = async () => ({});
       await prepareOffline();
       result.push(offlineStatus.includes('Leave this tab open'));
       api = async () => {
