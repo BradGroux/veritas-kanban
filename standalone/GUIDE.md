@@ -181,6 +181,8 @@ The monthly budget counts dispatched runs from the first day of each UTC month. 
 To see what someone approved, open **Inbox → Activity → Decisions and evidence**. Choose the project, find the decision and select **View evidence**. This opens the revision the reviewer saw. If the task changed afterward, compare it with the current work in Results.
 
 - On the board, select **+** on a column to add tasks there. Type a title and press Enter, then type the next one. Press Escape to finish. **More details** opens the full form with your title. A title you haven’t added yet stays in this tab, including after a reload.
+- Your next step on a task is under its title: **Start**, **Complete** or **Send to review**, depending on its column and reviewer. A reviewer finds **Approve and complete**, **Request changes** and **See work product** there. If checks are unfinished or your role can’t move the task, it says so.
+- The checklist and work product come first. **Prepare a brief** and **Planning guide** follow them. Once a task has a brief, the brief moves above the checklist.
 - **My work → Assigned to me** lists your open tasks. On a personal board, new tasks are yours by default. On a team board, a new task is unassigned unless you choose **Assign to me** or add it from My work. If nothing is assigned to you, My work links to unassigned tasks.
 - **My work → Home** shows upcoming deadlines, blockers, reviews, recently opened items and recent completions. Configured agents appear when running, paused, waiting for approval or near budget.
 - To find a report, search for **billing** and choose **Reports · Time**, or search for **reasoning** and choose **Reports · Decisions**.

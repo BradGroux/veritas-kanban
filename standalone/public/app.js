@@ -240,7 +240,7 @@ function shortcut(action, label, icon, hide) {
   return `<div class="shortcut">${btn(action, label, icon)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
 }
 const sharedActions = new Set(
-  "quickAdd quickAddForm releaseAgent newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft cloneSop retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
+  "begin quickAdd quickAddForm releaseAgent newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft cloneSop retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
     " ",
   ),
 );
@@ -311,7 +311,7 @@ function render() {
   app.querySelector("main > header").after(draftShelf.notices);
   if (is && workflow.stop(t)) {
     for (const el of app.querySelectorAll(
-      '[data-change="s"],[data-change^="check:"],[data-a=step],[data-a^="editCheck:"],[data-a=timer],[data-a=approve],[data-a=revise],[data-a=review],[data-a=complete]',
+      '[data-change="s"],[data-change^="check:"],[data-a=step],[data-a^="editCheck:"],[data-a=timer],[data-a=approve],[data-a=revise],[data-a=review],[data-a=complete],[data-a=begin]',
     ))
       el.disabled = true;
   }
@@ -380,7 +380,7 @@ function guide(inHelp = false) {
   return `<ol class="steps">
     <li><b>Name a task.</b> Enter a title and choose Create task or Save to backlog.</li>
     <li><b>Choose who’s responsible.</b> Set the owner and due date when you create the task or later in Properties.</li>
-    <li><b>Finish the work.</b> Check off each item, then choose Complete. If someone needs to sign off, choose Send to review instead.</li>
+    <li><b>Finish the work.</b> Choose Start, check off each item, then choose Complete. If someone needs to sign off, choose Send to review instead. The next step is always under the title.</li>
   </ol>
   <div class="wrap">${btn("new", "Create a task", "Plus", "primary")}${inHelp ? "" : btn("demos", "Explore demo projects", "BookOpen", "border")}${btn("browseTemplates", "Browse templates", "ListChecks", "blue")}</div>
   <footer class="guide-brand">${aboutButton}</footer>`;
@@ -736,17 +736,17 @@ function detail() {
   const results = ` <section><div class="bar"><h2>Work product</h2>${btn("output", t.output ? "Edit" : "Add", t.output ? "Pencil" : "Plus", "blue")}</div>
  ${t.output ? `<div class="note" style="white-space:pre-wrap">${esc(t.output)}</div>${productPreview(t.output, t.versions?.length ?? 0)}` : ""}
  ${t.versions?.length ? `<div class="stack"><h3>Previous versions (${t.versions.length})</h3>${t.versions.map((v, i) => `<div class="note"><small>Version ${i + 1}</small><p>${esc(v)}</p>${productPreview(v, i)}${cannotEditBoard()||t.s===3?"":btn("oldOutput:"+i,"Restore as draft")}</div>`).join("")}</div>` : ""}
- ${t.decision ? `<div class="row">${I("ClipboardCheck")}${esc(t.decision)}</div>` : ""}
- <div class="wrap">${t.s === 3 ? btn("reopen", "Reopen task", "RotateCcw", "border") : t.s === 2 ? (!accessPolicy.assignedReviewer(t, me, db.accounts) ? `<span class="muted">${esc(assignments.eligible(db.accounts[t.reviewer], "reviewer") ? teamStatus(t) : "Assign an eligible reviewer")}</span>` : btn("approve", "Approve and complete", "Check", "primary") + btn("revise", "Request changes", "", "border")) : btn("review", "Send to review", "ArrowUpRight", "border") + (t.reviewer < 0 ? btn("complete", "Complete", "Check", "border") : "")}</div></section>
+ ${t.decision ? `<div class="row">${I("ClipboardCheck")}${esc(t.decision)}</div>` : ""}</section>
 `;
   const activity = ` <section><h2><button type="button" class="activity-history" data-a="fieldHistory" title="Compare earlier values" aria-label="Activity and field history">Activity</button></h2>${mentionControl()}${form("comment", inp("title", commentDrafts.get(t.id) || "", "Add a comment…", "required"), "Post")}${events(t.events, t)}${taskSection === "History" ? `<small class="task-metrics">${t.minutes} min recorded · ${t.events.length} ${t.events.length === 1 ? "update" : "updates"}</small>` : ""}</section>`;
   return `<div class="detail"><article><div class="stack"><div class="wrap">${tag(t)}${stage(t.s)}${stages[t.s]} ${t.bin ? btn("restore", t.bin === "backlog" ? "Plan" : "Restore", "RotateCcw", "border") : ""}${listNavigation()}</div>
  <button class="edit" data-a="edit" title="Edit title"><h1 tabindex="-1">${esc(t.title)}</h1></button>
  ${drawerSummary(t)}
+ ${nextActions(t)}
  <small data-editors role="status"></small>
  <button class="edit muted" data-a="edit:description">${esc(t.desc || "Add a description…")}</button></div>
  ${drawerNav()}
- ${plan ? briefActions(t) + goalPanel(t, false) + taskFamily(t) + checks + results + linkedTasks(t) + activity : taskSection === "Results" ? briefEditor.outcomePanel(db,t) + `<vk-attempts data-task="${t.id}"></vk-attempts>` + resultFiles(t) + results + '<div class="wrap">'+btn("demoPlan","Task recordings","Play","border")+'</div>' + verificationPanel(t) + `<vk-notes data-task="${t.id}"></vk-notes>` + decisionHistory(t) + (session.personal || db.accounts[me].role==="viewer" ? "" : `<vk-rounds data-task="${t.id}"></vk-rounds>`) + deliveries.panel(t) : taskSection === "History" ? `<vk-notes data-task="${t.id}" data-history></vk-notes>` + checkHistory(t) + activity : drawerPanel(t)}
+ ${plan ? (t.briefs?.length ? briefActions(t) : "") + goalPanel(t, false) + taskFamily(t) + checks + results + (t.briefs?.length ? "" : briefActions(t)) + linkedTasks(t) + activity : taskSection === "Results" ? briefEditor.outcomePanel(db,t) + `<vk-attempts data-task="${t.id}"></vk-attempts>` + resultFiles(t) + results + '<div class="wrap">'+btn("demoPlan","Task recordings","Play","border")+'</div>' + verificationPanel(t) + `<vk-notes data-task="${t.id}"></vk-notes>` + decisionHistory(t) + (session.personal || db.accounts[me].role==="viewer" ? "" : `<vk-rounds data-task="${t.id}"></vk-rounds>`) + deliveries.panel(t) : taskSection === "History" ? `<vk-notes data-task="${t.id}" data-history></vk-notes>` + checkHistory(t) + activity : drawerPanel(t)}
  </article>
  <div class="props ${props ? "expanded" : ""}"><h2 class="wide">Properties</h2><div class="fields">
  ${prop("Priority", select("priority",priorityNames,t.priority??2,"Priority"))}${prop("Status", select("s", stages, t.s, "Status"))}${prop("Owner", select("owner", db.people, t.owner, "Owner"))}${prop("Reviewer", select("reviewer", db.people, t.reviewer, "Reviewer"))}${agentControl(t)}${prop("Project", select("p", db.projects, t.p, "Project"))}${prop("Type", select("type", db.types, t.type, "Type"))}${prop("Due date", `<input aria-label="Due date" type="date" data-change="date" value="${esc(t.date)}">`)}
@@ -2711,10 +2711,15 @@ function action(str) {
       if (sessionBusy(t)) return preventActiveMove();
       moveWithUndo([t], a==="archive");
       return action("back");
+    case "begin":
     case "review":
     case "reopen":
-    case "complete":
-      return move(t, { review: 2, reopen: 1, complete: 3 }[a]);
+    case "complete": {
+      const moved = move(t, { begin: 1, review: 2, reopen: 1, complete: 3 }[a]);
+      // The button that was pressed is gone. Keep the keyboard beside the next one.
+      if (moved && page === "task") (app.querySelector(".next-actions button:enabled") || app.querySelector(".detail h1"))?.focus({ preventScroll: true });
+      return moved;
+    }
     case "approve":
     case "revise":
       if (a === "approve") {
