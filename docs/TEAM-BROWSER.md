@@ -10,15 +10,17 @@ A team uses its own server and accounts. A local owner needs a separate invitati
 
 ## Invite a person
 
-An owner or admin verifies the recipient and chooses **Settings → People → New invitation** on the enrolled team server. For a new account, reserve a unique username and select Member, Reviewer or Read-only. For an existing account, use the current username and role. Owners and admins cannot receive these invitations. Select **I verified this recipient** and choose **Create invitation**. Send the private address, username and single-use code directly to the recipient. The invitation expires after 24 hours. Replace a lost code or revoke an unused invitation. Never include codes in a support ticket.
+An owner or admin verifies the recipient and chooses **Settings → People → New invitation** on the enrolled team server. For a new account, reserve a unique username and select Member, Reviewer or Read-only. For an existing account, use the current username and role. Owners and admins cannot receive these invitations. Select **I verified this recipient** and choose **Create invitation**. Choose **Copy link** and send it directly to the recipient. The link opens the join page with the username and code filled in. Someone using the Mac app needs the hostname, username and **Copy code** instead.
+
+The page shows the address in the link. If it says the address only works on this computer, open VERITAS at the team’s private address and create the invitation there. A link works once and expires after 24 hours. Replace a lost link or revoke an unused invitation. The code is the part after `#`, which browsers don’t send to the server. Anyone holding the link can use it, so never include one in a support ticket.
 
 Before confirming verification, contact the recipient through a channel you already trust and confirm the username and role. For a new member, the invitation reserves the username. They choose a password during acceptance, before their first sign-in. For an existing member, confirm their current username and have them enter their current password when accepting. This keeps their identity and role. If you remove a member, their outstanding invitation cannot restore access.
 
 ## Accept with the operator
 
 1. Connect to the approved Tailscale network. Confirm the exact private hostname with the operator.
-2. On Mac use **File → Connect to Team** (⇧⌘K) and enter the hostname alone. In a browser open the supplied HTTPS URL. Check the host before entering anything.
-3. Choose **Join workspace**. Enter your display name, username and invitation code. For a new account, enter a password of at least 12 characters twice and save the recovery key offline. For an existing account, enter your current password twice. Your existing name and role stay the same. Sign in and verify the workspace name and role.
+2. On Mac use **File → Connect to Team** (⇧⌘K) and enter the hostname alone. In a browser, open the invitation link. Check the host before entering anything.
+3. In a browser, the username and code are filled in, so enter your display name. On Mac, choose **Join workspace** and enter all three. If the page says the invitation can’t be used, ask for a new link. For a new account, enter a password of at least 12 characters twice and save the recovery key offline. For an existing account, enter your current password twice. Your existing name and role stay the same. Sign in and verify the workspace name and role.
 4. Ask a teammate to create a test task. Confirm both clients show the same task and appropriate controls. A personal board stays separate.
 
 ## End a browser session

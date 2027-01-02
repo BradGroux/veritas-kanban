@@ -3598,6 +3598,8 @@ function openWorkspaceLink(event) {
   replaceAddress();
 }
 function followWorkspaceLink() {
+  if (takeInvite())
+    return show("You’re already signed in", "<p>This link invites someone to a workspace. To use it yourself, sign out and open it again.</p>" + btn("close", "Return to workspace", "", "border"));
   if (["#provider-connected", "#provider-error"].includes(location.hash)) {
     const connected = location.hash === "#provider-connected";
     history.replaceState(history.state, "", location.pathname + location.search);

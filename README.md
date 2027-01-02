@@ -170,9 +170,9 @@ Use **Library → SOPs** when a procedure needs a version history. Each task kee
 
 ## Invite a teammate
 
-On a [dedicated team server](docs/TEAM-BROWSER.md), an owner or admin opens **Settings → People → New invitation**. Verify the recipient directly. Enter their name and username. Choose **Member**, **Reviewer** or **Read-only**. For an existing account, choose its current role. Select **I verified this recipient**, choose **Create invitation** and share the address and single-use code privately. The code expires in 24 hours.
+On a [dedicated team server](docs/TEAM-BROWSER.md), an owner or admin opens **Settings → People → New invitation**. Verify the recipient directly. Enter their name and username. Choose **Member**, **Reviewer** or **Read-only**. For an existing account, choose its current role. Select **I verified this recipient**, choose **Create invitation**. Then choose **Copy link** and send it privately. The link works once and expires in 24 hours.
 
-Connect to the team’s Tailscale network. In a browser, open the private HTTPS address. On Mac, press **⇧⌘K** and enter just the hostname. Choose **Join workspace** and enter the username and invitation code. For a new account, set a password and store the recovery key offline. For an existing account, enter your current password. Sign in and check the workspace name before adding work.
+Connect to the team’s Tailscale network and open the invitation link in a browser. The join page already has your code. On Mac, press **⇧⌘K** and enter just the hostname, then choose **Join workspace** and enter the username and code. For a new account, set a password and store the recovery key offline. For an existing account, enter your current password. Sign in and check the workspace name before adding work.
 
 ### Review the actual draft
 

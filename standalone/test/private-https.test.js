@@ -191,6 +191,11 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   }
   const a = await login(credentials.username, 1440),
     b = await reconnect(await login("eli", 320), workspace);
+  // An invitation made at the private address works from other devices.
+  await a.evaluate(() => showInvitation("sample", "dana"));
+  assert.equal(await a.locator(".screen [name=link]").inputValue(), origin + "/#join=sample&user=dana");
+  assert.equal(await a.locator(".invite-warning").count(), 0);
+  await a.evaluate(() => action("close"));
   const sibling = "https://docs.test.ts.net";
 
   // Verify the proxy-facing login policy before the browser writes any work.
@@ -602,6 +607,11 @@ test("Owner reserves a read-only identity, recipient accepts before signing in",
     await a.selectOption(".screen [name=role]", "viewer");
     await a.selectOption(".screen [name=verified]", "yes");
     await a.press(".screen .primary", "Enter");
+    // The link names the private address and the reserved username.
+    const link = new URL(await a.locator(".screen [name=link]").inputValue());
+    assert.equal(link.origin, await a.evaluate(() => location.origin));
+    assert.equal(new URLSearchParams(link.hash.slice(1)).get("user"), name.toLowerCase());
+    assert.equal(await a.locator(".invite-warning").count(), 1, "This server is on loopback.");
     return readCode();
   }
   await invite("Lee");
@@ -609,7 +619,7 @@ test("Owner reserves a read-only identity, recipient accepts before signing in",
   await a.getByText("No pending invitations.").waitFor();
   assert.equal(await a.evaluate(() => db.invites.length), 0);
   const first = await invite("Dana");
-  await a.getByRole("button", { name: "Replace code" }).click();
+  await a.getByRole("button", { name: "Replace link" }).click();
   const code = await readCode();
   assert.ok(first !== code);
   await a.getByText(/Dana · @dana · Read-only/).waitFor();
