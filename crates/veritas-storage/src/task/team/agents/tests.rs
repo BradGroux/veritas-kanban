@@ -329,3 +329,182 @@ fn a_name_belongs_to_one_agent_and_a_token_ends_with_its_access() {
         Err(TaskError::Unauthenticated)
     );
 }
+
+impl Board {
+    fn join(&self, username: &str, role: &str) -> Result<Uuid, TaskError> {
+        let digest = Uuid::new_v4().to_string();
+        self.store.preview_admin(
+            self.owner,
+            "session",
+            3,
+            identity::Admin::Invite {
+                label: username.into(),
+                username: None,
+                role: None,
+                verified: false,
+                replace: None,
+                digest: digest.clone(),
+            },
+        )?;
+        let id = self
+            .store
+            .preview_join(identity::Join {
+                username: username.into(),
+                name: username.into(),
+                password_hash: "phc".into(),
+                recovery_hash: "recovery".into(),
+                invitation_hash: digest,
+                existing_password_hash: None,
+                session_hash: Some(username.into()),
+                now: 3,
+                hard_expires: 1_000_000,
+            })?
+            .actor
+            .id;
+        if role != "member" {
+            self.role(id, role);
+        }
+        Ok(id)
+    }
+    fn role(&self, id: Uuid, role: &str) {
+        self.store
+            .preview_admin(
+                self.owner,
+                "session",
+                3,
+                identity::Admin::SetRole {
+                    id,
+                    role: role.into(),
+                    previous: None,
+                },
+            )
+            .unwrap();
+    }
+    fn issue_as(&self, person: Uuid, session: &str, name: &str) -> Result<(), TaskError> {
+        self.store.change_agent_token(
+            person,
+            session,
+            3,
+            self.state().revision,
+            TokenChange::Issue {
+                label: name,
+                digest: name,
+                scope: Some(ALL),
+            },
+        )
+    }
+    fn agents(&self) -> Vec<Value> {
+        self.store.agents(3).unwrap()
+    }
+    fn remove(&self, name: &str) -> Result<(), TaskError> {
+        let agent = self
+            .agents()
+            .into_iter()
+            .find(|agent| agent["name"] == name)
+            .map_or(json!("missing"), |agent| agent["id"].clone());
+        self.store.manage_agents(
+            self.owner,
+            "session",
+            3,
+            &json!({"action":"remove","agent":agent}),
+        )
+    }
+}
+
+#[test]
+fn an_agent_stops_with_its_owners_access_and_keeps_its_name_on_past_work() {
+    let board = Board::new();
+    let robin = board.join("robin", "admin").unwrap();
+    board.issue_as(robin, "robin", "Launch Helper").unwrap();
+    let list = json!({"action":"list"});
+    let task = board.create("Launch Helper", "Draft");
+    let agents = board.agents();
+    assert_eq!(agents[0]["handle"], "launch-helper");
+    assert_eq!(agents[0]["owner"], 1);
+    assert_eq!(agents[0]["projects"], json!([0]));
+
+    // Losing admin access ends the token for good, even if it comes back.
+    board.role(robin, "member");
+    board.role(robin, "admin");
+    assert_eq!(
+        board.ask("Launch Helper", list.clone()),
+        Err(TaskError::Unauthenticated)
+    );
+    assert_eq!(board.agents()[0]["projects"], json!([]));
+    board.issue_as(robin, "robin", "Launch Helper").unwrap();
+    assert_eq!(board.agents()[0]["id"], agents[0]["id"]);
+    board
+        .store
+        .preview_admin(
+            board.owner,
+            "session",
+            3,
+            identity::Admin::Remove {
+                id: robin,
+                previous: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        board.ask("Launch Helper", list),
+        Err(TaskError::Unauthenticated)
+    );
+    let history = board
+        .store
+        .preview_history(board.owner, task, None)
+        .unwrap();
+    assert_eq!(history.rows[0]["agent"], "Launch Helper");
+    assert_eq!(history.rows[0]["actor"], robin.to_string());
+}
+
+#[test]
+fn removing_an_agent_ends_its_tokens_and_holds_its_name() {
+    let board = Board::new();
+    let robin = board.join("robin", "admin").unwrap();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    let id = board.agents()[0]["id"].clone();
+    assert!(matches!(
+        board.join("atlas", "member"),
+        Err(TaskError::InvalidInput(_))
+    ));
+    assert!(board.issue("At las!", "near", ALL).is_ok());
+    assert!(board.issue("at-las", "nearer", ALL).is_err());
+    assert!(board.issue("Robin!", "person", ALL).is_err());
+    board.remove("Atlas").unwrap();
+    assert!(matches!(board.remove("Atlas"), Err(TaskError::Missing(_))));
+    assert_eq!(
+        board.ask("atlas", json!({"action":"access"})),
+        Err(TaskError::Unauthenticated)
+    );
+    assert!(board.issue_as(robin, "robin", "ATLAS").is_err());
+    board.issue("Atlas", "again", ALL).unwrap();
+    assert!(board.agents().iter().any(|agent| agent["id"] == id));
+}
+
+#[test]
+fn an_agent_cannot_decide_a_review() {
+    let board = Board::new();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    let task = board.create("atlas", "Draft");
+    let before = board.state().shared.unwrap();
+    board
+        .ask(
+            "atlas",
+            json!({"action":"comment","request":Uuid::new_v4(),"task":task,"body":"Approved"}),
+        )
+        .unwrap();
+    for action in ["approve", "complete", "edit", "review", "save"] {
+        assert!(
+            board
+                .ask("atlas", json!({"action":action,"task":task}))
+                .is_err()
+        );
+    }
+    let state = board.state();
+    let after = state.shared.unwrap();
+    assert_eq!(after["tasks"], before["tasks"]);
+    assert_eq!(after["tasks"][0]["owner"], -1);
+    assert_eq!(after["tasks"][0]["reviewer"], -1);
+    // Review seats come from accounts, and an agent isn't one.
+    assert!(state.accounts.iter().all(|person| person.name != "Atlas"));
+}

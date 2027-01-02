@@ -297,4 +297,8 @@ These choices apply to the planned 7.0 work. Record revisions here with the affe
 | Let an agent create without sending a board revision (#2644) | Require the current revision, as people's edits do | Adding a task can't overwrite anything. Requiring a revision would only make an agent retry on a busy board. |
 | Keep requests from one agent apart from its owner's and other agents' (#2644) | Share one list of request IDs per person | Two agents could pick the same ID and block each other. |
 | Show an agent's comment to its owner as unread (#2644) | Treat it as the owner's own comment | The owner is responsible for the agent and didn't write the comment. |
+| Keep agents out of the owner and reviewer fields (#2645) | Give each agent an account or a board slot | Review rules and quorum count accounts. An agent without one can't approve work by any path. |
+| End an agent's tokens when its owner loses admin access, even if that returns (#2645) | Pause them until access returns | A later promotion shouldn't restart an agent nobody remembers. |
+| Hold a removed agent's name for its owner (#2645) | Free the name for anyone | History shows names. A second agent with the same name would look like the first one. |
+| Show one list of agents to everyone on the board (#2645) | Show it to admins only | Members need to see who to mention and who is responsible. Tokens stay visible to owners and admins. |
 | Cap a page of comments at about 40,000 characters (#2644) | Limit by count only | Twenty long comments would fill an agent's working context. |

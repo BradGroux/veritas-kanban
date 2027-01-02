@@ -6,6 +6,7 @@
     recover: "Recovered account",
     issueToken: "Issued agent token",
     revokeToken: "Revoked agent token",
+    removeAgent: "Removed agent",
     invite: "Created invitation",
     resetMember: "Reset member access",
     operatorReset: "Reset owner access",

@@ -36,6 +36,7 @@ OWNER = {
 ADMIN = {
     "/api/audit", "/api/invite", "/api/revoke", "/api/issueToken",
     "/api/revokeToken", "/api/chat/workspace-models", "/api/recurring",
+    "/api/agents",
 }
 SCOPED = {
     "/api/agent/cancel", "/api/agent/controls", "/api/agent/launch",
@@ -66,7 +67,7 @@ PROVIDER = {
 PERSONAL_ASSETS = {"optional-asset", "native-personal-asset"}
 PUBLIC = PERSONAL_ASSETS | {"asset", "generated-worker", "redirect", "http-fallback", "retired"}
 # Native additions have no Node entry, so their session check is named here.
-NATIVE_SESSIONS = {"/api/native/jobs", "/api/native/coding", "/api/retention"}
+NATIVE_SESSIONS = {"/api/native/jobs", "/api/native/coding", "/api/retention", "/api/agents"}
 SESSION_AUTH = {"browser-session", "origin-only", "session-or-local-reader"}
 GRANTS = {
     "local-caller": "caller-grant", "local-worker": "worker-grant",
@@ -119,7 +120,7 @@ ROLE_OPERATIONS = ROLE_WRITES | {
     "/api/revoke-browser", "/api/save-inbox", "/api/transfer-settings",
     "/api/recurring", "/api/reviews",
 }
-ROLE_DENIALS = ROLE_WRITES | {"/api/audit", "/api/retention", "/api/connections/owner", "/api/connections/reader", "/api/recurring"}
+ROLE_DENIALS = ROLE_WRITES | {"/api/audit", "/api/retention", "/api/agents", "/api/connections/owner", "/api/connections/reader", "/api/recurring"}
 SCOPED_OPERATIONS = {"/api/browsers", "/api/revoke-browser", "/api/transfer-settings"}
 EDIT_DENIALS = {"/api/tasks", "/api/assignments", "/api/links", "/api/room"}
 REVOKED_READS = {"/api/state", "/api/operations", "/api/changes", "/api/connections/capabilities"}
@@ -149,6 +150,8 @@ def javascript_fixture(case):
     }:
         return "jobs.mjs"
     if route == "POST /api/agent/tasks" and (actor == "agent-token" or scene == "wrong-credential-class"):
+        return "agent-tasks.mjs"
+    if route == "POST /api/agents" and scene == "valid":
         return "agent-tasks.mjs"
     if route == "WS /live/{workspace}":
         if scene in {"restart-reconnect", "old-cursor-after-restore"}:

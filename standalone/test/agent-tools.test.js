@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { writeFile, chmod } from "node:fs/promises";
+import { writeFile, chmod, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { joinAsEli, launch, signup, start, synced, watchPage } from "./support.js";
 
@@ -122,6 +122,18 @@ test("An agent token works in one project under its own name", { skip: !native }
   assert.equal(totals.code, 1);
   assert.match(totals.problem, /sign_in_required/);
 
+  // Only people save, complete, approve or reply in a review.
+  const secret = (await readFile(atlas, "utf8")).trim();
+  for (const route of ["save", "workspace", "reviews", "room", "state", "agents"]) {
+    const reply = await fetch(host.url + "/api/" + route, {
+      method: route === "state" ? "GET" : "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + secret },
+      ...(route === "state" ? {} : { body: JSON.stringify({ action: "approve", task }) }),
+    });
+    const body = await reply.json();
+    assert.ok(route === "state" ? !body.tasks && !body.shared : reply.status >= 400, route + " " + reply.status);
+  }
+
   // A readable token file is refused, and other routes ignore the token.
   await chmod(atlas, 0o644);
   assert.match((await converse(host, atlas, [])).problem, /private file/);
@@ -149,6 +161,17 @@ test("An agent token works in one project under its own name", { skip: !native }
   await page.locator('[data-form="issueToken"] ~ .wrap', { hasText: "Atlas" })
     .getByRole("button", { name: "Revoke token" }).click();
   await page.getByText("Atlas · Launch").waitFor({ state: "detached" });
+  const row = page.locator("[data-agent]", { hasText: "Atlas" });
+  await row.getByText("No active token").waitFor();
+  assert.match(await row.innerText(), /@atlas · Sam Lee/);
   assert.match((await converse(host, atlas, [])).problem, /expired or revoked/);
   assert.equal((await page.evaluate(() => api("activity", {}))).rows[0].agent, "Atlas");
+
+  // Removing an agent ends every token it has.
+  const last = page.locator("[data-agent]", { hasText: "Reader" });
+  if (process.env.AGENT_SHOT) await page.locator("[data-agent]").first().locator("..").screenshot({ path: process.env.AGENT_SHOT + "-list.png" });
+  await last.getByRole("button", { name: "Remove agent" }).click();
+  await last.waitFor({ state: "detached" });
+  await page.getByText("Reader · Private").waitFor({ state: "detached" });
+  assert.match((await converse(host, reader, [])).problem, /expired or revoked/);
 });

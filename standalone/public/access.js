@@ -47,7 +47,7 @@ export function policyFor(board, slot, action, t) {
       ? allow("A valid token can read aggregate board counts.")
       : deny("The totals endpoint requires an active agent token.");
   if (actor.role === "agent")
-    return deny("Agent tokens open board totals and agent tasks only.");
+    return deny("Agents find, create and comment on tasks. Only people review, approve and complete work.");
   if (["invite", "role", "issueToken"].includes(action)) {
     const rule =
       action === "role"

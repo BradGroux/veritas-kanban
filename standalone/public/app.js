@@ -1997,6 +1997,12 @@ function action(str) {
         $('[data-a="revokeToken:' + CSS.escape(b) + '"]'),
         { id: b },
       );
+    case "removeAgent":
+      return changeSetting(
+        a,
+        $('[data-a="removeAgent:' + CSS.escape(b) + '"]'),
+        { action: "remove", agent: b },
+      );
     case "moreTools":
       return show(
         "More",

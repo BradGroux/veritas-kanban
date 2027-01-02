@@ -115,6 +115,7 @@
       ["POST /api/agent/tasks", "agent-token", "malformed-json", "'agent-token|malformed-json'"],
       ["POST /api/agent/tasks", "agent-token", "wrong-mime", "'agent-token|wrong-mime'"],
       ["POST /api/agent/tasks", "owner", "wrong-credential-class", "'owner|wrong-credential-class'"],
+      ["POST /api/agents", "owner,admin", "valid", "remove(await admin(), 'Compass')"],
       ["POST /api/agent/tasks", "agent-token", "method-get", "agent-token|method-"],
       ["POST /api/agent/tasks", "agent-token", "method-head", "agent-token|method-"],
       ["POST /api/agent/tasks", "agent-token", "method-options", "agent-token|method-"]

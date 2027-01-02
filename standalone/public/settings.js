@@ -577,7 +577,8 @@ function tokenSettings() {
  <form data-form="issueToken" class="wrap"><input class="grow" required aria-label="Agent name" placeholder="Agent name" name="label" maxlength="60" autocomplete="off">
  <select name="project" aria-label="Agent access"><option value="">Board totals only</option>${db.projects.map((name, i) => activeProject(i) ? `<option value="${i}">Work in ${esc(name)}</option>` : "").join("")}</select>
  <fieldset data-agent-scope class="wrap" style="border:0;padding:0;margin:0" hidden disabled><legend class="sr">What this agent can do</legend>${[["read", "Find and read tasks"], ["create", "Create tasks"], ["comment", "Comment"]].map(([value, label]) => `<label class="check"><input type="checkbox" name="permissions" value="${value}" checked>${label}</label>`).join("")}<select name="days" aria-label="Token lasts"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></fieldset><button class="border">Create token</button></form>
- ${session.agentTokens.map((t) => `<div class="wrap"><span class="grow">${esc(t.label)} · ${t.permissions ? esc((db.projects[t.project] || "Project " + (t.project + 1)) + ": " + t.permissions.join(", ")) : "board totals"} · expires ${esc(new Date(t.expires).toLocaleDateString())}</span>${btn("revokeToken:" + t.id, "Revoke token", "", "border")}</div>`).join("")}</section>`;
+ ${session.agentTokens.map((t) => `<div class="wrap"><span class="grow">${esc(t.label)} · ${t.permissions ? esc((db.projects[t.project] || "Project " + (t.project + 1)) + ": " + t.permissions.join(", ")) : "board totals"} · expires ${esc(new Date(t.expires).toLocaleDateString())}</span>${btn("revokeToken:" + t.id, "Revoke token", "", "border")}</div>`).join("")}
+ ${session.agents ? `<h2>Agents</h2><p>Each agent belongs to the person who created it. It stops when you remove it or when that person loses access. Its name stays on past work.</p>${session.agents.map((a) => `<div class="wrap" data-agent="${a.id}"><span class="grow">${esc(a.name)}${a.handle ? ` <small>@${esc(a.handle)}</small>` : ""} · ${esc(db.people[a.owner])}<br><small>${a.projects.length ? "Works in " + esc(a.projects.map((p) => db.projects[p] || "Project " + (p + 1)).join(", ")) : "No active token"}</small></span>${btn("removeAgent:" + a.id, "Remove agent", "", "danger")}</div>`).join("")}` : ""}</section>`;
 }
 document.addEventListener("change", ({ target }) => {
   if (!target.matches?.('[data-form="issueToken"] [name=project]')) return;
@@ -593,7 +594,7 @@ async function changeSetting(action, control, values) {
     : control.querySelector("button");
   button.disabled = true;
   try {
-    const result = await api(action, {
+    const result = await api(action === "removeAgent" ? "agents" : action, {
       ...values,
       revision: session.revision,
       version: session.version,
@@ -621,7 +622,7 @@ async function changeSetting(action, control, values) {
     if (control.contains(document.activeElement)) document.activeElement.blur();
     await syncWorkspace();
     if (action === "defaultAgent") draftShelf.discard(control);
-    toast(action === "defaultAgent" ? "Default saved" : "Token revoked");
+    toast({ defaultAgent: "Default saved", removeAgent: "Agent removed" }[action] || "Token revoked");
   } catch (e) {
     if (e.status === 409 && control.contains(document.activeElement)) {
       document.activeElement.blur();

@@ -132,6 +132,21 @@ pub(super) async fn revoke(
     Ok(Json(json!({})))
 }
 
+/// Manage the agents people are responsible for.
+pub(super) async fn agents(
+    State(preview): State<Preview>,
+    headers: HeaderMap,
+    body: Input,
+) -> Reply {
+    let workspace = validate_request(&preview, &headers).await?;
+    let data = input(body, workspace, preview.save_limit)?;
+    let (actor, hash) = authorize(&preview, &headers, workspace).await?;
+    let store = preview.store.clone();
+    database(move || store.manage_agents(actor.id, &hash, now(), &data)).await?;
+    preview.commits.send_replace(());
+    Ok(Json(json!({})))
+}
+
 /// The digest of a well-formed bearer token.
 fn bearer(headers: &HeaderMap) -> Option<String> {
     headers

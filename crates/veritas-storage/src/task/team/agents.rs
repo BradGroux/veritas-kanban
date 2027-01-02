@@ -99,6 +99,20 @@ pub(in crate::task) fn principal(
     })
 }
 
+fn check_people(db: &Connection, name: &str) -> Result<(), TaskError> {
+    let handle = roster::handle(name);
+    if identity::accounts(db)?.iter().any(|person| {
+        person.name.to_lowercase() == name.to_lowercase()
+            || person.username.to_lowercase() == name.to_lowercase()
+            || handle.as_ref() == Some(&person.username)
+    }) {
+        return Err(TaskError::InvalidInput(
+            "A person uses this name. Choose a different one for the agent.",
+        ));
+    }
+    Ok(())
+}
+
 /// Keep one agent per name. A renewed token continues the same agent.
 pub(super) fn register(
     tx: &rusqlite::Transaction<'_>,
@@ -117,29 +131,33 @@ pub(super) fn register(
     {
         return Err(TaskError::InvalidInput("Choose an active project."));
     }
+    // Names stay with their history, so nobody else can take a removed one.
     let existing = tx
         .query_row(
-            "SELECT id,owner FROM agents WHERE name=?1 COLLATE NOCASE AND removed IS NULL",
+            "SELECT id,owner FROM agents WHERE name=?1 COLLATE NOCASE ORDER BY removed IS NOT NULL",
             [name],
             |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
         )
         .optional()?;
     if let Some((id, holder)) = existing {
-        return if holder == owner.id.to_string() {
-            Ok(id)
-        } else {
-            Err(TaskError::InvalidInput(
+        if holder != owner.id.to_string() {
+            return Err(TaskError::InvalidInput(
                 "Another person's agent uses this name. Choose a different one.",
-            ))
-        };
+            ));
+        }
+        check_people(tx, name)?;
+        tx.execute("UPDATE agents SET removed=NULL WHERE id=?1", [&id])?;
+        return Ok(id);
     }
-    if identity::accounts(tx)?.iter().any(|person| {
-        person.name.to_lowercase() == name.to_lowercase()
-            || person.username.to_lowercase() == name.to_lowercase()
-    }) {
-        return Err(TaskError::InvalidInput(
-            "A person uses this name. Choose a different one for the agent.",
-        ));
+    check_people(tx, name)?;
+    let handle = roster::handle(name);
+    let mut names = tx.prepare("SELECT name FROM agents")?;
+    for other in names.query_map([], |r| r.get::<_, String>(0))? {
+        if handle.is_some() && roster::handle(&other?) == handle {
+            return Err(TaskError::InvalidInput(
+                "Another agent's name is too similar. Choose a different one.",
+            ));
+        }
     }
     let id = Uuid::new_v4().to_string();
     tx.execute(
