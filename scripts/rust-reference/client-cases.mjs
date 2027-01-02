@@ -15,7 +15,7 @@ const esc = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nativeStorageCases = new Map([
   ['standalone/test/activity.test.js', new Set([
     'Origin filters use trusted journal metadata rather than display names or task input',
-    'Squad Chat keyboard search, ordered journal, channels and task access',
+    'Agent events keyboard search, ordered journal, channels and task access',
   ])],
   ['standalone/test/admission.test.js', new Set([
     'Home agent polling preserves the idle deadline while owner actions renew it',

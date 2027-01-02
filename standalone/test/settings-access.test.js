@@ -39,7 +39,7 @@ async function shot(page, file) {
   await page.screenshot({ path: join(dir, file + ".png"), fullPage: true });
 }
 test("Settings permissions across five roles, an agent, active demotion and stale writes", async (t) => {
-  const host = await start({ VERITAS_MODEL_URL: "http://127.0.0.1:1/" });
+  const host = await start({ VERITAS_MODEL_URL: "http://127.0.0.1:1/", VERITAS_MODEL_NAME: "fixture", VERITAS_NATIVE_LOOPBACK_CHAT: "1" });
   t.after(() => host.close());
   const browser = await launch();
   t.after(() => browser.close());
@@ -139,7 +139,7 @@ test("Settings permissions across five roles, an agent, active demotion and stal
     if (role === "viewer") {
       const legacy = await user.request.get(host.url + "/api/config");
       assert.equal(legacy.status(), 403);
-      assert.deepEqual(Object.keys(await legacy.json()), ["error"]);
+      assert.deepEqual(Object.keys(await legacy.json()), process.env.VERITAS_TEST_NATIVE ? ["error", "code", "retryable"] : ["error"]);
       await user.goto(host.url + "/#settings/general");
       await user.selectOption("[data-change=productMode]", "advanced");
       await synced(user);
