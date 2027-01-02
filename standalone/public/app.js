@@ -873,7 +873,7 @@ function mine() {
   return (
     tabs(
       [count("For me", groups.reduce((n, [, rows]) => n + rows.length, 0)), count("Review requests", reviews.length), "Completed", "Overview", "Drafts"],
-      btn("myReports", "Reports", "ChartColumn", "border"),
+      btn("myReports", "My trends", "ChartColumn", "border"),
     ) +
     [
       () => groups.length ? `<div class="stack">${groups.map(section).join("")}</div>` : emptyMine(),

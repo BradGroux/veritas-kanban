@@ -446,7 +446,7 @@ Use the arrow keys to move through results, Enter to run one selection and Escap
 
 ## Task notifications
 
-In a shared workspace, use Mention in task Activity or type @username in a comment or linked task chat. The header bell and Inbox show the same mentions, reviews and updates. Open an alert from the bell and use Back to return to your previous task and section. Use the checkmark to mark an alert read or the curved arrow to mark it unread. Retry a failed save from the warning. Each task has one alert showing the latest reason, without a message excerpt. Your own edits do not alert you.
+In a shared workspace, use Mention in task Activity or type @username in a comment or linked task chat. **Inbox** in the sidebar shows mentions, reviews and updates with an unread count. On a phone or narrow window, the bell at the top shows the same count. Open an alert from either and use Back to return to your previous task and section. Use the checkmark to mark an alert read or the curved arrow to mark it unread. Retry a failed save from the warning. Each task has one alert showing the latest reason, without a message excerpt. Your own edits do not alert you.
 
 Use task Overview to manage watchers or mute that task for yourself. Settings → Notifications controls delivery for mentions, assignments and updates. Hiding the sidebar count leaves delivery unchanged.
 
@@ -508,7 +508,7 @@ In a signed-in workspace, choose My work → Overview → Team handoff. The prev
 
 Expand a task to see its brief and link. Copy handoff checks the latest saved work again. If anything in the summary has changed, review the refreshed preview before copying. **Open team chat** opens the workspace conversation without sending or pasting the summary.
 
-Select **My work → Overview → Reports** for your trends. Existing server links to `/reports` and `/reports/` open that same view after sign-in. Use `/reports?personal` for the local browser board.
+Select **My work → My trends** for your trends. Existing server links to `/reports` and `/reports/` open that same view after sign-in. Use `/reports?personal` for the local browser board.
 
 Select My work → Overview for overdue tasks, blockers, reviews, the next seven days, pins and current work across active projects. Matching tasks appear at most once. Overview can omit To do tasks without a date, pin, blocker or plan. Recent changes uses the same journal as Inbox → Activity and shows the latest five matching changes from its first page. The last visit, startup choice and last project are saved on this device per account and workspace. Select First project, My work or Overview under Open on this device to change the default. The project Dashboard remains available. Assigned agents indicate responsibility only. Outside Board only mode, a local owner with a configured text provider can see running agents.
 

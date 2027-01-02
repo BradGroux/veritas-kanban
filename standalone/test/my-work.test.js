@@ -121,7 +121,7 @@ test("My work groups everything waiting for one person", async (t) => {
   ]);
   const tabs = page.locator(".tabs");
   assert.deepEqual((await tabs.getByRole("button").allInnerTexts()).map((x) => x.replace(/\s+/g, " ")),
-    ["For me 8", "Review requests 1", "Completed", "Overview", "Drafts", "Reports"]);
+    ["For me 8", "Review requests 1", "Completed", "Overview", "Drafts", "My trends"]);
   if (process.env.MINE_SHOT)
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
