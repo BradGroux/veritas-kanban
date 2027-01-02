@@ -123,6 +123,7 @@ const names = {
   chat: "Chat",
   library: "Library",
   reports: "Reports",
+  help: "Help",
   settings: "Settings",
   project: "Projects",
 };
@@ -232,8 +233,8 @@ app.addEventListener("keydown", (event) => {
     event.stopPropagation();
   }
 });
-function shortcut(action, label, icon, hide) {
-  return `<div class="shortcut">${btn(action, label, icon)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
+function shortcut(action, label, icon, hide, cls = "") {
+  return `<div class="shortcut">${btn(action, label, icon, cls)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
 }
 const sharedActions = new Set(
   "subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop copyDraft retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
@@ -297,13 +298,13 @@ function render() {
  ${db.archived?.length ? nav("archive", "Archive") : ""}
  <div class="grow"></div>
  ${db.hideDemos ? "" : shortcut("demos", "Demo Projects", "BookOpen", "hideDemos")}
- ${db.hideHelp ? "" : shortcut("support", "Help", "HelpCircle", "hideHelp")}
+ ${db.hideHelp ? "" : shortcut("support", "Help", "HelpCircle", "hideHelp", page === "help" ? "active" : "")}
  ${nav("settings", "Settings2")}
  <div class="profile row">${av(me)}<div class="grow switch-workspace" role="button" tabindex="0" title="Switch workspace" aria-label="Switch workspace · ${esc(db.people[me])} ${esc(workspaceLabel)}" data-a="workspaces"><b>${esc(db.people[me])}</b> <small>${esc(workspaceLabel)}</small></div>${ib("theme", "Switch appearance", isDark(db) ? "Sun" : "Moon")}</div></aside>
  ${is && !screens.length ? drawerContext() : ""}<main class="${is && !screens.length ? "task-drawer" : ""}"><header class="${page === "project" && !db.tasks.length && db.projects.length === 1 ? "welcome" : ""}"><span class="mobile">${ib("menu", "Navigation", "Menu")}</span><button type="button" class="mobile mobile-brand" data-about aria-label="About VERITAS from Digital Meld">${brand}</button>
  ${is ? `<button type="button" class="back" data-a="back" aria-label="Back to ${esc(backLabel)}">${I("ArrowLeft")}<span class="wide">${esc(backLabel)}</span></button>` + I("ChevronRight") + '<span class="muted">VK-' + id + "</span>" : `<h1 class="crumb">${projectTitle(title)}</h1>`}
   <span class="grow"></span>${inboxButton()}${chatButton()}${is ? '<span class="mobile">' + ib("props", "Properties", "SlidersHorizontal") + "</span>" + ib("more", "Task actions", "Ellipsis") : p < 0 ? btn("project", "New project", "Plus", "primary") : btn("new", "New task", "Plus", "primary")}</header>
- <div class="content ${page === "settings" ? "preferences" : ""}">${{ archive: projectArchive, project: board, task: detail, mine: mine, inbox: inbox, library: library, reports: reports, settings: settings }[page]()}</div></main>`;
+ <div class="content ${page === "settings" ? "preferences" : ""}">${{ archive: projectArchive, project: board, task: detail, mine: mine, inbox: inbox, library: library, reports: reports, help: helpPage, settings: settings }[page]()}</div></main>`;
   app.querySelector("main > header").after(draftShelf.notices);
   if (is && workflow.stop(t)) {
     for (const el of app.querySelectorAll(
@@ -396,22 +397,135 @@ function shortcuts() {
       "",
     )}</dl><p>Tab to a card, list row or open task title first. Press Enter to save a rename or Escape to cancel. If your keyboard or browser reserves a shortcut, choose a project in the sidebar or open a task and use its title, Status or Complete button.</p>`;
 }
+let helpQuery = "",
+  helpTargetCode = "";
 function helpPage() {
+  const jumps = [
+    ["help-common", "Common tasks"],
+    ["help-troubleshooting", "Troubleshooting"],
+    ["help-shortcuts", "Shortcuts"],
+    ["help-setup", "Setup & recovery"],
+    ["help-reports", "Reports"],
+    ["help-library", "Library"],
+    ["help-demos", "Demo projects"],
+  ];
+  const commonTasks = [
+    [
+      "Search or jump anywhere",
+      "Press ⌘ K / Ctrl K to find tasks, projects, settings, or commands from any page.",
+    ],
+    [
+      "Work offline on a personal board",
+      "Your personal board saves in this browser or Mac app and reopens without a server. Back it up in Settings → System.",
+    ],
+    [
+      "Reuse templates and SOPs",
+      "Open Library to start recurring tasks from a template or copy an ordered procedure into a new task.",
+    ],
+    [
+      "Troubleshoot an error code",
+      "Search for a support code above, or jump straight to Troubleshooting below.",
+    ],
+  ];
   return `<div class="help-page">
+    <div class="help-toolbar">
+      <div class="help-search-row">
+        <label class="help-search-field grow">${I("Search")}<input type="search" id="help-search" name="helpQuery" value="${esc(helpQuery)}" aria-label="Search help" placeholder="Search help topics, shortcuts, or support codes (e.g. SETUP-01)…" autocomplete="off"></label>
+        <small id="help-status" class="muted" role="status"></small>
+      </div>
+      <nav class="help-jumps wrap" aria-label="Help sections">${jumps.map(([target, label]) => `<button type="button" class="border" data-a="helpJump:${target}">${label}</button>`).join("")}</nav>
+    </div>
+    <div id="help-empty" class="empty" hidden>No help topics match your search. <button type="button" class="border" data-a="clearHelpSearch">Clear search</button></div>
     <div>
-      <section><h2>Getting started</h2>${guide(true)}</section>
-      ${offlineHelp()}
-      <section><h2>Demo projects</h2><div class="demo-options">${demoOptions()}</div></section>
+      <section id="help-common" data-help-section="common"><h2>Common tasks</h2>${guide(true)}
+        <dl class="reports-guide help-tasks">${commonTasks.map(([title, desc]) => `<div data-help-item><dt>${title}</dt><dd>${desc}</dd></div>`).join("")}</dl>
+      </section>
+      <section id="help-demos" data-help-section="demos"><h2>Demo projects</h2><div class="demo-options">${demoOptions()}</div></section>
     </div>
     <div>
-      <section><h2>Reading reports</h2><p>Dashboard shows the share of board tasks marked Done for the selected owner. Backlog and archived tasks are excluded.</p>
-        <dl class="reports-guide">${reportNames.map((name, i) => `<div><dt>${name}</dt><dd>${reportNotes[i]}</dd></div>`).join("")}</dl>
+      <section id="help-reports" data-help-section="reports"><h2>Reading reports</h2><p>Dashboard shows the share of board tasks marked Done for the selected owner. Backlog and archived tasks are excluded.</p>
+        <dl class="reports-guide">${reportNames.map((name, i) => `<div data-help-item><dt>${name}</dt><dd>${reportNotes[i]}</dd></div>`).join("")}</dl>
         ${btn("go:reports", "Open reports", "ChartColumn", "border")}
       </section>
-      <section><h2>Library</h2><p>Use a template to fill in a recurring task. Start a standard operating procedure (SOP) to copy its purpose and ordered steps into a new task.</p>${btn("go:library", "Open Library", "BookOpen", "border")}</section>
-      <section><h2>Keyboard shortcuts</h2>${shortcuts()}</section>
+      <section id="help-library" data-help-section="library"><h2>Library</h2><p>Use a template to fill in a recurring task. Start a standard operating procedure (SOP) to copy its purpose and ordered steps into a new task.</p>${btn("go:library", "Open Library", "BookOpen", "border")}</section>
+      <section id="help-shortcuts" data-help-section="shortcuts"><h2>Keyboard shortcuts</h2>${shortcuts()}</section>
+      ${offlineHelp(helpTargetCode)}
     </div>
   </div>`;
+}
+function filterHelp(query = helpQuery) {
+  helpQuery = query;
+  const root = app.querySelector(".help-page");
+  if (!root) return;
+  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let visibleSections = 0;
+  let visibleMatches = 0;
+  for (const section of root.querySelectorAll("section[data-help-section]")) {
+    const items = section.querySelectorAll(
+      "[data-help-code], [data-help-item], .keys > div, .demo-options > *",
+    );
+    if (!words.length) {
+      section.hidden = false;
+      for (const item of items) item.hidden = false;
+      visibleSections++;
+      continue;
+    }
+    const sectionText = section.textContent.toLowerCase();
+    const sectionMatches = words.every((w) => sectionText.includes(w));
+    if (!sectionMatches) {
+      section.hidden = true;
+      continue;
+    }
+    section.hidden = false;
+    visibleSections++;
+    let itemHits = 0;
+    const headingText = (
+      section.querySelector("h2")?.textContent || ""
+    ).toLowerCase();
+    const headingMatches = words.every((w) => headingText.includes(w));
+    for (const item of items) {
+      const hit =
+        headingMatches ||
+        words.every((w) => item.textContent.toLowerCase().includes(w));
+      item.hidden = !hit;
+      if (hit) {
+        itemHits++;
+        if (item.matches("details[data-help-code]")) item.open = true;
+      }
+    }
+    if (items.length && !itemHits) {
+      for (const item of items) item.hidden = false;
+      visibleMatches++;
+    } else {
+      visibleMatches += itemHits || 1;
+    }
+  }
+  const emptyEl = root.querySelector("#help-empty");
+  if (emptyEl) emptyEl.hidden = visibleSections > 0;
+  const status = root.querySelector("#help-status");
+  if (status)
+    status.textContent = words.length
+      ? visibleSections
+        ? `${visibleMatches} ${visibleMatches === 1 ? "match" : "matches"} in ${visibleSections} ${visibleSections === 1 ? "section" : "sections"}`
+        : "No matching help topics"
+      : "";
+}
+function openHelp(code = "") {
+  screens.length = 0;
+  helpTargetCode = Object.hasOwn(offlineFixes, code) ? code : "";
+  if (helpTargetCode) helpQuery = "";
+  go("help");
+  if (helpQuery) filterHelp(helpQuery);
+  if (helpTargetCode) {
+    const entry = app.querySelector(
+      `details[data-help-code="${helpTargetCode}"]`,
+    );
+    if (entry) {
+      entry.open = true;
+      entry.scrollIntoView({ block: "nearest" });
+      entry.querySelector("summary")?.focus();
+    }
+  }
 }
 function projectArchive() {
   return (
@@ -1065,7 +1179,7 @@ function settings() {
         "Access",
       ],
       "",
-      db.boardOnly ? [0, 1, 2, 7, 4, 5, 6] : [0, 1, 2, 7, 3, 4, 5, 6],
+      db.boardOnly ? [0, 1, 2, 7, 4, 6] : [0, 1, 2, 7, 3, 4, 6],
     ) +
     [
       `<div class="stack"><div class="bar"><h2>Profile</h2>${btn("directory", "Find settings", "Search", "border")}</div>${profileControls()}<div class="bar sectionhead"><h2>Appearance</h2>${btn("theme", isDark(db) ? "Use light appearance" : "Use dark appearance", isDark(db) ? "Sun" : "Moon", "border")}</div><label class="check"><input type="checkbox" role="switch" data-change="systemTheme" ${db.systemTheme ? "checked" : ""}>Use system appearance</label>${highlightPicker()}<h2 class="sectionhead">Sidebar</h2><label class="check"><input type="checkbox" role="switch" data-change="showDemos" ${db.hideDemos ? "" : "checked"}>Show Demo Projects</label><label class="check"><input type="checkbox" role="switch" data-change="showHelp" ${db.hideHelp ? "" : "checked"}>Show Help</label><label class="check"><input type="checkbox" role="switch" data-change="notify" ${db.notify ? "checked" : ""}>Show unread count in the sidebar</label></div>`,
@@ -1614,6 +1728,7 @@ function go(k, tab = 0, ownerFilter = 0, fromLink = false) {
   if (chatOpen) minimizeChat();
   if (view === 8 && page === "settings" && !(k === "settings" && tab === 8))
     leaveSettings();
+  if (k === "settings" && tab === 5) return openHelp();
   if (k === "project" && tab === 5) {
     go("project");
     return openChat();
@@ -1626,6 +1741,7 @@ function go(k, tab = 0, ownerFilter = 0, fromLink = false) {
   filter = ownerFilter;
   selected = [];
   render();
+  if (page === "help" && helpQuery) filterHelp(helpQuery);
   scrollTo(0, 0);
 }
 function openTask(n) {
@@ -2060,7 +2176,34 @@ function action(str) {
       );
       return search();
     case "support":
-      return go("settings", 5);
+      return openHelp();
+    case "helpCode":
+      return openHelp(b);
+    case "helpJump": {
+      if (helpQuery) {
+        const input = $("#help-search");
+        if (input) input.value = "";
+        filterHelp("");
+      }
+      const section = app.querySelector("#" + b);
+      if (section) {
+        section.scrollIntoView({ block: "start" });
+        const target = section.querySelector("summary, h2, button, input");
+        if (target) {
+          if (!target.hasAttribute("tabindex") && target.tagName === "H2")
+            target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+        }
+      }
+      return;
+    }
+    case "clearHelpSearch": {
+      const input = $("#help-search");
+      if (input) input.value = "";
+      filterHelp("");
+      input?.focus();
+      return;
+    }
     case "guide":
       return show("Getting started", guide());
     case "about":
@@ -3293,6 +3436,13 @@ function openWorkspaceLink() {
     "#legacy/scoring": "Scoring",
     "#legacy/policies": "Policies",
   };
+  if (/^#help(?:\/([A-Z]+-\d+))?$/.test(location.hash)) {
+    const code = location.hash.split("/")[1] || "";
+    if (screens.length || document.querySelector("dialog[open]"))
+      return toast("Finish your edit before opening a workspace link.");
+    history.replaceState(history.state, "", location.pathname + location.search);
+    return openHelp(code);
+  }
   const destination = destinations[location.hash];
   if (!destination) return openTaskLink();
   if (screens.length || document.querySelector("dialog[open]"))
@@ -3342,4 +3492,7 @@ document.addEventListener('change',event=>{
   codingSelection.code=undefined;
   document.querySelector('#coding-progress + details[data-fix-code]')?.remove();
   document.querySelector('#coding-progress').textContent='Check setup for your new selection.';
+});
+document.addEventListener("input", (event) => {
+  if (event.target.id === "help-search") filterHelp(event.target.value);
 });

@@ -28,11 +28,12 @@
       <form class="wrap"><label class="field grow">Resume after cursor<input name="cursor" maxlength="160" autocomplete="off" spellcheck="false" placeholder="Paste a saved position"></label>
       <button class="border">Apply cursor</button></form>
       <div class="wrap"><button type="button" class="border" data-copy>Copy position</button><button type="button" class="border" data-reset>Read from beginning</button><button type="button" class="border" data-retry>Retry connection</button></div>
-      <p class="muted" data-connection hidden></p><p class="muted" data-note></p>
+      <p class="muted" data-connection hidden></p><p data-connection-help hidden>${helpCodeLink("SYNC-01")}</p><p class="muted" data-note></p>
       <section class="stack"><h3>Support report</h3>
       <label class="field">Problem<select data-symptom><option value="">General connection check</option>
         ${Object.entries(offlineFixes).map(([code,[label]])=>`<option value="${code}">${label} · ${code}</option>`).join("")}</select></label>
       <p data-fix hidden></p>
+      <p data-fix-link hidden></p>
       <div><button type="button" class="border" data-preview>Preview report</button></div>
       <div data-report hidden>
         <pre></pre>
@@ -45,6 +46,7 @@
       const preview = this.querySelector("[data-report]");
       const choice = this.querySelector("[data-symptom]");
       const fix = this.querySelector("[data-fix]");
+      const fixLink = this.querySelector("[data-fix-link]");
       const discard = this.discard = () => {
         preview.hidden = true;
         preview.querySelector("pre").textContent = "";
@@ -55,6 +57,9 @@
         const topic = choice.value && recoveryTopic(choice.value);
         fix.textContent = topic ? topic[2] : "";
         fix.hidden = !topic;
+        const link = choice.value ? helpCodeLink(choice.value) : "";
+        fixLink.innerHTML = link;
+        fixLink.hidden = !link;
       };
       this.querySelector("[data-discard]").onclick = () => {
         discard();
@@ -172,6 +177,8 @@
           !!document.querySelector(".refresh-notice"));
       const connection = this.querySelector("[data-connection]");
       connection.hidden = session.personal;
+      const connectionHelp = this.querySelector("[data-connection-help]");
+      if (connectionHelp) connectionHelp.hidden = !offline;
       const last = s.lastVerified ? new Date(s.lastVerified).toLocaleString() : "Not checked this session";
       connection.textContent = session.personal ? "" : (session.team?.name || location.host) + " · Last verified connection · " + last + (offline ? " · SYNC-01 · " + recoveryTopic("SYNC-01")[2] : "");
       const status =

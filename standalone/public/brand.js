@@ -43,15 +43,21 @@ function recoveryTopic(code) {
   return Object.hasOwn(offlineFixes,code) ? offlineFixes[code] :
     ["Recovery help unavailable", "unknown", "Keep your current work and backup. Check Help in the latest compatible version before trying again."];
 }
-function offlineHelp() {
-  return `<section><h2>Setup and recovery</h2><p>${clientBuild()} · Guide ${clientVersion}</p>
+function helpCodeLink(code, label = `View ${code} in Troubleshooting`) {
+  if (!Object.hasOwn(offlineFixes, code)) return "";
+  return `<button type="button" class="help-code-link" data-a="helpCode:${code}" data-help-link="${code}">${label}</button>`;
+}
+function offlineHelp(openCode = "") {
+  return `<section id="help-setup" data-help-section="setup"><h2>Setup and recovery</h2><p>${clientBuild()} · Guide ${clientVersion}</p>
     <ol>
       <li><b>Choose a board.</b> A personal board stays in this browser or Mac app. For shared work, connect to your team’s server over Tailscale. Verify the address and workspace name before signing in.</li>
       <li><b>Create a task.</b> Give it a title and save it. Check that it appears on your board. You can stop here.</li>
       <li><b>Optional Mac coding setup.</b> On a personal task, open Run. Choose the agent and test, then Check setup. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation.</li>
     </ol>
-    <p>Disconnecting leaves the server copy in place. Revoking a browser ends its access. Before deleting data, verify the workspace and restore a backup in a separate location.</p>
-    ${Object.entries(offlineFixes).map(([code,[label,,help]])=>`<details><summary>${label} · ${code}</summary><p>${help}</p></details>`).join("")}</section>`;
+    <p>Disconnecting leaves the server copy in place. Revoking a browser ends its access. Before deleting data, verify the workspace and restore a backup in a separate location.</p></section>
+    <section id="help-troubleshooting" data-help-section="troubleshooting"><h2>Troubleshooting</h2>
+    <p class="muted">Match a support code from an error message to see what is safe and what to check next.</p>
+    ${Object.entries(offlineFixes).map(([code,[label,,help]])=>`<details id="help-code-${code}" data-help-code="${code}"${openCode===code?" open class=\"help-target\"":""}><summary>${label} · ${code}</summary><p>${help}</p></details>`).join("")}</section>`;
 }
 function about(showHistory = false) {
   return `<div class="about">
