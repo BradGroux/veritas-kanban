@@ -1240,7 +1240,7 @@ function profileControls() {
   ${macAgent() ? `<h2 class="sectionhead">OpenAI</h2><div class="wrap">
     ${btn("cloudKey:configure", "Set or replace API key", "", "border")}
     ${btn("cloudKey:disconnect", "Disconnect and forget key")}
-    <small>Only used for OpenAI chat. Provider charges may apply.</small>
+    <small>Only used for OpenAI chat. Provider charges may apply. Not checked with a live account in 7.0.</small>
   </div>
   <h2 class="sectionhead">Pi task reviews</h2>
   <div class="stack">

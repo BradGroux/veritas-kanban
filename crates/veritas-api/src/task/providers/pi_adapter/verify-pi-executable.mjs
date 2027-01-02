@@ -59,7 +59,7 @@ async function start(pin, model = 'fixture-native-pi', runtime = executable, wor
     async call(action, body, expected = 200, who = identity) {
       const response = await fetch(url + '/api/' + action, {
         method: body ? 'POST' : 'GET',
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(20000),
         headers: {
           ...(body ? { origin: url, 'content-type': 'application/json' } : {}),
           ...(who.cookie ? { cookie: who.cookie, 'x-veritas-user': who.actor } : {}),

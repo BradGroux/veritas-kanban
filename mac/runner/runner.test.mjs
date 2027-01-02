@@ -450,3 +450,21 @@ test('Grok reports exhausted usage without exposing the raw response', async (t)
     message: 'Provider usage balance exhausted. Check your Grok plan before retrying.',
   });
 });
+test('cancel stops an agent the client started in another process group', { skip: process.platform === 'win32' }, async (t) => {
+  const { run, controller } = sample(t);
+  let agent;
+  const started = Date.now();
+  await assert.rejects(run(async ({ run, cwd }) => {
+    const client = `const child = require('node:child_process').spawn(process.execPath,
+      ['-e', 'setTimeout(() => {}, 20000)'], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] });
+      require('node:fs').writeFileSync('agent.pid', String(child.pid)); setTimeout(() => {}, 20000);`;
+    const working = run(process.execPath, ['-e', client]);
+    working.catch(() => {});
+    const file = join(cwd, 'agent.pid');
+    while (!agent) agent = Number(await readFile(file, 'utf8').catch(() => '')) || undefined;
+    controller.abort();
+    await working;
+  }));
+  assert.ok(Date.now() - started < 10000);
+  assert.throws(() => process.kill(agent, 0), { code: 'ESRCH' });
+});

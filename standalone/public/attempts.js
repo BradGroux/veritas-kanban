@@ -394,6 +394,8 @@ const codingProfiles = {
   'hermes-cli': 'Hermes',
   openclaw: 'OpenClaw',
 };
+// These clients have no live check for 7.0. Keep this in step with docs/v7/PROVIDERS.md.
+const uncheckedProfiles = ['buzz-agent'];
 function codingStorage() {
   const encoded=db.tasks.flatMap(row=>row.sources||[]).reduce((sum,file)=>sum+file.bytes.length,0);
   return Math.max(0,Math.floor((2796204-encoded)/4)*3);
@@ -489,7 +491,7 @@ function codingControls(t, blocked) {
     )
       .map(
         ([key, label]) =>
-          `<option value="${key}" ${selected?.profile === key ? 'selected' : ''}>${label}</option>`
+          `<option value="${key}" ${selected?.profile === key ? 'selected' : ''}>${label}${uncheckedProfiles.includes(key) ? ' · not checked live in 7.0' : ''}</option>`
       )
       .join('')}</select></label>
     <vk-agent-comparison></vk-agent-comparison>

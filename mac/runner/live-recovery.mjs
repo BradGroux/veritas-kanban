@@ -99,7 +99,8 @@ async function check(profile) {
   checks.timeout = await attempt(profile, AbortSignal.timeout(WORKING));
   checks.signedOut = await signedOut(profile);
   checks.reconnect = await attempt(profile, AbortSignal.timeout(LIMIT));
-  const passed = checks.request.result === 'patch' && checks.reconnect.result === 'patch' &&
+  const prompt = ['cancel', 'timeout'].every((name) => checks[name].seconds < 30);
+  const passed = prompt && checks.request.result === 'patch' && checks.reconnect.result === 'patch' &&
     ['cancel', 'timeout', 'signedOut'].every((name) => checks[name].result === 'stopped') &&
     Object.values(checks).every((item) => item.leftRunning === 0);
   return { profile, passed, checks };

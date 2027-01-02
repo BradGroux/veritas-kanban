@@ -42,6 +42,32 @@ On the Mac Personal Board, finish or cancel the active coding assignment before 
 
 Server chat uses a separate queue. Keep the request and its launch ticket together. In the same owner session, run `vk api agent/status --stdin` with a JSON object containing the original `requestId` and `threadId`. Compare the returned `queueId` and `attemptId` with the ticket. A queued request can resume waiting. A running request interrupted by restart needs review before you submit a new one. Choosing the `acp` mode in a server request does not start a Mac coding assignment.
 
+## Live checks for 7.0
+
+Checked January 1, 2027 on an Apple silicon Mac with the 7.0 source, using signed-in accounts and disposable repositories. Each coding client completed a request, a cancel, a four-second time limit, a run with no sign-in and a second request. The original files stayed unchanged and no client process was left running. The signed Mac apps have their own check before release.
+
+| Provider | Version | Result |
+| --- | --- | --- |
+| Codex CLI, Codex SDK, Codex app-server | Codex 0.180.0 | Passed |
+| Claude Code | 2.1.357 | Passed |
+| Pi (ChatGPT) | 1.12.0 | Passed |
+| GitHub Copilot | 1.0.109 | Passed |
+| Grok Build | 1.0.122 | Passed |
+| Google Antigravity | 1.6.7 | Passed |
+| Buzz Desktop | Bundled Goose with Codex | Passed |
+| Hermes | Source build through Copilot | Passed with a wrapper that lets Copilot write only the assigned file |
+| OpenClaw | 2026.9.4 with its Codex plugin | Passed with `openai/gpt-5.6-luna`. The default setup found no model. [Set up Codex](#openclaw-with-codex) first |
+| Custom ACP | A wrapper around Goose | Passed. Check your own client |
+| Pi local review on the server | 1.12.0 standalone build | Passed, including reopening a running request |
+| Rex status viewer | 1.1.0-preview.5 | Passed, including reconnecting after Rex restarts |
+| Buzz Agent CLI | None | **Not checked live in 7.0.** It needs an API key |
+| My OpenAI, My Gemini API, and OpenAI on the Mac | None | **Not checked live in 7.0.** Each needs an API key |
+| My Gemini with Google sign-in | None | **Not checked live in 7.0.** It needs a Google Cloud project |
+
+No account reached its usage limit during these checks, so a real quota refusal was not seen. The app marks the unchecked providers where you choose or connect them.
+
+To repeat the checks, run `node mac/runner/live-recovery.mjs` with one or more client IDs. This uses your accounts. For the server, run `node scripts/rust-reference/live-pi.mjs` or `node scripts/rust-reference/live-rex.mjs` with the paths to `vk` and the provider’s executable.
+
 ## Build 15 verification
 
 [Signed Mac results](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8131013265) for `dc521e29` used temporary copies of the matching action. If you already use VERITAS, update the action separately. Updating the app leaves your installed script in place.
@@ -259,7 +285,7 @@ Team sessions cannot use the local owner’s Pi process. Keep shared execution d
 
 ## Pi installation check
 
-The native preview can run a reviewed, pinned Pi executable on a local Mac for task review. Follow the [native setup and limits](../../crates/veritas-api/src/task/providers/README.md#local-pi-executable). This path needs a compatible standalone Mac binary. Only the isolated test peer has passed the native checks so far. Keep the installed client until you have verified your version and model.
+The native preview can run a reviewed, pinned Pi executable on a local Mac for task review. Follow the [native setup and limits](../../crates/veritas-api/src/task/providers/README.md#local-pi-executable). This path needs the standalone Mac build from Pi’s releases. Keep `package.json` beside the executable, because Pi reads its version from that file. Homebrew and npm installations are scripts and do not qualify. Pi 1.12.0 passed the [7.0 live checks](#live-checks-for-70).
 
 For a native review in a pinned worktree, open **Review Pi reply export** under the completed reply in the original owner session. Read the exact text and choose **Save reviewed reply** within one minute. Cancel leaves the checkout untouched. After a reload, open Chat from the task header to return to the existing conversation. **Ask in chat** starts a new one. The host saves `VERITAS-review.txt` once and never replaces an existing file. A changed checkout, lost access or a host restart can make the export unavailable. Scratch reviews have no export. Saving a reply does not change task status or give Pi write access.
 
