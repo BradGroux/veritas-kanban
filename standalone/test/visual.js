@@ -13,7 +13,7 @@ const server = await start({ NODE_OPTIONS: '--require=./test/visual-clock.cjs', 
 const records = JSON.parse(readFileSync(new URL('./visual-records.json', import.meta.url)));
 const routes = {
   project: ['Board', 'List', 'Backlog', 'Archive', 'Dashboard'],
-  settings: ['Personal', 'Task types', 'People', 'Automation', 'System', 'Help', 'About', 'Access'],
+  settings: ['Personal', 'Task types', 'People', 'Automation', 'System', 'About', 'Access'],
   reports: ['Overview', 'Decisions', 'Time'],
   mine: ['For me', 'Review requests', 'Completed'],
   library: ['Tasks', 'SOPs', 'Actions'],

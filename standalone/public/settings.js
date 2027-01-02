@@ -1336,6 +1336,7 @@ customElements.define(
           await action();
         } catch (e) {
           note.textContent = e.message + " RESTORE-01 · " + recoveryTopic("RESTORE-01")[2];
+          note.insertAdjacentHTML("beforeend", " " + helpCodeLink("RESTORE-01"));
           restore.hidden = true;
         } finally {
           input.disabled = download.disabled = restore.disabled = false;

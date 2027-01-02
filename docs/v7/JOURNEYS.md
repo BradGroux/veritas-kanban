@@ -290,7 +290,7 @@ Disconnecting leaves the server copy in place. Revoking a browser ends its acces
 
 ### Look up a recovery code
 
-Open **Help → Setup and recovery** for the guide bundled with your version. If you’re helping someone else, ask for the code and what they were doing. Keep passwords, tokens and repository paths private.
+Open **Help → Troubleshooting** for the codes, or search Help for the code. An error that shows a code links to its entry. The guide is bundled with your version and works offline. If you’re helping someone else, ask for the code and what they were doing. Keep passwords, tokens and repository paths private.
 
 | Code | Topic | What to do |
 | --- | --- | --- |

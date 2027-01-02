@@ -53,7 +53,7 @@ for (const personal of [false, true]) {
     await go("go:library", "#library");
     await go("go:reports", "#reports/overview");
     await go("go:settings", "#preferences");
-    await go("settingsTab:5", "#preferences/help");
+    await go("settingsTab:5", "#help");
     await go("directory", "#settings");
     await go("go:inbox", "#inbox");
     for (const [address, screen] of visited.slice(0, -1).reverse()) {
@@ -112,7 +112,8 @@ for (const personal of [false, true]) {
       ["#inbox/activity", "inbox 2"],
       ["#library/sops", "library 1"],
       ["#reports/time", "reports 2"],
-      ["#preferences/help", "settings 5"],
+      ["#help", "help 0"],
+      ["#help/SYNC-01", "help 0"],
       ["#settings/general", "settings 8"],
       ["#task/VK-9?tab=history", "task"],
     ]) {
