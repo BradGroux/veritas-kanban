@@ -306,4 +306,8 @@ These choices apply to the planned 7.0 work. Record revisions here with the affe
 | Keep one inbox item per task and reason (#2645) | Keep every event | The agent reads the task anyway. Repeated mentions shouldn't fill its context. |
 | Track on the server which comments an agent has seen (#2645) | Ask the agent to send the last comment ID it read | An agent can't get it wrong or skip it. If the refusal is lost on the way back, a repeat posts the comment. |
 | Return newer comments once, then accept the reply (#2645) | Refuse until the agent is up to date | On a busy task an agent might never get to answer. |
+| Keep the wake command on the owner's computer (#2645) | Save the command in Settings | Someone who takes over the server or an admin account still can't choose what runs on a member's computer. |
+| Let only an agent's owner turn on starting, and any admin turn it off (#2645) | Let any admin do both | It uses the owner's computer and model account. Stopping should never wait for one person. |
+| Connect the launcher with the agent's token (#2645) | Enroll a separate worker | One credential ends everything when it is revoked. The pause switch and job limit still apply. |
+| Start once for each batch and leave the inbox alone (#2645) | Repeat until the agent clears its inbox | An agent that fails would otherwise use up its daily limit on the same item. |
 | Cap a page of comments at about 40,000 characters (#2644) | Limit by count only | Twenty long comments would fill an agent's working context. |

@@ -15,6 +15,7 @@ Verification is in progress. The [release tracker](https://github.com/BradGroux/
 - [Give an agent its own token](docs/v7/AGENT-TOOLS.md) so Claude Code, Codex or another MCP client can find, create and comment on tasks in one project.
 - [Ask an agent for help](docs/v7/AGENT-TOOLS.md#ask-an-agent-for-help) from a task or by mentioning it. Its inbox says which tasks need it and why.
 - Show an agent the comments it missed before it replies to a task.
+- [Start your agent when work arrives](docs/v7/AGENT-TOOLS.md#start-your-agent-when-work-arrives) with a command that stays on your computer.
 - [See and remove agents](docs/v7/AGENT-IDENTITY.md) in Settings. An agent stops when its owner loses access, and it can't approve work.
 - On Mac, choose Claude Code or Pi (ChatGPT) for coding assignments. [Update the user action](docs/v7/PROVIDERS.md#updating-and-checking-the-installed-action) if you installed it with an earlier build.
 - Use ChatGPT via Codex for task chat with a ChatGPT login. OpenAI API billing remains a separate choice.

@@ -7,6 +7,7 @@
     issueToken: "Issued agent token",
     revokeToken: "Revoked agent token",
     removeAgent: "Removed agent",
+    wakeAgent: "Changed when new work starts an agent",
     invite: "Created invitation",
     resetMember: "Reset member access",
     operatorReset: "Reset owner access",

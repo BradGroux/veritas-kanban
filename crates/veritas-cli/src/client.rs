@@ -1,6 +1,7 @@
 //! Native client for the same HTTP and stdio contracts as standalone/vk.js.
 mod mcp;
 mod transport;
+mod wake;
 mod worker;
 use serde_json::{Value, json};
 use std::{
@@ -279,6 +280,7 @@ fn run(args: &[&str]) -> Result<()> {
                 .request("workflow/runs", Some(&body), Some(&auth), None)?
                 .data
         }
+        ("agent", ["wake", "--", command @ ..]) => return wake::serve(&client, command),
         ("mcp", ["--agent"]) => return mcp::serve_agent(&client),
         ("mcp", _)
             if args

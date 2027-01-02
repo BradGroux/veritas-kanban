@@ -801,3 +801,144 @@ fn a_token_that_cannot_read_is_not_shown_what_it_missed() {
         .unwrap();
     assert!(sent["comment"].is_i64());
 }
+
+impl Board {
+    fn at(&self, digest: &str, now: i64, input: Value) -> Result<Value, TaskError> {
+        self.store
+            .agent_request(digest, now, &input)
+            .map(|(reply, _)| reply)
+    }
+    fn wake(&self, digest: &str, now: i64) -> Value {
+        self.at(digest, now, json!({"action":"wake"})).unwrap()
+    }
+    fn wakes(&self, agent: &Value, daily: i64) -> Result<(), TaskError> {
+        self.store.manage_agents(
+            self.owner,
+            "session",
+            3,
+            &json!({"action":"wake","agent":agent,"daily":daily}),
+        )
+    }
+    fn pause(&self, paused: bool) {
+        self.store
+            .preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .unwrap()
+            .execute("UPDATE worker_control SET paused=?1", [paused])
+            .unwrap();
+    }
+}
+
+#[test]
+fn new_work_starts_an_approved_agent_once_and_leaves_its_inbox_alone() {
+    let board = Board::new();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    let agent = board.agents()[0]["id"].clone();
+    let (first, second) = (
+        board.create("atlas", "First"),
+        board.create("atlas", "Second"),
+    );
+    assert!(matches!(
+        board.at("atlas", 3, json!({"action":"wake"})),
+        Err(TaskError::Denied(_))
+    ));
+    board.wakes(&agent, 2).unwrap();
+    assert_eq!(board.wake("atlas", 3)["status"], "paused");
+    board.pause(false);
+    assert_eq!(board.wake("atlas", 3)["status"], "idle");
+
+    // A burst becomes one start after it settles.
+    board.request("assign", &agent, first, "work").unwrap();
+    board.request("assign", &agent, second, "work").unwrap();
+    assert_eq!(board.wake("atlas", 10_000)["status"], "idle");
+    let run = board.wake("atlas", 30_000);
+    assert_eq!(
+        (&run["status"], &run["items"]),
+        (&json!("start"), &json!(2))
+    );
+    assert_eq!(board.wake("atlas", 30_001)["status"], "idle");
+    let check = |now| {
+        board
+            .at(
+                "atlas",
+                now,
+                json!({"action":"wake-check","run":run["run"]}),
+            )
+            .unwrap()["continue"]
+            == true
+    };
+    assert!(check(80_000));
+    assert_eq!(board.agents()[0]["wake"]["last"]["outcome"], "running");
+
+    // Work that arrives during a run waits for it to end.
+    board.say(first, "@atlas one more");
+    assert_eq!(board.wake("atlas", 90_000)["status"], "busy");
+    board
+        .at(
+            "atlas",
+            91_000,
+            json!({"action":"wake-finish","run":run["run"],"outcome":"done"}),
+        )
+        .unwrap();
+    assert!(!check(92_000));
+    assert_eq!(board.waiting("atlas").len(), 3);
+    assert_eq!(board.wake("atlas", 93_000)["status"], "start");
+    // Silence gives the place back. The daily limit then holds new work.
+    board.say(second, "@atlas again");
+    assert_eq!(board.wake("atlas", 160_000)["status"], "daily_limit");
+    assert_eq!(board.agents()[0]["wake"]["last"]["outcome"], "stopped");
+    assert_eq!(
+        board.wake("atlas", 31_000 + identity::DAY)["status"],
+        "start"
+    );
+}
+
+#[test]
+fn a_start_shares_the_worker_limits_and_ends_with_its_approval() {
+    let board = Board::new();
+    board.pause(false);
+    for name in ["Atlas", "Beacon", "Compass"] {
+        board.issue(name, &name.to_lowercase(), ALL).unwrap();
+    }
+    let task = board.create("atlas", "Shared");
+    for agent in board.agents() {
+        board.wakes(&agent["id"], 12).unwrap();
+        board.request("assign", &agent["id"], task, "work").unwrap();
+    }
+    let atlas = board.wake("atlas", 200_000);
+    assert_eq!(atlas["status"], "start");
+    assert_eq!(board.wake("beacon", 200_000)["status"], "start");
+    // Two jobs run at once across the workspace, whatever their kind.
+    assert_eq!(board.wake("compass", 200_000)["status"], "busy");
+    let check = || {
+        board
+            .at(
+                "atlas",
+                210_000,
+                json!({"action":"wake-check","run":atlas["run"]}),
+            )
+            .unwrap()["continue"]
+            .clone()
+    };
+    assert_eq!(check(), true);
+    board.pause(true);
+    assert_eq!(check(), false);
+    board.pause(false);
+    let agent = board.agents()[0]["id"].clone();
+    board.wakes(&agent, 0).unwrap();
+    assert_eq!(check(), false);
+
+    // Only the agent's owner can turn it on. Any admin can turn it off.
+    let robin = board.join("robin", "admin").unwrap();
+    let change = |daily: i64| {
+        board.store.manage_agents(
+            robin,
+            "robin",
+            3,
+            &json!({"action":"wake","agent":board.agents()[1]["id"],"daily":daily}),
+        )
+    };
+    assert!(matches!(change(24), Err(TaskError::Denied(_))));
+    change(0).unwrap();
+    assert_eq!(board.agents()[1]["wake"], Value::Null);
+    assert!(board.wakes(&agent, 25).is_err());
+}

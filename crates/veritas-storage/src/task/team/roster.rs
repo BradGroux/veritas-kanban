@@ -40,6 +40,10 @@ pub(in crate::task) fn stop(db: &Connection, owner: Uuid) -> Result<(), TaskErro
         "DELETE FROM agent_tokens WHERE issuer=?1",
         [owner.to_string()],
     )?;
+    db.execute(
+        "DELETE FROM agent_wakes WHERE agent IN (SELECT id FROM agents WHERE owner=?1)",
+        [owner.to_string()],
+    )?;
     Ok(())
 }
 
@@ -80,7 +84,7 @@ impl Store {
                 .map(|(_, task)| task)
                 .collect();
             Ok(
-                json!({"id":id,"tasks":tasks,"handle":handle(&name),"name":name,"owner":owner,
+                json!({"id":id,"tasks":tasks,"wake":wake::status(&db,&id,now)?,"handle":handle(&name),"name":name,"owner":owner,
                 "projects":crate::task::decode_json(&projects)?}),
             )
         })
@@ -112,6 +116,14 @@ impl Store {
         if !allowed(&current.role, "issueToken") {
             return Err(TaskError::Denied("Owner access required."));
         }
+        if input["action"] == "wake" {
+            wake::approve(&tx, actor, input, now)?;
+            let agent = input["agent"].as_str();
+            identity::audit(&tx, &actor.to_string(), "wakeAgent", agent, now)?;
+            identity::bump(&tx)?;
+            tx.commit()?;
+            return Ok(());
+        }
         let agent = input["agent"]
             .as_str()
             .filter(|_| input["action"] == "remove")
@@ -129,6 +141,8 @@ impl Store {
             "agent_requests",
             "agent_inbox",
             "agent_reads",
+            "agent_wakes",
+            "agent_runs",
         ] {
             tx.execute(&format!("DELETE FROM {table} WHERE agent=?1"), [agent])?;
         }

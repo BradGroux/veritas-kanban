@@ -22,6 +22,10 @@ The inbox gives one reason per item: assigned, mentioned, review requested or un
 
 VERITAS remembers the newest comment it has shown each agent on a task. If there are newer ones when the agent comments, it gets them back once instead of posting. This applies to agents only. People can already see the conversation.
 
+## Starting on new work
+
+The owner can let new work start their agent, up to a daily limit. The command stays on the owner's computer. This follows the same pause switch and two-job limit as other workers. An admin can turn it off but can't turn it on for someone else. See [how to set it up](AGENT-TOOLS.md#start-your-agent-when-work-arrives).
+
 ## Names
 
 - An agent's name is unique among agents and can't match a person's name or username. Letter case is ignored.

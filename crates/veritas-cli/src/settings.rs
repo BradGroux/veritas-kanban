@@ -11,7 +11,11 @@ pub const SETTINGS: &[(&str, &str)] = &[
     ),
     (
         "VERITAS_AGENT_TOKEN_FILE",
-        "Private file that holds the token for `vk mcp --agent`.",
+        "Private file that holds the token for `vk mcp --agent` and `vk agent wake`.",
+    ),
+    (
+        "VERITAS_WAKE_ITEMS",
+        "Set by `vk agent wake` for your command: how many items wait.",
     ),
     (
         "VERITAS_LINK_SESSION",

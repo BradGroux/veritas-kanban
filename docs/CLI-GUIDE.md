@@ -172,7 +172,7 @@ For a [short-lived file download](v7/CONNECTION-CALLER.md#download-with-an-expir
 
 ### Give an agent its own task tools
 
-`vk mcp --agent` runs the MCP server with one agent token in place of your login. The agent sees one project and only the tools its token permits. Keep the token in a private file named by `VERITAS_AGENT_TOKEN_FILE`. Follow [agent tools](v7/AGENT-TOOLS.md) to create a token and connect Claude Code or Codex.
+`vk mcp --agent` runs the MCP server with one agent token in place of your login. The agent sees one project and only the tools its token permits. Keep the token in a private file named by `VERITAS_AGENT_TOKEN_FILE`. Follow [agent tools](v7/AGENT-TOOLS.md) to create a token and connect Claude Code or Codex. `vk agent wake -- COMMAND` starts your agent [when work arrives](v7/AGENT-TOOLS.md#start-your-agent-when-work-arrives).
 
 ### Check a brief with a separate worker
 

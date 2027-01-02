@@ -4,6 +4,7 @@ pub mod agents;
 pub(super) mod attention;
 pub(super) mod roster;
 pub mod tokens;
+pub(super) mod wake;
 use super::*;
 use veritas_core::access::valid_host;
 

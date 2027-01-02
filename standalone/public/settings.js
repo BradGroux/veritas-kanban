@@ -578,9 +578,16 @@ function tokenSettings() {
  <select name="project" aria-label="Agent access"><option value="">Board totals only</option>${db.projects.map((name, i) => activeProject(i) ? `<option value="${i}">Work in ${esc(name)}</option>` : "").join("")}</select>
  <fieldset data-agent-scope class="wrap" style="border:0;padding:0;margin:0" hidden disabled><legend class="sr">What this agent can do</legend>${[["read", "Find and read tasks"], ["create", "Create tasks"], ["comment", "Comment"]].map(([value, label]) => `<label class="check"><input type="checkbox" name="permissions" value="${value}" checked>${label}</label>`).join("")}<select name="days" aria-label="Token lasts"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></fieldset><button class="border">Create token</button></form>
  ${session.agentTokens.map((t) => `<div class="wrap"><span class="grow">${esc(t.label)} · ${t.permissions ? esc((db.projects[t.project] || "Project " + (t.project + 1)) + ": " + t.permissions.join(", ")) : "board totals"} · expires ${esc(new Date(t.expires).toLocaleDateString())}</span>${btn("revokeToken:" + t.id, "Revoke token", "", "border")}</div>`).join("")}
- ${session.agents ? `<h2>Agents</h2><p>Each agent belongs to the person who created it. It stops when you remove it or when that person loses access. Its name stays on past work. Ask an agent for help from a task, under Properties.</p>${session.agents.map((a) => `<div class="wrap" data-agent="${a.id}"><span class="grow">${esc(a.name)}${a.handle ? ` <small>@${esc(a.handle)}</small>` : ""} · ${esc(db.people[a.owner])}<br><small>${a.projects.length ? "Works in " + esc(a.projects.map((p) => db.projects[p] || "Project " + (p + 1)).join(", ")) : "No active token"}</small></span>${btn("removeAgent:" + a.id, "Remove agent", "", "danger")}</div>`).join("")}` : ""}</section>`;
+ ${session.agents ? `<h2>Agents</h2><p>Each agent belongs to the person who created it. It stops when you remove it or when that person loses access. Its name stays on past work. Ask an agent for help from a task, under Properties.</p><p>New work can start your agent while <code>vk agent wake</code> runs on your computer. Workers must also be allowed in Board Chat, under Coding work.</p>${session.agents.map((a) => `<div class="wrap" data-agent="${a.id}"><span class="grow">${esc(a.name)}${a.handle ? ` <small>@${esc(a.handle)}</small>` : ""} · ${esc(db.people[a.owner])}<br><small>${a.projects.length ? "Works in " + esc(a.projects.map((p) => db.projects[p] || "Project " + (p + 1)).join(", ")) : "No active token"}${a.wake ? ` · ${wakeStatus(a.wake)}` : ""}</small></span>${a.owner === me || a.wake ? `<select data-wake="${a.id}" aria-label="Let new work start ${esc(a.name)}"><option value="0">Don’t start it</option>${[4, 12, 24].filter(() => a.owner === me).map((n) => `<option value="${n}" ${a.wake?.daily === n ? "selected" : ""}>Up to ${n} starts a day</option>`).join("")}${a.wake && (a.owner !== me || ![4, 12, 24].includes(a.wake.daily)) ? `<option value="${a.wake.daily}" selected>Up to ${a.wake.daily} starts a day</option>` : ""}</select>` : ""}${btn("removeAgent:" + a.id, "Remove agent", "", "danger")}</div>`).join("")}` : ""}</section>`;
+}
+function wakeStatus({ last }) {
+  if (!last) return "not started yet";
+  const how = { running: "running now", done: "finished", failed: "failed", timed_out: "ran out of time", stopped: "stopped" };
+  return `last start ${esc(new Date(last.at).toLocaleString())}, ${how[last.outcome]}`;
 }
 document.addEventListener("change", ({ target }) => {
+  if (target.matches?.("[data-wake]"))
+    return changeSetting("wakeAgent", target, { action: "wake", agent: target.dataset.wake, daily: +target.value });
   if (!target.matches?.('[data-form="issueToken"] [name=project]')) return;
   const scope = target.form.querySelector("[data-agent-scope]");
   scope.hidden = scope.disabled = target.value === "";
@@ -589,12 +596,12 @@ async function changeSetting(action, control, values) {
   if (saving || queued) return toast("Wait for changes to save.");
   if (action === "defaultAgent" ? !canChooseAgent() : !tokenManager())
     return toast("Ask the workspace owner for access.");
-  const button = control.matches("button")
+  const button = control.matches("button,select")
     ? control
     : control.querySelector("button");
   button.disabled = true;
   try {
-    const result = await api(action === "removeAgent" ? "agents" : action, {
+    const result = await api(["removeAgent", "wakeAgent"].includes(action) ? "agents" : action, {
       ...values,
       revision: session.revision,
       version: session.version,
@@ -622,8 +629,10 @@ async function changeSetting(action, control, values) {
     if (control.contains(document.activeElement)) document.activeElement.blur();
     await syncWorkspace();
     if (action === "defaultAgent") draftShelf.discard(control);
-    toast({ defaultAgent: "Default saved", removeAgent: "Agent removed" }[action] || "Token revoked");
+    toast({ defaultAgent: "Default saved", removeAgent: "Agent removed", wakeAgent: "Saved" }[action] || "Token revoked");
   } catch (e) {
+    if (control.matches("select"))
+      control.value = [...control.options].find((o) => o.defaultSelected)?.value ?? "0";
     if (e.status === 409 && control.contains(document.activeElement)) {
       document.activeElement.blur();
       await syncWorkspace();
