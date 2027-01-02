@@ -8,6 +8,8 @@ This guide covers the standalone 7.0 web app. Use the [local setup](README.md#ru
 
 A personal board belongs to one browser profile and address. Open it while connected. In **Settings → Access**, check for **Ready to reopen offline** before closing the tab. Bookmark the address and reopen it in the same profile. If your browser cannot save the app, leave the tab open while offline. Clearing browser data can remove your board. Download a private copy before changing profiles. A local owner creates a password-protected SQLite workspace. Team members sign in separately with a permanent account ID behind their username. Renaming the display label leaves ownership in place.
 
+After your first task, VERITAS asks the browser to protect this storage. Some browsers ask you, and some decline. You can keep working either way. After three tasks, a reminder above the board offers **Download backup**. Choose **Not now** to hide it for 30 days. It returns only if your last backup is over 30 days old and the board has changed since. **Settings → System** shows where the board is stored, whether the browser protects it and the date of your last backup.
+
 Keep your recovery key offline. For a lost password, choose **Forgot password?** and enter your single-use recovery key. Save the new key. Resetting the password signs out the other sessions. There is no email recovery.
 
 ### Who can connect and run work?

@@ -1349,8 +1349,9 @@ customElements.define(
           const name = "VERITAS-personal-" + file.created.slice(0, 10);
           if (file.blob) downloadBlob(file.blob, name + ".vkbackup");
           else downloadJSON(file, name + ".json", 0);
+          boardSafety.saved();
           note.textContent =
-            "Download requested. Select the saved file below to check it.";
+            "Download requested. Choose the saved file under Check a backup to verify it.";
         });
       input.onchange = () =>
         run(async () => {
@@ -1390,7 +1391,7 @@ customElements.define(
 
 customElements.define("vk-storage-status", class extends HTMLElement {
   connectedCallback() {
-    this.innerHTML = '<section class="stack"><h3>Storage and recovery</h3><p data-size></p><p data-copy></p><p data-restore></p></section>';
+    this.innerHTML = '<section class="stack"><h3>Storage and recovery</h3><div class="stack" data-safety></div><p data-size></p><p data-copy></p><p data-restore></p></section>';
     const size = this.querySelector("[data-size]");
     const report = (label, used, limit) => {
       const warning = used >= limit * 0.8;
@@ -1407,6 +1408,7 @@ customElements.define("vk-storage-status", class extends HTMLElement {
       report("Estimated save size", new Blob([JSON.stringify(data)]).size, session.saveBytes ?? 8388608);
       return;
     }
+    this.safety();
     this.key = "vk.checkedBackup." + session.workspace;
     this.checked();
     this.querySelector("[data-restore]").textContent = session.restoredAt
@@ -1421,6 +1423,31 @@ customElements.define("vk-storage-status", class extends HTMLElement {
       if (quota && Number.isFinite(usage)) report("Estimated site storage", usage, quota);
       else unknown();
     }).catch(unknown);
+  }
+  // Where the board is, whether the browser agreed to keep it, and the last copy.
+  async safety() {
+    const box = this.querySelector("[data-safety]");
+    const { saved } = boardSafety.read();
+    box.innerHTML = `<p>${boardSafety.place()}</p><p data-saved>${saved
+      ? "Last backup downloaded " + esc(new Date(saved).toLocaleString())
+      : "No backup downloaded from this device yet."}</p><p role="status" data-kept></p>`;
+    const kept = box.querySelector("[data-kept]");
+    if (boardSafety.inMacApp()) return kept.remove();
+    const state = await boardSafety.isProtected();
+    if (!kept.isConnected) return;
+    if (state) return (kept.textContent = "Storage protected. This browser won’t clear the board to free up space.");
+    kept.textContent = "Storage not protected. This browser may clear the board when space runs low. ";
+    if (!navigator.storage?.persist) return;
+    const ask = document.createElement("button");
+    ask.type = "button";
+    ask.className = "border";
+    ask.textContent = "Ask browser to protect it";
+    ask.onclick = async () => {
+      ask.disabled = true;
+      if (await boardSafety.protect()) return this.safety();
+      kept.textContent = "Your browser declined. You can keep working. Bookmark this board, and download a backup often.";
+    };
+    kept.append(ask);
   }
   checked(created) {
     try {
