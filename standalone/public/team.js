@@ -96,7 +96,7 @@ function peoplePage(includePolicy = false) {
                  ? "Revoke and issue a verified invitation"
                  : "Pending · expires " +
                    esc(new Date(x.expires).toLocaleString());
-             return `<div class="wrap"><span class="grow">${esc(x.label)}${recipient}<br><small>${state}</small></span>${x.accepted ? "" : (x.username ? btn("resendInvite:" + x.id, "Replace code", "", "border") : "") + btn("revoke:" + x.id, "Revoke", "", "danger")}</div>`;
+             return `<div class="wrap"><span class="grow">${esc(x.label)}${recipient}<br><small>${state}</small></span>${x.accepted ? "" : (x.username ? btn("resendInvite:" + x.id, "Replace link", "", "border") : "") + btn("revoke:" + x.id, "Revoke", "", "danger")}</div>`;
            })
            .join("") || '<p class="muted">No pending invitations.</p>'
        }`
@@ -161,6 +161,34 @@ function accessSettings() {
  ${btn("password", "Change password", "", "border")}<details><summary>Forgot your password?</summary><p>Sign out, select Forgot password and use your single-use recovery key. Resetting signs you out on every device and replaces your old key. Save the new key offline.</p><p>Lost your key? Ask the owner for a reset. The server operator can reset the owner’s access locally. Recovery does not use email.</p></details>
  <h2 class="sectionhead">Tailscale</h2>${session.local && me === 0 ? `<div class="row">${btn("network", "Check Tailscale", "Laptop", "border")}</div><p role="status" id="network-status">Check the host and its private Serve route.</p>` : "<p>Connect to your team's tailnet and open the HTTPS address supplied by the owner.</p>"}</div>`;
 }
+function showInvitation(code, username) {
+  const address = location.origin;
+  const link = address + "/#" + new URLSearchParams({ join: code, ...(username ? { user: username } : {}) });
+  const here = /^(localhost|127(\.\d+){3}|\[::1\]|.*\.localhost)$/.test(location.hostname);
+  show(
+    "Invitation link",
+    `<p>Send this link privately to one person. It opens the join page with the code filled in. It works once and expires in 24 hours. A replacement stops earlier links.</p>
+    <p>${username ? `For @${esc(username)} · ` : ""}Opens ${esc(address)}</p>
+    ${here ? '<p role="note" class="invite-warning">This address only works on this computer. To invite someone on another device, open VERITAS at your team’s private address and create the invitation there.</p>' : "<p>They must be on your team’s private network first.</p>"}
+    <label class="field">Invitation link<input name="link" readonly></label>
+    <p>Joining in the Mac app? Connect to the team, choose <b>Join workspace</b> and enter this code.</p><code class="note" style="user-select:all;overflow-wrap:anywhere">${esc(code)}</code>
+    <div class="wrap"><button type="button" class="primary" data-copy="link">Copy link</button><button type="button" class="border" data-copy="code">Copy code</button>${btn("close", "Done")}</div><p role="status" data-copied></p>`,
+  );
+  const root = app.querySelector(".screen");
+  const field = root.querySelector("[name=link]");
+  field.value = link;
+  field.onfocus = () => field.select();
+  const status = root.querySelector("[data-copied]");
+  root.querySelector("[data-copy=link]").onclick = () => copyField(field, status, "Link");
+  root.querySelector("[data-copy=code]").onclick = () => {
+    const shown = root.querySelector("code");
+    return copyField({
+      value: code,
+      focus() {},
+      select: () => getSelection().selectAllChildren(shown),
+    }, status, "Code");
+  };
+}
 async function teamAction(action, data) {
   try {
     if (action === "network") {
@@ -194,9 +222,14 @@ async function teamAction(action, data) {
     // must never hide it or prompt a second invitation or password reset.
     if (result.code) {
       screens.length = 0;
+      if (action === "invite") {
+        showInvitation(result.code, data.username ?? db.invites.find((x) => x.id === data.resend)?.username);
+        screens.at(-1).refreshMembers = true;
+        return;
+      }
       show(
-        action === "invite" ? "Invitation code" : "Recovery key",
-        `<p>Share this single-use code privately. ${action === "invite" ? "It expires in 24 hours. Choose Join workspace at sign-in. Replacing a code invalidates the previous one." : "The previous sessions and key have been revoked. Choose Forgot password at sign-in."}</p><code class="note" style="user-select:all;overflow-wrap:anywhere">${esc(result.code)}</code>${btn("close", "Done", "", "primary")}`,
+        "Recovery key",
+        `<p>Share this single-use code privately. The previous sessions and key have been revoked. Choose Forgot password at sign-in.</p><code class="note" style="user-select:all;overflow-wrap:anywhere">${esc(result.code)}</code>${btn("close", "Done", "", "primary")}`,
       );
       screens.at(-1).refreshMembers = true;
       return;

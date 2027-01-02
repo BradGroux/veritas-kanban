@@ -2917,3 +2917,4 @@ vk-notes select { max-width: 100%; min-width: 0; }
 .workflow-steps summary {cursor:pointer}
 .workflow-steps .field {min-width:0;max-width:100%}
 .workflow-steps .wrap {align-items:end}
+.invite-warning { padding:var(--space-8) var(--space-16); border:1px solid var(--line); border-radius:8px; background:var(--soft) }

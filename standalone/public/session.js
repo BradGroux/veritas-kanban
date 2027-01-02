@@ -86,7 +86,27 @@ function macBoardLink() {
     ? '<a class="mac-personal" href="https://personal.veritas.invalid/?personal">Open Mac Personal Board</a>'
     : "";
 }
-function credentials(mode) {
+// An invitation link keeps its code after the #, which browsers never send to a
+// server. Read it once, then remove it from the address.
+function takeInvite() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const code = params.get("join");
+  if (!code) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  return { code, username: params.get("user") || "" };
+}
+// Copy text, or select it so the person can copy it by hand.
+async function copyField(field, status, name) {
+  try {
+    await navigator.clipboard.writeText(field.value);
+    status.textContent = name + " copied.";
+  } catch {
+    field.focus();
+    field.select();
+    status.textContent = `Couldn’t copy. The ${name.toLowerCase()} is selected. Press ${/Mac/.test(navigator.platform) ? "⌘C" : "Ctrl+C"}.`;
+  }
+}
+function credentials(mode, invite) {
   const signup = ["join", "setup"].includes(mode),
     reset = mode === "recover";
   const title = {
@@ -114,6 +134,11 @@ function credentials(mode) {
   if (mode === "login" && session.expired)
     gate.querySelector("[role=alert]").textContent =
       "Your session ended. Sign in again.";
+  const field = gate.querySelector("form").elements;
+  if (mode === "join" && invite) {
+    field.code.value = invite.code;
+    field.username.value = invite.username;
+  }
   gate.querySelector("input").focus();
   gate.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
@@ -148,11 +173,21 @@ function credentials(mode) {
       gate.querySelector("code").textContent = result.recovery;
       gate.querySelector("button").onclick = () => location.reload();
     } catch (error) {
-      form.querySelector("[role=alert]").textContent = error.message;
+      // The server gives one answer for every code it refuses, so that a guess
+      // learns nothing. Cover each cause here.
+      form.querySelector("[role=alert]").textContent =
+        mode === "join" && /^Invalid or expired invitation/.test(error.message)
+          ? `This invitation can’t be used. It may have expired after 24 hours, been used already or been replaced by a newer one.${session.teamInvite ? " Also check that the username matches your invitation. If you already have an account, enter its current password." : ""} Ask the person who invited you for a new link. If you already joined, go back and sign in.`
+          : error.message;
       submit.disabled = false;
     }
   };
 }
+window.addEventListener("hashchange", () => {
+  if (!session?.login || session.setup) return;
+  const invite = takeInvite();
+  if (invite) credentials("join", invite);
+});
 const acknowledged = new WeakMap();
 let planTasks;
 function workspace(s) {
@@ -216,7 +251,10 @@ async function boot() {
     browserBoard = await openPersonal();
   }
   session = await api("state");
-  if (session.login) return credentials(session.setup ? "setup" : "login");
+  if (session.login) {
+    const invite = takeInvite();
+    return credentials(session.setup ? "setup" : invite ? "join" : "login", invite);
+  }
   // Personal saves fold preferences into the board. Match workspace() before
   // loading the remaining modules so a saved dark board never paints light.
   paintMode(browserBoard ? { ...session.shared, ...session.prefs } : session.prefs);
