@@ -73,11 +73,6 @@ impl Policy {
                 "Choose an available task agent for direct creation requests.",
             ));
         }
-        if super::hosted::is(self) && self.action == "demo.record" {
-            return Err(TaskError::InvalidInput(
-                "Recording is only for apps on this computer.",
-            ));
-        }
         if super::hosted::is(self) && self.extra.contains_key("source") {
             return Err(TaskError::InvalidInput(
                 "Webhooks are only for apps on this computer.",

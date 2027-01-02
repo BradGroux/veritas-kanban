@@ -68,9 +68,11 @@ curl --fail-with-body https://apps.example.com/api/connections/caller/v1/discove
 
 The reply lists the one action, its fields, the project and the board revision. The [named actions](CONNECTION-CALLER.md#use-named-actions-locally) work the same way here, with the same receipts. Send a new `key` for each new request. Send the same one again after a lost reply to get the same receipt.
 
+If you [turned on demo recording](CONNECTION-CALLER.md), a hosted app can ask for one. After you approve, VERITAS records one of its own example screens, never your board. The recording stays in VERITAS.
+
 You can keep 32 hosted connections at a time. Revoke one you no longer need to make room.
 
-To share events instead, choose **Add subscriber**. A hosted subscriber needs no verification number, because you gave it the key yourself. Demo recordings and mapped webhooks need an app on this computer.
+To share events instead, choose **Add subscriber**. A hosted subscriber needs no verification number, because you gave it the key yourself. Mapped webhooks need an app on this computer.
 
 ## Power Automate
 

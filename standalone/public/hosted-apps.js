@@ -41,11 +41,6 @@ export function hostedChoice(form, host, refresh) {
     submit.disabled = hosted && !host;
     limit.max = ready ? 1000 : 100;
     limit.value = ready ? 100 : 5;
-    const demo = [...(form.elements.action?.options ?? [])].find((o) => o.value === 'demo.record');
-    if (demo) {
-      demo.disabled = ready;
-      if (ready && demo.selected) form.elements.action.value = 'task.create';
-    }
     // The form decides which other choices this place allows.
     if (form.elements.action) form.elements.action.dispatchEvent(new Event('change'));
     else refresh();

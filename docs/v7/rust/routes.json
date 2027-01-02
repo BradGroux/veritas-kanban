@@ -2865,11 +2865,36 @@
         }
       },
       "GET /hosted-apps.js": {
-        "both": {
+        "native": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
             "sha256": "0201d0703eb6643c88455ae1ce3dbe631e46fe6d1e7da6effae677f36eafaf74",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        },
+        "reference": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "f1accd1122fa323aa2264f7f376b5d4d2b6ccd0000f6bcffb7f2d2d751a837ca",
             "status": 200
           },
           "HEAD": {
@@ -3377,7 +3402,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "87b41c65c4d23b7704e381b0bffb2b4e20fa8c2fb27dad9fd213adae84d23a41",
+            "sha256": "bc4940962b767c9c4cbc59cb06659c4b6ad9d553e2d12c2c36dc84a0132ea2fa",
             "status": 200
           },
           "HEAD": {
@@ -11429,7 +11454,7 @@
       "reference": {
         "asset": "standalone/public/hosted-apps.js",
         "contentType": "text/javascript",
-        "sha256": "0201d0703eb6643c88455ae1ce3dbe631e46fe6d1e7da6effae677f36eafaf74",
+        "sha256": "f1accd1122fa323aa2264f7f376b5d4d2b6ccd0000f6bcffb7f2d2d751a837ca",
         "source": "standalone/server.js:104"
       }
     },

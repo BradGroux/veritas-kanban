@@ -565,10 +565,6 @@
       "2509": {
         "body": "48d21656c6b89b73bb50196e26821fdd2473ca559ccf978360db58c48e774fe1",
         "title": "afbcee7f99fcd51b8a0aa80cdb34422cd21a6764f7d6869955c6b8c5b67c619f"
-      },
-      "2537": {
-        "body": "028df0ec0868900f2626d74199952a4f9a701a88d9540ec3a9a842a4a1ba3c3f",
-        "title": "0c741fa26ce631938daa4af3ca53902af86e4cc0ce3be59f5ca0c40c8cf370b9"
       }
     },
     "rescoped": {
@@ -1308,6 +1304,46 @@
     "issue:2679/added:4": [
       4,
       5
+    ],
+    "issue:2537/added:1": [
+      3,
+      4
+    ],
+    "issue:2537/added:2": [
+      3
+    ],
+    "issue:2537/added:3": [
+      4
+    ],
+    "issue:2537/added:4": [
+      4
+    ],
+    "issue:2537/added:5": [
+      4
+    ],
+    "issue:2537/added:6": [
+      10
+    ],
+    "issue:2537/added:7": [
+      4
+    ],
+    "issue:2537/added:8": [
+      4
+    ],
+    "issue:2537/added:9": [
+      4
+    ],
+    "issue:2537/added:10": [
+      4
+    ],
+    "issue:2537/added:11": [
+      4
+    ],
+    "issue:2537/added:12": [
+      4
+    ],
+    "issue:2537/added:13": [
+      10
     ]
   },
   "additions": {
@@ -1789,6 +1825,26 @@
         "#2692 Match Getting started to solo, owner and invited users (useful, doesn't block)",
         "#2693 Show the remote sign-in notice only to remote visitors (useful, doesn't block)",
         "#2694 Explain Mac coding setup before someone needs it (useful, doesn't block)"
+      ]
+    },
+    "2537": {
+      "title": "abe27fd453cf768338f92437cf5c1982936eb09a6534bb3e3da2ae3de9c094aa",
+      "body": "260dd1b94b7624577f3d03f18073ba5084ab2c62697b3b9d3045bd1ba878bb1d",
+      "evidence": true,
+      "criteria": [
+        "An owner can give a hosted app its own lasting key for one project and one action, with an expiry and a request limit. It keeps working after a restart. Pausing, replacing or disconnecting it, or removing the owner, ends access at once.",
+        "Hosted apps use a separate HTTPS address that is off by default. It serves only approved app requests, never the board, sign-in or settings.",
+        "Power Automate: an owner can download a connector definition for that address.",
+        "Meta Muse and Grok Bot: the same address offers a standard MCP endpoint with only the tools that the key allows.",
+        "Reviewers: a hosted agent can collect its own assigned review packet and answer it under its own identity.",
+        "Setup, limits, recovery and disconnecting are covered in the guide and tested locally on the Rust server.",
+        "**Meta Muse caller** (#2464). Start with read-only discovery. Request the approved brief review and scheduled status summary. Compare every shared field with the preview. Retry a lost reply and verify one run. Read progress and the permitted result, reject a blocked action and confirm that disconnect ends access.",
+        "**Grok Bot caller** (#2480). Use a separate account connection for the same brief. Retry once, check progress and retrieve only its approved result. Confirm one job. Test denial, delayed approval and disconnect. Distinguish Grok Bot from Grok Build.",
+        "**Reviewer access** (#2484, #2486). For each product, retrieve one assigned packet, including pull access where the agent initiates contact. Return an attributable response. Check objection, revocation, timeout and stale answers. Verify that a caller receipt, a pasted response or the other product’s identity cannot fill the seat.",
+        "**Reviewer panels** (#2486, #2487). Run each product alone, both together and with the other qualified reviewers. Compare independent findings on identical checks. Record identities, shared providers and conflicts. Count valid responses only. Preserve dissent and required human approval.",
+        "**Power Automate import** (#2481). Import the [definition](https://github.com/BradGroux/veritas-kanban/blob/6e30db043f7ec310c54d67a151c875231e1567bd/docs/v7/examples/local-actions.swagger.json) for the tested revision in an authorized environment. Check setup, create and edit a task, assign an allowed agent, start a workflow, generate a PRD, request quorum review, generate a guide, record a demo and fetch permitted results or attachments.",
+        "**Power Automate flow** (#2481). Check every A03 event by trigger or polling. Delay approval, return one revision and accept the next with verified reviewer authority. Deliver the result, retry a failed notification and disconnect. Verify one result and no duplicate effects. Flow ownership grants no approval.",
+        "**Record outcomes** (#2497). For each path record version, model when known, setup, cost, timing, steps, expected and actual results, recovery and remaining gaps. Separate local results from live ones. Update the catalog and guidance only where evidence supports a claim. Keep account data and private receipts out of GitHub."
       ]
     }
   },

@@ -106,6 +106,7 @@ mod tests {
             "workflow.start",
             "brief.review",
             "project.summary",
+            "demo.record",
         ] {
             let fields: &[&str] = if action == "task.create" {
                 &["title", "revision"]
@@ -135,7 +136,6 @@ mod tests {
                 "workflow.start",
                 "brief.review",
                 "project.summary",
-                "demo.record",
                 "next",
                 "ack",
             ];
