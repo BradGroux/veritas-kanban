@@ -4,37 +4,17 @@ import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer as createProxy, request } from 'node:http';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
 import { launch, synced } from '../../standalone/test/support.js';
+import { HOST, ask, assistant, port } from './hosted-support.mjs';
 import { workspaceFixture } from './identity-support.mjs';
 
 const binary = process.argv[2];
 assert.ok(binary && isAbsolute(binary), 'Supply an absolute candidate file path');
-const HOST = 'apps.fixture.example';
 const APP = 'Fictional flow service';
 const press = (scope, name) => scope.getByRole('button', { name, exact: true }).press('Enter');
-const port = await new Promise((done) => {
-  const probe = createServer().listen(0, '127.0.0.1', () => {
-    const { port } = probe.address();
-    probe.close(() => done(port));
-  });
-});
-const ask = (path, key, body, extra = {}) => new Promise((done, fail) => {
-  const sent = request({
-    hostname: '127.0.0.1', port, path, method: 'POST', timeout: 8000,
-    headers: { host: HOST, 'x-forwarded-proto': 'https', 'content-type': 'application/json',
-      ...(key ? { 'x-veritas-caller': key } : {}), ...extra },
-  }, (reply) => {
-    let text = '';
-    reply.setEncoding('utf8').on('data', (part) => { text += part; });
-    reply.on('end', () => done({ status: reply.statusCode, body: JSON.parse(text) }));
-  });
-  sent.on('error', fail);
-  sent.end(JSON.stringify(body));
-});
 
 /** Send a request the way a service does: from the imported file and the key alone. */
 function service(definition, key) {
@@ -52,23 +32,6 @@ function service(definition, key) {
     for (const name of schema.required) assert.ok(name in body, operation + ' needs ' + name);
     return ask(definition.basePath + path, key, body);
   };
-}
-
-/** Talk to the assistant endpoint with nothing but its address and the key. */
-function assistant(address, key) {
-  let id = 0;
-  const say = async (method, params = {}) => {
-    const reply = await ask(new URL(address).pathname, null, { jsonrpc: '2.0', id: ++id, method, params },
-      { authorization: 'Bearer ' + key, accept: 'application/json, text/event-stream' });
-    assert.equal(reply.status, 200, method);
-    assert.equal(reply.body.id, id);
-    return reply.body.result;
-  };
-  return { say, use: async (name, args = {}) => {
-    const result = await say('tools/call', { name, arguments: args });
-    const [{ text }] = result.content;
-    return result.isError ? { error: text } : JSON.parse(text);
-  } };
 }
 
 const temp = await mkdtemp(join(tmpdir(), 'vk-hosted-apps-'));

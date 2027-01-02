@@ -413,7 +413,7 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     assert.match(await panel.innerText(), /1 of 2 responses/);
     assert.doesNotMatch(await panel.innerText(), /0 open concerns/);
     await panel.getByText('Get advice manually').click();
-    await panel.getByText(/Meta Muse and Grok Bot have no verified way/).waitFor();
+    await panel.getByText(/Only reviewers you invite can send their own reply/).waitFor();
     const packet=JSON.parse(await panel.getByLabel('Copy for review').inputValue());
     assert.ok(!JSON.stringify(packet).includes('Currency shown'));
     assert.ok(!Object.hasOwn(packet, 'result'));

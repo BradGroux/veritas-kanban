@@ -118,6 +118,26 @@ An assistant can't approve a request, open another project or see your board. Wh
 
 VERITAS supports MCP versions 2026-07-28, 2025-11-25 and 2025-06-18 over HTTPS. It doesn't offer OAuth. If a service accepts only OAuth, you can't connect it yet.
 
+## Invite a hosted reviewer
+
+A hosted assistant can also answer a [review round](planning/rounds.md). It uses its own key, separate from any key that sends requests. Its answer is advice. A person still decides.
+
+1. On the VERITAS computer, make a private key and its fingerprint:
+
+   ```sh
+   (umask 077; openssl rand -base64 32 | tr -d '\n' > REVIEWER_KEY)
+   shasum -a 256 REVIEWER_KEY
+   ```
+
+2. Add the reviewer to the [reviewer file](examples/README.md#connect-a-local-reviewer). Use the fingerprint as `keyHash`. Set `path` to `hosted`, an expiry, and `qualified` to `false`. Start VERITAS with `VERITAS_REVIEWERS` set to that file.
+3. Add `https://apps.example.com/mcp` to the assistant, with the key as its bearer token. It should list two tools, `get_review` and `answer_review`.
+4. Check who runs the assistant and record your evidence. Then set `qualified` to `true`.
+5. Start a round and choose the reviewer. The invitation shows **Via hosted**, so you know the work leaves this computer. Give the assistant the task number and round ID from **Reviewer connection details**.
+
+`path` decides where a key works. A `hosted` key works only at the hosted address, and any other key only on the VERITAS computer. The reviewer sees the question, checks and work in its own invitation, and can answer once. Turn off sharing the work product if it shouldn't leave. To end access, remove the reviewer from the file. This takes effect at the next request.
+
+Restoring a backup doesn't bring back the reviewer file. Check each entry before you use it with a restored workspace.
+
 ## Review its requests
 
 Open **Inbox → View requests**. Read the details, give a reason and approve or reject. The app can't approve its own work. It can read the status, decision and history of its own requests.
@@ -152,4 +172,4 @@ Backups never include keys. After a restore, every connection is paused. Choose 
 
 ## What has been checked
 
-The separate address, keys, limits, recovery, settings, connector file and assistant tools have been tested on one computer, with a local request standing in for the proxy. Meta Muse, Grok Bot and Power Automate [haven't been checked live](https://github.com/BradGroux/veritas-kanban/issues/2537) yet.
+The separate address, keys, limits, recovery, settings, connector file, assistant tools and hosted reviews have been tested on one computer, with a local request standing in for the proxy. Meta Muse, Grok Bot and Power Automate [haven't been checked live](https://github.com/BradGroux/veritas-kanban/issues/2537) yet.

@@ -229,7 +229,7 @@ A legacy save without a mutation ID still checks the two counters. An older clie
 
 In a disposable workspace, assign a reviewer other than the author. Open Results as that reviewer. A choice needs three independent responses. A result needs two human responses and any agreed panel requirements. Advice cannot approve work. A changed edition or withdrawn approval blocks completion and delivery. Private drafts, invitations and replies have no place in the shared change feed.
 
-The optional local reviewer endpoint reads the operator's version 1 file from `VERITAS_REVIEWERS` for each request. Use an absolute path to a regular file outside the workspace, limited to 64 KiB. Missing, invalid, ambiguous or foreign configuration grants no access. Holds follow provider and identity even when a key changes. The [reviewer fixture](../../../standalone/test/reviewer-host.test.js) uses synthetic callers. No provider is enabled by these checks.
+The optional local reviewer endpoint reads the operator's version 1 file from `VERITAS_REVIEWERS` for each request. Use an absolute path to a regular file outside the workspace, limited to 64 KiB. Missing, invalid, ambiguous or foreign configuration grants no access. Holds follow provider and identity even when a key changes. An entry whose `path` is `hosted` works only at the [hosted address](../HOSTED-APPS.md#invite-a-hosted-reviewer). The [reviewer fixture](../../../standalone/test/reviewer-host.test.js) uses synthetic callers. No provider is enabled by these checks.
 
 ```sh
 node scripts/rust-reference/reviews.mjs "$PWD/target/debug/vk"

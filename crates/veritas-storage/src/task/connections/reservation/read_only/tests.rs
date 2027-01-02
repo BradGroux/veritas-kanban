@@ -133,8 +133,29 @@ fn native_round_connection_checks_current_exchange_without_sealing_a_reply() {
             let round = open(Value::Null, 100);
             let mut direct =
                 json!({"workspace":workspace, "task":1,"round":round,"version":1,"command":"read"});
+            // A local reviewer's key does nothing on the hosted address.
+            assert!(!store.hosted_reviewer(&key, 100).unwrap());
+            assert!(
+                store
+                    .review_request(
+                        reviews::Access::Reviewer {
+                            hash: &key,
+                            hosted: true,
+                        },
+                        &direct,
+                        100,
+                    )
+                    .is_err()
+            );
             let read = store
-                .review_request(reviews::Access::Reviewer { hash: &key }, &direct, 100)
+                .review_request(
+                    reviews::Access::Reviewer {
+                        hash: &key,
+                        hosted: false,
+                    },
+                    &direct,
+                    100,
+                )
                 .unwrap();
             let material = Material {
                 round: id(&read, "round").unwrap(),
@@ -279,12 +300,26 @@ fn native_round_connection_checks_current_exchange_without_sealing_a_reply() {
                         "location":"Summary","observation":"The result matches","uncertainty":"Limited data",
                         "suggestion":"Repeat the check"}],"elapsedMs":4,"usage":null,"actualCents":null});
                 let sealed = store
-                    .review_request(reviews::Access::Reviewer { hash: &key }, &direct, 104)
+                    .review_request(
+                        reviews::Access::Reviewer {
+                            hash: &key,
+                            hosted: false,
+                        },
+                        &direct,
+                        104,
+                    )
                     .unwrap();
                 assert_ne!(sealed["receipt"], finished["id"]);
                 assert_eq!(
                     store
-                        .review_request(reviews::Access::Reviewer { hash: &key }, &direct, 105)
+                        .review_request(
+                            reviews::Access::Reviewer {
+                                hash: &key,
+                                hosted: false
+                            },
+                            &direct,
+                            105
+                        )
                         .unwrap(),
                     sealed
                 );

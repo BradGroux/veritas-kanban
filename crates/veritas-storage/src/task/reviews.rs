@@ -207,9 +207,18 @@ fn scope(db: &Connection) -> Result<(String, i64), TaskError> {
 }
 pub enum Access<'a> {
     Session { actor: Uuid, hash: &'a str },
-    Reviewer { hash: &'a str },
+    Reviewer { hash: &'a str, hosted: bool },
 }
 impl Store {
+    /// Whether this key belongs to a reviewer on another computer.
+    pub fn hosted_reviewer(&self, hash: &str, now: i64) -> Result<bool, TaskError> {
+        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let (workspace, _) = scope(&db)?;
+        Ok(registry::entries(&workspace, now)
+            .iter()
+            .any(|entry| entry.key_hash == hash && entry.hosted()))
+    }
+
     pub fn review_request(
         &self,
         access: Access<'_>,
@@ -265,10 +274,12 @@ impl Store {
                 ctx.actor = &id;
                 human(&tx, &ctx, input)?
             }
-            Access::Reviewer { hash } => {
+            Access::Reviewer { hash, hosted } => {
                 let entry = entries
                     .iter()
-                    .find(|e| e.key_hash == hash && e.profile["qualified"] == true)
+                    .find(|e| {
+                        e.key_hash == hash && e.hosted() == hosted && e.profile["qualified"] == true
+                    })
                     .ok_or(DENIED)?;
                 agent(&tx, &ctx, input, entry)?
             }

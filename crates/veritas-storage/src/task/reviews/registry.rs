@@ -27,6 +27,13 @@ pub(super) struct Entry {
     pub key_hash: String,
     evidence: String,
 }
+impl Entry {
+    /// A reviewer on another computer. The decision owner sees this path when
+    /// choosing who to invite. Each key works only where its reviewer runs.
+    pub fn hosted(&self) -> bool {
+        self.profile["path"] == "hosted"
+    }
+}
 fn label(s: &str, max: usize) -> bool {
     (1..=max).contains(&s.trim().encode_utf16().count())
 }
@@ -180,6 +187,10 @@ mod tests {
                 .collect::<Vec<_>>(),
             [false, false, true]
         );
+        assert!(entries.iter().all(|entry| !entry.hosted()));
+        doc["reviewers"][2]["profile"]["path"] = json!("hosted");
+        write(&doc);
+        assert!(read(&path, "one", 8).unwrap()[2].hosted());
         assert!(read(&path, "one", 9).unwrap().is_empty());
         assert!(read(&path, "two", 8).is_none());
         assert!(read(&link, "one", 8).is_none());

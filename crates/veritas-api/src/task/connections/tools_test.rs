@@ -141,3 +141,32 @@ fn tools_cover_every_hosted_request_and_hide_what_the_key_decides() {
     assert_eq!(attempt["exclusiveMinimum"], 0);
     assert!(attempt.get("minimum").is_none());
 }
+
+#[test]
+fn reviewers_get_two_tools_that_ask_for_every_reply_field() {
+    let tools = review_tools();
+    let names: Vec<_> = tools
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| &t["name"])
+        .collect();
+    assert_eq!(names, ["get_review", "answer_review"]);
+    let schema = &tools[1]["inputSchema"];
+    for field in [
+        "attempt",
+        "revision",
+        "elapsedMs",
+        "usage",
+        "actualCents",
+        "body",
+    ] {
+        assert!(schema["properties"][field].is_object(), "{field}");
+    }
+    let finding = &schema["properties"]["body"]["items"];
+    let required = finding["required"].as_array().unwrap();
+    assert_eq!(
+        required.len(),
+        finding["properties"].as_object().unwrap().len()
+    );
+}

@@ -97,9 +97,16 @@ async fn answer(State(preview): State<Preview>, request: Request) -> Result<Resp
     // Check the key before reading anything the sender wrote.
     let store = preview.store.clone();
     let digest = auth::digest(&key);
-    let found = database(move || store.app_key(AppKey::Digest(&digest), now()))
-        .await?
-        .ok_or(RECONNECT)?;
+    let who = database(move || {
+        if let Some(found) = store.app_key(AppKey::Digest(&digest), now())? {
+            return Ok(Some(tools::Who::App(Box::new(found), key)));
+        }
+        // A reviewer's key opens reviews and nothing else.
+        let reviewer = bearer && store.hosted_reviewer(&digest, now())?;
+        Ok(reviewer.then_some(tools::Who::Reviewer(digest)))
+    })
+    .await?
+    .ok_or(RECONNECT)?;
     let workspace = validate_request(&preview, headers).await?;
     let (parts, body) = request.into_parts();
     let body = tokio::time::timeout(BODY_TIME, bytes(body))
@@ -111,10 +118,13 @@ async fn answer(State(preview): State<Preview>, request: Request) -> Result<Resp
             )
         })??;
     if assistant {
-        return tools::answer(preview, found, key, workspace, &parts.headers, &body).await;
+        return tools::answer(preview, who, workspace, &parts.headers, &body).await;
     }
+    let tools::Who::App(found, key) = who else {
+        return Err(RECONNECT);
+    };
     let doc = read(parts.uri.path(), &body, workspace)?;
-    respond(preview, Some(found), doc, key).await
+    respond(preview, Some(*found), doc, key).await
 }
 
 /// Files an owner shares stay in memory, as they do for a local code. Keep them
