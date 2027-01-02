@@ -29,7 +29,7 @@ These silent recordings use fictional work on a disposable server. Each row desc
 
 ## Capture private review copies on Rust
 
-Use an absolute path to a WebAssembly-enabled [native preview](../rust/NATIVE.md). Install the standalone test dependencies, Chrome, Playwright FFmpeg, system FFmpeg with libx264, and ffprobe. From the repository root run the following in a private shell. Choose a temporary directory outside the checkout.
+Use an absolute path to a WebAssembly-enabled [`vk` build](../rust/NATIVE.md). Install the standalone test dependencies, Chrome, Playwright FFmpeg, system FFmpeg with libx264, and ffprobe. From the repository root run the following in a private shell. Choose a temporary directory outside the checkout.
 
 ```sh
 (

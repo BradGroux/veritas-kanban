@@ -17,6 +17,9 @@ Verification is in progress. The [release tracker](https://github.com/BradGroux/
 - Show an agent the comments it missed before it replies to a task.
 - [Start your agent when work arrives](docs/v7/AGENT-TOOLS.md#start-your-agent-when-work-arrives) with a command that stays on your computer.
 - [See and remove agents](docs/v7/AGENT-IDENTITY.md) in Settings. An agent stops when its owner loses access, and it can't approve work.
+- [Connect a hosted app](docs/v7/HOSTED-APPS.md) on a separate address that is off by default. Give it a key, download a Power Automate connector or connect an MCP assistant.
+- [Run a team server in a container](docs/v7/CONTAINERS.md#set-up-a-team).
+- Start a coding assignment from team Chat and review the result on the task.
 - On Mac, choose Claude Code or Pi (ChatGPT) for coding assignments. [Update the user action](docs/v7/PROVIDERS.md#updating-and-checking-the-installed-action) if you installed it with an earlier build.
 - Use ChatGPT via Codex for task chat with a ChatGPT login. OpenAI API billing remains a separate choice.
 - Review outgoing messages in the workspace and coding assignments in Run. Select a project symbol and a preset color in the project editor.

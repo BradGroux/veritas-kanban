@@ -1,6 +1,6 @@
 # VERITAS 7.0 product requirements for Rust
 
-**Release decision.** [7.0 requires Rust](https://github.com/BradGroux/veritas-kanban/issues/2605). Keep [the release on hold](https://github.com/BradGroux/veritas-kanban/issues/2211) until the integrated product meets the requirements below and every retained commitment. The [quick start](../../../README.md#quick-start) runs the Rust preview with disposable data. The Node server remains available for comparison and rollback. Keep existing installations on their verified versions.
+**Release decision.** [7.0 requires Rust](https://github.com/BradGroux/veritas-kanban/issues/2605). Keep [the release on hold](https://github.com/BradGroux/veritas-kanban/issues/2211) until the integrated product meets the requirements below and every retained commitment. The [quick start](../../../README.md#quick-start) runs the server with disposable data. The Node server remains in the source for comparison. Keep existing installations on their verified versions.
 
 [Reference evidence](reference/README.md) · [Release validator](release/README.md) · [Native development service](NATIVE.md) · [Implementation plan](PLAN.md) · [72 child checks across 24 issues](BACKLOG.md) · [Backlog review](REVIEW.md) · [Documentation audit](DOCUMENTATION.md) · [Decision log](DECISIONS.md)
 

@@ -1,6 +1,6 @@
 # VERITAS 7 server API
 
-The tables describe the VERITAS 7 reference contract under `/api/`. For the native preview, check the [route comparison](v7/rust/routes.json) for observed differences and outstanding checks. Start with the [CLI](CLI-GUIDE.md) and [worked requests and 6.4 script migration](API-WORKFLOWS.md). The standalone [HTTP handler](../standalone/server.js) and [transaction code](../standalone/store.js) are available for comparison. The [6.4 contract](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md) applies only to existing 6.4 installations.
+The tables describe the VERITAS 7 API under `/api/`. The [route record](v7/rust/routes.json) lists every response checked on the server. Start with the [CLI](CLI-GUIDE.md) and [worked requests and 6.4 script migration](API-WORKFLOWS.md). Contributors can compare the earlier Node [HTTP handler](../standalone/server.js) and [transaction code](../standalone/store.js). The [6.4 contract](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md) applies only to existing 6.4 installations.
 
 ## Authentication
 
@@ -172,7 +172,7 @@ Send the current `workspace` to `workflow/runs`. Use `action: "list"` with the w
 
 ### Record an uncertain workflow outcome
 
-On the Rust server, an owner or administrator can record whether the provider processed a request after VERITAS lost its reply or the reply arrived too late. The reply window closes at the earlier of the run’s one-hour deadline and two minutes after dispatch reservation. Transport timeouts can end the request sooner. First list the runs with `workflow/runs` and check the provider’s receipt against the run. Keep the receipt private. If the evidence is inconclusive, leave the run unchanged.
+An owner or administrator can record whether the provider processed a request after VERITAS lost its reply or the reply arrived too late. The reply window closes at the earlier of the run’s one-hour deadline and two minutes after dispatch reservation. Transport timeouts can end the request sooner. First list the runs with `workflow/runs` and check the provider’s receipt against the run. Keep the receipt private. If the evidence is inconclusive, leave the run unchanged.
 
 A cancellation before dispatch ends the run as `cancelled`. After dispatch, the cancellation response can still show `dispatching` with `cancelRequested` set to true. Refresh the run after the connection closes. It becomes `uncertain` even if a reply raced the cancellation. The provider may already have processed the request. A change in model approval, permission or source availability during the request also requires review.
 

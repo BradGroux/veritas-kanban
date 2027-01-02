@@ -503,13 +503,13 @@ PK marks the primary key position. NN means SQLite explicitly declares NOT NULL.
 
 ## 7.0 destination
 
-### Rust preview
+### 7.0 server
 
-The native server uses `veritas-rust.sqlite`. The [workspace glossary](../../standalone/TERMS.md) identifies the board, account and local provider tables. Use [migration reports](rust/MIGRATION.md) to compare records and the [archive rehearsal](rust/NATIVE.md#compare-an-existing-server-archive) to test a copy of the earlier server. Keep the source database and all separate stores intact until every record has a verified disposition.
+The server uses `veritas-rust.sqlite`. The [workspace glossary](../../standalone/TERMS.md) identifies the board, account and local provider tables. Use [migration reports](rust/MIGRATION.md) to compare records and the [archive rehearsal](rust/NATIVE.md#compare-an-existing-server-archive) to test a copy of the earlier server. Keep the source database and all separate stores intact until every record has a verified disposition.
 
-### Node reference server
+### Earlier Node server
 
-The diagram, server tables, additional stores and destination columns below describe the Node reference installation. “Created by 7.0” in these tables refers to that implementation. Browser storage is separate from both hosts.
+The diagram, server tables, additional stores and destination columns below describe the Node server used before the move to Rust. “Created by 7.0” in these tables refers to that server. Browser storage is separate from both hosts.
 
 ```mermaid
 erDiagram

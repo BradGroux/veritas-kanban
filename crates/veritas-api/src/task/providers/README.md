@@ -36,9 +36,9 @@ The original five-field My harness ticket can run only on the explicitly enabled
 
 ## Personal API keys on a team
 
-The Rust team preview accepts personal API keys over its configured private HTTPS origin. This is opt-in. Keep credentials out of environment variables, logs and issue reports. In particular, disable request body logging at the proxy. The team host can see the submitted key and the reviewed context.
+A team server accepts personal API keys over its configured private HTTPS origin. This is opt-in. Keep credentials out of environment variables, logs and issue reports. In particular, disable request body logging at the proxy. The team host can see the submitted key and the reviewed context.
 
-- Enable OpenAI with `VERITAS_TEAM_PERSONAL_OPENAI=1`. The preview uses the same `gpt-4.1-mini` selection as the reference.
+- Enable OpenAI with `VERITAS_TEAM_PERSONAL_OPENAI=1`. It uses `gpt-4.1-mini`.
 - Enable Gemini with `VERITAS_TEAM_PERSONAL_GEMINI=1`. Set `VERITAS_TEAM_GOOGLE_MODEL` to the Gemini model ID. The reference default is `gemini-3.8-flash`. To use the Google Cloud route, set `VERITAS_TEAM_GEMINI_CLOUD_PROJECT` to its project ID. A malformed project or model disables this option.
 - Restart the host. Owners, admins and members open **My provider** in team Chat. Connect a key and choose **My OpenAI** or **My Gemini API**. Check the provider, model, account charges, message and context in the preview. Send only after approval. **Disconnect** removes this browser's connection. The connection form checks key format. The provider can still decline a request.
 

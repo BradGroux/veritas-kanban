@@ -10,9 +10,9 @@ If **Run** is missing, open **Settings → General** and check **Product mode**.
 
 ## Transfer a running request
 
-On a local Rust server, sign in as the same owner in both browsers. Open the task’s **Run** section in the second browser and choose **Request control**. In the current browser, check the requesting browser and choose **Transfer control** or **Deny**.
+On a local server, sign in as the same owner in both browsers. Open the task’s **Run** section in the second browser and choose **Request control**. In the current browser, check the requesting browser and choose **Transfer control** or **Deny**.
 
-A transfer keeps the original provider request running. The receiving browser controls the request and gets the reply. The former browser loses control. Check **Transfer history** before retrying an interrupted request. The Node reference uses **Accept and restart**. That action sends the message again and may incur another charge.
+A transfer keeps the original provider request running. The receiving browser controls the request and gets the reply. The former browser loses control. Check **Transfer history** before retrying an interrupted request.
 
 ## Invite an agent to review a result
 
@@ -307,7 +307,7 @@ To offer an opt-in model to team members, see [Workspace Chat and Library workfl
 | On this Mac | Apple Intelligence on a compatible Mac with macOS 26 or later and the model downloaded. Processing stays on device. |
 | ChatGPT via Codex | Sign in to Codex with ChatGPT and install the coding action. Review the message before sending. Your plan limits apply. |
 | OpenAI | Personal Board uses GPT-4.1 mini. Add your API key under Settings → AI providers. Keychain storage is optional. Preview the request in chat and approve one send or follow-ups with unchanged context in the same open chat. A Codex subscription does not configure this connection. |
-| Model and harness | For the [Rust preview](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint), enable `VERITAS_NATIVE_LOOPBACK_CHAT=1`. Set `VERITAS_MODEL_URL` and `VERITAS_MODEL_NAME` or `VERITAS_HARNESS_URL` and `VERITAS_HARNESS_NAME`. Use a loopback HTTP or HTTPS Chat Completions endpoint. Each route accepts its own optional host token. Use `VERITAS_MODEL_TOKEN` or `VERITAS_HARNESS_TOKEN` for personal calls and `VERITAS_TEAM_MODEL_TOKEN` for the workspace. See [Node reference setup](../../standalone/README.md#waiting-for-a-local-agent) for the earlier host. |
+| Model and harness | Enable [local models](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint) with `VERITAS_NATIVE_LOOPBACK_CHAT=1`. Set `VERITAS_MODEL_URL` and `VERITAS_MODEL_NAME` or `VERITAS_HARNESS_URL` and `VERITAS_HARNESS_NAME`. Use a loopback HTTP or HTTPS Chat Completions endpoint. Each route accepts its own optional host token. Use `VERITAS_MODEL_TOKEN` or `VERITAS_HARNESS_TOKEN` for personal calls and `VERITAS_TEAM_MODEL_TOKEN` for the workspace. |
 
 A v6.4 configuration for AMP, Gemini, Codex Cloud, Ollama (local or cloud) or LM Studio does not register a Mac coding client. Check a local service's Chat Completions compatibility separately. An exported SKILL.md supplies instructions and grants no tool access.
 
@@ -333,27 +333,31 @@ Team sessions cannot use the local owner’s Pi process. Keep shared execution d
 
 ## Pi installation check
 
-The native preview can run a reviewed, pinned Pi executable on a local Mac for task review. Follow the [native setup and limits](../../crates/veritas-api/src/task/providers/README.md#local-pi-executable). This path needs the standalone Mac build from Pi’s releases. Keep `package.json` beside the executable, because Pi reads its version from that file. Homebrew and npm installations are scripts and do not qualify. Pi 1.12.0 passed the [7.0 live checks](#live-checks-for-70).
+The server can run a reviewed, pinned Pi executable on a local Mac for task review. Follow the [native setup and limits](../../crates/veritas-api/src/task/providers/README.md#local-pi-executable). This path needs the standalone Mac build from Pi’s releases. Keep `package.json` beside the executable, because Pi reads its version from that file. Homebrew and npm installations are scripts and do not qualify. Pi 1.12.0 passed the [7.0 live checks](#live-checks-for-70).
 
 For a native review in a pinned worktree, open **Review Pi reply export** under the completed reply in the original owner session. Read the exact text and choose **Save reviewed reply** within one minute. Cancel leaves the checkout untouched. After a reload, open Chat from the task header to return to the existing conversation. **Ask AI** under More → Run starts a new one. The host saves `VERITAS-review.txt` once and never replaces an existing file. A changed checkout, lost access or a host restart can make the export unavailable. Scratch reviews have no export. Saving a reply does not change task status or give Pi write access.
 
-The following browser instructions describe the standalone reference. Mac Personal Board uses a separately installed user action.
+After setup, the owner opens **Settings → AI providers** and chooses **Check Pi**. VERITAS starts the pinned executable with a private profile and shows its version and model. It ignores your usual Pi login. Keep credentials out of the panel. This check leaves your chosen provider unchanged and doesn’t show that the model can answer.
 
-On a local server, the owner can open **Settings → AI providers** and choose **Check Pi**. If the host already enabled Pi reviews, this panel shows the configured model in place of **Check Pi**. Otherwise, choosing **Check Pi** starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
+The check accepts Pi 1.8.0, 1.10.0 and 1.12.0. Version 1.8.0 can’t run reviews. If the check fails, compare the executable’s path, SHA-256 and model with the server’s `VERITAS_NATIVE_PI` settings, then restart the server. Shared servers disable this check.
 
-The probe accepts Pi 1.8.0, 1.10.0 and 1.12.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. For coding work, choose [Pi (ChatGPT)](#pi-coding-assignments) in the Mac assignment picker. On a Mac running the standalone web server, the host can enable task reviews separately.
+For coding work, choose [Pi (ChatGPT)](#pi-coding-assignments) in the Mac assignment picker. Mac Personal Board uses a separately installed user action for reviews. The rest of this section covers that action.
 
-### What the local Pi runner can do
+<a name="what-the-local-pi-runner-can-do"></a>
 
-The [local runner](../../standalone/pi-local.js) supports text reviews for a signed-in local owner on macOS. The runner accepts a detached Git worktree at a specific commit, one selected model and one local port. It rejects shared workspaces. It needs the macOS sandbox utility and a Node runtime with permission controls. A failed launch stops the request. There is no unrestricted fallback.
+### What the Mac review action can do
+
+The action’s [runner](../../standalone/pi-local.js) supports text reviews on your Mac. The runner accepts a detached Git worktree at a specific commit, one selected model and one local port. It needs the macOS sandbox utility and a Node runtime with permission controls. A failed launch stops the request. There is no unrestricted fallback.
 
 Pi can read the approved checkout. The runner disables project instructions, skills, automatic extensions, MCP and file tools. Pi can write only to its temporary profile. The host removes that profile when the process ends. The model receives the task message through a loopback endpoint. Choose a trusted endpoint because its own forwarding behavior is outside the runner’s control.
 
 After a successful turn, the host can save the exact reviewed reply once as `VERITAS-review.txt` in that checkout. It checks the attempt, content and revision again, and refuses to replace an existing file. The test supplies this approval programmatically. Human approval in the task workspace and the signed Mac apps still need verification. No task status changes automatically.
 
-These limits apply only to the Pi runner. Mac coding clients run through the separately installed action and retain their own account permissions. The action’s disposable checkout protects the original working tree during normal edits. It does not isolate an untrusted provider or test command from the rest of the Mac.
+These limits apply only to this action. Mac coding clients run through the separately installed action and retain their own account permissions. The action’s disposable checkout protects the original working tree during normal edits. It does not isolate an untrusted provider or test command from the rest of the Mac.
 
-#### Enable local reviews
+<a name="enable-local-reviews"></a>
+
+#### Prepare a Mac review
 
 Start a trusted model service that streams OpenAI-compatible Chat Completions on loopback. In this example it serves model `review` on port 8080 and accepts the placeholder token `local-only`. Change the model and port to match your service. Never put credentials in this configuration.
 
@@ -369,24 +373,7 @@ export VERITAS_PI_REVIEW="$(node -e 'console.log(JSON.stringify({
 }))' "$(git rev-parse HEAD)")"
 ```
 
-For the standalone browser reference, use the same shell. This command starts the server in a new private workspace and prints its location. Stop it with Control-C when finished.
-
-```sh
-(
-  cd standalone || exit 1
-  data=$(mktemp -d "${TMPDIR:-/tmp}/vk.XXXXXXXXXX") || exit 1
-  printf 'Test workspace %s\n' "$data"
-  VERITAS_DATA="$data" node server.js
-)
-```
-
-For a personal board in the Mac app, use the installation steps below.
-
 The local `.agents/skills` directory stops Pi from searching parent directories. Leave it empty in a fresh review checkout. If it is absent or linked elsewhere, VERITAS disables the review route.
-
-Open a task and choose **Chat → Ask AI**. Select **Pi · review** or the name of your configured Pi model. Enter a question. Check the preview for the task context and conversation that the model will receive, then send it. You can cancel while Pi works. Reloading the page reconnects to the same active request. Open **More → Run** to check usage when available or see why a tool request stopped the review. A reply leaves the task and its status unchanged.
-
-If the picker is missing, check that you signed in as the local owner and that the checkout still points at the specified revision. If the request fails, verify the service and model ID. Restarting the server interrupts active reviews. Review the message again before starting a new request. To disable Pi, unset `VERITAS_PI_REVIEW` and restart the server.
 
 #### Mac personal task reviews
 

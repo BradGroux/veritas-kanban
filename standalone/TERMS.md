@@ -31,10 +31,10 @@ A source task may have zero or more links to other tasks in the same workspace. 
 
 ## Extension points
 
-The [migration dictionary](../docs/v7/ENTITIES.md#70-destination) lists the Node reference tables. Check which server wrote the data before investigating a task.
+The [migration dictionary](../docs/v7/ENTITIES.md#70-destination) lists the earlier Node server’s tables. Check which server wrote the data before investigating a task.
 
-- The Rust preview stores shared data in `veritas-rust.sqlite`. It uses `record_snapshots`, `record_fields` and `record_items` for the revisioned board and `accounts` for people. Use the [native backup and restore commands](../docs/v7/rust/NATIVE.md#rehearse-native-server-recovery) to move a workspace.
-- The Node reference server keeps one revisioned `board` document and the `users` directory in `veritas.sqlite`.
+- VERITAS 7.0 stores shared data in `veritas-rust.sqlite`. It uses `record_snapshots`, `record_fields` and `record_items` for the revisioned board and `accounts` for people. Use the [native backup and restore commands](../docs/v7/rust/NATIVE.md#rehearse-native-server-recovery) to move a workspace.
+- The earlier Node server kept one revisioned `board` document and the `users` directory in `veritas.sqlite`.
 
 The personal board uses its own local store. Interpret the following relationships within a single workspace.
 

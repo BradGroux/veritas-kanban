@@ -1,6 +1,6 @@
 # Run a VERITAS 7 server with Compose
 
-Use the native image for a local preview with disposable data. Keep the existing image and volume together for rollback. This recipe needs Docker with Compose v2 and an image built for your Linux architecture. See the [native package instructions](../../packaging/native/RUNTIME.md) and [release hold](rust/README.md).
+Run VERITAS in a container without installing Rust or Node. While 7.0 is on hold, use disposable data. Keep any existing image and volume together for rollback. This recipe needs Docker with Compose v2 and an image built for your Linux architecture. See the [native package instructions](../../packaging/native/RUNTIME.md) and [release hold](rust/README.md).
 
 [Choose the source version](../../README.md#choose-the-source-version). From the repository root, build the staging directory with the matching Rust target, wasm32-unknown-unknown target, Python 3.11 or newer and Linux musl compiler configured. This example uses ARM64. For Linux x86-64, use `x86_64-unknown-linux-musl` and `linux/amd64`.
 

@@ -10,7 +10,7 @@
 
 [Install](#install-veritas) · [Homebrew](#homebrew) · [Migrate from 6.4](docs/MIGRATION.md) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
-The demos below show an earlier version of VERITAS 7. For the new planning, guide and automation tools, follow the [written walkthroughs](docs/v7/JOURNEYS.md).
+The demos below show the 7.0 browser app. For planning, guides and automation, follow the [written walkthroughs](docs/v7/JOURNEYS.md).
 
 **What happens when two repositories both have issue #42?** Sam imports the API and web tickets, previews the same export to check for duplicates, and sends the results to Eli for review.
 
@@ -18,7 +18,7 @@ The repeat import flags both duplicates. Eli reviews the checks and approves the
 
 [Watch the captioned demo](docs/v7/demos/github-review.mp4) · [Open the looping GitHub review GIF](docs/v7/demos/github-review.gif) · [Try it with the same GitHub export](docs/v7/demos/README.md#review-a-github-import)
 
-**7.0 is on hold.** You can build the native preview from this checkout to try it with disposable data. Keep your existing installation and backups. See the [release plan](docs/v7/rust/README.md) for what still needs verification.
+**7.0 is on hold.** You can build it from this checkout to try it with disposable data. Keep your existing installation and backups. See the [release plan](docs/v7/rust/README.md) for what still needs verification.
 
 ## Install VERITAS
 
@@ -49,7 +49,7 @@ Already using the `veritas-kanban` cask? Keep it installed until you’ve [migra
 
 ### GitHub download or Mac App Store
 
-These steps apply after 7.0 is published. For the current preview, use the [source build](#quick-start) with disposable data.
+These steps apply after 7.0 is published. Until then, use the [source build](#quick-start) with disposable data.
 
 Choose one installation method for VERITAS 7 on each Mac. Both Intel and Apple silicon Macs require macOS 14 or newer.
 
@@ -238,7 +238,7 @@ To adapt the example, edit the skill and add a test case. If the checkout fix is
 
 ## Operate and extend VERITAS
 
-For a development comparison with the earlier Node server, use Node.js 24 or newer and a new directory. Stop the preview first or use a different port. Keep the reference data separate.
+Contributors can compare with the earlier Node server. VERITAS 7.0 doesn’t need it. Use Node.js 24 or newer, a new directory and a different port.
 
 ```sh
 (
@@ -251,7 +251,7 @@ npm start
 )
 ```
 
-Open [the reference server](http://127.0.0.1:7031) in a separate browser profile. See the [reference instructions](standalone/README.md#run-locally). Use the [native instructions](#start-the-web-app) for the Rust server.
+Open [the reference server](http://127.0.0.1:7031) in a separate browser profile. See the [reference instructions](standalone/README.md#run-locally). To run VERITAS itself, [start the web app](#start-the-web-app).
 
 | Goal | Guide |
 | --- | --- |
