@@ -267,6 +267,39 @@ fn history_stays_until_the_owner_sets_a_limit_and_older_backups_still_restore() 
     assert_eq!(count(&copy, "retention WHERE years=1"), 1);
 }
 
+#[test]
+fn only_a_signed_in_owner_can_read_export_or_change_history() {
+    let (_dir, store, _, actor) = open();
+    let requests = [json!({}), json!({"export":"access"}), json!({"years":1})];
+    for request in &requests {
+        assert!(store.history_settings(actor, HASH, START, request).is_ok());
+        assert_eq!(
+            store.history_settings(actor, "other session", START, request),
+            Err(TaskError::Unauthenticated)
+        );
+        assert_eq!(
+            store.history_settings(Uuid::new_v4(), HASH, START, request),
+            Err(TaskError::Unauthenticated)
+        );
+    }
+    for role in ["admin", "member", "viewer"] {
+        // Keep the session current, so only the role decides.
+        write(&store, &format!("UPDATE accounts SET slot=1,role='{role}'")).unwrap();
+        write(
+            &store,
+            "UPDATE sessions SET credential=(SELECT credential FROM accounts)",
+        )
+        .unwrap();
+        for request in &requests {
+            assert_eq!(
+                store.history_settings(actor, HASH, START, request),
+                Err(OWNER),
+                "{role}"
+            );
+        }
+    }
+}
+
 /// Prints table sizes for a simulated year. Run it in release mode:
 /// `cargo test --release -p veritas-storage simulated_year -- --ignored --nocapture`
 #[test]

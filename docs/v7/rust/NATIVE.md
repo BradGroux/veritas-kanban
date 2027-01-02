@@ -328,7 +328,7 @@ To keep a copy, choose **Download history** before you set a limit. The JSON fil
 
 Deleting records frees space inside the database for new ones. The file itself doesn't shrink.
 
-A connection that reads changes must check in before its last position expires. After that, the server answers `cursor_expired` and the reader starts again from the current board.
+A connection that reads changes must check in before its last position expires. After that, the server answers 410 Gone and the reader starts again from the current board.
 
 We measured a simulated year on January 1, 2027: 100 edits, 40 connection requests and 10 worker jobs with 15 KB results on each of 250 working days. The database reached 64 MB and a full backup 61 MB. Worker results used 42 MB, connection requests 12 MB, task history 6 MB and edit receipts 1.4 MB. Jobs and receipts then level off, and history adds about 6 MB a year. While cleanup ran, 241 edits all succeeded. Half finished within 8 ms, 95% within 52 ms and the slowest took 157 ms. Repeat the measurement with:
 

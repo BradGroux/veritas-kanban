@@ -31,7 +31,7 @@ OWNER = {
     "/api/migration-receipt", "/api/role", "/api/remove", "/api/resetMember",
     "/api/git", "/api/pi/check", "/api/tailscale", "/api/native/jobs",
     "/api/agent", "/api/agent/attempts", "/api/agent/capacity",
-    "/api/agent/handoff", "/api/agent/monitor",
+    "/api/agent/handoff", "/api/agent/monitor", "/api/retention",
 }
 ADMIN = {
     "/api/audit", "/api/invite", "/api/revoke", "/api/issueToken",
@@ -65,6 +65,8 @@ PROVIDER = {
 }
 PERSONAL_ASSETS = {"optional-asset", "native-personal-asset"}
 PUBLIC = PERSONAL_ASSETS | {"asset", "generated-worker", "redirect", "http-fallback", "retired"}
+# Native additions have no Node entry, so their session check is named here.
+NATIVE_SESSIONS = {"/api/native/jobs", "/api/native/coding", "/api/retention"}
 SESSION_AUTH = {"browser-session", "origin-only", "session-or-local-reader"}
 GRANTS = {
     "local-caller": "caller-grant", "local-worker": "worker-grant",
@@ -108,6 +110,7 @@ PEER_READS = {
     "/api/activity", "/api/metrics", "/api/tasks", "/api/assignments", "/api/links",
     "/api/history", "/api/workspace", "/api/room", "/api/browsers", "/api/recordings",
     "/api/squad", "/api/connections/reader", "/api/connections/owner", "/api/audit", "/api/native/coding",
+    "/api/retention",
 }
 ROLE_WRITES = {"/api/invite", "/api/revoke", "/api/role", "/api/remove", "/api/resetMember",
                "/api/issueToken", "/api/revokeToken"}
@@ -115,7 +118,7 @@ ROLE_OPERATIONS = ROLE_WRITES | {
     "/api/revoke-browser", "/api/save-inbox", "/api/transfer-settings",
     "/api/recurring", "/api/reviews",
 }
-ROLE_DENIALS = ROLE_WRITES | {"/api/audit", "/api/connections/owner", "/api/connections/reader", "/api/recurring"}
+ROLE_DENIALS = ROLE_WRITES | {"/api/audit", "/api/retention", "/api/connections/owner", "/api/connections/reader", "/api/recurring"}
 SCOPED_OPERATIONS = {"/api/browsers", "/api/revoke-browser", "/api/transfer-settings"}
 EDIT_DENIALS = {"/api/tasks", "/api/assignments", "/api/links", "/api/room"}
 REVOKED_READS = {"/api/state", "/api/operations", "/api/changes", "/api/connections/capabilities"}
@@ -187,7 +190,7 @@ def collectible_case(case, route_row):
             or RATE["supported"](case) or READERS["supported"](case) or FEED["supported"](case)
             or PROPOSALS["supported"](case) or ACCOUNTS["supported"](case)):
         return True
-    if actor in ROLES and (route_row["auth"] in SESSION_AUTH or path in {"/api/native/jobs", "/api/native/coding"}):
+    if actor in ROLES and (route_row["auth"] in SESSION_AUTH or path in NATIVE_SESSIONS):
         if scenario == "valid" and path in PEER_READS | ROLE_OPERATIONS | {"/api/logout"}:
             return path != "/api/reviews" or actor != "viewer"
         if scenario == "role-denied" and path in ROLE_DENIALS:
@@ -280,7 +283,7 @@ def route_cases(row, policy):
     kind, method, path = (row[k] for k in ("kind", "method", "path"))
     ref = row["reference"] or {}
     auth = ref.get("auth")
-    if path in {"/api/native/jobs", "/api/native/coding"}:
+    if path in NATIVE_SESSIONS:
         auth = "browser-session"
     if path == "/api/native/worker":
         auth = "local-worker"
