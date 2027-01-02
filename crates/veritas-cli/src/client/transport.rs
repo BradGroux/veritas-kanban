@@ -36,6 +36,35 @@ fn target() -> Result<PathBuf> {
         .map(PathBuf::from)
         .ok_or_else(|| Failure::from("Set VERITAS_LINK_SESSION to a private session file."))
 }
+/// An agent's token stays in its own private file, outside client settings.
+pub(super) fn agent_token() -> Result<String> {
+    const PRIVATE: &str =
+        "Set VERITAS_AGENT_TOKEN_FILE to a private file that holds the agent token.";
+    let path = env::var_os("VERITAS_AGENT_TOKEN_FILE")
+        .filter(|s| !s.is_empty())
+        .ok_or(PRIVATE)?;
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .map_err(|_| PRIVATE)?;
+    let meta = file.metadata().map_err(|_| PRIVATE)?;
+    if !meta.is_file()
+        || meta.uid() != rustix::process::getuid().as_raw()
+        || meta.mode() & 0o077 != 0
+    {
+        return Err(PRIVATE.into());
+    }
+    let mut text = String::new();
+    file.take(512)
+        .read_to_string(&mut text)
+        .map_err(|_| PRIVATE)?;
+    let code = text.trim();
+    if !secret(code) {
+        return Err(PRIVATE.into());
+    }
+    Ok(code.to_owned())
+}
 pub(super) fn secret(value: &str) -> bool {
     value.len() == 43
         && value
@@ -164,7 +193,7 @@ impl Client {
             if !valid_token(path, code) || auth.is_some() {
                 return Err(INVALID.into());
             }
-            if path == "agent/summary" {
+            if matches!(path, "agent/summary" | "agent/tasks") {
                 headers.push(("authorization", format!("Bearer {code}")))
             } else {
                 if self.origin.starts_with("https:") {

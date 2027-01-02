@@ -300,9 +300,9 @@ async function loadRoom(view, older = false) {
           .map(
             (m) =>
               '<article class="turn ' +
-              (m.actor === session.accounts[me].id ? "mine-turn" : "") +
+              (!m.agent && m.actor === session.accounts[me].id ? "mine-turn" : "") +
               '"><small>' +
-              esc(m.name) +
+              esc(m.agent ? m.agent + " · agent for " + m.name : m.name) +
               " · " +
               esc(new Date(m.at).toLocaleString()) +
               "</small>" +

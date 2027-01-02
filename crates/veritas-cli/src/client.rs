@@ -140,7 +140,7 @@ fn api(client: &Client, args: &[&str]) -> Result<Value> {
         .strip_prefix("connections/caller/v1/attachment.download/")
         .is_some_and(|id| id.len() == 36 && Uuid::parse_str(id).is_ok());
     if !piped
-        || (!download && catalog["operations"]["POST"].get(name).is_none())
+        || (!download && name != "agent/tasks" && catalog["operations"]["POST"].get(name).is_none())
         || name.contains('{')
     {
         return Err(BAD.into());
@@ -148,7 +148,7 @@ fn api(client: &Client, args: &[&str]) -> Result<Value> {
     let body = input()?;
     if matches!(
         name,
-        "connections/caller" | "connections/worker" | "connections/reviewer"
+        "agent/tasks" | "connections/caller" | "connections/worker" | "connections/reviewer"
     ) || name.starts_with("connections/caller/v1/")
     {
         if body.as_object().is_none_or(|o| o.len() != 2) || !body["request"].is_object() {
@@ -274,6 +274,7 @@ fn run(args: &[&str]) -> Result<()> {
                 .request("workflow/runs", Some(&body), Some(&auth), None)?
                 .data
         }
+        ("mcp", ["--agent"]) => return mcp::serve_agent(&client),
         ("mcp", _)
             if args
                 .iter()

@@ -51,8 +51,9 @@ impl Store {
                 }
             };
             let mut statement = tx.prepare(
-                "SELECT seq,actor,at,task,created,delta,origin FROM journal
-                WHERE (at,seq)<(?1,?2) AND task IN (SELECT value FROM json_each(?3))
+                "SELECT seq,actor,at,task,created,delta,origin,
+                (SELECT g.name FROM agent_entries e JOIN agents g ON g.id=e.agent WHERE e.kind='task' AND e.entry=journal.seq)
+                FROM journal WHERE (at,seq)<(?1,?2) AND task IN (SELECT value FROM json_each(?3))
                 AND (?4='' OR (CASE WHEN origin IN ('agent','system') THEN origin ELSE actor END)=?4) ORDER BY at DESC,seq DESC LIMIT 26",
             )?;
             let mut rows =
@@ -65,8 +66,12 @@ impl Store {
                     .ok_or(Error::InvalidIdentity)?
                     .keys()
                     .collect::<Vec<_>>();
-                items.push(json!({"seq":r.get::<_,i64>(0)?,"actor":r.get::<_,String>(1)?,"origin":r.get::<_,String>(6)?,"at":r.get::<_,i64>(2)?,
-                    "task":r.get::<_,i64>(3)?,"created":r.get::<_,bool>(4)?,"fields":fields}));
+                let mut item = json!({"seq":r.get::<_,i64>(0)?,"actor":r.get::<_,String>(1)?,"origin":r.get::<_,String>(6)?,"at":r.get::<_,i64>(2)?,
+                    "task":r.get::<_,i64>(3)?,"created":r.get::<_,bool>(4)?,"fields":fields});
+                if let Some(agent) = r.get::<_, Option<String>>(7)? {
+                    item["agent"] = json!(agent);
+                }
+                items.push(item);
             }
             let more = items.len() > 25;
             items.truncate(25);

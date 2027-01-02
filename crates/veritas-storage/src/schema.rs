@@ -43,6 +43,11 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "retention",
         sql: include_str!("../schema/0003-retention.sql"),
     },
+    Migration {
+        number: 4,
+        name: "agents",
+        sql: include_str!("../schema/0004-agents.sql"),
+    },
 ];
 
 /// Pre-release builds used versions 1 through 7 without recording each change.

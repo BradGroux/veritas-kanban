@@ -34,6 +34,7 @@ pub(super) enum Edit {
     Restore(Restore),
     Git(git::GitEdit, Uuid),
     Coding(Box<jobs::CodingEdit>),
+    Agent(team::agents::Create),
 }
 
 impl Edit {
@@ -44,6 +45,8 @@ impl Edit {
                 (v.revision, v.version, v.mutation)
             }
             Self::Coding(v) => v.base(),
+            // An agent adds to whatever is saved, so it has no base to compare.
+            Self::Agent(v) => (0, 0, v.mutation),
             Self::Git(v, id) => (v.revision, v.version, *id),
             Self::Restore(v) => (v.revision, v.version, v.mutation),
         }
@@ -68,6 +71,7 @@ impl Edit {
                 serde_json::to_vec(&("board-command", normalized))
             }
             Self::Coding(input) => input.fingerprint(),
+            Self::Agent(input) => input.fingerprint(),
             Self::Git(input, _) => serde_json::to_vec(&("git", input)),
             Self::Restore(input) => serde_json::to_vec(&("restore-field", input)),
         }

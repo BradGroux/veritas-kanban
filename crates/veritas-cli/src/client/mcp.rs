@@ -91,13 +91,8 @@ enum Phase {
     Negotiated,
     Ready,
 }
-fn message(
-    client: &Client,
-    auth: &Session,
-    tools: &[Value],
-    phase: &mut Phase,
-    line: &[u8],
-) -> Option<Value> {
+type Call<'a> = &'a dyn Fn(&str, Value) -> Result<Value>;
+fn message(call: Call<'_>, tools: &[Value], phase: &mut Phase, line: &[u8]) -> Option<Value> {
     let Ok(msg) = serde_json::from_slice::<Value>(line) else {
         return Some(json!({"id":null,"error":{"code":-32700,"message":"Parse error"}}));
     };
@@ -136,7 +131,7 @@ fn message(
             else {
                 return reject(-32602, "Unknown tool");
             };
-            match invoke(client, auth, name, params["arguments"].clone()) {
+            match call(name, params["arguments"].clone()) {
                 Ok(value) => {
                     json!({"content":[{"type":"text","text":value.to_string()}],"structuredContent":value})
                 }
@@ -163,6 +158,50 @@ pub(super) fn serve(client: &Client, auth: &Session, flags: &[&str]) -> Result<(
             || (name.contains("assignments") && flags.contains(&"--assignments"))
             || (name.contains("fields") && flags.contains(&"--tasks"))
     });
+    run(&tools, &|name, doc| invoke(client, auth, name, doc))
+}
+/// Serve one agent's token. It only lists the tools that token allows.
+pub(super) fn serve_agent(client: &Client) -> Result<()> {
+    let code = transport::agent_token()?;
+    let send = |action: &str, mut doc: Value| {
+        if doc.is_null() {
+            doc = json!({});
+        }
+        if !doc.is_object() {
+            return Err(INVALID.into());
+        }
+        doc["action"] = json!(action);
+        Ok(client
+            .request("agent/tasks", Some(&doc), None, Some(&code))?
+            .data)
+    };
+    let access = send("access", json!({}))?;
+    let allowed = access["permissions"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut tools: Vec<Value> =
+        serde_json::from_str(include_str!("agent-tools.json")).map_err(|_| BAD)?;
+    tools.retain_mut(|tool| {
+        let permission = tool["permission"].take();
+        tool.as_object_mut()
+            .is_some_and(|tool| tool.remove("permission").is_some())
+            && (permission.is_null() || allowed.contains(&permission))
+    });
+    run(&tools, &|name, doc| {
+        let action = match name {
+            "get_access" => "access",
+            "list_tasks" => "list",
+            "search_tasks" => "search",
+            "get_task" => "get",
+            "create_task" => "create",
+            "add_comment" => "comment",
+            _ => return Err(INVALID.into()),
+        };
+        send(action, doc)
+    })
+}
+fn run(tools: &[Value], call: Call<'_>) -> Result<()> {
     let mut phase = Phase::Start;
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
@@ -181,7 +220,7 @@ pub(super) fn serve(client: &Client, auth: &Session, flags: &[&str]) -> Result<(
         if line.len() > 1048576 {
             return Err("Tool request exceeds 1 MiB.".into());
         }
-        if let Some(mut reply) = message(client, auth, &tools, &mut phase, &line) {
+        if let Some(mut reply) = message(call, tools, &mut phase, &line) {
             reply["jsonrpc"] = json!("2.0");
             writeln!(output, "{reply}")
                 .and_then(|_| output.flush())

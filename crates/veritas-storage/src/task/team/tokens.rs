@@ -1,9 +1,13 @@
-//! Agent credentials can read aggregate counts only.
-use super::*;
+//! Credentials an owner or admin issues to an agent.
+use super::{agents::Scope, *};
 use veritas_core::access::allowed;
 
 pub enum TokenChange<'a> {
-    Issue { label: &'a str, digest: &'a str },
+    Issue {
+        label: &'a str,
+        digest: &'a str,
+        scope: Option<Scope>,
+    },
     Revoke(Uuid),
 }
 
@@ -18,8 +22,19 @@ impl Store {
             return Ok(vec![]);
         }
         let mut stmt = tx
-            .prepare("SELECT id,label,expires FROM agent_tokens WHERE expires>?1 ORDER BY rowid")?;
-        Ok(stmt.query_map([now],|r|Ok(json!({"id":r.get::<_,String>(0)?,"label":r.get::<_,String>(1)?,"expires":r.get::<_,i64>(2)?})))?.collect::<Result<_,_>>()?)
+            .prepare("SELECT id,label,expires,project,reads,creates,comments FROM agent_tokens WHERE expires>?1 ORDER BY rowid")?;
+        Ok(stmt.query_map([now],|r|{
+            let mut token=json!({"id":r.get::<_,String>(0)?,"label":r.get::<_,String>(1)?,"expires":r.get::<_,i64>(2)?});
+            if let Some(project)=r.get::<_,Option<i64>>(3)? {
+                let mut permissions=Vec::new();
+                for (at,name) in [(4,"read"),(5,"create"),(6,"comment")] {
+                    if r.get::<_,bool>(at)? { permissions.push(name); }
+                }
+                token["project"]=json!(project);
+                token["permissions"]=json!(permissions);
+            }
+            Ok(token)
+        })?.collect::<Result<_,_>>()?)
     }
     pub fn change_agent_token(
         &self,
@@ -49,22 +64,37 @@ impl Store {
                 }
                 ("revokeToken", id)
             }
-            TokenChange::Issue { label, digest } => {
+            TokenChange::Issue {
+                label,
+                digest,
+                scope,
+            } => {
                 let label = label.trim();
                 if !(1..=60).contains(&label.encode_utf16().count()) {
                     return Err(TaskError::InvalidInput("Check the agent label."));
                 }
                 tx.execute("DELETE FROM agent_tokens WHERE expires<=?1", [now])?;
+                let agent = scope
+                    .as_ref()
+                    .map(|scope| agents::register(&tx, &current, label, scope, now))
+                    .transpose()?;
+                let days = scope.as_ref().map_or(30, |scope| scope.days);
+                let grants = |pick: fn(&Scope) -> bool| scope.as_ref().is_some_and(pick);
                 let id = Uuid::new_v4();
                 if tx.execute(
-                    "INSERT INTO agent_tokens SELECT ?1,id,credential,?2,?3,?4
+                    "INSERT INTO agent_tokens SELECT ?1,id,credential,?2,?3,?4,?6,?7,?8,?9,?10
                    FROM accounts WHERE id=?5 AND (SELECT count(*) FROM agent_tokens)<50",
                     params![
                         id.to_string(),
                         digest,
                         label,
-                        now.saturating_add(30 * identity::DAY),
-                        actor.to_string()
+                        now.saturating_add(days * identity::DAY),
+                        actor.to_string(),
+                        agent,
+                        scope.as_ref().map(|scope| scope.project),
+                        grants(|scope| scope.read),
+                        grants(|scope| scope.create),
+                        grants(|scope| scope.comment)
                     ],
                 )? != 1
                 {
@@ -81,13 +111,14 @@ impl Store {
     pub fn agent_summary(&self, digest: &str, now: i64) -> Result<Value, TaskError> {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let tx = db.transaction()?;
-        let id:String=tx.query_row("SELECT t.id FROM agent_tokens t JOIN accounts a ON a.id=t.issuer
+        let (id,project):(String,Option<i64>)=tx.query_row("SELECT t.id,t.project FROM agent_tokens t JOIN accounts a ON a.id=t.issuer
              WHERE t.digest=?1 AND t.expires>?2 AND a.credential=t.credential AND a.role IN ('admin','owner')",
-             params![digest,now],|r|r.get(0)).optional()?.ok_or(TaskError::Unauthenticated)?;
+             params![digest,now],|r|Ok((r.get(0)?,r.get(1)?))).optional()?.ok_or(TaskError::Unauthenticated)?;
         let mut counts = [0_u64; 4];
         if let Some(board) = records::read(&tx)? {
             for task in board["tasks"].as_array().ok_or(Error::InvalidIdentity)? {
                 if task["bin"] == "archive"
+                    || project.is_some_and(|project| task["p"] != project)
                     || board["archived"]
                         .as_array()
                         .is_some_and(|a| a.contains(&task["p"]))
@@ -140,6 +171,7 @@ mod tests {
         let issue = || TokenChange::Issue {
             label: "Counts",
             digest: "test digest",
+            scope: None,
         };
         assert!(
             store

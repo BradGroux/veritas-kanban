@@ -365,6 +365,11 @@ fn released_migrations_keep_their_order_and_text() {
             "retention",
             "0ee3f6ffffc843c9a3a3b0496733e99974a0827823085709b9ea655c293c6466",
         ),
+        (
+            4,
+            "agents",
+            "726709db4ffd7797a19dd22cb2e5b843108be5a7db736d1ba8138bb668c2046d",
+        ),
     ];
     assert_eq!(MIGRATIONS.len(), recorded.len());
     for (migration, (number, name, checksum)) in MIGRATIONS.iter().zip(recorded) {

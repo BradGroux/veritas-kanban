@@ -80,7 +80,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | GET | `/api/connections/capabilities` | [Discover change-reader access with `X-Veritas-Connection-Version: 1`](v7/CONNECTION-READER.md) |
 | GET | `/api/changes` | [Change feed](features/polling.md). Use cursor or since with an optional limit of 1–200 |
 | GET | `/api/personal` | Availability of the offline personal client |
-| GET | `/api/agent/summary` | Read-only board totals using a scoped bearer token |
+| GET | `/api/agent/summary` | Read-only board totals using a scoped bearer token. Agents find, create and comment on tasks through [`/api/agent/tasks`](v7/AGENT-TOOLS.md#call-it-without-mcp) |
 | POST | `/api/reviews` | [Read or participate in a review round](v7/planning/rounds.md) |
 | POST | `/api/connections/worker` | [Exchange a worker code for one brief check](v7/CONNECTION-CALLER.md#check-a-brief) |
 | POST | `/api/connections/owner` | [Manage local grants and review requests](v7/CONNECTION-CALLER.md) |
@@ -121,7 +121,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/role` | Change a member role with id, previous and role |
 | POST | `/api/remove` | Remove a member by id and previous role |
 | POST | `/api/resetMember` | Reset another account by id |
-| POST | `/api/issueToken` | Create a read-only agent token with label and revision |
+| POST | `/api/issueToken` | Create an agent token with label and revision. Add project, permissions and days for task access |
 | POST | `/api/revokeToken` | Revoke an agent token by id and revision |
 | POST | `/api/workspace` | Read or replace a shared resource, initialize a board, manage tasks or [preview, apply or undo a plan](#planning-on-a-shared-board) |
 | POST | `/api/tasks` | Read or edit title, description and due date |

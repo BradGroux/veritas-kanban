@@ -6,7 +6,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use rusqlite::types::{Value as Sql, ValueRef};
 use std::io::{BufRead, BufReader, Write};
 
-pub(super) const FORMAT: &str = "veritas-native-7.3";
+pub(super) const FORMAT: &str = "veritas-native-7.4";
+// Archives before 7.4 have no agents.
+const SEVEN_THREE: &str = "veritas-native-7.3";
+const SEVEN_THREE_TABLES: usize = 33;
 // Archives before 7.3 have no retention choice or used requests.
 const SEVEN_TWO: &str = "veritas-native-7.2";
 const SEVEN_TABLES: usize = 31;
@@ -52,6 +55,8 @@ const TABLES: &[&str] = &[
     "provider_transfers",
     "used_requests",
     "retention",
+    "agents",
+    "agent_entries",
 ];
 const OMIT: &[&str] = &[
     "veritas_storage",
@@ -92,7 +97,7 @@ fn projections(table: &str) -> &'static str {
 }
 
 fn label<'a>(format: &str, table: &'a str) -> &'a str {
-    if format == FORMAT || format == SEVEN_TWO {
+    if matches!(format, FORMAT | SEVEN_THREE | SEVEN_TWO) {
         table
     } else {
         former(table)
@@ -201,6 +206,8 @@ pub(super) fn load(db: &Connection, file: File) -> Result<(String, &'static str)
         (SIX, &TABLES[..SIX_TABLES])
     } else if head == json!([FORMAT, TABLES.len()]) {
         (FORMAT, TABLES)
+    } else if head == json!([SEVEN_THREE, SEVEN_THREE_TABLES]) {
+        (SEVEN_THREE, &TABLES[..SEVEN_THREE_TABLES])
     } else if head == json!([SEVEN_TWO, SEVEN_TABLES]) {
         (SEVEN_TWO, &TABLES[..SEVEN_TABLES])
     } else if head == json!([SEVEN_ONE, SEVEN_TABLES]) {
@@ -289,6 +296,7 @@ fn prior_archive_preserves_identity_and_reports_original_format() {
         (SIX, SIX_TABLES),
         (SEVEN_ONE, SEVEN_TABLES),
         (SEVEN_TWO, SEVEN_TABLES),
+        (SEVEN_THREE, SEVEN_THREE_TABLES),
     ] {
         let file = tempfile::NamedTempFile::new().unwrap();
         let expected = write_format(&db, file.as_file(), format, &TABLES[..count]).unwrap();

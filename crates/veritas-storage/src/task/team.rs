@@ -1,5 +1,6 @@
 //! Reserve the team identity before any account or activation secret exists.
 pub mod admission;
+pub mod agents;
 pub mod tokens;
 use super::*;
 use veritas_core::access::valid_host;

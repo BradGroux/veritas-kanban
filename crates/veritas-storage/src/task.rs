@@ -351,9 +351,25 @@ impl Store {
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
-        let current = session(&tx, session_hash, now)?
-            .filter(|current| current.id == actor)
-            .ok_or(TaskError::Unauthenticated)?;
+        let agent = match &input {
+            Edit::Agent(create) => {
+                let agent = team::agents::principal(&tx, session_hash, now)?;
+                if team::agents::replayed(&tx, &agent, create, &fingerprint)? {
+                    return Ok(Receipt {
+                        revision: 0,
+                        version: 0,
+                    });
+                }
+                Some((agent, create.request))
+            }
+            _ => None,
+        };
+        let current = match &agent {
+            Some((agent, _)) => Some(agent.owner.clone()),
+            None => session(&tx, session_hash, now)?,
+        }
+        .filter(|current| current.id == actor)
+        .ok_or(TaskError::Unauthenticated)?;
         let existing = tx.query_row(
             "SELECT fingerprint, revision, version, role FROM mutations WHERE actor = ?1 AND request = ?2",
             params![actor_id, request_id],
@@ -384,7 +400,7 @@ impl Store {
                 ))
             },
         )?;
-        if base_revision != revision || base_version != version {
+        if agent.is_none() && (base_revision != revision || base_version != version) {
             return Err(TaskError::Conflict);
         }
         let old_board = records::read(&tx)?;
@@ -413,7 +429,7 @@ impl Store {
             }
             _ => Vec::new(),
         };
-        let validated_by_command = !planning && matches!(&input, Edit::Command(_));
+        let validated_by_command = !planning && matches!(&input, Edit::Command(_) | Edit::Agent(_));
         let (mut board, mut prefs, next_name) = match input {
             Edit::Coding(edit) => (
                 edit.apply(&tx, &current, old_board.as_ref(), now)?,
@@ -422,6 +438,11 @@ impl Store {
             ),
             Edit::Git(edit, _) => (
                 edit.apply(&tx, &current, old_board.as_ref(), now)?,
+                old_prefs,
+                name.clone(),
+            ),
+            Edit::Agent(create) => (
+                board::apply(old_board.as_ref(), &create.body, &people, current.slot, now)?,
                 old_prefs,
                 name.clone(),
             ),
@@ -518,7 +539,12 @@ impl Store {
         scope.validate(&current, now, old_board.as_ref(), &mut board, initial_brief)?;
         board::prune_pins(&mut prefs, &board);
         identity::authorize_board(&current, old_board.as_ref(), &board)?;
-        let next_version = increment(version)?;
+        // An agent's work doesn't touch its owner's preferences or open edits.
+        let next_version = if agent.is_some() {
+            version
+        } else {
+            increment(version)?
+        };
         let mut next_revision = revision;
         let profile_changed = name != next_name || old_avatar != prefs["avatar"];
         if old_board.as_ref() != Some(&board) || profile_changed {
@@ -543,17 +569,30 @@ impl Store {
                 let created = change["created"].as_bool().ok_or(Error::StoreUnavailable)?;
                 let delta = change["delta"].as_object().ok_or(Error::StoreUnavailable)?;
                 tx.execute(
-                    "INSERT INTO journal(task, revision, actor, at, created, delta)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    "INSERT INTO journal(task, revision, actor, at, created, delta, origin)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                     params![
                         task,
                         next_revision,
                         actor_id,
                         now,
                         created,
-                        serde_json::to_string(delta).map_err(|_| Error::StoreUnavailable)?
+                        serde_json::to_string(delta).map_err(|_| Error::StoreUnavailable)?,
+                        if agent.is_some() { "agent" } else { "human" }
                     ],
                 )?;
+                if let Some((agent, request)) = agent.as_ref().filter(|_| created) {
+                    let entry = tx.last_insert_rowid();
+                    team::agents::record(
+                        &tx,
+                        &agent.id,
+                        "task",
+                        entry,
+                        task,
+                        *request,
+                        &fingerprint,
+                    )?;
+                }
             }
         }
         tx.execute(
@@ -561,7 +600,8 @@ impl Store {
             params![next_name, prefs.to_string(), next_version, actor_id],
         )?;
         if next_revision != revision && old_board.is_some() {
-            collaboration::notify_board(&tx, &current, &board, old_board.as_ref())?;
+            let name = agent.as_ref().map(|(agent, _)| agent.name.as_str());
+            collaboration::notify_board(&tx, &current, name, &board, old_board.as_ref())?;
         }
         let receipt = Receipt {
             revision: next_revision,
@@ -649,7 +689,9 @@ impl Store {
             |row| row.get(0),
         ).optional()?.ok_or(TaskError::Unauthenticated)?;
         let mut statement = tx.prepare(
-            "SELECT seq, revision, actor, at, created, delta, origin FROM journal
+            "SELECT seq, revision, actor, at, created, delta, origin,
+             (SELECT g.name FROM agent_entries e JOIN agents g ON g.id=e.agent
+              WHERE e.kind='task' AND e.entry=journal.seq) FROM journal
              WHERE task = ?1 AND seq < ?2 ORDER BY seq DESC LIMIT 51",
         )?;
         let mut results = statement.query(params![task, before])?;
@@ -660,12 +702,16 @@ impl Store {
                 more = true;
                 break;
             }
-            rows.push(json!({
+            let mut entry = json!({
                 "seq": row.get::<_, i64>(0)?, "revision": row.get::<_, i64>(1)?, "task": task,
                 "actor": row.get::<_, String>(2)?, "at": row.get::<_, i64>(3)?,
                 "created": row.get::<_, bool>(4)?, "delta": decode_json(&row.get::<_, String>(5)?)?,
                 "origin": row.get::<_,String>(6)?,
-            }));
+            });
+            if let Some(agent) = row.get::<_, Option<String>>(7)? {
+                entry["agent"] = json!(agent);
+            }
+            rows.push(entry);
         }
         Ok(History {
             revision,

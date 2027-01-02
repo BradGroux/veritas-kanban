@@ -339,7 +339,7 @@ function notificationRows(tasks, read = false, snoozed=false) {
         '<div class="alert-row">' +
         btn(
           "notice:" + t.id,
-          `<span class="grow"><b>${esc(t.title)}</b><small>${esc(reason)}${actor ? " · " + esc(actor.name) : ""}</small><small>VK-${t.id} · ${esc(db.projects[t.p])}</small></span>`,
+          `<span class="grow"><b>${esc(t.title)}</b><small>${esc(reason)}${notice?.agent ? " · " + esc(notice.agent) : actor ? " · " + esc(actor.name) : ""}</small><small>VK-${t.id} · ${esc(db.projects[t.p])}</small></span>`,
           "",
           "item task-alert",
         ) +

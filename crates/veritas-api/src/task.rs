@@ -137,6 +137,10 @@ pub fn router(
         .route("/api/issueToken", post(tokens::issue))
         .route("/api/revokeToken", post(tokens::revoke))
         .route("/api/agent/summary", get(tokens::summary))
+        .route(
+            "/api/agent/tasks",
+            post(tokens::tasks).layer(DefaultBodyLimit::max(tokens::AGENT_BODY)),
+        )
         .route("/api/login", post(auth::login))
         .route("/api/logout", post(auth::logout))
         .route("/api/save", post(save))
@@ -385,7 +389,7 @@ async fn check_request(
             .is_some_and(|id| !id.is_empty() && !id.contains('/'));
     let origin_required = upgrade
         || (path.starts_with("/api/")
-            && path != "/api/agent/summary"
+            && !matches!(path, "/api/agent/summary" | "/api/agent/tasks")
             && !retired
             && request.method() == Method::POST);
     validate_origin(&preview, headers, origin_required)?;
@@ -398,11 +402,14 @@ async fn check_request(
     }
     let remote = remote(&preview, headers);
     if headers.contains_key(header::AUTHORIZATION)
-        && (request.method() != Method::GET || path != "/api/agent/summary")
+        && !matches!(
+            (request.method(), path),
+            (&Method::GET, "/api/agent/summary") | (&Method::POST, "/api/agent/tasks")
+        )
     {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
-            "Agent access is limited to board totals.",
+            "Agent tokens only open board totals and agent tasks.",
         ));
     }
     for (name, error) in [

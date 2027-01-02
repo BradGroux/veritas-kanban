@@ -170,6 +170,10 @@ Pipe a JSON object with `code` and `request` to `vk api connections/caller/v1/di
 
 For a [short-lived file download](v7/CONNECTION-CALLER.md#download-with-an-expiring-link), use `vk api connections/caller/v1/attachment.link --stdin`. Put the workspace ID and receipt ID in `request.workspace` and `request.job`. Remove the leading `/api/` from the returned local download path. Supply that path to `vk api PATH --stdin` with the same input before the link expires.
 
+### Give an agent its own task tools
+
+`vk mcp --agent` runs the MCP server with one agent token in place of your login. The agent sees one project and only the tools its token permits. Keep the token in a private file named by `VERITAS_AGENT_TOKEN_FILE`. Follow [agent tools](v7/AGENT-TOOLS.md) to create a token and connect Claude Code or Codex.
+
 ### Check a brief with a separate worker
 
 After the owner [approves the check](v7/CONNECTION-CALLER.md#check-a-brief), run the worker on the server computer. Leave `VERITAS_TEAM_HOST` unset. Use `vk api connections/worker --stdin` for both calls. Pipe a JSON object with the one-time worker code in `code` and the fields below in `request`. Keep the code and the returned brief private.
