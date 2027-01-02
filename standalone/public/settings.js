@@ -131,10 +131,10 @@ const settingsMoved = {
 const settingsTabs = ["profile", "task-types", "multi-user", "automation", "maintenance", , "about", "access"];
 const settingsAliases = {
   profile:
-    "preferences highlight color use system appearance theme sidebar show help show demo projects show unread count in the sidebar",
+    "change preferences highlight color use system appearance theme dark light mode picture sidebar show help show demo projects show unread count in the sidebar",
   notifications:
     "Inbox Assignments handoffs and review requests Comments task chat and other updates muted tasks",
-  access: "Governance sign-in account connections devices",
+  access: "Governance sign-in log out logout account connections devices",
   general: "Restore a saved mode Settings JSON Saved modes board only",
   board:
     "Use compact cards Due date Checklist progress Activity count Owner Hide the project task list when opening a task Save defaults Reset defaults Open board layout controls",
@@ -156,7 +156,7 @@ function settingActions(id) {
     case "multi-user":
       if (!tokenManager()) return "";
       return (
-        "Add member New invitation Agent name Create token Revoke token" +
+        "Add member add person invite people teammate user New invitation Agent name Create token Revoke token" +
         (me === 0 ? " Reset access Remove access" : "")
       );
     case "access":
@@ -192,7 +192,6 @@ function settingApplies({ id, optional }) {
   return true;
 }
 function matchingSettings(query = "") {
-  const words = query.toLowerCase().trim().split(/\s+/);
   return settingsMap.map(visibleSetting).filter((item) => {
     if (!settingApplies(item)) return false;
     const terms = [
@@ -204,14 +203,11 @@ function matchingSettings(query = "") {
       ...item.fields,
       settingsAliases[item.id] || "",
     ]
-      .join(" ")
-      .toLowerCase();
+      .join(" ");
     // Match actions separately so “Check workspace” cannot combine with
     // the Tailscale help topic to suggest an owner-only control.
     const aliases = item.id === "diagnostics" ? ["health check", "open logs and diagnostics"] : [];
-    return [terms, settingActions(item.id).toLowerCase(), ...aliases].some((text) =>
-      words.every((word) => text.includes(word)),
-    );
+    return [terms, settingActions(item.id), ...aliases].some((text) => wordMatch(query, text));
   });
 }
 // 6.4 support links point at individual controls. Resolve only within
