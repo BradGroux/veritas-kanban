@@ -96,6 +96,10 @@ export const credentials = {
 export function watchPage(t, page) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("response", (r) => {
+    if (r.status() >= 400 && r.request().resourceType() === "image")
+      errors.push(`Image ${new URL(r.url()).pathname} returned ${r.status()}`);
+  });
   t.after(() => assert.deepEqual(errors, []));
 }
 
