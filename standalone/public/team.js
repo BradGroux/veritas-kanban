@@ -1598,6 +1598,11 @@ customElements.define("vk-callers", class extends HTMLElement {
             button(row,"Pause and replace",async()=>showCode(await call("rotate",{grantId})));
             button(row,"Cancel",()=>load(before),"");
           },"");
+          if(app.hosted && appsHost)button(actions,"Download connector",async()=>{
+            const {saveConnector}=await import("./hosted-apps.js");
+            saveConnector(await call("connector",{grantId}),app.caller);
+            message.textContent="Import this file into the service, then enter the connection key there. The file doesn't contain the key.";
+          },"");
           button(actions,"Revoke access",()=>change("revoke",grantId),"");
         }
         item.append(detail);

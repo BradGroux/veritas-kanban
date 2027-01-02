@@ -72,6 +72,27 @@ You can keep 32 hosted connections at a time. Revoke one you no longer need to m
 
 To share events instead, choose **Add subscriber**. A hosted subscriber needs no verification number, because you gave it the key yourself. Demo recordings and mapped webhooks need an app on this computer.
 
+## Power Automate
+
+Power Automate imports a connector file. VERITAS makes one for each hosted connection. It lists only what that connection allows, fills in the workspace and project, and leaves out the key.
+
+1. Connect the app as above, then choose **Download connector** beside it.
+2. In Power Automate, add a custom connector and choose to import an OpenAPI file. Select the downloaded file. Keep the key as a header named `X-Veritas-Caller`.
+3. Create a connection from it and enter the key. Check your plan first. Custom connectors can need a paid license.
+4. Start a flow with **Read granted access**. Use the `revision` it returns in the next step, as text.
+5. Send the request with a `key` that stays the same when the flow retries, such as the ID of the item that started it.
+6. Repeat **Read a receipt** until the owner decides. Wait between checks.
+
+To start work from a VERITAS event, connect with **Add subscriber** and download its connector. Run the flow on a schedule:
+
+1. Run **Poll for an event** with the last cursor. Save the new cursor and repeat while `more` is true.
+2. If there is a `body`, parse it as JSON and do the work.
+3. Run **Confirm or defer delivery** with the event's `id` and `attempt`. VERITAS offers the event again if this doesn't arrive, so skip an `id` you have already handled.
+
+`signature` proves that the body came from VERITAS and wasn't changed. A flow that can't check it still has the HTTPS connection to the address you chose.
+
+If you change the connection's action or project, create a new connection and import its file. Replacing the key needs only the new key.
+
 ## Review its requests
 
 Open **Inbox → View requests**. Read the details, give a reason and approve or reject. The app can't approve its own work. It can read the status, decision and history of its own requests.
@@ -106,4 +127,4 @@ Backups never include keys. After a restore, every connection is paused. Choose 
 
 ## What has been checked
 
-The separate address, keys, limits, recovery and settings have been tested on one computer, with a local request standing in for the proxy. Meta Muse, Grok Bot and Power Automate [haven't been checked live](https://github.com/BradGroux/veritas-kanban/issues/2537) yet.
+The separate address, keys, limits, recovery, settings and connector file have been tested on one computer, with a local request standing in for the proxy. Meta Muse, Grok Bot and Power Automate [haven't been checked live](https://github.com/BradGroux/veritas-kanban/issues/2537) yet.

@@ -1,5 +1,6 @@
 //! Local version-one Caller and brief worker adapters.
 
+mod connector;
 mod demo;
 mod files;
 pub(super) mod hosted;
@@ -25,6 +26,10 @@ const WORKER_CODE: &str = "x-veritas-worker";
 const CALLER_LIMIT: usize = 131_072;
 const MAX_CODES: usize = 32;
 const RECONNECT: ApiError = ApiError(StatusCode::UNAUTHORIZED, "Reconnect the caller.");
+const APPS_OFF: ApiError = ApiError(
+    StatusCode::CONFLICT,
+    "Set VERITAS_APPS_HOST and restart VERITAS before you connect a hosted app.",
+);
 const WORKER_ENDED: ApiError = ApiError(StatusCode::FORBIDDEN, "Worker access ended.");
 
 #[derive(Clone)]
@@ -213,6 +218,22 @@ fn owner_request(
     if matches!(command, "files" | "shareFile" | "withdrawFile") {
         return files::owner(preview, &mut codes, owner, &input, at);
     }
+    if command == "connector" {
+        let host = preview.connections.apps.host.as_deref().ok_or(APPS_OFF)?;
+        let grant = preview.store.preview_connection_owner(
+            owner,
+            json!({"command":"inspect","grantId":connection_id(&input, "grantId")?}),
+            at,
+        )?;
+        if grant["hosted"] != true || grant["state"] == "revoked" {
+            return Err(ApiError(
+                StatusCode::CONFLICT,
+                "Choose a hosted connection that hasn't been revoked.",
+            ));
+        }
+        let workspace = connection_id(&input, "workspace")?;
+        return connector::definition(host, workspace, &grant);
+    }
     if command == "confirmSubscriber" {
         let grant = connection_id(&input, "grantId")?;
         let status = preview.store.preview_connection_owner(
@@ -265,10 +286,7 @@ fn owner_request(
         _ => false,
     };
     if lasting && preview.connections.apps.host.is_none() {
-        return Err(ApiError(
-            StatusCode::CONFLICT,
-            "Set VERITAS_APPS_HOST and restart VERITAS before you connect a hosted app.",
-        ));
+        return Err(APPS_OFF);
     }
     let replacement = if matches!(command, "create" | "rotate") {
         let replaces = command == "rotate"

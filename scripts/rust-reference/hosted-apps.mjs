@@ -1,8 +1,8 @@
 // Connect a fictional hosted app through its separate address on the Rust host.
 // A local request stands in for the owner's HTTPS proxy. Nothing leaves this Mac.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { createHmac, randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -35,6 +35,24 @@ const ask = (path, key, body) => new Promise((done, fail) => {
   sent.on('error', fail);
   sent.end(JSON.stringify(body));
 });
+
+/** Send a request the way a service does: from the imported file and the key alone. */
+function service(definition, key) {
+  assert.equal(definition.host, HOST);
+  assert.deepEqual(definition.schemes, ['https']);
+  const [scheme] = Object.values(definition.securityDefinitions);
+  assert.deepEqual([scheme.type, scheme.in, scheme.name.toLowerCase()], ['apiKey', 'header', 'x-veritas-caller']);
+  return (operation, values = {}) => {
+    const [path, { post }] = Object.entries(definition.paths).find(([, { post }]) => post.operationId === operation);
+    assert.ok(post.parameters.every((p) => p.in === 'body'), 'The file asks for no other header');
+    const { schema } = post.parameters[0];
+    const hidden = Object.entries(schema.properties).filter(([, p]) => p['x-ms-visibility'] === 'internal');
+    assert.ok(hidden.every(([, p]) => p.default !== undefined));
+    const body = { ...Object.fromEntries(hidden.map(([name, p]) => [name, p.default])), ...values };
+    for (const name of schema.required) assert.ok(name in body, operation + ' needs ' + name);
+    return ask(definition.basePath + path, key, body);
+  };
+}
 
 const temp = await mkdtemp(join(tmpdir(), 'vk-hosted-apps-'));
 const host = await workspaceFixture(temp, 'native', binary);
@@ -123,16 +141,29 @@ try {
   const access = (await ask(v1 + 'discover', key, { workspace })).body;
   assert.ok(access.expires > Date.now() + 6 * 86400000 && access.expires <= Date.now() + 7 * 86400000);
 
+  const connector = async (label) => {
+    const saved = page.waitForEvent('download');
+    await press(card(label), 'Download connector');
+    const file = await saved;
+    return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'utf8') };
+  };
+  const exported = await connector(APP + ' · active');
+  assert.equal(exported.name, 'veritas-fictional-flow-service.swagger.json');
+  assert.ok(!exported.text.includes(key), 'The file leaves out the key');
+  await panel.getByText(/The file doesn't contain the key/).waitFor();
+  const flow = service(JSON.parse(exported.text), key);
+
   // The key survives a restart. Nothing else on the board is there.
   await host.stop();
   await host.start({ teamMode: false, apps });
   for (const path of ['/', '/api/state', '/api/login', '/api/connections/caller'])
     assert.equal((await ask(path, key, { workspace })).status, 404, path);
-  const proposal = { workspace, project: access.project, key: 'order-17',
+  assert.equal((await flow('discover')).body.revision, access.revision);
+  const proposal = { key: 'order-17',
     fields: { title: 'Check the fictional order', revision: String(access.revision) } };
-  const pending = await ask(v1 + 'task.create', key, proposal);
+  const pending = await flow('taskCreate', proposal);
   assert.equal(pending.body.status, 'pending approval');
-  assert.deepEqual((await ask(v1 + 'task.create', key, proposal)).body, pending.body);
+  assert.deepEqual((await flow('taskCreate', proposal)).body, pending.body);
   await open();
   const active = card(APP + ' · active');
   await active.getByText('Hosted app · https://' + HOST, { exact: true }).waitFor();
@@ -141,7 +172,8 @@ try {
   await active.getByLabel(/Reason shared/).fill('Checked the fictional order.');
   await press(active, 'Create task');
   await panel.getByText('Task created.', { exact: true }).waitFor();
-  const done = await ask(v1 + 'status', key, { workspace, job: pending.body.id });
+  const done = await flow('status', { job: pending.body.id });
+  assert.equal((await flow('decision', { job: pending.body.id })).body.decision.reason, 'Checked the fictional order.');
   assert.equal(done.body.status, 'succeeded');
   assert.equal((await call('state')).shared.tasks.length, 1);
 
@@ -180,7 +212,23 @@ try {
   assert.equal(await panel.getByText(/Verification number/).count(), 0);
   const start = (await ask(v1 + 'discover', reader, { workspace })).body;
   assert.ok(!('pairing' in start));
-  assert.equal((await ask(v1 + 'next', reader, { workspace, cursor: start.cursor })).status, 200);
+  const poll = service(JSON.parse((await connector('Fictional receiver · active')).text), reader);
+  const before = await call('state');
+  const [first] = before.shared.tasks;
+  await call('save', { name: host.login.name, workspace, revision: before.revision, version: before.version,
+    mutation: randomUUID(), data: { ...before.shared, ...before.prefs,
+      tasks: [...before.shared.tasks, { ...first, id: 2, title: 'Second fictional task', sources: [], events: [] }] } });
+  let offered, cursor = start.cursor;
+  for (let tries = 0; tries < 5 && !offered?.body; tries++) {
+    offered = (await poll('next', { cursor })).body;
+    cursor = offered.cursor;
+  }
+  const event = JSON.parse(offered.body);
+  assert.deepEqual([event.types, event.fields], [['task.created'], { task: 2 }]);
+  assert.equal(offered.signature, createHmac('sha256', reader).update(offered.body).digest('hex'));
+  const acked = await poll('ack', { event: event.id, attempt: event.attempt });
+  assert.equal(acked.status, 200);
+  assert.equal((await poll('next', { cursor: acked.body.cursor })).body.body, undefined, 'Delivered once');
 
   // Replacing ends the old key at once.
   await press(active, 'Replace key');
@@ -208,7 +256,7 @@ try {
   await card(APP + ' · revoked').waitFor();
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ offByDefault: true, separateAddress: true, survivesRestartAndSignOut: true,
-    approvedOnce: true, replacedKeyRefused: true, passwordEndsKey: true, subscriber: true, sharedFile: true }));
+    approvedOnce: true, replacedKeyRefused: true, passwordEndsKey: true, subscriber: true, connectorFile: true, polledOnce: true, sharedFile: true }));
 } finally {
   await browser?.close();
   await host.stop();

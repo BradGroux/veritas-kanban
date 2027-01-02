@@ -70,3 +70,12 @@ export const keyNote = (grant) =>
   'Give the key only to ' + grant.caller + '. It works until ' +
   new Date(grant.expires).toLocaleString() +
   ', even after you sign out. Pausing stops it until you resume. Replacing the key, revoking access or changing your password ends it.';
+
+/** Save an OpenAPI file that Power Automate and similar services can import. */
+export function saveConnector(definition, caller) {
+  const name = caller.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'app';
+  const url = URL.createObjectURL(new Blob([JSON.stringify(definition, null, 2)], { type: 'application/json' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: 'veritas-' + name + '.swagger.json' });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
