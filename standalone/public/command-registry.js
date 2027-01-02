@@ -70,14 +70,29 @@ function menuCommand(command) {
   $("#actions")?.querySelector(`[data-a="${CSS.escape(name)}"]`)?.click();
 }
 
+// "invite", "invited" and "invitations" share one stem, so each finds the others.
+function wordStem(word) {
+  const stem = word.replace(/(?:ations?|ions?|ings?|ed|es|s)$/, "");
+  return (stem.length < 3 ? word : stem)
+    .replace(/([^aeiouls])\1$/, "$1")
+    .replace(/(?!^)e$/, "")
+    .replace(/y$/, "i");
+}
+// 2 when the text has every word as typed, 1 when it has another form of one, or 0.
+function wordMatch(query, text) {
+  const words = query.toLowerCase().trim().split(/\s+/);
+  const value = text.toLowerCase();
+  if (words.every((word) => value.includes(word))) return 2;
+  const stems = new Set(value.match(/[\p{L}\p{N}]+/gu)?.map(wordStem));
+  return words.every((word) => value.includes(word) || (word.length > 2 && stems.has(wordStem(word)))) ? 1 : 0;
+}
+
 // Project and task permissions come from the same providers as the board.
 function commandResults(query) {
-  const words = query.toLowerCase().trim().split(/\s+/);
   const rows = [];
   function add(group, action, label, terms = [], detail = "") {
-    const text = [label, detail, ...terms].flat().join(" ").toLowerCase();
-    if (words.every((word) => text.includes(word)))
-      rows.push({ group, action, label, detail });
+    const match = wordMatch(query, [label, detail, ...terms].flat().join(" "));
+    if (match) rows.push({ group, action, label, detail, match });
   }
   for (const t of activeTasks()) {
     if (!taskLinks.visibleTask(db, t)) continue;
@@ -115,7 +130,7 @@ function commandResults(query) {
     settings: ["go to open settings preferences configuration"],
     library: ["go to templates apply template repeatable task templates"],
     reports: ["go to reports overview completed pending checks"],
-    help: ["go to help troubleshooting support codes search guide"],
+    help: ["go to help troubleshooting support codes search guide report a problem bug"],
   };
   for (const [key, name] of Object.entries(names))
     add(
@@ -137,7 +152,8 @@ function commandResults(query) {
     add("Pages", "reportTab:2", "Reports · Time", ["go to time breakdown hours export billing"]);
     add("Pages", "homePlaybooks", "Library · SOPs", ["go to Playbooks", "run runs workflows start automation checklists execute"]);
     add("Pages", "allActivity", "Activity", ["go to Inbox feed log history"]);
-    add("Commands", "workspaces", "Switch workspace", ["go to Team workspaces members invitations devices server"]);
+    add("Commands", "workspaces", "Switch workspace", ["go to Team workspaces members invitations invite people add person join devices server"]);
+    if (!session.personal) add("Commands", "logout", "Sign out", ["log out logout sign off"]);
     for (const item of libraryEntries())
       add("Library", item.action, item.name, item.terms, item.kind);
     add("Pages", "go:squad", "Activity · Agents and system", ["go to Squad Chat agent system events"]);
@@ -153,22 +169,23 @@ function commandResults(query) {
       menu("This project", "options", projectMenu(page === "project" ? view : 0), db.projects[p]);
       add("Commands", "projectTab:0", "Board", ["go to board kanban main", query.trim().toLowerCase() === "home" ? "home" : ""]);
       add("Commands", "projectTab:2", "Backlog", ["go to backlog someday maybe later"]);
-      add("Commands", "projectTab:3", "Task archive", ["go to archive completed old done"]);
+      add("Commands", "projectTab:3", "Task archive", ["go to archive completed old done restore deleted tasks"]);
       add("Commands", "showList", "List", ["open switch project view show table board ranking rank tasks"]);
       add("Commands", "showList:5", "List · Blocked first");
       add("Commands", "showList:6", "List · Due soon");
     }
     for (const item of matchingSettings(query))
-      if (settingsAccess(item.id) !== "Unavailable")
-        rows.push({
-          group: "Settings",
-          action: "directory:" + item.id,
-          label: "Settings · " + item.title,
-        });
+      rows.push({
+        group: "Settings",
+        action: "directory:" + item.id,
+        label: "Settings · " + item.title,
+        match: 2,
+      });
   }
   // Keep first-match order within a group, even when several providers add hits.
+  // Exact words come before other forms of them.
   const groups = new Map();
-  for (const row of rows) {
+  for (const row of rows.sort((a, b) => b.match - a.match)) {
     if (!groups.has(row.group)) groups.set(row.group, []);
     groups.get(row.group).push(row);
   }
@@ -244,6 +261,13 @@ function search(q = "") {
       .join("");
   const hint = commandHelp(q);
   if (hint || !results.length) hits.insertAdjacentHTML("beforeend", empty(esc(hint || "No matches")));
+  // Outside the results, so Enter never starts one by accident.
+  $(".search-next")?.remove();
+  if (!results.length)
+    hits.insertAdjacentHTML(
+      "afterend",
+      `<div class="wrap search-next">${activeProject(p) && !restrictedAction("new") ? btn("new", "New task", "Plus", "border") : ""}${btn("support", "Help", "HelpCircle", "border")}</div>`,
+    );
 }
 
 function searchKey(e) {

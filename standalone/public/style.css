@@ -3057,6 +3057,7 @@ vk-notes select { max-width: 100%; min-width: 0; }
 .invite-warning { padding:var(--space-8) var(--space-16); border:1px solid var(--line); border-radius:8px; background:var(--soft) }
 .board-safety { padding:var(--space-8) var(--space-16); background:var(--soft); color:var(--ink) }
 .board-safety p { margin:0; flex-basis:280px }
+.search-next { justify-content:center }
 .quick-add { display:grid; gap:var(--space-8); margin-bottom:var(--space-10) }
 .quick-add input { width:100%; min-width:0 }
 .coding-optional {
