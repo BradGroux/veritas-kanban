@@ -1,5 +1,12 @@
 #!/bin/bash
+# Optional Mac developer setup for VERITAS coding assignments.
 # The user installs this action. Neither VERITAS distribution installs scripts.
+#
+# What this script does:
+# - Checks for Node.js 24+, npm, and /usr/bin/git (Xcode Command Line Tools).
+# - Copies the runner files and lockfile into ~/Library/Application Scripts/io.digitalmeld.veritas.mac/.
+# - Installs the pinned SDK dependency with `npm ci --ignore-scripts --omit=optional`.
+# - Writes the `veritas-run` launcher recording your Node path (no API keys or tokens are stored).
 set -euo pipefail
 cd "$(dirname "$0")"
 for tool in node npm; do
