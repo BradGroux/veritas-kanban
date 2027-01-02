@@ -426,16 +426,16 @@ The draft names the fields returned by each action. Match the action ID in the d
 
 ### Before trying Power Automate
 
-The draft targets a loopback address. A hosted flow cannot use it to reach this computer. Leave the host private. No Power Automate import or live connection has been verified. Check the [Microsoft import requirements](https://learn.microsoft.com/en-us/connectors/custom-connectors/define-openapi-definition), your environment's connector policies and [licensing](https://learn.microsoft.com/en-us/power-platform/admin/power-automate-licensing/types) with your administrator before planning a trial. The local code expires too quickly for unattended approval flows.
+The example targets this computer, so a hosted flow can't use it. [Turn on the separate address and download a connector](HOSTED-APPS.md#power-automate) instead. Leave the main host private. No Power Automate import or live connection has been verified. Check the [Microsoft import requirements](https://learn.microsoft.com/en-us/connectors/custom-connectors/define-openapi-definition), your environment's connector policies and [licensing](https://learn.microsoft.com/en-us/power-platform/admin/power-automate-licensing/types) with your administrator before planning a trial.
 
 ### Can I use Meta Muse or Grok Bot?
 
-Both connections remain disabled. Keep the local host private. Do not paste a connection code into chat.
+Both can use the [assistant address](HOSTED-APPS.md#meta-muse-grok-bot-and-other-assistants), which is off until you turn it on. Neither product has been checked live. Keep the main host private. Do not paste a connection key into chat.
 
 | Service | What the service documents | What still needs verification |
 | --- | --- | --- |
-| Meta Muse | [Connector guidelines](https://platform.muse.ai/docs) describe Muse calling tools through OpenAPI or MCP. | A permitted sign-in and route to this workspace, a scoped request and a receipt that still works after a retry. |
-| Grok Bot | [MCP support](https://docs.grok.com/grok-bot/mcp) includes HTTP and commands on the bot’s cloud computer. | The local VERITAS command runs on your computer. The bot cannot reach your Mac through its own loopback address. No approved route has been verified. |
+| Meta Muse | [Connector guidelines](https://platform.muse.ai/docs) describe Muse calling tools through OpenAPI or MCP. | Access for your account, a scoped request and a receipt that still works after a retry. |
+| Grok Bot | [MCP support](https://docs.grok.com/grok-bot/mcp) includes HTTP and commands on the bot’s cloud computer. | A connection to the assistant address, a scoped request and a receipt that still works after a retry. |
 
 For a future trial, use a disposable shared project. An example request is “Review the launch brief and list the decisions that still need my input.” Check the project, selected material, agent and cost before confirming. Stop if the service cannot reach the approved destination. After a lost reply, look up the original receipt. After disconnecting, verify that the caller can no longer read it. The local procedure example only proposes a checklist.
 

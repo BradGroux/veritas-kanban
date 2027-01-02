@@ -16,7 +16,7 @@ pub(super) async fn human(
             "Choose this workspace and review version 1.",
         ));
     }
-    run(preview, Some(actor.id), hash, doc).await
+    run(preview, Who::Member(actor.id), hash, doc).await
 }
 pub(super) async fn agent(
     State(preview): State<Preview>,
@@ -31,18 +31,31 @@ pub(super) async fn agent(
         .and_then(|k| k.to_str().ok())
         .filter(|k| !k.is_empty() && keys.next().is_none())
         .ok_or(ApiError(StatusCode::FORBIDDEN, "Review unavailable."))?;
-    run(preview, None, auth::digest(key), doc).await
+    run(
+        preview,
+        Who::Reviewer { hosted: false },
+        auth::digest(key),
+        doc,
+    )
+    .await
 }
-async fn run(
+pub(super) enum Who {
+    Member(Uuid),
+    Reviewer { hosted: bool },
+}
+pub(super) async fn run(
     preview: Preview,
-    actor: Option<Uuid>,
+    who: Who,
     hash: String,
     doc: Value,
 ) -> Result<Response, ApiError> {
     let result = tokio::task::spawn_blocking(move || {
-        let access = match actor {
-            Some(actor) => Access::Session { actor, hash: &hash },
-            None => Access::Reviewer { hash: &hash },
+        let access = match who {
+            Who::Member(actor) => Access::Session { actor, hash: &hash },
+            Who::Reviewer { hosted } => Access::Reviewer {
+                hash: &hash,
+                hosted,
+            },
         };
         preview.store.review_request(access, &doc, now())
     })
