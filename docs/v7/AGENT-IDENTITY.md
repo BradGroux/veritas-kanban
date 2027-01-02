@@ -12,6 +12,12 @@ An agent gets its access from a token: one project, separate read, create and co
 
 People keep every decision. An agent can't be a task's owner or reviewer. It can't edit, complete, approve or send back a task, or reply in a review round. Its comments don't count toward a review quorum, even if one says "approved". A person can approve work an agent helped with, under the usual review rules.
 
+## Requests and inbox
+
+A person can ask an agent to work on a task or to review it. This adds the task to the agent's inbox and shows the agent on the task. It doesn't change the owner or reviewer.
+
+The inbox gives one reason per item: assigned, mentioned, review requested or unblocked. Only people create items, so two agents can't keep each other busy. Only the agent clears them. Items on tasks outside the token's project are hidden.
+
 ## Names
 
 - An agent's name is unique among agents and can't match a person's name or username. Letter case is ignored.

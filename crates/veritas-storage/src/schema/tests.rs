@@ -370,6 +370,11 @@ fn released_migrations_keep_their_order_and_text() {
             "agents",
             "726709db4ffd7797a19dd22cb2e5b843108be5a7db736d1ba8138bb668c2046d",
         ),
+        (
+            5,
+            "agent-inbox",
+            "ba90a0da626d68f9c8928ec604b892b7bcdb987699f3f6f43d6797b6ee3c7b44",
+        ),
     ];
     assert_eq!(MIGRATIONS.len(), recorded.len());
     for (migration, (number, name, checksum)) in MIGRATIONS.iter().zip(recorded) {

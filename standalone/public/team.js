@@ -277,23 +277,61 @@ function workspaceChoices(picker) {
 }
 
 function mentionControl() {
-  if (!teamBoard() || viewer()) return "";
+  const agents = viewer() ? [] : taskAgents(task()).filter((a) => a.handle);
+  if ((!teamBoard() && !agents.length) || viewer()) return "";
   const people = db.accounts.filter(
     (a, i) => i !== me && a.username && assignments.eligible(a, "watchers"),
   );
-  if (!people.length) return "";
-  return `<select class="mention" aria-label="Mention a teammate" data-change="mention"><option value="">@ Mention</option>${people.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} · @${esc(a.username)}</option>`).join("")}</select>`;
+  if (!people.length && !agents.length) return "";
+  return `<select class="mention" aria-label="Mention a teammate" data-change="mention"><option value="">@ Mention</option>${people.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} · @${esc(a.username)}</option>`).join("")}${agents.map((a) => `<option value="${a.id}">${esc(a.name)} · @${esc(a.handle)}</option>`).join("")}</select>`;
+}
+/** Agents that can work in this task's project now. */
+function taskAgents(t) {
+  return t ? (session.agents ?? []).filter((a) => a.projects.includes(t.p)) : [];
+}
+/** Asking an agent for help never makes it the owner or reviewer. */
+function agentControl(t) {
+  if (session.personal || !session.agents) return "";
+  const kinds = { work: "Work on this", review: "Review this" };
+  const asked = session.agents.flatMap((a) =>
+    a.tasks.filter((x) => x.task === t.id).map((x) => ({ ...x, agent: a })));
+  const options = (kind) => taskAgents(t)
+    .filter((a) => !a.tasks.some((x) => x.task === t.id && x.kind === kind))
+    .map((a) => `<option value="${kind}:${a.id}">${esc(a.name)}</option>`).join("");
+  const choices = t.s === 3 ? "" : Object.entries(kinds)
+    .map(([kind, label]) => [label, options(kind)])
+    .filter(([, list]) => list)
+    .map(([label, list]) => `<optgroup label="${label}">${list}</optgroup>`).join("");
+  if (!asked.length && !choices) return "";
+  return `<div class="prop">Agents${choices ? `<select data-change="askAgent" aria-label="Ask an agent"><option value="">Ask an agent</option>${choices}</select>` : ""}</div>${asked.map(({ agent, kind }) => `<div class="wrap" data-asked="${agent.id}"><span class="grow">${esc(agent.name)} <small>${kind === "work" ? "Working on this" : "Asked to review"}</small></span>${ib(`releaseAgent:${kind}:${agent.id}`, `Stop asking ${esc(agent.name)}`, "X")}</div>`).join("")}`;
+}
+async function askAgent(action, kind, agent, control) {
+  if (saving || queued) return toast("Wait for changes to save.");
+  const t = task();
+  control.disabled = true;
+  try {
+    await api("agents", { action, agent, kind, task: t.id });
+    control.blur();
+    // An open Chat keeps its draft while this panel updates.
+    await syncWorkspace({ savedControl: control });
+    toast(action === "assign" ? "Agent notified" : "Request removed");
+  } catch (e) {
+    control.disabled = false;
+    if (control.matches("select")) control.value = "";
+    if (!ending) toast(e.message);
+  }
 }
 function insertMention(select) {
+  const agent = taskAgents(task()).find((a) => a.id === select.value);
   const person = db.accounts.find((a) => a.id === select.value);
   select.value = "";
-  if (!person || viewer() || !assignments.eligible(person, "watchers")) return;
+  if (viewer() || (!agent && (!person || !assignments.eligible(person, "watchers")))) return;
   const input = select
     .closest("section")
     .querySelector("[data-form=comment] input");
   const prefix = input.value.slice(0, input.selectionStart);
   input.setRangeText(
-    (prefix && !/\s$/.test(prefix) ? " " : "") + "@" + person.username + " ",
+    (prefix && !/\s$/.test(prefix) ? " " : "") + "@" + (agent?.handle ?? person.username) + " ",
     input.selectionStart,
     input.selectionEnd,
     "end",

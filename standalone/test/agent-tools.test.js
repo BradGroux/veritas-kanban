@@ -93,7 +93,7 @@ test("An agent token works in one project under its own name", { skip: !native }
     ["search_tasks", { query: "launch brief" }],
   ]);
   assert.deepEqual(made.tools.map((tool) => tool.name),
-    ["get_access", "list_tasks", "search_tasks", "get_task", "create_task", "add_comment"]);
+    ["get_access", "get_inbox", "list_tasks", "search_tasks", "get_task", "create_task", "add_comment", "acknowledge_inbox"]);
   assert(made.tools.every((tool) => !("permission" in tool)));
   const [access, empty, first, again, clash, found] = made.results;
   assert.equal(access.structuredContent.authorizedBy, "Sam Lee");
@@ -115,7 +115,7 @@ test("An agent token works in one project under its own name", { skip: !native }
     ["create_task", { request: crypto.randomUUID(), title: "No" }],
   ]);
   assert.deepEqual(limited.tools.map((tool) => tool.name),
-    ["get_access", "list_tasks", "search_tasks", "get_task"]);
+    ["get_access", "get_inbox", "list_tasks", "search_tasks", "get_task", "acknowledge_inbox"]);
   assert.equal(limited.results[0].structuredContent.error.code, "not_found");
   assert.equal(limited.results[1].error.code, -32602);
   const totals = await converse(host, counts, []);
@@ -155,6 +155,32 @@ test("An agent token works in one project under its own name", { skip: !native }
   if (process.env.AGENT_SHOT) await page.screenshot({ path: process.env.AGENT_SHOT + "-task.png" });
   const audit = await page.evaluate(() => api("audit", { actor: "", category: "messages", before: null }));
   assert.equal(audit.items[0].agent, "Atlas");
+
+  // A person asks for help from the task. The owner and reviewer stay as they were.
+  await page.getByLabel("Ask an agent").selectOption({ label: "Atlas" });
+  await page.getByText("Working on this").waitFor();
+  await synced(page);
+  await page.click('[data-a="section:Chat"]');
+  const mention = page.locator("select.mention").first();
+  await mention.waitFor();
+  assert.match(await mention.innerText(), /Atlas · @atlas/);
+  assert.doesNotMatch(await mention.innerText(), /Reader/);
+  await page.evaluate(async (task) => api("room", { action: "send", workspace: session.workspace,
+    project: 0, task, request: crypto.randomUUID(), body: "@atlas any news?" }), task);
+  if (process.env.AGENT_SHOT) await page.screenshot({ path: process.env.AGENT_SHOT + "-asked.png" });
+  const read = (await converse(host, atlas, [["get_inbox"], ["get_task", { task }]])).results;
+  const { items } = read[0].structuredContent;
+  assert.deepEqual(items.map((item) => item.reason), ["assigned", "mentioned"]);
+  assert.equal(items[0].from, "Sam Lee");
+  assert.deepEqual(read[1].structuredContent.requested, ["work"]);
+  assert.equal(read[1].structuredContent.owner, null);
+  const cleared = (await converse(host, atlas, [
+    ["acknowledge_inbox", { items: items.map((item) => item.id) }], ["get_inbox"],
+  ])).results;
+  assert.equal(cleared[0].structuredContent.acknowledged, 2);
+  assert.deepEqual(cleared[1].structuredContent.items, []);
+  await page.getByRole("button", { name: "Stop asking Atlas" }).click();
+  await page.getByText("Working on this").waitFor({ state: "detached" });
 
   // Revoking ends access at once. The name stays on past work.
   await page.goto(host.url + "/#settings/multi-user");

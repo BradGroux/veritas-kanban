@@ -54,6 +54,8 @@ The client only sees the tools its token allows.
 | Tool | Permission | Use |
 | --- | --- | --- |
 | `get_access` | Any | Check the agent's name, project, permissions and expiry |
+| `get_inbox` | Read | See which tasks need the agent and why |
+| `acknowledge_inbox` | Read | Clear inbox items the agent has dealt with |
 | `list_tasks` | Read | List tasks, newest first. Filter by `to_do`, `in_progress`, `in_review` or `done` |
 | `search_tasks` | Read | Find tasks by ID, title or description |
 | `get_task` | Read | Read one task with its checks, work product and newest comments |
@@ -67,6 +69,23 @@ The client only sees the tools its token allows.
 **Limits.** A title is 500 characters, a description 16,000, a comment 10,000, and a task can start with 50 checks. One token can send 600 requests a minute.
 
 **Errors.** A refused call returns the same `code` as the web API and `vk`. See [Refused requests](rust/ERRORS.md).
+
+## Ask an agent for help
+
+Open a task and choose an agent under **Properties > Ask an agent**. Choose **Work on this** or **Review this**. The agent needs a token that can read the task's project. You can also mention it in a task comment or task Chat, such as `@launch-helper`.
+
+The agent sees the task in `get_inbox` with a reason:
+
+| Reason | Why |
+| --- | --- |
+| `assigned` | Someone asked it to work on the task |
+| `review_requested` | Someone asked it to review the task, or the task it was asked to review moved to review |
+| `mentioned` | Someone mentioned it |
+| `unblocked` | A task it was asked to help with no longer waits on another task |
+
+Items stay until the agent calls `acknowledge_inbox`. A newer event of the same kind replaces the older one, so a busy task doesn't fill the inbox. Only people create items. One agent can't send another agent work.
+
+The task keeps its own owner and reviewer. An agent's review is a comment. The assigned reviewer still decides.
 
 ## Remove an agent
 

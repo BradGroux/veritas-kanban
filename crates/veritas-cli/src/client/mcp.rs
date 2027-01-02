@@ -191,6 +191,8 @@ pub(super) fn serve_agent(client: &Client) -> Result<()> {
     run(&tools, &|name, doc| {
         let action = match name {
             "get_access" => "access",
+            "get_inbox" => "inbox",
+            "acknowledge_inbox" => "acknowledge",
             "list_tasks" => "list",
             "search_tasks" => "search",
             "get_task" => "get",

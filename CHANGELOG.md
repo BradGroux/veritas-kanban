@@ -13,6 +13,7 @@ Verification is in progress. The [release tracker](https://github.com/BradGroux/
 - [Prepare a guide](docs/v7/PROJECT-GUIDES.md) and [rehearse a walkthrough](docs/v7/LOCAL-DEMO-STUDIO.md) with fictional data.
 - [Connect a local caller](docs/v7/CONNECTION-CALLER.md) and choose which file it can download. Third-party compatibility still needs separate testing.
 - [Give an agent its own token](docs/v7/AGENT-TOOLS.md) so Claude Code, Codex or another MCP client can find, create and comment on tasks in one project.
+- [Ask an agent for help](docs/v7/AGENT-TOOLS.md#ask-an-agent-for-help) from a task or by mentioning it. Its inbox says which tasks need it and why.
 - [See and remove agents](docs/v7/AGENT-IDENTITY.md) in Settings. An agent stops when its owner loses access, and it can't approve work.
 - On Mac, choose Claude Code or Pi (ChatGPT) for coding assignments. [Update the user action](docs/v7/PROVIDERS.md#updating-and-checking-the-installed-action) if you installed it with an earlier build.
 - Use ChatGPT via Codex for task chat with a ChatGPT login. OpenAI API billing remains a separate choice.

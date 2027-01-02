@@ -8,7 +8,10 @@ use uuid::Uuid;
 use super::{INVALID, all_tasks, visible_tasks, workspace_matches};
 use crate::{
     Error, Store,
-    task::{Actor, MAX_NUMBER, TaskError, decode_json, identity, increment, records, session},
+    task::{
+        Actor, MAX_NUMBER, TaskError, decode_json, identity, increment, records, session,
+        team::attention,
+    },
 };
 
 #[derive(Deserialize)]
@@ -239,7 +242,7 @@ impl Store {
     }
 }
 
-fn mention_handles(text: &str, names: &BTreeSet<String>) -> BTreeSet<String> {
+pub(in crate::task) fn mention_handles(text: &str, names: &BTreeSet<String>) -> BTreeSet<String> {
     let mut handles = BTreeSet::new();
     for (start, _) in text.match_indices('@') {
         let boundary = |character: char| character.is_alphanumeric() || "_@.+-".contains(character);
@@ -434,8 +437,19 @@ pub(in crate::task) fn notify_chat(
     actor: &Actor,
     agent: Option<&str>,
     task: &Value,
-    text: &str,
+    (text, comment): (&str, i64),
+    now: i64,
 ) -> Result<(), TaskError> {
+    if agent.is_none() {
+        let event = attention::Event {
+            task,
+            unblocked: false,
+            review: false,
+            text: text.to_owned(),
+            comment: Some(comment),
+        };
+        attention::notify(db, actor.id, &[event], now)?;
+    }
     let people = recipients(db, actor, agent)?;
     let names = people
         .iter()
@@ -458,6 +472,7 @@ pub(in crate::task) fn notify_board(
     agent: Option<&str>,
     board: &Value,
     old: Option<&Value>,
+    now: i64,
 ) -> Result<(), TaskError> {
     let Some(old) = old else { return Ok(()) };
     let people = recipients(db, actor, agent)?;
@@ -470,7 +485,7 @@ pub(in crate::task) fn notify_board(
         .collect();
     let before_visible = visible_index(old);
     let current = visible_index(board);
-    let mut changes = Vec::new();
+    let (mut changes, mut events) = (Vec::new(), Vec::new());
     // Keep input order so simultaneous notices match the shared board ordering.
     for task in visible_tasks(Some(board)) {
         let previous = task["id"]
@@ -493,14 +508,25 @@ pub(in crate::task) fn notify_board(
             .filter(|event| event[3] == "comment")
             .filter_map(|event| event[1].as_str())
             .collect::<Vec<_>>();
+        let text = comments.join("\n");
+        events.push(attention::Event {
+            task,
+            unblocked,
+            review: task["s"] == 2 && previous.is_some_and(|prior| prior["s"] != 2),
+            text: text.clone(),
+            comment: None,
+        });
         changes.push(Change {
             task,
             previous,
             unblocked,
             chat: false,
             comments: !comments.is_empty(),
-            handles: mention_handles(&comments.join("\n"), &names),
+            handles: mention_handles(&text, &names),
         });
+    }
+    if agent.is_none() {
+        attention::notify(db, actor.id, &events, now)?;
     }
     route(db, actor, agent, people, &changes, Some(board))
 }
