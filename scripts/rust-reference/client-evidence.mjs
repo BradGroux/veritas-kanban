@@ -58,7 +58,7 @@ export function clientEvidence(plan, candidate, streams) {
   const registered = new Map(plan.cases.map(row => [row.id, row]));
   assert.equal(registered.size, plan.cases.length);
   const observed = new Map();
-  const required = row => row.kind === 'paired' ? ['reference', 'native'] : ['reference'];
+  const required = row => ({ paired: ['reference', 'native'], 'native-only': ['native'] })[row.kind] ?? ['reference'];
   const reports = [];
   for (const bytes of streams) {
     const lines = bytes.toString().trimEnd().split('\n').map(line => JSON.parse(line));
@@ -81,12 +81,13 @@ export function clientEvidence(plan, candidate, streams) {
       assert.ok(record.event === 'case' && row && row.id === header.selected[index] &&
         !separate.has(row.kind) && !['todo', 'skipped'].includes(row.kind), 'Wrong case or scope');
       const passed = observed.get(row.id) ?? new Set();
-      const engines = paired ? ['reference', 'native'] : nativeOnly ? ['native'] : ['reference'];
+      const engines = row.kind === 'native-only' ? ['native'] : paired ? ['reference', 'native'] : nativeOnly ? ['native'] : ['reference'];
       // A one-sided report can fill a missing half only after a paired run.
       // It cannot qualify a fresh pair or replace an earlier success.
       if (row.kind === 'paired' && !paired) {
         assert.ok((nativeOnly || referenceOnly) && passed.size === 1, row.id + ' missing prior pair');
-      } else assert.ok(row.kind === 'paired' || (!paired && !nativeOnly), 'Wrong case or scope');
+      } else if (row.kind === 'native-only') assert.ok(paired || nativeOnly, 'Wrong case or scope');
+      else assert.ok(row.kind === 'paired' || (!paired && !nativeOnly), 'Wrong case or scope');
       assert.ok(engines.every(engine => !passed.has(engine)), row.id + ' duplicate case');
       if (row.profile === 'webkit' && header.webkitSha256 === null) {
         assert.ok(record.result === 'unverified' && record.runs.length === 1 &&
@@ -123,9 +124,9 @@ export function clientEvidence(plan, candidate, streams) {
     missingEngines: separate.has(row.kind) ? [] :
       required(row).filter(engine => !observed.get(row.id)?.has(engine)),
     result: separate.has(row.kind) ? 'separate' : observed.get(row.id)?.size === required(row).length
-      ? row.kind === 'paired' ? 'paired-pass' : 'reference-pass' : 'missing',
+      ? ({ paired: 'paired-pass', 'native-only': 'native-pass' })[row.kind] ?? 'reference-pass' : 'missing',
   }));
-  const counts = Object.fromEntries(['paired-pass', 'reference-pass', 'missing', 'separate'].map(
+  const counts = Object.fromEntries(['paired-pass', 'native-pass', 'reference-pass', 'missing', 'separate'].map(
     result => [result, cases.filter(row => row.result === result).length]));
   return { version: 1, inventoryId: plan.inventoryId, candidate, reports, counts,
     localComplete: counts.missing === 0, cases,

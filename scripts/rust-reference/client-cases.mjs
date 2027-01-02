@@ -10,6 +10,10 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const scripts = fileURLToPath(new URL('.', import.meta.url));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const esc = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Features that exist only on the Rust host. Node registers them as skipped.
+const nativeOnly = new Set([
+  'standalone/test/agent-tools.test.js', 'standalone/test/agent-wake.test.js',
+]);
 // These individual tests inspect both database formats or run the matching
 // backup tools. Other cases in the same files can still require Node storage.
 const nativeStorageCases = new Map([
@@ -118,7 +122,7 @@ function classify(row, evidence) {
   if (row.todo) return 'todo';
   if (row.file === 'standalone/test/installed-64.js') return 'installed-archive';
   if (evidence.installedRex) return 'installed-provider';
-  if (row.skip) return 'skipped';
+  if (row.skip) return nativeOnly.has(row.file) ? 'native-only' : 'skipped';
   if (evidence.nativeCli && !evidence.nodeStorage) return 'paired';
   if (evidence.server && evidence.nativeAware && nativeStorageCases.get(row.file)?.has(row.name)) return 'paired';
   if (evidence.nodeStorage || evidence.nodeCommand) {
@@ -220,7 +224,7 @@ function buildInventory() {
       referenceEnv: registration.profile === 'webkit' ? { TEST_WEBKIT: 'ABSOLUTE_WEBKIT' }
         : registration.profile === 'container-64' ? { VERITAS_TEST_64_IMAGE: 'IMAGE_DIGEST' }
           : kind === 'installed-provider' ? { TEST_REX: 'ABSOLUTE_REX' } : {},
-      nativeEnv: kind === 'paired' ? {
+      nativeEnv: ['paired', 'native-only'].includes(kind) ? {
         VERITAS_TEST_NATIVE: 'ABSOLUTE_VK',
         ...(evidence.nativeCli ? { VERITAS_TEST_CLI: 'ABSOLUTE_VK' } : {}),
         ...(registration.profile === 'webkit' ? { TEST_WEBKIT: 'ABSOLUTE_WEBKIT' } : {}),

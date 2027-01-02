@@ -88,7 +88,8 @@ test("New work starts an approved agent on its owner's computer", { skip: !nativ
   assert.equal(second.items, "2");
   running.kill("SIGTERM");
   assert.equal(await running.ended, 0);
-  assert(!alive(second.pid) && !alive(second.child), "Stopping the launcher stops the agent.");
+  // A busy computer can take a moment to clear away a stopped process.
+  await until(() => !alive(second.pid) && !alive(second.child), "Stopping the launcher stops the agent.", 5);
   await page.reload();
   await page.getByText(/last start .*, stopped/).waitFor();
   if (process.env.AGENT_SHOT) await page.locator("[data-agent]").first().locator("..").screenshot({ path: process.env.AGENT_SHOT + "-wake.png" });

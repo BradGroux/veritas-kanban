@@ -97,13 +97,13 @@ def synthetic_clients(binary):
         const lines = rows => rows.map(row => JSON.stringify(row)).join('\\n') + '\\n';
         const streams = ['paired', 'reference'].map(scope => {
           const paired = scope === 'paired';
-          const cases = plan.cases.filter(row => !row.kind.startsWith('installed-') && (row.kind === 'paired') === paired);
+          const cases = plan.cases.filter(row => !row.kind.startsWith('installed-') && ['paired', 'native-only'].includes(row.kind) === paired);
           return lines([
             { event: 'start', ...candidate, nativeSha256: paired ? nativeSha256 : null, clean: true,
               scope, inventoryId: plan.inventoryId, selected: cases.map(row => row.id) },
             ...cases.map(row => ({
               event: 'case', id: row.id, result: 'pass',
-              runs: (paired ? ['reference', 'native'] : ['reference']).map(engine => ({
+              runs: (row.kind === 'native-only' ? ['native'] : paired ? ['reference', 'native'] : ['reference']).map(engine => ({
                 engine, result: 'pass', status: 0, signal: null, expired: false, overflow: false,
                 nativeAttempts: engine === 'native' ? 2 : null, nativeCommands: 1, nativeServers: 1,
                 environment: { isolation: 'macOS loopback-only', home: 'disposable', browser: expectedBrowser(row) },
@@ -633,6 +633,15 @@ class CandidateEvidence(unittest.TestCase):
         binding["sha256"] = write_json(self.traces, self.bundle)
         with self.assertRaisesRegex(ValueError, "disconnected candidate traces"):
             self.verify(self.valid)
+
+    def test_changelog_history_stays_as_published(self):
+        older = verify.earlier_versions(REVISION)
+        self.assertIn(b"## [6.4.0]", older)
+        self.assertNotIn(b"## [7.0.0]", older)
+        for text in (b"# Changelog\n", b"# Changelog\n\n## Earlier versions\n"):
+            with patch("verify.subprocess.check_output", return_value=text):
+                with self.assertRaisesRegex(ValueError, "history is missing"):
+                    verify.earlier_versions(REVISION)
 
     def test_documentation_must_cover_exact_inventory_and_channels(self):
         self.valid.pop("documentation")

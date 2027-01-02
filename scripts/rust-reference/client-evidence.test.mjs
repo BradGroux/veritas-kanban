@@ -9,16 +9,17 @@ const plan = { inventoryId: 'd'.repeat(64), cases: [
   { ...base, id: 'paired', kind: 'paired', profile: 'webkit', evidence: { server: true, nativeCli: true } },
   { ...base, id: 'storage', kind: 'reference-storage' },
   { ...base, id: 'archive', kind: 'installed-archive' },
+  { ...base, id: 'rust', kind: 'native-only', evidence: { server: true } },
 ], extraFiles: [{ kind: 'helper' }], conditionalBranches: [{ setting: 'TEST_PI' }] };
 const jsonl = rows => rows.map(row => JSON.stringify(row)).join('\n') + '\n';
 function stream(index) {
   const row = plan.cases[index];
-  const paired = row.kind === 'paired';
-  const runs = (paired ? ['reference', 'native'] : ['reference']).map(engine => ({
+  const rust = row.kind === 'native-only', paired = row.kind === 'paired' || rust;
+  const runs = (rust ? ['native'] : paired ? ['reference', 'native'] : ['reference']).map(engine => ({
     engine, result: 'pass', status: 0, signal: null, expired: false, overflow: false,
     nativeAttempts: engine === 'native' ? 2 : null,
     ...(engine === 'native' ? { nativeCommands: 1, nativeServers: 1 } : {}),
-    environment: { isolation: 'macOS loopback-only', home: 'disposable', browser: paired ? 'WebKit' : null },
+    environment: { isolation: 'macOS loopback-only', home: 'disposable', browser: row.kind === 'paired' ? 'WebKit' : null },
     argv: ['node', '--test', '--test-reporter', '/private/client-cases-report.mjs', 'case.test.js'],
     stdout: jsonl([...row.subtests, row].map(({ name, line }, i) =>
       ({ name, line, level: i === 2 ? 0 : 1, type: 'test:pass' }))), stderr: 'private process log',
@@ -34,9 +35,13 @@ const check = (...streams) => clientEvidence(plan, candidate, streams.map(jsonl)
 
 test('keeps a separate result for each local and installed case', () => {
   assert.equal(check(stream(0)).localComplete, false);
-  const report = check(stream(1), stream(0));
+  const report = check(stream(1), stream(0), stream(3));
   assert.equal(report.localComplete, true);
-  assert.deepEqual(report.counts, { 'paired-pass': 1, 'reference-pass': 1, separate: 1, missing: 0 });
+  assert.deepEqual(report.counts, { 'paired-pass': 1, 'native-pass': 1, 'reference-pass': 1, separate: 1, missing: 0 });
+  assert.deepEqual(check(stream(1), stream(0)).cases[3].missingEngines, ['native']);
+  const nodeOnly = stream(3);
+  Object.assign(nodeOnly[0], { scope: 'reference', nativeSha256: null });
+  assert.throws(() => check(nodeOnly), /Wrong case or scope/);
   assert.equal(report.cases[0].nested, 2);
   assert.deepEqual(report.conditionalBranches, plan.conditionalBranches);
   assert.doesNotMatch(JSON.stringify(report), /private/);
@@ -73,8 +78,8 @@ test('keeps the failed attempt and accepts only a matching missing case on retry
   failed[2].exitCode = 1;
   const retry = stream(1);
   retry[0].scope = 'selected-reference';
-  assert.equal(check(stream(0), failed).counts.missing, 1);
-  const result = check(stream(0), failed, retry);
+  assert.equal(check(stream(0), stream(3), failed).counts.missing, 1);
+  const result = check(stream(0), failed, retry, stream(3));
   assert.deepEqual(result.reports[1].unverified, ['storage']);
   assert.equal(result.localComplete, true);
   assert.throws(() => check(retry, failed), /duplicate case/);
