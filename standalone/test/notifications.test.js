@@ -444,7 +444,7 @@ test("Demotion withdraws a live review request and allows reassignment", async t
   const b = await inboxPage(browser, host.url, "eli.park");
   const a = await inboxPage(browser, host.url, credentials.username);
   await b.getByRole("button", {name:"My work",exact:true}).click();
-  await b.getByText("Review requests", {exact:true}).click();
+  await b.getByRole("button", {name:/^Review requests/}).click();
   const row = b.getByText(/Review release notes/).first();
   await row.waitFor();
   const before = await read(eli);

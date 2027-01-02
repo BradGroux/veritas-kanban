@@ -501,15 +501,15 @@ Open Read SOP → SOP actions (the three dots beside the first section heading) 
 
 Export one edition as JSON. Import opens a new draft for review. Choose a local owner and check the actions. Only matching local action names and instructions carry over. Publication and import never start an agent or workflow.
 
-## Home
+## Overview
 
-In a signed-in workspace, choose My work → Home → Team handoff. The preview groups current blockers and reviews, other active Home items, and tasks still complete whose latest status change falls within the chosen shift. The local time range starts eight hours before the end by default. It includes the start and excludes the end. A later comment leaves the completion time unchanged.
+In a signed-in workspace, choose My work → Overview → Team handoff. The preview groups current blockers and reviews, other active Overview items, and tasks still complete whose latest status change falls within the chosen shift. The local time range starts eight hours before the end by default. It includes the start and excludes the end. A later comment leaves the completion time unchanged.
 
 Expand a task to see its brief and link. Copy handoff checks the latest saved work again. If anything in the summary has changed, review the refreshed preview before copying. Open Board Chat opens the workspace conversation without sending or pasting the summary.
 
-Select **My work → Home → Reports** for your trends. Existing server links to `/reports` and `/reports/` open that same view after sign-in. Use `/reports?personal` for the local browser board.
+Select **My work → Overview → Reports** for your trends. Existing server links to `/reports` and `/reports/` open that same view after sign-in. Use `/reports?personal` for the local browser board.
 
-Select My work → Home for overdue tasks, blockers, reviews, the next seven days, pins and current work across active projects. Matching tasks appear at most once. Home can omit To do tasks without a date, pin, blocker or plan. Recent changes uses the same journal as Inbox → Activity and shows the latest five matching changes from its first page. The last visit, startup choice and last project are saved on this device per account and workspace. Select Home or First project under Open on this device to change the default. The project Dashboard remains available. Assigned agents indicate responsibility only. Outside Board only mode, a local owner with a configured text provider can see running agents.
+Select My work → Overview for overdue tasks, blockers, reviews, the next seven days, pins and current work across active projects. Matching tasks appear at most once. Overview can omit To do tasks without a date, pin, blocker or plan. Recent changes uses the same journal as Inbox → Activity and shows the latest five matching changes from its first page. The last visit, startup choice and last project are saved on this device per account and workspace. Select First project, My work or Overview under Open on this device to change the default. The project Dashboard remains available. Assigned agents indicate responsibility only. Outside Board only mode, a local owner with a configured text provider can see running agents.
 
 ## Compare helpers
 

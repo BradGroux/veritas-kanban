@@ -246,7 +246,7 @@ test("Legacy report paths and Home open the same scoped trends on personal and s
         nodes.map(node => [node.name, node.value]));
     };
     await page.click('[data-a="go:mine"]');
-    await page.getByRole("button", { name: "Home", exact: true }).click();
+    await page.getByRole("button", { name: "Overview", exact: true }).click();
     await page.click("[data-a=myReports]");
     const initial = await filters();
     assert.ok(initial.some(([name, value]) => name === "owner" && value === "0"));

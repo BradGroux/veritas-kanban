@@ -87,3 +87,64 @@ test("A team member can assign a new task to themselves", async (t) => {
   await page.getByRole("button", { name: "Clear task filter" }).waitFor();
   await page.locator("main").getByText("For anyone").first().waitFor();
 });
+
+test("My work groups everything waiting for one person", async (t) => {
+  const page = await setup(t, false);
+  await page.evaluate(() => {
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return homeDate(d); };
+    db.accounts.push({ ...structuredClone(db.accounts[0]), id: "eli", username: "eli", name: "Eli", role: "member" });
+    db.people.push("Eli");
+    const add = (title, over) => db.tasks.push({ id: db.tasks.length + 1, title, p: 0, type: 0, priority: 2, owner: 0, reviewer: -1, s: 0, minutes: 0,
+      bin: "", date: "", desc: "", checks: [], events: [], output: "", ...over });
+    add("Later", { date: day(9) });
+    add("Urgent", { priority: 0 });
+    add("Someday", {});
+    add("Started", { s: 1, p: 1 });
+    add("Late", { date: day(-1), s: 1 });
+    add("Today", { date: day(0) });
+    add("Late review", { owner: 1, reviewer: 0, s: 2, date: day(-3) });
+    add("With Eli", { reviewer: 1, s: 2 });
+    add("Not mine", { owner: 1 });
+    add("Finished", { s: 3 });
+    add("Parked", { bin: "backlog" });
+    render();
+  });
+  await mine(page);
+  const groups = () => page.evaluate(() => [...document.querySelectorAll(".content section")].map((s) =>
+    [s.querySelector("h2").innerText, [...s.querySelectorAll(".item > .grow")].map((x) => x.firstChild.textContent.trim())]));
+  assert.deepEqual(await groups(), [
+    ["Needs your review 1", ["Late review"]],
+    ["Due or overdue 2", ["Late", "Today"]],
+    ["In progress 1", ["Started"]],
+    ["Up next 3", ["Later", "Urgent", "Someday"]],
+    ["Waiting for review 1", ["With Eli"]],
+  ]);
+  const tabs = page.locator(".tabs");
+  assert.deepEqual((await tabs.getByRole("button").allInnerTexts()).map((x) => x.replace(/\s+/g, " ")),
+    ["For me 8", "Review requests 1", "Completed", "Overview", "Drafts", "Reports"]);
+  if (process.env.MINE_SHOT)
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.screenshot({ path: `${process.env.MINE_SHOT}-groups-${width}.png` });
+    }
+  await tabs.getByRole("button", { name: /^Review requests/ }).click();
+  await page.locator("main").getByText("Late review").waitFor();
+  assert.equal(await page.locator("main").getByText("Started").count(), 0);
+});
+
+test("The saved first page still opens, and My work can be one", async (t) => {
+  const page = await setup(t, true);
+  const reopen = async () => {
+    await page.goto(page.url().split("#")[0]);
+    await page.waitForSelector("header");
+    return page.evaluate(() => [window.eval("page"), window.eval("view")]);
+  };
+  await mine(page);
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  const choice = page.getByLabel("Open on this device");
+  for (const [value, expected] of [["home", ["mine", 3]], ["mine", ["mine", 0]], ["first", ["project", 0]]]) {
+    await page.evaluate(() => go("mine", 3));
+    await choice.selectOption(value);
+    assert.deepEqual(await reopen(), expected, value);
+  }
+});
