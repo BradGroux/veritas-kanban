@@ -1095,13 +1095,15 @@ test("Completed SOP tasks keep keyboard focus clear of dividers and actions size
         scrollTo(0, 0);
       }, theme === "dark");
       assert.equal(await page.locator("body.dark").count(), Number(theme === "dark"));
-      await page.locator('[data-a="briefHelp"]').focus();
+      // Come from the previous control so the focus ring shows.
+      await page.locator('article [data-a="taskSop"]').focus();
+      await page.keyboard.press("Shift+Tab");
       for (const key of ["taskSop", "section:Workflow"]) {
         await page.keyboard.press("Tab");
         const focus = await page.evaluate(() => {
           const button = document.activeElement;
           const css = getComputedStyle(button);
-          const divider = document.querySelector(".task-brief").getBoundingClientRect();
+          const divider = button.closest("section").previousElementSibling.getBoundingClientRect();
           return {
             action: button.dataset.a,
             ring: css.outlineStyle,

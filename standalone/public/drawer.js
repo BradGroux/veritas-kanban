@@ -83,7 +83,35 @@ function drawerSummary(t) {
   // The type is already visible above the title. Only repeat actionable detail.
   if (!blocked && !t.checks.length && t.s !== 3 && !teamStatus(t) && !dueLabel(t) && !workflow.stop(t))
     return taskResponsibilities(t, "drawer");
-  return `<div class="wrap task-summary"><span class="grow ${blocked ? "danger" : "muted"}">${esc(taskStep(t))}</span>${workflow.stop(t) ? (taskSection === "Workflow" ? "" : btn("section:Workflow", "Workflow", "", "border")) : blocked ? btn("unblock", "Resolve", "Check", "border") : ""}${dueLabel(t)}</div>${taskResponsibilities(t, "drawer")}`;
+  return `<div class="wrap task-summary"><span class="grow ${blocked ? "danger" : "muted"}">${esc(taskStep(t))}</span>${workflow.stop(t) ? (taskSection === "Workflow" ? "" : btn("section:Workflow", "Workflow", "", "border")) : blocked ? btn("unblock", "Resolve", "Check", cannotEditBoard() ? "border" : "primary") : ""}${dueLabel(t)}</div>${taskResponsibilities(t, "drawer")}`;
+}
+// What this person can do next, directly under the title. One main action per state.
+function nextActions(t) {
+  if (t.bin || workflow.stop(t)) return "";
+  // Resolve is the main action while a task is blocked.
+  const blocked = t.s !== 3 && t.block;
+  const bar = (...items) => `<div class="wrap next-actions" role="group" aria-label="Next step">${items.join("")}</div>`;
+  const note = (text) => `<small class="muted">${esc(text)}</small>`;
+  const left = t.checks.length - done(t);
+  const pending = left ? note(`Finish ${left} ${left === 1 ? "check" : "checks"} before this task can be completed.`) : "";
+  if (t.s === 2) {
+    if (!accessPolicy.assignedReviewer(t, me, db.accounts))
+      return assignments.eligible(db.accounts[t.reviewer], "reviewer") ? "" : bar(note("Assign an eligible reviewer"));
+    return bar(
+      blocked ? "" : btn("approve", "Approve and complete", "Check", "primary"),
+      btn("revise", "Request changes", "", "border"),
+      taskSection === "Results" ? "" : btn("section:Results", "See work product"),
+      pending,
+    );
+  }
+  if (cannotEditBoard()) return bar(note("Your role can read this task. Ask its owner to move it forward."));
+  if (t.s === 3) return bar(btn("reopen", "Reopen task", "RotateCcw", "border"));
+  const review = (style) => btn("review", "Send to review", "ArrowUpRight", style);
+  const complete = (style) => btn("complete", "Complete", "Check", style);
+  const reviewed = t.reviewer >= 0;
+  if (blocked) return bar(review("border"));
+  if (!t.s) return bar(btn("begin", "Start", "", "primary"), reviewed ? "" : complete("border"), review("border"), pending);
+  return bar(reviewed ? review("primary") : complete("primary"), reviewed ? "" : review("border"), pending);
 }
 function switchSection(name) {
   if (db.boardOnly && (name === "Run" || name === "Git")) {
