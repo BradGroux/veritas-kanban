@@ -162,6 +162,53 @@ function chatContext() {
   };
 }
 
+// Board tools understand a few requests. Anything else gets a plain "can't", never
+// an answer to another question. Returns "change", "summary", "sop" or "other".
+const SUMMARY_WORDS = new Set(("a all an and any anything are at board blocked blockers blocking can check could create current currently " +
+  "do draft everything for get give have how i in is it item items left list look make many me now of on open our outstanding overview " +
+  "please project quick recap remaining see short show status stuck summaries summarise summarize summary task tasks tell that the there " +
+  "these this to unfinished up update us view waiting we what whats what's which with work workspace would write you next").split(" "));
+const CHANGE_VERBS = "add|create|make|new|draft|write|generate|build|plan|set|update|edit|change|rename|reword|assign|reassign|unassign|give|move|put|" +
+  "delete|remove|archive|restore|reopen|close|complete|finish|mark|start|schedule|reschedule|postpone|organi[sz]e|prioriti[sz]e|reorder|sort|split|" +
+  "break|block|unblock|link|copy|duplicate|merge|turn|convert|import|approve|reject|invite|tag|label";
+function boardRequest(text, scope = "") {
+  const clean = text.toLowerCase().replaceAll("’", "'").trim()
+    .replace(/^(?:(?:hey|hi|hello|ok|okay|veritas|please|just|now|can you|could you|would you|will you|can we|let's|go ahead and|help me(?: to)?|i(?:'d| would)? (?:want|like|need)(?: you)? to|we (?:want|need) to)[\s,]+)+/, "");
+  if (/\bsops?\b/.test(clean)) return "sop";
+  const verb = "(?:" + CHANGE_VERBS + ")\\b";
+  // "Write a summary" and "update me" ask for a reading, not a change.
+  const report = /^(?:(?:give|write|make|create|draft|update|get) (?:me|us)\b|(?:write|make|create|draft|generate) (?:an? |the )?(?:\w+ )?(?:summary|overview|recap|list)\b)/.test(clean);
+  const later = new RegExp("(?:[.;:!?,]|\\b(?:and|then))\\s+(?:then |please )*" + verb + " (?:an?|the|all|any|each|every|it|them|this|that|these|those|my|our|\\d+|vk)\\b");
+  const wanted = /^(?:(?:i|we)(?:'d like| would like| need| want) )?(?:some|more|another|\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?: \w+)? tasks?\b/;
+  if ((!report && new RegExp("^" + verb).test(clean)) || later.test(clean) || wanted.test(clean)) return "change";
+  const known = new Set(scope.toLowerCase().match(/[\p{L}\p{N}']+/gu));
+  if (session.personal) known.add("my");
+  const words = clean.match(/[\p{L}\p{N}']+/gu) || [];
+  const asks = /summari|recap|overview|open work|block|stuck|status|tasks|unfinished|outstanding|what'?s (?:next|left|open)/.test(clean);
+  return asks && words.every((word) => SUMMARY_WORDS.has(word) || known.has(word)) ? "summary" : "other";
+}
+function canConnectProvider() {
+  return session.personalChatConnection || session.googleChatConnection || session.geminiKeyConnection;
+}
+function agentHint() {
+  if (chatProviders().length)
+    return "Select " + chatProviders().join(" or ") + " below to ask an AI agent. It replies with text and doesn’t change the board.";
+  if (canConnectProvider() || localProviderOwner()) return "For other questions, connect an AI agent.";
+  return session.personal
+    ? "Other questions need an AI agent, which a personal board in the browser doesn’t have."
+    : "Other questions need an AI agent. Ask the workspace owner to connect one.";
+}
+// Offer the next step under the latest reply when board tools couldn't help.
+function chatNextSteps(messages, index, scope) {
+  const reply = messages[index], asked = messages[index - 1];
+  if (index !== messages.length - 1 || reply.author !== "Veritas" || asked?.role !== "user" || reply.attemptId ||
+      reply.draft || reply.proposedTask || reply.proposedTitle || reply.proposedProcedure ||
+      !["change", "other"].includes(boardRequest(asked.body, scope))) return "";
+  return `<div class="wrap">${cannotEditBoard() ? "" : btn("new", "New task", "Plus", "border")}${
+    chatProviders().length ? "" : canConnectProvider() ? btn("chatConnection", "Connect an AI provider", "", "border")
+      : localProviderOwner() ? btn("chatProviderSetup", "Set up an AI provider", "", "border") : ""}</div>`;
+}
+
 function historyMarkup(archivedChats) {
   const history = (db.chats || []).filter(
     (x) => x.project === chatScope && !!x.archived === archivedChats,
@@ -372,7 +419,7 @@ function drawChat() {
     .map((m, i) => {
       const mine =
         m.role === "user" || (!m.role && !m.draft && m.author !== "Veritas");
-      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${canReviewReply && m.attemptId ? btn("chatResult:" + i, "Review as work product", "FileText", "border") : ""}${m.proposedProcedure && !archivedChats && !cannotEditBoard() ? btn("chatProcedure:" + i, "Review procedure task", "BookOpen", "border") : ""}${m.proposedTitle && !archivedChats && !cannotEditBoard() ? btn("chatRename:" + i, "Review title change", "Pencil", "border") : ""}${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
+      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${canReviewReply && m.attemptId ? btn("chatResult:" + i, "Review as work product", "FileText", "border") : ""}${m.proposedProcedure && !archivedChats && !cannotEditBoard() ? btn("chatProcedure:" + i, "Review procedure task", "BookOpen", "border") : ""}${m.proposedTitle && !archivedChats && !cannotEditBoard() ? btn("chatRename:" + i, "Review title change", "Pencil", "border") : ""}${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}${archivedChats ? "" : chatNextSteps(c.messages, i, ctx.name)}</article>`;
     })
     .join("");
   dock.innerHTML = `<section class="chat-panel" aria-label="Chat">
@@ -639,13 +686,25 @@ async function sendChat(text) {
       context,
     });
   } else {
-    const open = context.tasks.filter((t) => t.status !== "Done");
-    const blocked = /block|stuck/i.test(text);
-    const rows = blocked ? open.filter((t) => t.blocked) : open;
+    const request = boardRequest(text, context.name);
     const reply = { author: "Veritas", time: now(), role: "assistant" };
-    if (
-      /summari|open work|blocked|stuck|status|tasks|what.s next/i.test(text)
-    ) {
+    // Work on an SOP continues here. Only a mention of tasks leaves it.
+    const nextStep = previous && !/\btasks?\b/i.test(text) &&
+      (/^add /i.test(text) || (!previous.steps.length && request !== "summary"));
+    if (nextStep) {
+      const step = text.replace(/^add (?:a step to )?/i, "");
+      reply.draft = { ...previous, steps: [...previous.steps, step] };
+      reply.body =
+        "Added step " +
+        reply.draft.steps.length +
+        " to " +
+        previous.name +
+        ".\n" +
+        step;
+    } else if (request === "summary") {
+      const open = context.tasks.filter((t) => t.status !== "Done");
+      const blocked = /block|stuck/i.test(text);
+      const rows = blocked ? open.filter((t) => t.blocked) : open;
       reply.body =
         context.name +
         " has " +
@@ -659,23 +718,16 @@ async function sendChat(text) {
           .map((t) => "\n• " + t.title + " (" + t.status + ")")
           .join("") +
         (rows.length > 12 ? "\nAnd " + (rows.length - 12) + " more." : "");
-    } else if (previous && (/^add /i.test(text) || !previous.steps.length)) {
-      const step = text.replace(/^add (?:a step to )?/i, "");
-      reply.draft = { ...previous, steps: [...previous.steps, step] };
-      reply.body =
-        "Added step " +
-        reply.draft.steps.length +
-        " to " +
-        previous.name +
-        ".\n" +
-        step;
-    } else if (/sop/i.test(text))
+    } else if (request === "sop")
       reply.body =
         "Which process should I document? Try “Create an SOP for onboarding a new teammate.”";
     else
-      reply.body = macAgent()
-        ? "Select " + chatProviders().join(" or ") + " below to ask an AI agent."
-        : "I can summarize open work, find blockers, draft a task or start an SOP from this board. Other questions need a connected agent. Choose an agent in Chat when the server has one configured.";
+      reply.body = (request !== "change"
+        ? "I can’t answer that from the board. I can summarize open work, find blockers, draft a task or start an SOP."
+        : cannotEditBoard()
+          ? "Nothing changed. Your workspace role can’t change tasks."
+          : "Nothing changed. I can’t add or edit tasks this way, but I can draft one at a time. Try “Create a task to order flour.”") +
+        " " + agentHint();
     c.messages.push(reply);
   }
   unsent.delete(originalKey);
@@ -807,6 +859,10 @@ function chatAction(a, b) {
     return;
   }
   if (a === "chatConnection") return openChatConnection();
+  if (a === "chatProviderSetup") {
+    minimizeChat();
+    return visitSettings("agents");
+  }
   if (a === "chatResult") {
     const linked = chatContext().linkedTask;
     const message = c?.messages[Number(b)];

@@ -19,6 +19,8 @@ In Chat, choose a **Workspace model** by name, review the message, workspace req
 
 With **Board tools**, enter **Create a task to check the launch checklist**. Choose **Review task**, check the project and title, then choose **Create task**.
 
+Board tools summarize open work, find blockers, draft one task and start an SOP. They can't change existing tasks or add several at once. If you ask for that, nothing changes and the reply offers **New task**. Other questions need a connected AI agent. If you can connect one, the reply links to its setup.
+
 For a text task, open Chat from the task and ask the selected provider for the work. **Review as work product** opens the existing Results editor with the reply and its attempt reference. Edit it before saving and use the task's normal review controls. Software evidence still uses the separate build and test fields. Cancel a pending request from Chat. If the connection drops, check the original request before sending again.
 
 On a linked task in Personal Board Chat on the Mac, choose **Assign coding work** to open the task’s run controls. Repository selection and dispatch approval happen there.

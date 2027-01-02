@@ -1958,6 +1958,7 @@ function action(str) {
       "chatTaskDraft",
       "chatCoding",
       "chatConnection",
+      "chatProviderSetup",
       "chatRename",
       "chatResult",
       "chatProcedure",
