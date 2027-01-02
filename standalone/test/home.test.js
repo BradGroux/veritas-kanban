@@ -28,7 +28,7 @@ for (const personal of [false, true])
           .click();
       await page.evaluate(() => go("mine"));
       await page
-        .getByRole("button", { name: "Home", exact: true })
+        .getByRole("button", { name: "Overview", exact: true })
         .press("Enter");
       await page.getByText("No recent changes.").waitFor();
       assert.ok(

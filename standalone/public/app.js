@@ -841,25 +841,45 @@ function emptyMine() {
   return `<div class="empty empty-mine"><p>${why}${links.length ? " Choose an unassigned one, or add your own." : ""}</p>
     <div class="wrap">${cannotEditBoard() ? "" : btn("new", "New task", "Plus", "primary")}${links.map(([name, i, n]) => btn("unassigned:" + i, esc(`${n} unassigned in ${name}`), "", "border")).join("")}</div></div>`;
 }
+// Everything waiting for this person, each task once, most pressing group first.
+function myGroups() {
+  const today = homeDate();
+  const canReview = assignments.eligible(db.accounts[me], "reviewer");
+  const groups = new Map(
+    ["Needs your review", "Due or overdue", "In progress", "Up next", "Waiting for review"].map((name) => [name, []]),
+  );
+  for (const t of activeTasks()) {
+    if (t.bin || t.s === 3) continue;
+    const group = t.s === 2 && t.reviewer === me && canReview ? "Needs your review"
+      : t.owner !== me ? null
+        : t.date && t.date <= today ? "Due or overdue"
+          : t.s === 2 ? "Waiting for review"
+            : t.s ? "In progress" : "Up next";
+    if (group) groups.get(group).push(t);
+  }
+  for (const rows of groups.values())
+    rows.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || (a.priority ?? 2) - (b.priority ?? 2));
+  return [...groups].filter(([, rows]) => rows.length);
+}
 function mine() {
-  const rows = (found) => found.map(row).join("") || emptyMine();
+  const groups = myGroups();
+  const section = ([name, rows]) =>
+    `<section><h2>${name} <small>${rows.length}</small></h2>${rows.map(row).join("")}</section>`;
+  const reviews = groups.find(([name]) => name === "Needs your review")?.[1] ?? [];
+  const count = (name, n) => (n ? `${name} <span class="count">${n}</span>` : name);
+  const list = (found) => found.map(row).join("") || emptyMine();
   return (
-    "" +
     tabs(
-      ["Assigned to me", "Review requests", "Completed", "Home", "Drafts"],
+      [count("For me", groups.reduce((n, [, rows]) => n + rows.length, 0)), count("Review requests", reviews.length), "Completed", "Overview", "Drafts"],
       btn("myReports", "Reports", "ChartColumn", "border"),
     ) +
-    (view === 4 ? draftShelf.list() : view === 3
-      ? homeOverview()
-      : rows(
-          activeTasks().filter(
-            (t) =>
-              !t.bin &&
-              (view === 1
-                ? t.reviewer === me && assignments.eligible(db.accounts[me], "reviewer") && t.s === 2
-                : t.owner === me && (view === 2 ? t.s === 3 : t.s !== 3)),
-          ),
-        ))
+    [
+      () => groups.length ? `<div class="stack">${groups.map(section).join("")}</div>` : emptyMine(),
+      () => list(reviews),
+      () => list(activeTasks().filter((t) => !t.bin && t.owner === me && t.s === 3)),
+      homeOverview,
+      () => draftShelf.list(),
+    ][view]()
   );
 }
 function inbox() {

@@ -21,9 +21,9 @@ function homePreference(key, value) {
 }
 function restoreLanding() {
   const landing = homePreference("start");
-  if (landing === "home") {
+  if (landing === "home" || landing === "mine") {
     page = "mine";
-    view = 3;
+    view = landing === "home" ? 3 : 0;
   } else if (landing !== "first") {
     const saved = homePreference("project");
     if (!/^(0|[1-9]\d*)$/.test(saved)) return;
@@ -225,11 +225,12 @@ function homeOverview() {
     )
     .join("");
   return (
-    '<div class="stack"><label class="wrap">Open on this device<select data-change="landing">' +
+    '<div class="stack"><p class="muted">Work that needs attention in every project, whoever owns it.</p><label class="wrap">Open on this device<select data-change="landing">' +
     [
       ["last", "Last project"],
       ["first", "First project"],
-      ["home", "Home"],
+      ["mine", "My work"],
+      ["home", "Overview"],
     ]
       .map(
         ([key, label]) =>
@@ -366,7 +367,7 @@ function showShift() {
     "</button></div>" +
     "<p>" +
     esc(session.team?.name || "Local workspace") +
-    " · Current Home queue and completions during this shift.</p>" +
+    " · Current Overview queue and completions during this shift.</p>" +
     '<form class="wrap"><label>From<input required type="datetime-local" value="' +
     localTime(end - 8 * 3600000) +
     '"></label><label>Until<input required type="datetime-local" value="' +

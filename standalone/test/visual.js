@@ -15,7 +15,7 @@ const routes = {
   project: ['Board', 'List', 'Backlog', 'Archive', 'Dashboard'],
   settings: ['Personal', 'Task types', 'People', 'Automation', 'System', 'Help', 'About', 'Access'],
   reports: ['Overview', 'Decisions', 'Time'],
-  mine: ['Assigned to me', 'Review requests', 'Completed'],
+  mine: ['For me', 'Review requests', 'Completed'],
   library: ['Tasks', 'SOPs', 'Actions'],
   inbox: ['Notifications', 'Discussions', 'Activity'],
   archive: ['Archived projects'],

@@ -65,7 +65,7 @@ sequenceDiagram
   T-->>S: Both decisions retain their own revision
 ```
 
-On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh pricing review from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. In **My work → Home**, Sam sees “Waiting for Eli to review” and Eli sees “Needs your review”. Eli opens **My work**, finds the review, reads the submitted revision and compares it with the approved rates. If everything matches, Eli chooses **Approve and complete**, adds a note if useful and selects **Approve**. Refresh Sam’s page to verify the decision.
+On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh pricing review from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. In **My work → Overview**, Sam sees “Waiting for Eli to review” and Eli sees “Needs your review”. Eli opens **My work**, finds the review, reads the submitted revision and compares it with the approved rates. If everything matches, Eli chooses **Approve and complete**, adds a note if useful and selects **Approve**. Refresh Sam’s page to verify the decision.
 
 To resume work on a finished task, open **Plan** or **Results** and choose **Reopen task**. The task returns to **In progress**.
 
@@ -81,11 +81,11 @@ On a team server, select **Board Chat** in the sidebar or search for it with **�
 
 On a shared board, open a task link ending in `?tab=chat`. A new visit starts at the first unread reply, even when it falls on an earlier page. Returning to a thread you scrolled up in restores your place. Scroll to the bottom to mark that thread read. Other tasks keep their unread counts.
 
-Open **More → Handoff** on the task. Compare owner, blocker, remaining checks, deadline and result links. Copy the brief only after checking its audience. If the task changes during copying, review the refreshed brief. For several tasks, use **My work → Home → Team handoff** on a signed-in board. Copying leaves delivery to you.
+Open **More → Handoff** on the task. Compare owner, blocker, remaining checks, deadline and result links. Copy the brief only after checking its audience. If the task changes during copying, review the refreshed brief. For several tasks, use **My work → Overview → Team handoff** on a signed-in board. Copying leaves delivery to you.
 
-**Check the handoff against Home.** Start with two empty projects and no other active tasks. Put a blocked task due yesterday in one project. In the other, add an unblocked task due tomorrow and a separate task in review. Home shows two tasks needing attention and one upcoming task. Team handoff lists two outstanding decisions and one active task. The blocked task appears once and carries its overdue date. Open each project's Dashboard separately to check its totals. Archive an old task and confirm it leaves both totals.
+**Check the handoff against Overview.** Start with two empty projects and no other active tasks. Put a blocked task due yesterday in one project. In the other, add an unblocked task due tomorrow and a separate task in review. Overview shows two tasks needing attention and one upcoming task. Team handoff lists two outstanding decisions and one active task. The blocked task appears once and carries its overdue date. Open each project's Dashboard separately to check its totals. Archive an old task and confirm it leaves both totals.
 
-When the local owner starts a supported agent session from a task, Home shows the running session and a link back to that task. The session status changes independently of task completion. Check the result before approving work.
+When the local owner starts a supported agent session from a task, Overview shows the running session and a link back to that task. The session status changes independently of task completion. Check the result before approving work.
 
 ## 5. Recover a draft or reconcile edits
 
