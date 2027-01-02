@@ -336,6 +336,7 @@ function render() {
   noteAddress();
   syncTaskPanels();
   boardSafety.update();
+  gettingStarted.update();
   if (screens.length) mountScreen();
   syncSidebar();
   presence.draw();
@@ -377,15 +378,12 @@ const row = (t) =>
   );
 const list = (arr) => arr.map(row).join("") || empty("No tasks here.");
 function guide(inHelp = false) {
-  if (cannotEditBoard())
-    return `<p>Open a project to read its tasks. Search by task name or number.${reviewerOnly() ? " Check My work for reviews assigned to you." : ""}</p>
-      ${inHelp ? "" : btn("go:library", "Open Library", "BookOpen", "border")}`;
-  return `<ol class="steps">
-    <li><b>Name a task.</b> Enter a title and choose Create task or Save to backlog.</li>
-    <li><b>Choose who’s responsible.</b> Set the owner and due date when you create the task or later in Properties.</li>
-    <li><b>Finish the work.</b> Choose Start, check off each item, then choose Complete. If someone needs to sign off, choose Send to review instead. The next step is always under the title.</li>
-  </ol>
-  <div class="wrap">${btn("new", "Create a task", "Plus", "primary")}${inHelp ? "" : btn("demos", "Explore demo projects", "BookOpen", "border")}${btn("browseTemplates", "Browse templates", "ListChecks", "blue")}</div>
+  const more = cannotEditBoard()
+    ? inHelp ? "" : btn("go:library", "Open Library", "BookOpen", "border")
+    : (inHelp ? "" : btn("demos", "Explore demo projects", "BookOpen", "border")) +
+      btn("browseTemplates", "Browse templates", "ListChecks", "blue");
+  return `${gettingStarted.html()}
+  <div class="wrap">${inHelp && gettingStarted.hidden() ? btn("showSteps", "Show these on my board", "", "border") : ""}${more}</div>
   <footer class="guide-brand">${aboutButton}</footer>`;
 }
 function shortcuts() {
@@ -2342,6 +2340,14 @@ function action(str) {
       input?.focus();
       return;
     }
+    case "openStep":
+      return openTask(n);
+    case "waitingReviews":
+      return go("mine", 1);
+    case "hideSteps":
+      return gettingStarted.hide();
+    case "showSteps":
+      return gettingStarted.reopen();
     case "guide":
       return show("Getting started", guide());
     case "about":

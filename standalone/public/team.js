@@ -218,6 +218,7 @@ async function teamAction(action, data) {
     if (result.code) {
       screens.length = 0;
       if (action === "invite") {
+        gettingStarted.finished("invite");
         showInvitation(result.code, data.username ?? db.invites.find((x) => x.id === data.resend)?.username);
         screens.at(-1).refreshMembers = true;
         return;

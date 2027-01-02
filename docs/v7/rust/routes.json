@@ -861,14 +861,14 @@
         }
       }
     },
-    "nativeBinarySha256": "9f2d28a8b02523f02beb16611884d82e14030713ef3a378721fcce0b5c91a8b5",
+    "nativeBinarySha256": "6ecdc034de366e652a46498687954fa40d521e112b28ab4eb699ffd3d42ba5c9",
     "perRoute": {
       "GET /": {
         "both": {
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/html",
-            "sha256": "cf5488c6172729149d4915d98555c18caa8cdde51cba291e545b7a8882adcace",
+            "sha256": "5653ebc0db096eb814b922d6085dec31c64045938549808575c15a6ffaedced3",
             "status": 200
           },
           "HEAD": {
@@ -1216,7 +1216,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "5fdd66c13008e3e73ebd37ee4f1799d9bcbb8a76bab6dc0163a10925a5aef56d",
+            "sha256": "b3967708caa4578dc2efaae05cbe41b6b0f1b2ae320750a34e2272e1d61b5d34",
             "status": 200
           },
           "HEAD": {
@@ -1241,7 +1241,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "2f9c637f9344fff460dfbabbb57c3c925da7192ed062092c9f37f7ea08642ace",
+            "sha256": "8fcbad3264a9bb0f8f4633e2a933d79aeaf4c19a0c58ce6dc99c717f06e92ea1",
             "status": 200
           },
           "HEAD": {
@@ -2545,6 +2545,33 @@
           }
         }
       },
+      "GET /getting-started.js": {
+        "both": {
+          "GET": {
+            "Cache-Control": "no-store",
+            "Content-Type": "text/javascript",
+            "sha256": "418bebde76a00eb1d76692c491bf0ed91408bd9783c62de66f4faeea3db2b2a3",
+            "status": 200
+          },
+          "HEAD": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "status": 404
+          },
+          "OPTIONS": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          },
+          "POST": {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+            "error": "Page not found.",
+            "status": 404
+          }
+        }
+      },
       "GET /goal-view.js": {
         "both": {
           "GET": {
@@ -2923,7 +2950,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/html",
-            "sha256": "cf5488c6172729149d4915d98555c18caa8cdde51cba291e545b7a8882adcace",
+            "sha256": "5653ebc0db096eb814b922d6085dec31c64045938549808575c15a6ffaedced3",
             "status": 200
           },
           "HEAD": {
@@ -3298,7 +3325,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "84188390e6d3aa11760eebf9512c2ab96a57cd0436664b8728671440026dcbb4",
+            "sha256": "cceb04506d14c46a44e041d4a4ec89df9685b05a04e56d11c8b620f95f02aa3a",
             "status": 200
           },
           "HEAD": {
@@ -3323,7 +3350,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "d6af4dfc4ba5641f6b2adf57d159406f604bf370ac00e3eb8f03385f9edb5672",
+            "sha256": "6e3f9de5c232138960d4fd3b034a8460c26b1524e83170d8b1a5d03f52411429",
             "status": 200
           },
           "HEAD": {
@@ -3377,7 +3404,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/html",
-            "sha256": "c6acbb795130ccbe288e5c22571916e272339114f59c990866d369290b8bed7c",
+            "sha256": "60dd5482112fd4dec7debe9e148d17cfda6bd4faa374bd58d0933573e02f0e86",
             "status": 200
           },
           "HEAD": {
@@ -3429,7 +3456,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "a72718381816bb6fcd2935a68e3303273a51ff710ea873a0206ed9039a4186e3",
+            "sha256": "46e1e4af9b0a57f49d598d2bb8bd8f33e893b6f3110f98b2e1424218d8110077",
             "status": 200
           },
           "HEAD": {
@@ -4390,7 +4417,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/css",
-            "sha256": "a67dcdfc0035821d4566d3d209d0121ea763cc92b98394daaf7444069a4bd702",
+            "sha256": "debb34ae79e466c0a567b621240f33c253d970bc5389833262c6134b51a04ad5",
             "status": 200
           },
           "HEAD": {
@@ -4415,7 +4442,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/css",
-            "sha256": "5ed831b2cbb59f25802533371944f3117b2d45c8565bdd0396fa55eeac26a0ec",
+            "sha256": "55edc9a809b5570a552781544f7dfe0dd0c487a0de9aa8c5073367e08595bf79",
             "status": 200
           },
           "HEAD": {
@@ -4575,7 +4602,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "36f7ecf80ae8aaddcdbb50861c812e0306bac29068dadee7f2f913ed7a26f062",
+            "sha256": "00965fa88792af7622a3d57161d32e07d784cd096bd79bae2fa6a89af0826a70",
             "status": 200
           },
           "HEAD": {
@@ -4600,7 +4627,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "85be75fdae5422e45dfa4bfe9a3eb348b12dcc67d6539b26204d8eceeca76cfa",
+            "sha256": "3d7e7581c9a722a36a6f9a4c23662ae08579d683f0f7b01f5e868b66bf16e072",
             "status": 200
           },
           "HEAD": {
@@ -7740,7 +7767,7 @@
       "reference": {
         "asset": "standalone/public/index.html",
         "contentType": "text/html",
-        "sha256": "cf5488c6172729149d4915d98555c18caa8cdde51cba291e545b7a8882adcace",
+        "sha256": "5653ebc0db096eb814b922d6085dec31c64045938549808575c15a6ffaedced3",
         "source": "standalone/server.js:104"
       }
     },
@@ -10272,7 +10299,7 @@
       "reference": {
         "asset": "standalone/public/app.js",
         "contentType": "text/javascript",
-        "sha256": "2f9c637f9344fff460dfbabbb57c3c925da7192ed062092c9f37f7ea08642ace",
+        "sha256": "8fcbad3264a9bb0f8f4633e2a933d79aeaf4c19a0c58ce6dc99c717f06e92ea1",
         "source": "standalone/server.js:104"
       }
     },
@@ -11157,6 +11184,26 @@
         "source": "crates/veritas-api/src/assets.rs:46",
         "state": "mapped"
       },
+      "path": "/getting-started.js",
+      "reference": {
+        "asset": "standalone/public/getting-started.js",
+        "contentType": "text/javascript",
+        "sha256": "418bebde76a00eb1d76692c491bf0ed91408bd9783c62de66f4faeea3db2b2a3",
+        "source": "standalone/server.js:104"
+      }
+    },
+    {
+      "gaps": [
+        "static-bytes"
+      ],
+      "kind": "asset",
+      "method": "GET",
+      "native": {
+        "build": "crates/veritas-api/build.rs:8",
+        "handler": "assets::serve",
+        "source": "crates/veritas-api/src/assets.rs:46",
+        "state": "mapped"
+      },
       "path": "/goal-view.js",
       "reference": {
         "asset": "standalone/public/goal-view.js",
@@ -11415,7 +11462,7 @@
       "reference": {
         "asset": "standalone/public/index.html",
         "contentType": "text/html",
-        "sha256": "cf5488c6172729149d4915d98555c18caa8cdde51cba291e545b7a8882adcace",
+        "sha256": "5653ebc0db096eb814b922d6085dec31c64045938549808575c15a6ffaedced3",
         "source": "standalone/server.js:104"
       }
     },
@@ -12409,7 +12456,7 @@
       "reference": {
         "asset": "standalone/public/style.css",
         "contentType": "text/css",
-        "sha256": "5ed831b2cbb59f25802533371944f3117b2d45c8565bdd0396fa55eeac26a0ec",
+        "sha256": "55edc9a809b5570a552781544f7dfe0dd0c487a0de9aa8c5073367e08595bf79",
         "source": "standalone/server.js:104"
       }
     },
@@ -12525,7 +12572,7 @@
       "reference": {
         "asset": "standalone/public/team.js",
         "contentType": "text/javascript",
-        "sha256": "85be75fdae5422e45dfa4bfe9a3eb348b12dcc67d6539b26204d8eceeca76cfa",
+        "sha256": "3d7e7581c9a722a36a6f9a4c23662ae08579d683f0f7b01f5e868b66bf16e072",
         "source": "standalone/server.js:104"
       }
     },
