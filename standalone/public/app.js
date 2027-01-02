@@ -332,6 +332,7 @@ function render() {
   }
   if (chatOpen && chatScope >= 0 && !activeProject(chatScope)) closeChat();
   noteAddress();
+  syncTaskPanels();
   boardSafety.update();
   if (screens.length) mountScreen();
   syncSidebar();

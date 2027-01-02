@@ -1,92 +1,99 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { launch, start, synced } from "./support.js";
+import { launch, openBoard, start, synced, watchPage } from "./support.js";
 
-test("Minimized chat never covers the workspace, including beside the Mac inspector", async t => {
-  const server = await start();
-  t.after(() => server.close());
+test("A task stays readable beside Chat, and its panels come back", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
   const browser = await launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
-  await page.goto(server.url + "/?personal");
-  await page.waitForSelector("header");
+  page.setDefaultTimeout(5000);
+  watchPage(t, page);
+  await openBoard(page, host.url, false);
+  await page.evaluate(() => {
+    db.tasks.splice(0, db.tasks.length, ...["Price page", "Renewal date", "Receipt"].map((title, i) => ({ id: i + 1, title, p: 0, type: 0, priority: 2,
+      owner: 0, reviewer: -1, s: i, minutes: 0, bin: "", date: "", desc: "Explain the annual plan and its renewal date. ".repeat(12),
+      checks: Array.from({ length: 30 }, (_, n) => [`Check number ${n + 1} compares the order page with the receipt and the plan`, false]), events: [], output: "" })));
+    commit();
+    go("project", 0);
+  });
   await synced(page);
-  await page.click('[data-a="go:settings"]:visible');
-  await page.click("header .chat-launch");
-  for (const width of [320, 550, 551, 640, 641, 783, 1180, 1440]) {
-    await page.setViewportSize({ width, height: 708 });
-    const gaps = await page.evaluate(() => {
-      const panel = document.querySelector(".chat-panel");
-      const rect = panel.getBoundingClientRect();
-      const head = panel.querySelector(".chat-head").getBoundingClientRect();
-      return [
-        head.left - rect.left - panel.clientLeft,
-        rect.right - head.right,
-        head.bottom - document.querySelector("main header").getBoundingClientRect().bottom,
-      ];
-    });
-    assert.deepEqual(gaps, [0, 0, 0], "Chat divider at " + width);
+  const list = page.getByRole("navigation", { name: "Tasks in view" });
+  const fields = page.getByLabel("Due date");
+  const chat = page.locator("header .chat-launch");
+  const width = () => page.evaluate(() => Math.round(document.querySelector(".detail article").getBoundingClientRect().width));
+  for (const size of [1280, 1440]) {
+    await page.setViewportSize({ width: size, height: 820 });
+    await page.evaluate(() => openTask(1));
+    assert(await list.isVisible() && await fields.isVisible());
+    await chat.click();
+    await page.getByRole("textbox", { name: "Message", exact: true }).waitFor();
+    assert((await width()) >= 480, `${size}: ${await width()}`);
+    assert(!await list.isVisible() && !await fields.isVisible());
+    // One click each.
+    await page.getByRole("button", { name: "Show task list" }).click();
+    assert(await list.isVisible());
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-current")), "page");
+    assert((await width()) >= 480, "The list covers the task instead of squeezing it.");
+    if (process.env.CHAT_SHOT) await page.screenshot({ path: `${process.env.CHAT_SHOT}-${size}.png` });
+    await page.getByRole("button", { name: "Hide task list" }).click();
+    assert(!await list.isVisible());
+    await page.getByRole("button", { name: "Properties", exact: true }).click();
+    assert(await fields.isVisible());
+    await page.getByRole("button", { name: "Properties", exact: true }).click();
+    await page.evaluate(() => closeChat());
+    assert(await list.isVisible() && await fields.isVisible());
+    assert(await page.getByRole("button", { name: "Expand task" }).isVisible());
   }
-  await page.fill(".chat-panel textarea", "Keep this draft");
-  await page.click('[data-a="chatMini"]');
-  for (const width of [320, 323, 390, 640, 641, 768, 783, 1000, 1001, 1180, 1440]) {
-    await page.setViewportSize({ width, height: width === 783 ? 708 : 480 });
-    const errors = await page.evaluate(() => {
-      const chip = document.querySelector(".chat-mini");
-      if (!chip?.closest("header")) return ["Chat left the header"];
-      const collisions = new Set();
-      for (const y of [0, 120, document.body.scrollHeight / 2, document.body.scrollHeight]) {
-        scrollTo(0, y);
-        for (const el of document.querySelectorAll("main button, main input, main select")) {
-          const box = el.getBoundingClientRect();
-          if (!box.width || !box.height || chip === el) continue;
-          const mini = chip.getBoundingClientRect();
-          if (mini.left < box.right && mini.right > box.left &&
-              mini.top < box.bottom && mini.bottom > box.top) {
-            collisions.add(el.getAttribute("aria-label") || el.innerText || el.tagName);
-          }
-        }
-      }
-      scrollTo(0, 0);
-      return [...collisions];
-    });
-    assert.deepEqual(errors, [], String(width));
-  }
-  await page.click("[data-a=chatResume]");
-  assert.equal(await page.inputValue(".chat-panel textarea"), "Keep this draft");
+  // A list the person had already closed stays closed.
+  await page.getByRole("button", { name: "Expand task" }).click();
+  await chat.click();
+  await page.evaluate(() => closeChat());
+  assert(!await list.isVisible());
+  await page.getByRole("button", { name: "Show task list" }).click();
+  assert(await list.isVisible());
 });
 
-test("Chat highlights the focused field once in both appearances", async t => {
-  const server = await start();
-  t.after(() => server.close());
+test("Opening and closing Chat keeps a draft, the place and the focus", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
   const browser = await launch();
   t.after(() => browser.close());
-  const page = await browser.newPage();
-  await page.goto(server.url + "/?personal");
-  await page.waitForSelector("header");
+  const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+  page.setDefaultTimeout(5000);
+  watchPage(t, page);
+  await openBoard(page, host.url, false);
+  await page.evaluate(() => {
+    db.tasks.splice(0, db.tasks.length, { id: 1, title: "Price page", p: 0, type: 0, priority: 2, owner: 0, reviewer: -1, s: 1, minutes: 0, bin: "", date: "",
+      desc: "Explain the annual plan and its renewal date. ".repeat(40),
+      checks: Array.from({ length: 30 }, (_, n) => [`Check number ${n + 1} compares the order page with the receipt and the plan, line by line, in both currencies`, false]), events: [], output: "" });
+    commit();
+    openTask(1);
+  });
   await synced(page);
-  await page.click("header .chat-launch");
-  for (const dark of [false, true]) {
-    await page.evaluate(dark => {
-      if (isDark(db) !== dark) action("theme");
-    }, dark);
-    await synced(page);
-    for (const width of [390, 1180]) {
-      await page.setViewportSize({ width, height: 760 });
-      const field = page.locator(".chat-panel textarea");
-      const result = await field.evaluate(input => {
-        input.blur();
-        const border = getComputedStyle(input.form).borderColor;
-        input.focus();
-        const style = getComputedStyle(input);
-        return {
-          dark: document.body.classList.contains("dark"),
-          focused: document.activeElement === input,
-          outline: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2,
-          stable: getComputedStyle(input.form).borderColor === border,
-        };
-      });
-      assert.deepEqual(result, { dark, focused: true, outline: true, stable: true });
-    }
-  }
+  const comment = page.getByPlaceholder("Add a comment…");
+  await comment.fill("Half a thought");
+  const row = page.getByText(/^Check number 20 /);
+  const top = async () => Math.round((await row.boundingBox()).y);
+  await row.evaluate((el) => scrollTo(0, scrollY + el.getBoundingClientRect().top - 90));
+  const before = await top();
+  await page.locator("header .chat-launch").evaluate((el) => el.focus({ preventScroll: true }));
+  await page.keyboard.press("Enter");
+  const message = page.getByRole("textbox", { name: "Message", exact: true });
+  await message.waitFor();
+  assert(Math.abs((await top()) - before) <= 2, `${before} → ${await top()}`);
+  assert.equal(await comment.inputValue(), "Half a thought");
+  await message.fill("A chat draft");
+  await page.getByRole("button", { name: "Show task list" }).evaluate((el) => el.click());
+  assert.equal(await message.inputValue(), "A chat draft");
+  await page.getByRole("button", { name: "Hide task list" }).evaluate((el) => el.click());
+  assert.equal(await comment.inputValue(), "Half a thought");
+  const open = await top();
+  await page.evaluate(() => closeChat());
+  assert(Math.abs((await top()) - open) <= 2, `${open} → ${await top()}`);
+  assert(await page.evaluate(() => document.activeElement.matches(".chat-launch")));
+  assert.equal(await comment.inputValue(), "Half a thought");
+  await page.locator("header .chat-launch").evaluate((el) => el.click());
+  assert.equal(await message.inputValue(), "A chat draft");
 });

@@ -42,7 +42,26 @@ fullChat.addEventListener("change", syncChatFocus);
 const draftKey = () =>
   conversationKey() + "/" + (chatTask ?? "all") + "/" + (threadId || "new");
 const unsent = new Map();
+// Chat narrows the page, so text wraps again. Keep what was being read in place.
+function readingPlace() {
+  const main = document.querySelector("#app main");
+  const box = main?.getBoundingClientRect();
+  if (!box || !scrollY) return () => {};
+  const seen = [...main.querySelectorAll(".content :is(h1,h2,p,li,label,button,section,form)")]
+    .find((el) => el.getBoundingClientRect().top >= 80);
+  const top = seen?.getBoundingClientRect().top;
+  return () => {
+    if (seen?.isConnected && seen.offsetParent) scrollBy(0, seen.getBoundingClientRect().top - top);
+  };
+}
 function openChat(shared, squad, newDraft) {
+  const settle = readingPlace();
+  const opened = startChat(shared, squad, newDraft);
+  syncTaskPanels();
+  settle();
+  return opened;
+}
+function startChat(shared, squad, newDraft) {
   chatTrigger =
     document.querySelector("header .chat-launch") || document.activeElement;
   const scope = scopeOfPage();
@@ -84,11 +103,15 @@ function closeChat() {
   // Programmatic closes bypass the click and Escape draft handlers.
   draftShelf.flushChat();
   setMinimizedChat(null);
+  const settle = readingPlace();
   if (macAgent()) cloudControl("endChat");
   engine = "";
   chatOpen = false;
   syncChatFocus();
   dock.replaceChildren();
+  listShown = false;
+  syncTaskPanels();
+  settle();
   (chatTrigger?.isConnected
     ? chatTrigger
     : document.querySelector(".chat-launch")
