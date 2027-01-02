@@ -22,6 +22,9 @@ pub struct AuthorityWatermark {
     pub owner: Uuid,
     pub accounts: Vec<AccountFence>,
     pub audit: Vec<AuditOutcome>,
+    /// The owner let access history through this entry expire.
+    #[serde(default)]
+    pub expired: i64,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -87,6 +90,9 @@ pub(in crate::task) fn authority(db: &Connection) -> Result<AuthorityWatermark, 
         owner,
         accounts,
         audit,
+        expired: db.query_row("SELECT coalesce(max(audit),0) FROM retention", [], |row| {
+            row.get(0)
+        })?,
     })
 }
 
@@ -109,13 +115,27 @@ pub(in crate::task) fn apply_fences(
     current: &AuthorityWatermark,
 ) -> Result<usize, TaskError> {
     let older = authority(tx)?;
-    if older.workspace != current.workspace
-        || older.owner != current.owner
-        || !current.audit.starts_with(&older.audit)
-    {
+    if older.workspace != current.workspace || older.owner != current.owner {
         return Err(Error::InvalidIdentity.into());
     }
-    let audit_prefix = older.audit.len();
+    // Both copies must agree on every entry they still share. The older copy may
+    // also hold entries that have since expired.
+    let through = older.audit.last().map_or(0, |event| event.seq);
+    let audit_prefix = current
+        .audit
+        .iter()
+        .take_while(|event| event.seq <= through)
+        .count();
+    let held = &current.audit[..audit_prefix];
+    let shared = older.audit.iter().filter(|old| {
+        old.seq > current.expired
+            || held
+                .binary_search_by_key(&old.seq, |event| event.seq)
+                .is_ok()
+    });
+    if !shared.eq(held) {
+        return Err(Error::InvalidIdentity.into());
+    }
     let mut names = std::collections::HashMap::new();
     let mut identities = std::collections::HashSet::new();
     for fence in &current.accounts {

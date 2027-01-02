@@ -436,7 +436,7 @@ function settingsDetail(id) {
         transferControls() +
         "<vk-storage-status></vk-storage-status>" +
         (session.personal ? "<vk-backup></vk-backup>" :
-          db.accounts[me].role === "owner" ? "<vk-backups></vk-backups>" :
+          db.accounts[me].role === "owner" ? "<vk-backups></vk-backups><vk-history></vk-history>" :
           "<p>Only the owner can check server backup and restore history.</p>") +
         "<h3>Workspace data</h3><p>This copy includes tasks and your private conversations. Keep it private.</p>" +
         btn("export", "Download my copy", "FileText", "border") +

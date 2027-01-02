@@ -310,6 +310,32 @@ The server checks daily backups on startup and every 15 minutes. Once the worksp
 
 Run `node scripts/rust-reference/recovery.mjs "$PWD/target/debug/vk"` to create two test accounts, compare automatic and manual backups, verify without the source directory, race two restores to one new destination and recover the owner. The test checks that prior access fails and that the original migration receipt survives. The storage fixtures separately inject a full destination and compare both editions after a later source write.
 
+## How long records stay
+
+The server removes expired records once a day, after it has verified that day's backup. It works in batches of up to 100 records, so edits can continue. Owners can see the database size and change the history limit in **Settings → Maintenance**.
+
+| Record | Kept | What to know |
+| --- | --- | --- |
+| Tasks, comments, messages, files and settings | Until someone deletes them | Cleanup never touches these |
+| Task history and access history | Forever, unless an owner chooses 1, 2, 3, 5 or 7 years | Setup, restore and history limit entries always stay. Once a task change expires, you can't restore a field from it |
+| Finished connection requests and worker jobs, with their output | 365 days | Jobs with an uncertain result stay until someone resolves them |
+| Edit receipts | 90 days | A receipt lets a browser repeat a lost request without making the change twice |
+| Daily backups | Seven copies | Deleted history also leaves the backups after seven days |
+
+An expired request can't run twice. Every edit names the version it changes, so an old edit gets a conflict. When a job expires, the database keeps its request ID and refuses a new job with the same one.
+
+To keep a copy, choose **Download history** before you set a limit. The JSON file holds task history, access history and job results. Keep it private. It can't restore a workspace, so keep a full backup as well.
+
+Deleting records frees space inside the database for new ones. The file itself doesn't shrink.
+
+A connection that reads changes must check in before its last position expires. After that, the server answers `cursor_expired` and the reader starts again from the current board.
+
+We measured a simulated year on January 1, 2027: 100 edits, 40 connection requests and 10 worker jobs with 15 KB results on each of 250 working days. The database reached 64 MB and a full backup 61 MB. Worker results used 42 MB, connection requests 12 MB, task history 6 MB and edit receipts 1.4 MB. Jobs and receipts then level off, and history adds about 6 MB a year. While cleanup ran, 241 edits all succeeded. Half finished within 8 ms, 95% within 52 ms and the slowest took 157 ms. Repeat the measurement with:
+
+```bash
+cargo test --release -p veritas-storage simulated_year -- --ignored --nocapture
+```
+
 ## Compare an existing server archive
 
 Use only a trusted backup on an isolated host. The reader accepts pre-release 7.0 operator archives in versions 1 and 2. It streams video rows separately and limits the remaining JSON to 256 MiB. A recording can occupy up to 4 MiB, with a total of 1 GiB. Allow space for the source, the temporary database, the retained copy and a new independent backup. Verification needs owner-only file permissions.

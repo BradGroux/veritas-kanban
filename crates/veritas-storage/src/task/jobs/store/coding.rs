@@ -606,6 +606,7 @@ impl Store {
                 }
                 return Ok(fetch(tx, crate::task::read_uuid(run)?)?.receipt);
             }
+            crate::task::retention::reject_used(tx, &current.id.to_string(), &key.to_string())?;
             if paused(tx)? {
                 return Err(PAUSED);
             }

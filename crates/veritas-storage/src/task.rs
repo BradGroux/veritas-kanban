@@ -11,6 +11,7 @@ pub mod media;
 mod plans;
 pub mod providers;
 mod reports;
+pub mod retention;
 pub mod reviews;
 pub mod settings;
 pub mod workflows;
@@ -794,7 +795,7 @@ mod tests {
         })
     }
 
-    fn save(revision: i64, version: i64, title: &str) -> Save {
+    pub(super) fn save(revision: i64, version: i64, title: &str) -> Save {
         Save {
             revision,
             version,
@@ -804,7 +805,7 @@ mod tests {
         }
     }
 
-    fn setup() -> (tempfile::TempDir, Store, Uuid, Uuid) {
+    pub(super) fn setup() -> (tempfile::TempDir, Store, Uuid, Uuid) {
         let directory = tempfile::tempdir().unwrap();
         let store = Store::open(directory.path()).unwrap();
         let workspace = store.preview_workspace().unwrap();

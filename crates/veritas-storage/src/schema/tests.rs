@@ -225,28 +225,29 @@ fn an_interruption_at_any_point_leaves_the_saved_version() {
 
 #[test]
 fn later_migrations_resume_after_the_last_completed_step() {
-    let list = [
+    let known = MIGRATIONS.len();
+    let mut list: Vec<Migration> = MIGRATIONS.iter().map(|m| Migration { ..*m }).collect();
+    list.extend([
         Migration {
-            number: 1,
-            name: MIGRATIONS[0].name,
-            sql: MIGRATIONS[0].sql,
-        },
-        Migration {
-            number: 2,
+            number: known as i64 + 1,
             name: "first-addition",
             sql: "CREATE TABLE first_addition(id INTEGER PRIMARY KEY) STRICT;
                   INSERT INTO first_addition VALUES (1);",
         },
         Migration {
-            number: 3,
+            number: known as i64 + 2,
             name: "second-addition",
             sql: "ALTER TABLE first_addition ADD COLUMN note TEXT;",
         },
-    ];
+    ]);
     for &(label, sql, extra) in SAVED {
         let directory = tempfile::tempdir().unwrap();
         saved(directory.path(), sql, extra);
-        for (stop, reached) in [("commit", 0), ("first-addition", 1), ("second-addition", 2)] {
+        for (stop, reached) in [
+            ("commit", 0),
+            ("first-addition", known),
+            ("second-addition", known + 1),
+        ] {
             let mut db = open(directory.path());
             let interrupted = upgrade_with(&mut db, &list, &mut |point| {
                 if point == stop {
@@ -265,7 +266,7 @@ fn later_migrations_resume_after_the_last_completed_step() {
         }
         let mut db = open(directory.path());
         upgrade_with(&mut db, &list, &mut |_| Ok(())).unwrap();
-        assert_eq!(inspect(&db, &list), Ok(State::Applied(3)));
+        assert_eq!(inspect(&db, &list), Ok(State::Applied(known + 2)));
         // This release refuses what a later one saved, and changes nothing.
         let before = image(directory.path());
         assert_eq!(
@@ -283,7 +284,7 @@ fn an_altered_history_is_refused_without_changes() {
         "UPDATE schema_migrations SET name='other' WHERE number=1",
         "DELETE FROM schema_migrations",
         "DROP TABLE schema_migrations",
-        "INSERT INTO schema_migrations VALUES (3,'unknown','other',1)",
+        "INSERT INTO schema_migrations VALUES (99,'unknown','other',1)",
         "PRAGMA user_version=7",
     ] {
         let directory = tempfile::tempdir().unwrap();
@@ -358,6 +359,11 @@ fn released_migrations_keep_their_order_and_text() {
             2,
             "coding-workers",
             "437a9fb3e4b767f40a977ebc64a96778e283a01be1cb76fbbe0ce2ddf93638cb",
+        ),
+        (
+            3,
+            "retention",
+            "0ee3f6ffffc843c9a3a3b0496733e99974a0827823085709b9ea655c293c6466",
         ),
     ];
     assert_eq!(MIGRATIONS.len(), recorded.len());

@@ -111,6 +111,7 @@ pub fn router(
         .route("/api/workflow/runs", post(workflows::command))
         .route("/api/recordings", post(media::recordings))
         .route("/api/backups", post(backups::check))
+        .route("/api/retention", post(backups::history))
         .route("/api/tailscale", post(host::tailscale))
         .route("/api/git", post(host::git))
         .route("/api/migration-receipt", post(restore::receipt))
