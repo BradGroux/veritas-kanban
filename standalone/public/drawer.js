@@ -147,14 +147,41 @@ document.addEventListener("keydown", (event) => {
         : (index + offset + items.length) % items.length
   ].focus();
 });
+// While Chat is open the task list and properties fold away, so the task stays
+// readable. Styles hide them. Nothing is drawn again, so open forms keep their text.
+const listFolds = matchMedia("(1251px <= width < 1900px)");
+let listShown = false;
+function syncTaskPanels() {
+  const folded = chatOpen && listFolds.matches;
+  document.body.classList.toggle("list-shown", folded && listShown);
+  const button = app.querySelector("[data-a=expandTask]");
+  if (!button) return;
+  const hidden = drawerExpanded || (folded && !listShown);
+  const label = hidden ? "Show task list" : folded ? "Hide task list" : "Expand task";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.innerHTML = I(hidden ? "PanelLeft" : "PanelLeftClose");
+}
+listFolds.addEventListener("change", syncTaskPanels);
 function drawerAction(a, b, t) {
   switch (a) {
     case "neighbor":
+      listShown = false;
       if (orderedTasks().some((row) => row.id === +b)) openTask(+b);
       return;
     case "expandTask":
-      drawerExpanded = !drawerExpanded;
-      render();
+      if (chatOpen && listFolds.matches) {
+        listShown = !listShown;
+        if (listShown && drawerExpanded) {
+          drawerExpanded = false;
+          render();
+        }
+        syncTaskPanels();
+        if (listShown) return app.querySelector(".task-context [aria-current]")?.focus();
+      } else {
+        drawerExpanded = !drawerExpanded;
+        render();
+      }
       app.querySelector("[data-a=expandTask]")?.focus();
       return;
     case "taskSections": {

@@ -2306,6 +2306,19 @@ form:is([data-form=project],[data-form=rename]) > .task-fields { align-items:sta
  .task-context + main .detail {gap:var(--space-24)}
  .task-context + main .props {padding-left:var(--space-16)}
 }
+/* Chat takes 424px. Fold the task list, then properties, so the task keeps its width. */
+@media(1251px <= width < 1900px){
+ body:has(.chat-panel):not(.list-shown) .task-context {display:none}
+ body:has(.chat-panel) .task-context {z-index:2;box-shadow:4px 0 15px #0002}
+ body:has(.chat-panel) .task-context + main {margin-left:224px}
+ body:has(.chat-panel) aside.collapsed ~ .task-context + main {margin-left:64px}
+}
+@media(1250px <= width < 1600px){
+ body:has(.chat-panel) .detail {grid-template-columns:minmax(0,1fr)}
+ body:has(.chat-panel) .props {border:0;padding:0;grid-row:1}
+ body:has(.chat-panel) .props:not(.expanded) {display:none}
+ body:has(.chat-panel) header .mobile:has([data-a=props]) {display:flex}
+}
 @media(max-width:640px){
  .task-tools .wrap {gap:0 var(--space-8)}
  .task-tools button {font-size:.875rem}
