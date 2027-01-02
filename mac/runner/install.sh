@@ -29,7 +29,7 @@ mkdir -p "$dest"
 umask 077
 dir="$(mktemp -d "$dest/runner.XXXXXXXX")"
 trap 'rm -rf -- "$dir"' EXIT
-cp package.json package-lock.json run.mjs fixture.mjs providers.mjs checkout-tools.mjs "$dir/"
+cp package.json package-lock.json run.mjs fixture.mjs providers.mjs checkout-tools.mjs confine.mjs "$dir/"
 (cd "$dir"; npm ci --ignore-scripts --omit=optional --no-audit --no-fund)
 # Only record the two explicit, non-secret OpenClaw settings.
 "$node" --input-type=module - "$dir" "$node" <<'JS'
