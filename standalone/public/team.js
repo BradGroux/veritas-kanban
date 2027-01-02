@@ -30,7 +30,7 @@ function confirmAccess(i, next) {
   panel.onclose = () => {
     panel.remove();
     if (document.activeElement === document.body)
-      $(".bell")?.focus({ preventScroll: true });
+      inboxTrigger()?.focus({ preventScroll: true });
   };
   const [confirm, cancel] = panel.querySelectorAll("button");
   cancel.onclick = () => panel.close();
@@ -305,11 +305,14 @@ function notificationRows(tasks, read = false, snoozed=false) {
     .join("");
 }
 let notificationOrigin;
+function inboxTrigger() {
+  return compactScreen.matches ? $(".bell") : $('aside [data-a="go:inbox"]');
+}
 function inboxButton() {
   if (!teamBoard()) return "";
   const count = unread().length;
   return (
-    '<button class="icon bell" data-a="bell" aria-haspopup="dialog" aria-label="Inbox, ' +
+    '<button class="icon bell mobile" data-a="bell" aria-haspopup="dialog" aria-label="Inbox, ' +
     count +
     ' unread" title="Inbox">' +
     I("Bell") +
@@ -352,7 +355,7 @@ function showInbox() {
   panel.onclose = () => {
     panel.remove();
     if (document.activeElement === document.body)
-      $(".bell")?.focus({ preventScroll: true });
+      inboxTrigger()?.focus({ preventScroll: true });
   };
   document.body.append(panel);
   openReview(panel);
@@ -441,7 +444,7 @@ function returnFromNotice() {
     return action("back");
   ({ id, taskSection, drawerExpanded, props } = prior);
   render();
-  $(".bell")?.focus({ preventScroll: true });
+  inboxTrigger()?.focus({ preventScroll: true });
   scrollTo(0, prior.scroll);
 }
 
