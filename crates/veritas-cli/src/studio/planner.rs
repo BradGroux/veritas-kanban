@@ -10,7 +10,7 @@ const STOPPED: &str = "Stopped. Rehearse again in a fresh workspace.";
 
 async fn evaluate(page: &mut Browser, expression: &str) -> Result<Value, String> {
     let guarded = format!(
-        "(()=>{{if(window!==top||location.href!=='http://127.0.0.1:7831/?personal')throw Error();return ({expression})}})()"
+        "(()=>{{if(window!==top||location.href.split('#')[0]!=='http://127.0.0.1:7831/?personal')throw Error();return ({expression})}})()"
     );
     timeout(Duration::from_secs(8), page.evaluate_demo(&guarded))
         .await
