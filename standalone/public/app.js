@@ -3803,6 +3803,8 @@ document.addEventListener('change',event=>{
   codingSelection.test=document.querySelector('#coding-test').value;
   codingSelection.report='';
   codingSelection.code=undefined;
+  codingSelection.checks=undefined;
+  document.querySelector('[data-setup-checklist]')?.remove();
   document.querySelector('#coding-progress + details[data-fix-code]')?.remove();
   document.querySelector('#coding-progress').textContent='Check setup for your new selection.';
 });

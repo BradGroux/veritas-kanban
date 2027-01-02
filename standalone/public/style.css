@@ -3055,3 +3055,43 @@ vk-notes select { max-width: 100%; min-width: 0; }
 .board-safety p { margin:0; flex-basis:280px }
 .quick-add { display:grid; gap:var(--space-8); margin-bottom:var(--space-10) }
 .quick-add input { width:100%; min-width:0 }
+.coding-optional {
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--soft);
+  font-size: var(--type-meta);
+}
+.coding-setup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-8);
+}
+.coding-setup-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+}
+.setup-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-8);
+  border-radius: 999px;
+  font-size: var(--type-meta);
+  font-weight: 600;
+  background: var(--soft);
+  color: var(--ink);
+}
+.setup-ready {
+  background: color-mix(in srgb, var(--accent) 16%, var(--paper));
+}
+.setup-missing {
+  background: color-mix(in srgb, #c2410c 16%, var(--paper));
+}

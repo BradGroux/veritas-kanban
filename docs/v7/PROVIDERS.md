@@ -2,6 +2,8 @@
 
 The [Rust release plan](rust/README.md) removes Node from the core worker requirement. Individual provider tools may have separate prerequisites. Keep the current action installed until its replacement passes on your channel.
 
+Coding work on a Mac is an optional setup for developers. Boards, checklists, the Library, team servers and **Ask AI** work without it.
+
 To get a patch, open a task on the Mac Personal Board and choose **More → Run → Assign coding work**. To discuss a task or draft text, choose **More → Run → Ask AI**. Both work without starting a VERITAS server. Cloud services still need network access and may charge for usage.
 
 If **Run** is missing, open **Settings → Find settings → General** and check **Product mode**. **Board only** hides agent controls. Choose **Agent ready** to show them. You still need to set up the coding client.
@@ -29,12 +31,28 @@ Grok Build initially reached its usage limit. After the reset, version 1.0.122 f
 ## Set up a coding agent
 
 1. Run `/usr/bin/git --version` in Terminal. If macOS asks for developer tools, install them with `xcode-select --install` and check Git again. Install Node.js 24 or newer with npm and a coding client from the table below. Sign in to the client under the macOS account that runs VERITAS. For GitHub Copilot, start `copilot` in Terminal and use `/login` if prompted. For Codex, use `codex login`. For Grok, use `grok login --oauth`.
-2. From a trusted checkout matching the Mac build, inspect [the user action](../../mac/runner/) and run `bash mac/runner/install.sh`. This installs a separate user script with a pinned SDK dependency. It starts on demand and exits after the job. The Mac app does not bundle or install the script. The action looks first in the directory of the Node executable it runs, then in Homebrew, standard system directories, `~/.local/bin`, `~/.grok/bin` and `~/.npm-global/bin`. Shell aliases and variables in your interactive terminal may be unavailable.
-3. Open Personal Board with Command-1. Create a task with the title “Calculate order totals for multiple units” and put “In price.cjs multiply unit price by quantity. Keep the existing tests.” in the description. Select **GitHub Copilot** and **node --test** under Run. Select **Check setup** and choose a clean Git repository or a registered linked worktree. The folder picker asks permission to run the installed action outside the sandbox. It checks Git, available temporary space, the agent executable and the selected test tool. It sends no task and starts no agent or tests. Sign-in, available credit and service access remain unverified. If the action needs updating, rerun the installer from the matching release. Click **Choose repository…** to review the commit and task before authorizing a run.
+2. Install the separate `veritas-run` action. If you installed the app without the source, follow [Install without a source checkout](#install-without-a-source-checkout). If you have a trusted checkout matching the Mac build, read [install.sh](../../mac/runner/install.sh) and [the action](../../mac/runner/), then run `bash mac/runner/install.sh`. This installs a separate user script with a pinned SDK dependency. It starts on demand and exits after the job. The Mac app does not bundle or install the script. The action looks first in the directory of the Node executable it runs, then in Homebrew, standard system directories, `~/.local/bin`, `~/.grok/bin` and `~/.npm-global/bin`. Shell aliases and variables in your interactive terminal may be unavailable.
+3. Open Personal Board with Command-1. Create a task with the title “Calculate order totals for multiple units” and put “In price.cjs multiply unit price by quantity. Keep the existing tests.” in the description. Select **GitHub Copilot** and **node --test** under Run. Select **Check setup** and choose a clean Git repository or a registered linked worktree. The folder picker asks permission to run the installed action outside the sandbox. It checks Git, available temporary space, the agent executable and the selected test tool, then lists each part as ready or missing. It sends no task and starts no agent or tests. Sign-in, available credit and service access remain unverified. If the action needs updating, rerun the installer from the matching release. Click **Choose repository…** to review the commit and task before authorizing a run.
 
    The current action checks the selected folder and its Git registration. It copies that commit into a temporary checkout, even if the main branch points elsewhere. If Git metadata is inaccessible, use a clean clone at the same commit. Older actions require a standalone clone. Pi review has its own detached worktree requirements.
 4. Review the agent, task, repository, commit and test command under **More → Run**. Leaving Run or opening the task editor dismisses a pending review. Return to Run and choose the repository again to get a fresh review. Choose **Assign and run** to start. After that, you can switch tasks. Keep the app open. To stop, choose **Cancel run**. A stopped run does not resume automatically.
 5. Open **Results → Source files**. Download the patch and test log. Compare the recorded base with `git rev-parse HEAD`. Inspect the changes, including any edits to tests. On a clean review branch at the same revision, run `git apply --check /path/to/change.patch` before `git apply /path/to/change.patch`. Run the tests again before approving.
+
+### Install without a source checkout
+
+Use this if you installed VERITAS from the Mac App Store or a direct download.
+
+1. Find the app version in **VERITAS → About VERITAS**. Download the source archive for that version from [GitHub Releases](https://github.com/BradGroux/veritas-kanban/releases). For 7.0.0, once it is released:
+
+   ```sh
+   curl -fsSLO https://github.com/BradGroux/veritas-kanban/archive/refs/tags/v7.0.0.tar.gz
+   tar -xzf v7.0.0.tar.gz
+   cd veritas-kanban-7.0.0
+   ```
+
+2. Read the script with `less mac/runner/install.sh`. It checks for Git, Node.js 24 or newer and npm. It copies the action into `~/Library/Application Scripts/io.digitalmeld.veritas.mac/`, readable only by you, and installs one pinned dependency. It records where Node is. It stores no API keys or tokens and doesn’t change the app.
+3. Run `bash mac/runner/install.sh`.
+4. Delete the archive and its folder if you like. The installed action stays. Open a task’s **More → Run** and choose **Check setup**.
 
 ## Tracking an assignment
 
