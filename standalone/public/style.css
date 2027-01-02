@@ -3058,6 +3058,9 @@ vk-notes select { max-width: 100%; min-width: 0; }
 .board-safety { padding:var(--space-8) var(--space-16); background:var(--soft); color:var(--ink) }
 .board-safety p { margin:0; flex-basis:280px }
 .search-next { justify-content:center }
+.steps li > div { margin-top:var(--space-8) }
+.steps li[data-done] b { color:var(--sub); font-weight:500 }
+.step-done { color:var(--sub) }
 .quick-add { display:grid; gap:var(--space-8); margin-bottom:var(--space-10) }
 .quick-add input { width:100%; min-width:0 }
 .coding-optional {
