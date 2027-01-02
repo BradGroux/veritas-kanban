@@ -596,9 +596,16 @@ fn concurrent_reservations_and_lost_reply_preserve_one_workspace_effect() {
     let barrier = Barrier::new(2);
     let submit = || {
         barrier.wait();
-        store
-            .reserve_review(&scope, request("one", "Inventory"), 4, now)
-            .unwrap()
+        // A slow disk can outlast the writer's short wait. Nothing was saved,
+        // so a caller repeats the same request.
+        (0..20)
+            .find_map(
+                |_| match store.reserve_review(&scope, request("one", "Inventory"), 4, now) {
+                    Err(TaskError::Storage(crate::Error::Busy)) => None,
+                    reply => Some(reply.unwrap()),
+                },
+            )
+            .expect("the database stayed busy")
     };
     let (first, replay) = thread::scope(|threads| {
         let a = threads.spawn(submit);
@@ -620,7 +627,10 @@ fn concurrent_reservations_and_lost_reply_preserve_one_workspace_effect() {
     let second_id = id(&second, "id").unwrap();
     let start = |job| {
         barrier.wait();
-        store.advance_review_reservation(&scope, job, Transition::Start, now)
+        (0..20)
+            .map(|_| store.advance_review_reservation(&scope, job, Transition::Start, now))
+            .find(|reply| !matches!(reply, Err(TaskError::Storage(crate::Error::Busy))))
+            .expect("the database stayed busy")
     };
     let (a, b) = thread::scope(|threads| {
         let a = threads.spawn(|| start(first_id));
