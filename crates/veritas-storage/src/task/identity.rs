@@ -1,4 +1,5 @@
 mod admin;
+mod audit_digest;
 mod audit_page;
 mod policy;
 #[cfg(test)]

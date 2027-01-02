@@ -38,13 +38,14 @@ Replace `node workspace.js` with `vk operator`. The same arguments work directly
 | Old arguments | Native behavior |
 | --- | --- |
 | `backup FILE`, `verify FILE`, `restore FILE NEW_DIRECTORY` | Return JSON metadata. A restored copy starts locked. For an older native archive, use [`--authority-from STOPPED_SOURCE_COPY`](MIGRATION.md#preserve-later-access-restrictions) to preserve newer restrictions. For a standalone team archive, use `restore FILE NEW_DIRECTORY --model-approvals-from STOPPED_SOURCE_COPY` to preserve approved model IDs from the same stopped source. See [archive recovery](NATIVE.md#compare-an-existing-server-archive). |
+| No earlier command | Use `vk operator audit digest NEW_FILE` and `vk operator audit compare FILE` to [check the audit history](NATIVE.md#check-the-audit-history). |
 | `plan-team DIRECTORY HOST NAME USER`, `enroll-team DIRECTORY HOST NAME USER WORKSPACE_ID` | Review the plan before enrollment. Preserve the workspace ID and protect the recovery key file. |
 | `node server.js reset USER` | Use `vk operator reset USER`. Read the key file path from the private JSON result. |
 | `node server.js check-tailnet` | Use `vk operator check-tailnet`. Read the diagnostic text. Check connectivity separately. |
 | `node server.js` | Use `vk serve`. It starts the app, first-owner setup and the API. Use the printed port when choosing `--port 0`. |
 | `node server.js --container` | The [Linux image](../../../packaging/native/RUNTIME.md) runs `vk serve --container --data /data/workspace`. Publish only on host loopback. Use `vk health` inside the container for a silent local status and version check. Keep the previous image and volume isolated until both architectures pass [RS19](https://github.com/BradGroux/veritas-kanban/issues/2626). |
 
-Successful processes exit 0. A blocked rollback review exits 2. HTTP client conflicts exit 3. Other command failures exit 1. A successful diagnostics command can report an unavailable server. Use `status` for health. Treat any unexpected exit during a write as an unknown outcome.
+Successful processes exit 0. A blocked rollback review exits 2. So does `audit compare` when it finds a difference. HTTP client conflicts exit 3. Other command failures exit 1. A successful diagnostics command can report an unavailable server. Use `status` for health. Treat any unexpected exit during a write as an unknown outcome.
 
 ## Session compatibility and queued work
 

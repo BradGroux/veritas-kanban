@@ -155,3 +155,41 @@ fn rehearsal_stops_at_private_fields_or_attempted_network_navigation() {
     assert!(err.contains("Unexpected destination"), "{err}");
     assert!(matches!(gate.accept(),Err(error) if error.kind()==std::io::ErrorKind::WouldBlock));
 }
+
+#[test]
+fn audit_compare_reports_a_row_changed_in_the_file() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let data = root.join("data");
+    let store = veritas_storage::Store::open(&data).unwrap();
+    store.preview_workspace().unwrap();
+    store
+        .preview_setup_with_recovery("owner", "Owner", "hash", "recovery", "session", 1, 100)
+        .unwrap();
+    let vk = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_vk"))
+            .args(args)
+            .current_dir(root)
+            .env_clear()
+            .env("VERITAS_DATA", &data)
+            .output()
+            .unwrap()
+    };
+    assert!(
+        vk(&["operator", "audit", "digest", "digest.json"])
+            .status
+            .success()
+    );
+    assert!(vk(&["audit", "compare", "digest.json"]).status.success());
+    rusqlite::Connection::open(data.join("veritas-rust.sqlite"))
+        .unwrap()
+        .execute_batch(
+            "DROP TRIGGER identity_audit_update; UPDATE identity_audit SET at=at+1 WHERE action='setup';",
+        )
+        .unwrap();
+    let found = vk(&["audit", "compare", "digest.json"]);
+    assert_eq!(found.status.code(), Some(2));
+    let report: Value = serde_json::from_slice(&found.stdout).unwrap();
+    assert_eq!(report["matches"], false);
+    assert_eq!(report["history"]["access"]["changed"]["count"], 1);
+}

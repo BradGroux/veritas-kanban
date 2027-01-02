@@ -62,6 +62,20 @@ GitHub secret scanning and push protection should remain enabled for the
 repository. The tracked-file guard complements those services because generic
 password and recovery-key hashes may not match provider-specific signatures.
 
+## What the Audit History Proves
+
+The audit history records who did what, as VERITAS saw it. VERITAS can't edit
+an entry, and a security change fails if its entry can't be saved. Old entries
+leave only after an owner sets a history limit, and that choice stays on
+record.
+
+It doesn't prove that nobody changed the database file. Anyone who can write
+to that file, including the server's account and an administrator of the
+computer, can change history without leaving an entry. To detect that, [save a
+digest](docs/v7/rust/NATIVE.md#check-the-audit-history) somewhere that account
+can't write to, and compare it later. A digest covers entries made before it.
+It can't show a change made before it was saved, or recover the original text.
+
 ## CI Supply Chain Integrity
 
 Every external GitHub Action and reusable workflow reference must use a full

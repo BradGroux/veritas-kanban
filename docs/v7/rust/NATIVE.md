@@ -336,6 +336,34 @@ We measured a simulated year on January 1, 2027: 100 edits, 40 connection reques
 cargo test --release -p veritas-storage simulated_year -- --ignored --nocapture
 ```
 
+## Check the audit history
+
+VERITAS can't edit audit entries. It removes old ones only after an owner sets a history limit. Someone who can write to the database file can still change them. A digest you keep elsewhere shows that.
+
+Save a digest. The server can stay running.
+
+```bash
+VERITAS_DATA=/path/to/data vk audit digest audit-2027-01.json
+```
+
+Move the file to a computer or account that the server's account can't write to. Write down the `sha256` it prints. Later, copy the file back and compare:
+
+```bash
+VERITAS_DATA=/path/to/data vk audit compare audit-2027-01.json
+```
+
+Check first that `digestSha256` is the value you wrote down. Exit 0 means every entry in the digest still matches. Exit 2 means something differs. The report covers access history, task history and messages, and gives the entry numbers:
+
+| Result | Meaning |
+| --- | --- |
+| `changed` | The entry no longer says what it did |
+| `missing` | The entry is gone, and no history limit explains it |
+| `added` | An entry appeared among older ones |
+| `expired` | Cleanup removed the entry under an owner's history limit. Check that limit in the audit log |
+| `newer` | The entry was made after the digest, so this digest can't check it |
+
+Restoring an older backup also shows as missing entries. The digest holds fingerprints and no history text. Keep it private, because someone could test a guess against it.
+
 ## Compare an existing server archive
 
 Use only a trusted backup on an isolated host. The reader accepts pre-release 7.0 operator archives in versions 1 and 2. It streams video rows separately and limits the remaining JSON to 256 MiB. A recording can occupy up to 4 MiB, with a total of 1 GiB. Allow space for the source, the temporary database, the retained copy and a new independent backup. Verification needs owner-only file permissions.
