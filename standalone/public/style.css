@@ -525,6 +525,7 @@ header button.back {
   text-align: center;
   color: var(--sub);
 }
+.empty-mine .wrap { justify-content:center; margin-top:var(--space-16) }
 .detail {
   margin: 0 auto;
   display: grid;
@@ -2495,6 +2496,7 @@ vk-task-voice small:empty { display:none }
 }
 .compose-properties :is(select,input) { color:var(--ink); height:38px; text-overflow:ellipsis }
 .compose-properties .field:first-of-type { padding-bottom:var(--space-16); margin-bottom:6px; border-bottom:1px solid var(--line) }
+.assign-me { justify-self:end; margin-top:calc(-1 * var(--space-8)) }
 .compose-checks > :is(details,p) { margin-top:16px }
 .compose-checks summary { color:var(--sub); width:fit-content }
 .step-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }

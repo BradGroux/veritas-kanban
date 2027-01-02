@@ -87,11 +87,17 @@ test('on-device dictation stays editable, never assigns or sends, and speaks onl
     await p.getByText(/Is this the right title/).waitFor();
     assert.equal(await title.inputValue(), 'Check launch pricing for Jo');
     assert.equal(await p.evaluate(() => db.tasks.length), 0);
-    await p.getByText(/Who should own this task/).waitFor();
     const owner = p.locator('.screen [name=assignee]');
-    await owner.selectOption('0');
-    await p.getByText(/Should .+ own this task/).waitFor();
-    await owner.selectOption('-1');
+    if (personal) {
+      // The board has one person, so there is no owner to ask about.
+      assert.equal(await p.getByText(/own this task/).count(), 0);
+      assert.equal(await owner.inputValue(), '0');
+    } else {
+      await p.getByText(/Who should own this task/).waitFor();
+      await owner.selectOption('0');
+      await p.getByText(/Should .+ own this task/).waitFor();
+      await owner.selectOption('-1');
+    }
     await title.fill('Check launch pricing');
     const receipts = [];
     if (!personal) {
@@ -115,7 +121,7 @@ test('on-device dictation stays editable, never assigns or sends, and speaks onl
       assert.ok(receipts[0]);
     }
     assert.deepEqual(await p.evaluate(() => db.tasks.map((t) => [t.title, t.owner])), [
-      ['Check launch pricing', -1],
+      ['Check launch pricing', personal ? 0 : -1],
     ]);
     await click('Task actions');
     await click('Read status aloud');

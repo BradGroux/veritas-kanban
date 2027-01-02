@@ -211,7 +211,7 @@ export async function openPersonal() {
           if (path === "tick" || path === "recurring") {
             content = structuredClone(state.shared);
             if (path === "tick") {
-              if (!runDue(content, state.accounts, Date.now())) {
+              if (!runDue(content, state.accounts, Date.now(), undefined, 0)) {
                 result = { changed: false };
                 return;
               }

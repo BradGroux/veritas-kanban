@@ -73,7 +73,7 @@ function childForm(t) {
       <div class="wrap"><button class="primary">Add</button>${btn("closeActions", "Cancel")}</div>
     </div>
     <details class="project-guide"><summary>Owner and due date ${I("ChevronDown")}</summary>
-      <div class="wrap">${field("Owner", select("assignee", db.people, -1, "Owner"))}
+      <div class="wrap">${field("Owner", select("assignee", db.people, newTaskOwner(), "Owner"))}
       ${field("Due date", '<input type="date" name="date">')}</div>
     </details>
   </form>`);

@@ -368,7 +368,7 @@ Project owners see task names. Leadership and external readers see totals and th
 
 In a browser that offers on-device dictation, choose **New task → Dictate title**. The current preview uses US English. It checks for an installed language pack. If the browser cannot process speech locally or you decline microphone access, type the title instead.
 
-Choose **Cancel dictation** to stop. After dictation, edit the title as you would any draft. VERITAS does not save audio. The transcript becomes part of your task draft. VERITAS asks who should own the task. Saying a name does not assign it. Select the owner in Properties, then choose **Create task** or **Save to backlog**.
+Choose **Cancel dictation** to stop. After dictation, edit the title as you would any draft. VERITAS does not save audio. The transcript becomes part of your task draft. On a team board, VERITAS asks who should own the task. Saying a name does not assign it. Select the owner in Properties, then choose **Create task** or **Save to backlog**.
 
 If you create a team task while offline, keep the tab open. VERITAS retries the same save when you reconnect. Check the task number before creating another copy.
 

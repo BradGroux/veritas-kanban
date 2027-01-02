@@ -823,7 +823,24 @@ function events(arr, target) {
 function form(a, h, l) {
   return `<form class="row" data-form="${a}">${h}<button class="border">${l}</button></form>`;
 }
+function emptyMine() {
+  if (view === 1) return empty("No tasks are waiting for your review.");
+  if (view === 2) return empty("You haven’t completed any tasks yet.");
+  const open = activeTasks().filter((t) => !t.bin && t.s !== 3);
+  const count = (i) => open.filter((t) => t.p === i && t.owner === -1).length;
+  const links = cannotEditBoard() ? [] : db.projects
+    .map((name, i) => [name, i, count(i)])
+    .filter(([, , n]) => n)
+    .sort((a, b) => b[2] - a[2])
+    .slice(0, 3);
+  const why = open.some((t) => t.owner === me) ? "" : open.length
+    ? "No open tasks are assigned to you."
+    : "There are no open tasks yet.";
+  return `<div class="empty empty-mine"><p>${why}${links.length ? " Choose an unassigned one, or add your own." : ""}</p>
+    <div class="wrap">${cannotEditBoard() ? "" : btn("new", "New task", "Plus", "primary")}${links.map(([name, i, n]) => btn("unassigned:" + i, esc(`${n} unassigned in ${name}`), "", "border")).join("")}</div></div>`;
+}
 function mine() {
+  const rows = (found) => found.map(row).join("") || emptyMine();
   return (
     "" +
     tabs(
@@ -832,7 +849,7 @@ function mine() {
     ) +
     (view === 4 ? draftShelf.list() : view === 3
       ? homeOverview()
-      : list(
+      : rows(
           activeTasks().filter(
             (t) =>
               !t.bin &&
@@ -1499,7 +1516,7 @@ function chooseChecklist(form, chosen) {
     ? [
         s.name,
         manualSteps(s),
-        { assignee: -1, kind: s.kind, description: s.purpose },
+        { kind: s.kind, description: s.purpose },
       ]
     : source === "copy"
       ? db.checklistDrafts[index]
@@ -1530,6 +1547,17 @@ function chooseChecklist(form, chosen) {
     form.elements.title.focus();
     form.elements.title.select();
   }
+}
+// A personal board has one person. In a team, someone adding from My work
+// expects to see the task there.
+function newTaskOwner() {
+  return (session.personal || page === "mine") && assignments.eligible(db.accounts[me], "owner") ? me : -1;
+}
+function assignToMe() {
+  const owner = document.querySelector('.compose-properties select[name="assignee"]');
+  owner.value = String(me);
+  owner.dispatchEvent(new Event("input", { bubbles: true }));
+  owner.focus();
 }
 function taskFields(
   template,
@@ -1568,7 +1596,8 @@ function taskFields(
   const properties = `
  ${field(editing ? "Project (optional)" : "Project", projectSelect)}
  ${field("Type", select("kind", db.types, values.kind ?? (name === "Fix a bug" ? 2 : 0), "Type"))}
- ${field("Owner", select("assignee", db.people, values.assignee ?? -1, "Owner"))}
+ ${field("Owner", select("assignee", db.people, values.assignee ?? (editing ? -1 : newTaskOwner()), "Owner"))}
+ ${editing || session.personal || !assignments.eligible(db.accounts[me], "owner") ? "" : btn("assignToMe", "Assign to me", "", "blue assign-me")}
  ${field("Reviewer", select("reviewBy", db.people, values.reviewBy ?? -1, "Reviewer"))}
  ${editing ? field("Due after (days)", inp("days", days, "No deadline", 'type="number" min="0" max="3650" step="1"')) : field("Due date", '<input type="date" name="due" value="' + esc(date) + '">')}
 `;
@@ -1941,6 +1970,8 @@ function action(str) {
     return chatAction(a, b);
   if (a === "closeActions") return closeActions();
   if (a === "close") return returnFromScreen();
+  // This changes the open form, so it must not reset the screens behind it.
+  if (a === "assignToMe") return assignToMe();
   const chrome = ["menu", "sidebar", "theme", "hideDemos", "hideHelp"].includes(
     a,
   );
@@ -2447,6 +2478,11 @@ function action(str) {
       chooseChecklist(screens.at(-1).content.querySelector("form"), "sop:" + n);
       return;
     }
+    case "unassigned":
+      p = n;
+      db.projectViews = { ...db.projectViews, [p]: { ...projectPrefs(), tasks: taskFilters.indexOf("Unassigned") } };
+      save();
+      return go("project", 0);
     case "browseTemplates":
     case "new":
     case "use": {
