@@ -62,7 +62,7 @@ test("Verify GitHub repository identity and review the import with a teammate", 
   };
   await signup(owner, server.url);
   await click(owner, "go:settings");
-  await click(owner, "tab:2");
+  await click(owner, "directory:multi-user");
   await click(owner, "invite");
   await owner.fill(".screen [name=title]", "Eli Park");
   await submit(owner);

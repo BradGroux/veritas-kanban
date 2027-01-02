@@ -10,7 +10,7 @@ For setup help, use [Q&A](https://github.com/BradGroux/veritas-kanban/discussion
 
 ## Reviewed support details
 
-In Settings → Find settings, search for Connection diagnostics. Open Sign-in & recovery and expand Connection diagnostics. Choose a problem under Support report and select Preview report. Share only the fields you reviewed.
+Open Settings → Troubleshooting and expand Connection diagnostics. Choose a problem under Support report and select Preview report. Share only the fields you reviewed.
 
 - Problem code and stage
 - Client mode, version and build

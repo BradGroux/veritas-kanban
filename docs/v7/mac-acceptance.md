@@ -92,7 +92,7 @@ The Decisions report uses recorded test events. Compare the totals and labels he
 | settings-notifications | Inbox · Mark a test alert read and verify the count. Check unread preferences separately |
 | settings-scheduler | Scheduling · Create a recurring task and check that its next occurrence is in the future |
 | settings-security | Settings Access · Inspect a session. Verify sign-out separately after capture |
-| settings-maintenance | Find settings → Backups & maintenance · Check backup status as a team operator |
+| settings-maintenance | Settings → System · Check backup status as a team operator |
 | create-task | New task · Save a title only and verify the board |
 | create-template | Library · Create a checklist template and find it by name |
 | edit-template | Library · Edit the saved template and verify the revision |

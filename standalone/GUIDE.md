@@ -16,7 +16,7 @@ Keep your recovery key offline. For a lost password, choose **Forgot password?**
 
 - **Team members** sign in from each browser. A device connected to the private network still needs a VERITAS login. A paired integration cannot sign you in. To sign out one browser, choose **Settings → Access → Browser sessions**. To end membership, the owner can remove the person in **People**.
 - **The local owner** can start a configured agent on the password-protected local installation. On Rust, **Request control** lets another browser signed in as the same owner [take over the running request](../docs/v7/PROVIDERS.md#transfer-a-running-request) after confirmation. The provider receives the message once. On the Node reference, **Accept and restart** sends it again and may incur another charge. Team members can review task results without gaining control of a terminal.
-- **Agent tokens** under **Members & API access** let a client read task counts by stage for 30 days. A token cannot sign in, edit work, or approve a run. Owners and admins can revoke a token there. Ending a browser session leaves separately issued tokens in place.
+- **Agent tokens** under **Settings → People** let a client read task counts by stage for 30 days. A token cannot sign in, edit work, or approve a run. Owners and admins can revoke a token there. Ending a browser session leaves separately issued tokens in place.
 
 See [permissions and revocation](README.md#access-in-settings).
 
@@ -123,34 +123,29 @@ Open **Library → Skills → New skill** and choose **Blank skill** or **Start 
 
 ## Update your profile
 
-In **Settings → Personal → Profile**, edit your display name and select **Save**. Choose **Add photo** or **Change photo** to pick a JPG, PNG or WebP up to 5 MiB. The browser crops the center to a 160 × 160 square and saves it as a JPEG immediately. **Remove photo** restores your initials. A personal photo stays on that browser’s board. On a shared workspace other members can see your photo.
+In **Settings → Profile & appearance**, edit your display name and select **Save**. Choose **Add photo** or **Change photo** to pick a JPG, PNG or WebP up to 5 MiB. The browser crops the center to a 160 × 160 square and saves it as a JPEG immediately. **Remove photo** restores your initials. A personal photo stays on that browser’s board. On a shared workspace other members can see your photo.
 
 ## Find settings
 
-Open **Settings → Find settings**. The directory includes search terms for older features. Board only hides optional sections. A link to Run or Git opens the task overview and explains how to change modes. Switch modes and reopen the original link to see the requested section. Access depends on your role and workspace. The table uses the full directory names.
+Open **Settings** and choose a section, or type what you want to change in the search box. Each setting is in one place. You see only the sections that apply to your board and role. Links to earlier sections open the one that holds the setting now.
 
 | Section | What you can do |
 | --- | --- |
-| General | Change appearance, highlight and product mode. |
-| Board layout | Choose defaults and open project layout controls. |
-| Task behavior | Locate editor settings and task controls. |
-| Notifications | Choose in-app events and open Inbox. |
-| Members & API access | Review members. Authorized admins can manage read-only tokens. |
-| Sign-in & recovery | Check connectivity and diagnostics. Use Access for passwords and browsers. |
-| Workspace connections | Switch workspaces. |
-| Shared resources | Unavailable. |
-| Providers & routing | Local owner can choose a configured provider and check Pi. |
-| Delegation | Unavailable here. Use task handoff. |
-| Schedules | Configure recurring work where permitted. |
-| Queue monitors | Review recurring work queues. |
-| Lessons & reflections | Unavailable. |
-| Issue trackers | Direct sync unavailable. Import files from Projects. |
-| Tool permissions | Unavailable. |
-| Completion gates | Use task checks. No global gate editor here. |
-| Document freshness | Open **Project options → Check documentation** in the project. [Review sources and follow up](../docs/v7/PROJECT-GUIDES.md#follow-up-on-missing-material). |
-| Retention & budgets | Check archive recovery and open workspace data. |
-| Backups & maintenance | On a personal board, open **Settings → Personal → Backups** to download or restore a full backup. Transfer settings and download your copy. Operators can verify a workspace backup and test a restore in a new directory. |
-| Projects & cleanup | Open Projects, task types or Library. |
+| Profile & appearance | Change your name, photo, colors and sidebar. |
+| Notifications | On a team, choose which task updates reach your Inbox. |
+| Access | Change your password, check devices, switch workspace or sign out. |
+| General | Choose the product mode. |
+| Board layout | Choose the default view, card details and task editor. |
+| Task types | Add, edit and reorder types. |
+| People | On a server, manage members, invitations and API tokens. |
+| AI providers | In the Mac app or as the local server’s owner, connect a provider, choose the default and check Pi. |
+| Automation | Open workflows, approvals and agent options. |
+| Recurring work | Schedule tasks, reports and queue alerts. |
+| System | Check storage, download backups and move your settings. |
+| Troubleshooting | Check the connection and preview a support report. |
+| About | See the version and release history. |
+
+**Board only** hides Automation and Recurring work. Return to another mode under **General → Product mode**. A link to Run or Git opens the task and explains how to change modes.
 
 ## Provider and release limits
 
@@ -168,7 +163,7 @@ Use **Add subtask** for work with a separate owner or deadline. Type the title i
 
 ## Manage local agent work
 
-Open **Library → Actions → Automation settings** to change when agent options appear on tasks. Board only hides this shortcut. You can change modes under **Settings → Find settings → General**.
+Open **Library → Actions → Automation settings** to change when agent options appear on tasks. Board only hides this shortcut. You can change modes under **Settings → General**.
 
 With a local agent configured, the owner can open **Settings → Automation**. Expand a profile, add instructions or copy a skill or SOP, then choose **Save agent settings**. Review the text before saving. Future requests send that copy to the provider. Editing the Library skill leaves the saved profile unchanged.
 

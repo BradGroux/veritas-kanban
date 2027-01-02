@@ -52,9 +52,9 @@ for (const personal of [false, true]) {
     visited.at(-1)[1] = await where(page);
     await go("go:library", "#library");
     await go("go:reports", "#reports/overview");
-    await go("go:settings", "#preferences");
-    await go("settingsTab:5", "#help");
-    await go("directory", "#settings");
+    await go("go:settings", "#settings");
+    await go("directory:access", "#settings/access");
+    await go("support", "#help");
     await go("go:inbox", "#inbox");
     for (const [address, screen] of visited.slice(0, -1).reverse()) {
       await page.goBack();
@@ -115,6 +115,7 @@ for (const personal of [false, true]) {
       ["#help", "help 0"],
       ["#help/SYNC-01", "help 0"],
       ["#settings/general", "settings 8"],
+      ["#settings", "settings 8"],
       ["#task/VK-9?tab=history", "task"],
     ]) {
       const other = await context.newPage();

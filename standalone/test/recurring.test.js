@@ -152,7 +152,6 @@ for (const personal of [false, true])
       page.on("pageerror", (e) => errors.push(e.message));
       await openBoard(page, host.url, personal);
       await page.evaluate(() => go("settings"));
-      await page.click("[data-a=directory]");
       for (const label of [
         "scheduled work",
         "queue monitors",

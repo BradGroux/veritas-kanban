@@ -24,7 +24,7 @@ test("backup warns about and preserves an autosaved task draft before creation",
   await settings.waitForSelector("header");
   await synced(settings);
   await settings.getByRole("button", { name: "Settings", exact: true }).click();
-  await settings.getByRole("button", { name: "Backups", exact: true }).click();
+  await settings.getByRole("button", { name: "System", exact: true }).click();
   await settings.waitForSelector("vk-backup input");
   assert.match(await settings.locator("vk-backup").innerText(), /task draft/);
   const download = settings.waitForEvent("download");
@@ -123,8 +123,8 @@ test("personal backup restores saved work offline, preserves history and protect
   await dest.evaluate(() => go("settings", 6));
   await dest.click("[data-history] summary");
   assert.match(await dest.innerText("[data-history]"), /Upgrading from 6.4/);
-  await dest.getByRole("button", { name: "Personal", exact: true }).click();
-  await dest.getByRole("button", { name: "Backups", exact: true }).click();
+  await dest.getByRole("button", { name: "All settings", exact: true }).click();
+  await dest.getByRole("button", { name: "System", exact: true }).click();
   await dest.setInputFiles("vk-backup input", file);
   await dest.waitForSelector("vk-backup button.primary:visible");
   await Promise.all([
@@ -267,14 +267,12 @@ test("Personal and System expose full backup and restore without a settings sear
         await synced(page);
       }
       await sidebar("go:settings");
-      for (const entry of ["Backups", "System"]) {
-        await button("Personal").click();
-        const box = await button("Backups").boundingBox();
+      {
+        const box = await button("System").boundingBox();
         assert.ok(box.x >= 0 && box.x + box.width <= width);
-        await button(entry).click();
+        await button("System").click();
         await button("Download personal backup").waitFor();
         assert.equal(await page.locator("vk-backup input").count(), 1);
-        assert.equal(await page.locator("#settings-search").count(), 0);
         assert.match(await page.locator("main").innerText(), /partial export/);
       }
     }

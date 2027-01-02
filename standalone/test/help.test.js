@@ -98,9 +98,8 @@ test("Error support codes link straight to their Troubleshooting entry in Help",
   assert.ok(await setupEntry.evaluate((el) => el.classList.contains("help-target")));
 
   await page.click('aside [data-a="go:settings"]');
-  await page.click("[data-a=directory]");
   await page.fill("#settings-search", "connection diagnostics");
-  await page.click('[data-a="directory:security"]');
+  await page.click('[data-a="directory:diagnostics"]');
   await page.locator(".diagnostic-panel summary").click();
   await page.selectOption("[data-symptom]", "SYNC-01");
   await page.click('[data-fix-link] [data-help-link="SYNC-01"]');

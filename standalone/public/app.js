@@ -325,7 +325,7 @@ function render() {
     ))
       if (
         !(reviewerOnly() && el.closest("form[data-form=comment]")) &&
-        !/^(systemTheme|showHelp|showDemos|notify|channel|reportProject|filter|auto|boardOnly|productMode|restoreMode|importSettings|mention|delivery:\w+|muteTask)$/.test(
+        !/^(systemTheme|showHelp|showDemos|notify|channel|reportProject|filter|auto|productMode|restoreMode|importSettings|mention|delivery:\w+|muteTask)$/.test(
           el.dataset.change,
         )
       )
@@ -1238,36 +1238,6 @@ function applyHighlight() {
 function highlightPicker() {
   return `<div id="highlights" class="wrap"><span class="grow">Highlight color</span><small>${highlights[db.highlight ?? 0][0]}</small><div class="wrap tones" role="group" aria-label="Highlight color">${highlights.map(([name, solid, light], i) => `<button type="button" data-a="highlight:${i}" title="${name}" aria-label="${name}" aria-pressed="${i === (db.highlight ?? 0)}" style="--tone:${isDark(db) ? light : solid}"></button>`).join("")}</div></div>`;
 }
-function settings() {
-  if (view === 8) return settingsDirectory();
-  return (
-    "" +
-    tabs(
-      [
-        "Personal",
-        "Task types",
-        "People",
-        "Automation",
-        "System",
-        "Help",
-        "About",
-        "Access",
-      ],
-      "",
-      db.boardOnly ? [0, 1, 2, 7, 4, 6] : [0, 1, 2, 7, 3, 4, 6],
-    ) +
-    [
-      `<div class="stack"><div class="bar"><h2>Profile</h2><div class="wrap">${session.personal ? btn("settingsTab:4", "Backups", "", "border") : ""}${btn("directory", "Find settings", "Search", "border")}</div></div>${profileControls()}<div class="bar sectionhead"><h2>Appearance</h2>${btn("theme", isDark(db) ? "Use light appearance" : "Use dark appearance", isDark(db) ? "Sun" : "Moon", "border")}</div><label class="check"><input type="checkbox" role="switch" data-change="systemTheme" ${db.systemTheme ? "checked" : ""}>Use system appearance</label>${highlightPicker()}<h2 class="sectionhead">Sidebar</h2><label class="check"><input type="checkbox" role="switch" data-change="showDemos" ${db.hideDemos ? "" : "checked"}>Show Demo Projects</label><label class="check"><input type="checkbox" role="switch" data-change="showHelp" ${db.hideHelp ? "" : "checked"}>Show Help</label><label class="check"><input type="checkbox" role="switch" data-change="notify" ${db.notify ? "checked" : ""}>Show unread count in the sidebar</label></div>`,
-      typeList(),
-      peoplePage(),
-      `<div class="stack"><div class="bar"><h2>Workflows</h2>${btn("libraryWorkflows:automation","Library workflows","BookOpen","border")}${btn("automationEditor","Preview a workflow","ListChecks","border")}</div>${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "You can use board tools in Chat. On a server, ask the administrator about agent access."}</p></div>`,
-      `<div class="stack">${session.personal && view === 4 ? "<vk-storage-status></vk-storage-status><vk-backup></vk-backup>" : ""}<h2>Workspace data</h2>${!session.personal&&db.accounts[me].role==="owner"&&view===4?"<vk-backups></vk-backups>":""}<p>${session.personal ? "Download my copy saves a partial export. Use Download personal backup above to restore your board later." : "Download shared work and your private conversations as JSON."} Store the file privately.</p>${btn("export", "Download my copy", "FileText", "border")}${session.personal ? btn("workspaces", "Switch workspace", "", "border") : btn("logout", "Sign out", "", "border")}</div>`,
-      view === 5 ? helpPage() : "",
-      view === 6 ? about(true) : "",
-      view === 7 ? accessSettings() : "",
-    ][view]
-  );
-}
 function mountScreen() {
   app.querySelector(".task-context")?.remove();
   const screen = screens.at(-1);
@@ -1867,7 +1837,14 @@ function commit(msg) {
   render();
   if (msg) toast(msg);
 }
-function go(k, tab = 0, ownerFilter = 0) {
+function go(k, tab, ownerFilter = 0) {
+  if (k === "settings" && tab !== 5 && tab !== 8) {
+    // Settings keeps its section in the address. Earlier tab numbers still work.
+    const url = settingsURL(settingsTabs[tab]);
+    if (location.hash !== url) history.pushState(null, "", url);
+    tab = 8;
+  }
+  tab ??= 0;
   if (k !== "chat") notificationOrigin = null;
   if (k === "chat") return openChat();
   if (chatOpen) minimizeChat();
@@ -2189,8 +2166,6 @@ function action(str) {
           ) +
           btn("directory:general", "Product mode", "Settings2", "border"),
       );
-    case "settingsTab":
-      return go("settings", n);
     case "policySettings":
       if (!tokenManager()) return;
       visitSettings("multi-user", "");
@@ -2234,7 +2209,7 @@ function action(str) {
     case "hideHelp":
     case "hideDemos":
       db[a] = true;
-      commit("Restore in Settings → Personal");
+      commit("Restore in Settings → Profile & appearance");
       app
         .querySelector(
           menu || innerWidth > 1000
@@ -3075,8 +3050,6 @@ document.addEventListener("change", (e) => {
   if (k === "importSettings") return previewSettings("import", el);
   if (k === "restoreMode") return restoreProductMode(el);
   if (k === "productMode") return chooseProductMode(el.value);
-  if (k === "boardOnly")
-    return chooseProductMode(el.checked ? "board-only" : db.previousMode);
   if (k === "role") {
     el.value = String(roles.indexOf(db.accounts[+b].role));
     return confirmAccess(+b, roles[v]);

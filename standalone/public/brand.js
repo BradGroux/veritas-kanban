@@ -55,7 +55,7 @@ function setupHelp() {
     <ol class="steps">
       <li><b>Choose a board.</b> A personal board stays in this browser or Mac app. For shared work, connect to your team’s server over Tailscale. Verify the address and workspace name before signing in.</li>
       <li><b>Create a task.</b> Give it a title and save it. Check that it appears on your board. You can stop here.</li>
-      <li><b>Optional Mac coding setup.</b> On a Personal Board task, choose More → Run → Assign coding work. If Run is missing, choose Agent ready under Settings → Find settings → General → Product mode. Select an agent and test, then choose Check setup. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation.</li>
+      <li><b>Optional Mac coding setup.</b> On a Personal Board task, choose More → Run → Assign coding work. If Run is missing, choose Agent ready under Settings → General → Product mode. Select an agent and test, then choose Check setup. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation.</li>
     </ol>
     <p>Disconnecting leaves the server copy in place. Revoking a browser ends its access. Before deleting data, verify the workspace and restore a backup in a separate location.</p></section>`;
 }

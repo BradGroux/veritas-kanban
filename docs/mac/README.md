@@ -10,11 +10,11 @@ Press Command-1 to open Personal Board. The Mac app, each browser profile and ea
 
 Press Command-1 for Personal Board. Open a task and choose **More → Run → Ask AI**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
 
-If Run is missing, open **Settings → Find settings → General**. Under Product mode, choose **Agent ready**.
+If Run is missing, open **Settings → General**. Under Product mode, choose **Agent ready**.
 
-Choose **On this Mac** on a supported Mac running macOS 26 or later with Apple Intelligence enabled and its model downloaded. To use your ChatGPT plan, sign in with ChatGPT through Codex, install the coding action described below and select **ChatGPT via Codex**. To use **OpenAI**, add your API key in **Settings → Personal → OpenAI**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. None of these options needs a VERITAS server.
+Choose **On this Mac** on a supported Mac running macOS 26 or later with Apple Intelligence enabled and its model downloaded. To use your ChatGPT plan, sign in with ChatGPT through Codex, install the coding action described below and select **ChatGPT via Codex**. To use **OpenAI**, add your API key in **Settings → AI providers**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. None of these options needs a VERITAS server.
 
-For a read-only task review with **Pi**, follow the [local setup instructions](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md#enable-local-reviews) and install the separate Pi review action for Mac. Choose **Settings → Personal → Check Pi** each time you launch VERITAS. Then choose Pi in task chat. To have Pi edit code, choose **Pi (ChatGPT)** under Assign coding work instead.
+For a read-only task review with **Pi**, follow the [local setup instructions](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md#enable-local-reviews) and install the separate Pi review action for Mac. Choose **Settings → AI providers → Check Pi** each time you launch VERITAS. Then choose Pi in task chat. To have Pi edit code, choose **Pi (ChatGPT)** under Assign coding work instead.
 
 ## Coding agents
 
@@ -46,7 +46,7 @@ Leave the earlier app and database intact. Read the [migration runbook](https://
 
 ## Move a personal board to another device
 
-On your personal board, open **Settings → Personal → Backups**. You can also open **Settings → System**. Choose **Download personal backup**. Keep the file private. It’s unencrypted and can include a task draft even if you never chose Create task. Finish saving other edits before you download.
+On your personal board, open **Settings → System**. Choose **Download personal backup**. Keep the file private. It’s unencrypted and can include a task draft even if you never chose Create task. Finish saving other edits before you download.
 
 If your tasks have linked recordings, the backup includes the videos and their guides in one .vkbackup file. Otherwise you get a JSON file. A separate **Recording backup** covers visible task recordings on the same board. Use the personal backup to move to another Mac.
 

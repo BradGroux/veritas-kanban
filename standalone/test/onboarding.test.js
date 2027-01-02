@@ -149,7 +149,7 @@ test("An empty personal board reopens offline and retains edits across closed ta
   await page.waitForSelector("header");
   await synced(page);
   await page.click('[data-a="go:settings"]');
-  await page.click('[data-a="tab:7"]');
+  await page.click('[data-a="directory:access"]');
   await page
     .locator("#offline-status")
     .filter({ hasText: "Ready to reopen" })
@@ -203,7 +203,7 @@ test("An empty personal board reopens offline and retains edits across closed ta
     ),
   );
   await offline.click('[data-a="go:settings"]');
-  await offline.click('[data-a="tab:7"]');
+  await offline.click('[data-a="directory:access"]');
   assert.match(await offline.innerText("#offline-status"), /offline copy/);
   await capture(offline, "offline-access");
   await context.setOffline(false);
@@ -239,7 +239,7 @@ test("Offline caching is optional and does not prevent first use", async (t) => 
   );
   await page.goto(server.url + "/?personal");
   await page.click('[data-a="go:settings"]');
-  await page.click('[data-a="tab:7"]');
+  await page.click('[data-a="directory:access"]');
   assert.match(await page.innerText("#offline-status"), /Leave this tab open/);
   assert.equal(await page.evaluate(() => db.tasks.length), 0);
   assert.deepEqual(errors, []);
@@ -270,7 +270,7 @@ test("Offline readiness waits for the replacement shell even with an active olde
   for (const state of ["activated", "redundant"]) {
     await page.goto(server.url + "/?personal");
     await page.click('[data-a="go:settings"]');
-    await page.click('[data-a="tab:7"]');
+    await page.click('[data-a="directory:access"]');
     assert.match(await page.innerText("#offline-status"), /Preparing/);
     await page.evaluate((state) => window.finishShell(state), state);
     assert.match(

@@ -6,7 +6,7 @@ Coding work on a Mac is an optional setup for developers. Boards, checklists, th
 
 To get a patch, open a task on the Mac Personal Board and choose **More → Run → Assign coding work**. To discuss a task or draft text, choose **More → Run → Ask AI**. Both work without starting a VERITAS server. Cloud services still need network access and may charge for usage.
 
-If **Run** is missing, open **Settings → Find settings → General** and check **Product mode**. **Board only** hides agent controls. Choose **Agent ready** to show them. You still need to set up the coding client.
+If **Run** is missing, open **Settings → General** and check **Product mode**. **Board only** hides agent controls. Choose **Agent ready** to show them. You still need to set up the coding client.
 
 ## Transfer a running request
 
@@ -276,7 +276,7 @@ To offer an opt-in model to team members, see [Workspace Chat and Library workfl
 | Board tools | Built-in summaries and procedure drafts. No model account. |
 | On this Mac | Apple Intelligence on a compatible Mac with macOS 26 or later and the model downloaded. Processing stays on device. |
 | ChatGPT via Codex | Sign in to Codex with ChatGPT and install the coding action. Review the message before sending. Your plan limits apply. |
-| OpenAI | Personal Board uses GPT-4.1 mini. Add your API key under Settings → Personal → OpenAI. Keychain storage is optional. Preview the request in chat and approve one send or follow-ups with unchanged context in the same open chat. A Codex subscription does not configure this connection. |
+| OpenAI | Personal Board uses GPT-4.1 mini. Add your API key under Settings → AI providers. Keychain storage is optional. Preview the request in chat and approve one send or follow-ups with unchanged context in the same open chat. A Codex subscription does not configure this connection. |
 | Model and harness | For the [Rust preview](../../crates/veritas-api/src/task/providers/README.md#local-model-endpoint), enable `VERITAS_NATIVE_LOOPBACK_CHAT=1`. Set `VERITAS_MODEL_URL` and `VERITAS_MODEL_NAME` or `VERITAS_HARNESS_URL` and `VERITAS_HARNESS_NAME`. Use a loopback HTTP or HTTPS Chat Completions endpoint. Each route accepts its own optional host token. Use `VERITAS_MODEL_TOKEN` or `VERITAS_HARNESS_TOKEN` for personal calls and `VERITAS_TEAM_MODEL_TOKEN` for the workspace. See [Node reference setup](../../standalone/README.md#waiting-for-a-local-agent) for the earlier host. |
 
 A v6.4 configuration for AMP, Gemini, Codex Cloud, Ollama (local or cloud) or LM Studio does not register a Mac coding client. Check a local service's Chat Completions compatibility separately. An exported SKILL.md supplies instructions and grants no tool access.
@@ -309,7 +309,7 @@ For a native review in a pinned worktree, open **Review Pi reply export** under 
 
 The following browser instructions describe the standalone reference. Mac Personal Board uses a separately installed user action.
 
-On a local server, the owner can open **Settings → Find settings**, search for **Check Pi** and select **Providers & routing → Check Pi**. If the host already enabled Pi reviews, this panel shows the configured model in place of **Check Pi**. Otherwise, choosing **Check Pi** starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
+On a local server, the owner can open **Settings → AI providers** and choose **Check Pi**. If the host already enabled Pi reviews, this panel shows the configured model in place of **Check Pi**. Otherwise, choosing **Check Pi** starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
 
 The probe accepts Pi 1.8.0, 1.10.0 and 1.12.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. For coding work, choose [Pi (ChatGPT)](#pi-coding-assignments) in the Mac assignment picker. On a Mac running the standalone web server, the host can enable task reviews separately.
 
@@ -362,7 +362,7 @@ If the picker is missing, check that you signed in as the local owner and that t
 
 After setting the variables above, run `bash mac/runner/install-pi.sh` from the repository root. This installs an optional user action and its dependencies in your Application Scripts folder. The action stores the checkout, revision, Pi path, model and port locally. Keep the model service running. You can quit the VERITAS server.
 
-1. In **Settings → Personal**, select **Check Pi** each time you launch the app. The check validates the local installation without sending a task. It leaves the default provider alone.
+1. In **Settings → AI providers**, select **Check Pi** each time you launch the app. The check validates the local installation without sending a task. It leaves the default provider alone.
 2. Open a personal task and choose **Chat**. Pick **Pi · review** (or your configured model). Review the message and task details before sending. The action accepts up to 16,000 UTF-16 units including context and stops after a minute.
 3. Read the saved reply in the task conversation. Pi cannot edit files or change task status through this action. Use a coding provider for assignments.
 
@@ -402,7 +402,7 @@ A passing assignment leaves the task open without a decision and saves the match
 
 ## Schedule a task for a local agent
 
-On a local server with a configured text agent, sign in as the owner. In **Settings → Find settings**, search for **Schedules**. Open **Add recurring work** and set **Trigger** to **Scheduled work**. Choose a project and a task agent. Enter a name, choose when to repeat and set the dates, time zone and maximum runs. To skip a due date if the previous task is still open, select **Skip this run**. Choose **Add schedule**.
+On a local server with a configured text agent, sign in as the owner. Go to **Settings → Recurring work**. Open **Add recurring work** and set **Trigger** to **Scheduled work**. Choose a project and a task agent. Enter a name, choose when to repeat and set the dates, time zone and maximum runs. To skip a due date if the previous task is still open, select **Skip this run**. Choose **Add schedule**.
 
 The schedule creates a task in **To do**. Open the task to start the agent. The schedule never sends the prompt automatically.
 

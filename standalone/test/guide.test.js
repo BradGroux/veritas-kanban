@@ -12,7 +12,7 @@ test("Web guide follows the settings directory, release version and local instru
     settings.matchAll(/^    title: "([^"]+)",/gm),
     (m) => m[1],
   );
-  assert.equal(titles.length, 20);
+  assert.equal(titles.length, 13);
   assert.deepEqual(
     Array.from(guide.matchAll(/^\| ([^|]+) \|/gm), (m) => m[1]).slice(2),
     titles,

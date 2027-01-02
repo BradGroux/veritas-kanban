@@ -34,7 +34,7 @@ Browser sessions authorize live updates. An expired or revoked session stops rec
 | Access | How to end it |
 | --- | --- |
 | Browser session | In **Access**, match the browser, last activity and expiry. Choose **End session** and confirm. Other sessions stay signed in. |
-| Agent API token | As an owner or admin, open **Settings → Personal → Find settings**, search for **API tokens** and choose **Members & API access**. Revoke the agent’s token there. Signing out of a browser leaves these tokens active. |
+| Agent API token | As an owner or admin, open **Settings → People** and go to **API tokens**. Revoke the agent’s token there. Signing out of a browser leaves these tokens active. |
 | Paired device from 6.4 | Revoke the pairing on the old host before retiring it. VERITAS 7 does not import pairings or issue device credentials. Sign in to the new workspace separately on each device. |
 
 ## Recover or disable access

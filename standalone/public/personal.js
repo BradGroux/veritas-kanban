@@ -30,7 +30,7 @@ export async function openPersonal() {
   const lifetime = new AbortController();
   storage.onclose = storage.onversionchange = () => {
     storage.close();
-    lifetime.abort(Error("Personal storage closed. Copy unsaved edits before reloading. If your board is missing, restore a personal backup in Settings → Backups."));
+    lifetime.abort(Error("Personal storage closed. Copy unsaved edits before reloading. If your board is missing, restore a personal backup in Settings → System."));
   };
   await resumeRecordingCleanup(storage).catch(() => {}); // Retry on the next restore without blocking board access.
   const channel = new BroadcastChannel("veritas-personal");

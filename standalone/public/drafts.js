@@ -149,7 +149,7 @@ const draftShelf = (() => {
       role: db.accounts[me].role,
       time: Date.now(),
       settings:
-        page === "settings" && view === 8 ? settingsRoute()?.id : undefined,
+        page === "settings" ? settingsRoute()?.id : undefined,
       section: taskSection,
       task: page === "task" ? id : null,
       expanded: drawerExpanded,
@@ -397,18 +397,15 @@ const draftShelf = (() => {
       db.tasks.find((t) => t.id === row.task && taskLinks.visibleTask(db, t));
     const directory =
       row.page === "settings" &&
-      row.view === 8 &&
-      ["board", "general", "agents", "scheduler", "queue-monitors"].includes(
-        row.settings,
-      );
+      settingsMap.some((x) => x.id === row.settings);
     if (
       (row.task && !item) ||
       (row.page === "project" && !activeProject(row.p)) ||
-      (row.page !== "task" &&
+      (!["task", "settings"].includes(row.page) &&
         (!Object.hasOwn(reloadViews, row.page) ||
           !Number.isInteger(row.view) ||
           row.view < 0 ||
-          (!directory && row.view > reloadViews[row.page])))
+          row.view > reloadViews[row.page]))
     )
       return toast("This destination is unavailable.");
     if (item) {
@@ -427,7 +424,7 @@ const draftShelf = (() => {
       if (activeProject(row.p)) p = row.p;
       if (row.page === "project") loadProjectView(p);
       if (directory) visitSettings(row.settings, "");
-      else go(row.page, row.view);
+      else go(row.page, row.view === 8 ? undefined : row.view);
     }
     let form;
     if (row.chat) {

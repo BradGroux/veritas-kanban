@@ -196,7 +196,7 @@ test("Personal Settings and shell offer the same optional team switch offline", 
     await picker.getByRole("button", { name: "Close" }).click();
     assert.equal(await page.evaluate(() => session.personal), true);
     const personalPath = process.env.VERITAS_TEST_NATIVE ? "/personal/?personal" : "/?personal";
-    assert.equal(page.url(), host.url + personalPath + "#preferences/access");
+    assert.equal(page.url(), host.url + personalPath + "#settings/access");
   }
   assert.deepEqual(writes, []);
 });

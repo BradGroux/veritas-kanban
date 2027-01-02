@@ -99,7 +99,7 @@ for (const personal of [true, false])
       await page.keyboard.press("ArrowUp");
       assert(await query.evaluate((el) => el === document.activeElement));
       await query.fill("core appearance");
-      await page.waitForSelector('#hits [data-a="directory:general"]');
+      await page.waitForSelector('#hits [data-a="directory:profile"]');
       await query.press("Escape");
       if (!personal) {
         await page.click('[data-a="search"]');
@@ -167,7 +167,7 @@ for (const personal of [true, false])
         ["go:library", ["repeatable", "task", "apply template", "task template", "templates", "Go to Templates"]],
         ["go:reports", ["reports overview", "Go to Reports overview"]],
         ["go:settings", ["open settings", "preferences", "config", "Go to Settings"]],
-        ["directory:security", ["logs", "diagnostics", "health check", "Open Logs and Diagnostics"]],
+        ["directory:diagnostics", ["logs", "diagnostics", "health check", "Open Logs and Diagnostics"]],
       ]) {
         for (const alias of aliases) {
           await query.fill(alias);
