@@ -505,7 +505,7 @@ function exportCopy(data) {
     ],
     excludes: [
       "other members’ private data",
-      "shared Board Chat and read positions",
+      "team chat and read positions",
       "credentials",
       "sessions",
       "invitations",
@@ -594,7 +594,7 @@ async function refresh(savedControl) {
     session.engines = state.engines;
     session.workspaceChatModels = state.workspaceChatModels;
     session.workspaceChatLimit = state.workspaceChatLimit;
-    if (chatOpen && !roomOpen && !squadOpen) {
+    if (chatOpen && !roomOpen) {
       if (engine && !session.engines.includes(engine) && !selectedChat()?.pending) {
         engine = "";
         drawChat();

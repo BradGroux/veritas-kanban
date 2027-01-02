@@ -34,7 +34,7 @@ If you keep giving an agent the same instructions, save them as a skill in your 
 
 For work that needs someone’s approval, set up a procedure. Spell out what the agent should do, what it needs to show you when it’s done, and who gets the final say. Use that procedure to prepare a task. You’ll still see who owns the task and who’s reviewing it.
 
-Open a task and choose More → Run → Ask AI in Chat. Pick a skill from your Library, edit the message, and send it. You can come back to the reply in the task’s chat history.
+Open a task and choose More → Run → Ask AI. Pick a skill from your Library, edit the message, and send it. You can come back to the reply in the task’s chat history.
 
 Choose On this Mac to work offline with Apple Intelligence on a supported Mac running macOS 26 or later. Use ChatGPT through the Codex action or enter an OpenAI API key. Preview the messages and project details before you send them. Approve one message or allow follow-ups until you close the chat or change context. API charges may apply. Chat and coding assignments both work without a VERITAS server.
 

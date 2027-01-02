@@ -246,15 +246,15 @@ test("Origin filters use trusted journal metadata rather than display names or t
   );
 });
 
-test("Squad Chat keyboard search, ordered journal, channels and task access", async (t) => {
+test("Agent events keyboard search, ordered journal, channels and task access", async (t) => {
   const personal = await fixture(t, true);
   await personal.page.context().setOffline(true);
   await personal.page.keyboard.press("Control+k");
   await personal.page.fill("[name=query]", "Squad Chat");
   await personal.page.locator('#hits [data-a="go:squad"]').press("Enter");
-  const panel = personal.page.getByRole("region", { name: "Squad Chat" });
+  const panel = personal.page.locator("vk-squad");
   await panel.getByText("No recent events here.").waitFor();
-  assert.ok(await panel.getByText("External delivery disabled").isVisible());
+  assert.equal(await personal.page.getByLabel("Actor").inputValue(), "events");
   assert.doesNotMatch(await panel.innerText(), /private agent runs/i);
   assert.equal(await panel.locator("textarea").count(), 0);
   assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
@@ -301,9 +301,9 @@ test("Squad Chat keyboard search, ordered journal, channels and task access", as
   assert.equal(expected[0][1], expected[1][1]);
   assert.match(expected[0][1], /^\d{4}-/);
   assert.equal(new Set(expected.map(x => x[2])).size, 2);
-  await page.click("[data-a=room]");
-  await page.locator("[data-form=room]").waitFor();
-  await page.click("[data-a=squad]");
+  await page.getByLabel("Actor").selectOption("");
+  await page.getByRole("list", { name: "Recent changes" }).locator("li").first().waitFor();
+  await page.getByLabel("Actor").selectOption("events");
   await pane.locator("article").first().waitFor();
   assert.deepEqual(await rows(), expected);
   await page.context().setOffline(true);
@@ -322,13 +322,12 @@ test("Squad Chat keyboard search, ordered journal, channels and task access", as
   await pane.locator("article").first().waitFor();
   assert.deepEqual(await rows(), expected);
   assert.deepEqual(outgoing, []);
-  await pane.locator("select").selectOption("system");
+  await pane.getByLabel("Filter events").selectOption("system");
   assert.deepEqual(await pane.locator("article b").allTextContents(), [
     "System",
   ]);
   await pane.locator("[data-task]").press("Enter");
-  await page.waitForSelector(".chat-mini");
-  assert.equal(await page.evaluate(() => page), "task");
-  await page.click("[data-a=chatResume]");
+  await page.waitForFunction(() => page === "task");
+  await page.goBack();
   await pane.locator("article").first().waitFor();
 });

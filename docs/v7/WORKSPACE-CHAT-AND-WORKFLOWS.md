@@ -23,7 +23,7 @@ Board tools summarize open work, find blockers, draft one task and start an SOP.
 
 For a text task, open Chat from the task and ask the selected provider for the work. **Review as work product** opens the existing Results editor with the reply and its attempt reference. Edit it before saving and use the task's normal review controls. Software evidence still uses the separate build and test fields. Cancel a pending request from Chat. If the connection drops, check the original request before sending again.
 
-On a linked task in Personal Board Chat on the Mac, choose **Assign coding work** to open the task’s run controls. Repository selection and dispatch approval happen there.
+On a linked task in Ask AI on the Mac, choose **Assign coding work** to open the task’s run controls. Repository selection and dispatch approval happen there.
 
 ## Connect your own OpenAI account
 

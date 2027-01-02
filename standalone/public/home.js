@@ -373,7 +373,7 @@ function showShift() {
     '"></label><label>Until<input required type="datetime-local" value="' +
     localTime(end) +
     '"></label><button class="border">Refresh</button></form>' +
-    '<div role="status"></div><div class="shift-preview stack"></div><div class="wrap"><button class="primary" disabled>Copy handoff</button><button class="border" data-board-chat>Open Board Chat</button></div>';
+    '<div role="status"></div><div class="shift-preview stack"></div><div class="wrap"><button class="primary" disabled>Copy handoff</button><button class="border" data-board-chat>Open team chat</button></div>';
   const [close, refresh, copy, chat] = panel.querySelectorAll("button");
   const form = panel.querySelector("form"),
     preview = panel.querySelector(".shift-preview"),

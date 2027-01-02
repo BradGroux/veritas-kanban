@@ -146,7 +146,8 @@ for (const personal of [true, false])
       await page.keyboard.press("Escape");
       await find("ranking");
       for (const [command, aliases] of [
-        ["go:chat", ["Board Chat", "Go to Board Chat"]],
+        ["go:chat", [personal ? "Ask AI" : "Team chat", "Board Chat", "Go to Board Chat"]],
+        ...(personal ? [] : [["askAI", ["Ask AI", "private chat"]]]),
         ["go:squad", ["Squad Chat", "Go to Squad Chat"]],
         ["go:mine", ["Go to Home"]],
         ["go:project", ["Go to Projects"]],

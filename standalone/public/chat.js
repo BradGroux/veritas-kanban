@@ -8,8 +8,8 @@ let chatOpen = false,
 let minimizedChat = null;
 function chatButton() {
   const resume = minimizedChat !== null;
-  const label = resume ? "Resume chat · " + minimizedChat : "Chat";
-  return `<button type="button" class="chat-launch${resume ? ' chat-mini' : ''}" data-a="${resume ? 'chatResume' : 'go:chat'}" aria-label="${esc(label)}" title="${esc(label)}">${I("MessageSquare")}<span>Chat</span>${badge(roomCount(scopeOfPage()))}</button>`;
+  const label = resume ? "Resume chat · " + minimizedChat : chatTitle();
+  return `<button type="button" class="chat-launch${resume ? ' chat-mini' : ''}" data-a="${resume ? 'chatResume' : 'go:chat'}" aria-label="${esc(label)}" title="${esc(label)}">${I("MessageSquare")}<span>${chatTitle()}</span>${badge(roomCount(scopeOfPage()))}</button>`;
 }
 function setMinimizedChat(title) {
   if (title === minimizedChat) return;
@@ -20,7 +20,7 @@ function setMinimizedChat(title) {
   const resume = title !== null;
   button.classList.toggle("chat-mini", resume);
   button.dataset.a = resume ? "chatResume" : "go:chat";
-  button.title = resume ? "Resume chat · " + title : "Chat";
+  button.title = resume ? "Resume chat · " + title : chatTitle();
   button.setAttribute("aria-label", button.title);
 }
 const chatProject = () =>
@@ -54,14 +54,14 @@ function readingPlace() {
     if (seen?.isConnected && seen.offsetParent) scrollBy(0, seen.getBoundingClientRect().top - top);
   };
 }
-function openChat(shared, squad, newDraft) {
+function openChat(shared, newDraft) {
   const settle = readingPlace();
-  const opened = startChat(shared, squad, newDraft);
+  const opened = startChat(shared, newDraft);
   syncTaskPanels();
   settle();
   return opened;
 }
-function startChat(shared, squad, newDraft) {
+function startChat(shared, newDraft) {
   chatTrigger =
     document.querySelector("header .chat-launch") || document.activeElement;
   const scope = scopeOfPage();
@@ -69,8 +69,7 @@ function startChat(shared, squad, newDraft) {
     page === "task" && taskLinks.visibleTask(db, task()) ? task().id : null;
   const same = chatScope === scope && linked === chatTask;
   chatOpen = true;
-  squadOpen = squad ?? (shared === undefined && same && squadOpen);
-  roomOpen = !squadOpen && !browserBoard && (shared ?? (same && roomOpen));
+  roomOpen = !browserBoard && (shared ?? (same && roomOpen));
   engine = "";
   chatScope = scope;
   chatTask = linked;
@@ -118,10 +117,8 @@ function closeChat() {
   )?.focus({ preventScroll: true });
 }
 function minimizeChat() {
-  const title = squadOpen
-    ? "Squad Chat · " + (db.projects[chatScope] || "Workspace")
-    : roomOpen
-      ? "Board Chat · " + (db.projects[chatScope] || "Workspace")
+  const title = roomOpen
+      ? roomName() + " · " + (db.projects[chatScope] || "Workspace")
       : selectedChat()?.title || chatContext().name;
   closeChat();
   setMinimizedChat(title);
@@ -380,7 +377,7 @@ function addProviderPreview(form) {
 
 function openPersonalAgent() {
   if (!macAgent()) return;
-  openChat(false, false);
+  openChat(false);
   if (!selectedChat()?.pending) {
     engine = chatProviders()[0];
     drawChat();
@@ -422,7 +419,6 @@ function drawChat() {
   setMinimizedChat(null);
   chatOpen = true;
   syncChatFocus();
-  if (squadOpen) return drawSquad();
   if (roomOpen) return drawRoom();
   const c = selectedChat(),
     ctx = chatContext();
@@ -445,8 +441,8 @@ function drawChat() {
       return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${canReviewReply && m.attemptId ? btn("chatResult:" + i, "Review as work product", "FileText", "border") : ""}${m.proposedProcedure && !archivedChats && !cannotEditBoard() ? btn("chatProcedure:" + i, "Review procedure task", "BookOpen", "border") : ""}${m.proposedTitle && !archivedChats && !cannotEditBoard() ? btn("chatRename:" + i, "Review title change", "Pencil", "border") : ""}${m.proposedTask && !archivedChats && !cannotEditBoard() ? btn("chatTaskDraft:" + i, "Review task", "ListTodo", "border") : ""}${m.draft && !archivedChats && !cannotEditBoard() ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}${archivedChats ? "" : chatNextSteps(c.messages, i, ctx.name)}</article>`;
     })
     .join("");
-  dock.innerHTML = `<section class="chat-panel" aria-label="Chat">
- <div class="row chat-head">${I("MessageSquare")}<b class="grow">Chat</b>${ib("newChat", "New chat", "Plus")}<button class="icon" aria-label="Chat history" title="Chat history" aria-controls="history" aria-expanded="false">${I("Clock")}</button>${ib("chatMini", "Minimize chat", "Minus")}${ib("chatClose", "Close chat", "X")}</div>
+  dock.innerHTML = `<section class="chat-panel" aria-label="Ask AI">
+ <div class="row chat-head">${I("MessageSquare")}<b class="grow">${chatTitle()}</b>${ib("newChat", "New chat", "Plus")}<button class="icon" aria-label="Chat history" title="Chat history" aria-controls="history" aria-expanded="false">${I("Clock")}</button>${ib("chatMini", "Minimize chat", "Minus")}${ib("chatClose", "Close chat", "X")}</div>
  ${roomChoice()}
  <div id="history" hidden data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
  <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
@@ -1083,7 +1079,7 @@ function turnRef(c, state) {
   };
 }
 function showTurn(id) {
-  if (chatOpen && !roomOpen && !squadOpen && threadId === id) drawChat();
+  if (chatOpen && !roomOpen && threadId === id) drawChat();
 }
 function acceptTurn(id, requestId, result) {
   const c = db.chats?.find((x) => x.id === id);

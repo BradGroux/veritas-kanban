@@ -443,7 +443,6 @@ const draftShelf = (() => {
       threadId = c.threadId;
       archivedChats = false;
       roomOpen = c.roomOpen;
-      squadOpen = false;
       chatOpen = true;
       engine = "";
       if (

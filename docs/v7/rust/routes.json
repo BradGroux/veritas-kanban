@@ -861,7 +861,7 @@
         }
       }
     },
-    "nativeBinarySha256": "e242be2c3c58df156be7604555a6d1163767ead5dfd5f1a1258269b5e2229e50",
+    "nativeBinarySha256": "603ed4914010f26ece10f65ebc90154775a721080f4611c6c5eb82ce14cff55f",
     "perRoute": {
       "GET /": {
         "both": {
@@ -975,7 +975,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "fbf2a081f49e94469b6f714230a6c7a3c66e8c323d2e550fc6eb4ba604f31a34",
+            "sha256": "9798420f6aa1aabcca7a43e269a7f787f16437c357f23572d4e3956d866d050b",
             "status": 200
           },
           "HEAD": {
@@ -1216,7 +1216,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "bb46576560cd8a67110c2b8db4af006d29977369ec84cdd91321ecf89a0a58de",
+            "sha256": "5c8265997617c348498d3f6569f4e1caa4f9c936f5de8b2c114ac6b4ea5b8bdd",
             "status": 200
           },
           "HEAD": {
@@ -1241,7 +1241,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "690f6056b677fb5fa72a952fffae868d3fcb4da4a324d173a838bacd0d225ddc",
+            "sha256": "b1f2316376f4cc320294a27a7f42c903c22580ce81d69b483657c200dc2de1d1",
             "status": 200
           },
           "HEAD": {
@@ -1375,7 +1375,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "7afe948a67b8d69d4b02bb5aa6ad9584c9cb9a19364f78c775ca5aabd6e47580",
+            "sha256": "07291b4b9292d87062e17510acf7111d0a051ff6dc81c920cceecc46ad5c5228",
             "status": 200
           },
           "HEAD": {
@@ -1400,7 +1400,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "b7c20c397fd17e2e763f2f60a40fff547581cb660fd5ae6721b5e2096f337ab0",
+            "sha256": "0b3363aad971f7b341028c6bc4c8a2a6cb244dee9444ac2241e68554911f9efb",
             "status": 200
           },
           "HEAD": {
@@ -1721,7 +1721,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "e1f1883268a3bce4826d40013e47a903f94df2624b4ff3e2b912a62b385ea083",
+            "sha256": "af7c743d6cc1e2d698d7c870d097c8843c2e7bd6e06654c28052d63af45dd588",
             "status": 200
           },
           "HEAD": {
@@ -1746,7 +1746,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "0710a7efbfd83061adabb67ca283d4831821bbe596254695660de58e044b1c38",
+            "sha256": "a873731fe60d1e2e017ced254f9b37a1f7ec673d8eb884457fff290094850df4",
             "status": 200
           },
           "HEAD": {
@@ -1880,7 +1880,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "b45fc89f37678f740e47441417e2b0710f9c7451b7f30a171ae6c5f363c0d9da",
+            "sha256": "5d6263f902c2300bd96768d990c04d0e066c26c6b32d1f22d662acde90ca8bcd",
             "status": 200
           },
           "HEAD": {
@@ -1934,7 +1934,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "026286f50b3d14143c92adbaea9e3ce4a39ae2214b8c9bc50902cb8762f8cf66",
+            "sha256": "a83b4d04e75a9cc418c5e9610c5c8936e975f80f29f3ba16d8d3bf62a2113038",
             "status": 200
           },
           "HEAD": {
@@ -2284,7 +2284,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "79a041329e7e9a7d83c2d9c256f163eb9956811e8146b15930c727f88d044f46",
+            "sha256": "95f3cb406f9f4aa1a28d5ac02307069f240293b7fa9b5a2bc38662fb87b07f97",
             "status": 200
           },
           "HEAD": {
@@ -2311,7 +2311,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "94f6626ff76735a3b5cb0301e7ce112fa19f506c4bfcc93472b59318655d0c51",
+            "sha256": "b02fda9b0c8c57be1fff15f1cce856194a9b12fdd360622fe3e8696762481444",
             "status": 200
           },
           "HEAD": {
@@ -2336,7 +2336,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "81bdf0aa19a042b46932be9ac16bfd1a3aa9ccb9219f3241668e9ea323c6c648",
+            "sha256": "2bc7b9a1abe2acfb359b89646e4b4879c7e30f1107b855fbc0b8d3a459673f21",
             "status": 200
           },
           "HEAD": {
@@ -2631,7 +2631,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "0b93fca9b2079f5c8dd1f48003991659189d00b97c6803632d723bf4b763fa04",
+            "sha256": "17e02107e60a0507e6951b93898737741862cb5c8c46cdfa15a196ccb311e4ba",
             "status": 200
           },
           "HEAD": {
@@ -2761,7 +2761,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "5eca93cca0bc36662282bbb84fe39190ece470ee154266f4b332c11084878730",
+            "sha256": "2d8da8c9049311f5ae25dba850b0c5d17b09f45b89e5c33429438b9895d0b7d7",
             "status": 200
           },
           "HEAD": {
@@ -2815,7 +2815,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "4a0bbeb0feabd06f2a1a197e6894ef3e370101dbede74ff681026d19f96fc1ff",
+            "sha256": "733e4bd7a4486a19c806cc28fdacd3c91fadce9f9dd7191b3888aace32f65d82",
             "status": 200
           },
           "HEAD": {
@@ -3298,7 +3298,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "b34c5963f77946bce685a63e29225c6179654ed323d7c52eec042cbbb551fd71",
+            "sha256": "e1c1bc2832a6ecce7543ade2178584404d91f0925389860f4a42ab7e05a04ea7",
             "status": 200
           },
           "HEAD": {
@@ -3323,7 +3323,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "293882216578f2ea945ad0846fea23e686ff06476fae0e3b22d97fb0ed5e3e9c",
+            "sha256": "751b67da1adefc9e8fce885e4dc04a5c47b8ba664f84b89479a25d49d019360e",
             "status": 200
           },
           "HEAD": {
@@ -3429,7 +3429,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "4261e7f9eacc8f61f72e3bbe3c050430e84e0c327cb29ab4078c6e79a8637a3a",
+            "sha256": "0c3faf42094a62c1c75371c28e2adfeb2f7424b649c132fe587d9855a4799f55",
             "status": 200
           },
           "HEAD": {
@@ -3939,7 +3939,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "e74fbf519759aff1d8b9322b58ceb6fcdf2a1fea374e0e7ddef1c1ac5ac7103e",
+            "sha256": "311658715f9c6d190ec60ccb8ba664630d51f920d5f660b1b24e40ef5af6f325",
             "status": 200
           },
           "HEAD": {
@@ -4100,7 +4100,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "cbad14b33934a97f98e253607eeeb9dfe07472b0fd46dafca72a67dc029b15bb",
+            "sha256": "597018dc60f78221c2f661a9488e615765c979e20aabd5001bfc85113f4da200",
             "status": 200
           },
           "HEAD": {
@@ -4180,7 +4180,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "674a3cb3d04367df39461d5b87506ce6b2667c4231d111c7cab3d5b47416781c",
+            "sha256": "745da649871fab5914e2da5423b5d79608bef03eb78f77a9fe80cadf730706ff",
             "status": 200
           },
           "HEAD": {
@@ -4205,7 +4205,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "32d2a04ae7df3fb609d0397e7cc55f24331eb6d6fe14691ea1699af48a5de5ad",
+            "sha256": "e232e7ef0d9bf566e1d9665e908f82e4e3378bb3a084cd3dcf3e5c449c1da5eb",
             "status": 200
           },
           "HEAD": {
@@ -4232,7 +4232,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "0245e421f8cbbc19e26806be215e876a51ff0b5936954293728f67b2a5c80485",
+            "sha256": "a490ccc830464a34c54f5a0b85437d0cfea3133412a16ee3ec5ec375aa6ae2c8",
             "status": 200
           },
           "HEAD": {
@@ -4257,7 +4257,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "4a0c793d76ba7f75c25efd099792f4bc93c515e99af5eadc78a8d553d50468d2",
+            "sha256": "a11b556fbd2b75c44d96f12a8d6a435f922887f387335f3d85bffb13e5b13bd0",
             "status": 200
           },
           "HEAD": {
@@ -4363,7 +4363,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "d057c31ce1b77fe5d7961847aaae14f115f29ecff4eb33a2d2ecbaa8996d256d",
+            "sha256": "1b152baed2f54dfcaa6ef06c825f365b32ff5846e1c6664f1afd048d3597346c",
             "status": 200
           },
           "HEAD": {
@@ -4575,7 +4575,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "8472c63e6c311122827ce5dbe3ed4b413ccd588243475cde1e534e8308555585",
+            "sha256": "6ba7127a67d776c759873a16e9cae6746316d7266147f030a26dc1e064ceaa88",
             "status": 200
           },
           "HEAD": {
@@ -4600,7 +4600,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "0ce00cb2052740cca8fdb1a68201551afa7c2943d957077d266e87d0b4d0c521",
+            "sha256": "7a46d203c5111eea65096b1431623ef0fb7446c6eea07d2b11484968c623a106",
             "status": 200
           },
           "HEAD": {
@@ -7818,7 +7818,7 @@
       "reference": {
         "asset": "standalone/public/activity.js",
         "contentType": "text/javascript",
-        "sha256": "fbf2a081f49e94469b6f714230a6c7a3c66e8c323d2e550fc6eb4ba604f31a34",
+        "sha256": "9798420f6aa1aabcca7a43e269a7f787f16437c357f23572d4e3956d866d050b",
         "source": "standalone/server.js:104"
       }
     },
@@ -10272,7 +10272,7 @@
       "reference": {
         "asset": "standalone/public/app.js",
         "contentType": "text/javascript",
-        "sha256": "690f6056b677fb5fa72a952fffae868d3fcb4da4a324d173a838bacd0d225ddc",
+        "sha256": "b1f2316376f4cc320294a27a7f42c903c22580ce81d69b483657c200dc2de1d1",
         "source": "standalone/server.js:104"
       }
     },
@@ -10370,7 +10370,7 @@
       "reference": {
         "asset": "standalone/public/attempts.js",
         "contentType": "text/javascript",
-        "sha256": "b7c20c397fd17e2e763f2f60a40fff547581cb660fd5ae6721b5e2096f337ab0",
+        "sha256": "0b3363aad971f7b341028c6bc4c8a2a6cb244dee9444ac2241e68554911f9efb",
         "source": "standalone/server.js:104"
       }
     },
@@ -10588,7 +10588,7 @@
       "reference": {
         "asset": "standalone/public/chat.js",
         "contentType": "text/javascript",
-        "sha256": "0710a7efbfd83061adabb67ca283d4831821bbe596254695660de58e044b1c38",
+        "sha256": "a873731fe60d1e2e017ced254f9b37a1f7ec673d8eb884457fff290094850df4",
         "source": "standalone/server.js:104"
       }
     },
@@ -10687,7 +10687,7 @@
       "reference": {
         "asset": "standalone/public/coding-work.js",
         "contentType": "text/javascript",
-        "sha256": "b45fc89f37678f740e47441417e2b0710f9c7451b7f30a171ae6c5f363c0d9da",
+        "sha256": "5d6263f902c2300bd96768d990c04d0e066c26c6b32d1f22d662acde90ca8bcd",
         "source": "standalone/server.js:104"
       }
     },
@@ -10727,7 +10727,7 @@
       "reference": {
         "asset": "standalone/public/command-registry.js",
         "contentType": "text/javascript",
-        "sha256": "026286f50b3d14143c92adbaea9e3ce4a39ae2214b8c9bc50902cb8762f8cf66",
+        "sha256": "a83b4d04e75a9cc418c5e9610c5c8936e975f80f29f3ba16d8d3bf62a2113038",
         "source": "standalone/server.js:104"
       }
     },
@@ -10985,7 +10985,7 @@
       "reference": {
         "asset": "standalone/public/drafts.js",
         "contentType": "text/javascript",
-        "sha256": "79a041329e7e9a7d83c2d9c256f163eb9956811e8146b15930c727f88d044f46",
+        "sha256": "95f3cb406f9f4aa1a28d5ac02307069f240293b7fa9b5a2bc38662fb87b07f97",
         "source": "standalone/server.js:104"
       }
     },
@@ -11005,7 +11005,7 @@
       "reference": {
         "asset": "standalone/public/drawer.js",
         "contentType": "text/javascript",
-        "sha256": "81bdf0aa19a042b46932be9ac16bfd1a3aa9ccb9219f3241668e9ea323c6c648",
+        "sha256": "2bc7b9a1abe2acfb359b89646e4b4879c7e30f1107b855fbc0b8d3a459673f21",
         "source": "standalone/server.js:104"
       }
     },
@@ -11221,7 +11221,7 @@
       "reference": {
         "asset": "standalone/public/guide-draft.js",
         "contentType": "text/javascript",
-        "sha256": "0b93fca9b2079f5c8dd1f48003991659189d00b97c6803632d723bf4b763fa04",
+        "sha256": "17e02107e60a0507e6951b93898737741862cb5c8c46cdfa15a196ccb311e4ba",
         "source": "standalone/server.js:104"
       }
     },
@@ -11295,7 +11295,7 @@
       "reference": {
         "asset": "standalone/public/helpers.js",
         "contentType": "text/javascript",
-        "sha256": "5eca93cca0bc36662282bbb84fe39190ece470ee154266f4b332c11084878730",
+        "sha256": "2d8da8c9049311f5ae25dba850b0c5d17b09f45b89e5c33429438b9895d0b7d7",
         "source": "standalone/server.js:104"
       }
     },
@@ -11335,7 +11335,7 @@
       "reference": {
         "asset": "standalone/public/home.js",
         "contentType": "text/javascript",
-        "sha256": "4a0bbeb0feabd06f2a1a197e6894ef3e370101dbede74ff681026d19f96fc1ff",
+        "sha256": "733e4bd7a4486a19c806cc28fdacd3c91fadce9f9dd7191b3888aace32f65d82",
         "source": "standalone/server.js:104"
       }
     },
@@ -12133,7 +12133,7 @@
       "reference": {
         "asset": "standalone/public/reload.js",
         "contentType": "text/javascript",
-        "sha256": "e74fbf519759aff1d8b9322b58ceb6fcdf2a1fea374e0e7ddef1c1ac5ac7103e",
+        "sha256": "311658715f9c6d190ec60ccb8ba664630d51f920d5f660b1b24e40ef5af6f325",
         "source": "standalone/server.js:104"
       }
     },
@@ -12251,7 +12251,7 @@
       "reference": {
         "asset": "standalone/public/room.js",
         "contentType": "text/javascript",
-        "sha256": "cbad14b33934a97f98e253607eeeb9dfe07472b0fd46dafca72a67dc029b15bb",
+        "sha256": "597018dc60f78221c2f661a9488e615765c979e20aabd5001bfc85113f4da200",
         "source": "standalone/server.js:104"
       }
     },
@@ -12309,7 +12309,7 @@
       "reference": {
         "asset": "standalone/public/session.js",
         "contentType": "text/javascript",
-        "sha256": "32d2a04ae7df3fb609d0397e7cc55f24331eb6d6fe14691ea1699af48a5de5ad",
+        "sha256": "e232e7ef0d9bf566e1d9665e908f82e4e3378bb3a084cd3dcf3e5c449c1da5eb",
         "source": "standalone/server.js:104"
       }
     },
@@ -12329,7 +12329,7 @@
       "reference": {
         "asset": "standalone/public/settings.js",
         "contentType": "text/javascript",
-        "sha256": "4a0c793d76ba7f75c25efd099792f4bc93c515e99af5eadc78a8d553d50468d2",
+        "sha256": "a11b556fbd2b75c44d96f12a8d6a435f922887f387335f3d85bffb13e5b13bd0",
         "source": "standalone/server.js:104"
       }
     },
@@ -12389,7 +12389,7 @@
       "reference": {
         "asset": "standalone/public/squad.js",
         "contentType": "text/javascript",
-        "sha256": "d057c31ce1b77fe5d7961847aaae14f115f29ecff4eb33a2d2ecbaa8996d256d",
+        "sha256": "1b152baed2f54dfcaa6ef06c825f365b32ff5846e1c6664f1afd048d3597346c",
         "source": "standalone/server.js:104"
       }
     },
@@ -12525,7 +12525,7 @@
       "reference": {
         "asset": "standalone/public/team.js",
         "contentType": "text/javascript",
-        "sha256": "0ce00cb2052740cca8fdb1a68201551afa7c2943d957077d266e87d0b4d0c521",
+        "sha256": "7a46d203c5111eea65096b1431623ef0fb7446c6eea07d2b11484968c623a106",
         "source": "standalone/server.js:104"
       }
     },

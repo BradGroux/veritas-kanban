@@ -12,7 +12,7 @@ const responsibilities = {
     "Manage access, member recovery and invitations, and edit all projects.",
   admin: "Manage invitations and edit all projects.",
   member: "Edit shared work, discuss tasks and review work.",
-  reviewer: "Comment, use board chat and decide reviews assigned to you.",
+  reviewer: "Comment, use team chat and decide reviews assigned to you.",
   viewer: "Read shared work and manage your own preferences.",
 };
 function confirmAccess(i, next) {
@@ -109,7 +109,7 @@ class WorkspaceChatModels extends HTMLElement {
     if (!settings) return;
     this.innerHTML = `<form class="section stack" aria-label="Workspace models">
       <h2>Workspace models</h2>
-      <p>Choose which models members can use in Chat. Approved models share a limit of ${settings.monthlyLimit} requests per month.</p>
+      <p>Choose which models members can use in Ask AI. Approved models share a limit of ${settings.monthlyLimit} requests per month.</p>
       <div class="stack" role="group" aria-label="Approved models">${settings.models.map(({ model, approved }) =>
         `<label class="check"><input type="checkbox" name="model" value="${esc(model)}" ${approved ? "checked" : ""}>${esc(model)}</label>`).join("")}</div>
       <div class="wrap"><button type="submit" class="border">Save model access</button><span role="status"></span></div>

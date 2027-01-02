@@ -2,7 +2,7 @@
 
 The [Rust release plan](rust/README.md) removes Node from the core worker requirement. Individual provider tools may have separate prerequisites. Keep the current action installed until its replacement passes on your channel.
 
-To get a patch, open a task on the Mac Personal Board and choose **More → Run → Assign coding work**. To discuss a task or draft text, choose **More → Run → Ask AI in Chat**. Both work without starting a VERITAS server. Cloud services still need network access and may charge for usage.
+To get a patch, open a task on the Mac Personal Board and choose **More → Run → Assign coding work**. To discuss a task or draft text, choose **More → Run → Ask AI**. Both work without starting a VERITAS server. Cloud services still need network access and may charge for usage.
 
 If **Run** is missing, open **Settings → Find settings → General** and check **Product mode**. **Board only** hides agent controls. Choose **Agent ready** to show them. You still need to set up the coding client.
 
@@ -136,7 +136,7 @@ Use `pi auth login openai-codex` to connect your ChatGPT account to Pi. Check it
 
 ### ChatGPT via Codex
 
-Install Codex, run `codex login` and choose ChatGPT. Check that `codex login status` reports ChatGPT. Install or update the VERITAS coding action. In Personal Board chat choose **ChatGPT via Codex**, check the outgoing message and choose **Send via Codex**. This uses your ChatGPT plan and its limits. Each request runs in an empty temporary folder with shell tools disabled. If sign-in expires, sign in again and retry. VERITAS never falls back to API billing. Select **OpenAI** separately to use an API key.
+Install Codex, run `codex login` and choose ChatGPT. Check that `codex login status` reports ChatGPT. Install or update the VERITAS coding action. In **Ask AI** on a Personal Board, choose **ChatGPT via Codex**, check the outgoing message and choose **Send via Codex**. This uses your ChatGPT plan and its limits. Each request runs in an empty temporary folder with shell tools disabled. If sign-in expires, sign in again and retry. VERITAS never falls back to API billing. Select **OpenAI** separately to use an API key.
 
 ### Claude Code
 
@@ -150,7 +150,7 @@ Install the [official Antigravity CLI](https://antigravity.google/docs/getting-s
 
 VERITAS hands the assignment to Antigravity over the [Agent Client Protocol](https://antigravity.google/docs/ide/extensions/acp/). It prepares a separate checkout and runs the selected verification command after the agent finishes. Use a trusted CLI installation and review the outgoing assignment before approving it. Results include the patch and test output.
 
-In Personal Board Chat, choose **Google Antigravity**, review the message and select **Send via Antigravity**. Chat starts a new CLI turn in an empty temporary directory. It shares the reviewed context and conversation with the signed-in Google account.
+In **Ask AI** on a Personal Board, choose **Google Antigravity**, review the message and select **Send via Antigravity**. Chat starts a new CLI turn in an empty temporary directory. It shares the reviewed context and conversation with the signed-in Google account.
 
 For direct Gemini API chat in a shared workspace, see [Connect Google for Gemini](WORKSPACE-CHAT-AND-WORKFLOWS.md#connect-google-for-gemini).
 
@@ -336,7 +336,7 @@ For a personal board in the Mac app, use the installation steps below.
 
 The local `.agents/skills` directory stops Pi from searching parent directories. Leave it empty in a fresh review checkout. If it is absent or linked elsewhere, VERITAS disables the review route.
 
-Open a task and choose **Chat → Private**. Select **Pi · review** or the name of your configured Pi model. Enter a question. Check the preview for the task context and conversation that the model will receive, then send it. You can cancel while Pi works. Reloading the page reconnects to the same active request. Open **More → Run** to check usage when available or see why a tool request stopped the review. A reply leaves the task and its status unchanged.
+Open a task and choose **Chat → Ask AI**. Select **Pi · review** or the name of your configured Pi model. Enter a question. Check the preview for the task context and conversation that the model will receive, then send it. You can cancel while Pi works. Reloading the page reconnects to the same active request. Open **More → Run** to check usage when available or see why a tool request stopped the review. A reply leaves the task and its status unchanged.
 
 If the picker is missing, check that you signed in as the local owner and that the checkout still points at the specified revision. If the request fails, verify the service and model ID. Restarting the server interrupts active reviews. Review the message again before starting a new request. To disable Pi, unset `VERITAS_PI_REVIEW` and restart the server.
 

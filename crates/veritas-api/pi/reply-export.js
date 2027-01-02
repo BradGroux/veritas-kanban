@@ -22,7 +22,7 @@ function rememberPiReplyExport(chat, result) {
 function refreshPiReplyExports(state) {
   session.piReviewExport = state.piReviewExport === true && state.accounts[state.slot]?.role === "owner";
   session.piReviewExports = session.piReviewExport ? state.piReviewExports : [];
-  if (chatOpen && !roomOpen && !squadOpen) bindPiReplyExports(dock, selectedChat());
+  if (chatOpen && !roomOpen) bindPiReplyExports(dock, selectedChat());
 }
 
 function bindPiReplyExports(panel, chat) {
@@ -73,7 +73,7 @@ async function reviewPiReplyExport(chat, message, article, button) {
   let savingReply = false;
   const lookup = new AbortController();
   const ready = () => dialog.open && session.workspace === workspace && db.accounts[me]?.id === actor &&
-    chatOpen && !roomOpen && !squadOpen && selectedChat()?.id === target.threadId &&
+    chatOpen && !roomOpen && selectedChat()?.id === target.threadId &&
     piReplyExportAvailable(selectedChat(), message);
 
   function end() {

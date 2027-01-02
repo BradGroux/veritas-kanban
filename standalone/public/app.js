@@ -295,7 +295,7 @@ function render() {
   app.innerHTML = `${menu ? '<div class="scrim" data-a="menu"></div>' : ""}<aside class="${menu ? "open" : ""}">
  <div class="brand sidebar-brand"><button type="button" class="brand-toggle" data-a="sidebar">${justice}</button><button type="button" class="brand-link" data-about aria-label="About VERITAS from Digital Meld">${wordmark}</button></div>
  ${btn("search", 'Search<span class="grow"></span><kbd>⌘ K</kbd>', "Search", "search")}
- ${nav("mine", "ListTodo")}${nav("inbox", "Inbox")}${browserBoard ? "" : btn("boardChat", "Board Chat", "MessageSquare")}${db.boardOnly ? btn("moreTools", "More", "Ellipsis") : nav("library", "BookOpen") + nav("reports", "ChartColumn")}
+ ${nav("mine", "ListTodo")}${nav("inbox", "Inbox")}${browserBoard ? "" : btn("boardChat", "Team chat", "MessageSquare")}${db.boardOnly ? btn("moreTools", "More", "Ellipsis") : nav("library", "BookOpen") + nav("reports", "ChartColumn")}
  <div class="label bar"><button type="button" class="project-label" data-a="projects" aria-haspopup="dialog" title="Switch project (Alt+P)">Projects</button>${ib("project", "New project", "Plus")}</div>
  ${db.projects.map((x, i) => (!activeProject(i) ? "" : btn("pr:" + i, `${projectSymbol(i)}${esc(x)}`, "", (is ? t.p === i : page === "project" && p === i) ? "active" : ""))).join("")}
  ${db.archived?.length ? nav("archive", "Archive") : ""}
@@ -887,12 +887,12 @@ function mine() {
 function inbox() {
   return (
     "" +
-    tabs(["Notifications", "Discussions", "Activity"]) +
+    tabs(["Notifications", "Discussions", "Activity"], "", browserBoard && !db.messages.length ? [0, 2] : undefined) +
     (view === 0
       ? (!session.personal && assignments.eligible(db.accounts[me], 'reviewer') ? '<vk-review-inbox></vk-review-inbox>' : '') +
         (localProviderOwner()?'<vk-callers data-inbox></vk-callers>':'') + deliveries.reportInbox() + inboxContent()
       : view === 1
-        ? `<div class="stack">${select("channel", ["Squad", ...db.projects], channel, "Audience")}${form("message", inp("title", "", "Write a local message…", "required"), "Send")}${events(db.messages.filter((m) => m[3] === channel)) || empty("No messages yet.")}</div>`
+        ? `<div class="stack">${select("channel", ["Everyone", ...db.projects], channel, "Audience")}${form("message", inp("title", "", "Write a local message…", "required"), "Send")}${events(db.messages.filter((m) => m[3] === channel)) || empty("No messages yet.")}</div>`
         : "<vk-activity></vk-activity>")
   );
 }
@@ -1774,7 +1774,7 @@ function go(k, tab = 0, ownerFilter = 0) {
 function openTask(n) {
   rememberItem("open:"+n);
   const followChat =
-    chatOpen && !squadOpen && chatTask != null && chatTask !== n;
+    chatOpen && chatTask != null && chatTask !== n;
   if (page !== "task") {
     saveProjectScroll();
     taskOrigin = {
@@ -1871,7 +1871,6 @@ function action(str) {
     t = task();
   if (
     a === "room" ||
-    a === "squad" ||
     a === "privateChat" ||
     a === "retryMessage" ||
     a === "olderMessages" ||
@@ -1950,7 +1949,11 @@ function action(str) {
     ].includes(a)
   )
     return drawerAction(a, b, t);
-  if (a === "boardChat" || (a === "go" && (b === "chat" || b === "squad"))) {
+  if (a === "squad" || (a === "go" && b === "squad")) {
+    if (screens.at(-1)?.nav === "search") returnFromScreen();
+    return showAgentEvents();
+  }
+  if (a === "boardChat" || a === "askAI" || (a === "go" && b === "chat")) {
     if (menu) {
       menu = false;
       render();
@@ -1960,9 +1963,7 @@ function action(str) {
       !browserBoard &&
       Boolean($("[name=query]")?.value.trim());
     if (screens.at(-1)?.nav === "search") returnFromScreen();
-    return b === "squad"
-      ? openChat(false, true)
-      : openChat(a === "boardChat" || boardSearch || undefined);
+    return openChat(a === "askAI" ? false : a === "boardChat" || boardSearch || undefined);
   }
   if (
     [
@@ -3582,7 +3583,7 @@ function followWorkspaceLink() {
     history.replaceState(history.state, "", location.pathname + location.search);
     if (connected && session.engines.includes("My Gemini")) {
       openChat();
-      toast("Google connected for this session. Choose My Gemini in Chat.");
+      toast("Google connected for this session. Choose My Gemini in Ask AI.");
     } else toast("Google sign-in could not finish. Reopen My provider and try again.");
     return;
   }
@@ -3598,6 +3599,7 @@ function followWorkspaceLink() {
   const destinations = {
     "#reports": ["reports", 3],
     "#legacy/activity": ["inbox", 2],
+    "#legacy/squad": "squad",
     "#legacy/backlog": ["project", 2],
     "#legacy/archive": ["project", 3],
     "#legacy/templates": ["library", 0],
@@ -3619,6 +3621,7 @@ function followWorkspaceLink() {
   if (screens.length || document.querySelector("dialog[open]"))
     return toast("Finish your edit before opening a workspace link.");
   history.replaceState(history.state, "", location.pathname + location.search);
+  if (destination === "squad") return showAgentEvents();
   if (typeof destination === "string")
     return show(destination, "<p>" + esc(commandHelp(destination)) + "</p>" + btn("close", "Return to workspace"));
   const [section, tab, workflow] = destination;

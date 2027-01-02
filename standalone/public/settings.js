@@ -55,7 +55,7 @@ const settingsMap = [
     fields: [
       "In-app alerts",
       "Approval requests",
-      "Squad Chat",
+      "Team chat",
       "Email delivery",
       "Buzz",
     ],
@@ -254,7 +254,7 @@ const settingsAliases = {
   general:
     "Restore a saved mode Settings JSON Saved modes preferences board only Personal highlight color sidebar show help show demo projects use system appearance",
   notifications:
-    "Show unread count in the sidebar Inbox Mentions Assignments handoffs and review requests Comments task chat and other updates muted tasks",
+    "Show unread count in the sidebar Inbox Mentions Assignments handoffs and review requests Comments task chat board chat squad chat and other updates muted tasks",
   security:
     "Troubleshooting logs health connections Tailscale offline access change password connection diagnostics last seen position change cursor feed pause resume updates connector Apply cursor Copy position Read from beginning Retry connection Resume after cursor",
   maintenance:
@@ -834,7 +834,7 @@ customElements.define(
     connectedCallback() {
       if (session.piReview) {
         this.innerHTML = `<section class="stack"><h3>Pi helper · Local review</h3>
-          <p>Open a task and choose Pi · ${esc(session.piReview)} in Chat. Review the message before sending it to the local model.</p>
+          <p>Open a task and choose Pi · ${esc(session.piReview)} in Ask AI. Review the message before sending it to the local model.</p>
           <p>Pi can read the configured checkout. Tools and checkout writes are disabled. To change models, update VERITAS_PI_REVIEW on the host and restart it.</p></section>`;
         return;
       }

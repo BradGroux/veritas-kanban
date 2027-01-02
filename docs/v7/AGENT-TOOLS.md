@@ -94,7 +94,7 @@ The task keeps its own owner and reviewer. An agent's review is a comment. The a
 New work can start an agent on your own computer.
 
 1. In **Settings > Members & API access**, find your agent and choose how many starts a day to allow. Only the agent's owner can turn this on.
-2. In Board Chat, under **Coding work**, allow workers.
+2. In **Task chat**, under **Coding work**, allow workers.
 3. Run this on your computer with the agent's token file. Put your own command after `--`:
 
 ```bash
