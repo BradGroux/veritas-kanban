@@ -240,7 +240,7 @@ function shortcut(action, label, icon, hide) {
   return `<div class="shortcut">${btn(action, label, icon)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
 }
 const sharedActions = new Set(
-  "newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft cloneSop retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
+  "releaseAgent newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft cloneSop retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
     " ",
   ),
 );
@@ -747,7 +747,7 @@ function detail() {
  ${plan ? briefActions(t) + goalPanel(t, false) + taskFamily(t) + checks + results + linkedTasks(t) + activity : taskSection === "Results" ? briefEditor.outcomePanel(db,t) + `<vk-attempts data-task="${t.id}"></vk-attempts>` + resultFiles(t) + results + '<div class="wrap">'+btn("demoPlan","Task recordings","Play","border")+'</div>' + verificationPanel(t) + `<vk-notes data-task="${t.id}"></vk-notes>` + decisionHistory(t) + (session.personal || db.accounts[me].role==="viewer" ? "" : `<vk-rounds data-task="${t.id}"></vk-rounds>`) + deliveries.panel(t) : taskSection === "History" ? `<vk-notes data-task="${t.id}" data-history></vk-notes>` + checkHistory(t) + activity : drawerPanel(t)}
  </article>
  <div class="props ${props ? "expanded" : ""}"><h2 class="wide">Properties</h2><div class="fields">
- ${prop("Priority", select("priority",priorityNames,t.priority??2,"Priority"))}${prop("Status", select("s", stages, t.s, "Status"))}${prop("Owner", select("owner", db.people, t.owner, "Owner"))}${prop("Reviewer", select("reviewer", db.people, t.reviewer, "Reviewer"))}${prop("Project", select("p", db.projects, t.p, "Project"))}${prop("Type", select("type", db.types, t.type, "Type"))}${prop("Due date", `<input aria-label="Due date" type="date" data-change="date" value="${esc(t.date)}">`)}
+ ${prop("Priority", select("priority",priorityNames,t.priority??2,"Priority"))}${prop("Status", select("s", stages, t.s, "Status"))}${prop("Owner", select("owner", db.people, t.owner, "Owner"))}${prop("Reviewer", select("reviewer", db.people, t.reviewer, "Reviewer"))}${agentControl(t)}${prop("Project", select("p", db.projects, t.p, "Project"))}${prop("Type", select("type", db.types, t.type, "Type"))}${prop("Due date", `<input aria-label="Due date" type="date" data-change="date" value="${esc(t.date)}">`)}
  ${prop("Cost (USD)", `<input aria-label="Cost (USD)" inputmode="decimal" data-change="costCents" placeholder="Unknown" value="${t.costCents == null ? "" : (t.costCents / 100).toFixed(2)}">`)}
  <div class="wrap property-actions">${btn("timer", t.started ? "Stop timer" : t.minutes ? "Start timer · " + t.minutes + " min" : "Start timer", t.started ? "Square" : "Timer", "border")}${!db.boardOnly && (db.automation || db.types[t.type] === "Engineering" || ["agent-ready", "solo-coding"].includes(db.productMode?.selectedMode)) ? btn("run", "Run options", "GitBranch", "border") : ""}</div>
  </div></div></div>`;
@@ -1997,6 +1997,8 @@ function action(str) {
         $('[data-a="revokeToken:' + CSS.escape(b) + '"]'),
         { id: b },
       );
+    case "releaseAgent":
+      return askAgent("release", b, str.split(":")[2], $(`[data-a="${CSS.escape(str)}"]`));
     case "removeAgent":
       return changeSetting(
         a,
@@ -2914,6 +2916,8 @@ document.addEventListener("change", (e) => {
       el,
     );
   if (k === "mention") return insertMention(el);
+  if (k === "askAgent")
+    return askAgent("assign", ...el.value.split(":"), el);
   if (k === "delivery" || k === "muteTask") {
     const mute = k === "muteTask",
       key = mute ? "mutedTasks" : "quiet";

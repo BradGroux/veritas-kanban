@@ -508,3 +508,229 @@ fn an_agent_cannot_decide_a_review() {
     // Review seats come from accounts, and an agent isn't one.
     assert!(state.accounts.iter().all(|person| person.name != "Atlas"));
 }
+
+impl Board {
+    fn edit(&self, change: impl FnOnce(&mut Value)) {
+        let state = self.state();
+        let mut data = state.shared.unwrap();
+        for key in ["dark", "notify", "views", "alerts"] {
+            data[key] = state.prefs[key].clone();
+        }
+        change(&mut data);
+        self.store
+            .preview_save(
+                self.owner,
+                "session",
+                4,
+                Save {
+                    revision: state.revision,
+                    version: state.version,
+                    mutation: Uuid::new_v4(),
+                    name: "Owner".into(),
+                    data,
+                },
+            )
+            .unwrap();
+    }
+    fn say(&self, task: i64, body: &str) {
+        let id = Uuid::new_v4();
+        self.store
+            .preview_room(
+                self.owner,
+                "session",
+                4,
+                serde_json::from_value(
+                    json!({"action":"send","workspace":self.workspace,"project":0,
+                    "task":task,"request":id,"body":body}),
+                )
+                .unwrap(),
+            )
+            .unwrap();
+    }
+    fn request(&self, action: &str, agent: &Value, task: i64, kind: &str) -> Result<(), TaskError> {
+        self.store.manage_agents(
+            self.owner,
+            "session",
+            3,
+            &json!({"action":action,"agent":agent,"task":task,"kind":kind}),
+        )
+    }
+    fn waiting(&self, digest: &str) -> Vec<(i64, String)> {
+        self.ask(digest, json!({"action":"inbox"})).unwrap()["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| {
+                (
+                    item["task"]["id"].as_i64().unwrap(),
+                    item["reason"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    }
+}
+
+#[test]
+fn an_inbox_gives_a_reason_for_each_task_until_the_agent_clears_it() {
+    let board = Board::new();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    board.issue("Beacon", "beacon", ALL).unwrap();
+    let agent = board.agents()[0]["id"].clone();
+    let (first, second) = (
+        board.create("beacon", "First"),
+        board.create("beacon", "Second"),
+    );
+    assert!(board.waiting("atlas").is_empty());
+
+    // Asking again doesn't repeat the entry, and the task keeps its people.
+    board.request("assign", &agent, second, "work").unwrap();
+    board.request("assign", &agent, second, "work").unwrap();
+    board.request("assign", &agent, first, "review").unwrap();
+    board.say(
+        first,
+        "@atlas please read this. @atlas-two is someone else.",
+    );
+    let reasons = |rows: &[(i64, &str)]| -> Vec<(i64, String)> {
+        rows.iter()
+            .map(|(id, why)| (*id, why.to_string()))
+            .collect()
+    };
+    assert_eq!(
+        board.waiting("atlas"),
+        reasons(&[
+            (second, "assigned"),
+            (first, "review_requested"),
+            (first, "mentioned")
+        ])
+    );
+    assert_eq!(board.state().shared.unwrap()["tasks"][0]["owner"], -1);
+    assert_eq!(
+        board
+            .ask("atlas", json!({"action":"get","task":first}))
+            .unwrap()["requested"],
+        json!(["review"])
+    );
+    assert_eq!(
+        board.ask("atlas", json!({"action":"access"})).unwrap()["waiting"],
+        3
+    );
+
+    // Reading leaves the entries alone. Only this agent can clear them.
+    let inbox = board.ask("atlas", json!({"action":"inbox"})).unwrap();
+    assert!(inbox["items"][2]["comment"].is_i64());
+    assert_eq!(inbox["items"][0]["from"], "Owner");
+    let ids: Vec<_> = inbox["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].clone())
+        .collect();
+    let clear = json!({"action":"acknowledge","items":ids});
+    assert_eq!(
+        board.ask("beacon", clear.clone()).unwrap()["acknowledged"],
+        0
+    );
+    // A newer mention isn't cleared with the older one.
+    board.say(first, "@atlas one more thing");
+    assert_eq!(
+        board.ask("atlas", clear.clone()).unwrap()["acknowledged"],
+        2
+    );
+    assert_eq!(board.ask("atlas", clear).unwrap()["acknowledged"], 0);
+    assert_eq!(board.waiting("atlas"), reasons(&[(first, "mentioned")]));
+}
+
+#[test]
+fn saved_work_can_unblock_an_agent_or_ask_it_to_review() {
+    let board = Board::new();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    board.issue("Beacon", "beacon", ALL).unwrap();
+    let agent = board.agents()[0]["id"].clone();
+    let (first, second) = (
+        board.create("beacon", "First"),
+        board.create("beacon", "Second"),
+    );
+    fn at(data: &mut Value, id: i64) -> &mut Value {
+        data["tasks"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|task| task["id"] == id)
+            .unwrap()
+    }
+    board.edit(|data| {
+        at(data, second)["links"] = json!([{"v":1,"kind":"dependsOn","target":first}]);
+    });
+    board.request("assign", &agent, second, "work").unwrap();
+    board.request("assign", &agent, second, "review").unwrap();
+    let items = board.ask("atlas", json!({"action":"inbox"})).unwrap()["items"].clone();
+    let ids: Vec<_> = (0..2).map(|i| items[i]["id"].clone()).collect();
+    board
+        .ask("atlas", json!({"action":"acknowledge","items":ids}))
+        .unwrap();
+    board.edit(|data| at(data, first)["s"] = json!(3));
+    assert_eq!(board.waiting("atlas"), [(second, "unblocked".to_owned())]);
+    board.edit(|data| at(data, second)["s"] = json!(2));
+    assert_eq!(
+        board.waiting("atlas"),
+        [
+            (second, "unblocked".to_owned()),
+            (second, "review_requested".to_owned())
+        ]
+    );
+    // Another agent was never asked, and agents don't notify each other.
+    assert!(board.waiting("beacon").is_empty());
+    board
+        .ask(
+            "beacon",
+            json!({"action":"comment","request":Uuid::new_v4(),"task":first,"body":"@atlas hello"}),
+        )
+        .unwrap();
+    assert_eq!(board.waiting("atlas").len(), 2);
+    board.request("release", &agent, second, "review").unwrap();
+    assert_eq!(board.waiting("atlas"), [(second, "unblocked".to_owned())]);
+}
+
+#[test]
+fn an_inbox_stays_within_the_projects_and_permissions_of_the_token() {
+    let board = Board::new();
+    board.issue("Atlas", "atlas", ALL).unwrap();
+    let task = board.create("atlas", "Shared");
+    let quiet = Scope { read: false, ..ALL };
+    board.issue("Quiet", "quiet", quiet).unwrap();
+    board
+        .issue("Private", "private", Scope { project: 1, ..ALL })
+        .unwrap();
+    let agents = board.agents();
+    let id = |name: &str| agents.iter().find(|agent| agent["name"] == name).unwrap()["id"].clone();
+    for name in ["Quiet", "Private"] {
+        assert!(board.request("assign", &id(name), task, "work").is_err());
+    }
+    board.say(task, "@quiet @private hello");
+    assert!(matches!(
+        board.ask("quiet", json!({"action":"inbox"})),
+        Err(TaskError::Denied(_))
+    ));
+    assert!(board.waiting("private").is_empty());
+
+    // Moving a task out of reach hides it. Moving it back shows it again.
+    board.request("assign", &id("Atlas"), task, "work").unwrap();
+    board.edit(|data| data["tasks"][0]["p"] = json!(1));
+    assert!(board.waiting("atlas").is_empty());
+    board.edit(|data| data["tasks"][0]["p"] = json!(0));
+    assert_eq!(board.waiting("atlas").len(), 1);
+
+    let viewer = board.join("vic", "viewer").unwrap();
+    assert!(matches!(
+        board.store.manage_agents(
+            viewer,
+            "vic",
+            3,
+            &json!({"action":"assign","agent":id("Atlas"),"task":task,"kind":"work"})
+        ),
+        Err(TaskError::Denied(_))
+    ));
+    board.remove("Atlas").unwrap();
+    board.issue("Atlas", "renewed", ALL).unwrap();
+    assert!(board.waiting("renewed").is_empty());
+}

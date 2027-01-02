@@ -1,6 +1,7 @@
 //! The agents people are responsible for. An agent is never an account: it has
 //! no slot, can't be a task's owner or reviewer, and can't decide a review.
 use super::*;
+use crate::task::records;
 use veritas_core::access::allowed;
 
 /// What people type after `@`. Names without two plain letters have none.
@@ -45,7 +46,16 @@ pub(in crate::task) fn stop(db: &Connection, owner: Uuid) -> Result<(), TaskErro
 impl Store {
     /// Agents still in use, each with its owner and the projects it can work in.
     pub fn agents(&self, now: i64) -> Result<Vec<Value>, TaskError> {
-        let db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let db = db.transaction()?;
+        if !db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM agents WHERE removed IS NULL)",
+            [],
+            |r| r.get::<_, bool>(0),
+        )? {
+            return Ok(vec![]);
+        }
+        let asked = attention::assigned(&db, records::read(&db)?.as_ref())?;
         let mut statement = db.prepare(
             "SELECT g.id,g.name,a.slot,
                     (SELECT json_group_array(project) FROM (SELECT DISTINCT t.project FROM agent_tokens t
@@ -64,8 +74,13 @@ impl Store {
         })?;
         rows.map(|row| {
             let (id, name, owner, projects) = row?;
+            let tasks: Vec<_> = asked
+                .iter()
+                .filter(|(agent, _)| *agent == id)
+                .map(|(_, task)| task)
+                .collect();
             Ok(
-                json!({"id":id,"handle":handle(&name),"name":name,"owner":owner,
+                json!({"id":id,"tasks":tasks,"handle":handle(&name),"name":name,"owner":owner,
                 "projects":crate::task::decode_json(&projects)?}),
             )
         })
@@ -84,6 +99,16 @@ impl Store {
         let current = session(&tx, hash, now)?
             .filter(|a| a.id == actor)
             .ok_or(TaskError::Unauthenticated)?;
+        if matches!(input["action"].as_str(), Some("assign" | "release")) {
+            if !allowed(&current.role, "edit") {
+                return Err(TaskError::Denied("Viewer access is read-only."));
+            }
+            attention::ask(&tx, actor, records::read(&tx)?.as_ref(), input, now)?;
+            identity::touch(&tx, hash, now)?;
+            identity::bump(&tx)?;
+            tx.commit()?;
+            return Ok(());
+        }
         if !allowed(&current.role, "issueToken") {
             return Err(TaskError::Denied("Owner access required."));
         }
@@ -99,7 +124,9 @@ impl Store {
         {
             return Err(TaskError::Missing("This agent is already removed."));
         }
-        tx.execute("DELETE FROM agent_tokens WHERE agent=?1", [agent])?;
+        for table in ["agent_tokens", "agent_requests", "agent_inbox"] {
+            tx.execute(&format!("DELETE FROM {table} WHERE agent=?1"), [agent])?;
+        }
         identity::audit(&tx, &actor.to_string(), "removeAgent", Some(agent), now)?;
         identity::bump(&tx)?;
         tx.commit()?;

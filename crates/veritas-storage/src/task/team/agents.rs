@@ -260,6 +260,14 @@ fn position(input: &Value, key: &str) -> Result<Option<i64>, TaskError> {
     }
 }
 
+fn page(input: &Value) -> Result<usize, TaskError> {
+    match position(input, "limit")? {
+        None => Ok(PAGE),
+        Some(n) if (1..=MAX_PAGE).contains(&n) => Ok(n as usize),
+        Some(_) => Err(TaskError::InvalidInput("Use a limit from 1 to 50.")),
+    }
+}
+
 fn tasks(
     board: Option<&Value>,
     input: &Value,
@@ -273,11 +281,7 @@ fn tasks(
             TaskError::InvalidInput("Use to_do, in_progress, in_review or done as the status."),
         )?),
     };
-    let limit = match position(input, "limit")? {
-        None => PAGE,
-        Some(n) if (1..=MAX_PAGE).contains(&n) => n as usize,
-        Some(_) => return Err(TaskError::InvalidInput("Use a limit from 1 to 50.")),
-    };
+    let limit = page(input)?;
     let before = position(input, "before")?.unwrap_or(MAX_NUMBER);
     let needle = query.map(|text| text.trim().to_lowercase());
     let mut found: Vec<_> = collaboration::visible_tasks(board)
@@ -411,6 +415,9 @@ impl Store {
         if action == "comment" {
             return self.agent_comment(digest, now, input);
         }
+        if action == "acknowledge" {
+            return self.agent_acknowledge(digest, now, input);
+        }
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let tx = db.transaction()?;
         let agent = principal(&tx, digest, now)?;
@@ -429,7 +436,10 @@ impl Store {
                     "project":{"id":agent.project,"active":active,
                         "name":board.as_ref().map(|board|board["projects"][agent.project as usize].clone())},
                     "permissions":permissions.iter().filter(|(_,allowed)|*allowed).map(|(name,_)|name).collect::<Vec<_>>(),
-                    "expires":agent.expires
+                    "expires":agent.expires,
+                    "waiting":if agent.read && active {
+                        attention::waiting(&tx,&agent.id,agent.project,board.as_ref())?.len()
+                    } else { 0 }
                 }),
                 false,
             ));
@@ -478,6 +488,18 @@ impl Store {
                     .ok_or(TaskError::InvalidInput("Search for 1 to 200 characters."))?;
                 tasks(board.as_ref(), input, &agent, &people, Some(query))?
             }
+            "inbox" => {
+                only(input, &["limit", "after"])?;
+                let after = position(input, "after")?.unwrap_or(-1);
+                let limit = page(input)?;
+                let mut items = attention::waiting(&tx, &agent.id, agent.project, board.as_ref())?;
+                let total = items.len();
+                items.retain(|item| item["id"].as_i64() > Some(after));
+                let more = items.len() > limit;
+                items.truncate(limit);
+                let next = items.last().filter(|_| more).map(|item| item["id"].clone());
+                json!({"items":items,"total":total,"after":next})
+            }
             "get" => {
                 only(input, &["task", "before"])?;
                 let id = position(input, "task")?.ok_or(INVALID)?;
@@ -499,6 +521,7 @@ impl Store {
                         .map(|check| json!({"title":check[0],"done":check[1]}))
                         .collect::<Vec<_>>()
                 );
+                reply["requested"] = json!(attention::requests(&tx, &agent.id, id)?);
                 let page = comments(&tx, agent.project, id, before)?;
                 reply["comments"] = page["comments"].clone();
                 reply["commentsBefore"] = page["commentsBefore"].clone();
@@ -507,6 +530,24 @@ impl Store {
             _ => return Err(INVALID),
         };
         Ok((reply, false))
+    }
+
+    fn agent_acknowledge(
+        &self,
+        digest: &str,
+        now: i64,
+        input: &Value,
+    ) -> Result<(Value, bool), TaskError> {
+        only(input, &["items"])?;
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let agent = principal(&tx, digest, now)?;
+        if !agent.read {
+            return Err(TaskError::Denied("This token can't read tasks."));
+        }
+        let done = attention::acknowledge(&tx, &agent.id, input)?;
+        tx.commit()?;
+        Ok((json!({"acknowledged":done}), false))
     }
 
     fn agent_comment(
@@ -554,7 +595,14 @@ impl Store {
         )?;
         let entry = tx.last_insert_rowid();
         record(&tx, &agent.id, "comment", entry, id, request, &fingerprint)?;
-        collaboration::notify_chat(&tx, &agent.owner, Some(&agent.name), task, body)?;
+        collaboration::notify_chat(
+            &tx,
+            &agent.owner,
+            Some(&agent.name),
+            task,
+            (body, entry),
+            now,
+        )?;
         tx.commit()?;
         Ok((json!({"comment":entry}), true))
     }

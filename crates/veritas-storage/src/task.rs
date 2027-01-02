@@ -601,7 +601,7 @@ impl Store {
         )?;
         if next_revision != revision && old_board.is_some() {
             let name = agent.as_ref().map(|(agent, _)| agent.name.as_str());
-            collaboration::notify_board(&tx, &current, name, &board, old_board.as_ref())?;
+            collaboration::notify_board(&tx, &current, name, &board, old_board.as_ref(), now)?;
         }
         let receipt = Receipt {
             revision: next_revision,

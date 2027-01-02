@@ -4,7 +4,9 @@ mod inbox;
 mod tests;
 
 pub use inbox::InboxSave;
-pub(super) use inbox::{notify_board, notify_chat, prune_member_inbox, save_preferences};
+pub(super) use inbox::{
+    mention_handles, notify_board, notify_chat, prune_member_inbox, save_preferences,
+};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
@@ -355,7 +357,7 @@ impl Store {
                         )?;
                         let seq = tx.last_insert_rowid();
                         if let Some(linked) = linked {
-                            inbox::notify_chat(&tx, &user, None, linked, body)?;
+                            inbox::notify_chat(&tx, &user, None, linked, (body, seq), now)?;
                         }
                         (json!({"seq":seq}), true)
                     }

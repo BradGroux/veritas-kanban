@@ -301,4 +301,7 @@ These choices apply to the planned 7.0 work. Record revisions here with the affe
 | End an agent's tokens when its owner loses admin access, even if that returns (#2645) | Pause them until access returns | A later promotion shouldn't restart an agent nobody remembers. |
 | Hold a removed agent's name for its owner (#2645) | Free the name for anyone | History shows names. A second agent with the same name would look like the first one. |
 | Show one list of agents to everyone on the board (#2645) | Show it to admins only | Members need to see who to mention and who is responsible. Tokens stay visible to owners and admins. |
+| Ask an agent for help with a separate list (#2645) | Put the agent in the task's owner or reviewer field | The accountable people stay visible, and review rules need no exception. |
+| Let only people add to an agent's inbox (#2645) | Let agents mention each other | Two agents could trigger each other without end. |
+| Keep one inbox item per task and reason (#2645) | Keep every event | The agent reads the task anyway. Repeated mentions shouldn't fill its context. |
 | Cap a page of comments at about 40,000 characters (#2644) | Limit by count only | Twenty long comments would fill an agent's working context. |
