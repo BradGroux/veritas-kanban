@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { request } from 'node:http';
+import { createServer as createProxy, request } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
@@ -22,11 +22,11 @@ const port = await new Promise((done) => {
     probe.close(() => done(port));
   });
 });
-const ask = (path, key, body) => new Promise((done, fail) => {
+const ask = (path, key, body, extra = {}) => new Promise((done, fail) => {
   const sent = request({
     hostname: '127.0.0.1', port, path, method: 'POST', timeout: 8000,
     headers: { host: HOST, 'x-forwarded-proto': 'https', 'content-type': 'application/json',
-      ...(key ? { 'x-veritas-caller': key } : {}) },
+      ...(key ? { 'x-veritas-caller': key } : {}), ...extra },
   }, (reply) => {
     let text = '';
     reply.setEncoding('utf8').on('data', (part) => { text += part; });
@@ -52,6 +52,23 @@ function service(definition, key) {
     for (const name of schema.required) assert.ok(name in body, operation + ' needs ' + name);
     return ask(definition.basePath + path, key, body);
   };
+}
+
+/** Talk to the assistant endpoint with nothing but its address and the key. */
+function assistant(address, key) {
+  let id = 0;
+  const say = async (method, params = {}) => {
+    const reply = await ask(new URL(address).pathname, null, { jsonrpc: '2.0', id: ++id, method, params },
+      { authorization: 'Bearer ' + key, accept: 'application/json, text/event-stream' });
+    assert.equal(reply.status, 200, method);
+    assert.equal(reply.body.id, id);
+    return reply.body.result;
+  };
+  return { say, use: async (name, args = {}) => {
+    const result = await say('tools/call', { name, arguments: args });
+    const [{ text }] = result.content;
+    return result.isError ? { error: text } : JSON.parse(text);
+  } };
 }
 
 const temp = await mkdtemp(join(tmpdir(), 'vk-hosted-apps-'));
@@ -131,6 +148,8 @@ try {
   await press(panel, 'Create connection');
   const key = await reveal();
   assert.equal(await panel.getByLabel('Address', { exact: true }).inputValue(), 'https://' + HOST);
+  const chatAddress = await panel.getByLabel('Address for AI assistants (MCP)', { exact: true }).inputValue();
+  assert.equal(chatAddress, 'https://' + HOST + '/mcp');
   await panel.getByText(/even after you sign out/).waitFor();
   if (process.env.VERITAS_SHOT) await page.screenshot({ path: join(process.env.VERITAS_SHOT, 'hosted-key.png') });
   await press(panel, 'Done');
@@ -176,6 +195,52 @@ try {
   assert.equal((await flow('decision', { job: pending.body.id })).body.decision.reason, 'Checked the fictional order.');
   assert.equal(done.body.status, 'succeeded');
   assert.equal((await call('state')).shared.tasks.length, 1);
+
+  // An assistant makes its own requests and can't decide them.
+  const chat = assistant(chatAddress, key);
+  const hello = await chat.say('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'fixture', version: '1' } });
+  assert.match(hello.instructions, /get_access first/);
+  const { tools } = await chat.say('tools/list');
+  assert.deepEqual(tools.map((t) => t.name), ['get_access', 'propose_task', 'get_request', 'get_decision',
+    'get_file', 'cancel_request', 'list_requests']);
+  const seen = await chat.use('get_access');
+  const idea = { key: 'idea-1', fields: { title: 'Ask the fictional supplier', revision: String(seen.revision) } };
+  const asked = await chat.use('propose_task', idea);
+  assert.equal(asked.status, 'pending approval');
+  assert.deepEqual(await chat.use('propose_task', idea), asked, 'A repeat returns the same request');
+  assert.equal((await chat.use('get_decision', { job: asked.id })).decision, null);
+  assert.equal((await chat.use('get_decision', { job: pending.body.id })).decision.choice, 'approve');
+  assert.equal((await chat.use('cancel_request', { job: asked.id })).status, 'cancelled');
+  assert.equal((await chat.use('list_requests')).receipts.length, 2);
+  assert.ok((await chat.use('propose_task', { ...idea, project: '1' })).error);
+  assert.equal((await call('state')).shared.tasks.length, 1);
+
+  // Optional: the published client library, from a folder that already has it.
+  const library = process.env.VERITAS_MCP_SDK;
+  if (library) {
+    const { Client } = await import(join(library, 'dist/esm/client/index.js'));
+    const { StreamableHTTPClientTransport } = await import(join(library, 'dist/esm/client/streamableHttp.js'));
+    const proxy = createProxy((incoming, outgoing) => {
+      incoming.pipe(request({ hostname: '127.0.0.1', port, path: incoming.url, method: incoming.method,
+        headers: { ...incoming.headers, host: HOST, 'x-forwarded-proto': 'https' } }, (reply) => {
+        outgoing.writeHead(reply.statusCode, reply.headers);
+        reply.pipe(outgoing);
+      }));
+    });
+    await new Promise((done) => proxy.listen(0, '127.0.0.1', done));
+    try {
+      const client = new Client({ name: 'fixture', version: '1' });
+      await client.connect(new StreamableHTTPClientTransport(new URL('http://127.0.0.1:' + proxy.address().port + '/mcp'),
+        { requestInit: { headers: { authorization: 'Bearer ' + key } } }));
+      assert.equal((await client.listTools()).tools.length, tools.length);
+      const reply = await client.callTool({ name: 'get_access', arguments: {} });
+      assert.equal(JSON.parse(reply.content[0].text).revision, seen.revision);
+      await client.close();
+    } finally {
+      proxy.closeAllConnections();
+      await new Promise((done) => proxy.close(done));
+    }
+  }
 
   // A shared file follows the same key and stops when the owner says so.
   const board = await call('state');
@@ -256,7 +321,7 @@ try {
   await card(APP + ' · revoked').waitFor();
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ offByDefault: true, separateAddress: true, survivesRestartAndSignOut: true,
-    approvedOnce: true, replacedKeyRefused: true, passwordEndsKey: true, subscriber: true, connectorFile: true, polledOnce: true, sharedFile: true }));
+    approvedOnce: true, replacedKeyRefused: true, passwordEndsKey: true, subscriber: true, connectorFile: true, assistant: true, clientLibrary: Boolean(process.env.VERITAS_MCP_SDK), polledOnce: true, sharedFile: true }));
 } finally {
   await browser?.close();
   await host.stop();

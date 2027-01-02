@@ -55,18 +55,27 @@ async fn answer(State(preview): State<Preview>, request: Request) -> Result<Resp
         return Err(ApiError(StatusCode::FORBIDDEN, "Unrecognized origin."));
     }
     let uri = request.uri();
+    let assistant = uri.path() == tools::PATH;
+    if assistant && uri.query().is_none() && request.method() != Method::POST {
+        let mut reply = ApiError(StatusCode::METHOD_NOT_ALLOWED, "Use POST.").into_response();
+        reply
+            .headers_mut()
+            .insert(header::ALLOW, axum::http::HeaderValue::from_static("POST"));
+        return Ok(reply);
+    }
     if request.method() != Method::POST
         || uri.query().is_some()
         || uri.path() == wire::BASE
-        || !caller_path(uri.path())
+        || !(assistant || caller_path(uri.path()))
     {
         return Err(ABSENT);
     }
     let headers = request.headers();
     // A browser page has no business here, even one from this address.
-    if [header::COOKIE, header::ORIGIN, header::AUTHORIZATION]
-        .iter()
-        .any(|name| headers.contains_key(name))
+    let bearer = headers.contains_key(header::AUTHORIZATION);
+    if headers.contains_key(header::COOKIE)
+        || headers.contains_key(header::ORIGIN)
+        || (bearer && (!assistant || headers.contains_key(CALLER_CODE)))
     {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
@@ -75,9 +84,16 @@ async fn answer(State(preview): State<Preview>, request: Request) -> Result<Resp
     }
     let slots = preview.connections.apps.slots.clone().ok_or(ABSENT)?;
     let _slot = slots.try_acquire_owned().map_err(|_| BUSY)?;
-    let key = credential(headers, CALLER_CODE)
-        .ok_or(RECONNECT)?
-        .to_owned();
+    let key = if bearer {
+        credential(headers, "authorization").and_then(|value| {
+            let (scheme, key) = value.split_once(' ')?;
+            scheme.eq_ignore_ascii_case("bearer").then_some(key)
+        })
+    } else {
+        credential(headers, CALLER_CODE)
+    }
+    .ok_or(RECONNECT)?
+    .to_owned();
     // Check the key before reading anything the sender wrote.
     let store = preview.store.clone();
     let digest = auth::digest(&key);
@@ -86,7 +102,7 @@ async fn answer(State(preview): State<Preview>, request: Request) -> Result<Resp
         .ok_or(RECONNECT)?;
     let workspace = validate_request(&preview, headers).await?;
     let (parts, body) = request.into_parts();
-    let doc = tokio::time::timeout(BODY_TIME, read(parts.uri.path(), body, workspace))
+    let body = tokio::time::timeout(BODY_TIME, bytes(body))
         .await
         .map_err(|_| {
             ApiError(
@@ -94,6 +110,10 @@ async fn answer(State(preview): State<Preview>, request: Request) -> Result<Resp
                 "Send the whole request within ten seconds.",
             )
         })??;
+    if assistant {
+        return tools::answer(preview, found, key, workspace, &parts.headers, &body).await;
+    }
+    let doc = read(parts.uri.path(), &body, workspace)?;
     respond(preview, Some(found), doc, key).await
 }
 
@@ -101,7 +121,9 @@ async fn answer(State(preview): State<Preview>, request: Request) -> Result<Resp
 /// while the same key is in use.
 pub(super) fn code(
     hosted: &mut HashMap<Uuid, Code>,
-    HostedCaller { identity, expires }: HostedCaller,
+    HostedCaller {
+        identity, expires, ..
+    }: HostedCaller,
 ) -> &mut Code {
     let entry = hosted.entry(identity.grant).or_insert_with(|| Code {
         identity: identity.clone(),

@@ -54,7 +54,7 @@ services:
 1. On the VERITAS computer, sign in as the owner. Open **Settings → Access → View connections → Connect an app**.
 2. Enter the app's name. Under **Where the app runs**, choose **Hosted app**.
 3. Choose the days of access, project, action and request limit. Then choose **Create connection**.
-4. Copy the address, workspace ID and connection key into the app. VERITAS shows the key once and keeps only a fingerprint of it.
+4. Copy the address and connection key into the app. Some apps also ask for the workspace ID. VERITAS shows the key once and keeps only a fingerprint of it.
 5. Choose **Done**, then **Resume connection**.
 
 The app sends its key in the `X-Veritas-Caller` header. To test the address yourself, save the key in a private file and run:
@@ -93,6 +93,31 @@ To start work from a VERITAS event, connect with **Add subscriber** and download
 
 If you change the connection's action or project, create a new connection and import its file. Replacing the key needs only the new key.
 
+## Meta Muse, Grok Bot and other assistants
+
+An assistant that supports remote MCP servers can connect to `https://apps.example.com/mcp`. It gets a few named tools for the one action you chose. VERITAS fills in the workspace and project.
+
+1. Connect the assistant as above. Copy **Address for AI assistants (MCP)** and the connection key.
+2. In the assistant, add a custom MCP server with that address. Choose API key or bearer token sign-in and enter the key. It goes in the `Authorization` header as `Bearer KEY`, or alone in `X-Veritas-Caller`. Send only one of them.
+3. Choose **Resume connection** in VERITAS. The assistant can list its tools before this, but can't use them.
+4. Ask the assistant to run `get_access`. Check that the project and action are the ones you chose.
+5. Ask for a small request, then review it in **Inbox → View requests**.
+
+Meta can require a verified organization before Muse accepts a custom server. Each assistant also has its own rules about approving tools.
+
+| Tool | What it does |
+| --- | --- |
+| `get_access` | Shows the project, the fields and the current revision |
+| `propose_task`, or the tool for your action | Sends a request for you to review |
+| `get_request`, `get_decision`, `list_requests` | Show the assistant's own requests |
+| `cancel_request` | Cancels a request that is still waiting |
+| `get_file` | Reads a file you shared for a request |
+| `next_event`, `confirm_event` | Receive events, for a subscriber |
+
+An assistant can't approve a request, open another project or see your board. What it reads here goes to the company that runs it. Treat what it sends you as untrusted until you have read it.
+
+VERITAS supports MCP versions 2026-07-28, 2025-11-25 and 2025-06-18 over HTTPS. It doesn't offer OAuth. If a service accepts only OAuth, you can't connect it yet.
+
 ## Review its requests
 
 Open **Inbox → View requests**. Read the details, give a reason and approve or reject. The app can't approve its own work. It can read the status, decision and history of its own requests.
@@ -127,4 +152,4 @@ Backups never include keys. After a restore, every connection is paused. Choose 
 
 ## What has been checked
 
-The separate address, keys, limits, recovery, settings and connector file have been tested on one computer, with a local request standing in for the proxy. Meta Muse, Grok Bot and Power Automate [haven't been checked live](https://github.com/BradGroux/veritas-kanban/issues/2537) yet.
+The separate address, keys, limits, recovery, settings, connector file and assistant tools have been tested on one computer, with a local request standing in for the proxy. Meta Muse, Grok Bot and Power Automate [haven't been checked live](https://github.com/BradGroux/veritas-kanban/issues/2537) yet.

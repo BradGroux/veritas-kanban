@@ -17,6 +17,8 @@ pub enum AppKey<'a> {
 pub struct HostedCaller {
     pub identity: Caller,
     pub expires: i64,
+    /// What the owner allowed, for describing it to the app.
+    pub policy: Value,
 }
 
 pub(super) fn is(policy: &Policy) -> bool {
@@ -42,7 +44,7 @@ fn read(tx: &Connection, by: &AppKey<'_>, now: i64) -> Result<Option<HostedCalle
     };
     let row = tx
         .query_row(
-            "SELECT k.digest,k.grant_id,k.issuer,k.generation,k.receipt,json_extract(g.policy,'$.expires')
+            "SELECT k.digest,k.grant_id,k.issuer,k.generation,k.receipt,g.policy
              FROM app_keys k JOIN accounts a ON a.id=k.issuer AND a.credential=k.credential
              JOIN connection_grants g ON g.id=k.grant_id AND g.generation=k.generation
              WHERE (k.digest=?1 OR k.grant_id=?2) AND a.role='owner' AND g.state<>'revoked'
@@ -55,14 +57,15 @@ fn read(tx: &Connection, by: &AppKey<'_>, now: i64) -> Result<Option<HostedCalle
                     row.get::<_, String>(2)?,
                     row.get(3)?,
                     row.get(4)?,
-                    row.get(5)?,
+                    row.get::<_, String>(5)?,
                 ))
             },
         )
         .optional()?;
-    let Some((digest, grant, issuer, generation, test_receipt, expires)) = row else {
+    let Some((digest, grant, issuer, generation, test_receipt, policy)) = row else {
         return Ok(None);
     };
+    let policy: Value = serde_json::from_str(&policy).map_err(|_| crate::Error::InvalidIdentity)?;
     let uuid = |value: &str| Uuid::parse_str(value).map_err(|_| crate::Error::InvalidIdentity);
     Ok(Some(HostedCaller {
         identity: Caller {
@@ -79,7 +82,10 @@ fn read(tx: &Connection, by: &AppKey<'_>, now: i64) -> Result<Option<HostedCalle
             confirmed: true,
             key: Some(digest),
         },
-        expires,
+        expires: policy["expires"]
+            .as_i64()
+            .ok_or(crate::Error::InvalidIdentity)?,
+        policy,
     }))
 }
 

@@ -861,7 +861,7 @@
         }
       }
     },
-    "nativeBinarySha256": "6455757a4130c6624cf6e97b362183308b9f411bbda59f34e0beadaee9d416bd",
+    "nativeBinarySha256": "333cfa79edba25012929df3e042dcba7ad74a6d477074419f9528637cd36d1d9",
     "perRoute": {
       "GET /": {
         "both": {
@@ -3352,7 +3352,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "ea083bcf239d3b168c9254ae214fded7cdd8d335bdde61a45b8502b2eb47ad56",
+            "sha256": "38e5122342a6fe33cf60743cb79107ad10f2bba8981d93440baad5384afb952a",
             "status": 200
           },
           "HEAD": {
@@ -3377,7 +3377,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "fb66d2173bbfde2b47b3c3c567b4088c37bdda9554bd5d7f54b9857e738f851c",
+            "sha256": "4aa3f5e0d10e5c30fb09f0602cb4a44e4d2f3d431bb38790c580d5791bb0890c",
             "status": 200
           },
           "HEAD": {
@@ -3483,7 +3483,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "2eb1e7155b3505bc5ace00edd1533843d89fc32bfe5814fd7c3319722d14f501",
+            "sha256": "a929f66d8d3bbb44ec87f0a17c21e2158b4628b9f25647a2798a32345218ca00",
             "status": 200
           },
           "HEAD": {
@@ -4629,7 +4629,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "e84bd56888a924497d1555120a4462358133b926aa4bf797d26161ce71bb0ac3",
+            "sha256": "587d039567d34c7310a2501aaae4794bb51e8ba40de394fd91c632985fceca9a",
             "status": 200
           },
           "HEAD": {
@@ -4654,7 +4654,7 @@
           "GET": {
             "Cache-Control": "no-store",
             "Content-Type": "text/javascript",
-            "sha256": "0a28ec87eab9b9d4b974899a761c42042970c87c955faf5057f08d103a8f7864",
+            "sha256": "3bf84cc8269c459b53929bc5bfb54264a79742d1483caf2c04f98bde066aae0a",
             "status": 200
           },
           "HEAD": {
@@ -8430,7 +8430,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:104",
+        "source": "crates/veritas-api/src/task/connections.rs:105",
         "state": "mapped"
       },
       "path": "/api/connections/caller",
@@ -8479,7 +8479,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:127",
+        "source": "crates/veritas-api/src/task/connections.rs:128",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/ack",
@@ -8518,7 +8518,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:118",
+        "source": "crates/veritas-api/src/task/connections.rs:119",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/attachment",
@@ -8558,7 +8558,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:120",
+        "source": "crates/veritas-api/src/task/connections.rs:121",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/attachment.download/{linkId}",
@@ -8605,7 +8605,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:119",
+        "source": "crates/veritas-api/src/task/connections.rs:120",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/attachment.link",
@@ -8652,7 +8652,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:111",
+        "source": "crates/veritas-api/src/task/connections.rs:112",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/brief.review",
@@ -8691,7 +8691,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:124",
+        "source": "crates/veritas-api/src/task/connections.rs:125",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/cancel",
@@ -8730,7 +8730,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:117",
+        "source": "crates/veritas-api/src/task/connections.rs:118",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/decision",
@@ -8769,7 +8769,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:112",
+        "source": "crates/veritas-api/src/task/connections.rs:113",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/demo.record",
@@ -8808,7 +8808,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:106",
+        "source": "crates/veritas-api/src/task/connections.rs:107",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/discover",
@@ -8847,7 +8847,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:114",
+        "source": "crates/veritas-api/src/task/connections.rs:115",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/guide.generate",
@@ -8886,7 +8886,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:125",
+        "source": "crates/veritas-api/src/task/connections.rs:126",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/history",
@@ -8925,7 +8925,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:126",
+        "source": "crates/veritas-api/src/task/connections.rs:127",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/next",
@@ -8964,7 +8964,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:110",
+        "source": "crates/veritas-api/src/task/connections.rs:111",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/prd.generate",
@@ -9003,7 +9003,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:107",
+        "source": "crates/veritas-api/src/task/connections.rs:108",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/project.summary",
@@ -9042,7 +9042,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:113",
+        "source": "crates/veritas-api/src/task/connections.rs:114",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/quorum.request",
@@ -9081,7 +9081,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:116",
+        "source": "crates/veritas-api/src/task/connections.rs:117",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/status",
@@ -9128,7 +9128,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:108",
+        "source": "crates/veritas-api/src/task/connections.rs:109",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/task.create",
@@ -9167,7 +9167,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:109",
+        "source": "crates/veritas-api/src/task/connections.rs:110",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/task.update",
@@ -9206,7 +9206,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:105",
+        "source": "crates/veritas-api/src/task/connections.rs:106",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/testReceipt",
@@ -9245,7 +9245,7 @@
       "method": "POST",
       "native": {
         "handler": "caller",
-        "source": "crates/veritas-api/src/task/connections.rs:115",
+        "source": "crates/veritas-api/src/task/connections.rs:116",
         "state": "mapped"
       },
       "path": "/api/connections/caller/v1/workflow.start",
@@ -9325,7 +9325,7 @@
       "method": "POST",
       "native": {
         "handler": "owner",
-        "source": "crates/veritas-api/src/task/connections.rs:102",
+        "source": "crates/veritas-api/src/task/connections.rs:103",
         "state": "mapped"
       },
       "path": "/api/connections/owner",
@@ -9411,7 +9411,7 @@
       "method": "POST",
       "native": {
         "handler": "worker",
-        "source": "crates/veritas-api/src/task/connections.rs:103",
+        "source": "crates/veritas-api/src/task/connections.rs:104",
         "state": "mapped"
       },
       "path": "/api/connections/worker",
@@ -12619,7 +12619,7 @@
       "reference": {
         "asset": "standalone/public/team.js",
         "contentType": "text/javascript",
-        "sha256": "0a28ec87eab9b9d4b974899a761c42042970c87c955faf5057f08d103a8f7864",
+        "sha256": "3bf84cc8269c459b53929bc5bfb54264a79742d1483caf2c04f98bde066aae0a",
         "source": "standalone/server.js:104"
       }
     },

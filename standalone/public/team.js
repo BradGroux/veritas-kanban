@@ -1311,7 +1311,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       const box = document.createElement("section");
       box.className = "stack";
       box.innerHTML = `<p>${grant.hosted?esc(keyNote(grant)):`Give the code only to ${esc(grant.caller)}. It expires at ${esc(new Date(grant.expires).toLocaleTimeString())} or when you sign out or restart the server.`}</p>
-        ${grant.hosted?`<label class="field">Address<input readonly data-address value="https://${esc(grant.appsHost)}"></label>`:""}
+        ${grant.hosted?`<label class="field">Address<input readonly data-address value="https://${esc(grant.appsHost)}"></label><label class="field">Address for AI assistants (MCP)<input readonly data-address value="https://${esc(grant.appsHost)}/mcp"></label>`:""}
         <label class="field">Workspace ID<input readonly></label>
         <label class="field">Connection ${secretName}<input type="password" autocomplete="off" readonly></label>`;
       if (grant.testReceipt) {
