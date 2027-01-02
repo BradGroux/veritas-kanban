@@ -1269,6 +1269,23 @@ header + #actions {
 #actions button:not(.project-trigger, .project-appearance button) svg {
   color: var(--sub);
 }
+/* Each group of a menu is its own row, so Archive never sits beside everyday actions. */
+#actions:has(> .menu-group) {
+  display: grid;
+  justify-content: stretch;
+  gap: var(--space-4);
+}
+.menu-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+.menu-group > small {
+  min-width: 4rem;
+  padding-left: var(--space-12);
+  color: var(--sub);
+}
 button[aria-controls="actions"] {
   background: var(--hover);
 }
@@ -1288,10 +1305,15 @@ button[aria-controls="actions"] {
     justify-content: start;
     gap: var(--space-4);
   }
-  #actions > button {
+  #actions > button,
+  .menu-group button {
     justify-content: start;
     padding: var(--space-8);
     min-height: 44px;
+  }
+  .menu-group > small {
+    flex-basis: 100%;
+    padding: var(--space-8) var(--space-8) 0;
   }
   .inline-editor > :is(input, label, b) {
     flex-basis: 100%;

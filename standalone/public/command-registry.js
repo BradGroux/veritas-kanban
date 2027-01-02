@@ -1,3 +1,75 @@
+// The task and project menus. Search offers the same actions, so both read these lists.
+// Each group is [heading, [action, label, icon, markup in place of a button]].
+function taskMenu(t) {
+  const visible = taskLinks.visibleTask(db, t);
+  const canLink = visible && !cannotEditBoard() &&
+    db.tasks.some((x) => x.id !== t.id && taskLinks.visibleTask(db, x));
+  return [
+    ["", [
+      ["edit:both", "Edit task", "Pencil"],
+      ...(workflow.stop(t)
+        ? [["section:Workflow", "Workflow"]]
+        : t.block
+          ? [["editBlock", "Edit blocker", "Pencil"], ["unblock", "Resolve blocker", "Check"]]
+          : [["block", "Mark as blocked", "CircleAlert"]]),
+      canLink && ["linkTask", "Link task", "GitBranch"],
+      ["duplicate", "Duplicate", "Copy"],
+      visible && ["pinTask", pinnedTask(t) ? "Unpin task" : "Pin task", "Pin"],
+    ]],
+    ["Tools", [
+      ["libraryWorkflows:task", "Workflows", "GitBranch"],
+      ["demoPlan", "Record demo", "Play"],
+      visible && ["", "", "", `<vk-task-voice data-task="${t.id}"></vk-task-voice>`],
+    ]],
+    ["Move", t.bin
+      ? [["restore", t.bin === "backlog" ? "Plan task" : "Restore to board", "RotateCcw"]]
+      : [["defer", "Move to backlog", "List"], ["archive", "Archive", "Archive"]]],
+  ];
+}
+function projectMenu(shown = view) {
+  return [
+    ["", [
+      ["rename", "Edit project", "Pencil"],
+      ![3, 5].includes(shown) && ["bulk", "Select tasks", "ListChecks"],
+      shown === 0 && ["density", compactCards() ? "Use Cards" : "Use Compact", "ListChecks"],
+      ["saveview", "Save current view", "Pin"],
+      ["", "", "", select("taskFilter", taskFilters, projectPrefs().tasks || 0, "Filter tasks")],
+    ]],
+    ["Views", [
+      ["resetProjectView", "Reset my project view", "RotateCcw"],
+      ...db.views.map((v, i) => v.p === p && ["forget:" + i, "Remove " + v.title, "X"]),
+    ]],
+    ["Tools", [
+      ["libraryWorkflows:project", "Workflows", "GitBranch"],
+      ["go:library", "Use a template", "BookOpen"],
+      ["inventory", "Document this project", "FileText"],
+      ["checkDocs", "Check documentation", "Check"],
+      ["demoPlan", "Record demo", "Play"],
+      ["gallery", "Project gallery", "BookOpen"],
+    ]],
+    ["Archive", [["archiveProject", "Archive project", "Archive"]]],
+  ];
+}
+function menuHTML(groups) {
+  return groups
+    .map(([heading, items]) => {
+      const html = items.filter(Boolean)
+        .map(([name, label, icon, markup]) => markup || btn(name, esc(label), icon)).join("");
+      return heading
+        ? `<div class="menu-group" role="group" aria-label="${heading}"><small aria-hidden="true">${heading}</small>${html}</div>`
+        : `<div class="menu-group">${html}</div>`;
+    })
+    .join("");
+}
+// Search runs a menu action from its own menu, where it can ask for details.
+function menuCommand(command) {
+  const [, menu, name] = /^menu:(more|options):(.+)$/.exec(command);
+  if (screens.at(-1)?.nav === "search") returnFromScreen();
+  if (menu === "options" && page !== "project") action("projectTab:0");
+  if (!$("#actions")) action(menu);
+  $("#actions")?.querySelector(`[data-a="${CSS.escape(name)}"]`)?.click();
+}
+
 // Project and task permissions come from the same providers as the board.
 function commandResults(query) {
   const words = query.toLowerCase().trim().split(/\s+/);
@@ -69,7 +141,15 @@ function commandResults(query) {
     for (const item of libraryEntries())
       add("Library", item.action, item.name, item.terms, item.kind);
     add("Pages", "go:squad", "Squad Chat", ["go to agent system events"]);
+    const menu = (group, key, groups, detail) => {
+      for (const [heading, items] of groups)
+        for (const [name, label] of items.filter(Boolean))
+          if (name && !restrictedAction(name.split(":")[0]))
+            add(group, `menu:${key}:${name}`, label, [heading, group], detail);
+    };
+    if (page === "task" && task()) menu("This task", "more", taskMenu(task()), "VK-" + id + " · " + task().title);
     if (activeProject(p)) {
+      menu("This project", "options", projectMenu(page === "project" ? view : 0), db.projects[p]);
       add("Commands", "projectTab:0", "Board", ["go to board kanban main", query.trim().toLowerCase() === "home" ? "home" : ""]);
       add("Commands", "projectTab:2", "Backlog", ["go to backlog someday maybe later"]);
       add("Commands", "projectTab:3", "Task archive", ["go to archive completed old done"]);
@@ -240,7 +320,7 @@ async function selectCommand(button) {
       input.focus();
       if (
         originalProject !== p &&
-        ["new", "projectTab:0", "projectTab:2", "projectTab:3", "showList", "showList:5", "showList:6", "go:chat", "go:squad"].includes(command)
+        (command.startsWith("menu:") || ["new", "projectTab:0", "projectTab:2", "projectTab:3", "showList", "showList:5", "showList:6", "go:chat", "go:squad"].includes(command))
       )
         return toast("The project changed. Choose a result again.");
     }
@@ -251,7 +331,8 @@ async function selectCommand(button) {
     }
     if (command === "workspaces" && screens.at(-1)?.nav === "search")
       returnFromScreen();
-    action(command);
+    if (command.startsWith("menu:")) menuCommand(command);
+    else action(command);
   } finally {
     hits.removeAttribute("aria-busy");
   }

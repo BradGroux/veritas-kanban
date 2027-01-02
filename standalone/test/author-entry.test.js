@@ -42,7 +42,8 @@ test('documentation and recording entry points use the current context without c
           await button('Library').click();
           await button('Skills').click();
         }
-        for (const demo of [false, true]) {
+        // A project guide belongs to the project, so a task's menu doesn't offer it.
+        for (const demo of start === 'task' ? [true] : [false, true]) {
           if (menu) await button(menu).click();
           await button(demo ? 'Record demo' : 'Document this project').press('Enter');
           if (demo) {
@@ -129,7 +130,8 @@ test('identically titled imported issues remain distinct in guide and demo tools
       await p.evaluate(d=>{if(isDark(db)!==d)action('theme')},dark);
       for(const [i,id] of ids.entries()){
         await p.evaluate(n=>openTask(n),id);
-        await press('Task actions');
+        await p.evaluate(()=>{p=task().p;go('project',0)});
+        await press('Project options');
         await press('Document this project');
         await p.getByLabel('Who will use the guide?').fill('Pricing team');
         const source=p.locator('[data-workspace-sources] label').filter({hasText:labels[i]});
@@ -139,6 +141,7 @@ test('identically titled imported issues remain distinct in guide and demo tools
         await inventory.getByText('Check price · '+labels[i],{exact:true}).waitFor();
         for(const other of labels.filter(x=>x!==labels[i]))assert.ok(!(await inventory.innerText()).includes(other));
         await press('Back');
+        await p.evaluate(n=>openTask(n),id);
         await press('Task actions');
         await press('Record demo');
         await p.getByText('My project · VK-'+id+' · '+labels[i]+' · Check price',{exact:true}).waitFor();
