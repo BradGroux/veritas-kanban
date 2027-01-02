@@ -8,6 +8,8 @@ Connect to `http://127.0.0.1:7030` or the configured private HTTPS origin. Send 
 
 For separate local clients, leave out the cookie. Send only the header for the client’s role along with the required request headers. A [reader](v7/CONNECTION-READER.md) uses `X-Veritas-Reader`. A [caller or subscriber](v7/CONNECTION-CALLER.md) uses `X-Veritas-Caller`. A [brief worker](v7/CONNECTION-CALLER.md#check-a-brief) uses `X-Veritas-Worker`. A [reviewer](v7/examples/README.md#connect-a-local-reviewer) uses `X-Veritas-Reviewer`. Keep each code private.
 
+An app on another computer uses `X-Veritas-Caller` with a lasting key at a [separate HTTPS address](v7/HOSTED-APPS.md). That address answers only the named `/api/connections/caller/v1/` actions.
+
 Setup, join and recovery can return sensitive recovery material. Store it privately before continuing. A team invitation may return accepted without a session. Sign in after acceptance. Password changes revoke older sessions and issue a replacement. A response containing login=true requires authentication even if the HTTP status is 200.
 
 An owner or admin can request a token with `POST /api/issueToken`. Send `label` and the latest `revision` from state. The request also accepts `version`, `workspace` and `workspaceId`. Any other field returns HTTP 400 before issuance. A client that previously requested device control, task edits or review rights must stop and report the unsupported operation. Do not retry with a broader user credential.

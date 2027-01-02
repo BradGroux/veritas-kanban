@@ -5,9 +5,49 @@ use veritas_core::SaveLimit;
 pub struct Config {
     pub container: bool,
     pub team_host: Option<String>,
+    pub apps: Option<Apps>,
     pub port: u16,
     pub data: PathBuf,
     pub save_limit: SaveLimit,
+}
+
+/// The separate address for hosted apps. Off unless its name is set.
+#[derive(Debug)]
+pub struct Apps {
+    pub host: String,
+    pub port: u16,
+}
+
+fn apps(
+    env: impl Fn(&str) -> Option<OsString>,
+    main: u16,
+    team: Option<&str>,
+) -> Result<Option<Apps>, &'static str> {
+    // Compose passes an empty value when the address is off.
+    let Some(host) = env("VERITAS_APPS_HOST").filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let host = host
+        .into_string()
+        .ok()
+        .filter(|host| veritas_core::access::valid_apps_host(host))
+        .ok_or("Set VERITAS_APPS_HOST to the public name only, such as apps.example.com, without https://. Add a port only if it isn't 443.")?;
+    if team == Some(host.as_str()) {
+        return Err(
+            "Give hosted apps their own address. VERITAS_APPS_HOST can't match VERITAS_TEAM_HOST.",
+        );
+    }
+    let port = match env("VERITAS_APPS_PORT").filter(|s| !s.is_empty()) {
+        None => 7031,
+        Some(value) => value
+            .to_str()
+            .and_then(|v| v.parse().ok())
+            .ok_or("VERITAS_APPS_PORT must be a port from 0 to 65535.")?,
+    };
+    if port != 0 && port == main {
+        return Err("Choose a different port for hosted apps with VERITAS_APPS_PORT.");
+    }
+    Ok(Some(Apps { host, port }))
 }
 
 pub fn parse(
@@ -74,6 +114,10 @@ pub fn parse(
     if container && port == 0 {
         return Err("Choose a fixed port for container mode.");
     }
+    let apps = apps(&env, port, team_host.as_deref())?;
+    if container && apps.as_ref().is_some_and(|apps| apps.port == 0) {
+        return Err("Choose a fixed port for container mode.");
+    }
     let save_limit = match env("VERITAS_SAVE_MIB") {
         None => SaveLimit::DEFAULT,
         Some(raw) => raw
@@ -84,6 +128,7 @@ pub fn parse(
     };
     Ok(Config {
         team_host,
+        apps,
         container,
         data,
         port,
@@ -123,6 +168,32 @@ mod tests {
             Some("host.example.ts.net")
         );
         assert!(host("https://host.example.ts.net").is_err());
+    }
+
+    #[test]
+    fn hosted_apps_stay_off_until_an_owner_names_the_address() {
+        let settings = |host: &'static str, port: &'static str| {
+            parse(&[], move |name| match name {
+                "VERITAS_APPS_HOST" => Some(host.into()),
+                "VERITAS_APPS_PORT" => Some(port.into()),
+                "VERITAS_TEAM_HOST" => Some("host.example.ts.net".into()),
+                _ => None,
+            })
+        };
+        assert!(parse(&[], |_| None).unwrap().apps.is_none());
+        assert!(settings("", "7031").unwrap().apps.is_none());
+        let apps = settings("apps.example.org", "").unwrap().apps.unwrap();
+        assert_eq!((apps.host.as_str(), apps.port), ("apps.example.org", 7031));
+        // One machine can serve both names from different ports.
+        assert!(settings("host.example.ts.net:8443", "7032").is_ok());
+        for (host, port) in [
+            ("https://apps.example.org", ""),
+            ("host.example.ts.net", ""),
+            ("apps.example.org", "7030"),
+            ("apps.example.org", "port"),
+        ] {
+            assert!(settings(host, port).is_err(), "{host} {port}");
+        }
     }
 
     #[test]

@@ -300,6 +300,7 @@ fn verify_lockdown(tx: &Transaction<'_>) -> Result<()> {
           OR EXISTS(SELECT 1 FROM sessions)
           OR EXISTS(SELECT 1 FROM invitations)
           OR EXISTS(SELECT 1 FROM agent_tokens)
+          OR EXISTS(SELECT 1 FROM app_keys)
           OR EXISTS(SELECT 1 FROM admissions)
           OR EXISTS(SELECT 1 FROM pending_mutations)
           OR NOT EXISTS(SELECT 1 FROM worker_control WHERE singleton=1 AND paused=1)

@@ -72,11 +72,12 @@ pub fn router(
     origin: String,
     save_limit: usize,
     team_origin: Option<String>,
-) -> Router {
+    apps_host: Option<String>,
+) -> (Router, Option<Router>) {
     let (commits, _) = watch::channel(());
     restore::recover(store.clone(), commits.clone());
     let preview = Preview {
-        connections: Default::default(),
+        connections: connections::Codes::with_apps(apps_host.clone()),
         providers: providers::Service::from_environment(store.data_directory()),
         store,
         origin,
@@ -99,7 +100,8 @@ pub fn router(
     backups::start(&preview);
     workflows::start(&preview);
     settings::start(preview.clone());
-    Router::new()
+    let apps = apps_host.map(|_| connections::hosted::router(preview.clone()));
+    let app = Router::new()
         .merge(settings::routes())
         .merge(providers::routes())
         .merge(oversight::routes())
@@ -160,7 +162,8 @@ pub fn router(
             preview.clone(),
             authorize_request,
         ))
-        .with_state(preview)
+        .with_state(preview);
+    (app, apps)
 }
 
 #[derive(Debug)]

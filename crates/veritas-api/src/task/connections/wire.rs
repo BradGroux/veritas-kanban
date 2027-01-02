@@ -1,7 +1,7 @@
 use super::*;
 
 const PREFIX: &str = "/api/connections/caller/v1/";
-const BASE: &str = "/api/connections/caller";
+pub(super) const BASE: &str = "/api/connections/caller";
 const DOWNLOAD: &str = "attachment.download";
 
 fn canonical_id(value: &str) -> Option<Uuid> {

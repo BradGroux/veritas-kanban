@@ -297,6 +297,7 @@ fn trusted_review_authority_keeps_costs_and_approval_out_of_public_connections()
         pairing: None,
         test_receipt: None,
         confirmed: true,
+        key: None,
     };
     assert!(
         store

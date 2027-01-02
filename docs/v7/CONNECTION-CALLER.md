@@ -1,6 +1,6 @@
 # Request a task change from a local app
 
-Run the client on the same computer as the VERITAS server. Use the local owner account to approve task requests. Personal boards stay offline. A [change reader](CONNECTION-READER.md) needs a different grant.
+Run the client on the same computer as the VERITAS server. For an app that runs elsewhere, [connect a hosted app](HOSTED-APPS.md). Use the local owner account to approve task requests. Personal boards stay offline. A [change reader](CONNECTION-READER.md) needs a different grant.
 
 ## Set up the connection
 

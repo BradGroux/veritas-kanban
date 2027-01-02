@@ -55,6 +55,7 @@ async fn preview_binds_writes_to_origin_workspace_and_signed_in_actor() {
         store,
         veritas_core::SaveLimit::DEFAULT,
         None,
+        None,
         std::future::pending(),
     ));
     let health = send(address, "GET", "/health", &[], "").await;
@@ -279,7 +280,9 @@ async fn enrolled_team_requires_private_origin_and_recovers_only_current_credent
         origin.clone(),
         SAVE_BYTES_FOR_TEST,
         Some(team_origin.clone()),
-    );
+        None,
+    )
+    .0;
     let service = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let private = [
         ("host", host),

@@ -4,6 +4,8 @@ use serde_json::json;
 
 #[path = "capacity.rs"]
 pub(super) mod capacity;
+#[path = "hosted_test.rs"]
+mod hosted_test;
 #[path = "local_worker_test.rs"]
 mod local_worker_test;
 
@@ -77,6 +79,7 @@ impl Fixture {
             test_receipt: None,
             pairing: None,
             confirmed: true,
+            key: None,
         }
     }
 
@@ -417,6 +420,7 @@ fn pinned_procedure_produces_one_checked_task_without_invoking_tools() {
         test_receipt: None,
         pairing: None,
         confirmed: false,
+        key: None,
     };
     let proposal = json!({"command":"submit","request":{"key":"approved procedure","project":"0",
         "action":"workflow.start","edition":"1","fields":{"title":"Confirm launch","revision":state.revision.to_string()}}});
@@ -509,6 +513,7 @@ fn executor_needs_an_enrolled_route_and_one_receipt_bound_owner_approval() {
         test_receipt: None,
         pairing: None,
         confirmed: false,
+        key: None,
     };
     let mut submission = json!({"command":"submit","request":{"key":"attempt","project":"0","edition":"1","action":"task.create",
         "fields":{"title":"Scoped fixture","revision":state.revision.to_string(),"executor":"Veritas"}}});
@@ -571,6 +576,7 @@ fn recording_requires_current_approval_and_one_private_atomic_link() {
         test_receipt: None,
         pairing: None,
         confirmed: true,
+        key: None,
     };
     let list = || {
         f.store

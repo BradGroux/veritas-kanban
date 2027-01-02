@@ -80,6 +80,7 @@ const OMIT: &[&str] = &[
     "invitations",
     "admissions",
     "agent_tokens",
+    "app_keys",
     "pending_mutations",
     "receipt_marks",
     "worker_control",

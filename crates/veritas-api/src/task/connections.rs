@@ -2,6 +2,7 @@
 
 mod demo;
 mod files;
+pub(super) mod hosted;
 mod local_worker;
 mod wire;
 
@@ -14,7 +15,7 @@ use std::{
 use axum::body::to_bytes;
 use tokio::sync::Semaphore;
 use veritas_storage::task::connections::{
-    CHECKLIST_READER, Caller, Owner, approved_checklist_adapter,
+    AppKey, CHECKLIST_READER, Caller, HostedCaller, Owner, approved_checklist_adapter,
 };
 
 use super::*;
@@ -32,6 +33,16 @@ pub(super) struct Codes {
     checklist_installed: bool,
     demo_enabled: bool,
     local_worker_slots: Arc<Semaphore>,
+    apps: hosted::Apps,
+}
+
+impl Codes {
+    pub(super) fn with_apps(host: Option<String>) -> Self {
+        Self {
+            apps: hosted::Apps::new(host),
+            ..Self::default()
+        }
+    }
 }
 
 impl Default for Codes {
@@ -45,6 +56,7 @@ impl Default for Codes {
             local_worker_slots: Arc::new(Semaphore::new(
                 veritas_storage::task::jobs::MAX_PARALLEL as usize,
             )),
+            apps: hosted::Apps::default(),
         }
     }
 }
@@ -52,6 +64,8 @@ impl Default for Codes {
 #[derive(Default)]
 struct Registry {
     callers: HashMap<String, Code>,
+    /// Files shared with each lasting connection since the server started.
+    hosted: HashMap<Uuid, Code>,
     workers: HashMap<String, Ticket>,
     local: HashMap<Uuid, LocalConsent>,
 }
@@ -237,13 +251,32 @@ fn owner_request(
         code.identity.pairing = None;
         return Ok(json!({"confirmed":true}));
     }
+    let lasting = match command {
+        "create" => input["policy"]["hosted"] == true,
+        "rotate" => {
+            let grant = connection_id(&input, "grantId")?;
+            preview.store.preview_connection_owner(
+                owner,
+                json!({"command":"inspect","grantId":grant}),
+                at,
+            )?["hosted"]
+                == true
+        }
+        _ => false,
+    };
+    if lasting && preview.connections.apps.host.is_none() {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Set VERITAS_APPS_HOST and restart VERITAS before you connect a hosted app.",
+        ));
+    }
     let replacement = if matches!(command, "create" | "rotate") {
         let replaces = command == "rotate"
             && codes
                 .callers
                 .values()
                 .any(|entry| input["grantId"] == entry.identity.grant.to_string());
-        if codes.callers.len() >= MAX_CODES && !replaces {
+        if !lasting && codes.callers.len() >= MAX_CODES && !replaces {
             return Err(ApiError(
                 StatusCode::TOO_MANY_REQUESTS,
                 "Disconnect an unused caller.",
@@ -252,6 +285,12 @@ fn owner_request(
         Some(auth::new_token()?)
     } else {
         None
+    };
+    let receipt = Uuid::new_v4().simple().to_string()[..10].to_owned();
+    // Only the server sets this field. A lasting key is saved with its grant.
+    input["_key"] = match &replacement {
+        Some((_, digest)) if lasting => json!({"digest":digest,"receipt":receipt}),
+        _ => Value::Null,
     };
     let mut worker_info = None;
     if command == "accept" {
@@ -337,6 +376,16 @@ fn owner_request(
                 share.clear_link();
             }
         }
+        for share in codes
+            .hosted
+            .values_mut()
+            .filter(|code| {
+                command == "pauseAll" || input["grantId"] == code.identity.grant.to_string()
+            })
+            .flat_map(|code| code.shares.values_mut())
+        {
+            share.clear_link();
+        }
         if command == "pauseAll" {
             codes.local.clear();
         } else if let Ok(grant) = connection_id(&input, "grantId") {
@@ -350,6 +399,7 @@ fn owner_request(
         codes
             .callers
             .retain(|_, code| input["grantId"] != code.identity.grant.to_string());
+        codes.hosted.remove(&connection_id(&input, "grantId")?);
     }
     if command == "resume" {
         for code in codes.callers.values_mut() {
@@ -359,7 +409,19 @@ fn owner_request(
         }
     }
     if command == "list" {
+        // Null means this host could serve hosted apps but the owner hasn't
+        // turned their address on.
+        result["appsHost"] = json!(preview.connections.apps.host.as_deref());
         for entry in result["entries"].as_array_mut().into_iter().flatten() {
+            if entry["hosted"] == true {
+                // A password change ends the key and leaves its history.
+                let key = preview
+                    .store
+                    .app_key(AppKey::Grant(connection_id(entry, "grantId")?), at)?;
+                entry["keyEnded"] = json!(key.is_none());
+                entry["confirmed"] = json!(true);
+                continue;
+            }
             if entry.get("subscription").is_some() {
                 entry["confirmed"] = json!(
                     codes
@@ -374,12 +436,16 @@ fn owner_request(
     if let Some((token, digest)) = replacement {
         let test_receipt =
             if result["action"] == "project.summary" || result.get("workflow").is_some() {
-                let receipt = Uuid::new_v4().simple().to_string()[..10].to_owned();
                 result["testReceipt"] = json!(receipt);
                 Some(receipt)
             } else {
                 None
             };
+        result["code"] = json!(token);
+        if lasting {
+            result["appsHost"] = json!(preview.connections.apps.host.as_deref());
+            return Ok(result);
+        }
         let identity = Caller {
             owner: owner.clone(),
             grant: connection_id(&result, "grantId")?,
@@ -388,6 +454,7 @@ fn owner_request(
             pairing: (result["action"] == "events.read")
                 .then(|| Uuid::new_v4().simple().to_string()[..10].to_owned()),
             confirmed: false,
+            key: None,
         };
         let expires = result["expires"].as_i64().ok_or(UNAVAILABLE)?;
         codes.callers.insert(
@@ -398,7 +465,6 @@ fn owner_request(
                 shares: HashMap::new(),
             },
         );
-        result["code"] = json!(token);
     }
     let started = result
         .as_object_mut()
@@ -416,6 +482,7 @@ fn owner_request(
             test_receipt: None,
             pairing: None,
             confirmed: false,
+            key: None,
         };
         let expires = result["deadline"].as_i64().ok_or(UNAVAILABLE)?;
         codes.workers.insert(
@@ -447,6 +514,14 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
             "Caller grants require the local caller endpoint.",
         ));
     }
+    let doc = read(path, body, workspace).await?;
+    let key = credential(headers, CALLER_CODE)
+        .ok_or(RECONNECT)?
+        .to_owned();
+    respond(preview, None, doc, key).await
+}
+
+async fn read(path: &str, body: Body, workspace: Uuid) -> Result<Value, ApiError> {
     let bytes = to_bytes(body, CALLER_LIMIT).await.map_err(|_| {
         ApiError(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -465,9 +540,16 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
             "Use the local workspace and version 1.",
         ));
     }
-    let key = credential(headers, CALLER_CODE)
-        .ok_or(RECONNECT)?
-        .to_owned();
+    Ok(doc)
+}
+
+/// Answer one request, from a local code unless a lasting key was found.
+async fn respond(
+    preview: Preview,
+    lasting: Option<HostedCaller>,
+    doc: Value,
+    key: String,
+) -> Result<Response, ApiError> {
     let digest = auth::digest(&key);
     let monitor = matches!(doc["command"].as_str(), Some("submit" | "event"));
     let mut response = tokio::task::spawn_blocking(move || {
@@ -477,11 +559,14 @@ async fn caller(State(preview): State<Preview>, request: Request) -> Result<Resp
             .lock()
             .map_err(|_| UNAVAILABLE)?;
         let at = now();
-        let code = codes
-            .callers
-            .get_mut(&digest)
-            .filter(|value| value.expires > at)
-            .ok_or(RECONNECT)?;
+        let code = match lasting {
+            Some(found) => hosted::code(&mut codes.hosted, found),
+            None => codes
+                .callers
+                .get_mut(&digest)
+                .filter(|value| value.expires > at)
+                .ok_or(RECONNECT)?,
+        };
         if let Some(command @ ("attachment" | "attachment.link" | "attachment.download")) =
             doc["command"].as_str()
         {

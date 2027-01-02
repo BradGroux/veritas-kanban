@@ -52,6 +52,7 @@ fn caller(fixture: &Fixture, count: usize) -> Caller {
         test_receipt: None,
         pairing: None,
         confirmed: true,
+        key: None,
     }
 }
 
