@@ -89,6 +89,29 @@ Items stay until the agent calls `acknowledge_inbox`. A newer event of the same 
 
 The task keeps its own owner and reviewer. An agent's review is a comment. The assigned reviewer still decides.
 
+## Start your agent when work arrives
+
+New work can start an agent on your own computer.
+
+1. In **Settings > Members & API access**, find your agent and choose how many starts a day to allow. Only the agent's owner can turn this on.
+2. In Board Chat, under **Coding work**, allow workers.
+3. Run this on your computer with the agent's token file. Put your own command after `--`:
+
+```bash
+VERITAS_AGENT_TOKEN_FILE=/private/path/agent-token vk agent wake -- /path/to/your-agent --its-options
+```
+
+The token needs read permission. The command should start an agent that has these tools, read its inbox and then exit. Press Control-C to stop waiting.
+
+- VERITAS never sends or stores the command. It only says that work is waiting. `VERITAS_WAKE_ITEMS` holds the number of items.
+- Events close together become one start. VERITAS waits for 20 quiet seconds, or two minutes at most.
+- Each item starts the agent once. Starting doesn't clear the inbox, so the agent still calls `acknowledge_inbox`.
+- A run can take 10 minutes. It counts toward the limit of two jobs at once. Work that arrives during a run waits for it to end.
+- Pausing workers, turning this off, revoking the token or removing the agent stops the run within seconds. So does Control-C. Programs the agent started in the same process group stop too.
+- If the launcher can't reach VERITAS for 45 seconds, it stops the agent.
+
+Your command runs with your account's access to this computer. VERITAS doesn't isolate it. Use your agent's own permission settings to limit what it can do.
+
 ## Remove an agent
 
 **Settings > Members & API access** lists each agent, its owner and the projects it can work in. Revoke a token to end access through that token. Choose **Remove agent** to end all of them. Past work keeps the agent's name. An agent also stops when its owner leaves, loses admin access or changes their password. See [how agents fit into a team](AGENT-IDENTITY.md).

@@ -449,6 +449,9 @@ impl Store {
         if action == "acknowledge" {
             return self.agent_acknowledge(digest, now, input);
         }
+        if matches!(action, "wake" | "wake-check" | "wake-finish") {
+            return self.agent_wake(digest, now, input);
+        }
         let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let tx = db.transaction()?;
         let agent = principal(&tx, digest, now)?;
@@ -568,6 +571,28 @@ impl Store {
             }
             _ => return Err(INVALID),
         };
+        Ok((reply, false))
+    }
+
+    fn agent_wake(
+        &self,
+        digest: &str,
+        now: i64,
+        input: &Value,
+    ) -> Result<(Value, bool), TaskError> {
+        only(input, &["run", "outcome"])?;
+        let mut db = self.preview_connection(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let agent = principal(&tx, digest, now)?;
+        if !agent.read {
+            return Err(TaskError::Denied("This token can't read tasks."));
+        }
+        let reply = match input["action"].as_str() {
+            Some("wake") => wake::claim(&tx, &agent.id, agent.project, now)?,
+            Some("wake-check") => wake::check(&tx, &agent.id, input, now)?,
+            _ => wake::finish(&tx, &agent.id, input, now)?,
+        };
+        tx.commit()?;
         Ok((reply, false))
     }
 

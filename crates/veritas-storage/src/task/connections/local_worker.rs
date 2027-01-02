@@ -254,7 +254,8 @@ pub(in crate::task) fn active_worker_slots(
           + (SELECT count(*) FROM connection_jobs j
              JOIN connection_grants g ON g.id=j.grant_id
              WHERE g.workspace=?1 AND g.state='active' AND json_extract(g.policy,'$.action')='work.run'
-               AND j.status='running' AND j.deadline>?2)",
+               AND j.status='running' AND j.deadline>?2)
+          + (SELECT count(*) FROM agent_runs WHERE finished IS NULL AND deadline>?2)",
         params![workspace, now],
         |row| row.get(0),
     )?)

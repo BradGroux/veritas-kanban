@@ -6,7 +6,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use rusqlite::types::{Value as Sql, ValueRef};
 use std::io::{BufRead, BufReader, Write};
 
-pub(super) const FORMAT: &str = "veritas-native-7.6";
+pub(super) const FORMAT: &str = "veritas-native-7.7";
+// Archives before 7.7 can't say which agents new work may start.
+const SEVEN_SIX: &str = "veritas-native-7.6";
+const SEVEN_SIX_TABLES: usize = 38;
 // Archives before 7.6 don't say which comments an agent has seen.
 const SEVEN_FIVE: &str = "veritas-native-7.5";
 const SEVEN_FIVE_TABLES: usize = 37;
@@ -66,6 +69,8 @@ const TABLES: &[&str] = &[
     "agent_requests",
     "agent_inbox",
     "agent_reads",
+    "agent_wakes",
+    "agent_runs",
 ];
 const OMIT: &[&str] = &[
     "veritas_storage",
@@ -108,7 +113,7 @@ fn projections(table: &str) -> &'static str {
 fn label<'a>(format: &str, table: &'a str) -> &'a str {
     if matches!(
         format,
-        FORMAT | SEVEN_FIVE | SEVEN_FOUR | SEVEN_THREE | SEVEN_TWO
+        FORMAT | SEVEN_SIX | SEVEN_FIVE | SEVEN_FOUR | SEVEN_THREE | SEVEN_TWO
     ) {
         table
     } else {
@@ -218,6 +223,8 @@ pub(super) fn load(db: &Connection, file: File) -> Result<(String, &'static str)
         (SIX, &TABLES[..SIX_TABLES])
     } else if head == json!([FORMAT, TABLES.len()]) {
         (FORMAT, TABLES)
+    } else if head == json!([SEVEN_SIX, SEVEN_SIX_TABLES]) {
+        (SEVEN_SIX, &TABLES[..SEVEN_SIX_TABLES])
     } else if head == json!([SEVEN_FIVE, SEVEN_FIVE_TABLES]) {
         (SEVEN_FIVE, &TABLES[..SEVEN_FIVE_TABLES])
     } else if head == json!([SEVEN_FOUR, SEVEN_FOUR_TABLES]) {
@@ -315,6 +322,7 @@ fn prior_archive_preserves_identity_and_reports_original_format() {
         (SEVEN_THREE, SEVEN_THREE_TABLES),
         (SEVEN_FOUR, SEVEN_FOUR_TABLES),
         (SEVEN_FIVE, SEVEN_FIVE_TABLES),
+        (SEVEN_SIX, SEVEN_SIX_TABLES),
     ] {
         let file = tempfile::NamedTempFile::new().unwrap();
         let expected = write_format(&db, file.as_file(), format, &TABLES[..count]).unwrap();

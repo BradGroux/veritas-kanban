@@ -9,7 +9,8 @@ At startup, `vk serve` names any other `VERITAS_` setting it finds and ignores i
 | `VERITAS_DATA` | Workspace folder. `--data` wins. |
 | `VERITAS_SAVE_MIB` | Largest save, from 8 to 64 MiB. |
 | `VERITAS_TEAM_HOST` | Enrolled private host name for a team workspace. |
-| `VERITAS_AGENT_TOKEN_FILE` | Private file that holds the token for `vk mcp --agent`. |
+| `VERITAS_AGENT_TOKEN_FILE` | Private file that holds the token for `vk mcp --agent` and `vk agent wake`. |
+| `VERITAS_WAKE_ITEMS` | Set by `vk agent wake` for your command: how many items wait. |
 | `VERITAS_LINK_SESSION` | Private file that holds the `vk` client session. |
 | `VERITAS_REVIEWERS` | Review registry file. |
 | `VERITAS_GIT_REPOSITORIES` | Local repositories allowed as Git evidence. |
