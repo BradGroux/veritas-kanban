@@ -53,7 +53,9 @@ if (process.argv[2] === '--write') {
       // Each server fingerprints its own files. The shell and the code must match.
       const served = await response.text();
       assert.match(served, /^const revision="[a-f0-9]{64}", /);
-      const worker = served.replace(/^const revision="[a-f0-9]+"/, 'const revision=""');
+      // A build with the offline rules also lists their two files.
+      const worker = served.replace(/^const revision="[a-f0-9]+"/, 'const revision=""')
+        .replace(native ? ',"/personal-core.js","/personal-core.wasm"]' : /$^/, ']');
       if (!native) referenceWorker = worker;
       else assert.ok(worker === referenceWorker, 'The offline shell or worker differs');
     } finally {

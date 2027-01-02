@@ -75,9 +75,9 @@ async function openTaskChat(page, reopen = false) {
   await page.waitForSelector('header');
   await page.waitForFunction(() => typeof openTask === 'function' && typeof session !== 'undefined' && session.piReview === 'fixture-native-pi');
   await page.evaluate(() => { openTask(7); switchSection('Run'); });
-  // Ask in chat creates a new thread. Reopen the existing one from the header.
+  // Ask AI creates a new thread. Reopen the existing one from the header.
   if (reopen) return page.locator('header .chat-launch').press('Enter');
-  await page.getByRole('button', { name: 'Ask in chat', exact: true }).press('Enter');
+  await page.locator('[data-a=askTask]').press('Enter');
 }
 
 async function check(browser, width, theme, pin) {

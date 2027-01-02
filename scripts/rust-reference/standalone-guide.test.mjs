@@ -133,7 +133,7 @@ test("transfer projects from a personal board to a shared workspace through revi
   await synced(destination);
 
   await button(source, "Settings").click();
-  await button(source, "Backups").click();
+  await button(source, "System").click();
   const [backup] = await Promise.all([
     source.waitForEvent("download"),
     button(source, "Download personal backup").click(),
