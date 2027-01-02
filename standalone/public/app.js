@@ -819,7 +819,7 @@ function mine() {
     "" +
     tabs(
       ["Assigned to me", "Review requests", "Completed", "Home", "Drafts"],
-      btn("myReports", "Reports", "ChartColumn", "border"),
+      btn("myReports", "My trends", "ChartColumn", "border"),
     ) +
     (view === 4 ? draftShelf.list() : view === 3
       ? homeOverview()
